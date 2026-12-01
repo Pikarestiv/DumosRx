@@ -15,6 +15,8 @@ import type { RevertableField } from "./order-screen/po-draft-state";
 import type { ProductViewModel } from "@/lib/types/product";
 import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { useOutstandingBackorders } from "@/lib/hooks/use-outstanding-backorders";
+import { TransferStockDialog } from "@/components/stock-batch/transfer-stock-dialog";
+import { usePOLineIntelligence } from "./use-po-line-intelligence";
 
 interface POItemBuilderProps {
   products: POProduct[];
@@ -26,6 +28,7 @@ interface POItemBuilderProps {
   canEditProducts?: boolean;
   baseline?: Map<string, POLineItemDraft>;
   onRevertField?: (lineId: string, field: RevertableField) => void;
+  excludePoId?: string | null;
 }
 
 // Search-to-add-a-row bulk item entry, replacing the old one-at-a-time POAddItemForm + separate cart summary.
@@ -40,8 +43,10 @@ export function POItemBuilder({
   canEditProducts,
   baseline,
   onRevertField,
+  excludePoId,
 }: POItemBuilderProps) {
   const displayName = useDisplayName();
+  const intel = usePOLineIntelligence(items, excludePoId);
   const [searchValue, setSearchValue] = useState("");
   const [itemFilter, setItemFilter] = useState("");
   const [editingTarget, setEditingTarget] = useState<{
@@ -257,6 +262,11 @@ export function POItemBuilder({
           onRevertField={onRevertField}
           onFocusSearch={focusSearch}
           isFiltered={itemFilter.trim().length > 0}
+          priceInsights={intel.priceInsights}
+          branchRebalances={intel.branchRebalances}
+          canViewCost={intel.canViewCost}
+          canTransfer={intel.canTransfer}
+          onRequestTransfer={intel.handleRequestTransfer}
         />
       ) : (
         <POItemCardList
@@ -269,6 +279,11 @@ export function POItemBuilder({
           onRevertField={onRevertField}
           onFocusSearch={focusSearch}
           isFiltered={itemFilter.trim().length > 0}
+          priceInsights={intel.priceInsights}
+          branchRebalances={intel.branchRebalances}
+          canViewCost={intel.canViewCost}
+          canTransfer={intel.canTransfer}
+          onRequestTransfer={intel.handleRequestTransfer}
         />
       )}
 
@@ -278,6 +293,20 @@ export function POItemBuilder({
           initialFocusField={editingTarget.focusField}
           onClose={() => setEditingTarget(null)}
           onRenamed={handleProductRenamed}
+        />
+      )}
+
+      {intel.transferPrefill && (
+        <TransferStockDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) intel.setTransferPrefill(null);
+          }}
+          initialPrefill={intel.transferPrefill}
+          onTransferred={() => {
+            intel.setTransferPrefill(null);
+            intel.refreshIntelligence();
+          }}
         />
       )}
     </div>

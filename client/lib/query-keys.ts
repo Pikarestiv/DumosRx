@@ -121,6 +121,17 @@ export const queryKeys = {
     suppliersForPO: () => resource(["procurementSuppliersForPO"] as const, ["suppliers"]),
     productsForPO: () =>
       resource(["procurementProductsForPO"] as const, ["products", "stock_batches"]),
+    lineIntelligence: (productIdsKey: string, excludePoId?: string | null) =>
+      resource(["procurementLineIntelligence", productIdsKey, excludePoId ?? null] as const, [
+        "purchase_orders",
+        "purchase_order_items",
+        "stock_batches",
+        "suppliers",
+        "products",
+        "stores",
+        "sales",
+        "sale_items",
+      ]),
     recoveredCopies: () => resource(["procurementRecoveredCopies"] as const, ["purchase_orders"]),
   },
   customers: {

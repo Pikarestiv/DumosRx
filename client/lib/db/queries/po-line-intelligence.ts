@@ -44,7 +44,7 @@ interface RawBatchQuoteRow {
   recorded_at: string;
 }
 
-const SIBLING_ROWS_PER_PRODUCT = 5;
+const SIBLING_ROWS_PER_VARIANT = 5;
 
 function normalizePlaceholders(count: number): string {
   return Array.from({ length: count }, () => "?").join(", ");
@@ -234,7 +234,13 @@ export async function getSiblingBranchExcessForProducts(
     : "";
 
   const siblingRows = await query<RawSiblingStockRow>(
-    `SELECT
+    `SELECT * FROM (
+     SELECT grouped.*, ROW_NUMBER() OVER (
+       PARTITION BY LOWER(TRIM(grouped.name)), LOWER(TRIM(COALESCE(grouped.strength, '')))
+       ORDER BY grouped.expiring_60d_qty DESC, grouped.available_qty DESC
+     ) AS variant_rank
+     FROM (
+     SELECT
        st.id AS store_id,
        st.name AS store_name,
        p.id AS product_id,
@@ -276,9 +282,10 @@ export async function getSiblingBranchExcessForProducts(
        AND (LOWER(TRIM(p.name)) IN (${normalizePlaceholders(localNames.length)})${barcodeClause}${nonAsciiNameClause})
      GROUP BY p.id
      HAVING SUM(sb.quantity) > 0
-     ORDER BY expiring_60d_qty DESC, available_qty DESC
-     LIMIT ?`,
-    [activeStoreId, ...localNames, ...localBarcodes, localProducts.length * SIBLING_ROWS_PER_PRODUCT],
+     ) grouped
+     ) ranked
+     WHERE variant_rank <= ?`,
+    [activeStoreId, ...localNames, ...localBarcodes, SIBLING_ROWS_PER_VARIANT],
   );
 
   for (const local of localProducts) {

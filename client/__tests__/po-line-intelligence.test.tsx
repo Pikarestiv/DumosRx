@@ -229,4 +229,33 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     const rebalances = await getSiblingBranchExcessForProducts(["p-acc-a"]);
     expect(rebalances.get("p-acc-a")?.sourceProductId).toBe("p-acc-b");
   });
+
+  it("does not let one product's many sibling variants crowd another product out of the suggestions", async () => {
+    db.run(
+      `INSERT INTO products (id, store_id, name, strength, reorder_level) VALUES
+         ('p-amx', 'branch-a', 'Amoxil', '500mg', 10),
+         ('p-zinc', 'branch-a', 'Zinc Tablets', '20mg', 5)`,
+    );
+    for (let i = 0; i < 12; i++) {
+      db.run(
+        `INSERT INTO products (id, store_id, name, strength, reorder_level) VALUES (?, 'branch-b', 'Amoxil', ?, 10)`,
+        [`amx-${i}`, i === 0 ? "500mg" : `${i}00mg`],
+      );
+      db.run(
+        `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+         VALUES (?, 'branch-b', ?, 'L', 500, 100, ?, 1)`,
+        [`amx-b-${i}`, `amx-${i}`, isoDaysOffset(15)],
+      );
+    }
+    db.run(`INSERT INTO products (id, store_id, name, strength, reorder_level) VALUES ('zinc-b', 'branch-b', 'Zinc Tablets', '20mg', 5)`);
+    db.run(
+      `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+       VALUES ('zinc-batch', 'branch-b', 'zinc-b', 'Z', 40, 10, ?, 1)`,
+      [isoDaysOffset(400)],
+    );
+
+    const rebalances = await getSiblingBranchExcessForProducts(["p-amx", "p-zinc"]);
+    expect(rebalances.get("p-amx")?.sourceProductId).toBe("amx-0");
+    expect(rebalances.get("p-zinc")?.sourceProductId).toBe("zinc-b");
+  });
 });

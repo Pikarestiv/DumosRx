@@ -44,6 +44,8 @@ interface RawBatchQuoteRow {
   recorded_at: string;
 }
 
+const SIBLING_ROWS_PER_PRODUCT = 5;
+
 function normalizePlaceholders(count: number): string {
   return Array.from({ length: count }, () => "?").join(", ");
 }
@@ -220,6 +222,14 @@ export async function getSiblingBranchExcessForProducts(
   );
   if (localProducts.length === 0) return result;
 
+  const localNames = Array.from(new Set(localProducts.map((p) => p.name.trim().toLowerCase())));
+  const localBarcodes = Array.from(
+    new Set(localProducts.map((p) => p.barcode?.trim().toLowerCase() ?? "").filter(Boolean)),
+  );
+  const barcodeClause = localBarcodes.length
+    ? ` OR LOWER(TRIM(p.barcode)) IN (${normalizePlaceholders(localBarcodes.length)})`
+    : "";
+
   const siblingRows = await query<RawSiblingStockRow>(
     `SELECT
        st.id AS store_id,
@@ -260,9 +270,12 @@ export async function getSiblingBranchExcessForProducts(
      WHERE p.store_id != ?
        AND (p._deleted = 0 OR p._deleted IS NULL)
        AND (p.is_active = 1 OR p.is_active IS NULL)
+       AND (LOWER(TRIM(p.name)) IN (${normalizePlaceholders(localNames.length)})${barcodeClause})
      GROUP BY p.id
-     HAVING SUM(sb.quantity) > 0`,
-    [activeStoreId],
+     HAVING SUM(sb.quantity) > 0
+     ORDER BY expiring_60d_qty DESC, available_qty DESC
+     LIMIT ?`,
+    [activeStoreId, ...localNames, ...localBarcodes, localProducts.length * SIBLING_ROWS_PER_PRODUCT],
   );
 
   for (const local of localProducts) {

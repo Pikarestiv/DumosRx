@@ -21,6 +21,7 @@ import { useStore } from "@/lib/context/store-context";
 import { queryKeys } from "@/lib/query-keys";
 import { useAuth } from "@/lib/context/auth-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { notifyArrivedCustomerRequests } from "@/lib/utils/notify-arrived-requests";
 
 // Each stock batch keeps the singular cost it was received at, and that is the figure margin/COGS and FEFO deduction use - the catalog's Avg.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-purchase-orders-ts-L25
@@ -123,6 +124,7 @@ export function usePurchaseOrders() {
           : "Order received and stock updated!",
       );
       await notifyCostRecorded(receivedItems, storeProfile?.currency);
+      await notifyArrivedCustomerRequests(id, receivedItems);
       void fetchPurchaseOrders();
       return true;
     } catch (error) {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { getPurchaseOrderById, updatePurchaseOrderStatus, type PurchaseOrder } from "@/lib/db/procurement";
 import { receivePurchaseOrder, type ReceivedItem } from "@/lib/db/procurement-receiving";
+import { notifyArrivedCustomerRequests } from "@/lib/utils/notify-arrived-requests";
 import { errorDescription } from "@/lib/utils/error-description";
 import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { SELF_PURCHASE_VENDOR_ID } from "../po-details-fields";
@@ -96,6 +97,7 @@ export function usePoOrderActions(editor: Editor) {
         return;
       }
       toast.success(RECEIVE_TOASTS.get(status) ?? "Order received");
+      await notifyArrivedCustomerRequests(orderId, items);
       openList();
     }),
     send: () => run(async () => {

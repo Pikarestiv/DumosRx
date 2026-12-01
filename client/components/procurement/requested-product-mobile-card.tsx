@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, Trash2, Loader2 } from "lucide-react";
+import { Check, Trash2, Loader2, Phone } from "lucide-react";
 import type { RequestedProduct } from "@/lib/db/requested-products-queries";
+import { parseRequestedByContacts } from "@/lib/utils/requested-product-contacts";
 import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { ProductName } from "@/components/ui/product-name";
 
@@ -9,8 +10,6 @@ interface RequestedProductMobileCardProps {
   req: RequestedProduct;
   onMarkAsOrdered: (id: string) => void;
   onDelete: (id: string) => void;
-  // True while this card's mark-as-ordered/delete action is in flight — disables both action buttons so a double-tap can't f…
-  // Rationale: docs/CLIENT_COMMENTS.md#block-components-procurement-requested-product-mobile-card-tsx-L12
   busy?: boolean;
 }
 
@@ -20,6 +19,8 @@ export function RequestedProductMobileCard({
   onDelete,
   busy = false,
 }: RequestedProductMobileCardProps) {
+  const contacts = parseRequestedByContacts(req.requested_by_customer);
+
   return (
     <div className="flex items-start gap-3 p-3 rounded-xl border border-border bg-card">
       <div className="min-w-0 flex-1">
@@ -34,10 +35,31 @@ export function RequestedProductMobileCard({
             Note: {req.notes}
           </div>
         )}
-        <div className="text-[11.5px] text-muted-foreground mt-1">
-          {req.requested_by_customer || "Anonymous"} &middot; Qty{" "}
-          {req.quantity || 1} &middot; {req.request_count}{" "}
-          {req.request_count === 1 ? "request" : "requests"}
+        <div className="text-[11.5px] text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5">
+          {contacts.length === 0 ? (
+            <span>Anonymous</span>
+          ) : (
+            contacts.map((contact) =>
+              contact.phone ? (
+                <a
+                  key={contact.label}
+                  href={`tel:${contact.phone.replace(/\s+/g, "")}`}
+                  className="inline-flex items-center gap-1 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+                  aria-label={`Call ${contact.name} at ${contact.phone}`}
+                >
+                  <Phone className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span>{contact.label}</span>
+                </a>
+              ) : (
+                <span key={contact.label}>{contact.label}</span>
+              ),
+            )
+          )}
+          <span>&middot; Qty {req.quantity || 1}</span>
+          <span>
+            &middot; {req.request_count}{" "}
+            {req.request_count === 1 ? "request" : "requests"}
+          </span>
         </div>
         <div className="text-[11px] text-muted-foreground mt-0.5">
           {formatDateToDDMMYYYY(req.created_at)}
@@ -59,23 +81,29 @@ export function RequestedProductMobileCard({
             <Button
               variant="outline"
               size="icon"
-              className="h-8 w-8"
+              className="h-8 w-8 pointer-coarse:size-9"
               onClick={() => onMarkAsOrdered(req.id)}
+              aria-label={`Mark ${req.product_name} as ordered`}
               title="Mark as ordered"
               disabled={busy}
             >
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
             </Button>
           )}
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-destructive/70 hover:text-destructive hover:bg-destructive/10"
+            className="h-8 w-8 pointer-coarse:size-9 text-destructive/70 hover:text-destructive hover:bg-destructive/10"
             onClick={() => onDelete(req.id)}
+            aria-label={`Delete request for ${req.product_name}`}
             title="Delete request"
             disabled={busy}
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            )}
           </Button>
         </div>
       </div>

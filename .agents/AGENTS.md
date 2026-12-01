@@ -15,7 +15,7 @@ Treat current migrations and TypeScript/PHP types as authoritative over older do
 ## 2. Documentation & Knowledge Maintenance (Mandatory With Every Change)
 - Update affected package `AGENTS.md` sections, `.agents/AGENTS.md`, or `docs/` in the **same change** as code.
 - Move completed items out of `docs/FEATURE_ROADMAP_SPEC.md` into `docs/SYSTEM_FEATURES_DOCUMENTATION.md` / `docs/FEATURE_LIST.md`.
-- New user-facing features require a guide entry in `web/lib/guides/` (`/guides/[slug]`).
+- New user-facing features (or changes/removals of existing ones) require updating **both** the guide entry in `web/lib/guides/` (`/guides/[slug]`) and the in-app `"Did you know?"` tip catalog in `client/lib/constants/did-you-know-tips-catalog.ts` (keeping `permission` and `gate` accurate).
 - Log newly spotted unfixed bugs in `docs/KNOWN_BUGS.md`; move fixed bugs out of `docs/KNOWN_BUGS.md` (including summary/order tables) into `docs/FIXED_BUGS.md`.
 - Preserve durable customer insights, product opportunities, open non-code actions, and significant decisions in `docs/project-knowledge/` per `docs/AI_CONTEXT_POLICY.md`.
 

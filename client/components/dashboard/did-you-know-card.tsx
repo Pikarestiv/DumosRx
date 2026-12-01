@@ -9,8 +9,8 @@ import { useStore } from "@/lib/context/store-context";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import {
-  getInitialTipIndex,
   selectVisibleDidYouKnowTips,
+  shuffleDidYouKnowTips,
 } from "@/lib/constants/did-you-know-tips";
 
 const DISMISSED_SESSION_KEY = "drx_did_you_know_dismissed";
@@ -50,6 +50,9 @@ export function DidYouKnowCard() {
           canUseAuditMode: gates.canUseAuditMode,
           canUseAdvancedReports: gates.canUseAdvancedReports,
           canUseProcurement: gates.canUseProcurement,
+          canUseExpenses: gates.canUseExpenses,
+          canUseResellerCommission: gates.canUseResellerCommission,
+          canUseAiAssistant: gates.canUseAiAssistant,
           canAccessLoyaltyProgramPlan: gates.canAccessLoyaltyProgramPlan,
           canUseEcommerce: gates.canUseEcommerce,
           canCreateCustomPermissionGroups: gates.canCreateCustomPermissionGroups,
@@ -64,6 +67,9 @@ export function DidYouKnowCard() {
       gates.canUseAuditMode,
       gates.canUseAdvancedReports,
       gates.canUseProcurement,
+      gates.canUseExpenses,
+      gates.canUseResellerCommission,
+      gates.canUseAiAssistant,
       gates.canAccessLoyaltyProgramPlan,
       gates.canUseEcommerce,
       gates.canCreateCustomPermissionGroups,
@@ -71,23 +77,24 @@ export function DidYouKnowCard() {
     ],
   );
 
+  const randomizedTips = useMemo(() => shuffleDidYouKnowTips(tips), [tips]);
+
   const [dismissed, setDismissed] = useState(readSessionDismissed);
   const [stepOffset, setStepOffset] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
-    if (dismissed || isPaused || tips.length <= 1) return;
+    if (dismissed || isPaused || randomizedTips.length <= 1) return;
     const timer = setInterval(() => {
       setStepOffset((prev) => prev + 1);
     }, AUTO_ROTATE_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [dismissed, isPaused, tips.length, stepOffset]);
+  }, [dismissed, isPaused, randomizedTips.length, stepOffset]);
 
-  if (dismissed || tips.length === 0) return null;
+  if (dismissed || randomizedTips.length === 0) return null;
 
-  const baseIndex = getInitialTipIndex(user?.id ?? user?.role ?? "staff", tips.length);
-  const activeIndex = ((baseIndex + stepOffset) % tips.length + tips.length) % tips.length;
-  const activeTip = tips[activeIndex];
+  const activeIndex = ((stepOffset % randomizedTips.length) + randomizedTips.length) % randomizedTips.length;
+  const activeTip = randomizedTips[activeIndex];
 
   return (
     <section
@@ -128,7 +135,9 @@ export function DidYouKnowCard() {
                   variant="link"
                   size="sm"
                   className="h-auto px-0 py-0 text-[12.5px] font-semibold text-primary gap-1"
-                  onClick={() => router.push(activeTip.href!)}
+                  onClick={() => {
+                    if (activeTip.href) router.push(activeTip.href);
+                  }}
                 >
                   {activeTip.actionLabel ?? "Explore feature"}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

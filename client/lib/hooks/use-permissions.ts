@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useAuth, useOptionalAuth } from "@/lib/context/auth-context";
+import { useAuth } from "@/lib/context/auth-context";
 import { DEFAULT_GROUP_PERMISSIONS } from "@/lib/constants/permissions";
 import { buildGrantScope, type PermissionGrantScope } from "@/lib/permissions/grant-scope";
 
@@ -76,7 +76,14 @@ export function useOwnGrantScope(): PermissionGrantScope {
 }
 
 export function useHasPermission(key: string | string[], mode: "any" | "all" = "any"): boolean {
-  const auth = useOptionalAuth();
+  let auth: ReturnType<typeof useAuth> | undefined;
+  try {
+    // useAuth() calls useContext(AuthContext) unconditionally before throwing when unmounted.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    auth = useAuth();
+  } catch {
+    auth = undefined;
+  }
   const serializedKey = Array.isArray(key) ? key.join("|") : key;
 
   return useMemo(() => {

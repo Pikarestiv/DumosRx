@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import {
   selectVisibleDidYouKnowTips,
+  shuffleDidYouKnowTips,
   type FeatureGateSnapshot,
 } from "@/lib/constants/did-you-know-tips";
 
@@ -45,6 +46,9 @@ const starterGates: FeatureGateSnapshot = {
   canUseAuditMode: true,
   canUseAdvancedReports: false,
   canUseProcurement: true,
+  canUseExpenses: true,
+  canUseResellerCommission: false,
+  canUseAiAssistant: false,
   canAccessLoyaltyProgramPlan: false,
   canUseEcommerce: false,
   canCreateCustomPermissionGroups: false,
@@ -56,6 +60,9 @@ const proGates: FeatureGateSnapshot = {
   canUseAuditMode: true,
   canUseAdvancedReports: true,
   canUseProcurement: true,
+  canUseExpenses: true,
+  canUseResellerCommission: true,
+  canUseAiAssistant: true,
   canAccessLoyaltyProgramPlan: true,
   canUseEcommerce: true,
   canCreateCustomPermissionGroups: true,
@@ -166,8 +173,8 @@ describe("DidYouKnowCard & role/plan tip filtering", () => {
     const secondHeading = screen.getByRole("heading", { level: 2 }).textContent;
     expect(secondHeading).not.toBe(firstHeading);
 
-    // Cashier has 2 tips: pos-proforma-quotes (locked on Starter) and customer-requested-products (unlocked).
-    if (!screen.queryByText("Available only on Pro & Enterprise")) {
+    // Cashier has multiple tips with process_sales; advance until the Pro-gated tip appears.
+    for (let i = 0; i < 8 && !screen.queryByText("Available only on Pro & Enterprise"); i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Next feature tip" }));
     }
     expect(screen.getByText("Available only on Pro & Enterprise")).toBeTruthy();
@@ -176,5 +183,17 @@ describe("DidYouKnowCard & role/plan tip filtering", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss feature tips for this session" }));
     expect(screen.queryByText(/Did you know\?/i)).toBeNull();
+  });
+
+  it("randomizes tip order via shuffleDidYouKnowTips without dropping items", () => {
+    const input = ["a", "b", "c", "d", "e"];
+    const deterministicRng = (() => {
+      let idx = 0;
+      const seq = [0.1, 0.8, 0.3, 0.6];
+      return () => seq[idx++ % seq.length];
+    })();
+    const shuffled = shuffleDidYouKnowTips(input, deterministicRng);
+    expect(shuffled).toHaveLength(input.length);
+    expect(shuffled.sort()).toEqual([...input].sort());
   });
 });

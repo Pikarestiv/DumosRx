@@ -245,10 +245,15 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 
 ### Public Store Directory ("Stores Near You")
 
-- **Trigger / Timing:** Revisit once a critical mass of active storefronts (`/s/[slug]`) is live across key cities/neighborhoods.
-- **Description:** A searchable public directory on `dumosrx.com/stores` allowing shoppers to discover nearby pharmacies and retail stores by city/LGA/neighborhood, business vertical (Pharmacy, Supermarket, Beauty, Hardware, etc.), or in-stock product availability, routing shoppers straight into each store's `/s/[slug]` storefront.
-- **Value:** Drives organic customer discovery and repeat orders to DumosRx merchants (especially Starter/Pro/Enterprise stores opting into online visibility), turning DumosRx from back-office software into a local commerce acquisition channel.
-- **Dependencies:** Store city/state/coordinates (opt-in location pin), storefront active status, and `StorefrontEntitlements` opt-in.
+- **Trigger / Timing:** Ready to build whenever prioritized — does **not** require waiting for a large customer base.
+- **Description:** A searchable public directory on `dumosrx.com/stores` listing pharmacies and retail stores by city/LGA/neighborhood, business vertical (Pharmacy, Supermarket, Beauty, Hardware, etc.), and opening hours. DumosRx can seed and curate public pharmacy/retail listings even for stores not yet using DumosRx (basic listing: name, address/area, phone, vertical), while giving **DumosRx customers exclusive directory superpowers**.
+- **Customer-Only Directory Exclusives (vs. Unclaimed / Non-Customer Listings):**
+  - **Verified DumosRx Store badge** and direct link to their live `/s/[slug]` online storefront.
+  - **Real-time in-stock & service availability search** ("In stock now" / bookable services for Enterprise stores) so shoppers can find which nearby pharmacy actually has a drug in stock before leaving home.
+  - **Instant WhatsApp, Pay-on-Delivery, or Paystack online ordering** directly from the directory card.
+  - **Owner-controlled promotions, delivery radius/fees, and live holiday hours** synced from store settings.
+  - **Inbound Acquisition Funnel:** Unclaimed non-customer listings display a subtle `"Own this pharmacy? Claim & launch your online store on DumosRx"` CTA.
+- **Dependencies:** Store city/state/coordinates (opt-in location pin), curated directory seed table/admin CRUD, and `StorefrontEntitlements` opt-in for customer exclusives.
 
 ---
 

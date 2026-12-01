@@ -123,6 +123,13 @@ describe.each([
     expect(toastInfo).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the expiry and leaves the lot empty when a dropped separator makes the numeric lot undelimitable", () => {
+    const { line, lotInput } = scanAndConfirm("010950110153000317261231102411170630");
+    expect(line.lot_number).toBe("");
+    expect(line.expiry_date).toBe("2026-12-31");
+    expect(lotInput.value).toBe("");
+  });
+
   it("keeps a typed plain lot as-is with no GS1 toast", () => {
     const { line } = scanAndConfirm("MANUAL-LOT-5");
     expect(line.lot_number).toBe("MANUAL-LOT-5");

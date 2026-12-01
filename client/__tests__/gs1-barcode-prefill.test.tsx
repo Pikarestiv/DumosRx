@@ -125,12 +125,31 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     expect(parseGs1Barcode("BATCH-2026-A")).toBeNull();
   });
 
-  it("refuses to guess when a scanner drops the GS separator after a variable-length lot or serial", () => {
-    expect(parseGs1Barcode("010950110153000310LOT12317271231")).toBeNull();
-    expect(parseGs1Barcode("010950110153000310LOT1231727123121SER")).toBeNull();
-    expect(parseGs1Barcode("010950110153000321SER0011727123110LOT1")).toBeNull();
-    expect(parseGs1Barcode("010950110153000310ABCDEFGHIJKLMNOPQRSTUVWXYZ")).toBeNull();
-    expect(parseGs1Barcode("010950110153000310ABCDEFGHIJKLMNOPQRSTUVWXYZ\x1d17271231")).toBeNull();
+  it("keeps the GTIN and expiry but drops a lot or serial it cannot delimit, never truncating or guessing it", () => {
+    const gtinOnly = { gtin: "09501101530003", ean13: "9501101530003" };
+    expect(parseGs1Barcode("010950110153000310LOT12317271231")).toEqual(gtinOnly);
+    expect(parseGs1Barcode("010950110153000310LOT1231727123121SER")).toEqual(gtinOnly);
+    expect(parseGs1Barcode("010950110153000321SER0011727123110LOT1")).toEqual(gtinOnly);
+    expect(parseGs1Barcode("010950110153000310ABCDEFGHIJKLMNOPQRSTUVWXYZ")).toEqual(gtinOnly);
+    expect(parseGs1Barcode("010950110153000310ABCDEFGHIJKLMNOPQRSTUVWXYZ\x1d17271231")).toEqual({
+      ...gtinOnly,
+      expiryDate: "2027-12-31",
+    });
+
+    expect(parseGs1Barcode("010950110153000317261231" + "10ABC\x1d21123411170630999")).toEqual({
+      ...gtinOnly,
+      expiryDate: "2026-12-31",
+      batchNumber: "ABC",
+    });
+    expect(parseGs1Barcode("010950110153000317261231" + "102411170630")).toEqual({
+      ...gtinOnly,
+      expiryDate: "2026-12-31",
+    });
+
+    const items: AuditItem[] = [
+      { id: "prod-1", name: "Amoxil 500mg", sku: "SKU-1", category: "Antibiotics", barcode: "9501101530003", systemQty: 1 },
+    ];
+    expect(findAuditItemByScanCode(items, "010950110153000317261231102411170630")?.id).toBe("prod-1");
 
     expect(parseGs1Barcode("010950110153000310LOT123\x1d17271231\x1d21SER")).toEqual({
       gtin: "09501101530003",

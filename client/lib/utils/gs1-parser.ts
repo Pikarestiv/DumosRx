@@ -146,6 +146,7 @@ function parseRawGs1(cleaned: string): Gs1ParsedData | null {
 
   const result: Gs1ParsedData = {};
   let pos = 0;
+  let droppedUndelimitedValue = false;
 
   while (pos < cleaned.length) {
     if (cleaned[pos] === "\x1d") {
@@ -171,9 +172,9 @@ function parseRawGs1(cleaned: string): Gs1ParsedData | null {
       const gsIdx = cleaned.indexOf("\x1d", pos);
       const endIdx = gsIdx === -1 ? cleaned.length : gsIdx;
       const chunk = cleaned.slice(pos, endIdx);
-      if (chunk.length > 20) return null;
-      if (gsIdx === -1 && hasEmbeddedDateAi(chunk)) return null;
-      applyAiValue(result, ai, chunk);
+      const undelimited = chunk.length > 20 || (gsIdx === -1 && hasEmbeddedDateAi(chunk));
+      if (undelimited) droppedUndelimitedValue = true;
+      else applyAiValue(result, ai, chunk);
       pos = gsIdx === -1 ? cleaned.length : gsIdx + 1;
       continue;
     }
@@ -189,7 +190,7 @@ function parseRawGs1(cleaned: string): Gs1ParsedData | null {
     result.serialNumber,
   ].filter(Boolean).length;
 
-  if (!hasGroupSeparator && fieldCount < 2) {
+  if (!hasGroupSeparator && fieldCount < 2 && !(droppedUndelimitedValue && result.gtin)) {
     return null;
   }
 

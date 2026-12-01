@@ -4,11 +4,11 @@ DumosRx gives you complete control over how your store looks, operates, and stay
 
 **Appearance:** Choose Light, Dark, or System theme, pick from named color palettes, and customize your sidebar behavior — your device, your preference.
 
-**Business Info:** Set your business vertical (Pharmacy, Grocery, Supermarket, or General — unlocking the right terminology and modules for your business), manage your business details and logo, and configure your public storefront if you sell online.
+**Business Info & Online Storefront:** Choose from 12 business verticals (Pharmacy, Supermarket, Grocery, General Store, Beauty & Cosmetics, Hardware & Building Materials, Fashion & Clothing, Electronics & Phones, Auto Parts, Stationery & Books, Agro & Farm Supplies, and Other — tailoring terminology and modules to your store), manage business details and logo, and configure your public online storefront (Starter opt-in up to 50 items, Pro up to 300 items, Enterprise unlimited with card payments and services).
 
 **Branches:** Managing more than one location? Add and manage every store branch on your account from a single screen.
 
-**Staff & Role-Based Access:** Create accounts for your team and assign each one a role — Admin, Manager, Specialist, Cashier, or Auditor — that determines exactly what they can see and do in the app. Update roles anytime as your team grows.
+**Staff & Custom Permissions:** Create accounts for your team, assign roles (Admin, Manager, Specialist, Cashier, or Auditor) or custom permission groups, and deactivate or restore deleted accounts while keeping historical audit trails intact.
 
 **Payment Methods:** Turn on the payment types your store accepts — Cash, Card, Transfer, Credit, and Mixed — and manage your destination bank/terminal accounts for clean reconciliation.
 
@@ -20,7 +20,7 @@ DumosRx gives you complete control over how your store looks, operates, and stay
 
 **Notifications:** Configure low-stock and expiry warnings so you're alerted before a shortage or expiration becomes a problem.
 
-**Data & Sync:** See your cloud sync status at a glance, control how often your data syncs automatically (on Pro and Enterprise plans), and download a local backup anytime for extra peace of mind.
+**Data & Sync:** See your cloud sync status at a glance, control automatic sync intervals (Starter, Pro, and instant sync on Enterprise), link tills with 8-character re-link codes, and download/restore local backups anytime.
 
 **Security:** Change your login PIN and set an auto-lock timer to keep your store's terminal secure when it's unattended.
 

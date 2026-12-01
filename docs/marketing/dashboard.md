@@ -4,7 +4,7 @@ The moment you log in, DumosRx gives you a clear picture of how your store is do
 
 **Today's Sales:** See your net revenue for the day at a glance, with a quick comparison to yesterday so you always know if business is trending up or down.
 
-**Total Products & Inventory Value:** Know exactly how many products you carry, across how many categories, and what your entire stock is worth in Naira — updated automatically as you buy and sell.
+**Total Products & Inventory Value:** Know exactly how many products you carry, across how many categories, and what your entire stock is worth in your store's currency — updated automatically as you buy and sell.
 
 **Orders Today:** A running count of completed sales, so you can feel the pace of the day without leaving the dashboard.
 

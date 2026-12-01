@@ -1,6 +1,6 @@
 # 💸 Expenses
 
-Know exactly where your money is going — DumosRx makes tracking operating costs quick and clear, available on our Pro and Enterprise plans.
+Know exactly where your money is going — DumosRx makes tracking operating costs quick and clear, available on Starter, Pro, and Enterprise plans.
 
 **Simple Expense Logging:** Record expenses in seconds — category, description, amount, date, and payment method. Categories cover the essentials: Rent, Utilities, Salaries, Maintenance, Marketing, and more.
 

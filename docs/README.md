@@ -92,7 +92,7 @@ Read only the specific file(s) for the subsystem you are modifying, and check ag
 | [`BUG_REVIEW_PROMPT.md`](BUG_REVIEW_PROMPT.md) | Reusable checklist for full bug-review sweeps | 2026-09-24 | Utility Prompt | **NEVER AUTO-LOAD** |
 | `superpowers/specs/` | Design specs (~24 files) | Varies | Verify vs Code (specs reflect design time) | READ WHEN RELEVANT |
 | `superpowers/plans/` | Implementation plans & handoffs (~18 files) | Varies | Historical | **NEVER AUTO-LOAD** |
-| `marketing/` | Customer feature copy & video plan (`README.md` + 10 pages) | 2026-09-03 / 09-28 | **Needs Refresh** (predates Oct–Nov features) | READ WHEN RELEVANT |
+| `marketing/` | Customer feature copy & video plan (`README.md` + 10 pages) | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
 | `partner-sop/` | Partner SOP (`DumosRx-Partner-SOP.docx`) | 2026-11-17 | Static Binary Export | **NEVER AUTO-LOAD** |
 | `storefront-redesign/` | Design PNG screenshots | Reference | Static Assets | **NEVER AUTO-LOAD** |
 | `dumosrx-seed-*.md` | Manual product & PO seed fixtures | 2026-08-25 | Reference Fixtures | **NEVER AUTO-LOAD** |

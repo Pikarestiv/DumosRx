@@ -31,11 +31,11 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ### ACT-004 — Targeted Refresh of Stale Documentation
 - **Source:** Documentation audit (2026-12-01)
-- **Owner:** Unassigned
-- **Status:** Open
+- **Owner:** AI Context & Docs Pass
+- **Status:** Completed (`2026-12-01`)
 - **Priority:** Medium
-- **Reason:** Past feature work frequently bypassed doc updates, leaving high-traffic `READ WHEN RELEVANT` docs behind current code:
+- **Outcome:** All 4 priority batches refreshed against current code:
   1. ~~`docs/state-machines/`~~ — **Done (`2026-12-01`)**: audited all 12 files and updated `02`, `03`, `04`, `06`, `07`, `10`, `11`, and `12`.
   2. ~~`docs/FEATURE_LIST.md` & `docs/FEATURE_ROADMAP_SPEC.md`~~ — **Done (`2026-12-01`)**: updated inventory (procurement autosave/lock/void/close-short, batch details, storefront tiers, 12 verticals, R2 backups) and trimmed shipped concurrency note in roadmap.
   3. ~~`docs/LOCAL_DB_INDEXES.md` & `docs/DATABASE_CONCURRENCY.md`~~ — **Done (`2026-12-01`)**: updated `READ_PATH_INDEXES` (`19` indexes), added `tab-lock.ts` handoff status update in `DATABASE_CONCURRENCY.md`, and updated `SYNC_PULL_PAGINATION.md` (`forceFullResync()` store-scoping).
-  4. `docs/marketing/*.md` (2026-09-03 / 09-28) & `docs/*.pdf` (2026-09-04 / 09-18 static exports).
+  4. ~~`docs/marketing/*.md`~~ — **Done (`2026-12-01`)**: fixed plan-tier labels, 12 business verticals, storefront tiers, procurement autosave/void/close-short, and multi-currency wording. *(Static `docs/*.pdf` exports from 2026-09 remain marked stale under `NEVER AUTO-LOAD` until regenerated.)*

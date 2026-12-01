@@ -1,5 +1,4 @@
 import { toast } from "sonner";
-import { isDatabaseInitialized } from "@/lib/db/core";
 import {
   findArrivedCustomerRequests,
   markRequestedProductsArrived,
@@ -11,13 +10,6 @@ export async function notifyArrivedCustomerRequests(
   poId: string,
   receivedItems?: ReceivedItem[],
 ): Promise<ArrivedCustomerRequestMatch[]> {
-  if (
-    typeof process !== "undefined" &&
-    Boolean(process.env.VITEST) &&
-    !isDatabaseInitialized()
-  ) {
-    return [];
-  }
   try {
     const matches = await findArrivedCustomerRequests(poId, receivedItems);
     for (const match of matches) {

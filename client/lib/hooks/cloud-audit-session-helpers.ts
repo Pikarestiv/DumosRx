@@ -1,6 +1,7 @@
 import type { CloudAuditSession, CloudAuditSessionItem } from "@/lib/api/audit-sessions";
 import type { AuditItem } from "@/components/stock-batch/stock-audits";
 import { isAuditItemCounted } from "@/components/stock-batch/audit-derivations";
+import { hasAuditSyncConflict } from "@/components/stock-batch/audit-sync-conflicts";
 import { pendingAuditSessionIds } from "./cloud-audit-pending-ops";
 
 export function unsyncedItems(
@@ -11,18 +12,19 @@ export function unsyncedItems(
 }
 
 export function toCloudItem(item: AuditItem): CloudAuditSessionItem {
+  const unconfirmed = hasAuditSyncConflict(item);
   return {
     product_id: item.id,
     system_quantity: item.systemQty,
     baseline_quantity: item.baselineQty ?? null,
-    counted_quantity: item.countedQty ?? null,
+    counted_quantity: unconfirmed ? null : (item.countedQty ?? null),
     cost_price: item.costPrice ?? null,
     counted_cost_price: item.countedCostPrice ?? null,
     selling_price: item.sellingPrice ?? null,
     counted_selling_price: item.countedSellingPrice ?? null,
-    counted: Boolean(item.counted),
+    counted: !unconfirmed && Boolean(item.counted),
     notes: item.reason ?? null,
-    counted_at: item.countedAt ?? null,
+    counted_at: unconfirmed ? null : (item.countedAt ?? null),
   };
 }
 

@@ -167,6 +167,36 @@ describe("Cloud Audit Session Helpers", () => {
   });
 });
 
+describe("an unconfirmed sync-conflict row in a cloud Cycle Count session", () => {
+  const flagged: AuditItem = {
+    id: "p1",
+    name: "Amoxil",
+    sku: "A-1",
+    category: "c",
+    systemQty: 4,
+    baselineQty: 4,
+    countedQty: 6,
+    counted: true,
+    countedAt: "2026-12-01T10:00:00.000Z",
+    syncConflictPreviousQty: 10,
+  };
+
+  it("is shared as not yet counted, so a till that takes over must count or confirm it again", () => {
+    const cloud = toCloudItem(flagged);
+    expect(cloud).toMatchObject({ product_id: "p1", counted: false, counted_quantity: null, counted_at: null });
+
+    const tillB: AuditItem[] = [{ id: "p1", name: "Amoxil", sku: "A-1", category: "c", systemQty: 4 }];
+    const [merged] = mergeCloudItemsIntoLocal(tillB, [cloud]);
+    expect(merged.counted).toBeUndefined();
+    expect(merged.countedQty).toBeUndefined();
+  });
+
+  it("is shared as counted again once confirmed", () => {
+    const confirmed = { ...flagged, syncConflictPreviousQty: undefined };
+    expect(toCloudItem(confirmed)).toMatchObject({ counted: true, counted_quantity: 6, baseline_quantity: 4 });
+  });
+});
+
 describe("Cloud Audit Session API Client", () => {
   beforeEach(() => {
     vi.restoreAllMocks();

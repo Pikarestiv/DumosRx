@@ -2050,7 +2050,11 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
   `selectAuditSyncConflicts()` (`audit-sync-conflicts.ts`) is non-empty; a
   row whose product was deleted never counts, since it is not submitted.
   Confirm (`useConfirmAuditSyncConflict()`, which leaves `countedAt` alone) or
-  re-entering the count clears the flag. Rows the pull did not change are untouched. Decision:
+  re-entering the count clears the flag. The flag is local only (no synced or
+  cloud-session column): while it is set, `toCloudItem()` shares the row with
+  the cloud Cycle Count session as uncounted (`counted: false`, null
+  quantity and time), so a till that takes the session over has to count the
+  row itself rather than inherit an unconfirmed figure. Rows the pull did not change are untouched. Decision:
   `docs/project-knowledge/decision-log.md` DEC-004. Outcomes:
   - success, an unlinked till (no cloud to pull) or a plan without cloud sync
     proceeds seamlessly (with a post-sync diff banner when background sync ran);

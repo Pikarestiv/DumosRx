@@ -37,6 +37,16 @@ The review concluded the sync engine should **not** be rewritten: every defect t
 - **Cost:** Free tier: 1M events/mo.
 - **Effort:** ~half a day.
 
+### Approved 2026-12-01 Batch (In Progress — see `DEC-003`)
+
+- **Cycle Count UX Overhaul:** Open cached stock immediately with background sync + post-sync change summary, optional Blind Count toggle, Scan-to-Jump + `+/-` steppers, multi-location filter (`products.location` + `stock_batches.location`), and replace inline cost/selling inputs with pencil icons opening the Batch Cost and Edit Product modals in place.
+- **Role- & Plan-Aware "Did You Know?" Discovery Card:** Surface feature tips strictly gated by the active user's permissions, showing plan-tier availability badges when plan-gated.
+- **Dead Stock & "Will Expire Before Sold" Exposure:** Trapped capital in 30/60/90-day zero-sale products plus batches projected to expire before selling out at 30-day velocity.
+- **Batch Recall / Customer Traceability:** Lookup any batch/lot via `sale_item_batches` to see every customer/sale that received it and remaining units on hand.
+- **PO Supplier Price History & Multi-Branch Rebalance Cue:** Show last/cheapest supplier unit costs inline on PO lines, and flag excess/expiring stock at sibling branches with a quick Stock Transfer handoff.
+- **Customer-Linked Requested Products (Special Orders):** Optional customer name/phone on POS requested items, prompting staff when received on a PO.
+- **Optional GS1 DataMatrix & Barcode Prefill:** Parse `(01)` GTIN + `(17)` Expiry + `(10)` Lot on scan and prefill online barcode metadata when found.
+
 ---
 
 ## 🟡 Small (1–3 days)

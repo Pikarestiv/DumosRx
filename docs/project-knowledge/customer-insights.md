@@ -22,9 +22,13 @@ Verified customer feedback, operational friction, and recurring patterns. Never 
 - **Related Feature:** `client/lib/context/auth-login.ts`, `client/lib/db/queries/auth.ts`
 - **Status:** Workaround communicated; UX decision tracked in `PO-002`
 
-### CI-003 — Production live store operating multi-day stock audit during deploys
-- **Date / Source:** 2026-11-27 (Nest Agidi store — Cynthia)
-- **Business Type:** Pharmacy
-- **Observation:** Stores run multi-day / active stock audits across live releases. Any schema migration, sync cursor change, or background `products` mutation (`StorefrontListingTrimmer`) must never discard local `stock_audit_drafts` or create sync deadlocks on `audit_sessions`.
-- **Related Feature:** `client/lib/hooks/use-stock-audit-draft.ts`, `laravel-server/app/Services/Audit/AuditSessionService.php`
-- **Status:** Verified safe on `dev` (`fad170fe`); ongoing operational constraint
+### CI-003 — Store owners enter stock audit counts while staff count shelves across multiple locations
+- **Date / Source:** 2026-11-27 & 2026-12-01 (Nest Agidi store — Cynthia; founder operational confirmation)
+- **Business Type:** Pharmacy / Retail
+- **Observation:**
+  1. Full physical stock audits currently take **2–3 days per store** and run across active trading/deploys.
+  2. **Who enters data:** Store owners typically oversee the audit and enter counts into the stock audit table themselves while staff physically count the shelves (so multi-staff concurrent write sessions are low priority right now).
+  3. **Counting mechanics:** Scanning 10 packets one-by-one (`scan-to-+1`) is slower than counting 10 by eye and typing `10` (or stepping with `+`/`-`); barcode scanning should **jump to the product**, not auto-increment.
+  4. **Multi-location reality:** A single product frequently sits in **2–3 physical places** in the same store (e.g., front shelf, dispensary, back store room).
+- **Related Feature:** `client/components/stock-batch/stock-audits.tsx`, `client/lib/hooks/use-stock-audit-draft.ts`, `laravel-server/app/Services/Audit/AuditSessionService.php`
+- **Status:** Confirmed; driving `DEC-003` and `PO-001` implementation

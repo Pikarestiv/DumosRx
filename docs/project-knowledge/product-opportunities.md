@@ -7,14 +7,14 @@ Allowed statuses: `Idea` | `To Investigate` | `Under Evaluation` | `Approved` | 
 ## Opportunities
 
 ### PO-001 — Stock Audit (Cycle Count) Speed & UX Optimisation
-- **Status:** `To Investigate` (raised 2026-12-01)
-- **Problem:**
-  1. `usePreAuditSync` hides the count sheet behind a blocking spinner for up to 60s on slow networks before the user can even browse/search.
-  2. `useCloudAuditSession.initSession` sends every product (`localItems.map(toCloudItem)`) on initial `POST /app/audit-sessions` even when uncounted.
-  3. Counting uses manual `EditableNumberCell` (tap/type/blur) with no hardware/camera barcode scan auto-increment, no quick "Match" / keyboard Enter-to-next-row flow, and no per-category progress breakdown.
-  4. `submitStockAudit` queries `getProductStockQuantity` and `getBatchesForProduct` sequentially per adjusted item.
-- **Value:** Faster shelf counting for large catalogs (e.g. Nest Agidi, new QuickBooks switchers) and better mobile usability.
-- **Dependencies / Risks:** Must preserve live `baselineQty` re-read accuracy (`useAuditCounting`) and multi-till `audit_sessions` lease integrity (`docs/state-machines/07-stock-audit-and-distributed-leases.md`).
+- **Status:** `In Development` (approved 2026-12-01; see `DEC-003`)
+- **Approved Scope:**
+  1. Open cached stock immediately while syncing in background, surfacing sync status + post-sync summary of *if and what changed*.
+  2. Optional **Blind Count** mode toggle.
+  3. **Scan-to-Jump** (USB/Bluetooth wedge + camera barcode locates product; no scan-to-`+1`) + POS-style **`+` / `-` steppers** on `Counted Qty`.
+  4. **Multi-location support** (comma-separated `products.location` + distinct `stock_batches.location` values) with a Location filter pill.
+  5. **Pencil modal triggers** on `Cost Price` (opens batch cost breakdown/edit modal in place) and `Selling Price` (opens edit product modal in place), removing wide inline price-edit/diff columns.
+- **Deferred Sub-Items:** Multi-staff concurrent audit writing (`Deferred` per `CI-003` — owners enter counts while staff count shelves).
 
 ### PO-002 — Multi-Branch Staff Login Disambiguation
 - **Status:** `To Investigate` (raised 2026-11-28)
@@ -29,3 +29,22 @@ Allowed statuses: `Idea` | `To Investigate` | `Under Evaluation` | `Approved` | 
 - **Problem:** Prospects on legacy tools (e.g. QuickBooks 2013) delay switching until they finish a painful manual stock-take (`CI-001`).
 - **Value:** Shortens sales cycle by turning Cycle Count into an onboarding wedge rather than a prerequisite.
 - **Next Step:** Validate messaging with Pharm Ify COUTH Ada and document in `docs/GTM_STRATEGY.md` if effective.
+
+### PO-004 — Optional Product MRZ / GS1 DataMatrix & Barcode Prefill
+- **Status:** `Approved` (optional convenience prefill, 2026-12-01)
+- **Scope:** Parse GS1 DataMatrix `(01)` GTIN + `(17)` Expiry + `(10)` Batch/Lot offline and optionally look up barcode metadata (local cross-store / Open Food & Beauty Facts when online), **prefilling fields only when found** without blocking manual entry.
+
+### PO-005 — Approved Retail & Pharmacy Intelligence Suite
+- **Status:** `Approved` (2026-12-01; see `DEC-003` & [`../FEATURE_ROADMAP_SPEC.md`](../FEATURE_ROADMAP_SPEC.md))
+- **Approved Items:**
+  1. **Dead Stock (`30/60/90d`) & Will-Expire-Before-Sold** capital exposure report.
+  2. **Inline PO Supplier Price History** (`"Last bought at ₦X from Supplier A (vs ₦Y from B)"`).
+  3. **Instant Drug Recall / Batch-to-Customer Traceability** (`sale_item_batches` lookup).
+  4. **Lightweight Multi-Branch PO Rebalance Cue** -> 1-click Stock Transfer.
+  5. **Customer-Linked `Requested Products` (Special Orders)** -> arrival prompt on PO receiving.
+- **Remaining Unapproved Idea:** Weight-embedded EAN-13 scale barcode parsing (`20`–`29` prefixes) for supermarkets (`Idea`).
+
+### PO-006 — Role- & Plan-Aware "Did You Know?" Tips + Optional Saturday Digest Email
+- **Status:** In-app card `Approved`; Saturday email `Idea` (raised 2026-12-01)
+- **In-App Card (`Approved`):** Rotating `"Did you know?"` feature discovery card filtered strictly by the viewer's role permissions (never advertise features a staff role cannot access), and badged with plan availability (`"Available on Pro & Enterprise"` / `"Enterprise"`) when gated by subscription tier.
+- **Saturday Feature-Tip Email (`Idea`):** Occasional Saturday email highlighting underused features tailored to store owners (`Idea` — thinking out loud, not yet scheduled for build).

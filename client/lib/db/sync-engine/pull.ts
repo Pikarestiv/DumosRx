@@ -81,7 +81,7 @@ export async function pullChanges(
 
     if ((await countDeferredStockDeltas()) > 0) {
       await transaction(async () => {
-        unresolvedDeltas.push(...(await applyDeferredStockDeltas()));
+        unresolvedDeltas.push(...(await applyDeferredStockDeltas({ storeId: windowStoreId })));
       });
     }
 

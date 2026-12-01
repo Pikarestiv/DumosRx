@@ -24,7 +24,7 @@ export async function finishPullRound(
     deferredMovementPageCursor !== null
   ) {
     await transaction(async () => {
-      unresolvedDeltas.push(...(await applyDeferredStockDeltas()));
+      unresolvedDeltas.push(...(await applyDeferredStockDeltas({ storeId: windowStoreId })));
       if (deferredMovementCursor !== null) {
         await execute(PULL_PROGRESS.completeWindow, [
           windowStoreId,

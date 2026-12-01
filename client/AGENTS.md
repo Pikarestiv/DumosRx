@@ -1776,6 +1776,15 @@ in `pull-round-end.ts`.
   same reporting threshold (so roughly one re-pull per ten rounds, not per
   round), and it is scoped to the one table that can settle the delta — and, since A-218, it spends from
   the same per-table rewind budget as the push side (see below).
+  **Only the round's own store counts (A-434).** The table is device-wide but
+  pull windows are per store (A-249), and a round sends one `X-Store-Id`, so
+  a deferral whose movement belongs to another store (a sibling branch the
+  device pulled once, then switched away from) cannot be settled by this
+  round. Such a row is still settled if its batch is already on the device,
+  but its attempts are not counted, it is not reported, and it does not
+  rewind the active store's `stock_batches` window; it counts again when that
+  store is next the active one. A movement with no `store_id`, and a round
+  with no store (`''`, header-less, all owned stores), count as in scope.
   `stock_movements`' cursor stamps (both the window stamp and
   the mid-window position) are still held back and committed in the same
   transaction as the drain. Within a page, `stock_batches` is sorted first

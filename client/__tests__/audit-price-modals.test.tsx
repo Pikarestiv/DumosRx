@@ -139,4 +139,45 @@ describe("AuditPriceModals", () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1));
     expect(String(toastSuccess.mock.calls[0][0])).toMatch(IMMEDIATE_NOTICE);
   });
+  it("keeps what the user typed when the page re-renders with a fresh but equal product list, and still resets for a different product", async () => {
+    db.run(
+      `INSERT INTO products (id, store_id, name, base_unit, selling_price, barcode, created_at, updated_at, _deleted)
+       VALUES ('p-2', 'store-a', 'Ventolin Inhaler', 'Pack', 4500, '5000158100015', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 0)`,
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const tree = (sellingProductId: string, rawProducts: ProductWithDetails[]) => (
+      <QueryClientProvider client={client}>
+        <AuditPriceModals
+          costProductId={null}
+          onCloseCostModal={vi.fn()}
+          sellingProductId={sellingProductId}
+          onCloseSellingModal={vi.fn()}
+          onSwitchCostToSelling={vi.fn()}
+          rawProducts={rawProducts}
+          canViewCost
+          canEditCost
+        />
+      </QueryClientProvider>
+    );
+
+    const { rerender } = render(tree("p-1", await getProductsWithDetails()));
+    const price = (await screen.findByLabelText(/Selling Price/i, { selector: "input" })) as HTMLInputElement;
+    expect(price.value).toBe("1800");
+    fireEvent.change(price, { target: { value: "2100" } });
+    const barcode = screen.getByLabelText(/Barcode \(Optional\)/i) as HTMLInputElement;
+    fireEvent.change(barcode, { target: { value: "(01)05000101054321(17)280531(10)B44" } });
+    fireEvent.blur(barcode);
+
+    rerender(tree("p-1", await getProductsWithDetails()));
+
+    expect((screen.getByLabelText(/Selling Price/i, { selector: "input" }) as HTMLInputElement).value).toBe("2100");
+    expect((screen.getByLabelText(/Barcode \(Optional\)/i) as HTMLInputElement).value).toBe("5000101054321");
+
+    rerender(tree("p-2", await getProductsWithDetails()));
+
+    await waitFor(() =>
+      expect((screen.getByLabelText(/Selling Price/i, { selector: "input" }) as HTMLInputElement).value).toBe("4500"),
+    );
+    expect((screen.getByLabelText(/Barcode \(Optional\)/i) as HTMLInputElement).value).toBe("5000158100015");
+  });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getStockBatchesForProductDetails } from "@/lib/db/queries/inventory";
 import { queryKeys } from "@/lib/query-keys";
@@ -54,7 +54,12 @@ export function AuditPriceModals({
   }, [rawProducts]);
 
   const costProduct = resolveProduct(costProductId);
-  const sellingProduct = resolveProduct(sellingProductId);
+  const resolvedSelling = resolveProduct(sellingProductId);
+  const [sellingSnapshot, setSellingSnapshot] = useState<ProductViewModel | null>(null);
+  if ((sellingSnapshot?.id ?? null) !== (resolvedSelling?.id ?? null)) {
+    setSellingSnapshot(resolvedSelling);
+  }
+  const sellingProduct = sellingSnapshot?.id === resolvedSelling?.id ? sellingSnapshot : resolvedSelling;
 
   const { data: batches } = useQuery({
     ...queryKeys.products.batches(costProductId ?? ""),

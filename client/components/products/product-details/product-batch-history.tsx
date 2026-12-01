@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Boxes, ChevronDown, ChevronUp, Pencil } from "lucide-react";
+import { Boxes, ChevronDown, ChevronUp, Pencil, ShieldAlert } from "lucide-react";
 import { HintTooltip } from "@/components/ui/hint-tooltip";
+import { BatchRecallTraceDialog } from "@/components/stock-batch/batch-recall-trace-dialog";
 import type { StockBatch } from "@/lib/types/stock-batch";
 import { formatCurrency } from "@/lib/utils";
 import { formatDateSafe, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
@@ -42,6 +43,7 @@ export function ProductBatchHistory({
   const [expandedBatchId, setExpandedBatchId] = useState<string | null>(
     highlightBatchId || (batches.length === 1 ? batches[0]?.id : null),
   );
+  const [traceBatchId, setTraceBatchId] = useState<string | null>(null);
   const [prevHighlightBatchId, setPrevHighlightBatchId] = useState(highlightBatchId);
   if (highlightBatchId && prevHighlightBatchId !== highlightBatchId) {
     setPrevHighlightBatchId(highlightBatchId);
@@ -135,6 +137,20 @@ export function ProductBatchHistory({
                 Batch #{batch.batch_number || "Default"}
               </span>
               <div className="flex items-center gap-2">
+                <HintTooltip text="Trace sales & customer recall">
+                  <button
+                    type="button"
+                    aria-label={`Trace batch ${batch.batch_number || "Default"}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setTraceBatchId(batch.id);
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-destructive transition-colors"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                  </button>
+                </HintTooltip>
                 {onEditBatch && (
                   <HintTooltip text="Edit batch">
                     <button
@@ -221,6 +237,15 @@ export function ProductBatchHistory({
           </div>
         );
       })}
+      {traceBatchId && (
+        <BatchRecallTraceDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setTraceBatchId(null);
+          }}
+          initialBatchId={traceBatchId}
+        />
+      )}
     </div>
   );
 }

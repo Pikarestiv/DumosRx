@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Clock, Hourglass, PackageX } from "lucide-react";
+import { AlertTriangle, Clock, Hourglass, PackageX, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BatchRecallTraceDialog } from "./batch-recall-trace-dialog";
 import { queryKeys } from "@/lib/query-keys";
 import {
   getDeadStockExposure,
@@ -33,6 +34,7 @@ export function StockCapitalInsights({
   const { canSeeQuantities } = useStockVisibility();
   const [activeView, setActiveView] = useState<"dead_stock" | "expiry_velocity">("dead_stock");
   const [windowDays, setWindowDays] = useState<DeadStockWindowDays>(30);
+  const [recallOpen, setRecallOpen] = useState(false);
 
   const money = (amount: number) => formatCurrency(amount, storeProfile?.currency);
 
@@ -68,7 +70,18 @@ export function StockCapitalInsights({
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-border bg-muted/40 p-1 self-start">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setRecallOpen(true)}
+            className="h-8 gap-1.5 text-[12px]"
+          >
+            <ShieldAlert className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
+            Batch Recall Lookup
+          </Button>
+          <div className="inline-flex rounded-xl border border-border bg-muted/40 p-1 self-start">
           <button
             type="button"
             aria-pressed={activeView === "dead_stock"}
@@ -93,6 +106,7 @@ export function StockCapitalInsights({
           >
             Will Expire Before Sold ({expiryRisk?.totalBatches ?? 0})
           </button>
+          </div>
         </div>
       </div>
 
@@ -252,6 +266,12 @@ export function StockCapitalInsights({
             </div>
           )}
         </div>
+      )}
+      {recallOpen && (
+        <BatchRecallTraceDialog
+          open={recallOpen}
+          onOpenChange={setRecallOpen}
+        />
       )}
     </section>
   );

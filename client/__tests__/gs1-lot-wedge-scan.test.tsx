@@ -59,11 +59,9 @@ const po = {
   ],
 } as unknown as PurchaseOrder;
 
-function wedgeType(input: HTMLElement, code: string) {
-  let typed = "";
+function wedgeType(input: HTMLInputElement, code: string) {
   for (const ch of code) {
-    typed += ch;
-    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.change(input, { target: { value: input.value + ch } });
   }
   fireEvent.keyDown(input, { key: "Enter" });
 }
@@ -75,7 +73,7 @@ function scanAndConfirm(code: string) {
       <ReceivePOPanel po={po} onBack={vi.fn()} onConfirm={onConfirm} />
     </QueryClientProvider>,
   );
-  const lotInput = screen.getByLabelText("Lot or batch number for Panadol");
+  const lotInput = screen.getByLabelText<HTMLInputElement>("Lot or batch number for Panadol");
   wedgeType(lotInput, code);
   fireEvent.blur(lotInput);
   act(() => {
@@ -84,7 +82,7 @@ function scanAndConfirm(code: string) {
   const proceed = screen.queryByRole("button", { name: "Proceed Anyway" });
   if (proceed) act(() => proceed.click());
   const [, payload] = onConfirm.mock.calls[0];
-  return { line: payload[0], lotInput: lotInput as HTMLInputElement };
+  return { line: payload[0], lotInput };
 }
 
 describe.each([

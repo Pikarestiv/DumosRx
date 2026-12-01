@@ -8,6 +8,11 @@ import { applyLotOrGs1Input } from "@/components/procurement/apply-gs1-lot-input
 import { findAuditItemByScanCode } from "@/components/stock-batch/use-audit-scan-jump";
 import type { AuditItem } from "@/components/stock-batch/stock-audits";
 
+const toastInfo = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({
+  toast: Object.assign(vi.fn(), { info: toastInfo, success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+}));
+
 vi.mock("idb-keyval", () => ({
   get: vi.fn(() => Promise.resolve(undefined)),
   set: vi.fn(() => Promise.resolve(undefined)),
@@ -79,6 +84,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
   });
 
   beforeEach(() => {
+    toastInfo.mockClear();
     db.run("DELETE FROM products;");
     db.run("DELETE FROM categories;");
   });
@@ -164,6 +170,34 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     });
   });
 
+  it.each([
+    ["parenthesised", "(01)05000101054321(17)280531(10)B44"],
+    ["raw FNC1", "01050001010543211728053110B44"],
+  ])("keeps the GTIN when a keyboard-wedge scanner types a %s GS1 code one character at a time", async (_form, code) => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AddProductDialog open={true} onOpenChange={vi.fn()} onAddProduct={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const barcodeInput = (await screen.findByLabelText(/Barcode \(Optional\)/i)) as HTMLInputElement;
+    for (const ch of code) {
+      fireEvent.change(barcodeInput, { target: { value: barcodeInput.value + ch } });
+    }
+    fireEvent.keyDown(barcodeInput, { key: "Enter" });
+
+    expect(barcodeInput.value).toBe("5000101054321");
+    expect(toastInfo).toHaveBeenCalledTimes(1);
+    expect(toastInfo).toHaveBeenCalledWith("GS1 barcode parsed (Lot B44, Exp 2028-05-31)");
+
+    fireEvent.blur(barcodeInput);
+    expect(barcodeInput.value).toBe("5000101054321");
+    expect(toastInfo).toHaveBeenCalledTimes(1);
+  });
+
   it("prefills only empty fields from external barcode lookup without overwriting user-entered values", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -198,6 +232,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     fireEvent.change(barcodeInput, {
       target: { value: "(01)05000101054321(17)280531(10)B44" },
     });
+    fireEvent.blur(barcodeInput);
 
     expect((barcodeInput as HTMLInputElement).value).toBe("5000101054321");
 

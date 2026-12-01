@@ -151,9 +151,7 @@ export function ProductFormFields({
         t={t}
         lastUsedCategory={lastUsedCategory}
         onScanClick={() => setIsScannerOpen(true)}
-        onBarcodeChange={(raw) => {
-          applyBarcodeOrGs1(raw);
-        }}
+        onBarcodeCommit={applyBarcodeOrGs1}
         onBarcodeLookupClick={() => {
           void runOptionalPrefill(formData.barcode, true);
         }}

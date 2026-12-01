@@ -1,0 +1,41 @@
+# Action Register
+
+Non-code follow-ups, validations, business outreach, and operational commitments. Do not duplicate code implementation checklists or bug trackers here.
+
+## Open Actions
+
+### ACT-001 — Post-Merge Production Verification for PR #407 (Storefront Tiers & Audit Locking)
+- **Source:** Release vetting (2026-11-27 / 2026-11-28)
+- **Owner:** Unassigned (Founder / Operator)
+- **Status:** Open
+- **Priority:** High
+- **Items:**
+  1. Confirm `php artisan migrate` ran on production (`applied_plan`, `owner_opted_in_at` / `opted_in_by`, `storefront_trimmed_listings`).
+  2. Confirm Sentry `ParseError` (`7871118035`, mid-FTP-upload read race on `SyncController.php`) did not recur after `Deploy Laravel Backend` finished.
+  3. Watch Sentry for `sync-items` MySQL deadlocks and `/app/storefront/opt-in` errors.
+  4. Enable Starter `store_url` and pricing/ad copy in the super-admin plan editor when ready to launch Starter storefronts.
+
+### ACT-002 — Dev Environment Browser & MySQL Audit Smoke Check
+- **Source:** Dev browser smoke test (2026-11-27)
+- **Owner:** Unassigned
+- **Status:** Open
+- **Priority:** Medium
+- **Reason:** `app.dev.dumosrx.com` passed, but `dev.dumosrx.com` (`/`, pricing, `/register` mobile `store_type` `<select>`, `/guides`, `/admin`) was not tested because Chrome DevTools MCP lacked tab-navigation tools, and live dev MySQL `audit_sessions` locking was not exercised directly.
+
+### ACT-003 — WhatsApp Follow-Up with Pharm Ify COUTH Ada
+- **Source:** Lead outreach review (2026-11-28)
+- **Owner:** Unassigned (Founder)
+- **Status:** Open
+- **Priority:** Medium
+- **Reason:** Offer importing her QuickBooks 2013 product list first and running stock-taking inside DumosRx Cycle Count (`CI-001`, `PO-003`).
+
+### ACT-004 — Targeted Refresh of Stale Documentation
+- **Source:** Documentation audit (2026-12-01)
+- **Owner:** Unassigned
+- **Status:** Open
+- **Priority:** Medium
+- **Reason:** Past feature work frequently bypassed doc updates, leaving high-traffic `READ WHEN RELEVANT` docs behind current code:
+  1. `docs/state-machines/04-purchase-orders-and-receiving.md`, `07-stock-audit-and-distributed-leases.md`, `12-storefront-orders-and-intents.md` (last touched 2026-11-11; miss PO locks/void receipts, `cloudSessionId`/row-locking/60s recovery, and Starter/Pro storefront split + service bookings).
+  2. `docs/FEATURE_LIST.md` (last touched 2026-11-18) & `docs/FEATURE_ROADMAP_SPEC.md` (reconcile recently shipped items).
+  3. `docs/LOCAL_DB_INDEXES.md` (last touched 2026-09-28) & `docs/DATABASE_CONCURRENCY.md` (2026-10-23).
+  4. `docs/marketing/*.md` (2026-09-03 / 09-28) & `docs/*.pdf` (2026-09-04 / 09-18 static exports).

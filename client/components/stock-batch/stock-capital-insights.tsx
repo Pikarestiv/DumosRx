@@ -56,33 +56,29 @@ export function StockCapitalInsights({
     ? expiryRisk?.atRiskCostValue ?? 0
     : expiryRisk?.atRiskRetailValue ?? 0;
 
-  return (
-    <section
-      aria-label="Working capital and expiry velocity insights"
-      className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 md:p-5 space-y-4"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-semibold text-foreground">
-            Cash Trapped &amp; Expiry Velocity
-          </h2>
-          <p className="text-[12px] text-muted-foreground">
-            Zero-sale dead stock and batches projected to expire before your 30-day sales pace clears them.
-          </p>
-        </div>
+  const header = (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h2 className="text-[15px] font-semibold text-foreground">
+          Cash Trapped &amp; Expiry Velocity
+        </h2>
+        <p className="text-[12px] text-muted-foreground">
+          Zero-sale dead stock and batches projected to expire before your 30-day sales pace clears them.
+        </p>
+      </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setRecallOpen(true)}
-            className="h-8 gap-1.5 text-[12px]"
-          >
-            <ShieldAlert className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
-            Batch Recall Lookup
-          </Button>
-          <div className="inline-flex rounded-xl border border-border bg-muted/40 p-1 self-start">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setRecallOpen(true)}
+          className="h-8 gap-1.5 text-[12px]"
+        >
+          <ShieldAlert className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
+          Batch Recall Lookup
+        </Button>
+        <div className="inline-flex rounded-xl border border-border bg-muted/40 p-1 self-start">
           <button
             type="button"
             aria-pressed={activeView === "dead_stock"}
@@ -107,9 +103,23 @@ export function StockCapitalInsights({
           >
             Will Expire Before Sold ({expiryRisk?.totalBatches ?? 0})
           </button>
-          </div>
         </div>
       </div>
+    </div>
+  );
+
+  const deadStockSlice = deadStock?.items.slice(0, 10) ?? [];
+  const expiryRiskSlice = expiryRisk?.items.slice(0, 10) ?? [];
+
+  return (
+    <section
+      aria-label="Working capital and expiry velocity insights"
+      className="flex flex-col"
+    >
+      <div className="md:hidden mb-3">{header}</div>
+
+      <div className="border-0 md:border md:border-border bg-transparent md:bg-card rounded-none md:rounded-2xl p-0 md:p-5 space-y-4">
+        <div className="hidden md:block">{header}</div>
 
       {activeView === "dead_stock" ? (
         <div className="space-y-3">
@@ -151,18 +161,20 @@ export function StockCapitalInsights({
             <div className="py-6 text-center text-xs text-muted-foreground">
               Calculating dead stock exposure...
             </div>
-          ) : !deadStock || deadStock.items.length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">
+          ) : deadStockSlice.length === 0 ? (
+            <div className="py-6 text-center text-xs text-muted-foreground rounded-xl border border-border bg-card md:border-0 md:bg-transparent">
               No active stock has sat with zero sales for {windowDays} days.
             </div>
           ) : (
-            <div className="divide-y divide-border max-h-[280px] overflow-y-auto pr-1">
-              {deadStock.items.slice(0, 10).map((item) => (
+            <div className="flex flex-col gap-2 md:gap-0 md:max-h-[280px] md:overflow-y-auto md:pr-1">
+              {deadStockSlice.map((item, idx) => (
                 <button
                   key={item.productId}
                   type="button"
                   onClick={() => onSelectProduct(item.productId)}
-                  className="w-full flex items-center justify-between gap-3 py-2.5 px-2 rounded-lg hover:bg-muted/50 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={`w-full flex items-center justify-between gap-3 p-3 md:py-2.5 md:px-2 rounded-xl md:rounded-none border md:border-0 border-border bg-card md:bg-transparent hover:bg-muted/50 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    idx !== deadStockSlice.length - 1 ? "md:border-b md:border-border" : ""
+                  }`}
                 >
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-foreground truncate">
@@ -213,13 +225,13 @@ export function StockCapitalInsights({
             <div className="py-6 text-center text-xs text-muted-foreground">
               Comparing batch expiry dates against 30-day sales velocity...
             </div>
-          ) : !expiryRisk || expiryRisk.items.length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">
+          ) : expiryRiskSlice.length === 0 ? (
+            <div className="py-6 text-center text-xs text-muted-foreground rounded-xl border border-border bg-card md:border-0 md:bg-transparent">
               Every expiring batch in the next 180 days is on pace to sell out before expiry.
             </div>
           ) : (
-            <div className="divide-y divide-border max-h-[280px] overflow-y-auto pr-1">
-              {expiryRisk.items.slice(0, 10).map((item) => (
+            <div className="flex flex-col gap-2 md:gap-0 md:max-h-[280px] md:overflow-y-auto md:pr-1">
+              {expiryRiskSlice.map((item, idx) => (
                 <button
                   key={item.batchId}
                   type="button"
@@ -229,7 +241,9 @@ export function StockCapitalInsights({
                       batchId: item.batchId,
                     })
                   }
-                  className="w-full flex items-center justify-between gap-3 py-2.5 px-2 rounded-lg hover:bg-muted/50 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={`w-full flex items-center justify-between gap-3 p-3 md:py-2.5 md:px-2 rounded-xl md:rounded-none border md:border-0 border-border bg-card md:bg-transparent hover:bg-muted/50 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    idx !== expiryRiskSlice.length - 1 ? "md:border-b md:border-border" : ""
+                  }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -268,6 +282,7 @@ export function StockCapitalInsights({
           )}
         </div>
       )}
+      </div>
       {recallOpen && (
         <BatchRecallTraceDialog
           open={recallOpen}

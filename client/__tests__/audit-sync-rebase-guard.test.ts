@@ -111,6 +111,18 @@ describe("rebaseCountsEnteredDuringSync guard", () => {
     expect(selectAuditSyncConflicts(settled)).toEqual([]);
   });
 
+  it("stops blocking review once a flagged row's product is deleted, since that row is never submitted", () => {
+    const flagged = rebaseCountsEnteredDuringSync(
+      [row("a", { countedQty: 6, counted: true }), row("b", { countedQty: 3, counted: true })],
+      pulled(["a", 4], ["b", 1]),
+      new Set(["a", "b"]),
+    );
+    const afterDelete = flagged.map((i) => (i.id === "a" ? { ...i, isDeleted: true } : i));
+
+    expect(selectAuditSyncConflicts(afterDelete).map((i) => i.id)).toEqual(["b"]);
+    expect(toStockAuditSubmissions(afterDelete).map((s) => s.productId)).toEqual(["b"]);
+  });
+
   it("confirms a flag without restamping when the row was counted", () => {
     const flagged = rebaseCountsEnteredDuringSync(
       [row("a", { countedQty: 6, counted: true, countedAt: "2026-12-01T10:00:00.000Z" })],

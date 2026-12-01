@@ -48,7 +48,7 @@ export function useAuditScanJump({
 }: UseAuditScanJumpOptions) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
-  const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
+  const pendingJumpIdRef = useRef<string | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const focusItemRow = useCallback(
@@ -72,12 +72,13 @@ export function useAuditScanJump({
   );
 
   useEffect(() => {
-    if (!pendingJumpId) return;
-    const idx = visibleItems.findIndex((item) => item.id === pendingJumpId);
+    const targetId = pendingJumpIdRef.current;
+    if (!targetId) return;
+    const idx = visibleItems.findIndex((item) => item.id === targetId);
     if (idx === -1) return;
-    setPendingJumpId(null);
-    focusItemRow(pendingJumpId, idx);
-  }, [pendingJumpId, visibleItems, focusItemRow]);
+    pendingJumpIdRef.current = null;
+    focusItemRow(targetId, idx);
+  }, [visibleItems, focusItemRow]);
 
   useEffect(
     () => () => {
@@ -102,8 +103,8 @@ export function useAuditScanJump({
       }
 
       if (hasActiveFilters) {
+        pendingJumpIdRef.current = matched.id;
         onClearFilters();
-        setPendingJumpId(matched.id);
         toast.info(`Cleared filters and jumped to ${matched.name}`);
         return true;
       }

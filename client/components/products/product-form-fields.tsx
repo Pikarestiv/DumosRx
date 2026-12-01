@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { CameraScannerDialog } from "@/components/pos/camera-scanner-dialog";
@@ -48,7 +48,9 @@ export function ProductFormFields({
   const [isDetailsOpen, setIsDetailsOpen] = useState(readDetailsOpen);
   const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
   const formDataRef = useRef(formData);
-  formDataRef.current = formData;
+  useEffect(() => {
+    formDataRef.current = formData;
+  }, [formData]);
 
   const toggleDetails = () => {
     const next = !isDetailsOpen;

@@ -117,7 +117,7 @@ describe("Customer-linked Requested Products & PO arrival alerts", () => {
     );
 
     const customerInput = await screen.findByLabelText(/Customer \(Optional\)/i);
-    await waitFor(async () => {
+    await waitFor(() => {
       fireEvent.change(customerInput, { target: { value: "Mrs. Obi" } });
       const phoneInput = screen.getByLabelText(/Customer Phone \(Optional\)/i) as HTMLInputElement;
       expect(phoneInput.value).toBe("08031234567");

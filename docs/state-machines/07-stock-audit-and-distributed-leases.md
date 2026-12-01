@@ -59,9 +59,9 @@ stateDiagram-v2
 
 ## 4. Transition Triggers & Code Paths
 
-1. **Pre-Audit Sync & Catalog Reconciliation (`usePreAuditSync` + `useAuditSheetSource`)**:
-   - Blocks editing and submission (`isBlockedBySync`) while `'syncing'` or `'failed'`. If `'failed'` after 60s, a recovery listener transitions `'failed' -> 'ready'` once background pull lands.
-   - `reconcileAuditDraftWithCatalog` (`audit-reconciliation.ts`) refreshes uncounted items, appends new products, marks missing ones `isDeleted: true`, and preserves all already-counted rows (`countedQty`, `baselineQty`, `countedCostPrice`, `countedSellingPrice`).
+1. **Pre-Audit Background Sync & Catalog Reconciliation (`usePreAuditSync` + `useAuditSheetSource`)**:
+   - Loads cached SQLite catalog rows immediately so staff can start counting without a blank wait wall while `'syncing'` runs in the background, and surfaces a post-sync diff banner (`computeAuditSyncDiff`) reporting whether and which products' quantities changed. Blocks editing and submission (`isBlockedBySync`) **only** when `'failed'` (after 60s / error while online); a recovery listener transitions `'failed' -> 'ready'` once background pull lands.
+   - `reconcileAuditDraftWithCatalog` (`audit-reconciliation.ts`) refreshes uncounted items, appends new products, marks missing ones `isDeleted: true`, and preserves all already-counted rows (`countedQty`, `baselineQty`). Optional **Blind Count** hides `systemQty`/`diff` in the UI without altering `baselineQty` capture.
    - Local drafts store `cloudSessionId` so resuming never recreates an already-completed session across tills.
 2. **Cloud Session Init, Locking & Item Sync (`AuditSessionService` + `AuditSessionItemWriter`)**:
    - `startSession` locks the parent `Store` row (`lockForUpdate`), settles expired `'completion_pending_sync'` sessions (`PENDING_SYNC_GRACE_HOURS = 24`), and inserts initial items in chunks of `200`.

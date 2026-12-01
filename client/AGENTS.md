@@ -2028,15 +2028,18 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
   submit button until the counter acknowledges the warning. Offline-first is
   non-negotiable: a till with no connectivity for two days must still be able
   to count. Do not turn this into a refusal.
-- **Cycle Count pulls before it lets anyone count** (2026-11-14, a mitigation
-  of A-211, not its fix). `usePreAuditSync()` (`lib/hooks/use-pre-audit-sync.ts`)
-  runs `sync(true)` when the screen opens; while `isBlockedBySync()` is true
-  `useAuditSheetSource()` builds no sheet, `AuditLedgerStep` renders no
-  countable rows and Review & submit is disabled, and `AuditPresyncPanel`
-  shows "Syncing the latest stock before you count…" (the only syncing text
-  on screen). Outcomes:
+- **Cycle Count opens cached stock immediately and syncs in the background**
+  (updated 2026-12-01; originally 2026-11-14). `usePreAuditSync()`
+  (`lib/hooks/use-pre-audit-sync.ts`) runs `sync(true)` when the screen opens,
+  while `isBlockedBySync()` returns `true` **only** when `status === "failed"`
+  (never during `"syncing"`). `useAuditSheetSource()` loads the local SQLite
+  catalog immediately so there is no blank waiting wall; `AuditPresyncPanel`
+  displays a non-blocking `"Syncing latest stock in the background…"` banner
+  and, once the pull completes, `computeAuditSyncDiff()` (`audit-sync-diff.ts`)
+  reports whether and which products' quantities changed (while preserving any
+  already-counted rows via `reconcileAuditDraftWithCatalog()`). Outcomes:
   - success, an unlinked till (no cloud to pull) or a plan without cloud sync
-    proceeds with no notice;
+    proceeds seamlessly (with a post-sync diff banner when background sync ran);
   - a push batch rejected after the pull completed (`isPushBatchesFailedError`,
     from `sync-outcome.ts`) proceeds with a notice that this till's changes
     have not uploaded yet: the pull is what the count needs;
@@ -2047,6 +2050,18 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
     anyway" that goes through `ConfirmDialog`, and auto-recovers once a
     subsequent sync completes (`APP_EVENTS.syncCompleted` / `readSyncOutcome`).
     A read-only viewer of another till's cloud session gets Retry only.
+  - **Counting UX controls (`2026-12-01`):** Optional **Blind Count** hides
+    `System Qty`, `Diff`, `Totals`, variance tints, and `systemQty`
+    placeholders (disabling uncounted tick-to-match; `+` starts from `1`).
+    **Scan-to-Jump** (`useAuditScanJump`) locates & focuses `#audit-qty-{id}`
+    from USB/Bluetooth barcode wedges, `CameraScannerDialog`, or Enter in search
+    (matching EAN/UPC, SKU, batch numbers, and GS1 DataMatrix codes — never
+    auto-incrementing `+1`). `Avg. Cost Price` and `Selling Price` are
+    read-only cells with pencil buttons (`AuditPriceModals`) opening
+    `CostBreakdownDialog` (auto-focusing `#batch-cost-{id}`) and
+    `AddProductDialog` (auto-focusing `#sellingPrice`) in place. Multi-location
+    strings (`products.location` + `stock_batches.location`, parsed via
+    `parseProductLocations`) populate the Location filter pill.
   A sync already in flight answers `SYNC_IN_PROGRESS_ERROR`; the hook polls
   `isSyncing()` (capped at `PRE_COUNT_PULL_DEADLINE_MS`, 60s) and pulls once
   more, at most three attempts, never alongside it. The pull starts a

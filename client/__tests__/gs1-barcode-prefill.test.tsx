@@ -167,15 +167,16 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
   it("prefills only empty fields from external barcode lookup without overwriting user-entered values", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        status: 1,
-        product: {
-          product_name_en: "Cussons Baby Mild Lotion",
-          brands: "PZ Cussons, Cussons",
-          quantity: "200ml",
-          categories: "Baby Care, Skincare",
-        },
-      }),
+      json: () =>
+        Promise.resolve({
+          status: 1,
+          product: {
+            product_name_en: "Cussons Baby Mild Lotion",
+            brands: "PZ Cussons, Cussons",
+            quantity: "200ml",
+            categories: "Baby Care, Skincare",
+          },
+        }),
     }) as unknown as typeof fetch;
 
     const queryClient = new QueryClient({

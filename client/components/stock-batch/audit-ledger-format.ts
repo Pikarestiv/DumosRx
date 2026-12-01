@@ -1,13 +1,13 @@
 import { formatCurrency } from "@/lib/utils";
 
 export const AUDIT_LEDGER_GRID_COLS =
-  "grid-cols-[minmax(220px,1fr)_156px_96px_90px_132px_132px_140px]";
+  "grid-cols-[minmax(220px,1fr)_156px_96px_90px_144px_132px_140px]";
 
 export const AUDIT_LEDGER_GRID_COLS_NO_COST =
   "grid-cols-[minmax(220px,1fr)_156px_96px_90px_132px_140px]";
 
 export const AUDIT_LEDGER_GRID_COLS_BLIND =
-  "grid-cols-[minmax(220px,1fr)_156px_132px_132px_140px]";
+  "grid-cols-[minmax(220px,1fr)_156px_144px_132px_140px]";
 
 export const AUDIT_LEDGER_GRID_COLS_BLIND_NO_COST =
   "grid-cols-[minmax(220px,1fr)_156px_132px_140px]";

@@ -33,7 +33,7 @@ const LEDGER_COLUMNS: { label: string; key: AuditSortKey }[] = [
   { label: "Counted Qty", key: "countedQty" },
   { label: "System Qty", key: "systemQty" },
   { label: "Diff Qty", key: "diffQty" },
-  { label: "Cost Price", key: "costPrice" },
+  { label: "Avg. Cost Price", key: "costPrice" },
   { label: "Selling Price", key: "sellingPrice" },
   { label: "Last Counted", key: "lastAuditedAt" },
 ];

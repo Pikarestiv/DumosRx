@@ -10,7 +10,7 @@ import { CostBreakdownDialog } from "@/components/products/batch-cost/cost-break
 import { AddProductDialog } from "@/components/products/add-product-dialog";
 import { useAddProduct } from "@/components/products/use-add-product";
 import { transformProduct, type Product as ProductViewModel } from "@/components/products/types";
-import { isSoldOut } from "@/lib/utils/batch-cost-breakdown";
+import { isSoldOut, lastReceivedBatch } from "@/lib/utils/batch-cost-breakdown";
 import type { ProductWithDetails } from "@/lib/types/product";
 import type { AuditItem } from "./stock-audits";
 
@@ -106,13 +106,15 @@ export function AuditPriceModals({
   });
 
   const activeBatches = batches ? batches.filter((b) => !isSoldOut(b)) : [];
-  const singleBatchId = activeBatches.length === 1 ? activeBatches[0].id : null;
+  const defaultEditBatchId = canEditCost
+    ? (lastReceivedBatch(activeBatches)?.id ?? activeBatches[0]?.id ?? batches?.[0]?.id ?? null)
+    : null;
 
   return (
     <>
       {costProduct && batches && (
         <CostBreakdownDialog
-          key={`${costProduct.id}-${singleBatchId ?? "list"}`}
+          key={`${costProduct.id}-${defaultEditBatchId ?? "list"}`}
           open
           onOpenChange={(open) => {
             if (!open) onCloseCostModal();
@@ -124,7 +126,7 @@ export function AuditPriceModals({
           canEdit={canEditCost}
           canViewCost={canViewCost}
           canSeeQuantities
-          initialEditBatchId={singleBatchId}
+          initialEditBatchId={defaultEditBatchId}
           onChangeSellingPrice={() => onSwitchCostToSelling(costProduct.id)}
         />
       )}
@@ -136,6 +138,7 @@ export function AuditPriceModals({
         }}
         onAddProduct={handleAddProduct}
         editingProduct={sellingProduct}
+        initialFocusField="sellingPrice"
         isSubmitting={isSaving}
       />
     </>

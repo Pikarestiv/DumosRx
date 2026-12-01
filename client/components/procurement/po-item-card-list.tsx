@@ -26,7 +26,7 @@ interface POItemCardListProps {
   products: POProduct[];
   onUpdateItem: (index: number, patch: Partial<POLineItemDraft>) => void;
   onRemoveItem: (index: number) => void;
-  onEditProduct?: (productId: string) => void;
+  onEditProduct?: (productId: string, focusField?: "name" | "sellingPrice") => void;
   onFocusSearch?: () => void;
   isFiltered?: boolean;
   baseline?: Map<string, POLineItemDraft>;
@@ -50,7 +50,7 @@ const POItemCard = React.memo(function POItemCard({
   product: POProduct | undefined;
   onUpdateItem: (index: number, patch: Partial<POLineItemDraft>) => void;
   onRemoveItem: (index: number) => void;
-  onEditProduct?: (productId: string) => void;
+  onEditProduct?: (productId: string, focusField?: "name" | "sellingPrice") => void;
   baseline?: Map<string, POLineItemDraft>;
   onRevertField?: (lineId: string, field: RevertableField) => void;
 }) {
@@ -75,7 +75,7 @@ const POItemCard = React.memo(function POItemCard({
               <EditProductPencil
                 productName={item.product_name}
                 hasTouchCapability={hasTouchCapability}
-                onClick={() => onEditProduct(item.product_id)}
+                onClick={() => onEditProduct(item.product_id, "name")}
               />
             )}
           </div>
@@ -176,7 +176,7 @@ const POItemCard = React.memo(function POItemCard({
             sellingPrice={product?.selling_price}
             unitCost={effectiveUnitCost}
             previousCost={product?.cost_price}
-            onEditProduct={onEditProduct ? () => onEditProduct(item.product_id) : undefined}
+            onEditProduct={onEditProduct ? () => onEditProduct(item.product_id, "sellingPrice") : undefined}
             align="start"
           />
         </div>

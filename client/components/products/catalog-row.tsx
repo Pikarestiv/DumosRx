@@ -59,7 +59,7 @@ export interface CatalogRowProps {
   onSaveReorderLevel: (product: Product, reorderLevel: number) => void;
   onPrintLabel: (product: Product) => void;
   onDeleteProduct: (product: Product) => void;
-  onEditProduct: (product: Product) => void;
+  onEditProduct: (product: Product, focusField?: "name" | "sellingPrice") => void;
 }
 
 function CatalogRowInner({
@@ -164,7 +164,7 @@ function CatalogRowInner({
                 <EditProductPencil
                   productName={product.name}
                   hasTouchCapability={hasTouchCapability}
-                  onClick={() => onEditProduct(product)}
+                  onClick={() => onEditProduct(product, "sellingPrice")}
                 />
               )}
             </div>
@@ -186,7 +186,7 @@ function CatalogRowInner({
                   <EditProductPencil
                     productName={product.name}
                     hasTouchCapability={hasTouchCapability}
-                    onClick={() => onEditProduct(product)}
+                    onClick={() => onEditProduct(product, "name")}
                   />
                 )}
               </div>

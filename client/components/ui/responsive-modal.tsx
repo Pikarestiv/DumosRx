@@ -41,6 +41,7 @@ interface ResponsiveModalProps {
   swipeToDismiss?: boolean;
   /** False prevents clicking or tapping outside the modal from closing it. */
   dismissOnOutsideClick?: boolean;
+  onOpenAutoFocus?: (event: Event) => void;
 }
 
 export function ResponsiveModal({
@@ -54,6 +55,7 @@ export function ResponsiveModal({
   footer,
   swipeToDismiss = true,
   dismissOnOutsideClick = true,
+  onOpenAutoFocus,
 }: ResponsiveModalProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
   // Renders nothing until hydrated so only one of Dialog/Drawer ever mounts.
@@ -67,6 +69,7 @@ export function ResponsiveModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           className={`${className} p-6 px-5.5`}
+          onOpenAutoFocus={onOpenAutoFocus}
           onPointerDownOutside={
             !dismissOnOutsideClick ? (e) => e.preventDefault() : undefined
           }

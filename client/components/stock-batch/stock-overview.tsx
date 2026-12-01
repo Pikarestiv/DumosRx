@@ -41,6 +41,7 @@ export function StockOverview() {
     highlightBatchId?: string | null;
   } | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingFocusField, setEditingFocusField] = useState<"name" | "sellingPrice" | undefined>(undefined);
   const [showEditDialog, setShowEditDialog] = useState(false);
 
   // Shared stats hook: single source of truth for all stat cards
@@ -74,7 +75,10 @@ export function StockOverview() {
     },
     setShowAddDialog: (open) => {
       setShowEditDialog(open);
-      if (!open) setEditingProduct(null);
+      if (!open) {
+        setEditingProduct(null);
+        setEditingFocusField(undefined);
+      }
     },
   });
 
@@ -186,8 +190,9 @@ export function StockOverview() {
         <CatalogDetailPanel
           product={selectedProduct}
           className="border-none rounded-none"
-          onEditProduct={(product) => {
+          onEditProduct={(product, focusField) => {
             setEditingProduct(product);
+            setEditingFocusField(focusField);
             setShowEditDialog(true);
           }}
           onClose={() => setSelectedDetail(null)}
@@ -203,10 +208,14 @@ export function StockOverview() {
         open={showEditDialog}
         onOpenChange={(open) => {
           setShowEditDialog(open);
-          if (!open) setEditingProduct(null);
+          if (!open) {
+            setEditingProduct(null);
+            setEditingFocusField(undefined);
+          }
         }}
         onAddProduct={handleAddProduct}
         editingProduct={editingProduct}
+        initialFocusField={editingFocusField}
         isSubmitting={isSaving}
       />
     </div>

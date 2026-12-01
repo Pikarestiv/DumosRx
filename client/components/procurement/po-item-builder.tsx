@@ -44,7 +44,15 @@ export function POItemBuilder({
   const displayName = useDisplayName();
   const [searchValue, setSearchValue] = useState("");
   const [itemFilter, setItemFilter] = useState("");
-  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editingTarget, setEditingTarget] = useState<{
+    productId: string;
+    focusField?: "name" | "sellingPrice";
+  } | null>(null);
+  const openEditProduct = useCallback(
+    (productId: string, focusField?: "name" | "sellingPrice") =>
+      setEditingTarget({ productId, focusField }),
+    [],
+  );
   const isTabletUp = useMediaQuery("(min-width: 640px)");
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -244,7 +252,7 @@ export function POItemBuilder({
           products={products}
           onUpdateItem={handleUpdateItem}
           onRemoveItem={handleRemoveItem}
-          onEditProduct={canEditProducts ? setEditingProductId : undefined}
+          onEditProduct={canEditProducts ? openEditProduct : undefined}
           baseline={baseline}
           onRevertField={onRevertField}
           onFocusSearch={focusSearch}
@@ -256,7 +264,7 @@ export function POItemBuilder({
           products={products}
           onUpdateItem={handleUpdateItem}
           onRemoveItem={handleRemoveItem}
-          onEditProduct={canEditProducts ? setEditingProductId : undefined}
+          onEditProduct={canEditProducts ? openEditProduct : undefined}
           baseline={baseline}
           onRevertField={onRevertField}
           onFocusSearch={focusSearch}
@@ -264,10 +272,11 @@ export function POItemBuilder({
         />
       )}
 
-      {editingProductId && (
+      {editingTarget && (
         <POEditProductDialog
-          productId={editingProductId}
-          onClose={() => setEditingProductId(null)}
+          productId={editingTarget.productId}
+          initialFocusField={editingTarget.focusField}
+          onClose={() => setEditingTarget(null)}
           onRenamed={handleProductRenamed}
         />
       )}

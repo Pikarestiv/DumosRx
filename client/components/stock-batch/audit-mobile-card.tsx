@@ -162,7 +162,7 @@ export function AuditMobileCard({
         {canViewCost && (
           <div>
             <div className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-              Cost Price
+              Avg. Cost Price
             </div>
             <div className="mt-1 flex items-center gap-1">
               <span className="font-medium text-foreground">

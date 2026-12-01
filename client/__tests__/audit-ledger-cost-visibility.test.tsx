@@ -83,11 +83,11 @@ describe("Audit ledger cost visibility (A-381)", () => {
     granted.clear();
   });
 
-  it("hides Cost Price header, cell, and net cost diff when view_cost_fields is withheld", () => {
+  it("hides Avg. Cost Price header, cell, and net cost diff when view_cost_fields is withheld", () => {
     granted.add("perform_stock_audit");
     renderLedger();
 
-    expect(screen.queryByText("Cost Price")).toBeNull();
+    expect(screen.queryByText("Avg. Cost Price")).toBeNull();
     expect(screen.getByText("Counted Qty")).toBeTruthy();
     expect(screen.getByText("System Qty")).toBeTruthy();
     expect(screen.getByText("Diff Qty")).toBeTruthy();
@@ -96,12 +96,12 @@ describe("Audit ledger cost visibility (A-381)", () => {
     expect(document.body.textContent).not.toMatch(/850|4,250/);
   });
 
-  it("shows Cost Price cell and net cost diff totals when view_cost_fields is granted", () => {
+  it("shows Avg. Cost Price cell and net cost diff totals when view_cost_fields is granted", () => {
     granted.add("perform_stock_audit");
     granted.add("view_cost_fields");
     renderLedger();
 
-    expect(screen.getByText("Cost Price")).toBeTruthy();
+    expect(screen.getByText("Avg. Cost Price")).toBeTruthy();
     expect(screen.getByText(/850/)).toBeTruthy();
     expect(screen.getByText(/4,250/)).toBeTruthy();
   });

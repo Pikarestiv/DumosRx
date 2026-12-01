@@ -181,9 +181,7 @@ export async function findArrivedCustomerRequests(
   const requests = await query<RequestedProduct>(
     `SELECT * FROM requested_products
      WHERE _deleted = 0
-       AND status IN ('pending', 'ordered')
-       AND requested_by_customer IS NOT NULL
-       AND trim(requested_by_customer) != ''${storeId ? " AND (store_id = ? OR store_id IS NULL)" : ""}
+       AND status IN ('pending', 'ordered')${storeId ? " AND (store_id = ? OR store_id IS NULL)" : ""}
      ORDER BY request_count DESC, created_at DESC`,
     storeId ? [storeId] : [],
   );
@@ -192,7 +190,6 @@ export async function findArrivedCustomerRequests(
   for (const req of requests) {
     if (!receivedNameSet.has(normalizeRequestKey(req.product_name))) continue;
     const contacts = parseRequestedByContacts(req.requested_by_customer);
-    if (contacts.length === 0) continue;
     matches.push({
       requestId: req.id,
       productName: req.product_name,

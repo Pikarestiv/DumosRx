@@ -227,8 +227,7 @@ describe("Customer-linked Requested Products & PO arrival alerts", () => {
     expect(status).toBe("partially_received");
 
     const matches = await notifyArrivedCustomerRequests("po-100", receivedPayload);
-    expect(matches).toHaveLength(1);
-    expect(matches[0].productName).toBe("augmentin 625mg");
+    expect(matches.map((m) => m.productName).sort()).toEqual(["Paracetamol Syrup", "augmentin 625mg"]);
 
     expect(toastInfoSpy).toHaveBeenCalledTimes(1);
     const [headline, opts] = toastInfoSpy.mock.calls[0] as [
@@ -273,6 +272,30 @@ describe("Customer-linked Requested Products & PO arrival alerts", () => {
     await reqQueries.logRequestedProduct("Augmentin 625mg", "Mr. Bello (08099887766)", 1);
     const rows = await reqQueries.getRequestedProducts("all");
     expect(rows.map((r) => r.status).sort()).toEqual(["arrived", "pending"]);
+  });
+
+  it("marks a received request Arrived even when nobody left a contact to call, without a call prompt", async () => {
+    db.run(
+      `INSERT INTO products (id, name, selling_price, reorder_level, base_unit, units_per_bulk, created_at, updated_at, _deleted)
+       VALUES ('prod-anon', 'Paracetamol Syrup', 1200, 5, 'Bottle', 1, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 0)`,
+    );
+    await reqQueries.logRequestedProduct("Paracetamol Syrup", undefined, 3);
+    db.run(
+      `INSERT INTO purchase_orders (id, status, type, total_amount, payment_status, amount_paid, created_at, updated_at, _deleted)
+       VALUES ('po-anon', 'sent', 'standard', 0, 'unpaid', 0, '2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z', 0)`,
+    );
+    db.run(
+      `INSERT INTO purchase_order_items (id, po_id, product_id, bulk_quantity, quantity_received, units_per_bulk, unit_cost, subtotal, created_at, updated_at, _deleted)
+       VALUES ('poi-anon', 'po-anon', 'prod-anon', 3, 0, 1, 800, 2400, '2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z', 0)`,
+    );
+    const received = [{ po_item_id: "poi-anon", quantity: 3, product_id: "prod-anon" }];
+    await receivePurchaseOrder("po-anon", received);
+
+    await notifyArrivedCustomerRequests("po-anon", received);
+
+    expect(toastInfoSpy).not.toHaveBeenCalled();
+    const [row] = await reqQueries.getRequestedProducts("all");
+    expect(row.status).toBe("arrived");
   });
 
   it("matches requests typed with different case, extra spaces, or the product barcode", async () => {

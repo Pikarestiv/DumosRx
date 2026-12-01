@@ -13,6 +13,7 @@ export async function notifyArrivedCustomerRequests(
   try {
     const matches = await findArrivedCustomerRequests(poId, receivedItems);
     for (const match of matches) {
+      if (match.contacts.length === 0) continue;
       const contactLabels = match.contacts.map((c) => c.label).join(", ");
       const firstPhone = match.contacts.find((c) => c.phone)?.phone ?? null;
       const description = match.notes

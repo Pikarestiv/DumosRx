@@ -335,7 +335,6 @@ export function AuditLedgerStep({
           onCloseSellingModal={() => setSellingModalProductId(null)}
           onSwitchCostToSelling={(id) => { setCostModalProductId(null); setSellingModalProductId(id); }}
           rawProducts={rawProducts}
-          items={allItems ?? items}
           canViewCost={canViewCost}
           canEditCost={canEditProductCost}
         />

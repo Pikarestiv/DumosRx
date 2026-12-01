@@ -2061,7 +2061,9 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
     auto-incrementing `+1`). `Avg. Cost Price` and `Selling Price` are
     read-only cells with pencil buttons (`AuditPriceModals`) opening
     `CostBreakdownDialog` (auto-focusing `#batch-cost-{id}`) and
-    `AddProductDialog` (auto-focusing `#sellingPrice`) in place. Multi-location
+    `AddProductDialog` (auto-focusing `#sellingPrice`) in place, and only from
+    the loaded catalog record: a row without one opens no editor, so a blank
+    model can never be saved over the product. Multi-location
     strings (`products.location` + `stock_batches.location`, parsed via
     `parseProductLocations`) populate the Location filter pill.
   A sync already in flight answers `SYNC_IN_PROGRESS_ERROR`; the hook polls

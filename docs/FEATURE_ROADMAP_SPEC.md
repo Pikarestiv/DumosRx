@@ -180,6 +180,15 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Open questions:** one login across stores or linked per-store accounts; whether a person can have a different role per store; how a till (a device tied to a store) lets a multi-store staff member in; whether the staff-count or plan limits count a person once or once per store. Not verified: the staff-creation controller and the till login code were not read when this was logged.
 - **Effort:** ~1 week+, with a security review.
 
+### Owner accounts: sync every owned store on one till (logged 2026-12-01)
+
+- **Current state:** a till syncs one store at a time. Pull windows are per store and each round sends one `X-Store-Id`, so when an owner switches a till to a sibling store and back, an interrupted pull can strand that store's movements without their batches (`A-434`).
+- **What to build:** an opt-in, owner-account-only "sync all my stores" that completes each owned store's pull in turn, with staff tills kept single-store.
+- **Cheaper first step:** resume an interrupted store's pull when it next becomes active, and pull `stock_batches` before `stock_movements` in a round. Not yet checked against the pull ordering.
+- **Why it is not urgent:** `A-434` already stops the stranded rows from counting, reporting or rewinding; operationally, owners should use a store's own till for that store.
+- **Open questions:** storage and first-sync cost on weak devices; whether the shared host copes with the extra pulls; how it interacts with per-store licensing and plan limits.
+- **Effort:** ~3-5 days for the resume-on-switch step; ~1 week+ for full multi-store sync. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-007.
+
 ### WhatsApp Integration System
 
 > **Use Meta WhatsApp Cloud API directly (no middleman BSP needed).**

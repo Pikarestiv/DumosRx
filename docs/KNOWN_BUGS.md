@@ -477,6 +477,13 @@ suggested tackle order rather than a strict ranking.
 - **Why it matters:** the Activity Log and its total count overstate activity, a device's own actions show up a second time with no detail.
 - **Fix, if wanted:** in `mapPullRowForClient()`, for `audit_logs` rows that carry `properties.client_id`, return the client shape: `id` = `client_id`, and `table_name`, `record_id`, `details` from `properties`, so the pull upserts onto the device's own row instead of adding one. Rows with no `client_id` (server-originated, e.g. `QuantityReconciliationService`) stay as they are. Old devices only upsert more, so §11 holds. Devices already holding the empty duplicates need a one-off cleanup (rows whose id is not a client UUID and whose `table_name` is null), written as a client migration with a test, not hand-edited SQL.
 
+#### A-435. `client/` + `laravel-server/` — 531 `stock_audits` and 516 `sale_item_batches` sit unsynced with no queue entry on one till
+- **Issue:** #411
+- **Found:** 2026-12-01, device report from `DRX-BDTWSI4KM` (Nest Amawbia staff till, build 47c09f65).
+- **What's wrong:** the report lists 531 `stock_audits`, 516 `sale_item_batches`, 4 `returns`, 4 `return_items` and 2 `audit_logs` as unsynced with no queue entry ("re-queued every boot"), alongside 46 unresolved conflicts that are all dated 2026-10-14/15 (`version_conflict` on `stock_movements`, `sale_items`, `sale_item_batches`, `feedback`; `stale_timestamp` on `audit_logs`). The server holds 1359 `stock_audits` for the store through 2026-11-30, so most were delivered.
+- **Not established:** whether the device's 531 are duplicates the server already has or rows that never arrived; the report lists no ids. The orphan re-queue path (`requeueOrphanedRowsOnce()`, see A-337 above) is the leading suspect.
+- **Next step:** a device report that lists sample ids of the orphaned rows, compared against the server by id.
+
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
 #### A-393. `client/` — a product price edit is logged with the new price only

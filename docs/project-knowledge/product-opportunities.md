@@ -48,3 +48,11 @@ Allowed statuses: `Idea` | `To Investigate` | `Under Evaluation` | `Approved` | 
 - **Status:** In-app card `Shipped` (2026-12-01); Saturday email `Idea`
 - **In-App Card (`Shipped`):** Rotating `"Did you know?"` feature discovery card on Dashboard Overview filtered strictly by the viewer's role permissions, and badged with plan availability (`"Available only on ..."`) when gated by subscription tier.
 - **Saturday Feature-Tip Email (`Idea`):** Occasional Saturday email highlighting underused features tailored to store owners (`Idea` — thinking out loud, not yet scheduled for build).
+
+### PO-007 — Opt-in "sync all my stores" for owner accounts on a multi-store till
+- **Status:** `Idea` (raised 2026-12-01)
+- **Problem:** a till holds one store's data at a time (per-store pull windows, one `X-Store-Id` per round). When an owner switches a store's till to another store, that store's pull can be interrupted partway (a cut stream, a closed tab), leaving movements without their batches until the owner switches there again (`A-434`, `docs/FIXED_BUGS.md`).
+- **Idea:** let an owner account choose to sync every store it owns, one store's pull at a time to completion, instead of only the active store. Staff tills would stay single-store: a cashier's till should not hold another store's stock, costs or sales.
+- **Trade-offs to evaluate:** roughly double the local data per extra store (Nest Amawbia alone has about 2,800 products and 3,500 batches); slower first syncs on weak devices; more load on a shared host that already cuts responses (`DUMOSRX-CLIENT-2J`); the tenant-scoping boundary that keeps staff out of other stores.
+- **Cheaper alternative:** finish an interrupted store's pull the next time that store is active, and pull `stock_batches` before `stock_movements` within a round. Not yet checked against the pull ordering.
+- **Dependencies:** `PullTenantScope`, per-store `_sync_state` windows (`docs/SYNC_PULL_PAGINATION.md`), `docs/state-machines/03-offline-sync-engine.md`. Roadmap pointer: `FEATURE_ROADMAP_SPEC.md`, "Owner accounts: sync every owned store on one till".

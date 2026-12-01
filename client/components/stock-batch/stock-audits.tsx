@@ -5,7 +5,7 @@ import { AuditLedgerStep } from "./audit-ledger-step";
 import { AuditReviewStep } from "./audit-review-step";
 import { AuditExportMenu } from "./audit-export-menu";
 import { AuditPrintableSheet } from "./audit-printable-sheet";
-import { ChevronLeft, CheckCircle2, Loader2 } from "lucide-react";
+import { ChevronLeft, Loader2 } from "lucide-react";
 import { useSubmitStockAuditMutation } from "@/lib/hooks/use-stock-audit-mutation";
 import { useAuth } from "@/lib/context/auth-context";
 import { useStore } from "@/lib/context/store-context";
@@ -15,11 +15,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   hasUnsavedAuditEdits,
   selectAdjustedAuditItems,
-  selectAuditSyncConflicts,
   selectCountedAuditItems,
   toStockAuditSubmissions,
 } from "./audit-derivations";
 import { AuditSyncConflictSummary } from "./audit-sync-conflict-notice";
+import { AuditDoneSummary } from "./audit-done-summary";
+import { selectAuditSyncConflicts } from "./audit-sync-conflicts";
 import { useStockAuditDraftStore } from "@/lib/hooks/use-stock-audit-draft";
 import { useCountFreshness } from "@/lib/hooks/use-count-freshness";
 import { useAuditLedgerLens } from "@/lib/hooks/use-audit-ledger-lens";
@@ -306,16 +307,10 @@ export function StockAudits({ onClose }: { onClose: () => void }) {
           )}
 
           {step === "done" && (
-            <div className="text-center py-10 animate-in zoom-in-95 duration-500">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-700 flex items-center justify-center mx-auto mb-4">
-                <CheckCircle2 className="w-8 h-8" />
-              </div>
-              <div className="text-[18px] font-semibold mb-1.5">Audit submitted</div>
-              <div className="text-[13px] text-muted-foreground mb-6">
-                {submittedSummary?.counted ?? countedItems.length} items counted ·{" "}
-                {submittedSummary?.adjusted ?? adjustedItems.length} adjusted
-              </div>
-            </div>
+            <AuditDoneSummary
+              counted={submittedSummary?.counted ?? countedItems.length}
+              adjusted={submittedSummary?.adjusted ?? adjustedItems.length}
+            />
           )}
         </div>
       </div>

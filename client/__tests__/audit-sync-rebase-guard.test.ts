@@ -3,10 +3,12 @@ import { rebaseCountsEnteredDuringSync } from "@/components/stock-batch/audit-sy
 import {
   applyCountBaseline,
   applyOptimisticCount,
-  confirmAuditSyncConflict,
-  selectAuditSyncConflicts,
   toStockAuditSubmissions,
 } from "@/components/stock-batch/audit-derivations";
+import {
+  confirmAuditSyncConflict,
+  selectAuditSyncConflicts,
+} from "@/components/stock-batch/audit-sync-conflicts";
 import type { AuditItem } from "@/components/stock-batch/stock-audits";
 import type { ProductWithDetails } from "@/lib/types/product";
 
@@ -107,5 +109,16 @@ describe("rebaseCountsEnteredDuringSync guard", () => {
     const settled = applyCountBaseline(optimistic, "a", 5, 4);
     expect(settled[0]).toMatchObject({ countedQty: 5, baselineQty: 4 });
     expect(selectAuditSyncConflicts(settled)).toEqual([]);
+  });
+
+  it("confirms a flag without restamping when the row was counted", () => {
+    const flagged = rebaseCountsEnteredDuringSync(
+      [row("a", { countedQty: 6, counted: true, countedAt: "2026-12-01T10:00:00.000Z" })],
+      pulled(["a", 4]),
+      new Set(["a"]),
+    );
+    const [confirmed] = confirmAuditSyncConflict(flagged, "a");
+    expect(confirmed).toMatchObject({ countedQty: 6, counted: true, countedAt: "2026-12-01T10:00:00.000Z", baselineQty: 4 });
+    expect(confirmed.syncConflictPreviousQty).toBeUndefined();
   });
 });

@@ -2047,8 +2047,9 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
   "Stock changed during sync, confirm your count" with the entered value and,
   outside Blind Count, the new system quantity (`AuditSyncConflictNotice`).
   "Review & submit" and "Submit audit" stay disabled while
-  `selectAuditSyncConflicts()` is non-empty; Confirm or re-entering the count
-  clears the flag. Rows the pull did not change are untouched. Decision:
+  `selectAuditSyncConflicts()` (`audit-sync-conflicts.ts`) is non-empty.
+  Confirm (`useConfirmAuditSyncConflict()`, which leaves `countedAt` alone) or
+  re-entering the count clears the flag. Rows the pull did not change are untouched. Decision:
   `docs/project-knowledge/decision-log.md` DEC-004. Outcomes:
   - success, an unlinked till (no cloud to pull) or a plan without cloud sync
     proceeds seamlessly (with a post-sync diff banner when background sync ran);

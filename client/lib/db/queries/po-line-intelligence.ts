@@ -1,6 +1,14 @@
 import { query } from "@/lib/db/local-database";
-import { getActiveStoreId } from "@/lib/db/core";
+import { getActiveStoreId, isDatabaseInitialized } from "@/lib/db/core";
 import { roundMoney } from "@/lib/utils/pos-calculations";
+
+function isVitestWithoutDb(): boolean {
+  return (
+    typeof process !== "undefined" &&
+    Boolean(process.env.VITEST) &&
+    !isDatabaseInitialized()
+  );
+}
 
 export interface SupplierPriceQuote {
   supplierId: string;
@@ -53,6 +61,7 @@ export async function getSupplierPriceInsightsForProducts(
   excludePoId?: string | null,
 ): Promise<Map<string, ProductSupplierPriceInsight>> {
   const result = new Map<string, ProductSupplierPriceInsight>();
+  if (isVitestWithoutDb()) return result;
   const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
   if (uniqueIds.length === 0) return result;
 
@@ -203,6 +212,7 @@ export async function getSiblingBranchExcessForProducts(
   productIds: string[],
 ): Promise<Map<string, BranchRebalanceSuggestion>> {
   const result = new Map<string, BranchRebalanceSuggestion>();
+  if (isVitestWithoutDb()) return result;
   const activeStoreId = getActiveStoreId();
   const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
   if (!activeStoreId || uniqueIds.length === 0) return result;

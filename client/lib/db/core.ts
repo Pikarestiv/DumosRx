@@ -92,6 +92,10 @@ export function __setDatabaseForTesting(instance: any): void {
   db = instance;
 }
 
+export function isDatabaseInitialized(): boolean {
+  return Boolean(db);
+}
+
 export function isTauri(): boolean {
   return (
     typeof window !== "undefined" &&

@@ -920,9 +920,10 @@ reach for if the call sites keep drifting.
   that don't get full sync, so plan changes/suspensions still land.
 
 Call `sync(true)` before any workflow where stale local data would be
-actively misleading (e.g. Cycle Count pulls before any row can be counted:
-`usePreAuditSync()` in `lib/hooks/use-pre-audit-sync.ts`, gated by
-`isBlockedBySync()`; see "Counting on a device that is behind sync").
+actively misleading (e.g. Cycle Count pulls in the background as it opens and
+holds "Review & submit" until the pull settles: `usePreAuditSync()` in
+`lib/hooks/use-pre-audit-sync.ts`, gated by `isBlockedBySync()`; see
+"Counting on a device that is behind sync").
 A staff email is checked online first (`assertStaffEmailFree()` in
 `lib/utils/staff-email-check.ts`, called from `useMutateUser`), so a taken address
 fails the form before anything is saved (only when the email actually changed); offline,
@@ -2031,11 +2032,12 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
 - **Cycle Count opens cached stock immediately and syncs in the background**
   (updated 2026-12-01; originally 2026-11-14). `usePreAuditSync()`
   (`lib/hooks/use-pre-audit-sync.ts`) runs `sync(true)` when the screen opens,
-  while `isBlockedBySync()` returns `true` **only** when `status === "failed"`
-  (never during `"syncing"`). `useAuditSheetSource()` loads the local SQLite
-  catalog immediately so there is no blank waiting wall; `AuditPresyncPanel`
-  displays a non-blocking `"Syncing latest stock in the background…"` banner
-  and, once the pull completes, `computeAuditSyncDiff()` (`audit-sync-diff.ts`)
+  and `useAuditSheetSource()` loads the local SQLite catalog immediately so
+  there is no blank waiting wall: rows can be browsed and counted while
+  `AuditPresyncPanel` shows a "Syncing the latest stock in the background"
+  banner. `isBlockedBySync()` returns `true` while `state` is `"syncing"` or
+  `"failed"`, and it only gates the "Review & submit" button, never counting.
+  Once the pull completes, `computeAuditSyncSummary()` (`audit-sync-diff.ts`)
   reports whether and which products' quantities changed (while preserving any
   already-counted rows via `reconcileAuditDraftWithCatalog()`). Outcomes:
   - success, an unlinked till (no cloud to pull) or a plan without cloud sync

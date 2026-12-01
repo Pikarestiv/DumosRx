@@ -1,6 +1,5 @@
 import type { DidYouKnowTipDefinition } from "./did-you-know-tips";
 
-// Keep in sync with web/lib/guides/ and docs/FEATURE_LIST.md whenever features change.
 export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   {
     id: "pos-barcode-anywhere",

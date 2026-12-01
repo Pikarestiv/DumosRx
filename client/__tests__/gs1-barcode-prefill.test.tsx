@@ -125,6 +125,23 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     expect(parseGs1Barcode("BATCH-2026-A")).toBeNull();
   });
 
+  it("refuses to guess when a scanner drops the GS separator after a variable-length lot or serial", () => {
+    expect(parseGs1Barcode("010950110153000310LOT12317271231")).toBeNull();
+    expect(parseGs1Barcode("010950110153000310LOT1231727123121SER")).toBeNull();
+    expect(parseGs1Barcode("010950110153000321SER0011727123110LOT1")).toBeNull();
+    expect(parseGs1Barcode("010950110153000310ABCDEFGHIJKLMNOPQRSTUVWXYZ")).toBeNull();
+    expect(parseGs1Barcode("010950110153000310ABCDEFGHIJKLMNOPQRSTUVWXYZ\x1d17271231")).toBeNull();
+
+    expect(parseGs1Barcode("010950110153000310LOT123\x1d17271231\x1d21SER")).toEqual({
+      gtin: "09501101530003",
+      ean13: "9501101530003",
+      batchNumber: "LOT123",
+      expiryDate: "2027-12-31",
+      serialNumber: "SER",
+    });
+    expect(parseGs1Barcode("01095011015300031727123110LOT123")?.batchNumber).toBe("LOT123");
+  });
+
   it("matches 13-digit catalog barcode when a GS1 DataMatrix pack is scanned in Cycle Count", () => {
     const items: AuditItem[] = [
       {

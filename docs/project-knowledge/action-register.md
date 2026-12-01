@@ -36,6 +36,6 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Priority:** Medium
 - **Reason:** Past feature work frequently bypassed doc updates, leaving high-traffic `READ WHEN RELEVANT` docs behind current code:
   1. ~~`docs/state-machines/`~~ — **Done (`2026-12-01`)**: audited all 12 files and updated `02`, `03`, `04`, `06`, `07`, `10`, `11`, and `12`.
-  2. `docs/FEATURE_LIST.md` (last touched 2026-11-18) & `docs/FEATURE_ROADMAP_SPEC.md` (reconcile recently shipped items).
+  2. ~~`docs/FEATURE_LIST.md` & `docs/FEATURE_ROADMAP_SPEC.md`~~ — **Done (`2026-12-01`)**: updated inventory (procurement autosave/lock/void/close-short, batch details, storefront tiers, 12 verticals, R2 backups) and trimmed shipped concurrency note in roadmap.
   3. `docs/LOCAL_DB_INDEXES.md` (last touched 2026-09-28) & `docs/DATABASE_CONCURRENCY.md` (2026-10-23).
   4. `docs/marketing/*.md` (2026-09-03 / 09-28) & `docs/*.pdf` (2026-09-04 / 09-18 static exports).

@@ -146,10 +146,10 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Current state:** the storefront home page's eight featured products are the store's best sellers, ranked automatically (`StorefrontCatalogService::getLandingProducts()`, refreshed nightly by `storefront:refresh-featured`). An owner cannot pin or hide a product from that row.
 - **What to build:** a per-product "featured" flag (synced `products` column, client toggle) that pins flagged products ahead of the ranked best sellers. Postponed by the owner when the best-seller ranking shipped.
 
-### Online store: stop two customers buying the last unit
+### Online store: real-time offline-POS stock guard on the last unit
 
-- **Current state:** stock is only deducted when the store fulfils an online order from the POS, not at storefront checkout, so two customers can both order the last unit before either is fulfilled. A store with **Allow sales beyond recorded stock** on records a confirmed oversell as owed units; the checkout race is unchanged.
-- **Action:** a scoped design pass for either a stock hold at order time or a live-stock check at checkout. Both are nontrivial offline-first, because the server's stock count is only as fresh as the last sync. Worth doing if overselling becomes a real complaint.
+- **Current state:** `StorefrontCheckoutService::availableQuantity()` already checks synced `stock_batches.quantity` minus pending `online_order_items` inside `Store::lockForUpdate()` (and auto-refunds unfulfillable Paystack payments via `refundUnfulfillableCheckout()`), stopping two *online* buyers from claiming the last synced unit. However, offline POS sales made on a till since its last sync are not subtracted until synced, so an online checkout can still claim a unit already sold offline at the counter.
+- **Remaining:** A scoped design pass if offline-vs-online last-unit overselling becomes a real operational complaint (inherently constrained by offline-first sync latency).
 
 ### Online store: order progress statuses, then re-link Track Order and Prescription Upload
 

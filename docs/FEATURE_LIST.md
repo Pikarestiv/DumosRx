@@ -8,10 +8,10 @@ tracks current behavior.
 
 ## Dashboard
 - Today's Sales (net of refunds, with a "vs yesterday" comparison), Active Products, Inventory Value, and Orders Today stat cards
-- Action Center (admin only): trial days remaining, low-stock count, oversold count, batches missing expiry, profile completeness, "Get the App," no cloud account, subscription expiring, no staff accounts, and unsynced-changes count — each a clickable card linking to the relevant screen
-- Recent Activity feed (5 most recent), each row opening a details dialog scoped to its type (sale, expense, purchase order, prescription, stock movement, product)
-- Quick Actions shortcuts, role-filtered
-- Notifications bell — a raw activity-log feed, distinct from the curated Recent Activity card
+- Action Center (admin only): trial days remaining, low-stock count, oversold count, batches missing expiry (opening the catalog filtered to affected products), profile completeness, "Get the App," no cloud account, subscription expiring, no staff accounts, and unsynced-changes count — each a clickable card linking to the relevant screen
+- Recent Activity feed (5 most recent, "View All" opens Activity Log), each row opening a details dialog scoped to its type (sale, expense, purchase order, prescription, stock movement, product)
+- Quick Actions shortcuts, role-filtered (with responsive mobile labels)
+- Notifications bell — demarcated unread/read activity-log alerts with humanized labels, distinct from the curated Recent Activity card
 
 ## Point of Sale
 - Barcode scanning: a USB/Bluetooth scanner set to send Enter (or Tab) after the code works from anywhere on the POS screen, not just the search box (ignored while a dialog is open or another field has focus); the camera scanner starts on its own once camera access has been granted; matching is exact on barcode or batch number, and an unmatched code shows "No product found" without touching the cart
@@ -29,16 +29,16 @@ tracks current behavior.
 
 ## Inventory
 - Overview: stock health stat cards, a "Needs attention" panel (expiring batches, low/out-of-stock products), and a Fast Movers panel (last-7-days top sellers)
-- Catalog: full product list with search, category filter, an inventory-status filter (Active/Inactive/Expiring Soon/Expired/Low Stock/Out of Stock), sortable columns, and a category management dialog
-- Product images (when the server has R2 configured): one photo per product, uploaded from the catalog detail panel (browser-compressed WebP, online only, presigned upload to Cloudflare R2), shown as catalog row thumbnails, on POS tiles (store toggle "Show product images in POS grid") and on storefront cards; cached for offline by the service worker, category icon as fallback
+- Catalog: full product list with search, category filter, an inventory-status filter (Active/Inactive/Expiring Soon/Expired/Low Stock/Out of Stock/Missing Expiry), sortable columns, product shelf location (`products.location`), and a category management dialog
+- Product images (when the server has R2 configured): one photo per product, uploaded from the catalog detail panel or captured via the square camera photo dialog (browser-compressed WebP, online only, presigned upload to Cloudflare R2), shown as catalog row thumbnails, on POS tiles (store toggle "Show product images in POS grid") and on storefront cards; cached for offline by the service worker, category icon as fallback
 - Barcode labels: print from a catalog row or the product actions menu, on a 50 × 25 mm label roll (one per label) or packed 24 to an A4 sticker sheet (3 × 8) with a start position for partly used sheets, typed quantity with presets, paper/sheet count shown before printing, per-device layout memory, a warning when a barcode is too long to scan, and a Print labels button on the desktop catalog toolbar that prints one label per product for whatever the search and filters show (copies per product, packed across A4 sheets, up to 2000 labels a job)
-- Batch cost correction: a pencil on each batch in a product's Batches tab fixes a cost typed wrongly at receiving (review-then-confirm, audit-logged with old and new cost, gated by View Cost & Margin Fields plus Edit Product Cost Price); past sales keep their recorded cost
+- Batch details & cost correction: edit a batch's cost price, expiry date, lot number, manufacture date, and shelf location in one form behind `edit_batch_details` (server-enforced on sync push, `A-421`), plus a single-step cost breakdown popover directly from the catalog cost cell (with live preview, warnings, and sells-first context); past sales keep their recorded cost
 - Bulk product import: multi-sheet workbook support, auto column-mapping from known header sets (QuickBooks POS, Moniebook, and other common exports), an in-file duplicate warning before committing
 - Export: CSV, XLSX, or PDF — all three open the same column-picker dialog (respects whatever search/category/status filter is currently active on the Catalog table)
 - Stock Movements ledger: an immutable log of every stock change, searchable by product/reference/user, filterable by type (Sales/Restock/Returns/Damage/Adjustments) and date range
-- Cycle Count (Stock Audits): a full-screen count flow — search/category-filtered rows, per-product Counted Qty/Cost/Selling Price with a live diff against system values, a review-and-submit step, and a **Print** button that generates a printable stock-audit PDF (system quantity plus blank columns for a physical count) for staff to work from on paper. Counted Qty opens blank with the system figure shown faintly; a matching row can be ticked instead of retyped; Counted / Not Counted / Qty Differences filters and a Last Counted column; only changed rows are posted on submit
-- An unfinished count or stock adjustment is saved on the device per store, so switching stores and coming back restores it
-- Multi-till counts: one till holds the count at a time (a renewable lease); other tills in the store see read-only progress and can explicitly take the count over
+- Cycle Count (Stock Audits): a full-screen count flow — search/category-filtered rows, per-product Counted Qty/Cost/Selling Price with a live diff against live SQLite stock re-read at the moment of counting (`baselineQty`), a 60s pre-audit sync gate with background auto-recovery, a review-and-submit step with stale-movement freshness check, and a **Print** button that generates a printable stock-audit PDF (system quantity plus blank columns for a physical count) for staff to work from on paper. Counted Qty opens blank with the system figure shown faintly; a matching row can be ticked instead of retyped; Counted / Not Counted / Qty Differences filters and a Last Counted column; only changed rows are posted on submit
+- An unfinished count or stock adjustment is saved on the device per store (with `cloudSessionId` tracking so completed sessions aren't recreated across tills), so switching stores and coming back restores it
+- Multi-till counts: one till holds the count at a time (a 5-minute renewable lease with row-locked server updates); other tills in the store see read-only progress and can explicitly take the count over
 - Large PDF exports (Catalog export, stock-audit sheet) render in a background worker with a progress overlay, so the UI doesn't freeze on a big catalog
 
 ## Prescriptions (pharmacy stores)
@@ -57,10 +57,11 @@ tracks current behavior.
 - Customer payments: a single recording path used from both the Directory and a sale's transaction details, applying a payment FIFO across the customer's oldest pending/partial credit sales; overpayment clamps the balance to 0 rather than going negative
 
 ## Procurement
-- Vendors & Suppliers directory with aggregated per-supplier stats (total orders, total value, outstanding debt, last order date), a quick-fill combobox of common distributors that still accepts free text
-- Purchase Orders: **Standard** (draft → sent → receive, no stock effect until received) or **Immediate** (order and receipt happen atomically, for walk-in/self purchases)
-- Receiving: supports a partial receive (less than ordered arrived), per-line cost/expiry entry, an optional selling-price update applied immediately, and additive stock via new batch rows (never a single mutable running total, so receiving can't double-apply or clobber existing stock)
-- Saving or editing a PO with a selling price updates the catalog product immediately (only when it differs from the current catalog price, and an Immediate PO's edit form shows the catalog price as of when it was opened), and a toast says how many were repriced; cost stays per stock batch and never touches the catalog
+- Vendors & Suppliers directory with aggregated per-supplier stats (total orders, total value, outstanding debt, last order date; draft orders excluded from vendor debt and counts), a quick-fill combobox of common distributors that still accepts free text
+- Unified autosaving Purchase Orders (`saveDraftOrder`): opens directly on the item ledger, saves on the first line item with save/sync indicators, undo/revert, 30-day draft age nudges, app-update holding until saved, and PDF download/share; supports **Standard** (`pending` → `sent` → `partially_received` → `received` | `closed`) and **Immediate** (atomic order + receipt)
+- Multi-till PO draft lock: locks an open draft to the editing device (`editing_device_id`) with Takeover support and server fencing (`PurchaseOrderLockFence`); any contested edits rejected by the server are preserved automatically as a **Recovered copy** draft
+- Receiving, Close Short & Receipt Voiding: supports partial receiving (including uncounted 0-qty lines), **Close short** (re-prices a `partially_received` order to what arrived and closes further receiving), and deterministic **Void receipt** (reverses the batch movement cleanly unless units were already sold or settled backorders); catalog selling prices are shown read-only with a margin cue on orders and are **not** overwritten by PO saves or receipts
+- Derived payment status: `payment_status` derives automatically from `amount_paid` vs order total, with a "Paid in full" shortcut
 - Requested Products queue, fed by POS's "Request" (Request Item) cart button — de-dupes by product name while a request is still pending, "Mark as Ordered" is a manual acknowledgement (it does not create or link a purchase order)
 
 ## Expenses
@@ -92,8 +93,8 @@ tracks current behavior.
 - A Help & Support screen linking the dumosrx.com/guides walkthroughs, the assistant, the store's account manager contact, and a feedback/issue form that saves locally and syncs
 
 ## Settings
-- Store profile, branches (multi-store), and business info (Business Vertical, registration/CAC number, tax/VAT number, logo, reseller commission %, Enable Loyalty Program)
-- Staff management: create staff accounts, assign roles and custom permission groups. Accounts can be deactivated (retains account in roster with "Inactive" badge for temporary suspension) or soft-deleted (removes account from active roster completely so it no longer clutters the list, while preserving historic sales, receipts, and audit log associations)
+- Standalone Store Profile card, branches (multi-store), and Business Info (**12 Business Verticals**: Pharmacy, Supermarket, Grocery, General Store, Beauty & Cosmetics, Hardware & Building Materials, Fashion & Clothing, Electronics & Phones, Auto Parts, Stationery & Books, Agro & Farm Supplies, Other; registration/CAC number, tax/VAT number, logo, reseller commission %, Enable Loyalty Program)
+- Staff management: create staff accounts (optional emails stored as `NULL` rather than blank strings so accounts without emails don't collide, `A-422`), assign roles and custom permission groups (store owners editable without a permission group, `A-423`). Accounts can be deactivated ("Inactive") or soft-deleted (removes from active roster while keeping historic sales/audit links)
 - Staff Account Recovery: dedicated "Deleted Accounts" archive tab and "Deleted" status filter with search, role badges, deleted dates, and a 1-click "Recover Account" action (with duplicate username detection and credentials restoration)
 - Roles & Permissions: granular permission groups across POS, Inventory, Customers, Procurement, Expenses, Reports, and Settings, customizable per store
 - Payment methods (5 independently toggleable: Cash/Card/Transfer/Credit/Mixed) and named destination accounts; receipt customization (paper size is device-local, not synced)
@@ -101,12 +102,12 @@ tracks current behavior.
 - Register configuration: require sale notes, display stock levels at checkout
 - Product units (a large built-in list plus custom units, including Metre for by-length sales) and categories, both simple tag-list CRUD
 - Notifications: low-stock and expiry warnings, with a configurable "days before expiry to warn"
-- Security & Sessions: PIN change, auto-lock duration (plan-gated), and Sessions & Devices management (view active sessions across physical tills and web browsers with parsed device names, IP addresses, last active timestamps, and monospace device IDs; revoke individual sessions or log out all other devices remotely)
-- Cloud sync and account linking: auto-sync interval is plan-tiered, with Enterprise able to sync instantly on every change (a "Sync Instantly" option appears in the interval dropdown when the plan allows it); local backup/restore and a local-only Factory Reset also live here
+- Security & Sessions: PIN change, auto-lock duration (plan-gated), and Sessions & Devices management (view active sessions across physical tills and web browsers with parsed device names, IP addresses, last active timestamps, and monospace device IDs paired with device labels; revoke individual sessions or log out all other devices remotely)
+- Cloud sync and account linking: auto-sync interval is plan-tiered, with Enterprise able to sync instantly on every change ("Sync Instantly"); local backup/restore and a Danger Zone-styled local-only Factory Reset also live here
 - Billing and subscription management (Free / Starter / Pro / Enterprise, monthly/yearly, referral program)
 
 ## Authentication
-- PIN-based clock-in via an account-tile picker (up to 5 recent accounts per device, each removable from this device), or a traditional username+PIN form for an unlisted account
+- PIN-based clock-in via an account-tile picker (up to 5 recent accounts per device, each removable from this device), or identifier+PIN/password form (`username` or `email`; email login supports PIN, cloud password, or admin till code), with a multi-store ambiguity check (`ambiguous_multi_store_match`) when identical `username + PIN` exist across two synced stores on one device
 - Auto-lock after inactivity (plan-gated), plus a manual lock shortcut
 - **Switch Account** (lightweight re-lock to the account picker, nothing cleared) is distinct from **Log out completely** (clears local session state; warns first if there are unsynced offline transactions, since another user logging in next would otherwise inherit them)
 - Multi-store and multi-staff account switching from one device; role scoping (nav items, Quick Actions, Action Center) is re-evaluated on every login, not just on first load
@@ -127,22 +128,23 @@ tracks current behavior.
 - Desktop app (Windows, macOS, Linux), Android app, and web dashboard, all backed by the same account
 
 ## Online Storefront (`web/`)
-- Per-store public storefront at `/s/[slug]`, switched on per store (plan-gated) with a 6-month slug-change cooldown; products show online by default, with a per-product "Show Online" switch
-- Home page features the store's eight best sellers (last 90 days, units and revenue weighted equally, in stock first), refreshed nightly at 23:00 Lagos only when the top eight changed
+- Per-store public storefront at `/s/[slug]`, plan-entitlement gated (`StorefrontEntitlements`), with a 6-month slug-change cooldown; products show online by default, with a per-product "Show Online" switch and a per-store listing cap (`Starter`: `50` with owner/admin opt-in, WhatsApp + pickup + pay on delivery, 1 store-type preset, nightly rebuild, auto-relist on upgrade; `Pro`: `300` with admin-curated presets, adds transfer payment, nightly rebuild, popularity trim; `Enterprise`: unlimited products, all presets + custom accent colour, Paystack/Flutterwave, bookable services, language switcher, badge removal, on-demand publish)
+- Plan-aware storefront copy & checkout: "How ordering works", FAQs, page metadata, and checkout refusals reflect only the payment methods allowed on that store's plan
+- Home page features up to eight best sellers (last 90 days, units and revenue weighted equally, in stock first), refreshed nightly at 23:00 Lagos only when the top eight changed
 - Product cards show the product photo when it has one
-- Home, Shop (searchable, paginated catalog) and checkout, with server-verified Paystack among the payment methods; multi-branch owners get one storefront with a branch picker
-- Static pages rebuild automatically (debounced) after a store goes online/offline or changes slug or published details, so a change is live after the next rebuild, not instantly
+- Home, Shop (searchable, paginated catalog), Services (Enterprise), and Checkout (`StorefrontCheckoutService` validates stock & auto-refunds unfulfillable Paystack payments); multi-branch owners get one storefront with branch routing (`/s/[slug]/[branch]`)
+- Static pages rebuild automatically (debounced or scheduled nightly by tier, plus on-demand publish for Enterprise), dispatching per environment (`main` vs `dev`)
 
 ## Superadmin Panel (`web/`, a separate app from the store-facing dashboard above)
 - PIN/password login gated to `super_admin`/`platform_admin`/`agent` roles; session token is memory-only, restored via a refresh cookie on reload
-- Store Fleet: list/search/filter every store on the platform, view details (Overview / Sync / Activity tabs; the Sync tab, gated on `view_platform_health`, compares every synced table per device against the cloud and shows how long the oldest unsent edit has waited), assign an account manager, grant a trial, mark/unmark demo, suspend/unsuspend, view billing history, register a new store
-- Platform Users: list/search/filter every user, view profile, send notification, force password reset, grant a free trial, deactivate/reactivate, delete, and create new platform-level accounts (admin/agent/super admin)
+- Store Fleet: list/search/filter every store on the platform, view details (Overview / Sync / Activity tabs; Sync compares every synced table per device against the cloud and shows oldest unsent edit age; Storefront card shows Starter opt-in status & admin live toggle), assign an account manager, grant a trial, mark/unmark demo, suspend/unsuspend, view billing history, register a new store
+- Platform Users: list/search/filter every user, open a dedicated user detail page (`/admin/users/detail`), send notification, force password reset, grant a free trial, deactivate/reactivate, delete, and create new platform-level accounts (admin/agent/super admin)
 - Impersonate a store: log in as that store's owner in the store-facing app, then return to the superadmin session via a one-time handoff code
 - Global Products: a platform-wide, read-mostly rollup over every store's inventory (category breakdown, per-product store-instance counts, stock-health and NAFDAC-compliance metrics), a bulk "Standardize Catalog" cleanup action, and a metrics CSV export
 - Marketing: **Coupons** (create/edit/toggle/delete discount or trial-extension codes) and **Affiliates & Referrals** (program-wide settings, relationship/transaction ledgers, and an administrative credit-balance override) — a coupon-style referral program, distinct from the personal "My Referrals" page below
 - My Referrals: every platform user's own personal referral code/link and who signed up through it
 - Activity Log: a platform-wide audit trail across every store and staff account, searchable and filterable by action type
-- System: live server health metrics, a live Sentry error feed, and the default contact-specialist/account-manager fallback
+- System & Maintenance: live server health metrics, live Sentry error feed, default account-manager fallback, Pending Migrations runner, and R2 Database Backups panel (manual trigger, backup pruning with `d-m-Y_H-i` naming, frequency selector, and last-run tracking)
 - Communications: **In-App Broadcasts** (create/toggle/delete banners shown in the store-facing app), **Email Campaigns** (pick an audience: everyone with a deliverable email, store owners, store staff, platform admins and agents, specific users, or typed email addresses; optionally send the body as sanitised HTML; preview exactly what recipients will see and send a test to one address first), and **User Feedback** (review and resolve/dismiss submitted crash reports and support tickets)
 - Downloads: desktop (Windows/macOS/Linux) and Android release links, sourced live from the production CDN with per-platform existence/size checks
-- Platform Settings: System Health, Billing & Plans (subscription tier limits/features), Dynamic Suggestions, Email Templates, Integrations (e.g. the Smartsupp chat widget), and Security (e.g. require email verification) — each tab saved independently
+- Platform Settings: System Health, Billing & Plans (subscription tier limits/features + Pro Storefront Presets selector with impact counts and audit log), Dynamic Suggestions, Email Templates, Integrations (e.g. the Smartsupp chat widget), and Security (e.g. require email verification) — each tab saved independently

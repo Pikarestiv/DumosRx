@@ -75,6 +75,7 @@ export function mergeCloudItemsIntoLocal(
             ? Number(remote.counted_selling_price)
             : local.countedSellingPrice,
         reason: remote.notes || local.reason,
+        syncConflictPreviousQty: undefined,
       };
     }
     return local;

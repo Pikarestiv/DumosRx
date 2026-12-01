@@ -2039,7 +2039,17 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
   `"failed"`, and it only gates the "Review & submit" button, never counting.
   Once the pull completes, `computeAuditSyncSummary()` (`audit-sync-diff.ts`)
   reports whether and which products' quantities changed (while preserving any
-  already-counted rows via `reconcileAuditDraftWithCatalog()`). Outcomes:
+  already-counted rows via `reconcileAuditDraftWithCatalog()`).
+  A row counted **while** that pull was running whose system quantity then
+  changed is not rebased by guesswork: `rebaseCountsEnteredDuringSync()` keeps
+  the entered figure (a ticked "matches" row is not moved either), takes the
+  new system quantity and sets `syncConflictPreviousQty`. The row shows
+  "Stock changed during sync, confirm your count" with the entered value and,
+  outside Blind Count, the new system quantity (`AuditSyncConflictNotice`).
+  "Review & submit" and "Submit audit" stay disabled while
+  `selectAuditSyncConflicts()` is non-empty; Confirm or re-entering the count
+  clears the flag. Rows the pull did not change are untouched. Decision:
+  `docs/project-knowledge/decision-log.md` DEC-004. Outcomes:
   - success, an unlinked till (no cloud to pull) or a plan without cloud sync
     proceeds seamlessly (with a post-sync diff banner when background sync ran);
   - a push batch rejected after the pull completed (`isPushBatchesFailedError`,

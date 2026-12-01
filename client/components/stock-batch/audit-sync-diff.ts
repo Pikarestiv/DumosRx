@@ -118,13 +118,11 @@ export function rebaseCountsEnteredDuringSync(
       return item;
     }
     changed = true;
-    const matchedPreviousTick =
-      item.counted === true && item.countedQty === item.systemQty;
     return {
       ...item,
+      syncConflictPreviousQty: item.syncConflictPreviousQty ?? item.systemQty,
       systemQty: freshQty,
       baselineQty: freshQty,
-      countedQty: matchedPreviousTick ? freshQty : item.countedQty,
     };
   });
   return changed ? next : items;

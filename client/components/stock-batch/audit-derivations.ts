@@ -261,6 +261,20 @@ export function hasUnsavedAuditEdits(items: AuditItem[]): boolean {
 
 // What submitStockAudit() receives for the rows being posted.
 // Rationale: docs/CLIENT_COMMENTS.md#block-components-stock-batch-audit-derivations-ts-L118
+export function hasAuditSyncConflict(item: AuditItem): boolean {
+  return item.syncConflictPreviousQty !== undefined && isAuditItemCounted(item);
+}
+
+export function selectAuditSyncConflicts(items: AuditItem[]): AuditItem[] {
+  return items.filter(hasAuditSyncConflict);
+}
+
+export function confirmAuditSyncConflict(items: AuditItem[], id: string): AuditItem[] {
+  return items.map((item) =>
+    item.id === id ? { ...item, syncConflictPreviousQty: undefined } : item,
+  );
+}
+
 export function toStockAuditSubmissions(
   items: AuditItem[],
 ): StockAuditSubmission[] {
@@ -292,7 +306,9 @@ export function applyOptimisticCount(
   countedQty: number,
 ): AuditItem[] {
   return items.map((item) =>
-    item.id === id ? { ...item, countedQty, counted: true } : item,
+    item.id === id
+      ? { ...item, countedQty, counted: true, syncConflictPreviousQty: undefined }
+      : item,
   );
 }
 
@@ -312,6 +328,7 @@ export function applyCountBaseline(
           baselineQty: live,
           countedQty: countedQty ?? live,
           counted: true,
+          syncConflictPreviousQty: undefined,
         }
       : item,
   );

@@ -1,7 +1,8 @@
 import { Minus, Plus } from "lucide-react";
 import { EditableNumberCell } from "@/components/ui/editable-number-cell";
 import type { AuditItem } from "./stock-audits";
-import { isAuditItemCounted } from "./audit-derivations";
+import { hasAuditSyncConflict, isAuditItemCounted } from "./audit-derivations";
+import { AuditSyncConflictNotice } from "./audit-sync-conflict-notice";
 
 interface AuditQtyStepperProps {
   item: AuditItem;
@@ -89,6 +90,13 @@ export function AuditQtyStepper({
         <span className="text-[10px] text-muted-foreground/80 leading-tight">
           1 {item.bulkUnit} = {item.unitsPerBulk} {item.baseUnit || "Unit"}
         </span>
+      )}
+      {hasAuditSyncConflict(item) && (
+        <AuditSyncConflictNotice
+          item={item}
+          blindCount={blindCount}
+          onConfirm={() => onUpdateItem(item.id, { syncConflictPreviousQty: undefined })}
+        />
       )}
     </div>
   );

@@ -15,9 +15,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   hasUnsavedAuditEdits,
   selectAdjustedAuditItems,
+  selectAuditSyncConflicts,
   selectCountedAuditItems,
   toStockAuditSubmissions,
 } from "./audit-derivations";
+import { AuditSyncConflictSummary } from "./audit-sync-conflict-notice";
 import { useStockAuditDraftStore } from "@/lib/hooks/use-stock-audit-draft";
 import { useCountFreshness } from "@/lib/hooks/use-count-freshness";
 import { useAuditLedgerLens } from "@/lib/hooks/use-audit-ledger-lens";
@@ -52,6 +54,7 @@ export interface AuditItem {
   countedSellingPrice?: number;
   counted?: boolean;
   baselineQty?: number;
+  syncConflictPreviousQty?: number;
   countedAt?: string;
   lastAuditedAt?: string | null;
   reason?: string;
@@ -98,6 +101,7 @@ export function StockAudits({ onClose }: { onClose: () => void }) {
   }, [items, cloudSession, isReadOnly, queueSync]);
 
   const countedItems = useMemo(() => selectCountedAuditItems(items), [items]);
+  const syncConflicts = useMemo(() => selectAuditSyncConflicts(items), [items]);
   const adjustedItems = useMemo(
     () => selectAdjustedAuditItems(countedItems),
     [countedItems],
@@ -319,14 +323,17 @@ export function StockAudits({ onClose }: { onClose: () => void }) {
       <div className="border-t border-border bg-background p-4 md:px-8 md:py-5 flex justify-center shrink-0">
         <div className={STEP_WIDTH(step)}>
           {step === "ledger" && (
-            <button className={`${PRIMARY_BUTTON} disabled:opacity-60`} disabled={isBlockedBySync(presync)} onClick={() => setStep("review")}>
-              Review &amp; submit
-            </button>
+            <>
+              <AuditSyncConflictSummary conflicts={syncConflicts} />
+              <button className={`${PRIMARY_BUTTON} disabled:opacity-60`} disabled={isBlockedBySync(presync) || syncConflicts.length > 0} onClick={() => setStep("review")}>
+                Review &amp; submit
+              </button>
+            </>
           )}
           {step === "review" && (
             <button
               className={`${PRIMARY_BUTTON} disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2`}
-              disabled={isSubmitting || isReadOnly || countedItems.length === 0 || (freshness.shouldWarn && !staleAcknowledged)}
+              disabled={isSubmitting || isReadOnly || countedItems.length === 0 || syncConflicts.length > 0 || (freshness.shouldWarn && !staleAcknowledged)}
               onClick={submitAudit}
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}

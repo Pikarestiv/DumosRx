@@ -1,5 +1,7 @@
 # Database Concurrency (web/PWA build)
 
+> **Status Update (`2026-12-01`):** Section 1 below records the original `2026-10-23` diagnosis before writer-handoff changes landed. `client/lib/db/tab-lock.ts` now uses `BroadcastChannel` (`dumosrx-db-writer-handoff`), `holdUntilTakeover()`, `requestWriterTakeover()`, `stealWriterLock()`, and idempotent `promoteToWriter()`, superseding the older `holdForever()` / no-`steal` / promotion-`.catch()` notes below. The sql.js/IndexedDB lifecycle analysis in later sections remains relevant.
+
 Investigation of the single-writer-tab lock, the full sql.js persistence lifecycle, and the
 architecture options for replacing whole-blob IndexedDB persistence.
 

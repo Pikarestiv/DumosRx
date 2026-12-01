@@ -55,16 +55,16 @@ Read only the specific file(s) for the subsystem you are modifying, and check ag
 
 | Document | Covers | Last Modified | Freshness Status | Context Class |
 |---|---|---|---|---|
-| [`DATABASE_CONCURRENCY.md`](DATABASE_CONCURRENCY.md) | Web/PWA single-writer tab lock & `sql.js`/IndexedDB persistence | 2026-10-23 | Verify vs Code | READ WHEN RELEVANT |
-| [`LOCAL_DB_INDEXES.md`](LOCAL_DB_INDEXES.md) | SQLite indexes in `schema-migrations.ts` and their queries | 2026-09-28 | **Needs Refresh** (check `schema-migrations.ts` directly) | READ WHEN RELEVANT |
+| [`DATABASE_CONCURRENCY.md`](DATABASE_CONCURRENCY.md) | Web/PWA single-writer tab lock & `sql.js`/IndexedDB persistence | 2026-12-01 | **Verified 2026-12-01** (handoff status note added) | READ WHEN RELEVANT |
+| [`LOCAL_DB_INDEXES.md`](LOCAL_DB_INDEXES.md) | `19` SQLite `READ_PATH_INDEXES` in `schema-migrations.ts` and their queries | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
 | [`DEVICE_TABLE_AGREEMENT.md`](DEVICE_TABLE_AGREEMENT.md) | Device vs. cloud table agreement instrumentation | 2026-11-17 | Recent | READ WHEN RELEVANT |
-| [`SYNC_PULL_PAGINATION.md`](SYNC_PULL_PAGINATION.md) | Server/client pull cursors & pagination | 2026-09-30 | Verify vs Code | READ WHEN RELEVANT |
-| [`SYNC_CRASH_REPORT_POLICY.md`](SYNC_CRASH_REPORT_POLICY.md) | Crash telemetry (`logCrash`) sync behaviour | 2026-10-19 | Verify vs Code | READ WHEN RELEVANT |
-| [`ADMIN_IMPERSONATION.md`](ADMIN_IMPERSONATION.md) | Super-admin store impersonation handoff (`AuthHandoffController`) | 2026-09-29 | Verify vs Code | READ WHEN RELEVANT |
-| [`ADMIN_STORE_LIFECYCLE.md`](ADMIN_STORE_LIFECYCLE.md) | Super-admin Store Fleet search, details, deletion | 2026-11-09 | Verify vs Code | READ WHEN RELEVANT |
-| [`STOCK_LOSS_METRIC.md`](STOCK_LOSS_METRIC.md) | Damage/write-off valuation metric (`getStockLossTotal`) | 2026-09-30 | Verify vs Code | READ WHEN RELEVANT |
+| [`SYNC_PULL_PAGINATION.md`](SYNC_PULL_PAGINATION.md) | Server/client pull cursors & pagination | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`SYNC_CRASH_REPORT_POLICY.md`](SYNC_CRASH_REPORT_POLICY.md) | Crash telemetry (`logCrash`) sync behaviour | 2026-10-19 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
+| [`ADMIN_IMPERSONATION.md`](ADMIN_IMPERSONATION.md) | Super-admin store impersonation handoff (`AuthHandoffController`) | 2026-09-29 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
+| [`ADMIN_STORE_LIFECYCLE.md`](ADMIN_STORE_LIFECYCLE.md) | Super-admin Store Fleet search, details, deletion | 2026-11-09 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
+| [`STOCK_LOSS_METRIC.md`](STOCK_LOSS_METRIC.md) | Damage/write-off valuation metric (`getStockLossTotal`) | 2026-09-30 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
 | [`PRODUCT_IMAGES_DESIGN.md`](PRODUCT_IMAGES_DESIGN.md) | Product image upload, storage, and display | 2026-11-17 | Recent | READ WHEN RELEVANT |
-| [`DOWNLOADS_MANIFEST.md`](DOWNLOADS_MANIFEST.md) | Installer availability/version/size manifest endpoints | 2026-09-30 | Verify vs Code | READ WHEN RELEVANT |
+| [`DOWNLOADS_MANIFEST.md`](DOWNLOADS_MANIFEST.md) | Installer availability/version/size manifest endpoints | 2026-09-30 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
 | [`storefront-redesign.md`](storefront-redesign.md) | Storefront redesign decisions & theme registry notes | 2026-11-24 | Recent | READ WHEN RELEVANT |
 | [`STOREFRONT_REVIEW.md`](STOREFRONT_REVIEW.md) | Storefront audit findings (dated 2026-09-26) | 2026-11-24 | Point-in-time Audit | **NEVER AUTO-LOAD** |
 

@@ -60,4 +60,4 @@ Still present (1000), but it is a liveness bound, not a correctness one: it stop
 
 ## `forceFullResync()`
 
-Unchanged and still correct: it deletes every `_sync_state` row, which clears both the window and the position, so the next pull walks each table from the beginning. With resumable paging, a full resync of a very large table is simply expected to span several rounds instead of needing to complete in one.
+Updated for multi-store scoping (`A-305`): `forceFullResync()` calls `clearPullWindows(windowStoreId)` (clearing `_sync_state` windows for the active store only, with `restorePullWindows` in `finally` if interrupted), so the next pull walks each table from the beginning for that store while leaving other stores' windows intact. With resumable paging, a full resync of a very large table is expected to span several rounds instead of needing to complete in one.

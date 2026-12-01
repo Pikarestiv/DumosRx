@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Virtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import { useBarcodeWedge } from "@/lib/hooks/use-barcode-wedge";
+import { extractScanMatchCandidates } from "@/lib/utils/gs1-parser";
 import type { AuditItem } from "./stock-audits";
 
 interface UseAuditScanJumpOptions {
@@ -18,13 +19,20 @@ export function findAuditItemByScanCode(
   items: AuditItem[],
   rawCode: string,
 ): AuditItem | null {
-  const code = rawCode.trim().toLowerCase();
-  if (!code) return null;
+  const candidates = extractScanMatchCandidates(rawCode);
+  if (candidates.length === 0) return null;
+  const candidateSet = new Set(candidates);
 
   for (const item of items) {
-    if (item.barcode && item.barcode.trim().toLowerCase() === code) return item;
-    if (item.sku && item.sku.trim().toLowerCase() === code) return item;
-    if (item.batchNumbers?.some((b) => b.trim().toLowerCase() === code)) return item;
+    if (item.barcode && candidateSet.has(item.barcode.trim().toLowerCase())) {
+      return item;
+    }
+    if (item.sku && candidateSet.has(item.sku.trim().toLowerCase())) {
+      return item;
+    }
+    if (item.batchNumbers?.some((b) => candidateSet.has(b.trim().toLowerCase()))) {
+      return item;
+    }
   }
   return null;
 }

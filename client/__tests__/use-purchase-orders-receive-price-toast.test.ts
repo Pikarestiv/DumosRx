@@ -26,6 +26,9 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/context/store-context", () => ({
   useStore: () => ({ storeProfile: { currency: "NGN" } }),
 }));
+vi.mock("@/lib/utils/notify-arrived-requests", () => ({
+  notifyArrivedCustomerRequests: () => Promise.resolve([]),
+}));
 vi.mock("@/lib/db/queries/products", () => ({
   getAverageCostPrice: vi.fn(() => Promise.resolve(5200)),
 }));

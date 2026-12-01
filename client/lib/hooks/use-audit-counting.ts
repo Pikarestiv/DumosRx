@@ -6,6 +6,7 @@ import {
   applyOptimisticCount,
   createCountSequencer,
 } from "@/components/stock-batch/audit-derivations";
+import { confirmAuditSyncConflict } from "@/components/stock-batch/audit-sync-conflicts";
 import { useStockAuditDraftStore } from "./use-stock-audit-draft";
 
 function stampCounted(items: AuditItem[], id: string): AuditItem[] {
@@ -52,4 +53,12 @@ export function useAuditCounting() {
   );
 
   return { countRow, cancelPendingCounts, updateLedgerItem };
+}
+
+export function useConfirmAuditSyncConflict() {
+  const setItems = useStockAuditDraftStore((state) => state.setItems);
+  return useCallback(
+    (id: string) => setItems((prev) => confirmAuditSyncConflict(prev, id)),
+    [setItems],
+  );
 }

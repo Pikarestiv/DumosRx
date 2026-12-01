@@ -28,8 +28,9 @@ import { RequestedProductsStatusFilter } from "./requested-products-status-filte
 import { usePullToRefreshHandler } from "@/lib/context/pull-to-refresh-context";
 import { useAuth } from "@/lib/context/auth-context";
 import { EmptyState } from "@/components/ui/empty-state";
+import type { RequestedProductStatus } from "@/lib/db/requested-products-queries";
 
-type RequestStatusFilter = "all" | "pending" | "ordered";
+type RequestStatusFilter = RequestedProductStatus | "all";
 
 function NoRequestedProductsCard({
   isAuditor,

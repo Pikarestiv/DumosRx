@@ -3,8 +3,11 @@ import { insert, update, softDelete } from "./base-helpers";
 import {
   mergeRequestedByContactList,
   parseRequestedByContacts,
+  REQUESTED_BY_MAX_LENGTH,
   type RequestedCustomerContact,
 } from "@/lib/utils/requested-product-contacts";
+
+export type RequestedProductStatus = "pending" | "ordered" | "arrived";
 
 export interface RequestedProduct {
   id: string;
@@ -13,7 +16,7 @@ export interface RequestedProduct {
   request_count: number;
   quantity: number;
   notes?: string;
-  status: "pending" | "ordered";
+  status: RequestedProductStatus;
   created_at: string;
   updated_at: string;
 }
@@ -73,7 +76,8 @@ export async function logRequestedProduct(
 
   return insert("requested_products", {
     product_name,
-    requested_by_customer: requested_by_customer || null,
+    requested_by_customer:
+      mergeRequestedByContactList(null, requested_by_customer) || null,
     request_count: 1,
     quantity,
     notes: note || null,
@@ -82,7 +86,7 @@ export async function logRequestedProduct(
 }
 
 export async function getRequestedProducts(
-  status: "pending" | "ordered" | "all" = "pending",
+  status: RequestedProductStatus | "all" = "pending",
 ): Promise<RequestedProduct[]> {
   let sql = `SELECT * FROM requested_products WHERE _deleted = 0`;
   const params: string[] = [];
@@ -100,15 +104,32 @@ export async function getRequestedProducts(
 
   sql += ` ORDER BY request_count DESC, created_at DESC`;
 
-  return query<RequestedProduct>(sql, params);
+  const rows = await query<RequestedProduct>(sql, params);
+  for (const row of rows) {
+    if ((row.requested_by_customer?.length ?? 0) <= REQUESTED_BY_MAX_LENGTH) continue;
+    const capped = mergeRequestedByContactList(null, row.requested_by_customer);
+    await update("requested_products", row.id, { requested_by_customer: capped });
+    row.requested_by_customer = capped;
+  }
+  return rows;
 }
 
 export async function markRequestedProductAsOrdered(id: string): Promise<void> {
   await update("requested_products", id, { status: "ordered" });
 }
 
+export async function markRequestedProductsArrived(ids: string[]): Promise<void> {
+  for (const id of ids) {
+    await update("requested_products", id, { status: "arrived" });
+  }
+}
+
 export async function deleteRequestedProduct(id: string): Promise<void> {
   await softDelete("requested_products", id);
+}
+
+function normalizeRequestKey(value?: string | null): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 export async function findArrivedCustomerRequests(
@@ -153,13 +174,13 @@ export async function findArrivedCustomerRequests(
   if (productIds.size === 0) return [];
 
   const idList = Array.from(productIds);
-  const productRows = await query<{ name: string }>(
-    `SELECT DISTINCT name FROM products WHERE _deleted = 0 AND id IN (${idList.map(() => "?").join(",")})`,
+  const productRows = await query<{ name: string | null; barcode: string | null }>(
+    `SELECT name, barcode FROM products WHERE _deleted = 0 AND id IN (${idList.map(() => "?").join(",")})`,
     idList,
   );
   const receivedNameSet = new Set(
     productRows
-      .map((r) => (r.name ?? "").trim().toLowerCase())
+      .flatMap((r) => [normalizeRequestKey(r.name), normalizeRequestKey(r.barcode)])
       .filter(Boolean),
   );
   if (receivedNameSet.size === 0) return [];
@@ -168,26 +189,22 @@ export async function findArrivedCustomerRequests(
   const requests = await query<RequestedProduct>(
     `SELECT * FROM requested_products
      WHERE _deleted = 0
-       AND status IN ('pending', 'ordered')
-       AND requested_by_customer IS NOT NULL
-       AND trim(requested_by_customer) != ''${storeId ? " AND (store_id = ? OR store_id IS NULL)" : ""}
+       AND status IN ('pending', 'ordered')${storeId ? " AND (store_id = ? OR store_id IS NULL)" : ""}
      ORDER BY request_count DESC, created_at DESC`,
     storeId ? [storeId] : [],
   );
 
   const matches: ArrivedCustomerRequestMatch[] = [];
   for (const req of requests) {
-    const normalized = (req.product_name ?? "").trim().toLowerCase();
-    if (!receivedNameSet.has(normalized)) continue;
+    if (!receivedNameSet.has(normalizeRequestKey(req.product_name))) continue;
     const contacts = parseRequestedByContacts(req.requested_by_customer);
-    if (contacts.length === 0) continue;
     matches.push({
       requestId: req.id,
       productName: req.product_name,
       contacts,
       notes: req.notes ?? null,
       quantityRequested: req.quantity || 1,
-      status: req.status,
+      status: req.status === "ordered" ? "ordered" : "pending",
     });
   }
 

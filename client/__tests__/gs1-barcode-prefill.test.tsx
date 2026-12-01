@@ -8,6 +8,11 @@ import { applyLotOrGs1Input } from "@/components/procurement/apply-gs1-lot-input
 import { findAuditItemByScanCode } from "@/components/stock-batch/use-audit-scan-jump";
 import type { AuditItem } from "@/components/stock-batch/stock-audits";
 
+const toastInfo = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({
+  toast: Object.assign(vi.fn(), { info: toastInfo, success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+}));
+
 vi.mock("idb-keyval", () => ({
   get: vi.fn(() => Promise.resolve(undefined)),
   set: vi.fn(() => Promise.resolve(undefined)),
@@ -79,6 +84,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
   });
 
   beforeEach(() => {
+    toastInfo.mockClear();
     db.run("DELETE FROM products;");
     db.run("DELETE FROM categories;");
   });
@@ -117,6 +123,42 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     expect(parseGs1Barcode("09501101530003")).toBeNull();
     expect(parseGs1Barcode("Paracetamol (500mg)")).toBeNull();
     expect(parseGs1Barcode("BATCH-2026-A")).toBeNull();
+  });
+
+  it("keeps the GTIN and expiry but drops a lot or serial it cannot delimit, never truncating or guessing it", () => {
+    const gtinOnly = { gtin: "09501101530003", ean13: "9501101530003" };
+    expect(parseGs1Barcode("010950110153000310LOT12317271231")).toEqual(gtinOnly);
+    expect(parseGs1Barcode("010950110153000310LOT1231727123121SER")).toEqual(gtinOnly);
+    expect(parseGs1Barcode("010950110153000321SER0011727123110LOT1")).toEqual(gtinOnly);
+    expect(parseGs1Barcode("010950110153000310ABCDEFGHIJKLMNOPQRSTUVWXYZ")).toEqual(gtinOnly);
+    expect(parseGs1Barcode("010950110153000310ABCDEFGHIJKLMNOPQRSTUVWXYZ\x1d17271231")).toEqual({
+      ...gtinOnly,
+      expiryDate: "2027-12-31",
+    });
+
+    expect(parseGs1Barcode("010950110153000317261231" + "10ABC\x1d21123411170630999")).toEqual({
+      ...gtinOnly,
+      expiryDate: "2026-12-31",
+      batchNumber: "ABC",
+    });
+    expect(parseGs1Barcode("010950110153000317261231" + "102411170630")).toEqual({
+      ...gtinOnly,
+      expiryDate: "2026-12-31",
+    });
+
+    const items: AuditItem[] = [
+      { id: "prod-1", name: "Amoxil 500mg", sku: "SKU-1", category: "Antibiotics", barcode: "9501101530003", systemQty: 1 },
+    ];
+    expect(findAuditItemByScanCode(items, "010950110153000317261231102411170630")?.id).toBe("prod-1");
+
+    expect(parseGs1Barcode("010950110153000310LOT123\x1d17271231\x1d21SER")).toEqual({
+      gtin: "09501101530003",
+      ean13: "9501101530003",
+      batchNumber: "LOT123",
+      expiryDate: "2027-12-31",
+      serialNumber: "SER",
+    });
+    expect(parseGs1Barcode("01095011015300031727123110LOT123")?.batchNumber).toBe("LOT123");
   });
 
   it("matches 13-digit catalog barcode when a GS1 DataMatrix pack is scanned in Cycle Count", () => {
@@ -164,6 +206,58 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     });
   });
 
+  it.each([
+    ["parenthesised", "(01)05000101054321(17)280531(10)B44"],
+    ["raw FNC1", "01050001010543211728053110B44"],
+  ])("keeps the GTIN when a keyboard-wedge scanner types a %s GS1 code one character at a time", async (_form, code) => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AddProductDialog open={true} onOpenChange={vi.fn()} onAddProduct={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const barcodeInput = (await screen.findByLabelText(/Barcode \(Optional\)/i)) as HTMLInputElement;
+    for (const ch of code) {
+      fireEvent.change(barcodeInput, { target: { value: barcodeInput.value + ch } });
+    }
+    fireEvent.keyDown(barcodeInput, { key: "Enter" });
+
+    expect(barcodeInput.value).toBe("5000101054321");
+    expect(toastInfo).toHaveBeenCalledTimes(1);
+    expect(toastInfo).toHaveBeenCalledWith("GS1 barcode parsed (Lot B44, Exp 2028-05-31)");
+
+    fireEvent.blur(barcodeInput);
+    expect(barcodeInput.value).toBe("5000101054321");
+    expect(toastInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to manual entry without blocking the form when the registry lookup fails", async () => {
+    globalThis.fetch = vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))) as unknown as typeof fetch;
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <AddProductDialog open={true} onOpenChange={vi.fn()} onAddProduct={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const barcodeInput = (await screen.findByLabelText(/Barcode \(Optional\)/i)) as HTMLInputElement;
+    fireEvent.change(barcodeInput, { target: { value: "5000101054321" } });
+    fireEvent.click(screen.getByRole("button", { name: /Lookup product details from barcode/i }));
+
+    const nameInput = document.getElementById("name") as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "Typed while looking up" } });
+
+    await waitFor(() =>
+      expect(toastInfo).toHaveBeenCalledWith(
+        "No catalog match found for this barcode. Enter product details manually.",
+      ),
+    );
+    expect(nameInput.value).toBe("Typed while looking up");
+    expect(barcodeInput.value).toBe("5000101054321");
+  });
+
   it("prefills only empty fields from external barcode lookup without overwriting user-entered values", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -198,6 +292,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     fireEvent.change(barcodeInput, {
       target: { value: "(01)05000101054321(17)280531(10)B44" },
     });
+    fireEvent.blur(barcodeInput);
 
     expect((barcodeInput as HTMLInputElement).value).toBe("5000101054321");
 

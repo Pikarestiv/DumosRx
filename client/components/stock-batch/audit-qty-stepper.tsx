@@ -2,6 +2,9 @@ import { Minus, Plus } from "lucide-react";
 import { EditableNumberCell } from "@/components/ui/editable-number-cell";
 import type { AuditItem } from "./stock-audits";
 import { isAuditItemCounted } from "./audit-derivations";
+import { hasAuditSyncConflict } from "./audit-sync-conflicts";
+import { useConfirmAuditSyncConflict } from "@/lib/hooks/use-audit-counting";
+import { AuditSyncConflictNotice } from "./audit-sync-conflict-notice";
 
 interface AuditQtyStepperProps {
   item: AuditItem;
@@ -22,6 +25,7 @@ export function AuditQtyStepper({
   onClearCount,
   onUpdateItem,
 }: AuditQtyStepperProps) {
+  const confirmSyncConflict = useConfirmAuditSyncConflict();
   const isCounted = isAuditItemCounted(item);
   const countedQty = item.countedQty ?? item.systemQty;
   const diffQty = countedQty - item.systemQty;
@@ -79,7 +83,7 @@ export function AuditQtyStepper({
         <button
           type="button"
           aria-label={`Increase counted quantity for ${item.name}`}
-          onClick={() => onCountRow(item.id, (item.countedQty ?? 0) + 1)}
+          onClick={() => onCountRow(item.id, (item.countedQty ?? (blindCount ? 0 : item.systemQty)) + 1)}
           className="h-7 w-7 pointer-coarse:size-8 shrink-0 rounded-md border border-border bg-muted/40 flex items-center justify-center text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="h-3 w-3" aria-hidden="true" />
@@ -89,6 +93,13 @@ export function AuditQtyStepper({
         <span className="text-[10px] text-muted-foreground/80 leading-tight">
           1 {item.bulkUnit} = {item.unitsPerBulk} {item.baseUnit || "Unit"}
         </span>
+      )}
+      {hasAuditSyncConflict(item) && (
+        <AuditSyncConflictNotice
+          item={item}
+          blindCount={blindCount}
+          onConfirm={() => confirmSyncConflict(item.id)}
+        />
       )}
     </div>
   );

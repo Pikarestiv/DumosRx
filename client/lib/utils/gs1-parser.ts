@@ -122,6 +122,16 @@ function parseParenthesizedGs1(cleaned: string): Gs1ParsedData | null {
   return hasExtractedFields(result) ? result : null;
 }
 
+function hasEmbeddedDateAi(chunk: string): boolean {
+  const dateAi = /1[1-7](\d{6})/g;
+  let match: RegExpExecArray | null;
+  while ((match = dateAi.exec(chunk)) !== null) {
+    if (parseGs1Date(match[1])) return true;
+    dateAi.lastIndex = match.index + 1;
+  }
+  return false;
+}
+
 function parseRawGs1(cleaned: string): Gs1ParsedData | null {
   const hasGroupSeparator = cleaned.includes("\x1d");
   const startsWithGtinAndFollowAi =
@@ -136,6 +146,7 @@ function parseRawGs1(cleaned: string): Gs1ParsedData | null {
 
   const result: Gs1ParsedData = {};
   let pos = 0;
+  let droppedUndelimitedValue = false;
 
   while (pos < cleaned.length) {
     if (cleaned[pos] === "\x1d") {
@@ -160,8 +171,10 @@ function parseRawGs1(cleaned: string): Gs1ParsedData | null {
     if (ai === "10" || ai === "21") {
       const gsIdx = cleaned.indexOf("\x1d", pos);
       const endIdx = gsIdx === -1 ? cleaned.length : gsIdx;
-      const chunk = cleaned.slice(pos, endIdx).slice(0, 20);
-      applyAiValue(result, ai, chunk);
+      const chunk = cleaned.slice(pos, endIdx);
+      const undelimited = chunk.length > 20 || (gsIdx === -1 && hasEmbeddedDateAi(chunk));
+      if (undelimited) droppedUndelimitedValue = true;
+      else applyAiValue(result, ai, chunk);
       pos = gsIdx === -1 ? cleaned.length : gsIdx + 1;
       continue;
     }
@@ -177,7 +190,7 @@ function parseRawGs1(cleaned: string): Gs1ParsedData | null {
     result.serialNumber,
   ].filter(Boolean).length;
 
-  if (!hasGroupSeparator && fieldCount < 2) {
+  if (!hasGroupSeparator && fieldCount < 2 && !(droppedUndelimitedValue && result.gtin)) {
     return null;
   }
 

@@ -15,7 +15,7 @@ interface Props {
   isPharmacy: boolean;
   t: (key: string) => string;
   onScanClick: () => void;
-  onBarcodeChange?: (raw: string) => void;
+  onBarcodeCommit?: (raw: string) => void;
   onBarcodeLookupClick?: () => void;
   isLookingUpBarcode?: boolean;
   lastUsedCategory?: string;
@@ -27,7 +27,7 @@ export function ProductBasicInfoFields({
   isPharmacy,
   t,
   onScanClick,
-  onBarcodeChange,
+  onBarcodeCommit,
   onBarcodeLookupClick,
   isLookingUpBarcode = false,
   lastUsedCategory,
@@ -35,8 +35,6 @@ export function ProductBasicInfoFields({
   const { storeProfile } = useStore();
   const currencySymbol = getCurrencySymbol(storeProfile?.currency);
   const { sameName, sameBarcode } = useDuplicateProducts(formData);
-  const handleBarcodeInput =
-    onBarcodeChange ?? ((val: string) => onInputChange("barcode", val));
 
   return (
     <div className="space-y-4">
@@ -152,7 +150,13 @@ export function ProductBasicInfoFields({
             <Input
               id="barcode"
               value={formData.barcode}
-              onChange={(e) => handleBarcodeInput(e.target.value)}
+              onChange={(e) => onInputChange("barcode", e.target.value)}
+              onBlur={(e) => onBarcodeCommit?.(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !onBarcodeCommit) return;
+                e.preventDefault();
+                onBarcodeCommit(e.currentTarget.value);
+              }}
               placeholder="Scan or type EAN / UPC / GS1 barcode"
             />
             {onBarcodeLookupClick && (

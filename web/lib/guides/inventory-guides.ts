@@ -30,10 +30,10 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     summary:
       "Audit your shelves section by section with zero waiting. Your cached catalog opens immediately while cloud sync runs in the background and tells you whether any stock changed, with optional Blind Count, Scan-to-Jump, multi-location filtering, and one-click price modals.",
     steps: [
-      "Navigate to Inventory > Audits. Your cached product catalog opens immediately so you can start right away while DumosRx syncs the latest stock in the background and reports whether any quantities changed.",
+      "Navigate to Inventory > Audits. Your cached product catalog opens immediately so you can start right away while DumosRx syncs the latest stock in the background and reports whether any quantities changed. If a product you already counted changes while that sync runs, its row asks you to confirm your count (or re-enter it) before you can review and submit.",
       "Toggle 'Blind Count' on if you want counters to enter physical shelf figures without seeing system quantities, variances, or totals.",
       "Scan any barcode, batch, or GS1 2D pack (via USB/Bluetooth scanner or camera) to jump straight to that product's Counted Qty box, then type the count or tap + / - (each row also shows its bulk-to-base unit conversion). Scanning never auto-adds +1.",
-      "Filter by Location (products stored across 2 or 3 shelves appear under each), Category, 'Counted', 'Not Counted', or 'Qty Differences'. Tap the pencil beside Avg. Cost Price or Selling Price to open its edit modal with the price box already focused.",
+      "Filter by Location (products stored across 2 or 3 shelves appear under each), Category, 'Counted', 'Not Counted', or 'Qty Differences'. Tap the pencil beside Avg. Cost Price or Selling Price to open its edit modal with the price box already focused. A price change made here is saved immediately and permanently; leaving or restarting the count does not undo it.",
       "Tap 'Review & Submit' to finalize. Only the rows you actually modified are posted to your inventory ledger.",
     ],
     proTip:
@@ -238,7 +238,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "On desktop, the 'Product actions' menu above the catalog holds Print barcode labels, Import products from a file, Export product list, Show or hide in online store, and Manage categories.",
     ],
     proTip:
-      "Scanning an EAN/UPC or GS1 2D medicine barcode starts the camera right away, extracts the GTIN automatically, and lets you tap 'Lookup' to optionally prefill empty product details when a match is found.",
+      "Scanning an EAN/UPC or GS1 2D medicine barcode starts the camera right away, extracts the GTIN automatically, and lets you tap 'Lookup' to optionally prefill empty product details when a match is found. Lookup checks your other stores first, then the free Open Food Facts and Open Beauty Facts registries over the internet (only the barcode number is sent); it gives up after about 3 seconds or when you are offline and never stops you typing the details yourself.",
     videoPlaceholderText: "Video Walkthrough: Adding a shelf of products, quick-editing from the catalog and using the Product actions menu",
   },
   {

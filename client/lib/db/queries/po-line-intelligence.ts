@@ -1,14 +1,6 @@
 import { query } from "@/lib/db/local-database";
-import { getActiveStoreId, isDatabaseInitialized } from "@/lib/db/core";
+import { getActiveStoreId } from "@/lib/db/core";
 import { roundMoney } from "@/lib/utils/pos-calculations";
-
-function isVitestWithoutDb(): boolean {
-  return (
-    typeof process !== "undefined" &&
-    Boolean(process.env.VITEST) &&
-    !isDatabaseInitialized()
-  );
-}
 
 export interface SupplierPriceQuote {
   supplierId: string;
@@ -52,6 +44,8 @@ interface RawBatchQuoteRow {
   recorded_at: string;
 }
 
+const SIBLING_ROWS_PER_VARIANT = 5;
+
 function normalizePlaceholders(count: number): string {
   return Array.from({ length: count }, () => "?").join(", ");
 }
@@ -61,7 +55,6 @@ export async function getSupplierPriceInsightsForProducts(
   excludePoId?: string | null,
 ): Promise<Map<string, ProductSupplierPriceInsight>> {
   const result = new Map<string, ProductSupplierPriceInsight>();
-  if (isVitestWithoutDb()) return result;
   const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
   if (uniqueIds.length === 0) return result;
 
@@ -212,7 +205,6 @@ export async function getSiblingBranchExcessForProducts(
   productIds: string[],
 ): Promise<Map<string, BranchRebalanceSuggestion>> {
   const result = new Map<string, BranchRebalanceSuggestion>();
-  if (isVitestWithoutDb()) return result;
   const activeStoreId = getActiveStoreId();
   const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
   if (!activeStoreId || uniqueIds.length === 0) return result;
@@ -230,8 +222,25 @@ export async function getSiblingBranchExcessForProducts(
   );
   if (localProducts.length === 0) return result;
 
+  const localNames = Array.from(new Set(localProducts.map((p) => p.name.trim().toLowerCase())));
+  const localBarcodes = Array.from(
+    new Set(localProducts.map((p) => p.barcode?.trim().toLowerCase() ?? "").filter(Boolean)),
+  );
+  const barcodeClause = localBarcodes.length
+    ? ` OR LOWER(TRIM(p.barcode)) IN (${normalizePlaceholders(localBarcodes.length)})`
+    : "";
+  const nonAsciiNameClause = localNames.some((n) => /[^\x20-\x7e]/.test(n))
+    ? " OR p.name GLOB '*[^ -~]*'"
+    : "";
+
   const siblingRows = await query<RawSiblingStockRow>(
-    `SELECT
+    `SELECT * FROM (
+     SELECT grouped.*, ROW_NUMBER() OVER (
+       PARTITION BY LOWER(TRIM(grouped.name)), LOWER(TRIM(COALESCE(grouped.strength, '')))
+       ORDER BY grouped.expiring_60d_qty DESC, grouped.available_qty DESC
+     ) AS variant_rank
+     FROM (
+     SELECT
        st.id AS store_id,
        st.name AS store_name,
        p.id AS product_id,
@@ -270,9 +279,13 @@ export async function getSiblingBranchExcessForProducts(
      WHERE p.store_id != ?
        AND (p._deleted = 0 OR p._deleted IS NULL)
        AND (p.is_active = 1 OR p.is_active IS NULL)
+       AND (LOWER(TRIM(p.name)) IN (${normalizePlaceholders(localNames.length)})${barcodeClause}${nonAsciiNameClause})
      GROUP BY p.id
-     HAVING SUM(sb.quantity) > 0`,
-    [activeStoreId],
+     HAVING SUM(sb.quantity) > 0
+     ) grouped
+     ) ranked
+     WHERE variant_rank <= ?`,
+    [activeStoreId, ...localNames, ...localBarcodes, SIBLING_ROWS_PER_VARIANT],
   );
 
   for (const local of localProducts) {

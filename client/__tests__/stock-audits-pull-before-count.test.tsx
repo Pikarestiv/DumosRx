@@ -197,26 +197,68 @@ describe("Cycle Count syncs stock in background and reports post-sync changes", 
     expect(useStockAuditDraftStore.getState().items).toHaveLength(1);
   });
 
-  it("rebases a row counted DURING background sync if cloud stock changed", async () => {
+  it("flags a row counted DURING background sync whose stock changed, and holds review until it is confirmed", async () => {
     let finishSync: (r: SyncResult) => void = () => {};
     syncMock.mockReturnValue(new Promise((resolve) => (finishSync = resolve)));
     renderAudit();
 
     const qtyInput = await screen.findByLabelText("Counted quantity for Amoxil");
-    fireEvent.change(qtyInput, { target: { value: "4" } });
+    fireEvent.change(qtyInput, { target: { value: "6" } });
     await waitFor(() =>
-      expect(useStockAuditDraftStore.getState().items[0].countedQty).toBe(4),
+      expect(useStockAuditDraftStore.getState().items[0].countedQty).toBe(6),
     );
     expect(useStockAuditDraftStore.getState().items[0].baselineQty).toBe(10);
 
     cloudStock = 4;
     finishSync({ success: true, pushed: 0, pulled: 1 });
 
-    await waitFor(() =>
-      expect(useStockAuditDraftStore.getState().items[0].baselineQty).toBe(4),
-    );
-    expect(useStockAuditDraftStore.getState().items[0].systemQty).toBe(4);
-    expect(useStockAuditDraftStore.getState().items[0].countedQty).toBe(4);
+    const notice = await screen.findByRole("status", { name: /Stock changed during sync for Amoxil/ });
+    expect(notice.textContent).toContain("Stock changed during sync, confirm your count");
+    expect(notice.textContent).toContain("You counted 6");
+    expect(notice.textContent).toContain("system now 4");
+    expect(useStockAuditDraftStore.getState().items[0]).toMatchObject({ countedQty: 6, systemQty: 4 });
+    const review = screen.getByRole("button", { name: /Review & submit/ });
+    expect(review.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(/Confirm 1 row whose stock changed during sync/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm count for Amoxil" }));
+
+    await waitFor(() => expect(review.hasAttribute("disabled")).toBe(false));
+    expect(screen.queryByRole("status", { name: /Stock changed during sync for Amoxil/ })).toBeNull();
+    expect(useStockAuditDraftStore.getState().items[0]).toMatchObject({ countedQty: 6, baselineQty: 4 });
+  });
+
+  it("hides the new system quantity on a flagged row in Blind Count", async () => {
+    let finishSync: (r: SyncResult) => void = () => {};
+    syncMock.mockReturnValue(new Promise((resolve) => (finishSync = resolve)));
+    renderAudit();
+
+    const qtyInput = await screen.findByLabelText("Counted quantity for Amoxil");
+    fireEvent.click(screen.getByRole("button", { name: /Blind Count/i }));
+    fireEvent.change(qtyInput, { target: { value: "6" } });
+    await waitFor(() => expect(useStockAuditDraftStore.getState().items[0].countedQty).toBe(6));
+
+    cloudStock = 4;
+    finishSync({ success: true, pushed: 0, pulled: 1 });
+
+    const notice = await screen.findByRole("status", { name: /Stock changed during sync for Amoxil/ });
+    expect(notice.textContent).toContain("You counted 6");
+    expect(notice.textContent).not.toContain("system now");
+  });
+
+  it("does not flag a row counted during a sync that changed nothing", async () => {
+    let finishSync: (r: SyncResult) => void = () => {};
+    syncMock.mockReturnValue(new Promise((resolve) => (finishSync = resolve)));
+    renderAudit();
+
+    fireEvent.change(await screen.findByLabelText("Counted quantity for Amoxil"), { target: { value: "6" } });
+    await waitFor(() => expect(useStockAuditDraftStore.getState().items[0].countedQty).toBe(6));
+
+    finishSync({ success: true, pushed: 0, pulled: 0 });
+
+    await waitFor(() => expect(screen.queryByText(SYNCING_BANNER_REGEX)).toBeNull());
+    expect(screen.queryByRole("status", { name: /Stock changed during sync/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Review & submit/ }).hasAttribute("disabled")).toBe(false);
   });
 
   it("lets counting start when the pull landed but this till's own push batch was rejected", async () => {

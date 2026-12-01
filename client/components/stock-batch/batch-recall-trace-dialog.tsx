@@ -193,6 +193,11 @@ export function BatchRecallTraceDialog({
                     <div className="text-[15px] font-bold text-foreground">
                       {report.totalDispensedUnits} {report.batch.baseUnit}
                     </div>
+                    {report.totalReturnedUnits > 0 && (
+                      <div className="text-[11px] text-muted-foreground">
+                        {report.totalReturnedUnits} returned
+                      </div>
+                    )}
                   </div>
                   <div className="rounded-xl bg-card border border-border p-2">
                     <div className="text-[10.5px] uppercase text-muted-foreground font-semibold">
@@ -263,8 +268,15 @@ export function BatchRecallTraceDialog({
                               Call
                             </a>
                           )}
-                          <span className="font-bold text-foreground tabular-nums">
-                            {rec.quantityDispensed} {report.batch.baseUnit}
+                          <span className="flex flex-col items-end">
+                            <span className="font-bold text-foreground tabular-nums">
+                              {rec.quantityDispensed} {report.batch.baseUnit}
+                            </span>
+                            {rec.quantityReturned > 0 && (
+                              <span className="text-[11px] text-muted-foreground tabular-nums">
+                                {rec.quantityReturned} returned
+                              </span>
+                            )}
                           </span>
                         </div>
                       </div>

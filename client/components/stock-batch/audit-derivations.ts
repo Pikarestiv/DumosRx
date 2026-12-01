@@ -292,7 +292,9 @@ export function applyOptimisticCount(
   countedQty: number,
 ): AuditItem[] {
   return items.map((item) =>
-    item.id === id ? { ...item, countedQty, counted: true } : item,
+    item.id === id
+      ? { ...item, countedQty, counted: true, syncConflictPreviousQty: undefined }
+      : item,
   );
 }
 
@@ -312,6 +314,7 @@ export function applyCountBaseline(
           baselineQty: live,
           countedQty: countedQty ?? live,
           counted: true,
+          syncConflictPreviousQty: undefined,
         }
       : item,
   );

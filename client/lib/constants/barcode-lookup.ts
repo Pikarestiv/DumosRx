@@ -7,4 +7,4 @@ export const BARCODE_LOOKUP_ENDPOINTS = CUSTOM_LOOKUP_BASE
       "https://world.openfoodfacts.org/api/v2/product",
     ];
 
-export const BARCODE_LOOKUP_TIMEOUT_MS = 4000;
+export const BARCODE_LOOKUP_TIMEOUT_MS = 3000;

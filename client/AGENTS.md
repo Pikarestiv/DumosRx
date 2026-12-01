@@ -920,9 +920,10 @@ reach for if the call sites keep drifting.
   that don't get full sync, so plan changes/suspensions still land.
 
 Call `sync(true)` before any workflow where stale local data would be
-actively misleading (e.g. Cycle Count pulls before any row can be counted:
-`usePreAuditSync()` in `lib/hooks/use-pre-audit-sync.ts`, gated by
-`isBlockedBySync()`; see "Counting on a device that is behind sync").
+actively misleading (e.g. Cycle Count pulls in the background as it opens and
+holds "Review & submit" until the pull settles: `usePreAuditSync()` in
+`lib/hooks/use-pre-audit-sync.ts`, gated by `isBlockedBySync()`; see
+"Counting on a device that is behind sync").
 A staff email is checked online first (`assertStaffEmailFree()` in
 `lib/utils/staff-email-check.ts`, called from `useMutateUser`), so a taken address
 fails the form before anything is saved (only when the email actually changed); offline,
@@ -2031,13 +2032,30 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
 - **Cycle Count opens cached stock immediately and syncs in the background**
   (updated 2026-12-01; originally 2026-11-14). `usePreAuditSync()`
   (`lib/hooks/use-pre-audit-sync.ts`) runs `sync(true)` when the screen opens,
-  while `isBlockedBySync()` returns `true` **only** when `status === "failed"`
-  (never during `"syncing"`). `useAuditSheetSource()` loads the local SQLite
-  catalog immediately so there is no blank waiting wall; `AuditPresyncPanel`
-  displays a non-blocking `"Syncing latest stock in the background…"` banner
-  and, once the pull completes, `computeAuditSyncDiff()` (`audit-sync-diff.ts`)
+  and `useAuditSheetSource()` loads the local SQLite catalog immediately so
+  there is no blank waiting wall: rows can be browsed and counted while
+  `AuditPresyncPanel` shows a "Syncing the latest stock in the background"
+  banner. `isBlockedBySync()` returns `true` while `state` is `"syncing"` or
+  `"failed"`, and it only gates the "Review & submit" button, never counting.
+  Once the pull completes, `computeAuditSyncSummary()` (`audit-sync-diff.ts`)
   reports whether and which products' quantities changed (while preserving any
-  already-counted rows via `reconcileAuditDraftWithCatalog()`). Outcomes:
+  already-counted rows via `reconcileAuditDraftWithCatalog()`).
+  A row counted **while** that pull was running whose system quantity then
+  changed is not rebased by guesswork: `rebaseCountsEnteredDuringSync()` keeps
+  the entered figure (a ticked "matches" row is not moved either), takes the
+  new system quantity and sets `syncConflictPreviousQty`. The row shows
+  "Stock changed during sync, confirm your count" with the entered value and,
+  outside Blind Count, the new system quantity (`AuditSyncConflictNotice`).
+  "Review & submit" and "Submit audit" stay disabled while
+  `selectAuditSyncConflicts()` (`audit-sync-conflicts.ts`) is non-empty; a
+  row whose product was deleted never counts, since it is not submitted.
+  Confirm (`useConfirmAuditSyncConflict()`, which leaves `countedAt` alone) or
+  re-entering the count clears the flag. The flag is local only (no synced or
+  cloud-session column): while it is set, `toCloudItem()` shares the row with
+  the cloud Cycle Count session as uncounted (`counted: false`, null
+  quantity and time), so a till that takes the session over has to count the
+  row itself rather than inherit an unconfirmed figure. Rows the pull did not change are untouched. Decision:
+  `docs/project-knowledge/decision-log.md` DEC-004. Outcomes:
   - success, an unlinked till (no cloud to pull) or a plan without cloud sync
     proceeds seamlessly (with a post-sync diff banner when background sync ran);
   - a push batch rejected after the pull completed (`isPushBatchesFailedError`,
@@ -2052,14 +2070,16 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
     A read-only viewer of another till's cloud session gets Retry only.
   - **Counting UX controls (`2026-12-01`):** Optional **Blind Count** hides
     `System Qty`, `Diff`, `Totals`, variance tints, and `systemQty`
-    placeholders (disabling uncounted tick-to-match; `+` starts from `1`).
+    placeholders (disabling uncounted tick-to-match; `+` starts from `1`). Outside Blind Count, `+` on an uncounted row steps up from the `System Qty` shown as its placeholder.
     **Scan-to-Jump** (`useAuditScanJump`) locates & focuses `#audit-qty-{id}`
     from USB/Bluetooth barcode wedges, `CameraScannerDialog`, or Enter in search
     (matching EAN/UPC, SKU, batch numbers, and GS1 DataMatrix codes — never
     auto-incrementing `+1`). `Avg. Cost Price` and `Selling Price` are
     read-only cells with pencil buttons (`AuditPriceModals`) opening
     `CostBreakdownDialog` (auto-focusing `#batch-cost-{id}`) and
-    `AddProductDialog` (auto-focusing `#sellingPrice`) in place. Multi-location
+    `AddProductDialog` (auto-focusing `#sellingPrice`) in place, and only from
+    the loaded catalog record: a row without one opens no editor, so a blank
+    model can never be saved over the product. These price edits stay immediate (not staged with the count; owner decision 2026-12-01): both modals show a `role="note"` notice that the change is saved immediately and permanently and is not undone by Discard or Start over, and the success toast repeats it (`notice` / `savedToastSuffix` props on `CostBreakdownDialog`, `notice` on `AddProductDialog`, `savedToastSuffix` on `useAddProduct`). Multi-location
     strings (`products.location` + `stock_batches.location`, parsed via
     `parseProductLocations`) populate the Location filter pill.
   A sync already in flight answers `SYNC_IN_PROGRESS_ERROR`; the hook polls
@@ -8086,6 +8106,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 **Receive panel prefill**
 - `ReceivePOPanel` seeds from the saved line only for orders typed `immediate` (all new ones): `cost_price` (the order's `cost_price_override`, per base unit) on every receipt, and `lot_number` / `expiry_date` on the first receipt only, since those belong to one delivery. Without the cost seed, a follow-up batch falls back to the line's order-time `unit_cost`, not the catalog average.
 - Any new per-line field the PO form saves must be added to `buildInitialReceivedItems` too.
+- The Lot / Batch box stores keystrokes raw and parses GS1 only on Enter or blur (`gs1LotInputHandlers` in `components/procurement/apply-gs1-lot-input.ts`). A keyboard-wedge scanner types one character at a time, so parsing per keystroke rewrote the field mid-scan (serial glued onto the lot, expiry lost when `(10)` precedes `(17)`, a toast per key). A GS1 code with an expiry but no `(10)` leaves the lot empty. The product form's Barcode box follows the same rule (`onBarcodeCommit` in `product-basic-info-fields.tsx`; the camera scanner result is parsed straight away). `parseGs1Barcode()` never truncates a variable-length `(10)`/`(21)` value: over 20 characters, or (with no GS after it) containing what looks like a date AI such as `17YYMMDD`, means the scanner dropped a separator, so that one lot/serial value is dropped while the GTIN, expiry and any delimited fields are kept (product matching still works; PO receiving fills the expiry and leaves the lot empty).
+
+**Requested Products arrival alert**
+- `notifyArrivedCustomerRequests()` (`lib/utils/notify-arrived-requests.ts`) matches each `pending`/`ordered` request whose `product_name` equals a received product's name (trimmed, whitespace-collapsed, case-insensitive) or barcode, toasts "Call X: Y just arrived!" for those with a contact, and sets every matched request (with or without a contact) to `status = 'arrived'` so a later receipt does not repeat the prompt. `arrived` is a new value in the existing `status` string column (no schema change); older tills render it as "Ordered" and never re-alert it, because they only match `pending`/`ordered`. A new request for the same product starts a fresh `pending` row, since `logRequestedProduct()` only merges into `pending`.
+- `requested_by_customer` is `VARCHAR(255)` on the server and strict MySQL rejects longer pushes. `mergeRequestedByContactList()` caps the merged list at `REQUESTED_BY_MAX_LENGTH` by dropping the oldest whole contacts, and truncates with `…` only when a single contact is itself too long. Inserts go through the same cap. A row stored over the limit by an older build is capped once the next time `getRequestedProducts()` reads it, through `update()`, so the fix is queued for push.
 
 **Compatibility test**
 - `__tests__/procurement-old-till-compat.test.ts` replays the shipped edit save and receive-panel seeding in plain SQL (never this build's code) against orders this build wrote, including an older standard draft it re-typed, and checks that quantity, lot, expiry, cost and `payment_status` survive. `procurement-open-legacy-orders.test.tsx` opens every legacy shape (uncounted Immediate draft, cleared standard draft, sent, paid with no stored amount, paid with a due date, partially received, legacy `draft` status, NULL lock columns) and asserts that opening writes nothing. `pull-new-order-into-old-till.test.ts` pulls a closed order carrying the lock columns into a schema without them. The schema rebuild that keeps the lock columns is pinned in `init-database-migrations.test.ts`. Extend these when the order shape changes.
@@ -8373,6 +8398,13 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
   an immediate purchase skips the Sent step.
 - The PDF download is `usePoPdfDownload`; it keeps the lazy `@react-pdf/renderer`
   imports, which `heavy-dependency-laziness.test.ts` pins.
+
+## Barcode metadata lookup is an outbound call (2026-12-01)
+
+`lookupBarcodeMetadata()` (`lib/utils/barcode-product-lookup.ts`) first checks other stores' products in local SQLite, then calls the public Open Beauty Facts and Open Food Facts product APIs (`BARCODE_LOOKUP_ENDPOINTS` in `lib/constants/barcode-lookup.ts`, overridable with `NEXT_PUBLIC_BARCODE_LOOKUP_URL`). Only the barcode digits leave the device. It must never slow or break scanning:
+- It runs only from the product form: the camera scan fires it without awaiting (and only while the name is empty), and the Lookup button runs it on demand. A wedge scan into the Barcode box never calls it.
+- One `BARCODE_LOOKUP_TIMEOUT_MS` (3s) deadline covers every endpoint and candidate code together, raced against the fetches, so a registry that ignores the abort still cannot hold it.
+- Offline (`navigator.onLine === false`), an empty or malformed code, a network error, a non-200 or unparseable answer all return `null`; the Lookup button then says to enter details manually and the automatic path stays silent. Pinned by `__tests__/barcode-lookup-resilience.test.ts`.
 
 ## Duplicate products (2026-11-17)
 

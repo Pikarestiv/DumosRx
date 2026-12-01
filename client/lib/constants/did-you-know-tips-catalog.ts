@@ -1,6 +1,5 @@
 import type { DidYouKnowTipDefinition } from "./did-you-know-tips";
 
-// Keep in sync with web/lib/guides/ and docs/FEATURE_LIST.md whenever features change.
 export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   {
     id: "pos-barcode-anywhere",
@@ -117,7 +116,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "batch-cost-expiry-edit",
     title: "Fix batch cost, lot, or expiry typos in place",
     description:
-      "Click a product's cost breakdown or Cycle Count price pencil to correct batch cost, expiry, or lot number with a full audit log.",
+      "Click a product's cost breakdown or Cycle Count price pencil to correct batch cost, expiry, or lot number with a full audit log. Edits save immediately, even mid-count.",
     permission: ["edit_batch_details", "view_cost_fields"],
     href: "/inventory/catalog",
     actionLabel: "View Catalog",

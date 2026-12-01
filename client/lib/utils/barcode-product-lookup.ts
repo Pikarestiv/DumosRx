@@ -95,22 +95,14 @@ async function lookupInLocalSqliteCatalog(
 async function fetchOpenFactsEndpoint(
   baseUrl: string,
   code: string,
-  externalSignal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<BarcodePrefillMetadata | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(
-    () => controller.abort(),
-    BARCODE_LOOKUP_TIMEOUT_MS,
-  );
-  const onAbort = () => controller.abort();
-  externalSignal?.addEventListener("abort", onAbort, { once: true });
-
   try {
     const url = `${baseUrl}/${encodeURIComponent(code)}.json?fields=product_name,product_name_en,generic_name,generic_name_en,brands,quantity,categories`;
     const res = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
-      signal: controller.signal,
+      signal,
     });
     if (!res.ok) return null;
     const json = (await res.json()) as OpenFactsResponse;
@@ -139,9 +131,6 @@ async function fetchOpenFactsEndpoint(
     };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timeout);
-    externalSignal?.removeEventListener("abort", onAbort);
   }
 }
 
@@ -169,14 +158,31 @@ export async function lookupBarcodeMetadata(
     return null;
   }
 
-  for (const code of candidates) {
-    if (!/^\d{8,14}$/.test(code)) continue;
-    for (const baseUrl of BARCODE_LOOKUP_ENDPOINTS) {
-      if (signal?.aborted) return null;
-      const hit = await fetchOpenFactsEndpoint(baseUrl, code, signal);
-      if (hit) return hit;
-    }
-  }
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), BARCODE_LOOKUP_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const expired = new Promise<null>((resolve) =>
+    controller.signal.addEventListener("abort", () => resolve(null), { once: true }),
+  );
 
-  return null;
+  const tryRegistries = async (): Promise<BarcodePrefillMetadata | null> => {
+    for (const code of candidates) {
+      if (!/^\d{8,14}$/.test(code)) continue;
+      for (const baseUrl of BARCODE_LOOKUP_ENDPOINTS) {
+        if (controller.signal.aborted) return null;
+        const hit = await fetchOpenFactsEndpoint(baseUrl, code, controller.signal);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  };
+
+  try {
+    return await Promise.race([tryRegistries(), expired]);
+  } finally {
+    clearTimeout(deadline);
+    signal?.removeEventListener("abort", onAbort);
+    controller.abort();
+  }
 }

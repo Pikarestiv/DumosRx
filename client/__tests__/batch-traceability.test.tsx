@@ -47,6 +47,8 @@ describe("Batch Recall & Customer Traceability (real SQLite)", () => {
     cleanup();
     core.setActiveStoreId("s1");
     db.run(`
+      DELETE FROM return_items;
+      DELETE FROM returns;
       DELETE FROM sale_item_batches;
       DELETE FROM sale_items;
       DELETE FROM sales;
@@ -140,6 +142,66 @@ describe("Batch Recall & Customer Traceability (real SQLite)", () => {
     ]);
   });
 
+  it("subtracts refunded units so a customer who returned the lot no longer counts as holding it", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p1', 's1', 'Coartem 80/480', 'Pack')`);
+    db.run(`INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity) VALUES ('b-recall', 's1', 'p1', 'LOT-R', 10)`);
+    db.run(`INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity) VALUES ('b-other', 's1', 'p1', 'LOT-O', 10)`);
+    db.run(
+      `INSERT INTO customers (id, store_id, first_name, last_name, phone) VALUES
+         ('c-full', 's1', 'Ada', 'Obi', '08011111111'),
+         ('c-part', 's1', 'Bayo', 'Ade', '08022222222'),
+         ('c-mixed', 's1', 'Chi', 'Eze', '08033333333')`,
+    );
+    db.run(
+      `INSERT INTO sales (id, store_id, transaction_number, customer_id, subtotal, total_amount, payment_status, transaction_date) VALUES
+         ('s-full', 's1', 'RCP-FULL', 'c-full', 0, 0, 'completed', '2026-11-28T10:00:00Z'),
+         ('s-part', 's1', 'RCP-PART', 'c-part', 0, 0, 'completed', '2026-11-29T10:00:00Z'),
+         ('s-mixed', 's1', 'RCP-MIXED', 'c-mixed', 0, 0, 'completed', '2026-11-30T10:00:00Z')`,
+    );
+    db.run(
+      `INSERT INTO sale_items (id, sale_id, product_id, quantity, unit_price, total_price) VALUES
+         ('si-full', 's-full', 'p1', 2, 100, 200),
+         ('si-part', 's-part', 'p1', 3, 100, 300),
+         ('si-mixed', 's-mixed', 'p1', 5, 100, 500)`,
+    );
+    db.run(
+      `INSERT INTO sale_item_batches (id, sale_item_id, stock_batch_id, quantity) VALUES
+         ('sib-full', 'si-full', 'b-recall', 2),
+         ('sib-part', 'si-part', 'b-recall', 3),
+         ('sib-mixed-r', 'si-mixed', 'b-recall', 2),
+         ('sib-mixed-o', 'si-mixed', 'b-other', 3)`,
+    );
+    db.run(
+      `INSERT INTO returns (id, sale_id, user_id, total_refunded, _deleted) VALUES
+         ('r-full', 's-full', 'u1', 200, 0),
+         ('r-part', 's-part', 'u1', 100, 0),
+         ('r-mixed', 's-mixed', 'u1', 400, 0),
+         ('r-deleted', 's-part', 'u1', 200, 1)`,
+    );
+    db.run(
+      `INSERT INTO return_items (id, return_id, product_id, quantity, unit_price, subtotal, _deleted) VALUES
+         ('ri-full', 'r-full', 'p1', 2, 100, 200, 0),
+         ('ri-part', 'r-part', 'p1', 1, 100, 100, 0),
+         ('ri-mixed', 'r-mixed', 'p1', 4, 100, 400, 0),
+         ('ri-deleted', 'r-deleted', 'p1', 2, 100, 200, 0)`,
+    );
+
+    const report = await getBatchTraceabilityReport("b-recall");
+    if (!report) throw new Error("Expected batch traceability report");
+
+    expect(
+      report.records.map((r) => [r.transactionNumber, r.quantityDispensed, r.quantityReturned, r.quantityHeld]),
+    ).toEqual([
+      ["RCP-MIXED", 2, 1, 1],
+      ["RCP-PART", 3, 1, 2],
+      ["RCP-FULL", 2, 2, 0],
+    ]);
+    expect(report.totalDispensedUnits).toBe(7);
+    expect(report.totalReturnedUnits).toBe(4);
+    expect(report.identifiedCustomersCount).toBe(2);
+    expect(report.walkInReceiptsCount).toBe(0);
+  });
+
   it("lets staff search a recalled lot in BatchRecallTraceDialog and click through to customer contacts", async () => {
     db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p1', 's1', 'Amoxil 500mg', 'Pack')`);
     db.run(
@@ -153,6 +215,10 @@ describe("Batch Recall & Customer Traceability (real SQLite)", () => {
     );
     db.run(`INSERT INTO sale_items (id, sale_id, product_id, quantity, unit_price, total_price) VALUES ('si-900', 's1-sale', 'p1', 2, 1000, 2000)`);
     db.run(`INSERT INTO sale_item_batches (id, sale_item_id, stock_batch_id, quantity) VALUES ('sib-900', 'si-900', 'b1', 2)`);
+    db.run(`INSERT INTO returns (id, sale_id, user_id, total_refunded) VALUES ('r-900', 's1-sale', 'u1', 1000)`);
+    db.run(
+      `INSERT INTO return_items (id, return_id, product_id, quantity, unit_price, subtotal) VALUES ('ri-900', 'r-900', 'p1', 1, 1000, 1000)`,
+    );
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -170,5 +236,6 @@ describe("Batch Recall & Customer Traceability (real SQLite)", () => {
     await waitFor(() => expect(screen.getByText("Mrs. Obi")).toBeTruthy());
     expect(screen.getByText(/Quarantine action: 4 Pack still on shelf \(Shelf A1\)/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Call Mrs. Obi" }).getAttribute("href")).toBe("tel:08033334444");
+    expect(screen.getAllByText("1 returned")).toHaveLength(2);
   });
 });

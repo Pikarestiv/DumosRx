@@ -182,4 +182,80 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     const qtyInput = (await screen.findByLabelText(/Quantity/i)) as HTMLInputElement;
     expect(qtyInput.value).toBe("50");
   });
+  it("finds the sibling branch's matching product by name or barcode even when that branch stocks many unrelated excess products", async () => {
+    db.run(
+      `INSERT INTO products (id, store_id, name, strength, barcode, reorder_level) VALUES
+         ('p-a1', 'branch-a', 'Ventolin Inhaler', '100mcg', NULL, 10),
+         ('p-a2', 'branch-a', 'Coartem', '80/480', '6001', 10),
+         ('p-b1', 'branch-b', '  ventolin INHALER ', '100mcg', '9999', 10),
+         ('p-b2', 'branch-b', 'Coartem Dispersible', '20/120', '6001', 10)`,
+    );
+    db.run(
+      `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active) VALUES
+         ('b-b1', 'branch-b', 'p-b1', 'L1', 40, 100, ?, 1),
+         ('b-b2', 'branch-b', 'p-b2', 'L2', 60, 100, ?, 1)`,
+      [isoDaysOffset(400), isoDaysOffset(30)],
+    );
+    for (let i = 0; i < 120; i++) {
+      db.run(
+        `INSERT INTO products (id, store_id, name, reorder_level) VALUES (?, 'branch-b', ?, 5)`,
+        [`noise-${i}`, `Unrelated Item ${i}`],
+      );
+      db.run(
+        `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+         VALUES (?, 'branch-b', ?, 'N', 900, 10, ?, 1)`,
+        [`nb-${i}`, `noise-${i}`, isoDaysOffset(10)],
+      );
+    }
+
+    const rebalances = await getSiblingBranchExcessForProducts(["p-a1", "p-a2"]);
+    expect(rebalances.get("p-a1")?.sourceProductId).toBe("p-b1");
+    expect(rebalances.get("p-a1")?.availableQty).toBe(40);
+    expect(rebalances.get("p-a2")?.sourceProductId).toBe("p-b2");
+    expect(rebalances.get("p-a2")?.expiringIn60dQty).toBe(60);
+  });
+  it("matches a sibling product whose name differs only in the case of an accented letter", async () => {
+    db.run(
+      `INSERT INTO products (id, store_id, name, strength, reorder_level) VALUES
+         ('p-acc-a', 'branch-a', 'paracétamol', '500mg', 10),
+         ('p-acc-b', 'branch-b', 'PARACÉTAMOL', '500mg', 10)`,
+    );
+    db.run(
+      `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+       VALUES ('b-acc', 'branch-b', 'p-acc-b', 'L', 50, 100, ?, 1)`,
+      [isoDaysOffset(20)],
+    );
+
+    const rebalances = await getSiblingBranchExcessForProducts(["p-acc-a"]);
+    expect(rebalances.get("p-acc-a")?.sourceProductId).toBe("p-acc-b");
+  });
+
+  it("does not let one product's many sibling variants crowd another product out of the suggestions", async () => {
+    db.run(
+      `INSERT INTO products (id, store_id, name, strength, reorder_level) VALUES
+         ('p-amx', 'branch-a', 'Amoxil', '500mg', 10),
+         ('p-zinc', 'branch-a', 'Zinc Tablets', '20mg', 5)`,
+    );
+    for (let i = 0; i < 12; i++) {
+      db.run(
+        `INSERT INTO products (id, store_id, name, strength, reorder_level) VALUES (?, 'branch-b', 'Amoxil', ?, 10)`,
+        [`amx-${i}`, i === 0 ? "500mg" : `${i}00mg`],
+      );
+      db.run(
+        `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+         VALUES (?, 'branch-b', ?, 'L', 500, 100, ?, 1)`,
+        [`amx-b-${i}`, `amx-${i}`, isoDaysOffset(15)],
+      );
+    }
+    db.run(`INSERT INTO products (id, store_id, name, strength, reorder_level) VALUES ('zinc-b', 'branch-b', 'Zinc Tablets', '20mg', 5)`);
+    db.run(
+      `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+       VALUES ('zinc-batch', 'branch-b', 'zinc-b', 'Z', 40, 10, ?, 1)`,
+      [isoDaysOffset(400)],
+    );
+
+    const rebalances = await getSiblingBranchExcessForProducts(["p-amx", "p-zinc"]);
+    expect(rebalances.get("p-amx")?.sourceProductId).toBe("amx-0");
+    expect(rebalances.get("p-zinc")?.sourceProductId).toBe("zinc-b");
+  });
 });

@@ -6,11 +6,13 @@ import type { NewProductPayload } from "@/lib/types/product";
 interface UseAddProductProps {
   refetch: () => void;
   setShowAddDialog: (open: boolean) => void;
+  savedToastSuffix?: string;
 }
 
 export function useAddProduct({
   refetch,
   setShowAddDialog,
+  savedToastSuffix,
 }: UseAddProductProps) {
   const { t } = useStore();
   const saveProductMutation = useSaveProductMutation();
@@ -27,7 +29,8 @@ export function useAddProduct({
       { payload },
       {
         onSuccess: ({ isEditing }) => {
-          toast.success(isEditing ? `${t("product")} updated successfully` : `${t("product")} added successfully`);
+          const saved = isEditing ? `${t("product")} updated successfully` : `${t("product")} added successfully`;
+          toast.success(savedToastSuffix ? `${saved}. ${savedToastSuffix}` : saved);
           refetch();
           if (!keepOpen) {
             setShowAddDialog(false);

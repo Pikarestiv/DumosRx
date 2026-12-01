@@ -1,15 +1,15 @@
 import { isAuditLensActive, type AuditCountStatus } from "./audit-derivations";
 import {
-  AUDIT_LEDGER_GRID_COLS as GRID_COLS,
-  AUDIT_LEDGER_GRID_COLS_NO_COST as GRID_COLS_NO_COST,
   diffBgClassName,
   diffClassName,
   formatDiffCurrency,
+  getAuditLedgerGridCols,
 } from "./audit-ledger-format";
 
 interface AuditLedgerTotalsRowProps {
   totals: { diffQty: number; diffCost: number; diffSelling: number };
   selectedCategory: string;
+  selectedLocation?: string;
   countStatus: AuditCountStatus;
   search: string;
   canViewCost?: boolean;
@@ -18,11 +18,12 @@ interface AuditLedgerTotalsRowProps {
 export function AuditLedgerTotalsRow({
   totals,
   selectedCategory,
+  selectedLocation,
   countStatus,
   search,
   canViewCost = true,
 }: AuditLedgerTotalsRowProps) {
-  const gridCols = canViewCost ? GRID_COLS : GRID_COLS_NO_COST;
+  const gridCols = getAuditLedgerGridCols(canViewCost, false);
   return (
     <div
       role="row"
@@ -35,6 +36,7 @@ export function AuditLedgerTotalsRow({
         Totals
         {isAuditLensActive({
           category: selectedCategory,
+          location: selectedLocation,
           status: countStatus,
           search,
         })
@@ -50,22 +52,16 @@ export function AuditLedgerTotalsRow({
         {totals.diffQty > 0 ? `+${totals.diffQty}` : totals.diffQty}
       </div>
       {canViewCost && (
-        <>
-          <div role="cell" className="px-3 py-2" />
-          <div role="cell" className="px-3 py-2" />
-          <div
-            role="cell"
-            className={`px-3 py-2 text-right flex items-center justify-end ${diffClassName(totals.diffCost)} ${diffBgClassName(totals.diffCost)}`}
-          >
-            {formatDiffCurrency(totals.diffCost)}
-          </div>
-        </>
+        <div
+          role="cell"
+          className={`px-3 py-2 text-right flex items-center justify-end text-[11.5px] ${diffClassName(totals.diffCost)} ${diffBgClassName(totals.diffCost)}`}
+        >
+          {formatDiffCurrency(totals.diffCost)}
+        </div>
       )}
-      <div role="cell" className="px-3 py-2" />
-      <div role="cell" className="px-3 py-2" />
       <div
         role="cell"
-        className={`px-3 py-2 text-right flex items-center justify-end ${diffClassName(totals.diffSelling)} ${diffBgClassName(totals.diffSelling)}`}
+        className={`px-3 py-2 text-right flex items-center justify-end text-[11.5px] ${diffClassName(totals.diffSelling)} ${diffBgClassName(totals.diffSelling)}`}
       >
         {formatDiffCurrency(totals.diffSelling)}
       </div>

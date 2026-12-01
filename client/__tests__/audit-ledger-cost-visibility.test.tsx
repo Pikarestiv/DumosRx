@@ -32,6 +32,7 @@ vi.mock("@tanstack/react-virtual", () => ({
       })),
     getTotalSize: () => count * estimateSize(),
     measureElement: () => {},
+    scrollToIndex: vi.fn(),
   }),
 }));
 
@@ -47,7 +48,7 @@ const sampleItem: AuditItem = {
   systemQty: 20,
   countedQty: 25,
   costPrice: 850,
-  countedCostPrice: 900,
+  countedCostPrice: 850,
   sellingPrice: 1200,
   countedSellingPrice: 1200,
   lastAuditedAt: "2026-11-10 14:00:00",
@@ -82,46 +83,39 @@ describe("Audit ledger cost visibility (A-381)", () => {
     granted.clear();
   });
 
-  it("hides Cost Price, Counted Cost and Diff Cost headers and cells when view_cost_fields is withheld", () => {
+  it("hides Cost Price header, cell, and net cost diff when view_cost_fields is withheld", () => {
     granted.add("perform_stock_audit");
     renderLedger();
 
     expect(screen.queryByText("Cost Price")).toBeNull();
-    expect(screen.queryByText("Counted Cost")).toBeNull();
-    expect(screen.queryByText("Diff Cost")).toBeNull();
-
     expect(screen.getByText("Counted Qty")).toBeTruthy();
     expect(screen.getByText("System Qty")).toBeTruthy();
     expect(screen.getByText("Diff Qty")).toBeTruthy();
     expect(screen.getByText("Selling Price")).toBeTruthy();
-    expect(screen.getByText("Counted Selling")).toBeTruthy();
-    expect(screen.getByText("Diff Selling")).toBeTruthy();
 
-    expect(document.body.textContent).not.toMatch(/850|900/);
+    expect(document.body.textContent).not.toMatch(/850|4,250/);
   });
 
-  it("shows Cost Price, Counted Cost, Diff Cost and totals when view_cost_fields is granted", () => {
+  it("shows Cost Price cell and net cost diff totals when view_cost_fields is granted", () => {
     granted.add("perform_stock_audit");
     granted.add("view_cost_fields");
     renderLedger();
 
     expect(screen.getByText("Cost Price")).toBeTruthy();
-    expect(screen.getByText("Counted Cost")).toBeTruthy();
-    expect(screen.getByText("Diff Cost")).toBeTruthy();
-
     expect(screen.getByText(/850/)).toBeTruthy();
+    expect(screen.getByText(/4,250/)).toBeTruthy();
   });
 
   it("adjusts empty state column span when view_cost_fields is withheld", () => {
     renderLedger([]);
-    const emptyCell = document.querySelector(".col-span-8");
+    const emptyCell = document.querySelector(".col-span-6");
     expect(emptyCell).toBeTruthy();
   });
 
   it("adjusts empty state column span when view_cost_fields is granted", () => {
     granted.add("view_cost_fields");
     renderLedger([]);
-    const emptyCell = document.querySelector(".col-span-11");
+    const emptyCell = document.querySelector(".col-span-7");
     expect(emptyCell).toBeTruthy();
   });
 

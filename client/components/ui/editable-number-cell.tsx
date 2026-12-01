@@ -9,6 +9,7 @@ function toText(value: number | undefined): string {
 }
 
 export function EditableNumberCell({
+  id,
   value,
   onCommit,
   parse,
@@ -25,6 +26,7 @@ export function EditableNumberCell({
   placeholder,
   onClear,
 }: {
+  id?: string;
   value: number | undefined;
   onCommit: (val: number) => void;
   parse: (raw: string) => number;
@@ -39,7 +41,7 @@ export function EditableNumberCell({
   /** Which on-screen keyboard mobile/Android WebView should offer. Defaults
    * to "decimal" for a stepped (fractional) field, "numeric" otherwise. */
   inputMode?: "numeric" | "decimal";
-  // Fired after the built-in revert-if-invalid blur logic, and also on Enter (which just blurs the input) — lets a caller tr…
+  // Fired after the built-in revert-if-invalid blur logic, and also on Enter (which just blurs the input), lets a caller tr…
   // Rationale: docs/CLIENT_COMMENTS.md#block-components-ui-editable-number-cell-tsx-L51
   onBlur?: () => void;
   // Fired on Escape, instead of blurring:
@@ -68,6 +70,7 @@ export function EditableNumberCell({
 
   return (
     <input
+      id={id}
       type="number"
       inputMode={inputMode ?? (step ? "decimal" : "numeric")}
       min={min}
@@ -100,13 +103,12 @@ export function EditableNumberCell({
             e.preventDefault();
             onSubmit();
           } else e.currentTarget.blur();
-        }
-        else if (e.key === "Escape") {
+        } else if (e.key === "Escape") {
           // Chrome's native <input type="number"> has its own Escape
           // behavior (revert + blur) that fires as the key's default action.
           // Left unsuppressed, that native blur races our own state update
           // below and occasionally wins, running the blur-triggered save
-          // path before onCancel's skipNextBlur guard is set — an
+          // path before onCancel's skipNextBlur guard is set, an
           // intermittent bug where Escape saved instead of canceling.
           e.preventDefault();
           onCancel?.();

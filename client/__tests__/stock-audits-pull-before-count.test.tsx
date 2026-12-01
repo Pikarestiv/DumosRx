@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { StrictMode } from "react";
-import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, act, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AuditItem } from "@/components/stock-batch/stock-audits";
 import type { SyncResult } from "@/lib/db/sync-engine/types";
@@ -11,6 +11,7 @@ vi.mock("@tanstack/react-virtual", () => ({
       Array.from({ length: count }, (_, index) => ({ key: index, index, start: index * estimateSize(), size: estimateSize() })),
     getTotalSize: () => count * estimateSize(),
     measureElement: () => {},
+    scrollToIndex: vi.fn(),
   }),
 }));
 vi.mock("@/lib/context/store-context", () => ({
@@ -31,7 +32,7 @@ let cloudStock = 10;
 vi.mock("@/lib/db/queries/products", () => ({
   getProductsWithDetails: vi.fn(() => Promise.resolve([{ id: "a", name: "Amoxil", stock_quantity: cloudStock }])),
 }));
-vi.mock("@/lib/db/queries/inventory", () => ({ getProductStockQuantity: vi.fn().mockResolvedValue(0) }));
+vi.mock("@/lib/db/queries/inventory", () => ({ getProductStockQuantity: vi.fn(() => Promise.resolve(cloudStock)) }));
 vi.mock("@/lib/hooks/use-stock-audit-mutation", () => ({
   useSubmitStockAuditMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -48,7 +49,7 @@ import { PRE_COUNT_PULL_DEADLINE_MS } from "@/lib/hooks/use-pre-audit-sync";
 import { recordSyncOutcome } from "@/lib/db/sync-engine/sync-outcome";
 import { APP_EVENTS, emitAppEvent } from "@/lib/events";
 
-const SYNCING_TEXT = "Syncing the latest stock before you count…";
+const SYNCING_BANNER_REGEX = /Syncing the latest stock in the background/;
 const countBox = () => screen.queryByRole("checkbox", { name: /Mark Amoxil as counted/ });
 const originalOnLine = Object.getOwnPropertyDescriptor(navigator, "onLine");
 
@@ -76,7 +77,7 @@ const RESUMED: AuditItem[] = [
   { id: "a", name: "Amoxil", sku: "A-1", category: "c", systemQty: 9, baselineQty: 9, countedQty: 7, counted: true },
 ];
 
-describe("Cycle Count pulls the latest stock before counting starts", () => {
+describe("Cycle Count syncs stock in background and reports post-sync changes", () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem("auth_token", "token");
@@ -91,27 +92,39 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.useRealTimers();
     if (originalOnLine) Object.defineProperty(navigator, "onLine", originalOnLine);
     localStorage.clear();
   });
 
-  it("holds the sheet until the pull lands, then builds it from the pulled stock", async () => {
+  it("opens cached catalog immediately while syncing in background, then reports what changed", async () => {
     let finishSync: (r: SyncResult) => void = () => {};
     syncMock.mockReturnValue(new Promise((resolve) => (finishSync = resolve)));
     renderAudit();
 
-    expect(await screen.findByText(SYNCING_TEXT)).toBeTruthy();
-    expect(countBox()).toBeNull();
-    expect(useStockAuditDraftStore.getState().items).toEqual([]);
+    expect(await screen.findByText(SYNCING_BANNER_REGEX)).toBeTruthy();
+    await waitFor(() => expect(countBox()).not.toBeNull());
+    expect(useStockAuditDraftStore.getState().items.map((i) => i.systemQty)).toEqual([10]);
+    expect(screen.getByRole("button", { name: /Review & submit/ }).hasAttribute("disabled")).toBe(true);
 
     cloudStock = 4;
     finishSync({ success: true, pushed: 0, pulled: 1 });
 
-    await waitFor(() => expect(countBox()).not.toBeNull());
-    expect(screen.queryByText(SYNCING_TEXT)).toBeNull();
-    expect(useStockAuditDraftStore.getState().items.map((i) => i.systemQty)).toEqual([4]);
-    expect(screen.queryByRole("note")).toBeNull();
+    await waitFor(() =>
+      expect(useStockAuditDraftStore.getState().items.map((i) => i.systemQty)).toEqual([4]),
+    );
+    expect(screen.queryByText(SYNCING_BANNER_REGEX)).toBeNull();
+    expect(screen.getByText(/Latest stock synced — 1 stock qty updated: Amoxil \(10 → 4\)/)).toBeTruthy();
+  });
+
+  it("tells the user when background sync finishes with zero stock changes", async () => {
+    syncMock.mockResolvedValue({ success: true, pushed: 0, pulled: 0 });
+    renderAudit();
+
+    await waitFor(() =>
+      expect(screen.getByText(/Latest stock synced.*no stock quantities changed/i)).toBeTruthy(),
+    );
   });
 
   it("waits for a sync another caller already has in flight, then pulls again", async () => {
@@ -121,11 +134,10 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
       .mockResolvedValueOnce({ success: true, pushed: 0, pulled: 0 });
     renderAudit();
 
-    expect(await screen.findByText(SYNCING_TEXT)).toBeTruthy();
+    expect(await screen.findByText(SYNCING_BANNER_REGEX)).toBeTruthy();
     engineSyncing = false;
 
-    await waitFor(() => expect(countBox()).not.toBeNull());
-    expect(syncMock).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(syncMock).toHaveBeenCalledTimes(2));
   });
 
   it("counts offline against the till's last sync, and says so", async () => {
@@ -137,7 +149,7 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
     expect(screen.getByRole("note").textContent).toContain("measured against stock as of its last sync");
   });
 
-  it("blocks counting when an online pull fails, and Retry pulls again", async () => {
+  it("locks row editing when an online pull fails, and Retry unlocks after pulling again", async () => {
     syncMock
       .mockResolvedValueOnce({ success: false, pushed: 0, pulled: 0, error: "Server unreachable" })
       .mockResolvedValueOnce({ success: true, pushed: 0, pulled: 0 });
@@ -145,13 +157,12 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Server unreachable");
-    expect(countBox()).toBeNull();
+    await waitFor(() => expect(countBox()?.hasAttribute("disabled")).toBe(true));
 
     fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
 
-    await waitFor(() => expect(countBox()).not.toBeNull());
+    await waitFor(() => expect(countBox()?.hasAttribute("disabled")).toBe(false));
     expect(syncMock).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("lets the counter count anyway only after confirming the risk in a dialog", async () => {
@@ -159,14 +170,15 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
     renderAudit();
 
     const alert = await screen.findByRole("alert");
+    await waitFor(() => expect(countBox()?.hasAttribute("disabled")).toBe(true));
     fireEvent.click(within(alert).getByRole("button", { name: "Count anyway" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("another till");
-    expect(countBox()).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Mark Amoxil as counted/, hidden: true })?.hasAttribute("disabled")).toBe(true);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Count anyway" }));
 
-    await waitFor(() => expect(countBox()).not.toBeNull());
+    await waitFor(() => expect(countBox()?.hasAttribute("disabled")).toBe(false));
     expect(screen.getByRole("note")).toBeTruthy();
   });
 
@@ -179,40 +191,47 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
     syncMock.mockResolvedValue({ success: true, pushed: 0, pulled: 1 });
     renderAudit();
 
-    await waitFor(() => expect(countBox()).not.toBeNull());
+    await waitFor(() => expect(screen.queryByText(SYNCING_BANNER_REGEX)).toBeNull());
     const [row] = useStockAuditDraftStore.getState().items;
     expect(row).toMatchObject({ systemQty: 9, baselineQty: 9, countedQty: 7, counted: true });
     expect(useStockAuditDraftStore.getState().items).toHaveLength(1);
   });
 
-  it("builds no sheet from local stock while the pull is still running", async () => {
-    syncMock.mockReturnValue(new Promise(() => {}));
-    const { getProductsWithDetails } = await import("@/lib/db/queries/products");
+  it("rebases a row counted DURING background sync if cloud stock changed", async () => {
+    let finishSync: (r: SyncResult) => void = () => {};
+    syncMock.mockReturnValue(new Promise((resolve) => (finishSync = resolve)));
     renderAudit();
 
-    await waitFor(() => expect(getProductsWithDetails).toHaveBeenCalled());
-    await act(async () => {
-      await Promise.resolve();
-    });
+    const qtyInput = await screen.findByLabelText("Counted quantity for Amoxil");
+    fireEvent.change(qtyInput, { target: { value: "4" } });
+    await waitFor(() =>
+      expect(useStockAuditDraftStore.getState().items[0].countedQty).toBe(4),
+    );
+    expect(useStockAuditDraftStore.getState().items[0].baselineQty).toBe(10);
 
-    expect(useStockAuditDraftStore.getState().items).toEqual([]);
-    expect(screen.getAllByText(/Syncing/)).toHaveLength(1);
+    cloudStock = 4;
+    finishSync({ success: true, pushed: 0, pulled: 1 });
+
+    await waitFor(() =>
+      expect(useStockAuditDraftStore.getState().items[0].baselineQty).toBe(4),
+    );
+    expect(useStockAuditDraftStore.getState().items[0].systemQty).toBe(4);
+    expect(useStockAuditDraftStore.getState().items[0].countedQty).toBe(4);
   });
 
   it("lets counting start when the pull landed but this till's own push batch was rejected", async () => {
     syncMock.mockResolvedValue({ success: false, pushed: 0, pulled: 1, error: "1 batch(es) failed to push; will retry automatically" });
     renderAudit();
 
-    await waitFor(() => expect(countBox()).not.toBeNull());
+    await waitFor(() => expect(screen.getByRole("note").textContent).toContain("didn't upload"));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("note").textContent).toContain("didn't upload");
   });
 
   it("gives up waiting on a pull that never answers, and offers Retry and Count anyway", async () => {
     vi.useFakeTimers();
     syncMock.mockReturnValue(new Promise(() => {}));
     renderAudit();
-    expect(screen.getByText(SYNCING_TEXT)).toBeTruthy();
+    expect(screen.getByText(SYNCING_BANNER_REGEX)).toBeTruthy();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(PRE_COUNT_PULL_DEADLINE_MS);
@@ -230,7 +249,7 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
       .mockResolvedValueOnce({ success: false, pushed: 0, pulled: 0, error: "Sync already in progress" })
       .mockResolvedValueOnce({ success: true, pushed: 0, pulled: 1 });
     renderAudit();
-    expect(screen.getByText(SYNCING_TEXT)).toBeTruthy();
+    expect(screen.getByText(SYNCING_BANNER_REGEX)).toBeTruthy();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20_000);
@@ -242,7 +261,7 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
       await vi.advanceTimersByTimeAsync(500);
     });
 
-    expect(countBox()).not.toBeNull();
+    expect(countBox()?.hasAttribute("disabled")).toBe(false);
     expect(syncMock).toHaveBeenCalledTimes(2);
   });
 
@@ -265,16 +284,17 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
     });
 
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(countBox()).not.toBeNull();
+    expect(countBox()?.hasAttribute("disabled")).toBe(false);
     expect(useStockAuditDraftStore.getState().items.map((i) => i.systemQty)).toEqual([7]);
   });
 
-  it("does not show the stale notice for a store whose plan has no cloud sync", async () => {
+  it("does not show the stale or sync-summary notice for a store whose plan has no cloud sync", async () => {
     syncMock.mockResolvedValue({ success: false, pushed: 0, pulled: 0, error: "Cloud sync is disabled on your current plan" });
     renderAudit();
 
-    await waitFor(() => expect(countBox()).not.toBeNull());
+    await waitFor(() => expect(screen.queryByText(SYNCING_BANNER_REGEX)).toBeNull());
     expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.queryByText(/Latest stock synced/)).toBeNull();
   });
 
   it("keeps Review & submit shut on a resumed draft until the pull has settled", async () => {
@@ -300,7 +320,7 @@ describe("Cycle Count pulls the latest stock before counting starts", () => {
   it("pulls once under StrictMode's double effect, and never once the screen has closed", async () => {
     syncMock.mockResolvedValue({ success: true, pushed: 0, pulled: 0 });
     renderAudit({ strict: true });
-    await waitFor(() => expect(countBox()).not.toBeNull());
+    await waitFor(() => expect(screen.queryByText(SYNCING_BANNER_REGEX)).toBeNull());
     expect(syncMock).toHaveBeenCalledTimes(1);
 
     syncMock.mockClear();

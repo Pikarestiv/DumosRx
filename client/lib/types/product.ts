@@ -29,6 +29,8 @@ export interface ProductWithDetails extends Product {
   stock_quantity?: number;
   expiry_date?: string | null;
   batch_number?: string;
+  batch_locations?: string | null;
+  all_batch_numbers?: string | null;
   last_audited_at?: string | null;
   last_bought_price?: number | null;
   missing_expiry_batches?: number;

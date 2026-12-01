@@ -2,10 +2,13 @@ import { useMemo, useState } from "react";
 import type { AuditItem } from "@/components/stock-batch/stock-audits";
 import {
   ALL_AUDIT_CATEGORIES,
+  ALL_AUDIT_LOCATIONS,
   AUDIT_SORT_ACCESSORS,
   buildAuditCategoryOptions,
+  buildAuditLocationOptions,
   matchesAuditStatus,
   selectAuditCategoryItems,
+  selectAuditLocationItems,
   selectAuditStatusItems,
   type AuditCountStatus,
   type AuditLens,
@@ -15,24 +18,34 @@ import { useSortableData } from "./use-sortable-data";
 
 export function useAuditLedgerLens(items: AuditItem[]) {
   const [selectedCategory, setSelectedCategory] = useState(ALL_AUDIT_CATEGORIES);
+  const [selectedLocation, setSelectedLocation] = useState(ALL_AUDIT_LOCATIONS);
   const [search, setSearch] = useState("");
   const [countStatus, setCountStatus] = useState<AuditCountStatus>("all");
 
   const lens = useMemo<AuditLens>(
-    () => ({ category: selectedCategory, status: countStatus, search }),
-    [selectedCategory, countStatus, search],
+    () => ({
+      category: selectedCategory,
+      location: selectedLocation,
+      status: countStatus,
+      search,
+    }),
+    [selectedCategory, selectedLocation, countStatus, search],
   );
 
   const categories = useMemo(() => buildAuditCategoryOptions(items), [items]);
+  const locations = useMemo(() => buildAuditLocationOptions(items), [items]);
 
   const categoryItems = useMemo(
     () => selectAuditCategoryItems(items, selectedCategory),
     [items, selectedCategory],
   );
 
-  // Sticky rows, re-taken during render on a lens change (why not an effect: client/AGENTS.md).
-  // Rationale: docs/CLIENT_COMMENTS.md#stock-audits-ledger-lens
-  const lensKey = `${countStatus}|${selectedCategory}|${search}`;
+  const locationItems = useMemo(
+    () => selectAuditLocationItems(categoryItems, selectedLocation),
+    [categoryItems, selectedLocation],
+  );
+
+  const lensKey = `${countStatus}|${selectedCategory}|${selectedLocation}|${search}`;
   const [stickyRows, setStickyRows] = useState<{
     key: string;
     ids: Set<string>;
@@ -48,16 +61,16 @@ export function useAuditLedgerLens(items: AuditItem[]) {
   const statusItems = useMemo(
     () =>
       countStatus === "all"
-        ? categoryItems
-        : categoryItems.filter(
+        ? locationItems
+        : locationItems.filter(
             (item) =>
               stickyRowIds.has(item.id) || matchesAuditStatus(item, countStatus),
           ),
-    [categoryItems, countStatus, stickyRowIds],
+    [locationItems, countStatus, stickyRowIds],
   );
 
   const filteredList = useMemo(
-    () => genericFuzzySearch(search, statusItems, ["name", "sku"]).results,
+    () => genericFuzzySearch(search, statusItems, ["name", "sku", "barcode"]).results,
     [search, statusItems],
   );
 
@@ -73,6 +86,7 @@ export function useAuditLedgerLens(items: AuditItem[]) {
 
   const resetLens = () => {
     setSelectedCategory(ALL_AUDIT_CATEGORIES);
+    setSelectedLocation(ALL_AUDIT_LOCATIONS);
     setCountStatus("all");
     setSearch("");
   };
@@ -81,12 +95,15 @@ export function useAuditLedgerLens(items: AuditItem[]) {
     lens,
     selectedCategory,
     setSelectedCategory,
+    selectedLocation,
+    setSelectedLocation,
     search,
     setSearch,
     countStatus,
     setCountStatus,
     resetLens,
     categories,
+    locations,
     visibleItems: sortedData,
     sort: { sortKey, direction, toggleSort },
     exportItems,

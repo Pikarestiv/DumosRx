@@ -35,6 +35,12 @@ export interface AuditItem {
   id: string;
   name: string;
   sku: string;
+  barcode?: string;
+  batchNumbers?: string[];
+  locations?: string[];
+  baseUnit?: string;
+  bulkUnit?: string;
+  unitsPerBulk?: number;
   category: string;
   systemQty: number;
   countedQty?: number;
@@ -42,15 +48,9 @@ export interface AuditItem {
   countedCostPrice?: number;
   sellingPrice?: number;
   countedSellingPrice?: number;
-  // Set once someone has actually been to the shelf for this row - by any edit, or by ticking the row by hand when the count…
-  // Rationale: docs/CLIENT_COMMENTS.md#block-components-stock-batch-stock-audits-tsx-L69
   counted?: boolean;
-  // Live stock as re-read at the moment this row's count was entered, and the only figure the submit may measure the count a…
-  // Rationale: docs/CLIENT_COMMENTS.md#block-components-stock-batch-stock-audits-tsx-L73
   baselineQty?: number;
   countedAt?: string;
-  // When this product was last reconciled by a submitted count (products.last_audited_at), so a counter can see what has gon…
-  // Rationale: docs/CLIENT_COMMENTS.md#block-components-stock-batch-stock-audits-tsx-L78
   lastAuditedAt?: string | null;
   reason?: string;
   isDeleted?: boolean;
@@ -66,7 +66,8 @@ export function StockAudits({ onClose }: { onClose: () => void }) {
   const { storeProfile } = useStore();
   const storeName = storeProfile?.name || "";
   const [step, setStep] = useState<AuditStep>("ledger");
-  const { isLoading, presync } = useAuditSheetSource();
+  const { isLoading, presync, rawProducts, syncSummary, dismissSyncSummary, recordCountDuringSync } =
+    useAuditSheetSource();
   const items = useStockAuditDraftStore((state) => state.items);
   const clearDraft = useStockAuditDraftStore((state) => state.clearDraft);
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
@@ -209,10 +210,8 @@ export function StockAudits({ onClose }: { onClose: () => void }) {
           <div className="text-[14px] md:text-[15px] font-semibold">
             Cycle Count
           </div>
-          <div className="text-[11px] md:text-[11.5px] text-muted-foreground">
-            {step === "ledger" && "Count items"}
-            {step === "review" && "Review"}
-            {step === "done" && "Finished"}
+        <div className="text-[11px] md:text-[11.5px] text-muted-foreground">
+            {step === "ledger" ? "Count items" : step === "review" ? "Review" : "Finished"}
           </div>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -259,16 +258,26 @@ export function StockAudits({ onClose }: { onClose: () => void }) {
               />
               <AuditLedgerStep
                 items={ledger.visibleItems}
+                allItems={items}
+                rawProducts={rawProducts}
                 totalItems={items.length}
                 isLoading={isLoading}
                 presync={presync}
+                syncSummary={syncSummary}
+                onDismissSyncSummary={dismissSyncSummary}
                 isReadOnly={isReadOnly}
                 onUpdateItem={updateLedgerItem}
-                onCountRow={(id, qty) => void countRow(id, qty)}
+                onCountRow={(id, qty) => {
+                  recordCountDuringSync(id);
+                  void countRow(id, qty);
+                }}
                 onClearCount={cancelPendingCounts}
                 categories={ledger.categories}
                 selectedCategory={ledger.selectedCategory}
                 setSelectedCategory={ledger.setSelectedCategory}
+                locations={ledger.locations}
+                selectedLocation={ledger.selectedLocation}
+                setSelectedLocation={ledger.setSelectedLocation}
                 countStatus={ledger.countStatus}
                 setCountStatus={ledger.setCountStatus}
                 countedCount={countedItems.length}
@@ -295,12 +304,10 @@ export function StockAudits({ onClose }: { onClose: () => void }) {
               <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-700 flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <div className="text-[18px] font-semibold mb-1.5">
-                Audit submitted
-              </div>
+              <div className="text-[18px] font-semibold mb-1.5">Audit submitted</div>
               <div className="text-[13px] text-muted-foreground mb-6">
-                {submittedSummary?.counted ?? countedItems.length} items counted
-                · {submittedSummary?.adjusted ?? adjustedItems.length} adjusted
+                {submittedSummary?.counted ?? countedItems.length} items counted ·{" "}
+                {submittedSummary?.adjusted ?? adjustedItems.length} adjusted
               </div>
             </div>
           )}
@@ -314,31 +321,18 @@ export function StockAudits({ onClose }: { onClose: () => void }) {
               Review &amp; submit
             </button>
           )}
-
           {step === "review" && (
             <button
               className={`${PRIMARY_BUTTON} disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2`}
-              disabled={
-                isSubmitting ||
-                isReadOnly ||
-                countedItems.length === 0 ||
-                (freshness.shouldWarn && !staleAcknowledged)
-              }
+              disabled={isSubmitting || isReadOnly || countedItems.length === 0 || (freshness.shouldWarn && !staleAcknowledged)}
               onClick={submitAudit}
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {isSubmitting
-                ? "Submitting..."
-                : isReadOnly
-                  ? "Read Only Mode"
-                  : "Submit audit"}
+              {isSubmitting ? "Submitting..." : isReadOnly ? "Read Only Mode" : "Submit audit"}
             </button>
           )}
-
           {step === "done" && (
-            <button className={PRIMARY_BUTTON} onClick={onClose}>
-              Close Audit
-            </button>
+            <button className={PRIMARY_BUTTON} onClick={onClose}>Close Audit</button>
           )}
         </div>
       </div>

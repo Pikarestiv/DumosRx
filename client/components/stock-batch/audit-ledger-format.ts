@@ -1,13 +1,31 @@
 import { formatCurrency } from "@/lib/utils";
 
 export const AUDIT_LEDGER_GRID_COLS =
-  "grid-cols-[minmax(220px,1fr)_100px_100px_90px_100px_110px_100px_110px_120px_110px_140px]";
+  "grid-cols-[minmax(220px,1fr)_156px_96px_90px_132px_132px_140px]";
 
 export const AUDIT_LEDGER_GRID_COLS_NO_COST =
-  "grid-cols-[minmax(220px,1fr)_100px_100px_90px_110px_120px_110px_140px]";
+  "grid-cols-[minmax(220px,1fr)_156px_96px_90px_132px_140px]";
 
-export function getAuditLedgerGridCols(canViewCost: boolean) {
+export const AUDIT_LEDGER_GRID_COLS_BLIND =
+  "grid-cols-[minmax(220px,1fr)_156px_132px_132px_140px]";
+
+export const AUDIT_LEDGER_GRID_COLS_BLIND_NO_COST =
+  "grid-cols-[minmax(220px,1fr)_156px_132px_140px]";
+
+export function getAuditLedgerGridCols(canViewCost: boolean, blindCount = false) {
+  if (blindCount) {
+    return canViewCost
+      ? AUDIT_LEDGER_GRID_COLS_BLIND
+      : AUDIT_LEDGER_GRID_COLS_BLIND_NO_COST;
+  }
   return canViewCost ? AUDIT_LEDGER_GRID_COLS : AUDIT_LEDGER_GRID_COLS_NO_COST;
+}
+
+export function getAuditLedgerColSpan(canViewCost: boolean, blindCount = false) {
+  if (blindCount) {
+    return canViewCost ? "col-span-5" : "col-span-4";
+  }
+  return canViewCost ? "col-span-7" : "col-span-6";
 }
 
 export function formatDiffCurrency(amount: number) {

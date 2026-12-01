@@ -3,8 +3,6 @@ import { render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import type { AuditItem } from "@/components/stock-batch/stock-audits";
 
-// jsdom reports zero size for everything, so the real useVirtualizer would compute an empty visible range.
-// Rationale: docs/CLIENT_COMMENTS.md#line-__tests__-audit-ledger-step-virtualized-test-tsx-L6
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => ({
     getVirtualItems: () =>
@@ -16,6 +14,7 @@ vi.mock("@tanstack/react-virtual", () => ({
       })),
     getTotalSize: () => count * estimateSize(),
     measureElement: () => {},
+    scrollToIndex: vi.fn(),
   }),
 }));
 
@@ -23,8 +22,6 @@ vi.mock("@/lib/context/store-context", () => ({
   useStore: () => ({ storeProfile: { uppercase_display_enabled: 0 } }),
 }));
 
-// The counted cost/selling cells are gated on edit_product_cost/
-// edit_product_price - see audit-ledger-step-price-permissions.test.tsx.
 vi.mock("@/hooks/use-media-query", () => ({
   useMediaQuery: () => true,
 }));
@@ -51,8 +48,6 @@ function item(overrides: Partial<AuditItem> = {}): AuditItem {
   };
 }
 
-// P1: the ledger's rows are now virtualized and absolutely positioned inside their rowgroup.
-// Rationale: docs/CLIENT_COMMENTS.md#block-__tests__-audit-ledger-step-virtualized-test-tsx-L51
 describe("AuditLedgerStep virtualized rows", () => {
   const baseProps = {
     totalItems: 3,
@@ -73,7 +68,7 @@ describe("AuditLedgerStep virtualized rows", () => {
     sort: { sortKey: null, direction: "asc" as const, toggleSort: vi.fn() },
   };
 
-  it("renders a row per item, each with its three editable cells", () => {
+  it("renders a row per item with counted qty spinbutton and modal price pencils", () => {
     render(
       <AuditLedgerStep
         {...baseProps}
@@ -88,8 +83,9 @@ describe("AuditLedgerStep virtualized rows", () => {
     expect(screen.getByText("Panadol")).toBeTruthy();
     expect(screen.getByText("Amoxil")).toBeTruthy();
     expect(screen.getByText("Flagyl")).toBeTruthy();
-    // 3 rows x (counted qty, counted cost, counted selling)
-    expect(screen.getAllByRole("spinbutton")).toHaveLength(9);
+    expect(screen.getAllByRole("spinbutton")).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /Edit cost price for/ })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /Edit selling price for/ })).toHaveLength(3);
   });
 
   it("still totals the rows currently shown", () => {
@@ -100,7 +96,6 @@ describe("AuditLedgerStep virtualized rows", () => {
       />,
     );
 
-    // +2 and -3 against system qty 10 each.
     expect(screen.getByText("-1")).toBeTruthy();
   });
 

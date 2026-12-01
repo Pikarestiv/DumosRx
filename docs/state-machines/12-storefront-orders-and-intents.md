@@ -1,32 +1,34 @@
-# State Machine 12: Storefront Orders & Payment Intent Verification
+# State Machine 12: Storefront Entitlements, Orders & Payment Intents
+
+> Verified against code: `2026-12-01`
 
 ## 1. Domain Context & Entities
-DumosRx provides white-label e-commerce storefronts for pharmacies, allowing patients to order medications online, upload prescriptions, and pay via payment gateways (Paystack/Flutterwave) or cash-on-delivery. The state machine secures payment authorization against replay attacks, enforces cart immutability, and drives fulfillment.
+Public storefronts (`web/app/s/[store_slug]`) let customers browse catalogs, view branches, upload prescriptions, book services (Enterprise), and place orders via WhatsApp, pickup/pay-on-delivery, bank transfer, or Paystack/Flutterwave. Capabilities are computed dynamically from the store owner's subscription plan at read time (`StorefrontEntitlements`).
 
 Key entities:
-- **Payment Intents**: `storefront_payment_intents` ([`create_storefront_payment_intents_table.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/database/migrations/2026_09_24_000000_create_storefront_payment_intents_table.php))
-- **Online Orders & Lines**: `online_orders`, `online_order_items` ([`create_online_orders_table.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/database/migrations/2026_07_05_171215_create_online_orders_table.php))
-- **Storefront Config & Prescriptions**: `storefronts`, `storefront_prescriptions`
-- **Controller Enforcement**: `StorefrontController.php`
+- **Storefront Config & Trimmed Cache**: `storefronts` (`applied_plan`, `owner_opted_in_at`, `opted_in_by`), `storefront_trimmed_listings` ([`Storefront.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Models/Storefront.php))
+- **Entitlements & Trimming**: [`storefront_entitlements.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/config/storefront_entitlements.php), [`StorefrontEntitlements.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontEntitlements.php), [`StorefrontListingCap.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontListingCap.php), [`StorefrontListingTrimmer.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontListingTrimmer.php), [`StorefrontPlanWatcher.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontPlanWatcher.php)
+- **Payment Intents & Orders**: `storefront_payment_intents`, `online_orders`, `online_order_items` ([`StorefrontController.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Http/Controllers/Api/Public/StorefrontController.php), [`StorefrontCheckoutService.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontCheckoutService.php), [`StorefrontPaymentService.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontPaymentService.php))
 
 ---
 
 ## 2. Governing State Fields & Enums
 
-### Payment Intent Verification (`storefront_payment_intents`)
-- `status`:
-  - `'pending'`: Intent minted; checkout URL handed to customer.
-  - `'paid'`: Gateway confirmed transaction success; awaiting cart consumption.
-  - `'consumed'`: Order instantiated; reference locked against replay.
-  - `'refunded'`: Payment reversed.
-  - `'abandoned'`: Customer failed to complete within TTL window.
-- `items`: Immutable JSON snapshot of cart lines minted with the reference.
-- `consumed_at`: Timestamp when the intent converted into an active `online_order`.
+### Storefront Plan Entitlements (`config/storefront_entitlements.php`)
+- **`free`**: `storefront_enabled = false`.
+- **`starter`**: Opt-in (`owner_opted_in_at` via owner `/app/storefront/opt-in` or admin enable), `max_online_products = 50`, `checkout_whatsapp = true`, `checkout_pay_on_delivery = true`, 1 store-type preset, scheduled daily rebuild (`03:00` `Africa/Lagos`), auto-relists trimmed items on upgrade (`relist_trimmed_on_upgrade_plans`).
+- **`pro`**: `max_online_products = 300`, curated presets (`storefront.pro_allowed_presets` or fallback), adds `checkout_transfer_mobile_money`, scheduled daily rebuild, trims excess `show_online` items without auto-relist tracking.
+- **`enterprise`**: `max_online_products = null` (unlimited), all presets + custom accent colour, Paystack/Flutterwave online payments, `services_on_storefront`, visitor language switch, `rebuild_mode = 'on_demand'`, `remove_powered_by_badge`.
 
-### Online Order Fulfillment (`online_orders`)
+### Payment Intent Verification (`storefront_payment_intents`)
+- `status`: `'pending'` | `'paid'` | `'consumed'` | `'refunded'` | `'abandoned'` (`CLAIMABLE_STATUSES` covers claimable pre-consumed states).
+- `items`: Canonical JSON snapshot of cart lines (supports both `product_id` and `service_id`).
+
+### Online Orders (`online_orders`)
+- `fulfilment_method`: `'pickup'` | `'delivery'` (gated by `storefront->delivery_available`).
+- `payment_method`: `'in_store'` | `'transfer'` | `'paystack'` (gated by `StorefrontEntitlements::checkoutRefusal` + `storefront->pay_on_delivery`).
 - `payment_status`: `'pending'` | `'paid'` | `'failed'` | `'refunded'`.
 - `order_status`: `'pending'` | `'packed'` | `'fulfilled'` | `'cancelled'`.
-- `payment_method`: `'paystack'` | `'transfer'` | `'in_store'`.
 
 ---
 
@@ -34,20 +36,23 @@ Key entities:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> IntentMinted: Customer clicks 'Pay Online' (Cart Snapshot locked in JSON)
-    IntentMinted --> GatewayPending: Redirected to Paystack / Flutterwave
-    GatewayPending --> IntentAbandoned: User drops out / payment fails
-    
-    GatewayPending --> IntentPaid: Webhook / Callback verifies payment signature
-    IntentPaid --> IntentConsumed: checkout() creates online_order & links online_order_id
-    IntentPaid --> ReplayRejected: Duplicate checkout attempt with same reference
-    
-    state "Fulfillment Track (online_orders)" as Fulfillment {
-        OrderPending: order_status = 'pending' (synced to store till)
-        OrderPending --> OrderPacked: Pharmacist gathers & packs items
-        OrderPacked --> OrderFulfilled: Delivered or picked up in-store
-        OrderPending --> OrderCancelled: Customer cancellation / Stock out
-        OrderCancelled --> RefundInitiated: Reverse payment intent
+    [*] --> StorefrontGated: Request resolves branch + StorefrontEntitlements
+    StorefrontGated --> StoreUnavailable: !online_store_enabled or !storefront_enabled or suspended
+
+    [*] --> DirectOrder: payment_method = in_store or transfer
+    DirectOrder --> OrderPending: Stock reserved & online_order created (payment_status = pending)
+
+    [*] --> IntentMinted: payment_method = paystack (items JSON snapshot stored)
+    IntentMinted --> GatewayPending: Redirect to Paystack
+    GatewayPending --> IntentAbandoned: Customer abandons checkout
+    GatewayPending --> IntentPaid: Webhook / API verification succeeds
+    IntentPaid --> IntentConsumed: placeOrder() locks Store + Intent -> creates online_order (paid)
+    IntentPaid --> IntentRefunded: Stock exhausted / item unavailable -> refundUnfulfillableCheckout()
+
+    state "Fulfillment (online_orders)" as Fulfillment {
+        OrderPending --> OrderPacked: Staff packs items (pending qty commits availability)
+        OrderPacked --> OrderFulfilled: Picked up or delivered
+        OrderPending --> OrderCancelled: Cancelled
     }
 ```
 
@@ -55,55 +60,46 @@ stateDiagram-v2
 
 ## 4. Transition Triggers & Code Paths
 
-1. **`IntentMinted (Cart Locking)`**:
-   - Before handing the customer a gateway checkout URL, the server generates a cryptographically random reference.
-   - Saves row in `storefront_payment_intents` with `status = 'pending'` and serializes the exact cart snapshot (`product_id`, `quantity`, `unit_price`, `subtotal`).
-   - Guarantees that the reference cannot be replayed for a different cart or manipulated pricing.
-2. **`IntentPaid -> IntentConsumed`**:
-   - Customer completes gateway transaction.
-   - Provider calls backend webhook; verifies cryptographic signature and marks intent `status = 'paid'`.
-   - `StorefrontController::checkout()` runs inside a database transaction:
-     - Validates that the submitted items match `items` JSON snapshot exactly.
-     - Confirms intent `status == 'paid'` and `consumed_at IS NULL`.
-     - Sets intent `status = 'consumed'`, `consumed_at = NOW()`.
-     - Creates `online_orders` and `online_order_items` with `payment_status = 'paid'` and `order_status = 'pending'`.
-3. **`Till Notification & Fulfillment`**:
-   - Local store till sync engine pulls new `online_orders`.
-   - Cashier interface triggers audible alert.
-   - Pharmacist packs items (`order_status = 'packed'`).
-   - Upon customer pickup or rider dispatch, order transitions to `'fulfilled'`.
+1. **Plan Entitlement & Listing Cap Enforcement**:
+   - Public reads go through `StorefrontController::publishedBranch()`, enforcing `online_store_enabled`, not suspended, and `$entitlements['storefront_enabled']` (including `hasOwnerOptedIn()` on opt-in plans).
+   - `StorefrontPlanWatcher::reconcile()` (on `storefront:rebuild-if-dirty`, every 15 min) detects `storefronts.applied_plan !== effectivePlan`, trims excess `show_online` rows via `StorefrontListingTrimmer::trimToCap()` (keeping top best sellers from the last window and bumping `SyncRowStamp`), and relists `storefront_trimmed_listings` on upgrade when allowed (`starter`).
+   - `SyncController::push` checks `StorefrontListingCap::withholdsListing()` so tills cannot turn `show_online` on past a store's cap.
+2. **Cart Pricing & Service Booking (`StorefrontCheckoutService::priceCart`)**:
+   - Validates all `product_id` items against `catalogService->storeProducts($store)`, and validates `service_id` items via `bookableServices()` (requires `storefront.show_services` + active service with `price > 0`).
+   - `availableQuantity()` subtracts `pending` `online_order_items` quantities from `stock_batches.quantity`.
+3. **Paystack Verification & Auto-Refund (`placeOrder` + `StorefrontPaymentService`)**:
+   - Inside `DB::transaction`, `placeOrder()` locks `Store` (`lockForUpdate`), re-runs `checkAvailability()`, locks `StorefrontPaymentIntent`, marks intent `'consumed'` with `online_order_id` and `consumed_at`, creates `online_orders` + `items`, notifies store staff, and dispatches `StorefrontOrderNotifier`.
+   - If stock runs out or a product disappears between payment and `placeOrder()`, `refundUnfulfillableCheckout()` verifies transaction ownership + cart fingerprint and automatically issues a gateway refund, marking intent `'refunded'`.
 
 ---
 
 ## 5. Invariants & Illegal States
-
-- **Invariant 1: Reference Replay Immunity**: A payment reference may be consumed into an `online_order` exactly once. Any second call with the same reference is rejected with HTTP 409.
-- **Invariant 2: Cart Price Tampering Guard**: The items fulfilled in `online_orders` must match the pricing and product set locked into the payment intent's `items` column.
-- **Invariant 3: Subscription Isolation**: Storefront charges must NEVER land in `payment_transactions`. Keeping them isolated in `storefront_payment_intents` guarantees storefront payments never trigger subscription plans.
-- **Impossible State**: An `online_order` referencing a payment intent where `status != 'consumed'`.
-
----
-
-## 6. Latent Edge-Case Bugs & Traps
-
-1. **Race Between Webhook and Client Redirect**: If the customer's browser redirects to `checkout()` before the Paystack webhook arrives, the intent may still be in `'pending'` status. The checkout controller must verify status directly against the gateway API if the webhook is pending.
-2. **Double Inventory Depletion on In-Store Pickup**: When an online order is picked up and settled at the register, ringing it up as a fresh POS sale can cause inventory to be deducted a second time if not explicitly linked to the online order ID.
-3. **Price Drift During Extended Checkout**: If catalog prices change while a customer lingers on the gateway screen, the system must respect the locked intent price snapshot rather than recalculating current shelf prices upon callback.
+- **Invariant 1 (Reference Replay Immunity):** A Paystack reference can transition into `'consumed'` / `online_orders` at most once (`PaymentReferenceAlreadyUsedException` / unique constraint).
+- **Invariant 2 (Cart Snapshot Integrity):** Paid intent items must match the submitted cart fingerprint; tampered carts fail verification.
+- **Invariant 3 (Plan Feature Isolation):** Public endpoints derive active checkout methods, services visibility, theme presets, and badge visibility from `StorefrontEntitlements` at read/checkout time—no silent tier bypasses.
+- **Invariant 4 (Subscription Isolation):** Storefront payments use `storefront_payment_intents`, never `payment_transactions`.
 
 ---
 
-## 7. Diagnostic Queries & State Verification
+## 6. Known Traps & Caveats
+1. **Webhook vs Redirect Race:** `verifyPaystackPayment()` falls back to gateway API verification if the webhook hasn't updated the intent before redirect callback returns.
+2. **Double Depletion on In-Store Settlement:** Ringing up a paid/pending online order separately at the POS without linking the online order deducts stock twice.
+
+---
+
+## 7. Diagnostic Queries (MySQL)
 
 ```sql
--- Find consumed intents without linked online orders (orphans)
+-- Consumed payment intents without a linked online order
 SELECT id, reference, amount, status, consumed_at, online_order_id
 FROM storefront_payment_intents
 WHERE status = 'consumed' AND online_order_id IS NULL;
 
--- Find online orders marked paid without matching consumed intents
+-- Paystack orders marked paid without a matching consumed intent
 SELECT oo.id, oo.total_amount, oo.paystack_reference, oo.payment_status
 FROM online_orders oo
 LEFT JOIN storefront_payment_intents spi ON spi.reference = oo.paystack_reference
-WHERE oo.payment_method = 'paystack' AND oo.payment_status = 'paid' AND (spi.id IS NULL OR spi.status != 'consumed');
+WHERE oo.payment_method = 'paystack'
+  AND oo.payment_status = 'paid'
+  AND (spi.id IS NULL OR spi.status != 'consumed');
 ```
-

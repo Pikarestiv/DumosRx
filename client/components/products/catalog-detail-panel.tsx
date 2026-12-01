@@ -33,7 +33,7 @@ import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 
 interface CatalogDetailPanelProps {
   product: Product | null;
-  onEditProduct: (product: Product) => void;
+  onEditProduct: (product: Product, focusField?: "name" | "sellingPrice") => void;
   onClose?: () => void;
   className?: string;
   activeTab?: string;
@@ -288,7 +288,7 @@ export function CatalogDetailPanel({
           canViewCost={canViewCost}
           canSeeQuantities={canSeeQuantities}
           initialEditBatchId={batchDialog.batchId}
-          onChangeSellingPrice={() => onEditProduct(product)}
+          onChangeSellingPrice={() => onEditProduct(product, "sellingPrice")}
         />
       )}
 

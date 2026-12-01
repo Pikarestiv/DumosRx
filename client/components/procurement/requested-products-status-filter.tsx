@@ -1,6 +1,7 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { RequestedProductStatus } from "@/lib/db/requested-products-queries";
 
-type RequestStatusFilter = "all" | "pending" | "ordered";
+type RequestStatusFilter = RequestedProductStatus | "all";
 
 interface RequestedProductsStatusFilterProps {
   statusFilter: RequestStatusFilter;
@@ -36,6 +37,12 @@ export function RequestedProductsStatusFilter({
           className="border border-border/50 data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:hover:text-primary data-[state=inactive]:hover:border-primary/50 data-[state=inactive]:hover:bg-primary/10"
         >
           Ordered
+        </TabsTrigger>
+        <TabsTrigger
+          value="arrived"
+          className="border border-border/50 data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:hover:text-primary data-[state=inactive]:hover:border-primary/50 data-[state=inactive]:hover:bg-primary/10"
+        >
+          Arrived
         </TabsTrigger>
       </TabsList>
     </Tabs>

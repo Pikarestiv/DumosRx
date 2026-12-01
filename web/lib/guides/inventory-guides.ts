@@ -22,24 +22,23 @@ export const INVENTORY_GUIDES: GuideItem[] = [
   },
   {
     id: "cycle-count",
-    title: "Cycle Count & Stock Audit: Walk Shelves, Auto-Save Drafts & Cloud Fencing",
+    title: "Cycle Count & Stock Audit: Instant Load, Blind Count, Scan-to-Jump & Multi-Location",
     category: "Inventory",
     badge: "Audit Tool",
     readTime: "3 min read",
     videoDuration: "2:30",
     summary:
-      "Audit your pharmacy shelves section by section. Counted quantities start clean, in-progress audits are saved on the device as you count and survive logout, switching user and restarts, and cloud session locking prevents multi-till count collisions.",
+      "Audit your shelves section by section with zero waiting. Your cached catalog opens immediately while cloud sync runs in the background and tells you whether any stock changed, with optional Blind Count, Scan-to-Jump, multi-location filtering, and one-click price modals.",
     steps: [
-      "Navigate to Inventory > Audits and tap 'Start Audit'.",
-      "Wait a moment while the till syncs the latest stock from the cloud. Offline, you can still count; the screen tells you counts are measured against the till's last sync. If the sync fails while online, tap Retry, or 'Count anyway' only if you accept that sales on other tills may be missing.",
-      "Walk the shelves and enter your physical counts row by row. Where a quantity matches system records, tap the checkmark to confirm.",
-      "Filter the sheet by 'Counted', 'Not Counted', or 'Qty Differences' to review variances.",
-      "Need to stop part-way? Logging out, switching account or closing the app keeps the count on this device, and you are reminded first. Sign back in on the same device to carry on; while the till was online, another till can also take the count over.",
+      "Navigate to Inventory > Audits. Your cached product catalog opens immediately so you can start right away while DumosRx syncs the latest stock in the background and reports whether any quantities changed. If a product you already counted changes while that sync runs, its row asks you to confirm your count (or re-enter it) before you can review and submit.",
+      "Toggle 'Blind Count' on if you want counters to enter physical shelf figures without seeing system quantities, variances, or totals.",
+      "Scan any barcode, batch, or GS1 2D pack (via USB/Bluetooth scanner or camera) to jump straight to that product's Counted Qty box, then type the count or tap + / - (each row also shows its bulk-to-base unit conversion). Scanning never auto-adds +1.",
+      "Filter by Location (products stored across 2 or 3 shelves appear under each), Category, 'Counted', 'Not Counted', or 'Qty Differences'. Tap the pencil beside Avg. Cost Price or Selling Price to open its edit modal with the price box already focused. A price change made here is saved immediately and permanently; leaving or restarting the count does not undo it.",
       "Tap 'Review & Submit' to finalize. Only the rows you actually modified are posted to your inventory ledger.",
     ],
     proTip:
-      "If your counting device battery dies, another till can safely take over the cloud audit session without losing a single counted entry.",
-    videoPlaceholderText: "Video Walkthrough: Conducting cycle counts, reviewing variance reports, and submitting audits",
+      "Separate multiple shelf locations on a product with commas (e.g. 'Shelf A2, Back Store, Fridge 1') so you can filter and count one shelf or store room at a time.",
+    videoPlaceholderText: "Video Walkthrough: Conducting blind cycle counts, scanning to jump to rows, and reviewing variances",
   },
   {
     id: "stock-adjustments",
@@ -239,7 +238,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "On desktop, the 'Product actions' menu above the catalog holds Print barcode labels, Import products from a file, Export product list, Show or hide in online store, and Manage categories.",
     ],
     proTip:
-      "Scanning a barcode now starts the camera straight away once you have allowed it once, so scanning products into the form takes a moment instead of a pause.",
+      "Scanning an EAN/UPC or GS1 2D medicine barcode starts the camera right away, extracts the GTIN automatically, and lets you tap 'Lookup' to optionally prefill empty product details when a match is found. Lookup checks your other stores first, then the free Open Food Facts and Open Beauty Facts registries over the internet (only the barcode number is sent); it gives up after about 3 seconds or when you are offline and never stops you typing the details yourself.",
     videoPlaceholderText: "Video Walkthrough: Adding a shelf of products, quick-editing from the catalog and using the Product actions menu",
   },
   {

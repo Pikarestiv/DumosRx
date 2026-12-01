@@ -1,6 +1,6 @@
 # 🏥 Prescriptions
 
-Built specifically for pharmacies, DumosRx's Prescriptions module helps you manage patient prescriptions from intake to dispensing — available on our Pro and Enterprise plans for stores operating as pharmacies.
+Built specifically for pharmacies, DumosRx's Prescriptions module helps you manage patient prescriptions from intake to dispensing — available on Starter, Pro, and Enterprise plans for stores operating as pharmacies.
 
 **Prescription Registry:** Digitally record every prescription — patient details, prescribing doctor, license number, medications, dosage, quantity, and refill schedule — replacing paper records with a searchable digital queue.
 

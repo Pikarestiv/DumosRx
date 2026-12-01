@@ -1,12 +1,42 @@
 import type { AuditItem } from "./stock-audits";
 import type { ProductWithDetails } from "@/lib/types/product";
+import { parseProductLocations } from "@/lib/utils/product-locations";
 import { isAuditItemCounted } from "./audit-derivations";
 
+function parseBatchNumbers(csv?: string | null): string[] {
+  if (!csv) return [];
+  return csv
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+function sameStringList(a?: string[], b?: string[]): boolean {
+  const left = a ?? [];
+  const right = b ?? [];
+  if (left.length !== right.length) return false;
+  return left.every((val, idx) => val === right[idx]);
+}
+
 export function toAuditItem(p: ProductWithDetails): AuditItem {
+  const locations = parseProductLocations(p.location, p.batch_locations);
+  const batchNumbers = parseBatchNumbers(p.all_batch_numbers ?? p.batch_number);
+  const unitsPerBulk = Number(p.units_per_bulk) > 1 ? Number(p.units_per_bulk) : undefined;
+  const activeBatchCount = Number(p.active_batch_count) || 0;
+  const lastBoughtPrice =
+    activeBatchCount >= 2 && p.last_bought_price != null && Number(p.last_bought_price) > 0
+      ? Number(p.last_bought_price)
+      : undefined;
   return {
     id: p.id,
     name: p.name,
     sku: p.barcode || `SKU-${p.id.substring(0, 6)}`,
+    ...(batchNumbers.length > 0 ? { batchNumbers } : {}),
+    ...(locations.length > 0 ? { locations } : {}),
+    ...(p.base_unit ? { baseUnit: p.base_unit } : {}),
+    ...(p.bulk_unit ? { bulkUnit: p.bulk_unit } : {}),
+    ...(unitsPerBulk ? { unitsPerBulk } : {}),
+    ...(lastBoughtPrice !== undefined ? { lastBoughtPrice, activeBatchCount } : {}),
     category: p.category_name || "Uncategorized",
     systemQty: p.stock_quantity || 0,
     costPrice: p.cost_price ?? undefined,
@@ -18,12 +48,6 @@ export function toAuditItem(p: ProductWithDetails): AuditItem {
   };
 }
 
-// Reconciles a resumed cycle-count draft against live catalog products:
-// (1) Appends newly created products to the draft sheet.
-// (2) Drops uncounted soft-deleted products from the draft.
-// (3) Marks counted soft-deleted products as isDeleted: true (un-submittable).
-// (4) Refreshes system stock and prices for uncounted products.
-// (5) Refreshes lastAuditedAt across all live items.
 export function reconcileAuditDraftWithCatalog(
   draftItems: AuditItem[],
   liveProducts: ProductWithDetails[],
@@ -53,6 +77,16 @@ export function reconcileAuditDraftWithCatalog(
     }
 
     const freshLastAudited = live.last_audited_at ?? null;
+    const freshCost = live.cost_price ?? undefined;
+    const freshSelling = live.selling_price ?? undefined;
+    const freshSku = live.barcode || `SKU-${live.id.substring(0, 6)}`;
+    const freshBatches = parseBatchNumbers(live.all_batch_numbers ?? live.batch_number);
+    const freshLocations = parseProductLocations(live.location, live.batch_locations);
+    const freshBaseUnit = live.base_unit || undefined;
+    const freshBulkUnit = live.bulk_unit || undefined;
+    const freshUnitsPerBulk =
+      Number(live.units_per_bulk) > 1 ? Number(live.units_per_bulk) : undefined;
+    const freshCat = live.category_name || "Uncategorized";
     const isCounted = isAuditItemCounted(item);
 
     if (item.isDeleted) {
@@ -67,17 +101,17 @@ export function reconcileAuditDraftWithCatalog(
 
     if (!isCounted) {
       const freshSystemQty = live.stock_quantity || 0;
-      const freshCost = live.cost_price ?? undefined;
-      const freshSelling = live.selling_price ?? undefined;
-      const freshSku = live.barcode || `SKU-${live.id.substring(0, 6)}`;
-      const freshCat = live.category_name || "Uncategorized";
-
       if (
         item.lastAuditedAt !== freshLastAudited ||
         item.systemQty !== freshSystemQty ||
         item.costPrice !== freshCost ||
         item.sellingPrice !== freshSelling ||
         item.sku !== freshSku ||
+        !sameStringList(item.batchNumbers, freshBatches) ||
+        !sameStringList(item.locations, freshLocations) ||
+        item.baseUnit !== freshBaseUnit ||
+        item.bulkUnit !== freshBulkUnit ||
+        item.unitsPerBulk !== freshUnitsPerBulk ||
         item.category !== freshCat ||
         item.name !== live.name
       ) {
@@ -86,6 +120,11 @@ export function reconcileAuditDraftWithCatalog(
           ...item,
           name: live.name,
           sku: freshSku,
+          batchNumbers: freshBatches.length > 0 ? freshBatches : undefined,
+          locations: freshLocations.length > 0 ? freshLocations : undefined,
+          baseUnit: freshBaseUnit,
+          bulkUnit: freshBulkUnit,
+          unitsPerBulk: freshUnitsPerBulk,
           category: freshCat,
           systemQty: freshSystemQty,
           costPrice: freshCost,
@@ -98,9 +137,45 @@ export function reconcileAuditDraftWithCatalog(
         next.push(item);
       }
     } else {
-      if (item.lastAuditedAt !== freshLastAudited) {
+      const hadCustomCountedCost =
+        item.countedCostPrice !== undefined && item.countedCostPrice !== item.costPrice;
+      const hadCustomCountedSelling =
+        item.countedSellingPrice !== undefined && item.countedSellingPrice !== item.sellingPrice;
+      const nextCountedCost = hadCustomCountedCost ? item.countedCostPrice : freshCost;
+      const nextCountedSelling = hadCustomCountedSelling ? item.countedSellingPrice : freshSelling;
+
+      if (
+        item.lastAuditedAt !== freshLastAudited ||
+        item.costPrice !== freshCost ||
+        item.sellingPrice !== freshSelling ||
+        item.countedCostPrice !== nextCountedCost ||
+        item.countedSellingPrice !== nextCountedSelling ||
+        item.name !== live.name ||
+        item.sku !== freshSku ||
+        !sameStringList(item.batchNumbers, freshBatches) ||
+        !sameStringList(item.locations, freshLocations) ||
+        item.baseUnit !== freshBaseUnit ||
+        item.bulkUnit !== freshBulkUnit ||
+        item.unitsPerBulk !== freshUnitsPerBulk ||
+        item.category !== freshCat
+      ) {
         changed = true;
-        next.push({ ...item, lastAuditedAt: freshLastAudited });
+        next.push({
+          ...item,
+          name: live.name,
+          sku: freshSku,
+          batchNumbers: freshBatches.length > 0 ? freshBatches : undefined,
+          locations: freshLocations.length > 0 ? freshLocations : undefined,
+          baseUnit: freshBaseUnit,
+          bulkUnit: freshBulkUnit,
+          unitsPerBulk: freshUnitsPerBulk,
+          category: freshCat,
+          costPrice: freshCost,
+          sellingPrice: freshSelling,
+          countedCostPrice: nextCountedCost,
+          countedSellingPrice: nextCountedSelling,
+          lastAuditedAt: freshLastAudited,
+        });
       } else {
         next.push(item);
       }

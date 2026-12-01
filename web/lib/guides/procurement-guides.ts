@@ -79,4 +79,42 @@ export const PROCUREMENT_GUIDES: GuideItem[] = [
       "Record payments as an amount paid rather than a status: the order works out on its own whether it is unpaid, part paid or fully paid, even after its total changes.",
     videoPlaceholderText: "Video Walkthrough: Closing a short delivery",
   },
+  {
+    id: "dead-stock-and-batch-recall",
+    title: "Dead Stock, Expiry Velocity & Instant Batch Recall Traceability",
+    category: "Inventory",
+    badge: "New",
+    readTime: "2 min read",
+    videoDuration: "1:45",
+    summary:
+      "See exact cash trapped in zero-sale products over 30, 60, or 90 days, catch batches projected to expire before they sell out, and trace any recalled drug batch to every customer and receipt in seconds.",
+    steps: [
+      "Open Inventory > Overview to view the Capital Exposure cards: switch between 30d, 60d, and 90d Dead Stock to see the exact cost value sitting in items with zero net sales.",
+      "Check 'Will Expire Before Sold' right beside it. DumosRx compares your FEFO batch stack against the product's 30-day sales velocity to flag units projected to remain unsold by their expiry date.",
+      "Need to quarantine or recall a specific manufacturer lot? Click 'Trace Recall' on an at-risk batch, or open any product's Batches tab and click 'Trace Batch Recall'.",
+      "Enter or select the batch/lot number to see remaining shelf units to quarantine plus every customer name, clickable phone number, receipt, and prescription dispensed from that exact batch.",
+    ],
+    proTip:
+      "Run a quick promo or inter-branch transfer on 'Will Expire Before Sold' batches 60 days ahead of expiry while another branch still has demand for them.",
+    videoPlaceholderText: "Video Walkthrough: Spotting dead stock, expiry velocity risks, and running a batch recall trace",
+  },
+  {
+    id: "po-intelligence-and-requested-items",
+    title: "Smarter Purchasing: Supplier Price History, Branch Rebalancing & Arrival Alerts",
+    category: "Inventory",
+    badge: "New",
+    readTime: "2 min read",
+    videoDuration: "1:55",
+    summary:
+      "Compare what you last paid across suppliers right on each purchase order line, transfer surplus stock from a sister branch instead of over-ordering, scan GS1 2D packs on delivery, and alert waiting customers automatically.",
+    steps: [
+      "Add items to a Purchase Order. Beneath each line, DumosRx shows your last purchase price and supplier alongside your cheapest historical vendor for that product.",
+      "On multi-branch plans, if another branch has slow-moving or near-expiry stock of an item you are ordering, a 'Transfer Instead' cue opens a pre-filled Stock Transfer in one click.",
+      "When receiving goods, scan a medicine's GS1 2D DataMatrix code into the Lot / Batch box to fill both the batch number and expiry date automatically.",
+      "As soon as you confirm a receipt containing a product logged in Requested Products with a customer's name or phone, DumosRx prompts staff to call the customer right away and marks the request Arrived, so the prompt does not repeat on later deliveries.",
+    ],
+    proTip:
+      "In Procurement > Requested Products, customer phone numbers appear as one-tap call links so managers can confirm special orders or deposits before ordering.",
+    videoPlaceholderText: "Video Walkthrough: Using supplier price cues, branch rebalance transfers, and customer arrival alerts",
+  },
 ];

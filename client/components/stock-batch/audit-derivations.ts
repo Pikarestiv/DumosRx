@@ -2,6 +2,8 @@ import type { AuditItem } from "./stock-audits";
 import type { StockAuditSubmission } from "@/lib/db/queries/inventory";
 
 export const ALL_AUDIT_CATEGORIES = "__all__";
+export const ALL_AUDIT_LOCATIONS = "__all_locations__";
+export const UNASSIGNED_AUDIT_LOCATION = "__unassigned__";
 
 export interface AuditCategoryOption {
   id: string;
@@ -9,8 +11,6 @@ export interface AuditCategoryOption {
   count: number;
 }
 
-// Category options with their item counts, built in ONE pass over `items`.
-// Rationale: docs/CLIENT_COMMENTS.md#block-components-stock-batch-audit-derivations-ts-L12
 export function buildAuditCategoryOptions(items: AuditItem[]): AuditCategoryOption[] {
   const counts = new Map<string, number>();
   for (const item of items) {
@@ -27,6 +27,54 @@ export function selectAuditCategoryItems(
 ): AuditItem[] {
   if (selectedCategory === ALL_AUDIT_CATEGORIES) return items;
   return items.filter((item) => item.category === selectedCategory);
+}
+
+export function buildAuditLocationOptions(items: AuditItem[]): AuditCategoryOption[] {
+  const counts = new Map<string, { label: string; count: number }>();
+  let unassigned = 0;
+
+  for (const item of items) {
+    if (!item.locations || item.locations.length === 0) {
+      unassigned += 1;
+      continue;
+    }
+    for (const loc of item.locations) {
+      const key = loc.toLowerCase();
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { label: loc, count: 1 });
+      }
+    }
+  }
+
+  const options = Array.from(counts.values())
+    .map((entry) => ({ id: entry.label, label: entry.label, count: entry.count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+
+  if (unassigned > 0 && options.length > 0) {
+    options.push({
+      id: UNASSIGNED_AUDIT_LOCATION,
+      label: "Unassigned",
+      count: unassigned,
+    });
+  }
+  return options;
+}
+
+export function selectAuditLocationItems(
+  items: AuditItem[],
+  selectedLocation: string,
+): AuditItem[] {
+  if (!selectedLocation || selectedLocation === ALL_AUDIT_LOCATIONS) return items;
+  if (selectedLocation === UNASSIGNED_AUDIT_LOCATION) {
+    return items.filter((item) => !item.locations || item.locations.length === 0);
+  }
+  const needle = selectedLocation.toLowerCase();
+  return items.filter((item) =>
+    item.locations?.some((loc) => loc.toLowerCase() === needle) ?? false,
+  );
 }
 
 // A row differs from the values the count opened with.
@@ -116,13 +164,19 @@ export function selectAuditStatusItems(
 
 export interface AuditLens {
   category: string;
+  location?: string;
   status: AuditCountStatus;
   search: string;
 }
 
 export function isAuditLensActive(lens: AuditLens): boolean {
+  const activeLocation =
+    lens.location !== undefined &&
+    lens.location !== "" &&
+    lens.location !== ALL_AUDIT_LOCATIONS;
   return (
     lens.category !== ALL_AUDIT_CATEGORIES ||
+    activeLocation ||
     lens.status !== "all" ||
     lens.search.trim() !== ""
   );
@@ -141,9 +195,14 @@ export function describeAuditLens(
 ): string {
   if (!isAuditLensActive(lens)) return `${total} product(s)`;
   const search = lens.search.trim();
+  const locationLabel =
+    lens.location && lens.location !== ALL_AUDIT_LOCATIONS
+      ? `Location: ${lens.location === UNASSIGNED_AUDIT_LOCATION ? "Unassigned" : lens.location}`
+      : false;
   return [
     `${shown} of ${total} product(s)`,
     lens.category !== ALL_AUDIT_CATEGORIES && `Category: ${lens.category}`,
+    locationLabel,
     AUDIT_STATUS_LABELS.get(lens.status),
     search && `Search: "${search}"`,
   ]
@@ -233,7 +292,9 @@ export function applyOptimisticCount(
   countedQty: number,
 ): AuditItem[] {
   return items.map((item) =>
-    item.id === id ? { ...item, countedQty, counted: true } : item,
+    item.id === id
+      ? { ...item, countedQty, counted: true, syncConflictPreviousQty: undefined }
+      : item,
   );
 }
 
@@ -253,6 +314,7 @@ export function applyCountBaseline(
           baselineQty: live,
           countedQty: countedQty ?? live,
           counted: true,
+          syncConflictPreviousQty: undefined,
         }
       : item,
   );

@@ -1,5 +1,7 @@
 # State Machine 03: Offline-First Sync Engine & Queue Lifecycle
 
+> Verified against code: `2026-12-01`
+
 ## 1. Domain Context & Entities
 DumosRx operates offline-first on client devices (SQLite) syncing bidirectionally with a central cloud API (Laravel / MySQL). The sync engine guarantees local read/write responsiveness without network, resilient recovery after weeks of offline operation, and automated conflict arbitration.
 
@@ -8,17 +10,17 @@ Key entities:
 - **Sync Watermarks**: `_sync_state` ([`pull-state.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/pull-state.ts))
 - **Conflict Ledger**: `_sync_conflicts` ([`conflict-log.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/conflict-log.ts))
 - **Operator Commands**: `_pending_command_results` ([`sync-commands.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/sync-commands.ts))
-- **Server Handlers**: `SyncController.php`, `PushService.php`, `PullService.php`
+- **Server Handlers**: [`SyncController.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Http/Controllers/Api/App/SyncController.php) and `laravel-server/app/Services/Sync/` (`PushConflictResolver`, `PushPayloadNormalizer`, `PushRowWriter`, `PushedRowRestamper`, `PullPager`, `PullRowMapper`, `PullTenantScope`, `PurchaseOrderLockFence`, `StockBatchWriteGuard`, `StorefrontListingCap`)
 
 ---
 
 ## 2. Governing State Fields & Columns
 
 ### Queue Row Lifecycle (`_sync_queue`)
-- `status`: `'pending'` | `'in_flight'` | `'failed'` | `'dead_letter'`.
-- `action`: `'insert'` | `'update'` | `'delete'`.
-- `attempts`: Integer retry count.
-- `last_error`: Text message from server rejection.
+- `table_name`, `record_id`: Target table and row UUID.
+- `operation`: `'INSERT'` | `'UPDATE'` | `'DELETE'`.
+- `payload`: Serialized JSON payload (`serializeRequeuePayload` omits `null` on full-row requeues).
+- `retry_count`, `next_retry_at`, `last_error`: Retry backoff and latest server rejection reason (e.g. `version_conflict`, `draft_locked`, `forbidden`).
 
 ### Row-Level Tracking (Every Synced Table)
 - `_synced`: `0` (locally modified, unacknowledged) | `1` (clean, matches server).
@@ -104,9 +106,9 @@ SELECT 'sales' AS tbl, id FROM sales WHERE _synced = 0 AND id NOT IN (SELECT rec
 UNION ALL
 SELECT 'stock_movements', id FROM stock_movements WHERE _synced = 0 AND id NOT IN (SELECT record_id FROM _sync_queue WHERE table_name = 'stock_movements');
 
--- Check stuck in-flight or failing queue entries
-SELECT table_name, action, attempts, last_error, count(*) 
-FROM _sync_queue 
-GROUP BY table_name, action, attempts, last_error;
+-- Check stuck or retrying queue entries
+SELECT table_name, operation, retry_count, last_error, COUNT(*)
+FROM _sync_queue
+GROUP BY table_name, operation, retry_count, last_error;
 ```
 

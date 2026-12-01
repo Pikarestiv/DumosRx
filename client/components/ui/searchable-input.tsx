@@ -20,6 +20,7 @@ interface SearchableInputProps extends Omit<React.InputHTMLAttributes<HTMLInputE
   // Fired with the definitive final value whenever Enter or a dropdown click commits one — a caller reading `value`/onValueC…
   // Rationale: docs/CLIENT_COMMENTS.md#block-components-ui-searchable-input-tsx-L21
   onCommitKey?: (value: string) => void
+  disablePortal?: boolean
 }
 
 export interface MenuRect {
@@ -36,7 +37,7 @@ export function isSameMenuRect(a: MenuRect | null, b: MenuRect): boolean {
   return a.top === b.top && a.bottom === b.bottom && a.left === b.left && a.width === b.width
 }
 
-export function SearchableInput({ options, value, onValueChange, onEscapeKey, onCommitKey, className, ...props }: SearchableInputProps) {
+export function SearchableInput({ options, value, onValueChange, onEscapeKey, onCommitKey, disablePortal = false, className, ...props }: SearchableInputProps) {
   const [open, setOpen] = React.useState(false)
 
   // Find the label for the current value if it's an object
@@ -143,7 +144,58 @@ export function SearchableInput({ options, value, onValueChange, onEscapeKey, on
     option.value.toLowerCase().includes(inputValue.toLowerCase())
   )
 
-  const showMenu = open && filteredOptions.length > 0 && menuRect
+  const showMenu = open && filteredOptions.length > 0 && (disablePortal || Boolean(menuRect))
+
+  const menuContent = showMenu ? (
+    <div
+      ref={menuRef}
+      className={cn(
+        "min-w-[180px] bg-popover text-popover-foreground shadow-xl rounded-md border border-border outline-none animate-in fade-in-0 zoom-in-95 overflow-hidden",
+        disablePortal
+          ? "absolute left-0 right-0 top-full mt-1 z-50 w-full"
+          : "fixed z-[999] w-max max-w-xs",
+      )}
+      style={
+        disablePortal
+          ? undefined
+          : {
+              top: menuRect?.top,
+              bottom: menuRect?.bottom,
+              left: menuRect?.left,
+              minWidth: menuRect?.width,
+            }
+      }
+    >
+      <div
+        id={listboxId}
+        role="listbox"
+        aria-label={props["aria-label"] ?? props.placeholder ?? "Suggestions"}
+        className="max-h-60 overflow-y-auto stable-scrollbar p-1"
+      >
+        {filteredOptions.map((option, index) => (
+          <div
+            key={`${option.value}-${index}`}
+            id={optionId(index)}
+            role="option"
+            aria-selected={option.value === value}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setInputValue(option.label)
+              onValueChange(option.value)
+              setOpen(false)
+              onCommitKey?.(option.value)
+            }}
+            className={cn(
+              "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
+              index === activeIndex && "bg-accent text-accent-foreground"
+            )}
+          >
+            {option.label}
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : null
 
   // The input holds focus, so the browser never scrolls the menu itself:
   // keep the active option in view manually.
@@ -214,48 +266,10 @@ export function SearchableInput({ options, value, onValueChange, onEscapeKey, on
         }}
         className={cn("w-full", className)}
       />
-      {showMenu && typeof document !== "undefined" && createPortal(
-        <div
-          ref={menuRef}
-          className="fixed z-[999] min-w-[180px] w-max max-w-xs bg-popover text-popover-foreground shadow-xl rounded-md border border-border outline-none animate-in fade-in-0 zoom-in-95 overflow-hidden"
-          style={{
-            top: menuRect.top,
-            bottom: menuRect.bottom,
-            left: menuRect.left,
-            minWidth: menuRect.width,
-          }}
-        >
-          <div
-            id={listboxId}
-            role="listbox"
-            aria-label={props["aria-label"] ?? props.placeholder ?? "Suggestions"}
-            className="max-h-60 overflow-y-auto stable-scrollbar p-1"
-          >
-            {filteredOptions.map((option, index) => (
-              <div
-                key={`${option.value}-${index}`}
-                id={optionId(index)}
-                role="option"
-                aria-selected={option.value === value}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  setInputValue(option.label)
-                  onValueChange(option.value)
-                  setOpen(false)
-                  onCommitKey?.(option.value)
-                }}
-                className={cn(
-                  "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
-                  index === activeIndex && "bg-accent text-accent-foreground"
-                )}
-              >
-                {option.label}
-              </div>
-            ))}
-          </div>
-        </div>,
-        document.body
-      )}
+      {menuContent &&
+        (disablePortal
+          ? menuContent
+          : typeof document !== "undefined" && createPortal(menuContent, document.body))}
     </div>
   )
 }

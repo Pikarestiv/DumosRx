@@ -161,7 +161,7 @@ describe("catalog cost breakdown popover", () => {
     fireEvent.change(screen.getByLabelText(/new cost price/i), { target: { value: "600" } });
     fireEvent.click(screen.getByRole("button", { name: /change selling price/i }));
 
-    expect(onChangeSellingPrice).toHaveBeenCalledWith(product);
+    expect(onChangeSellingPrice).toHaveBeenCalledWith(product, "sellingPrice");
   });
   it("opens from the catalog row without selecting the row, and typing in it does not either", async () => {
     const { CatalogRow } = await import("@/components/products/catalog-row");

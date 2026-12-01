@@ -210,6 +210,7 @@ export function CostBatchRow(props: CostBatchRowProps) {
                 {formatPrice(batch.cost_price ?? 0)}
               </span>
               <Input
+                id={`batch-cost-${batch.id}`}
                 type="number"
                 inputMode="decimal"
                 min={0}

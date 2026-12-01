@@ -18,6 +18,11 @@ import type { POProduct } from "@/lib/db/queries/procurement";
 import { ProductName } from "@/components/ui/product-name";
 import { EditProductPencil } from "@/components/products/edit-product-pencil";
 import { useHasTouchCapability } from "@/lib/hooks/use-has-touch-capability";
+import { POLineIntelligenceCues } from "./po-line-intelligence-cues";
+import type {
+  BranchRebalanceSuggestion,
+  ProductSupplierPriceInsight,
+} from "@/lib/db/queries/po-line-intelligence";
 
 export interface POLineItemDraft {
   id?: string;
@@ -47,11 +52,16 @@ interface POItemLedgerTableProps {
   products: POProduct[];
   onUpdateItem: (index: number, patch: Partial<POLineItemDraft>) => void;
   onRemoveItem: (index: number) => void;
-  onEditProduct?: (productId: string) => void;
+  onEditProduct?: (productId: string, focusField?: "name" | "sellingPrice") => void;
   onFocusSearch?: () => void;
   isFiltered?: boolean;
   baseline?: Map<string, POLineItemDraft>;
   onRevertField?: (lineId: string, field: RevertableField) => void;
+  priceInsights?: Map<string, ProductSupplierPriceInsight>;
+  branchRebalances?: Map<string, BranchRebalanceSuggestion>;
+  canViewCost?: boolean;
+  canTransfer?: boolean;
+  onRequestTransfer?: (rebalance: BranchRebalanceSuggestion, item: POLineItemDraft) => void;
 }
 
 const GRID_COLS = "grid-cols-[minmax(220px,1fr)_90px_100px_110px_120px_130px_130px_120px_130px_36px]";
@@ -74,6 +84,11 @@ const POItemLedgerRow = React.memo(function POItemLedgerRow({
   onEditProduct,
   baseline,
   onRevertField,
+  priceInsight,
+  rebalance,
+  canViewCost = true,
+  canTransfer = false,
+  onRequestTransfer,
 }: {
   item: POLineItemDraft;
   index: number;
@@ -81,9 +96,14 @@ const POItemLedgerRow = React.memo(function POItemLedgerRow({
   gridCols: string;
   onUpdateItem: (index: number, patch: Partial<POLineItemDraft>) => void;
   onRemoveItem: (index: number) => void;
-  onEditProduct?: (productId: string) => void;
+  onEditProduct?: (productId: string, focusField?: "name" | "sellingPrice") => void;
   baseline?: Map<string, POLineItemDraft>;
   onRevertField?: (lineId: string, field: RevertableField) => void;
+  priceInsight?: ProductSupplierPriceInsight;
+  rebalance?: BranchRebalanceSuggestion;
+  canViewCost?: boolean;
+  canTransfer?: boolean;
+  onRequestTransfer?: (rebalance: BranchRebalanceSuggestion, item: POLineItemDraft) => void;
 }) {
   const formatCurrency = useFormatCurrency();
   const was = (field: RevertableField) => <POWasMarker item={item} field={field} baseline={baseline} onRevert={onRevertField} />;
@@ -106,11 +126,20 @@ const POItemLedgerRow = React.memo(function POItemLedgerRow({
             <EditProductPencil
               productName={item.product_name}
               hasTouchCapability={hasTouchCapability}
-              onClick={() => onEditProduct(item.product_id)}
+              onClick={() => onEditProduct(item.product_id, "name")}
             />
           )}
         </div>
         <div className="text-[11px] text-muted-foreground/70">{item.bulk_unit}(s)</div>
+        <POLineIntelligenceCues
+          priceInsight={priceInsight}
+          rebalance={rebalance}
+          canViewCost={canViewCost}
+          canTransfer={canTransfer}
+          onRequestTransfer={
+            onRequestTransfer ? (r) => onRequestTransfer(r, item) : undefined
+          }
+        />
       </div>
 
       <div role="cell" className="px-3 py-2 text-right text-muted-foreground">
@@ -184,7 +213,7 @@ const POItemLedgerRow = React.memo(function POItemLedgerRow({
           sellingPrice={product?.selling_price}
           unitCost={effectiveUnitCost}
           previousCost={product?.cost_price}
-          onEditProduct={onEditProduct ? () => onEditProduct(item.product_id) : undefined}
+          onEditProduct={onEditProduct ? () => onEditProduct(item.product_id, "sellingPrice") : undefined}
         />
       </div>
 
@@ -218,6 +247,11 @@ export function POItemLedgerTable({
   isFiltered,
   baseline,
   onRevertField,
+  priceInsights,
+  branchRebalances,
+  canViewCost = true,
+  canTransfer = false,
+  onRequestTransfer,
 }: POItemLedgerTableProps) {
   const gridCols = GRID_COLS;
   const productMap = useProductMap(products);
@@ -275,6 +309,11 @@ export function POItemLedgerTable({
               onEditProduct={onEditProduct}
               baseline={baseline}
               onRevertField={onRevertField}
+              priceInsight={priceInsights?.get(item.product_id)}
+              rebalance={branchRebalances?.get(item.product_id)}
+              canViewCost={canViewCost}
+              canTransfer={canTransfer}
+              onRequestTransfer={onRequestTransfer}
             />
           ))}
           {rows.length === 0 && (

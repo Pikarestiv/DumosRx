@@ -21,6 +21,7 @@ import { DashboardStats } from "./dashboard-stats";
 import { DashboardRecentActivity } from "./dashboard-recent-activity";
 import { DashboardQuickActions } from "./dashboard-quick-actions";
 import { DashboardActionCenter } from "./dashboard-action-center";
+import { DidYouKnowCard } from "./did-you-know-card";
 import { TransactionDetailsDialog } from "@/components/pos/transaction-details-dialog";
 import { ExpenseDetailsDialog } from "./modals/expense-details-dialog";
 import { ProcurementDetailsDialog } from "./modals/procurement-details-dialog";
@@ -201,6 +202,8 @@ export function DashboardOverview() {
         owedCount={stats.owedCount}
         owedProduct={stats.owedProduct}
       />
+
+      <DidYouKnowCard />
 
       <div className="flex flex-col lg:grid lg:grid-cols-[1.4fr_1fr] gap-y-6 gap-x-5 pb-1 mb-4">
         <div className="order-2 lg:order-1 h-full">

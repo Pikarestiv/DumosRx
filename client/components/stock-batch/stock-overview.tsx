@@ -10,6 +10,7 @@ import { useStockBatchStats } from "@/lib/hooks/use-stock-batch-stats";
 import { useStore } from "@/lib/context/store-context";
 import { NeedsAttention } from "./needs-attention";
 import { FastMovers } from "./fast-movers";
+import { StockCapitalInsights } from "./stock-capital-insights";
 import { queryKeys } from "@/lib/query-keys";
 import { ResponsiveDetailPanel } from "@/components/ui/responsive-detail-panel";
 import { CatalogDetailPanel } from "@/components/products/catalog-detail-panel";
@@ -40,6 +41,7 @@ export function StockOverview() {
     highlightBatchId?: string | null;
   } | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingFocusField, setEditingFocusField] = useState<"name" | "sellingPrice" | undefined>(undefined);
   const [showEditDialog, setShowEditDialog] = useState(false);
 
   // Shared stats hook: single source of truth for all stat cards
@@ -73,7 +75,10 @@ export function StockOverview() {
     },
     setShowAddDialog: (open) => {
       setShowEditDialog(open);
-      if (!open) setEditingProduct(null);
+      if (!open) {
+        setEditingProduct(null);
+        setEditingFocusField(undefined);
+      }
     },
   });
 
@@ -163,8 +168,8 @@ export function StockOverview() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-1 lg:min-h-0 gap-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:flex-1 lg:min-h-0">
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <NeedsAttention
           stockData={stockItems}
           onSelectProduct={handleSelectProduct}
@@ -173,6 +178,8 @@ export function StockOverview() {
           onSelectProduct={(productId) => handleSelectProduct(productId)}
         />
       </div>
+
+      <StockCapitalInsights onSelectProduct={handleSelectProduct} />
 
       <ResponsiveDetailPanel
         open={!!selectedProduct}
@@ -183,8 +190,9 @@ export function StockOverview() {
         <CatalogDetailPanel
           product={selectedProduct}
           className="border-none rounded-none"
-          onEditProduct={(product) => {
+          onEditProduct={(product, focusField) => {
             setEditingProduct(product);
+            setEditingFocusField(focusField);
             setShowEditDialog(true);
           }}
           onClose={() => setSelectedDetail(null)}
@@ -200,10 +208,14 @@ export function StockOverview() {
         open={showEditDialog}
         onOpenChange={(open) => {
           setShowEditDialog(open);
-          if (!open) setEditingProduct(null);
+          if (!open) {
+            setEditingProduct(null);
+            setEditingFocusField(undefined);
+          }
         }}
         onAddProduct={handleAddProduct}
         editingProduct={editingProduct}
+        initialFocusField={editingFocusField}
         isSubmitting={isSaving}
       />
     </div>

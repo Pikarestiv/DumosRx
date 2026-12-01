@@ -24,34 +24,71 @@ import {
   type TransferableProductRow,
 } from "@/lib/db/queries/stock-transfers";
 
+export interface TransferStockInitialPrefill {
+  sourceStoreId: string;
+  destStoreId?: string;
+  sourceProductId: string;
+  suggestedQty?: number;
+  reason?: string;
+}
+
 interface TransferStockDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onTransferred: () => void;
+  initialPrefill?: TransferStockInitialPrefill | null;
 }
 
 export function TransferStockDialog({
   open,
   onOpenChange,
   onTransferred,
+  initialPrefill = null,
 }: TransferStockDialogProps) {
   const { availableStores, activeStoreId } = useStore();
   const { user } = useAuth();
   const isAdmin = useHasPermission("manage_products");
   const { canSeeQuantities } = useStockVisibility();
 
-  const [sourceStoreId, setSourceStoreId] = useState("");
-  const [manualDestStoreId, setManualDestStoreId] = useState("");
-  // A cashier can only PULL stock into their own active store, not push it out to an arbitrary store - the button that opens…
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-stock-batch-transfer-stock-dialog-tsx-L43
-  const destStoreId = isAdmin ? manualDestStoreId : activeStoreId || "";
+  const [sourceStoreId, setSourceStoreId] = useState(
+    () => initialPrefill?.sourceStoreId ?? "",
+  );
+  const [manualDestStoreId, setManualDestStoreId] = useState(
+    () => initialPrefill?.destStoreId ?? "",
+  );
+  const destStoreId = isAdmin
+    ? manualDestStoreId || initialPrefill?.destStoreId || ""
+    : activeStoreId || "";
   const setDestStoreId = setManualDestStoreId;
   const [products, setProducts] = useState<TransferableProductRow[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(false);
-  const [productId, setProductId] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [reason, setReason] = useState("");
+  const [loadingProducts, setLoadingProducts] = useState(
+    () => Boolean(initialPrefill?.sourceStoreId),
+  );
+  const [productId, setProductId] = useState(
+    () => initialPrefill?.sourceProductId ?? "",
+  );
+  const [quantity, setQuantity] = useState(() =>
+    initialPrefill?.suggestedQty && initialPrefill.suggestedQty > 0
+      ? String(initialPrefill.suggestedQty)
+      : "",
+  );
+  const [reason, setReason] = useState(() => initialPrefill?.reason ?? "");
   const [submitting, setSubmitting] = useState(false);
+
+  const [appliedPrefill, setAppliedPrefill] = useState(initialPrefill);
+  if (open && initialPrefill && appliedPrefill !== initialPrefill) {
+    setAppliedPrefill(initialPrefill);
+    setSourceStoreId(initialPrefill.sourceStoreId);
+    setManualDestStoreId(initialPrefill.destStoreId ?? activeStoreId ?? "");
+    setProductId(initialPrefill.sourceProductId);
+    setQuantity(
+      initialPrefill.suggestedQty && initialPrefill.suggestedQty > 0
+        ? String(initialPrefill.suggestedQty)
+        : "",
+    );
+    setReason(initialPrefill.reason ?? "");
+    setLoadingProducts(true);
+  }
 
   const reset = () => {
     setSourceStoreId("");

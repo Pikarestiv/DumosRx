@@ -58,6 +58,14 @@ export const queryKeys = {
       resource(["batchDeficits"] as const, ["stock_movements", "stock_batches", "products"]),
     outstandingBackorders: (productIds?: string[]) =>
       resource(["outstandingBackorders", productIds?.join(",") ?? "all"] as const, ["stock_movements", "products"]),
+    deadStock: (windowDays: number) =>
+      resource(["deadStockExposure", windowDays] as const, ["products", "stock_batches", "sales", "sale_items", "returns", "return_items"]),
+    expiryVelocityRisk: (horizonDays = 180) =>
+      resource(["expiryVelocityRisk", horizonDays] as const, ["products", "stock_batches", "sales", "sale_items", "returns", "return_items"]),
+    batchSearch: (term: string) =>
+      resource(["traceableBatchSearch", term] as const, ["stock_batches", "products", "suppliers"]),
+    batchTraceability: (batchId: string | null) =>
+      resource(["batchTraceability", batchId] as const, ["stock_batches", "sale_item_batches", "sale_items", "sales", "customers", "prescriptions"]),
   },
   stockAudits: {
     all: () => resource(["stock_audits"] as const, ["stock_audits"]),
@@ -113,6 +121,17 @@ export const queryKeys = {
     suppliersForPO: () => resource(["procurementSuppliersForPO"] as const, ["suppliers"]),
     productsForPO: () =>
       resource(["procurementProductsForPO"] as const, ["products", "stock_batches"]),
+    lineIntelligence: (productIdsKey: string, excludePoId?: string | null) =>
+      resource(["procurementLineIntelligence", productIdsKey, excludePoId ?? null] as const, [
+        "purchase_orders",
+        "purchase_order_items",
+        "stock_batches",
+        "suppliers",
+        "products",
+        "stores",
+        "sales",
+        "sale_items",
+      ]),
     recoveredCopies: () => resource(["procurementRecoveredCopies"] as const, ["purchase_orders"]),
   },
   customers: {

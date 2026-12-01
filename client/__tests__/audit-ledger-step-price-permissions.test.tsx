@@ -3,9 +3,6 @@ import { render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import type { AuditItem } from "@/components/stock-batch/stock-audits";
 
-// The cycle count is the app's only surface where a product's cost price and selling price can each be corrected as master…
-// Rationale: docs/CLIENT_COMMENTS.md#block-__tests__-audit-ledger-step-price-permissions-test-tsx-L6
-
 const hasPermission = vi.fn((_key: string) => true);
 
 vi.mock("@/hooks/use-media-query", () => ({
@@ -33,6 +30,7 @@ vi.mock("@tanstack/react-virtual", () => ({
       })),
     getTotalSize: () => count * estimateSize(),
     measureElement: () => {},
+    scrollToIndex: vi.fn(),
   }),
 }));
 
@@ -91,33 +89,39 @@ describe("Audit ledger cost/price edit permissions", () => {
     expect(hasPermission).toHaveBeenCalledWith("edit_product_price");
   });
 
-  it("offers counted quantity, cost and selling inputs with both keys", () => {
+  it("renders counted quantity input plus both modal edit pencils when both keys are held", () => {
     renderLedger();
-    expect(screen.getAllByRole("spinbutton")).toHaveLength(3);
+    expect(screen.getAllByRole("spinbutton")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Edit cost price for Panadol" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit selling price for Panadol" })).toBeTruthy();
   });
 
-  it("drops only the counted-cost input without edit_product_cost", () => {
+  it("drops only the cost price edit pencil without edit_product_cost", () => {
     hasPermission.mockImplementation(
       (key: string) => key !== "edit_product_cost",
     );
     renderLedger();
-    expect(screen.getAllByRole("spinbutton")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Edit cost price for Panadol" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit selling price for Panadol" })).toBeTruthy();
   });
 
-  it("drops only the counted-selling input without edit_product_price", () => {
+  it("drops only the selling price edit pencil without edit_product_price", () => {
     hasPermission.mockImplementation(
       (key: string) => key !== "edit_product_price",
     );
     renderLedger();
-    expect(screen.getAllByRole("spinbutton")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Edit cost price for Panadol" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit selling price for Panadol" })).toBeNull();
   });
 
-  it("leaves only the counted-quantity input when neither price key is held", () => {
+  it("hides both price edit pencils when neither price key is held", () => {
     hasPermission.mockImplementation(
       (key: string) =>
         key !== "edit_product_cost" && key !== "edit_product_price",
     );
     renderLedger();
     expect(screen.getAllByRole("spinbutton")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Edit cost price for Panadol" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit selling price for Panadol" })).toBeNull();
   });
 });

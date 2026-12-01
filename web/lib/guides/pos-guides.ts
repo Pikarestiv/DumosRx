@@ -150,7 +150,7 @@ export const POS_GUIDES: GuideItem[] = [
       "Print test receipts directly to your USB, Bluetooth, or network receipt printer.",
     ],
     proTip:
-      "Paper format is remembered per device, so the sales counter can use thermal till rolls while the back-office PC prints formal A4 invoices.",
+      "Paper format is remembered per device, so the sales counter can use thermal till rolls while the back-office PC prints formal A4 invoices. Need a one-time switch? Open the arrow beside 'Print Receipt' (or 'Print Quote') to print in A4 or Thermal (80mm) for just that printout without changing your device settings.",
     videoPlaceholderText: "Video Walkthrough: Configuring receipt headers, logos, tax numbers, and A4 invoice formats",
   },
   {
@@ -207,11 +207,30 @@ export const POS_GUIDES: GuideItem[] = [
       "Open the POS and scan. You do not need to click the search box first: a scan is picked up anywhere on the POS screen, even after you have tapped a product or the cart.",
       "Scans are ignored while a dialog (such as Payment) is open or while you are typing in another field, so a scan never lands in the wrong place.",
       "Camera: tap the scan button on the POS. The first time, allow camera access; after that the camera starts as soon as the scanner opens.",
-      "The scanned code must match a product's barcode or batch number exactly. If nothing matches, you see a 'No product found' message and the cart is left as it was.",
+      "The scanned code matches a product's barcode, batch number, or GS1 2D DataMatrix pack code. If nothing matches, you see a 'No product found' message and the cart is left as it was.",
     ],
     proTip:
-      "If a scan is not recognised, check the code saved on the product in Inventory > Catalog, or print fresh barcode labels from the catalog so every shelf item scans first time.",
+      "If a customer asks for an item you do not have in stock, tap 'Request' in the POS cart and attach their name and phone number so DumosRx alerts your team to call them the moment it arrives on a purchase order.",
     videoPlaceholderText: "Video Walkthrough: Scanning products into the cart with a USB scanner and the camera",
+  },
+  {
+    id: "customer-requested-products",
+    title: "Customer Special Orders: Log Missing Items & Get Arrival Call Prompts",
+    category: "Point of Sale",
+    badge: "New",
+    readTime: "2 min read",
+    videoDuration: "1:25",
+    summary:
+      "Turn out-of-stock enquiries into guaranteed sales. Log what a customer asked for with their phone number or deposit note, and get prompted to call them as soon as the delivery arrives.",
+    steps: [
+      "From the POS cart (or Inventory Catalog), tap 'Request' to open Log Missing Product.",
+      "Enter the product name and quantity. Select an existing customer to auto-fill their phone number, or type the customer's name and phone manually.",
+      "Add any deposit paid, brand preference, or urgency in 'Note / Deposit', then tap 'Save Request'.",
+      "When that item is received on a purchase order, DumosRx pops up a 'Call customer' prompt with their phone number and note so your team can close the sale immediately.",
+    ],
+    proTip:
+      "Multiple requests for the same pending product merge automatically, bumping the total requested quantity so your buyer orders enough for everyone waiting.",
+    videoPlaceholderText: "Video Walkthrough: Logging customer product requests at POS and receiving arrival call alerts",
   },
 ];
 

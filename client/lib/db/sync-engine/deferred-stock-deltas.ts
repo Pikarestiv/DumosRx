@@ -50,9 +50,10 @@ export async function countDeferredStockDeltas(): Promise<number> {
 // Settles every deferred delta whose batch has since arrived by rebuilding that batch from its own movement log, deleting the rows in the same…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-deferred-stock-deltas-L57
 export async function applyDeferredStockDeltas(
-  options: { countAttempts?: boolean } = {},
+  options: { countAttempts?: boolean; storeId?: string } = {},
 ): Promise<DeferredStockDelta[]> {
   const countAttempts = options.countAttempts !== false;
+  const servedStoreId = options.storeId || null;
   const pending = await query<DeferredStockDelta>(
     "SELECT movement_id, stock_batch_id, quantity, attempts FROM _pending_stock_deltas ORDER BY rowid",
   );
@@ -60,8 +61,8 @@ export async function applyDeferredStockDeltas(
   const resolved = new Set<string>();
 
   for (const delta of pending) {
-    const movement = await query<{ _deleted: number | null }>(
-      "SELECT _deleted FROM stock_movements WHERE id = ?",
+    const movement = await query<{ _deleted: number | null; store_id?: string | null }>(
+      "SELECT * FROM stock_movements WHERE id = ?",
       [delta.movement_id],
     );
 
@@ -77,7 +78,9 @@ export async function applyDeferredStockDeltas(
     ]);
 
     if (batch.length === 0) {
-      if (!countAttempts) continue;
+      const otherStore =
+        servedStoreId !== null && movement[0].store_id != null && movement[0].store_id !== servedStoreId;
+      if (!countAttempts || otherStore) continue;
       const attempts = delta.attempts + 1;
       await execute(
         "UPDATE _pending_stock_deltas SET attempts = ? WHERE movement_id = ?",

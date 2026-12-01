@@ -146,10 +146,10 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Current state:** the storefront home page's eight featured products are the store's best sellers, ranked automatically (`StorefrontCatalogService::getLandingProducts()`, refreshed nightly by `storefront:refresh-featured`). An owner cannot pin or hide a product from that row.
 - **What to build:** a per-product "featured" flag (synced `products` column, client toggle) that pins flagged products ahead of the ranked best sellers. Postponed by the owner when the best-seller ranking shipped.
 
-### Online store: stop two customers buying the last unit
+### Online store: real-time offline-POS stock guard on the last unit
 
-- **Current state:** stock is only deducted when the store fulfils an online order from the POS, not at storefront checkout, so two customers can both order the last unit before either is fulfilled. A store with **Allow sales beyond recorded stock** on records a confirmed oversell as owed units; the checkout race is unchanged.
-- **Action:** a scoped design pass for either a stock hold at order time or a live-stock check at checkout. Both are nontrivial offline-first, because the server's stock count is only as fresh as the last sync. Worth doing if overselling becomes a real complaint.
+- **Current state:** `StorefrontCheckoutService::availableQuantity()` already checks synced `stock_batches.quantity` minus pending `online_order_items` inside `Store::lockForUpdate()` (and auto-refunds unfulfillable Paystack payments via `refundUnfulfillableCheckout()`), stopping two *online* buyers from claiming the last synced unit. However, offline POS sales made on a till since its last sync are not subtracted until synced, so an online checkout can still claim a unit already sold offline at the counter.
+- **Remaining:** A scoped design pass if offline-vs-online last-unit overselling becomes a real operational complaint (inherently constrained by offline-first sync latency).
 
 ### Online store: order progress statuses, then re-link Track Order and Prescription Upload
 
@@ -179,6 +179,15 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Why it is large and sensitive:** it widens who can read each store's data. Tenant resolution (`ScopesToTenant`, `SyncOwnershipResolver`), sync pulls, the license check and the till login all assume one store per staff user today. Start with a read-only scoping pass that lists every place that reads `users.store_id` before any code is written.
 - **Open questions:** one login across stores or linked per-store accounts; whether a person can have a different role per store; how a till (a device tied to a store) lets a multi-store staff member in; whether the staff-count or plan limits count a person once or once per store. Not verified: the staff-creation controller and the till login code were not read when this was logged.
 - **Effort:** ~1 week+, with a security review.
+
+### Owner accounts: sync every owned store on one till (logged 2026-12-01)
+
+- **Current state:** a till syncs one store at a time. Pull windows are per store and each round sends one `X-Store-Id`, so when an owner switches a till to a sibling store and back, an interrupted pull can strand that store's movements without their batches (`A-434`).
+- **What to build:** an opt-in, owner-account-only "sync all my stores" that completes each owned store's pull in turn, with staff tills kept single-store.
+- **Cheaper first step:** resume an interrupted store's pull when it next becomes active, and pull `stock_batches` before `stock_movements` in a round. Not yet checked against the pull ordering.
+- **Why it is not urgent:** `A-434` already stops the stranded rows from counting, reporting or rewinding; operationally, owners should use a store's own till for that store.
+- **Open questions:** storage and first-sync cost on weak devices; whether the shared host copes with the extra pulls; how it interacts with per-store licensing and plan limits.
+- **Effort:** ~3-5 days for the resume-on-switch step; ~1 week+ for full multi-store sync. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-007.
 
 ### WhatsApp Integration System
 
@@ -235,6 +244,25 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Description:** Integrate with a Nigerian bulk SMS aggregator (like Termii or BulkSMSNigeria, rather than MTN's direct high-cost API) to power transactional SMS.
 - **Value:** Store owners can "top up" their SMS wallet directly within DumosRx using Paystack to send receipts or refill reminders. This creates an additional passive revenue stream for the platform.
 - **Effort:** Unestimated: payment integration (Paystack) + wallet balance/ledger logic + aggregator API, realistically ~1 week.
+
+### Network-Effect Product Directory (Master Catalog Intelligence)
+
+- **Trigger / Timing:** Revisit once active store count grows enough for meaningful cross-store barcode and product coverage (especially Nigerian pharmaceuticals and FMCG).
+- **Description:** Aggregate anonymized, de-duplicated product metadata (GTIN/EAN barcode, canonical name, generic name, strength, dosage form, pack size, NAFDAC number, manufacturer, category) across onboarded DumosRx stores into a curated cloud **Master Product Directory** (syncing read-only snapshots or API lookups).
+- **Value:** Turns every new store's barcode scans into instant, zero-typing onboarding (filling the coverage gap left by global food/beauty databases), standardizes product naming across branches, powers anonymized regional demand/price-band benchmarks, and enables future B2B supplier/distributor catalog matching.
+- **Guardrails:** Strictly strip store-specific pricing, stock quantities, and supplier invoices; require consensus/verification thresholds before promoting crowd-contributed edits to the master directory.
+
+### Public Store Directory ("Stores Near You")
+
+- **Trigger / Timing:** Ready to build whenever prioritized — does **not** require waiting for a large customer base.
+- **Description:** A searchable public directory on `dumosrx.com/stores` listing pharmacies and retail stores by city/LGA/neighborhood, business vertical (Pharmacy, Supermarket, Beauty, Hardware, etc.), and opening hours. DumosRx can seed and curate public pharmacy/retail listings even for stores not yet using DumosRx (basic listing: name, address/area, phone, vertical), while giving **DumosRx customers exclusive directory superpowers**.
+- **Customer-Only Directory Exclusives (vs. Unclaimed / Non-Customer Listings):**
+  - **Verified DumosRx Store badge** and direct link to their live `/s/[slug]` online storefront.
+  - **Real-time in-stock & service availability search** ("In stock now" / bookable services for Enterprise stores) so shoppers can find which nearby pharmacy actually has a drug in stock before leaving home.
+  - **Instant WhatsApp, Pay-on-Delivery, or Paystack online ordering** directly from the directory card.
+  - **Owner-controlled promotions, delivery radius/fees, and live holiday hours** synced from store settings.
+  - **Inbound Acquisition Funnel:** Unclaimed non-customer listings display a subtle `"Own this pharmacy? Claim & launch your online store on DumosRx"` CTA.
+- **Dependencies:** Store city/state/coordinates (opt-in location pin), curated directory seed table/admin CRUD, and `StorefrontEntitlements` opt-in for customer exclusives.
 
 ---
 

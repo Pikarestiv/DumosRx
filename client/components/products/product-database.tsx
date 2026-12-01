@@ -51,12 +51,16 @@ export function ProductDatabase() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingFocusField, setEditingFocusField] = useState<"name" | "sellingPrice" | undefined>(undefined);
   const [detailTab, setDetailTab] = useState("details");
   const [highlightBatchId, setHighlightBatchId] = useState<string | null>(null);
 
   const setAddDialogOpen = useCallback((open: boolean) => {
     setShowAddDialog(open);
-    if (!open) setEditingProduct(null);
+    if (!open) {
+      setEditingProduct(null);
+      setEditingFocusField(undefined);
+    }
   }, []);
 
   const isStore = storeType === "pharmacy";
@@ -149,10 +153,14 @@ export function ProductDatabase() {
     setShowAddDialog: setAddDialogOpen,
   });
 
-  const handleEditProduct = useCallback((product: Product) => {
-    setEditingProduct(product);
-    setShowAddDialog(true);
-  }, []);
+  const handleEditProduct = useCallback(
+    (product: Product, focusField?: "name" | "sellingPrice") => {
+      setEditingProduct(product);
+      setEditingFocusField(focusField);
+      setShowAddDialog(true);
+    },
+    [],
+  );
 
   const preFilteredProducts = useMemo(
     () =>
@@ -316,6 +324,7 @@ export function ProductDatabase() {
         onOpenChange={setAddDialogOpen}
         onAddProduct={handleAddProduct}
         editingProduct={editingProduct && (products.find((p) => p.id === editingProduct.id) ?? editingProduct)}
+        initialFocusField={editingFocusField}
         isSubmitting={isSaving}
       />
     </div>

@@ -138,7 +138,7 @@ export function ProductAdditionalDetailsFields({
         <div className="space-y-2">
           <FieldLabel
             htmlFor="location"
-            hint="Default shelf or storage bin for this product (new stock batches inherit it when received)."
+            hint="Shelf or storage bin(s) for this product. Separate multiple places with commas (e.g. Shelf A2, Back Store, Fridge 1)."
           >
             Location / Shelf
           </FieldLabel>
@@ -146,7 +146,7 @@ export function ProductAdditionalDetailsFields({
             id="location"
             value={formData.location || ""}
             onChange={(e) => onInputChange("location", e.target.value)}
-            placeholder="e.g., Shelf A2, Fridge 1"
+            placeholder="e.g., Shelf A2, Back Store, Fridge 1"
           />
         </div>
 

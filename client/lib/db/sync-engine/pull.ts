@@ -1,7 +1,7 @@
 import { execute, transaction } from "../core";
 import { resolveSyncRun, type SyncRun } from "./sync-run";
 import { apiClient } from "@/lib/api/client";
-import { PullResponse } from "./types";
+import { fetchPullPage } from "./pull-page-fetch";
 import { getValidColumns } from "./schema";
 import { DUPLICATE_NAME_TABLES } from "../reconcile-identity";
 import { logCrash } from "@/lib/utils/error-logger";
@@ -81,7 +81,7 @@ export async function pullChanges(
 
     if ((await countDeferredStockDeltas()) > 0) {
       await transaction(async () => {
-        unresolvedDeltas.push(...(await applyDeferredStockDeltas()));
+        unresolvedDeltas.push(...(await applyDeferredStockDeltas({ storeId: windowStoreId })));
       });
     }
 
@@ -101,17 +101,20 @@ export async function pullChanges(
       page++;
 
       // Fetch changes from server
-      const response = (await apiClient.pullChanges(
-        {
-          last_synced: lastSyncedMap,
-          page_offset: { ...pageOffsets },
-          page_cursor: { ...pageCursors },
-        },
-        isManual,
-        isSetup,
-        activeRun.id,
-        activeRun.storeId,
-      )) as PullResponse;
+      const response = await fetchPullPage((pageLimit) =>
+        apiClient.pullChanges(
+          {
+            last_synced: lastSyncedMap,
+            page_offset: { ...pageOffsets },
+            page_cursor: { ...pageCursors },
+            ...(pageLimit !== undefined && { page_limit: pageLimit }),
+          },
+          isManual,
+          isSetup,
+          activeRun.id,
+          activeRun.storeId,
+        ),
+      );
       const { changes, server_timestamp, has_more } = response;
       roundTimestamp ??= server_timestamp;
 

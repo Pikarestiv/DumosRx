@@ -1,5 +1,7 @@
 # Local SQLite indexes
 
+> Verified against `client/lib/db/schema-migrations.ts`: `2026-12-01` (`19` `READ_PATH_INDEXES`)
+
 Every index on the client's local database is declared in one place:
 `READ_PATH_INDEXES` in `client/lib/db/schema-migrations.ts`, applied by
 `ensureReadPathIndexes()` as the last step of `runSchemaMigrations()`.
@@ -24,7 +26,7 @@ exactly the database that most needs the migration pass to succeed.
 after the column migrations, so declaring indexes only there gives both
 populations the same set with no ordering hazard. Each statement also goes
 through `tryRun`, so one index that cannot be built on an unusual legacy
-database does not take the other fifteen with it.
+database does not take the other eighteen with it.
 
 ## The indexes and what they serve
 
@@ -39,6 +41,7 @@ database does not take the other fifteen with it.
 | `idx_sales_store_id_created_at` | `getRecentSales()` — store filter plus `ORDER BY created_at DESC` in one index |
 | `idx_stock_movements_product_id` | `getProductHistory()` |
 | `idx_stock_movements_reference_id` | movement lookups by the sale / PO / return that produced them |
+| `idx_stock_movements_stock_batch_id` | per-batch movement ledger and receipt-reversal lookups |
 | `idx_stock_movements_store_id_created_at` | the dashboard movements feed in `reports.ts` |
 | `idx_audit_logs_record_id` | `getProductHistory()`'s audit half |
 | `idx_audit_logs_store_id_created_at` | the activity log's paged `ORDER BY created_at` |
@@ -46,6 +49,8 @@ database does not take the other fifteen with it.
 | `idx_products_name` | name lookups and catalog ordering |
 | `idx_products_store_id_barcode` | the product-import barcode lookup, per imported row, when a store is active |
 | `idx_sync_queue_table_name_record_id` | `pull.ts`'s per-pulled-record queue probe; `reconcile-identity.ts`'s boot-time orphan scan |
+| `idx_sale_services_sale_id` | service line lookups by sale (`sale_services`) |
+| `idx_return_services_return_id` | returned service line lookups by return (`return_services`) |
 
 ## Decision: none of these are `UNIQUE`
 

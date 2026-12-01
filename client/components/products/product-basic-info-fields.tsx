@@ -2,7 +2,7 @@ import { Input } from "@/components/ui/input";
 import { ProductCombobox } from "@/components/ui/product-combobox";
 import { CategoryCombobox } from "@/components/ui/category-combobox";
 import { Button } from "@/components/ui/button";
-import { ScanLine } from "lucide-react";
+import { Loader2, ScanLine, Sparkles } from "lucide-react";
 import type { Product } from "./types";
 import { FieldLabel } from "./field-label";
 import { getCurrencySymbol } from "@/lib/utils";
@@ -15,6 +15,9 @@ interface Props {
   isPharmacy: boolean;
   t: (key: string) => string;
   onScanClick: () => void;
+  onBarcodeCommit?: (raw: string) => void;
+  onBarcodeLookupClick?: () => void;
+  isLookingUpBarcode?: boolean;
   lastUsedCategory?: string;
 }
 
@@ -24,11 +27,15 @@ export function ProductBasicInfoFields({
   isPharmacy,
   t,
   onScanClick,
+  onBarcodeCommit,
+  onBarcodeLookupClick,
+  isLookingUpBarcode = false,
   lastUsedCategory,
 }: Props) {
   const { storeProfile } = useStore();
   const currencySymbol = getCurrencySymbol(storeProfile?.currency);
   const { sameName, sameBarcode } = useDuplicateProducts(formData);
+
   return (
     <div className="space-y-4">
       <h3 className="font-serif font-bold text-lg border-b pb-2">
@@ -135,7 +142,7 @@ export function ProductBasicInfoFields({
         <div className="space-y-2 md:col-span-2">
           <FieldLabel
             htmlFor="barcode"
-            hint="The code printed on the pack. Scan it here once, then scan it in point of sale screen to add this product to a sale."
+            hint="Scan EAN/UPC or GS1 2D DataMatrix codes. Use Lookup to optionally prefill missing details when found."
           >
             Barcode (Optional)
           </FieldLabel>
@@ -144,17 +151,47 @@ export function ProductBasicInfoFields({
               id="barcode"
               value={formData.barcode}
               onChange={(e) => onInputChange("barcode", e.target.value)}
-              placeholder="Scan or type barcode"
+              onBlur={(e) => onBarcodeCommit?.(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !onBarcodeCommit) return;
+                e.preventDefault();
+                onBarcodeCommit(e.currentTarget.value);
+              }}
+              placeholder="Scan or type EAN / UPC / GS1 barcode"
             />
+            {onBarcodeLookupClick && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0 h-9 px-3 gap-1.5 text-xs"
+                onClick={onBarcodeLookupClick}
+                disabled={
+                  !formData.barcode?.trim() ||
+                  Boolean(sameBarcode) ||
+                  isLookingUpBarcode
+                }
+                aria-label="Lookup product details from barcode"
+                title="Lookup optional product details from barcode"
+              >
+                {isLookingUpBarcode ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                )}
+                <span>Lookup</span>
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
               size="icon"
               className="shrink-0"
               onClick={onScanClick}
+              aria-label="Scan barcode with camera"
               title="Scan Barcode"
             >
-              <ScanLine className="h-4 w-4" />
+              <ScanLine className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
           {sameBarcode && (

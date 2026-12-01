@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
@@ -43,6 +43,8 @@ interface AddProductDialogProps {
   /** True while the caller's own create/update mutation is in flight, so the
    * buttons stay disabled for the whole round trip, not just re-entry. */
   isSubmitting?: boolean;
+  initialFocusField?: "name" | "sellingPrice";
+  notice?: string;
 }
 
 function readLastCategory(): string {
@@ -67,6 +69,8 @@ export function AddProductDialog({
   initialData,
   hideAddAnother,
   isSubmitting = false,
+  initialFocusField,
+  notice,
 }: AddProductDialogProps) {
   const { withRestriction } = useFeatureGate();
   const { t, storeType, storeProfile } = useStore();
@@ -110,6 +114,22 @@ export function AddProductDialog({
     isPharmacy,
     storeProfile?.show_retail_suggestions === 1,
   );
+
+  const focusRequestedField = (fieldId: string) => {
+    const el = document.getElementById(fieldId) as HTMLInputElement | null;
+    if (!el) return false;
+    el.focus();
+    if (typeof el.select === "function") el.select();
+    return true;
+  };
+
+  useEffect(() => {
+    if (!open || !initialFocusField) return;
+    const frame = requestAnimationFrame(() => {
+      focusRequestedField(initialFocusField);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, initialFocusField, editingProduct?.id]);
 
   const handleSubmit = (e?: React.FormEvent, keepOpen = false) => {
     if (e) e.preventDefault();
@@ -187,6 +207,14 @@ export function AddProductDialog({
         dismissOnOutsideClick={false}
         open={open}
         onOpenChange={onOpenChange}
+        onOpenAutoFocus={
+          initialFocusField
+            ? (e) => {
+                e.preventDefault();
+                focusRequestedField(initialFocusField);
+              }
+            : undefined
+        }
         title={
           <span className="font-serif font-bold text-2xl [[data-keyboard-open]_&]:text-lg">
             {editingProduct
@@ -251,6 +279,11 @@ export function AddProductDialog({
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
           <div className="flex-1 overflow-y-auto stable-scrollbar px-4 sm:px-0 py-2">
+            {notice && (
+              <p role="note" className="mb-3 rounded-xl border border-amber-300 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                {notice}
+              </p>
+            )}
             <ProductFormFields
               formData={formData}
               onInputChange={handleInputChange}

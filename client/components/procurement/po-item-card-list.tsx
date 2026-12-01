@@ -20,17 +20,27 @@ import { EditProductPencil } from "@/components/products/edit-product-pencil";
 import { useHasTouchCapability } from "@/lib/hooks/use-has-touch-capability";
 import { HintTooltip } from "@/components/ui/hint-tooltip";
 import { CURRENT_COST_HINT } from "@/lib/constants/cost-hints";
+import { POLineIntelligenceCues } from "./po-line-intelligence-cues";
+import type {
+  BranchRebalanceSuggestion,
+  ProductSupplierPriceInsight,
+} from "@/lib/db/queries/po-line-intelligence";
 
 interface POItemCardListProps {
   rows: POItemRow[];
   products: POProduct[];
   onUpdateItem: (index: number, patch: Partial<POLineItemDraft>) => void;
   onRemoveItem: (index: number) => void;
-  onEditProduct?: (productId: string) => void;
+  onEditProduct?: (productId: string, focusField?: "name" | "sellingPrice") => void;
   onFocusSearch?: () => void;
   isFiltered?: boolean;
   baseline?: Map<string, POLineItemDraft>;
   onRevertField?: (lineId: string, field: RevertableField) => void;
+  priceInsights?: Map<string, ProductSupplierPriceInsight>;
+  branchRebalances?: Map<string, BranchRebalanceSuggestion>;
+  canViewCost?: boolean;
+  canTransfer?: boolean;
+  onRequestTransfer?: (rebalance: BranchRebalanceSuggestion, item: POLineItemDraft) => void;
 }
 
 /** Memoised for the same reason as POItemLedgerRow: a keystroke in one
@@ -44,15 +54,25 @@ const POItemCard = React.memo(function POItemCard({
   onEditProduct,
   baseline,
   onRevertField,
+  priceInsight,
+  rebalance,
+  canViewCost = true,
+  canTransfer = false,
+  onRequestTransfer,
 }: {
   item: POLineItemDraft;
   index: number;
   product: POProduct | undefined;
   onUpdateItem: (index: number, patch: Partial<POLineItemDraft>) => void;
   onRemoveItem: (index: number) => void;
-  onEditProduct?: (productId: string) => void;
+  onEditProduct?: (productId: string, focusField?: "name" | "sellingPrice") => void;
   baseline?: Map<string, POLineItemDraft>;
   onRevertField?: (lineId: string, field: RevertableField) => void;
+  priceInsight?: ProductSupplierPriceInsight;
+  rebalance?: BranchRebalanceSuggestion;
+  canViewCost?: boolean;
+  canTransfer?: boolean;
+  onRequestTransfer?: (rebalance: BranchRebalanceSuggestion, item: POLineItemDraft) => void;
 }) {
   const was = (field: RevertableField) => <POWasMarker item={item} field={field} baseline={baseline} onRevert={onRevertField} />;
   const formatCurrency = useFormatCurrency();
@@ -75,7 +95,7 @@ const POItemCard = React.memo(function POItemCard({
               <EditProductPencil
                 productName={item.product_name}
                 hasTouchCapability={hasTouchCapability}
-                onClick={() => onEditProduct(item.product_id)}
+                onClick={() => onEditProduct(item.product_id, "name")}
               />
             )}
           </div>
@@ -86,6 +106,15 @@ const POItemCard = React.memo(function POItemCard({
             </HintTooltip>
             : {formatCurrency(currentCost)}
           </p>
+          <POLineIntelligenceCues
+            priceInsight={priceInsight}
+            rebalance={rebalance}
+            canViewCost={canViewCost}
+            canTransfer={canTransfer}
+            onRequestTransfer={
+              onRequestTransfer ? (r) => onRequestTransfer(r, item) : undefined
+            }
+          />
         </div>
         <Button
           type="button"
@@ -176,7 +205,7 @@ const POItemCard = React.memo(function POItemCard({
             sellingPrice={product?.selling_price}
             unitCost={effectiveUnitCost}
             previousCost={product?.cost_price}
-            onEditProduct={onEditProduct ? () => onEditProduct(item.product_id) : undefined}
+            onEditProduct={onEditProduct ? () => onEditProduct(item.product_id, "sellingPrice") : undefined}
             align="start"
           />
         </div>
@@ -205,6 +234,11 @@ export function POItemCardList({
   isFiltered,
   baseline,
   onRevertField,
+  priceInsights,
+  branchRebalances,
+  canViewCost = true,
+  canTransfer = false,
+  onRequestTransfer,
 }: POItemCardListProps) {
   const productMap = useProductMap(products);
 
@@ -242,6 +276,11 @@ export function POItemCardList({
           onEditProduct={onEditProduct}
           baseline={baseline}
           onRevertField={onRevertField}
+          priceInsight={priceInsights?.get(item.product_id)}
+          rebalance={branchRebalances?.get(item.product_id)}
+          canViewCost={canViewCost}
+          canTransfer={canTransfer}
+          onRequestTransfer={onRequestTransfer}
         />
       ))}
     </div>

@@ -259,6 +259,7 @@ class ApiClient extends FleetBillingApiClient {
       last_synced: Record<string, string>;
       page_offset?: Record<string, number>;
       page_cursor?: Record<string, { updated_at: string; id: string }>;
+      page_limit?: number;
     },
     isManual: boolean = false,
     isSetup: boolean = false,

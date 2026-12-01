@@ -12,7 +12,12 @@ import {
 } from "@/components/ui/select";
 import type { AuditItem } from "./stock-audits";
 import type { AuditCountStatus, AuditSortKey } from "./audit-derivations";
-import { diffClassName, formatDiffCurrency, getAuditLedgerGridCols } from "./audit-ledger-format";
+import {
+  diffClassName,
+  formatDiffCurrency,
+  getAuditLedgerColSpan,
+  getAuditLedgerGridCols,
+} from "./audit-ledger-format";
 import { AuditLedgerRowCells } from "./audit-ledger-row-cells";
 import { AuditLedgerTotalsRow } from "./audit-ledger-totals-row";
 import type { SortDirection } from "@/lib/hooks/use-sortable-data";
@@ -74,7 +79,7 @@ export function AuditMobileSortBar({
           aria-label={`Sort direction: ${direction === "asc" ? "ascending" : "descending"}`}
           onClick={() => onToggleSort(sortKey)}
         >
-          <DirectionIcon className="h-3.5 w-3.5" />
+          <DirectionIcon className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       )}
     </div>
@@ -132,12 +137,15 @@ interface AuditDesktopTableProps {
   canViewCost: boolean;
   canEditProductCost: boolean;
   canEditProductPrice: boolean;
+  blindCount: boolean;
+  highlightedItemId?: string | null;
   isReadOnly: boolean;
   sortKey: AuditSortKey | null;
   direction: SortDirection;
   toggleSort: (key: AuditSortKey) => void;
   totals: { diffQty: number; diffCost: number; diffSelling: number };
   selectedCategory: string;
+  selectedLocation?: string;
   countStatus: AuditCountStatus;
   search: string;
   hasActiveFilters: boolean;
@@ -145,6 +153,8 @@ interface AuditDesktopTableProps {
   onUpdateItem: (id: string, patch: Partial<AuditItem>) => void;
   onCountRow: (id: string, countedQty?: number) => void;
   onClearCount: (id: string) => void;
+  onEditCostPrice: (productId: string) => void;
+  onEditSellingPrice: (productId: string) => void;
   rowsContainerRef: React.RefObject<HTMLDivElement | null>;
   rowVirtualizer: ReturnType<typeof useVirtualizer<HTMLDivElement, Element>>;
   scrollMargin: number;
@@ -156,12 +166,15 @@ export function AuditDesktopTable({
   canViewCost,
   canEditProductCost,
   canEditProductPrice,
+  blindCount,
+  highlightedItemId,
   isReadOnly,
   sortKey,
   direction,
   toggleSort,
   totals,
   selectedCategory,
+  selectedLocation,
   countStatus,
   search,
   hasActiveFilters,
@@ -169,14 +182,22 @@ export function AuditDesktopTable({
   onUpdateItem,
   onCountRow,
   onClearCount,
+  onEditCostPrice,
+  onEditSellingPrice,
   rowsContainerRef,
   rowVirtualizer,
   scrollMargin,
 }: AuditDesktopTableProps) {
-  const gridCols = getAuditLedgerGridCols(canViewCost);
+  const gridCols = getAuditLedgerGridCols(canViewCost, blindCount);
+  const colSpan = getAuditLedgerColSpan(canViewCost, blindCount);
 
   return (
-    <div className="border border-border rounded-xl overflow-x-auto">
+    <div
+      role="region"
+      aria-label="Physical inventory count table"
+      tabIndex={0}
+      className="border border-border rounded-xl overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
       <div
         role="table"
         aria-label="Physical inventory count"
@@ -227,6 +248,7 @@ export function AuditDesktopTable({
           {rowVirtualizer.getVirtualItems().map((virtualRow) => {
             const item = items[virtualRow.index];
             if (!item) return null;
+            const isHighlighted = highlightedItemId === item.id;
 
             return (
               <div
@@ -234,7 +256,11 @@ export function AuditDesktopTable({
                 role="row"
                 data-index={virtualRow.index}
                 ref={rowVirtualizer.measureElement}
-                className={`grid ${gridCols} bg-card hover:bg-accent/10 absolute top-0 left-0 w-full border-b border-border`}
+                className={`grid ${gridCols} ${
+                  isHighlighted
+                    ? "bg-primary/10 ring-2 ring-inset ring-primary/40"
+                    : "bg-card hover:bg-accent/10"
+                } absolute top-0 left-0 w-full border-b border-border transition-colors`}
                 style={{
                   transform: `translateY(${virtualRow.start - scrollMargin}px)`,
                 }}
@@ -244,21 +270,24 @@ export function AuditDesktopTable({
                   canEditProductCost={canEditProductCost}
                   canEditProductPrice={canEditProductPrice}
                   canViewCost={canViewCost}
+                  blindCount={blindCount}
                   isReadOnly={isReadOnly}
                   onUpdateItem={onUpdateItem}
                   onCountRow={onCountRow}
                   onClearCount={onClearCount}
+                  onEditCostPrice={onEditCostPrice}
+                  onEditSellingPrice={onEditSellingPrice}
                 />
               </div>
             );
           })}
           {items.length === 0 && (
             <div role="row" className={`grid ${gridCols}`}>
-              <div role="cell" className={canViewCost ? "col-span-11" : "col-span-8"}>
+              <div role="cell" className={colSpan}>
                 <EmptyState
                   icon={SearchX}
                   title="No items match"
-                  description="Try a different search term or category."
+                  description="Try a different search term, location, or category."
                   action={
                     hasActiveFilters
                       ? { label: "Clear filters", onClick: onClearFilters }
@@ -270,11 +299,12 @@ export function AuditDesktopTable({
           )}
         </div>
 
-        {items.length > 0 && (
+        {items.length > 0 && !blindCount && (
           <div role="rowgroup">
             <AuditLedgerTotalsRow
               totals={totals}
               selectedCategory={selectedCategory}
+              selectedLocation={selectedLocation}
               countStatus={countStatus}
               search={search}
               canViewCost={canViewCost}

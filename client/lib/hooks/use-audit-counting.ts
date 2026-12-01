@@ -6,6 +6,7 @@ import {
   applyOptimisticCount,
   createCountSequencer,
 } from "@/components/stock-batch/audit-derivations";
+import { confirmAuditSyncConflict } from "@/components/stock-batch/audit-sync-conflicts";
 import { useStockAuditDraftStore } from "./use-stock-audit-draft";
 
 function stampCounted(items: AuditItem[], id: string): AuditItem[] {
@@ -42,7 +43,16 @@ export function useAuditCounting() {
       setItems((prev) =>
         stampCounted(
           prev.map((i) =>
-            i.id === id ? { ...i, ...patch, counted: patch.counted ?? true } : i,
+            i.id === id
+              ? {
+                  ...i,
+                  ...(patch.counted === false
+                    ? { countedCostPrice: i.costPrice, countedSellingPrice: i.sellingPrice }
+                    : {}),
+                  ...patch,
+                  counted: patch.counted ?? true,
+                }
+              : i,
           ),
           id,
         ),
@@ -52,4 +62,12 @@ export function useAuditCounting() {
   );
 
   return { countRow, cancelPendingCounts, updateLedgerItem };
+}
+
+export function useConfirmAuditSyncConflict() {
+  const setItems = useStockAuditDraftStore((state) => state.setItems);
+  return useCallback(
+    (id: string) => setItems((prev) => confirmAuditSyncConflict(prev, id)),
+    [setItems],
+  );
 }

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { sync, isSyncing, SYNC_IN_PROGRESS_ERROR } from "@/lib/db/sync-engine";
-import { READ_ONLY_TAB_MESSAGE, isPushBatchesFailedError } from "@/lib/db/sync-engine/sync-outcome";
+import { READ_ONLY_TAB_MESSAGE, isPushBatchesFailedError, readSyncOutcome } from "@/lib/db/sync-engine/sync-outcome";
 import { SYNC_DISABLED_IMPERSONATION_MESSAGE } from "@/lib/utils/impersonation";
 import { isExpectedPlanRestriction } from "@/lib/utils/error-logger";
 import { getAuthToken } from "@/lib/storage-keys";
 import { queryKeys } from "@/lib/query-keys";
-import { readSyncOutcome } from "@/lib/db/sync-engine/sync-outcome";
 import { APP_EVENTS, onAppEvent } from "@/lib/events";
 
 export type PreAuditSyncState = "syncing" | "ready" | "stale" | "failed";
@@ -15,6 +14,7 @@ export interface PreAuditSync {
   state: PreAuditSyncState;
   error: string | null;
   notice: string | null;
+  didRunCloudSync?: boolean;
   retry: () => void;
   countAnyway: () => void;
 }
@@ -23,6 +23,7 @@ interface PreAuditOutcome {
   state: Exclude<PreAuditSyncState, "syncing">;
   error: string | null;
   notice: string | null;
+  didRunCloudSync: boolean;
 }
 
 export const PRE_COUNT_PULL_DEADLINE_MS = 60_000;
@@ -35,10 +36,16 @@ const PUSH_FAILED_NOTICE =
   "The latest stock is in, but some changes from this till didn't upload yet. They retry automatically.";
 const DEADLINE_ERROR = "Syncing is taking too long.";
 
-const outcome = (state: PreAuditOutcome["state"], error: string | null = null, notice: string | null = null) => ({
+const outcome = (
+  state: PreAuditOutcome["state"],
+  error: string | null = null,
+  notice: string | null = null,
+  didRunCloudSync = false,
+): PreAuditOutcome => ({
   state,
   error,
   notice,
+  didRunCloudSync,
 });
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -71,9 +78,9 @@ export async function pullBeforeCount(isCancelled: () => boolean = () => false):
     result = await attemptSync();
   }
 
-  if (result.success) return outcome("ready");
-  if (isPushBatchesFailedError(result.error)) return outcome("ready", null, PUSH_FAILED_NOTICE);
-  if (isExpectedPlanRestriction(result.error)) return outcome("ready");
+  if (result.success) return outcome("ready", null, null, true);
+  if (isPushBatchesFailedError(result.error)) return outcome("ready", null, PUSH_FAILED_NOTICE, true);
+  if (isExpectedPlanRestriction(result.error)) return outcome("ready", null, null, false);
   if (!navigator.onLine || NO_PULL_POSSIBLE.has(result.error ?? "")) return outcome("stale");
   return outcome("failed", result.error ?? "Sync failed");
 }
@@ -101,6 +108,7 @@ export function usePreAuditSync(): PreAuditSync {
   const [state, setState] = useState<PreAuditSyncState>("syncing");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [didRunCloudSync, setDidRunCloudSync] = useState(false);
   const generationRef = useRef(0);
 
   const run = useCallback(() => {
@@ -119,6 +127,7 @@ export function usePreAuditSync(): PreAuditSync {
       if (isEffectCancelled()) return;
       setError(result.error);
       setNotice(result.notice);
+      setDidRunCloudSync(result.didRunCloudSync);
       setState(result.state);
     });
     return () => {
@@ -144,6 +153,7 @@ export function usePreAuditSync(): PreAuditSync {
       void queryClient.invalidateQueries({ queryKey: queryKeys.products.withDetails().queryKey }).then(() => {
         setError(null);
         setNotice(syncOutcome.reason === "batches_failed" ? PUSH_FAILED_NOTICE : null);
+        setDidRunCloudSync(true);
         setState("ready");
       });
     };
@@ -164,6 +174,7 @@ export function usePreAuditSync(): PreAuditSync {
     state,
     error,
     notice,
+    didRunCloudSync,
     retry: () => {
       setState("syncing");
       run();

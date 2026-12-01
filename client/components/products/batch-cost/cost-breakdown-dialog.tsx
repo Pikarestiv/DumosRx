@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,6 +29,8 @@ export interface CostBreakdownDialogProps {
   canSeeQuantities?: boolean;
   initialEditBatchId?: string | null;
   onChangeSellingPrice?: () => void;
+  notice?: string;
+  savedToastSuffix?: string;
 }
 
 const DIVIDER = "border-slate-200 dark:border-slate-800";
@@ -46,6 +48,8 @@ export function CostBreakdownDialog({
   canSeeQuantities = true,
   initialEditBatchId = null,
   onChangeSellingPrice,
+  notice,
+  savedToastSuffix,
 }: CostBreakdownDialogProps) {
   const initialBatch = batches.find((b) => b.id === initialEditBatchId);
   const [editingBatchId, setEditingBatchId] = useState<string | null>(initialBatch?.id ?? null);
@@ -89,6 +93,23 @@ export function CostBreakdownDialog({
     onOpenChange(false);
   };
 
+  const focusBatchEditorInput = (batchId: string) => {
+    const targetId = canViewCost ? `batch-cost-${batchId}` : "batch-lot";
+    const el = document.getElementById(targetId) as HTMLInputElement | null;
+    if (!el) return;
+    el.focus();
+    if (typeof el.select === "function") el.select();
+  };
+
+  useEffect(() => {
+    if (!open || !editingBatchId) return;
+    const frame = requestAnimationFrame(() => {
+      focusBatchEditorInput(editingBatchId);
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editingBatchId, canViewCost]);
+
   const save = async () => {
     if (!editingBatch || !canSave) return;
     let detailsSaved = false;
@@ -98,7 +119,7 @@ export function CostBreakdownDialog({
         detailsSaved = true;
       }
       if (isCostChanged) await correctCost.mutateAsync({ batchId: editingBatch.id, costPrice: roundMoney(newCost), reason });
-      toast.success(`Batch ${batchLabel(editingBatch)} updated`);
+      toast.success(`Batch ${batchLabel(editingBatch)} updated${savedToastSuffix ? `. ${savedToastSuffix}` : ""}`);
       if (initialEditBatchId) close();
       else cancelEdit();
     } catch (error) {
@@ -136,6 +157,14 @@ export function CostBreakdownDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent
         showCloseButton={false}
+        onOpenAutoFocus={
+          editingBatchId
+            ? (e) => {
+                e.preventDefault();
+                focusBatchEditorInput(editingBatchId);
+              }
+            : undefined
+        }
         className="sm:max-w-[460px] p-0 gap-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl"
       >
         <DialogHeader className={`px-5 py-4 border-b ${DIVIDER}`}>
@@ -158,6 +187,11 @@ export function CostBreakdownDialog({
             </button>
           </div>
         </DialogHeader>
+        {notice && (
+          <p role="note" className="mx-5 mt-3 rounded-xl border border-amber-300 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            {notice}
+          </p>
+        )}
 
         <div className="max-h-[70vh] overflow-y-auto stable-scrollbar">
           {batches.length === 0 ? (

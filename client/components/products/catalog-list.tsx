@@ -48,7 +48,7 @@ interface CatalogListProps {
   isFuzzyFallback: boolean;
   formatCurrency: (amount: number) => string;
   onSelectProduct: (product: Product) => void;
-  onEditProduct: (product: Product) => void;
+  onEditProduct: (product: Product, focusField?: "name" | "sellingPrice") => void;
   selectedProductId?: string;
   sortKey: ProductSortKey | null;
   sortDirection: SortDirection;

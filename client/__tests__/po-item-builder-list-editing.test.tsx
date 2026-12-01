@@ -40,6 +40,10 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/hooks/use-product-list", () => ({
   useProductList: () => ({ data: [] }),
 }));
+vi.mock("@/lib/db/queries/po-line-intelligence", () => ({
+  getSupplierPriceInsightsForProducts: () => Promise.resolve(new Map()),
+  getSiblingBranchExcessForProducts: () => Promise.resolve(new Map()),
+}));
 vi.mock("@/lib/context/store-context", () => ({
   useStore: () => ({ storeProfile: { store_type: "pharmacy" } }),
 }));

@@ -9,11 +9,17 @@ import { queryKeys } from "@/lib/query-keys";
 
 interface POEditProductDialogProps {
   productId: string;
+  initialFocusField?: "name" | "sellingPrice";
   onClose: () => void;
   onRenamed: (productId: string, name: string) => void;
 }
 
-export function POEditProductDialog({ productId, onClose, onRenamed }: POEditProductDialogProps) {
+export function POEditProductDialog({
+  productId,
+  initialFocusField,
+  onClose,
+  onRenamed,
+}: POEditProductDialogProps) {
   const { data: rawProducts } = useQuery({
     ...queryKeys.products.withDetails(),
     queryFn: () => getProductsWithDetails(),
@@ -39,6 +45,7 @@ export function POEditProductDialog({ productId, onClose, onRenamed }: POEditPro
         })
       }
       editingProduct={product}
+      initialFocusField={initialFocusField}
       hideAddAnother
       isSubmitting={isSaving}
     />

@@ -14,7 +14,7 @@ interface ProductOverviewCardsProps {
   creator?: { name?: string; created_at?: string } | null;
   formatPrice: (amount: number) => string;
   onOpenCostBreakdown: () => void;
-  onEditProduct: (product: Product) => void;
+  onEditProduct: (product: Product, focusField?: "name" | "sellingPrice") => void;
   canViewCost?: boolean;
   onEditBatch?: (batch?: StockBatch) => void;
 }
@@ -112,7 +112,7 @@ export function ProductOverviewCards({
           action={
             <button
               type="button"
-              onClick={() => onEditProduct(product)}
+              onClick={() => onEditProduct(product, "sellingPrice")}
               className="text-xs text-primary font-semibold hover:underline"
             >
               Change selling price

@@ -58,6 +58,10 @@ export const queryKeys = {
       resource(["batchDeficits"] as const, ["stock_movements", "stock_batches", "products"]),
     outstandingBackorders: (productIds?: string[]) =>
       resource(["outstandingBackorders", productIds?.join(",") ?? "all"] as const, ["stock_movements", "products"]),
+    deadStock: (windowDays: number) =>
+      resource(["deadStockExposure", windowDays] as const, ["products", "stock_batches", "sales", "sale_items", "returns", "return_items"]),
+    expiryVelocityRisk: (horizonDays = 180) =>
+      resource(["expiryVelocityRisk", horizonDays] as const, ["products", "stock_batches", "sales", "sale_items", "returns", "return_items"]),
   },
   stockAudits: {
     all: () => resource(["stock_audits"] as const, ["stock_audits"]),

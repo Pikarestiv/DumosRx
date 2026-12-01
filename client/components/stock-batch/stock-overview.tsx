@@ -10,6 +10,7 @@ import { useStockBatchStats } from "@/lib/hooks/use-stock-batch-stats";
 import { useStore } from "@/lib/context/store-context";
 import { NeedsAttention } from "./needs-attention";
 import { FastMovers } from "./fast-movers";
+import { StockCapitalInsights } from "./stock-capital-insights";
 import { queryKeys } from "@/lib/query-keys";
 import { ResponsiveDetailPanel } from "@/components/ui/responsive-detail-panel";
 import { CatalogDetailPanel } from "@/components/products/catalog-detail-panel";
@@ -173,6 +174,8 @@ export function StockOverview() {
           onSelectProduct={(productId) => handleSelectProduct(productId)}
         />
       </div>
+
+      <StockCapitalInsights onSelectProduct={handleSelectProduct} />
 
       <ResponsiveDetailPanel
         open={!!selectedProduct}

@@ -297,4 +297,31 @@ describe("Customer-linked Requested Products & PO arrival alerts", () => {
     const matches = await notifyArrivedCustomerRequests("po-v", received);
     expect(matches.map((m) => m.contacts[0].name).sort()).toEqual(["Chief Ade", "Mrs. Obi"]);
   });
+
+  it("never lets a merged contact list grow past the server's 255-character column, dropping the oldest whole contacts", async () => {
+    for (let i = 0; i < 20; i++) {
+      await reqQueries.logRequestedProduct(
+        "Insulin Pen",
+        `Customer Number ${String(i).padStart(2, "0")} (0803000${String(i).padStart(4, "0")})`,
+        1,
+      );
+    }
+    const [row] = await reqQueries.getRequestedProducts("all");
+    const stored = row.requested_by_customer ?? "";
+    expect(stored.length).toBeLessThanOrEqual(255);
+    expect(stored).toContain("Customer Number 19 (08030000019)");
+    expect(stored).not.toContain("Customer Number 00 ");
+    for (const part of stored.split(", ")) {
+      expect(part).toMatch(/^Customer Number \d{2} \(0803000\d{4}\)$/);
+    }
+    expect(row.request_count).toBe(20);
+  });
+
+  it("caps a single over-long contact on insert without leaving a broken phone fragment", async () => {
+    const longName = "A".repeat(300);
+    await reqQueries.logRequestedProduct("Insulin Pen", longName, 1);
+    const [row] = await reqQueries.getRequestedProducts("all");
+    expect((row.requested_by_customer ?? "").length).toBeLessThanOrEqual(255);
+    expect(row.requested_by_customer?.endsWith("…")).toBe(true);
+  });
 });

@@ -4,6 +4,7 @@ export interface RequestedCustomerContact {
   phone: string | null;
 }
 
+const REQUESTED_BY_MAX_LENGTH = 255;
 const CONTACT_WITH_PHONE_RE = /^(.*?)\s*\(([+\d\s()-]{5,})\)$/;
 const STANDALONE_PHONE_RE = /^[+]?[\d\s()-]{7,}$/;
 
@@ -77,8 +78,8 @@ export function mergeRequestedByContactList(
 ): string {
   const base = (existingRaw ?? "").trim();
   const incoming = (incomingRaw ?? "").trim();
-  if (!incoming) return base;
-  if (!base) return incoming;
+  if (!incoming) return capRequestedByContacts(base);
+  if (!base) return capRequestedByContacts(incoming);
 
   const existingContacts = parseRequestedByContacts(base);
   const incomingContacts = parseRequestedByContacts(incoming);
@@ -111,7 +112,23 @@ export function mergeRequestedByContactList(
     existingContacts.push(next);
   }
 
-  return existingContacts.map((c) => c.label).join(", ");
+  return capContactLabels(existingContacts.map((c) => c.label));
+}
+
+function capContactLabels(labels: string[]): string {
+  const kept = [...labels];
+  while (kept.length > 1 && kept.join(", ").length > REQUESTED_BY_MAX_LENGTH) {
+    kept.shift();
+  }
+  const joined = kept.join(", ");
+  return joined.length > REQUESTED_BY_MAX_LENGTH
+    ? `${joined.slice(0, REQUESTED_BY_MAX_LENGTH - 1)}…`
+    : joined;
+}
+
+function capRequestedByContacts(raw: string): string {
+  if (raw.length <= REQUESTED_BY_MAX_LENGTH) return raw;
+  return capContactLabels(parseRequestedByContacts(raw).map((c) => c.label));
 }
 
 export function requestStatusLabel(status: string): string {

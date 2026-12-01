@@ -75,7 +75,8 @@ export async function logRequestedProduct(
 
   return insert("requested_products", {
     product_name,
-    requested_by_customer: requested_by_customer || null,
+    requested_by_customer:
+      mergeRequestedByContactList(null, requested_by_customer) || null,
     request_count: 1,
     quantity,
     notes: note || null,

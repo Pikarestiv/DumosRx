@@ -2054,7 +2054,7 @@ sale lands for another −2, and the shelf holding 8 settles at 6.
     A read-only viewer of another till's cloud session gets Retry only.
   - **Counting UX controls (`2026-12-01`):** Optional **Blind Count** hides
     `System Qty`, `Diff`, `Totals`, variance tints, and `systemQty`
-    placeholders (disabling uncounted tick-to-match; `+` starts from `1`).
+    placeholders (disabling uncounted tick-to-match; `+` starts from `1`). Outside Blind Count, `+` on an uncounted row steps up from the `System Qty` shown as its placeholder.
     **Scan-to-Jump** (`useAuditScanJump`) locates & focuses `#audit-qty-{id}`
     from USB/Bluetooth barcode wedges, `CameraScannerDialog`, or Enter in search
     (matching EAN/UPC, SKU, batch numbers, and GS1 DataMatrix codes — never

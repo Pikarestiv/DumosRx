@@ -79,7 +79,7 @@ export function AuditQtyStepper({
         <button
           type="button"
           aria-label={`Increase counted quantity for ${item.name}`}
-          onClick={() => onCountRow(item.id, (item.countedQty ?? 0) + 1)}
+          onClick={() => onCountRow(item.id, (item.countedQty ?? (blindCount ? 0 : item.systemQty)) + 1)}
           className="h-7 w-7 pointer-coarse:size-8 shrink-0 rounded-md border border-border bg-muted/40 flex items-center justify-center text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="h-3 w-3" aria-hidden="true" />

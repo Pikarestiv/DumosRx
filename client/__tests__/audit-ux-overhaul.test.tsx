@@ -187,6 +187,18 @@ describe("Stock Audit UX Overhaul", () => {
     expect(onCountRow).toHaveBeenCalledWith("p-fridge", 6);
   });
 
+  it("steps an uncounted row up from the system quantity it shows as the placeholder, not from zero", () => {
+    const onCountRow = vi.fn();
+    render(<StatefulLedgerHarness onCountRow={onCountRow} />);
+
+    const augInput = screen.getByLabelText("Counted quantity for Augmentin 625mg") as HTMLInputElement;
+    expect(augInput.placeholder).toBe("15");
+
+    fireEvent.click(screen.getByRole("button", { name: "Increase counted quantity for Augmentin 625mg" }));
+    expect(onCountRow).toHaveBeenCalledWith("p-multi", 16);
+    expect(onCountRow).not.toHaveBeenCalledWith("p-multi", 1);
+  });
+
   it("jumps to the matching row on barcode or lot scan without +1 incrementing", () => {
     const onCountRow = vi.fn();
     render(<StatefulLedgerHarness onCountRow={onCountRow} />);

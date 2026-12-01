@@ -29,9 +29,14 @@ export function toCloudItem(item: AuditItem): CloudAuditSessionItem {
 }
 
 function remoteCountWins(local: AuditItem, remote: CloudAuditSessionItem): boolean {
-  if (!isAuditItemCounted(local)) return true;
+  if (!isAuditItemCounted(local) && !local.countedAt) return true;
   if (!remote.counted_at) return false;
   return !local.countedAt || Date.parse(remote.counted_at) > Date.parse(local.countedAt);
+}
+
+function remotePriceEdit(counted?: number | null, system?: number | null): number | undefined {
+  if (counted === null || counted === undefined) return undefined;
+  return Number(counted) === Number(system) ? undefined : Number(counted);
 }
 
 export function isResumable(session: CloudAuditSession): boolean {
@@ -68,14 +73,9 @@ export function mergeCloudItemsIntoLocal(
             : local.baselineQty,
         countedQty: Number(remote.counted_quantity),
         countedAt: remote.counted_at ?? local.countedAt,
-        countedCostPrice:
-          remote.counted_cost_price !== null && remote.counted_cost_price !== undefined
-            ? Number(remote.counted_cost_price)
-            : local.countedCostPrice,
+        countedCostPrice: remotePriceEdit(remote.counted_cost_price, remote.cost_price) ?? local.countedCostPrice,
         countedSellingPrice:
-          remote.counted_selling_price !== null && remote.counted_selling_price !== undefined
-            ? Number(remote.counted_selling_price)
-            : local.countedSellingPrice,
+          remotePriceEdit(remote.counted_selling_price, remote.selling_price) ?? local.countedSellingPrice,
         reason: remote.notes || local.reason,
         syncConflictPreviousQty: undefined,
       };

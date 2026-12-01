@@ -43,7 +43,16 @@ export function useAuditCounting() {
       setItems((prev) =>
         stampCounted(
           prev.map((i) =>
-            i.id === id ? { ...i, ...patch, counted: patch.counted ?? true } : i,
+            i.id === id
+              ? {
+                  ...i,
+                  ...(patch.counted === false
+                    ? { countedCostPrice: i.costPrice, countedSellingPrice: i.sellingPrice }
+                    : {}),
+                  ...patch,
+                  counted: patch.counted ?? true,
+                }
+              : i,
           ),
           id,
         ),

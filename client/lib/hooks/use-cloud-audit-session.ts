@@ -165,7 +165,7 @@ export function useCloudAuditSession(storeId: string | null) {
         try {
           const syncKey = `${cur.id}:${cur.lease_version}`;
           if (sentItemsRef.current.sessionId !== syncKey) sentItemsRef.current = { sessionId: syncKey, byProduct: new Map() };
-          const dirtyItems = unsyncedItems(sentItemsRef.current.byProduct, items.filter((i) => i.counted === true).map(toCloudItem));
+          const dirtyItems = unsyncedItems(sentItemsRef.current.byProduct, items.filter((i) => i.counted === true || i.countedAt !== undefined).map(toCloudItem));
 
           if (dirtyItems.length === 0) return;
 

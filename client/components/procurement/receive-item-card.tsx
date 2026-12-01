@@ -24,7 +24,7 @@ import {
   resolveBaseUnitCost,
 } from "./po-line-item-math";
 import { ReceiveItemCategoryEditor } from "./receive-item-category-editor";
-import { applyLotOrGs1Input } from "./apply-gs1-lot-input";
+import { gs1LotInputHandlers } from "./apply-gs1-lot-input";
 import { ProductName } from "@/components/ui/product-name";
 
 /** One-item-at-a-time cards, used on phones, where the ledger table's
@@ -159,9 +159,7 @@ export const ReceiveItemCard = React.memo(
               aria-label={`Lot or batch number for ${item.product_name}`}
               placeholder="Scan GS1 pack code or type batch"
               value={state.lot_number || ""}
-              onChange={(e) =>
-                applyLotOrGs1Input(item.id, e.target.value, onFieldChange)
-              }
+              {...gs1LotInputHandlers(item.id, onFieldChange)}
             />
           </div>
           <div className="space-y-2">

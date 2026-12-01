@@ -14,7 +14,7 @@ import {
   resolveBaseUnitCost,
 } from "./po-line-item-math";
 import { ReceiveItemCategoryEditor } from "./receive-item-category-editor";
-import { applyLotOrGs1Input } from "./apply-gs1-lot-input";
+import { gs1LotInputHandlers } from "./apply-gs1-lot-input";
 import { formatCurrency } from "@/lib/utils";
 import { useStore } from "@/lib/context/store-context";
 import { ProductName } from "@/components/ui/product-name";
@@ -180,9 +180,7 @@ export function ReceiveLedgerTable({
                     aria-label={`Lot or batch number for ${item.product_name}`}
                     placeholder="Scan GS1 or type batch"
                     value={state.lot_number || ""}
-                    onChange={(e) =>
-                      applyLotOrGs1Input(item.id, e.target.value, onFieldChange)
-                    }
+                    {...gs1LotInputHandlers(item.id, onFieldChange)}
                   />
                 </div>
                 <div role="cell" className="px-3 py-2 flex items-start">

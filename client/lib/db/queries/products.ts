@@ -25,6 +25,7 @@ export async function getProductsWithDetails() {
        (SELECT GROUP_CONCAT(DISTINCT location) FROM stock_batches WHERE product_id = m.id AND _deleted = 0 AND is_active = 1 AND location IS NOT NULL AND TRIM(location) != '') as batch_locations,
        (SELECT GROUP_CONCAT(DISTINCT batch_number) FROM stock_batches WHERE product_id = m.id AND _deleted = 0 AND is_active = 1 AND batch_number IS NOT NULL AND TRIM(batch_number) != '') as all_batch_numbers,
        (SELECT COUNT(*) FROM stock_batches WHERE product_id = m.id AND (_deleted = 0 OR _deleted IS NULL) AND quantity > 0 AND (expiry_date IS NULL OR expiry_date = '')) as missing_expiry_batches,
+       (SELECT COUNT(*) FROM stock_batches WHERE product_id = m.id AND _deleted = 0 AND is_active = 1 AND quantity > 0) as active_batch_count,
        (SELECT MAX(reconciled_at) FROM stock_audits WHERE product_id = m.id AND _deleted = 0 AND status = 'reconciled') as last_audited_at,
        ${lastBoughtPriceSql("m.id")} as last_bought_price
      FROM products m

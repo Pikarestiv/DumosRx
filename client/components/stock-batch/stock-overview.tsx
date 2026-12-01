@@ -168,8 +168,8 @@ export function StockOverview() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-1 lg:min-h-0 gap-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:flex-1 lg:min-h-0">
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <NeedsAttention
           stockData={stockItems}
           onSelectProduct={handleSelectProduct}

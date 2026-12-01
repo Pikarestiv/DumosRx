@@ -79,12 +79,15 @@ export function RequestItemDialog({
 
   const handleCustomerChange = (nextName: string) => {
     setCustomerName(nextName);
-    const trimmed = nextName.trim().toLowerCase();
+    const trimmed = nextName.replace(/\s+/g, " ").trim().toLowerCase();
     if (!trimmed) return;
-    const matched = customers.find(
-      (c: Customer) =>
-        `${c.first_name} ${c.last_name}`.trim().toLowerCase() === trimmed,
-    );
+    const matched = customers.find((c: Customer) => {
+      const full = `${c.first_name ?? ""} ${c.last_name ?? ""}`
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+      return full === trimmed;
+    });
     if (matched?.phone) {
       setCustomerPhone(matched.phone);
     }
@@ -156,6 +159,7 @@ export function RequestItemDialog({
             </Label>
             <SearchableInput
               id="name"
+              disablePortal
               placeholder="e.g., Panadol Extra"
               value={productName}
               onValueChange={setProductName}
@@ -203,13 +207,19 @@ export function RequestItemDialog({
               <Label htmlFor="customer">Customer (Optional)</Label>
               <SearchableInput
                 id="customer"
+                disablePortal
                 placeholder="Select or type..."
                 value={customerName}
                 onValueChange={handleCustomerChange}
-                options={customers.map((c: Customer) => ({
-                  label: `${c.first_name} ${c.last_name}${c.phone ? ` (${c.phone})` : ""}`.trim(),
-                  value: `${c.first_name} ${c.last_name}`.trim(),
-                }))}
+                options={customers.map((c: Customer) => {
+                  const fullName = `${c.first_name ?? ""} ${c.last_name ?? ""}`
+                    .replace(/\s+/g, " ")
+                    .trim();
+                  return {
+                    label: `${fullName}${c.phone ? ` (${c.phone})` : ""}`.trim(),
+                    value: fullName,
+                  };
+                })}
               />
             </div>
           </div>

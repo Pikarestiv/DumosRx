@@ -181,6 +181,11 @@ export function AuditMobileCard({
                 </Button>
               )}
             </div>
+            {item.lastBoughtPrice != null && (item.activeBatchCount ?? 0) >= 2 && (
+              <div className="text-[10.5px] text-muted-foreground/75">
+                Last: {formatCurrency(item.lastBoughtPrice)}
+              </div>
+            )}
             {!blindCount && item.costPrice !== undefined && diffQty !== 0 && (
               <div className={`text-[11px] font-semibold mt-0.5 ${diffClassName(diffCost, true)}`}>
                 Diff: {formatDiffCurrency(diffCost)}

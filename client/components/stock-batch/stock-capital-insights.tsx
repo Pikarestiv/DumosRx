@@ -16,6 +16,7 @@ import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useStockVisibility } from "@/lib/hooks/use-stock-visibility";
 import { formatCurrency } from "@/lib/utils";
 import { formatDateSafe } from "@/lib/utils/date-utils";
+import { ProductName } from "@/components/ui/product-name";
 
 interface StockCapitalInsightsProps {
   onSelectProduct: (
@@ -165,7 +166,7 @@ export function StockCapitalInsights({
                 >
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-foreground truncate">
-                      {item.productName}
+                      <ProductName name={item.productName} />
                     </div>
                     <div className="text-[11px] text-muted-foreground">
                       {canSeeQuantities ? `${item.onHandQty} ${item.baseUnit} on hand · ` : ""}
@@ -233,7 +234,7 @@ export function StockCapitalInsights({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-[13px] font-semibold text-foreground truncate">
-                        {item.productName}
+                        <ProductName name={item.productName} />
                       </span>
                       <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                         Lot {item.batchNumber}

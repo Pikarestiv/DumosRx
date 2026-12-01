@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import {
   selectVisibleDidYouKnowTips,
   type FeatureGateSnapshot,
@@ -140,7 +140,12 @@ describe("DidYouKnowCard & role/plan tip filtering", () => {
     expect(quoteTipPro?.planBadge).toBeNull();
   });
 
-  it("cycles through tips, shows View upgrade plans only to billing managers, and dismisses cleanly", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("cycles through tips without a page count, auto-rotates after 8s, and dismisses cleanly", () => {
+    vi.useFakeTimers();
     mockTier = "starter";
     mockAuth = {
       user: { id: "u-cashier", role: "sales_staff" },
@@ -152,9 +157,16 @@ describe("DidYouKnowCard & role/plan tip filtering", () => {
 
     render(<DidYouKnowCard />);
     expect(screen.getByText(/Did you know\?/i)).toBeTruthy();
+    expect(screen.queryByText(/^\d+\/\d+$/)).toBeNull();
 
-    // Cashier has 3 tips with process_sales? Wait: hold_sales is withheld, so 2 tips:
-    // pos-proforma-quotes (locked on Starter) and customer-requested-products (unlocked).
+    const firstHeading = screen.getByRole("heading", { level: 2 }).textContent;
+    act(() => {
+      vi.advanceTimersByTime(8100);
+    });
+    const secondHeading = screen.getByRole("heading", { level: 2 }).textContent;
+    expect(secondHeading).not.toBe(firstHeading);
+
+    // Cashier has 2 tips: pos-proforma-quotes (locked on Starter) and customer-requested-products (unlocked).
     if (!screen.queryByText("Available only on Pro & Enterprise")) {
       fireEvent.click(screen.getByRole("button", { name: "Next feature tip" }));
     }

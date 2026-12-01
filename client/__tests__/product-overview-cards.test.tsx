@@ -97,7 +97,7 @@ describe("product details cards: Pricing", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Change selling price" }));
 
-    expect(onEditProduct).toHaveBeenCalledWith(product);
+    expect(onEditProduct).toHaveBeenCalledWith(product, "sellingPrice");
     expect(screen.queryByRole("button", { name: "Change price" })).toBeNull();
   });
 });

@@ -57,7 +57,7 @@ export function TransferStockDialog({
     () => initialPrefill?.destStoreId ?? "",
   );
   const destStoreId = isAdmin
-    ? manualDestStoreId || initialPrefill?.destStoreId || activeStoreId || ""
+    ? manualDestStoreId || initialPrefill?.destStoreId || ""
     : activeStoreId || "";
   const setDestStoreId = setManualDestStoreId;
   const [products, setProducts] = useState<TransferableProductRow[]>([]);

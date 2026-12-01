@@ -34,6 +34,7 @@ export interface ProductWithDetails extends Product {
   last_audited_at?: string | null;
   last_bought_price?: number | null;
   missing_expiry_batches?: number;
+  active_batch_count?: number | null;
 }
 
 // Row shape returned by getProductsWithStock()'s raw query:
@@ -114,6 +115,7 @@ export interface ProductViewModel {
   isControlled: boolean;
   lastAuditedAt?: string | null;
   lastBoughtPrice?: number | null;
+  activeBatchCount?: number;
   imageKey?: string | null;
   location?: string;
   missingExpiryBatches?: number;

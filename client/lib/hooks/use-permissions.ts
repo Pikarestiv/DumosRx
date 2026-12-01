@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useAuth } from "@/lib/context/auth-context";
+import { useAuth, useOptionalAuth } from "@/lib/context/auth-context";
 import { DEFAULT_GROUP_PERMISSIONS } from "@/lib/constants/permissions";
 import { buildGrantScope, type PermissionGrantScope } from "@/lib/permissions/grant-scope";
 
@@ -75,16 +75,13 @@ export function useOwnGrantScope(): PermissionGrantScope {
   );
 }
 
-// React hook: checks the acting session's permission group via hasPermission().
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-permissions-L95
 export function useHasPermission(key: string | string[], mode: "any" | "all" = "any"): boolean {
-  const { user, permissionGroup } = useAuth();
-
+  const auth = useOptionalAuth();
   const serializedKey = Array.isArray(key) ? key.join("|") : key;
 
-  return useMemo(
-    () => hasPermission(user, permissionGroup, key, mode),
+  return useMemo(() => {
+    if (!auth) return false;
+    return hasPermission(auth.user, auth.permissionGroup, key, mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, permissionGroup, serializedKey, mode],
-  );
+  }, [auth?.user, auth?.permissionGroup, serializedKey, mode]);
 }

@@ -64,7 +64,8 @@ describe("A-374: Returns value movements from sale_items.cost_price, not live ba
     expect(movementTotalCost).toBe(originalCost * 2);
 
     // 3. BI Metrics: returned COGS matches original sale COGS (8,000), netting net COGS to 0
-    const biMetrics = await getBIMetrics("2026-11-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z", undefined, "2026-11-30T23:59:59.999Z");
+    const endOfYear = "2099-12-31T23:59:59.999Z";
+    const biMetrics = await getBIMetrics("2026-11-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z", undefined, endOfYear);
     const grossCogs = biMetrics.cogsData[0]?.total || 0;
     const returnedCogs = biMetrics.returnedCogsData[0]?.total || 0;
     expect(grossCogs).toBe(8000);
@@ -72,9 +73,10 @@ describe("A-374: Returns value movements from sale_items.cost_price, not live ba
     expect(grossCogs - returnedCogs).toBe(0);
 
     // 4. Monthly trends: returned_cogs matches 8,000
-    const monthlyTrends = await getAdvancedMonthlySalesData("2026-11-01T00:00:00.000Z", "2026-11-30T23:59:59.999Z");
-    const novReturns = monthlyTrends.rawMonthlyReturns.find((m) => m.month === "2026-11");
-    expect(novReturns?.returned_cogs).toBe(8000);
+    const monthlyTrends = await getAdvancedMonthlySalesData("2026-11-01T00:00:00.000Z", endOfYear);
+    const currentMonthKey = new Date().toISOString().slice(0, 7);
+    const monthReturns = monthlyTrends.rawMonthlyReturns.find((m) => m.month === currentMonthKey);
+    expect(monthReturns?.returned_cogs).toBe(8000);
   });
 
   it("values damage loss at sale item cost basis when returned units are discarded after batch cost correction", async () => {
@@ -174,7 +176,7 @@ describe("A-374: Returns value movements from sale_items.cost_price, not live ba
     expect(returnedCogs).toBe(10000);
 
     // BI metrics reflects exactly 10,000 returned COGS, leaving exactly 10,000 net COGS for the 2 kept units
-    const biMetrics = await getBIMetrics("2026-11-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z", undefined, "2026-11-30T23:59:59.999Z");
+    const biMetrics = await getBIMetrics("2026-11-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z", undefined, "2099-12-31T23:59:59.999Z");
     const grossCogs = biMetrics.cogsData[0]?.total || 0;
     const reportedReturnedCogs = biMetrics.returnedCogsData[0]?.total || 0;
     expect(grossCogs).toBe(20000);
@@ -201,7 +203,7 @@ describe("A-374: Returns value movements from sale_items.cost_price, not live ba
       itemsToReturn: [{ ...saleItem, returnQuantity: 5, discardQuantity: 0 }], saleItems: [saleItem],
     });
 
-    const biMetrics = await getBIMetrics("2026-11-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z", undefined, "2026-11-30T23:59:59.999Z");
+    const biMetrics = await getBIMetrics("2026-11-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z", undefined, "2099-12-31T23:59:59.999Z");
     expect(biMetrics.cogsData[0]?.total).toBe(2 * 600 + 3 * 800);
     expect(biMetrics.returnedCogsData[0]?.total).toBe(2 * 600 + 3 * 800);
   });

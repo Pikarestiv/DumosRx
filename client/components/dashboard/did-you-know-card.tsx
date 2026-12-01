@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronLeft, ChevronRight, Lightbulb, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/constants/did-you-know-tips";
 
 const DISMISSED_SESSION_KEY = "drx_did_you_know_dismissed";
+const AUTO_ROTATE_INTERVAL_MS = 8000;
 
 function readSessionDismissed(): boolean {
   if (typeof sessionStorage === "undefined") return false;
@@ -72,6 +73,15 @@ export function DidYouKnowCard() {
 
   const [dismissed, setDismissed] = useState(readSessionDismissed);
   const [stepOffset, setStepOffset] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (dismissed || isPaused || tips.length <= 1) return;
+    const timer = setInterval(() => {
+      setStepOffset((prev) => prev + 1);
+    }, AUTO_ROTATE_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [dismissed, isPaused, tips.length, stepOffset]);
 
   if (dismissed || tips.length === 0) return null;
 
@@ -82,6 +92,10 @@ export function DidYouKnowCard() {
   return (
     <section
       aria-label="Feature tip"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocusCapture={() => setIsPaused(true)}
+      onBlurCapture={() => setIsPaused(false)}
       className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm px-4 py-3.5 sm:px-5 sm:py-4"
     >
       <div className="flex items-start justify-between gap-3">
@@ -113,7 +127,7 @@ export function DidYouKnowCard() {
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto p-0 text-[12.5px] font-semibold text-primary gap-1"
+                  className="h-auto px-0 py-0 text-[12.5px] font-semibold text-primary gap-1"
                   onClick={() => router.push(activeTip.href!)}
                 >
                   {activeTip.actionLabel ?? "Explore feature"}
@@ -125,7 +139,7 @@ export function DidYouKnowCard() {
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto p-0 text-[12.5px] font-semibold text-amber-700 dark:text-amber-400 gap-1"
+                  className="h-auto px-0 py-0 text-[12.5px] font-semibold text-amber-700 dark:text-amber-400 gap-1"
                   onClick={() => router.push("/settings/billing")}
                 >
                   View upgrade plans
@@ -149,9 +163,6 @@ export function DidYouKnowCard() {
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
-              <span className="text-[11px] font-medium text-muted-foreground tabular-nums px-0.5">
-                {activeIndex + 1}/{tips.length}
-              </span>
               <Button
                 type="button"
                 variant="ghost"

@@ -62,7 +62,7 @@ export function CatalogCostCell(props: CatalogCostCellProps) {
           {costText}
           <ChevronDown className="h-3 w-3 opacity-40 group-hover/cost:opacity-100" aria-hidden />
         </span>
-        {product.lastBoughtPrice != null && (
+        {product.lastBoughtPrice != null && (product.activeBatchCount ?? 0) >= 2 && (
           <span className="block text-[10px] font-normal text-muted-foreground/60">
             Last: {formatCurrency(product.lastBoughtPrice)}
           </span>

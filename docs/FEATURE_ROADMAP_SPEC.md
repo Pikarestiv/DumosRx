@@ -236,6 +236,20 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Value:** Store owners can "top up" their SMS wallet directly within DumosRx using Paystack to send receipts or refill reminders. This creates an additional passive revenue stream for the platform.
 - **Effort:** Unestimated: payment integration (Paystack) + wallet balance/ledger logic + aggregator API, realistically ~1 week.
 
+### Network-Effect Product Directory (Master Catalog Intelligence)
+
+- **Trigger / Timing:** Revisit once active store count grows enough for meaningful cross-store barcode and product coverage (especially Nigerian pharmaceuticals and FMCG).
+- **Description:** Aggregate anonymized, de-duplicated product metadata (GTIN/EAN barcode, canonical name, generic name, strength, dosage form, pack size, NAFDAC number, manufacturer, category) across onboarded DumosRx stores into a curated cloud **Master Product Directory** (syncing read-only snapshots or API lookups).
+- **Value:** Turns every new store's barcode scans into instant, zero-typing onboarding (filling the coverage gap left by global food/beauty databases), standardizes product naming across branches, powers anonymized regional demand/price-band benchmarks, and enables future B2B supplier/distributor catalog matching.
+- **Guardrails:** Strictly strip store-specific pricing, stock quantities, and supplier invoices; require consensus/verification thresholds before promoting crowd-contributed edits to the master directory.
+
+### Public Store Directory ("Stores Near You")
+
+- **Trigger / Timing:** Revisit once a critical mass of active storefronts (`/s/[slug]`) is live across key cities/neighborhoods.
+- **Description:** A searchable public directory on `dumosrx.com/stores` allowing shoppers to discover nearby pharmacies and retail stores by city/LGA/neighborhood, business vertical (Pharmacy, Supermarket, Beauty, Hardware, etc.), or in-stock product availability, routing shoppers straight into each store's `/s/[slug]` storefront.
+- **Value:** Drives organic customer discovery and repeat orders to DumosRx merchants (especially Starter/Pro/Enterprise stores opting into online visibility), turning DumosRx from back-office software into a local commerce acquisition channel.
+- **Dependencies:** Store city/state/coordinates (opt-in location pin), storefront active status, and `StorefrontEntitlements` opt-in.
+
 ---
 
 ## 🛑 FUTURE ROADMAP: v2.0+ (Hold)

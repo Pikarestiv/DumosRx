@@ -115,13 +115,14 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     const insights = await getSupplierPriceInsightsForProducts(["p1"]);
     const insight = insights.get("p1");
     expect(insight).toBeDefined();
-    expect(insight!.lastQuote.supplierName).toBe("XYZ Pharma");
-    expect(insight!.lastQuote.baseUnitCost).toBe(1550);
-    expect(insight!.comparisonQuote?.supplierName).toBe("Fidson");
-    expect(insight!.comparisonQuote?.baseUnitCost).toBe(1400);
-    expect(insight!.hasCheaperAlternative).toBe(true);
+    if (!insight) throw new Error("Expected price insight");
+    expect(insight.lastQuote.supplierName).toBe("XYZ Pharma");
+    expect(insight.lastQuote.baseUnitCost).toBe(1550);
+    expect(insight.comparisonQuote?.supplierName).toBe("Fidson");
+    expect(insight.comparisonQuote?.baseUnitCost).toBe(1400);
+    expect(insight.hasCheaperAlternative).toBe(true);
 
-    const formatted = formatSupplierPriceComparison(insight!, (n) => `₦${n.toLocaleString()}`);
+    const formatted = formatSupplierPriceComparison(insight, (n) => `₦${n.toLocaleString()}`);
     expect(formatted).toBe("Last bought at ₦1,550 from XYZ Pharma (vs ₦1,400 from Fidson)");
   });
 

@@ -12,6 +12,12 @@ vi.mock("@/lib/hooks/use-permissions", () => ({
   useHasPermission: () => true,
 }));
 
+vi.mock("@/lib/context/store-context", () => ({
+  useStore: () => ({
+    storeProfile: { id: "s1", uppercase_display_enabled: 0 },
+  }),
+}));
+
 describe("Batch Recall & Customer Traceability (real SQLite)", () => {
   let db: Database;
   let core: typeof import("@/lib/db/core");
@@ -122,12 +128,12 @@ describe("Batch Recall & Customer Traceability (real SQLite)", () => {
 
     const report = await getBatchTraceabilityReport("b-recall");
     expect(report).not.toBeNull();
-    // Exact units from b-recall: 3 (Ada) + 2 (Chinedu) + 1 (Walk-in) = 6 (NOT 5 from si-1!)
-    expect(report!.totalDispensedUnits).toBe(6);
-    expect(report!.identifiedCustomersCount).toBe(2);
-    expect(report!.walkInReceiptsCount).toBe(1);
-    expect(report!.batch.remainingQuantity).toBe(12);
-    expect(report!.records.map((r) => [r.transactionNumber, r.customerName, r.quantityDispensed])).toEqual([
+    if (!report) throw new Error("Expected batch traceability report");
+    expect(report.totalDispensedUnits).toBe(6);
+    expect(report.identifiedCustomersCount).toBe(2);
+    expect(report.walkInReceiptsCount).toBe(1);
+    expect(report.batch.remainingQuantity).toBe(12);
+    expect(report.records.map((r) => [r.transactionNumber, r.customerName, r.quantityDispensed])).toEqual([
       ["RCP-1003", "Walk-in Customer", 1],
       ["RCP-1002", "Chinedu Eze", 2],
       ["RCP-1001", "Ada Obi", 3],

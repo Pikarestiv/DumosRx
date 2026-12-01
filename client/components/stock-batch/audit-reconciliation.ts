@@ -22,6 +22,11 @@ export function toAuditItem(p: ProductWithDetails): AuditItem {
   const locations = parseProductLocations(p.location, p.batch_locations);
   const batchNumbers = parseBatchNumbers(p.all_batch_numbers ?? p.batch_number);
   const unitsPerBulk = Number(p.units_per_bulk) > 1 ? Number(p.units_per_bulk) : undefined;
+  const activeBatchCount = Number(p.active_batch_count) || 0;
+  const lastBoughtPrice =
+    activeBatchCount >= 2 && p.last_bought_price != null && Number(p.last_bought_price) > 0
+      ? Number(p.last_bought_price)
+      : undefined;
   return {
     id: p.id,
     name: p.name,
@@ -31,6 +36,7 @@ export function toAuditItem(p: ProductWithDetails): AuditItem {
     ...(p.base_unit ? { baseUnit: p.base_unit } : {}),
     ...(p.bulk_unit ? { bulkUnit: p.bulk_unit } : {}),
     ...(unitsPerBulk ? { unitsPerBulk } : {}),
+    ...(lastBoughtPrice !== undefined ? { lastBoughtPrice, activeBatchCount } : {}),
     category: p.category_name || "Uncategorized",
     systemQty: p.stock_quantity || 0,
     costPrice: p.cost_price ?? undefined,

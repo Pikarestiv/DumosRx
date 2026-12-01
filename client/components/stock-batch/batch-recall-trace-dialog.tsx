@@ -27,6 +27,7 @@ import {
 } from "@/lib/db/queries/batch-traceability";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { formatDateSafe } from "@/lib/utils/date-utils";
+import { ProductName } from "@/components/ui/product-name";
 
 interface BatchRecallTraceDialogProps {
   open: boolean;
@@ -130,7 +131,7 @@ export function BatchRecallTraceDialog({
                     >
                       <div className="min-w-0">
                         <div className="text-[13px] font-semibold text-foreground truncate">
-                          {item.productName}
+                          <ProductName name={item.productName} />
                         </div>
                         <div className="text-[11.5px] text-muted-foreground">
                           Lot #{item.batchNumber}
@@ -162,7 +163,7 @@ export function BatchRecallTraceDialog({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-[14px] font-bold text-foreground">
-                      {report.batch.productName}
+                      <ProductName name={report.batch.productName} />
                     </div>
                     <div className="text-xs text-muted-foreground">
                       Lot #{report.batch.batchNumber}

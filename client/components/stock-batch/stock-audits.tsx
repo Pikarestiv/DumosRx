@@ -46,6 +46,8 @@ export interface AuditItem {
   countedQty?: number;
   costPrice?: number;
   countedCostPrice?: number;
+  lastBoughtPrice?: number;
+  activeBatchCount?: number;
   sellingPrice?: number;
   countedSellingPrice?: number;
   counted?: boolean;

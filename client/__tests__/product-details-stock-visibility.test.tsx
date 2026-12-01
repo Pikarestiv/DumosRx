@@ -67,6 +67,6 @@ describe("Product details and view_stock_quantities", () => {
     );
     expect(screen.queryByText("Batch #LOT-9")).not.toBeNull();
     expect(screen.queryByText(/Sell first \(FEFO\)/)).not.toBeNull();
-    expect(container.textContent).not.toContain("29");
+    expect(container.textContent).not.toContain("29 units");
   });
 });

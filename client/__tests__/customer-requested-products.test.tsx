@@ -117,11 +117,13 @@ describe("Customer-linked Requested Products & PO arrival alerts", () => {
     );
 
     const customerInput = await screen.findByLabelText(/Customer \(Optional\)/i);
-    await waitFor(() => {
-      fireEvent.change(customerInput, { target: { value: "Mrs. Obi" } });
-      const phoneInput = screen.getByLabelText(/Customer Phone \(Optional\)/i) as HTMLInputElement;
-      expect(phoneInput.value).toBe("08031234567");
+    fireEvent.focus(customerInput);
+    const obiOption = await screen.findByRole("option", {
+      name: /Mrs\. Obi \(08031234567\)/i,
     });
+    fireEvent.click(obiOption);
+    const phoneInput = screen.getByLabelText(/Customer Phone \(Optional\)/i) as HTMLInputElement;
+    expect(phoneInput.value).toBe("08031234567");
 
     const notesInput = screen.getByLabelText(/Note \/ Deposit \(Optional\)/i);
     fireEvent.change(notesInput, { target: { value: "Paid N5,000 deposit" } });

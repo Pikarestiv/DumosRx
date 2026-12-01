@@ -131,9 +131,16 @@ export function AuditLedgerRowCells({
           role="cell"
           className="px-2.5 py-2 text-right text-foreground font-medium flex items-center justify-end gap-1"
         >
-          <span>
-            {displayedCost !== undefined ? formatCurrency(displayedCost) : "-"}
-          </span>
+          <div className="text-right">
+            <span>
+              {displayedCost !== undefined ? formatCurrency(displayedCost) : "-"}
+            </span>
+            {item.lastBoughtPrice != null && (item.activeBatchCount ?? 0) >= 2 && (
+              <span className="block text-[10px] font-normal text-muted-foreground/70 leading-tight">
+                Last: {formatCurrency(item.lastBoughtPrice)}
+              </span>
+            )}
+          </div>
           {canEditProductCost && !isReadOnly && !item.isDeleted && onEditCostPrice && (
             <Button
               type="button"

@@ -150,7 +150,7 @@ export const POS_GUIDES: GuideItem[] = [
       "Print test receipts directly to your USB, Bluetooth, or network receipt printer.",
     ],
     proTip:
-      "Paper format is remembered per device, so the sales counter can use thermal till rolls while the back-office PC prints formal A4 invoices.",
+      "Paper format is remembered per device, so the sales counter can use thermal till rolls while the back-office PC prints formal A4 invoices. Need a one-time switch? Open the arrow beside 'Print Receipt' (or 'Print Quote') to print in A4 or Thermal (80mm) for just that printout without changing your device settings.",
     videoPlaceholderText: "Video Walkthrough: Configuring receipt headers, logos, tax numbers, and A4 invoice formats",
   },
   {

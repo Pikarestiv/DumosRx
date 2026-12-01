@@ -9,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/context/auth-context";
@@ -22,6 +23,7 @@ import { useRecordCustomerPaymentMutation } from "@/lib/hooks/use-customer-mutat
 import { useRedeemResellerCommissionMutation } from "@/lib/hooks/use-redeem-reseller-commission-mutation";
 import { queryKeys } from "@/lib/query-keys";
 import { usePrintReceipt } from "./use-print-receipt";
+import type { ReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
 import { RecordPaymentModal } from "@/components/customers/record-payment-modal";
 import { toast } from "sonner";
 import type { SaleWithDetails } from "@/lib/types/sale";
@@ -56,7 +58,9 @@ export function TransactionDetailsDialog({
   // Unconditional top-level const (see pos-cart.tsx's canApplyDiscounts).
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-transaction-details-dialog-tsx-L48
   const canReprintReceipt = useHasPermission("reprint_receipt");
-  const { print, portal } = usePrintReceipt();
+  const { print, portal, paperSize } = usePrintReceipt();
+  const altPaperSize: ReceiptPaperSize = paperSize === "a4" ? "thermal" : "a4";
+  const altPaperLabel = altPaperSize === "a4" ? "A4" : "Thermal (80mm)";
   const queryClient = useQueryClient();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const { data: detailsData } = useQuery({
@@ -202,8 +206,11 @@ export function TransactionDetailsDialog({
               Print Receipt
             </Button>
             <DropdownMenuTrigger asChild>
-              <Button className="rounded-l-none border-l border-primary-foreground/20 px-2">
-                <ChevronDown className="w-4 h-4" />
+              <Button
+                aria-label="More print options"
+                className="rounded-l-none border-l border-primary-foreground/20 px-2"
+              >
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
           </div>
@@ -212,6 +219,21 @@ export function TransactionDetailsDialog({
               onClick={() => print(saleToReceiptTransaction(sale, [...items, ...services]), "tax")}
             >
               Print Tax Invoice
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() =>
+                print(saleToReceiptTransaction(sale, [...items, ...services]), "receipt", altPaperSize)
+              }
+            >
+              Print Receipt ({altPaperLabel})
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() =>
+                print(saleToReceiptTransaction(sale, [...items, ...services]), "tax", altPaperSize)
+              }
+            >
+              Print Tax Invoice ({altPaperLabel})
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

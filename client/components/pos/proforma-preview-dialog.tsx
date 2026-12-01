@@ -9,7 +9,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Receipt } from "lucide-react";
+import { ChevronDown, Receipt } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { ReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
 import { useAuth } from "@/lib/context/auth-context";
 import type { CartItem } from "@/lib/hooks/use-pos-cart";
 import type { Customer } from "@/lib/types/customer";
@@ -40,6 +47,8 @@ export function ProformaPreviewDialog({
 }: ProformaPreviewDialogProps) {
   const { user } = useAuth();
   const { print, portal, paperSize } = usePrintReceipt();
+  const altPaperSize: ReceiptPaperSize = paperSize === "a4" ? "thermal" : "a4";
+  const altPaperLabel = altPaperSize === "a4" ? "A4" : "Thermal (80mm)";
   const cashier = user?.first_name
     ? `${user.first_name} ${user.last_name || ""}`.trim()
     : user?.username || "Cashier";
@@ -61,8 +70,8 @@ export function ProformaPreviewDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const handlePrint = () => {
-    if (transaction) print(transaction, "quote");
+  const handlePrint = (paperOverride?: ReceiptPaperSize) => {
+    if (transaction) print(transaction, "quote", paperOverride);
   };
 
   return (
@@ -94,10 +103,27 @@ export function ProformaPreviewDialog({
           >
             Close
           </Button>
-          <Button className="flex-1" onClick={handlePrint}>
-            <Receipt className="h-4 w-4 mr-2" />
-            Print Quote
-          </Button>
+          <DropdownMenu>
+            <div className="flex flex-1">
+              <Button className="flex-1 rounded-r-none" onClick={() => handlePrint()}>
+                <Receipt className="h-4 w-4 mr-2" aria-hidden="true" />
+                Print Quote
+              </Button>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label="More print options"
+                  className="rounded-l-none border-l border-primary-foreground/20 px-2"
+                >
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+            </div>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => handlePrint(altPaperSize)}>
+                Print Quote ({altPaperLabel})
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </DialogContent>
       {portal}

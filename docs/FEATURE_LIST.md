@@ -20,7 +20,7 @@ tracks current behavior.
 - Cart with quantity adjustment (click-to-type or +/- buttons), per-item discounts, manual price override, swipe-to-delete on touch
 - Hold/park a transaction and resume it later (survives item renames/deactivation by re-matching against the live product list on recall)
 - Split payments (Cash, Card, Transfer, Credit, Mixed) with automatic change calculation; Card/Transfer can require a destination account, filtered by account type
-- Printable/shareable receipts, with separate Receipt, Proforma Invoice, and Tax Invoice variants (tax invoice adds the store's tax number to the header)
+- Printable/shareable receipts, with separate Receipt, Proforma Invoice, and Tax Invoice variants (tax invoice adds the store's tax number to the header), plus a one-time A4 / Thermal (80mm) paper override directly from the Print dropdown without changing device settings
 - Proforma quote: preview a price breakdown for the current cart before checkout, no sale recorded and no stock deducted
 - Reseller Sale toggle: mark a sale as sold through an independent reseller at a marked-up price. The store-wide commission percentage is computed against the markup at checkout; later, from the sale's transaction details (admins, or the cashier who made the sale), either **Redeem** (pays the reseller their configured commission cut) or **Store Claims Markup** (the store keeps the entire markup instead, paying the reseller nothing) — whichever is chosen is what actually reduces reported profit
 - Redeem Reward: spend a customer's loyalty points against an active redemption option as a line discount at checkout — gated by plan tier AND the store's own Loyalty Program on/off toggle, hidden entirely (not just disabled) when either is off

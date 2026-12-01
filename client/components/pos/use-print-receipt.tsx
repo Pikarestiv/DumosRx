@@ -3,7 +3,10 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { printNode } from "@/lib/utils/print-node";
-import { useReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
+import {
+  useReceiptPaperSize,
+  type ReceiptPaperSize,
+} from "@/lib/hooks/use-receipt-paper-size";
 import { ReceiptView, ReceiptTransaction, ReceiptDocumentType } from "./receipt-view";
 
 const THERMAL_PAGE_STYLE = `
@@ -24,17 +27,26 @@ export function usePrintReceipt() {
     null,
   );
   const [documentType, setDocumentType] = useState<ReceiptDocumentType>("receipt");
+  const [overridePaperSize, setOverridePaperSize] =
+    useState<ReceiptPaperSize | null>(null);
   const { paperSize } = useReceiptPaperSize();
+  const effectivePaperSize = overridePaperSize ?? paperSize;
 
-  const print = (txn: ReceiptTransaction, docType: ReceiptDocumentType = "receipt") => {
+  const print = (
+    txn: ReceiptTransaction,
+    docType: ReceiptDocumentType = "receipt",
+    paperSizeOverride?: ReceiptPaperSize,
+  ) => {
+    const targetPaperSize = paperSizeOverride ?? paperSize;
     setTransaction(txn);
     setDocumentType(docType);
+    setOverridePaperSize(paperSizeOverride ?? null);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (containerRef.current) {
           printNode(
             containerRef.current,
-            paperSize === "thermal" ? THERMAL_PAGE_STYLE : A4_PAGE_STYLE,
+            targetPaperSize === "thermal" ? THERMAL_PAGE_STYLE : A4_PAGE_STYLE,
           ).catch((err) => {
             console.error("[print] Failed to print receipt:", err);
             toast.error("Couldn't open the print dialog. Please try again.");
@@ -53,7 +65,7 @@ export function usePrintReceipt() {
         {transaction && (
           <ReceiptView
             transaction={transaction}
-            paperSize={paperSize}
+            paperSize={effectivePaperSize}
             documentType={documentType}
           />
         )}

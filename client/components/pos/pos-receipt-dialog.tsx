@@ -7,7 +7,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Receipt } from "lucide-react";
+import { ChevronDown, Receipt } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { ReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
 import { cn } from "@/lib/utils";
 import {
   ReceiptView,
@@ -28,11 +35,13 @@ export function POSReceiptDialog({
   completedTransaction,
 }: POSReceiptDialogProps) {
   const { print, portal, paperSize } = usePrintReceipt();
+  const altPaperSize: ReceiptPaperSize = paperSize === "a4" ? "thermal" : "a4";
+  const altPaperLabel = altPaperSize === "a4" ? "A4" : "Thermal (80mm)";
   const [documentType, setDocumentType] =
     useState<ReceiptDocumentType>("receipt");
 
-  const handlePrint = () => {
-    if (completedTransaction) print(completedTransaction, documentType);
+  const handlePrint = (paperOverride?: ReceiptPaperSize) => {
+    if (completedTransaction) print(completedTransaction, documentType, paperOverride);
   };
 
   return (
@@ -83,10 +92,27 @@ export function POSReceiptDialog({
           >
             Close
           </Button>
-          <Button className="flex-1" onClick={handlePrint}>
-            <Receipt className="h-4 w-4 mr-2" />
-            Print {documentType === "tax" ? "Tax Invoice" : "Receipt"}
-          </Button>
+          <DropdownMenu>
+            <div className="flex flex-1">
+              <Button className="flex-1 rounded-r-none" onClick={() => handlePrint()}>
+                <Receipt className="h-4 w-4 mr-2" aria-hidden="true" />
+                Print {documentType === "tax" ? "Tax Invoice" : "Receipt"}
+              </Button>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label="More print options"
+                  className="rounded-l-none border-l border-primary-foreground/20 px-2"
+                >
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+            </div>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => handlePrint(altPaperSize)}>
+                Print {documentType === "tax" ? "Tax Invoice" : "Receipt"} ({altPaperLabel})
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </DialogContent>
       {portal}

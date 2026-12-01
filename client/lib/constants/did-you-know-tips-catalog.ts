@@ -267,7 +267,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "custom-receipts-a4",
     title: "Print thermal roll receipts or A4 Tax Invoices",
     description:
-      "Remember 58mm/80mm roll or full-width A4 invoice layouts per device, and include your tax/VAT number for corporate buyers.",
+      "Remember 58mm/80mm roll or A4 invoice layouts per device, and use the Print button dropdown for a one-time A4 or Thermal override anytime.",
     permission: "manage_device_settings",
     href: "/settings/receipt",
     actionLabel: "Receipt Settings",

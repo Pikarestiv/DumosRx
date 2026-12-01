@@ -113,3 +113,14 @@ export function mergeRequestedByContactList(
 
   return existingContacts.map((c) => c.label).join(", ");
 }
+
+export function requestStatusLabel(status: string): string {
+  switch (status) {
+    case "pending":
+      return "Pending";
+    case "arrived":
+      return "Arrived";
+    default:
+      return "Ordered";
+  }
+}

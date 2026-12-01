@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { isDatabaseInitialized } from "@/lib/db/core";
 import {
   findArrivedCustomerRequests,
+  markRequestedProductsArrived,
   type ArrivedCustomerRequestMatch,
 } from "@/lib/db/requested-products-queries";
 import type { ReceivedItem } from "@/lib/db/procurement-receiving";
@@ -39,6 +40,7 @@ export async function notifyArrivedCustomerRequests(
           : undefined,
       });
     }
+    await markRequestedProductsArrived(matches.map((m) => m.requestId));
     return matches;
   } catch (error) {
     console.error("Failed to check customer product requests on receipt:", error);

@@ -111,7 +111,7 @@ export const PROCUREMENT_GUIDES: GuideItem[] = [
       "Add items to a Purchase Order. Beneath each line, DumosRx shows your last purchase price and supplier alongside your cheapest historical vendor for that product.",
       "On multi-branch plans, if another branch has slow-moving or near-expiry stock of an item you are ordering, a 'Transfer Instead' cue opens a pre-filled Stock Transfer in one click.",
       "When receiving goods, scan a medicine's GS1 2D DataMatrix code into the Lot / Batch box to fill both the batch number and expiry date automatically.",
-      "As soon as you confirm a receipt containing a product logged in Requested Products with a customer's name or phone, DumosRx prompts staff to call the customer right away.",
+      "As soon as you confirm a receipt containing a product logged in Requested Products with a customer's name or phone, DumosRx prompts staff to call the customer right away and marks the request Arrived, so the prompt does not repeat on later deliveries.",
     ],
     proTip:
       "In Procurement > Requested Products, customer phone numbers appear as one-tap call links so managers can confirm special orders or deposits before ordering.",

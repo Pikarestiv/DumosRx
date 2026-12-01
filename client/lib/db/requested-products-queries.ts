@@ -6,6 +6,8 @@ import {
   type RequestedCustomerContact,
 } from "@/lib/utils/requested-product-contacts";
 
+export type RequestedProductStatus = "pending" | "ordered" | "arrived";
+
 export interface RequestedProduct {
   id: string;
   product_name: string;
@@ -13,7 +15,7 @@ export interface RequestedProduct {
   request_count: number;
   quantity: number;
   notes?: string;
-  status: "pending" | "ordered";
+  status: RequestedProductStatus;
   created_at: string;
   updated_at: string;
 }
@@ -82,7 +84,7 @@ export async function logRequestedProduct(
 }
 
 export async function getRequestedProducts(
-  status: "pending" | "ordered" | "all" = "pending",
+  status: RequestedProductStatus | "all" = "pending",
 ): Promise<RequestedProduct[]> {
   let sql = `SELECT * FROM requested_products WHERE _deleted = 0`;
   const params: string[] = [];
@@ -107,8 +109,18 @@ export async function markRequestedProductAsOrdered(id: string): Promise<void> {
   await update("requested_products", id, { status: "ordered" });
 }
 
+export async function markRequestedProductsArrived(ids: string[]): Promise<void> {
+  for (const id of ids) {
+    await update("requested_products", id, { status: "arrived" });
+  }
+}
+
 export async function deleteRequestedProduct(id: string): Promise<void> {
   await softDelete("requested_products", id);
+}
+
+function normalizeRequestKey(value?: string | null): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 export async function findArrivedCustomerRequests(
@@ -153,13 +165,13 @@ export async function findArrivedCustomerRequests(
   if (productIds.size === 0) return [];
 
   const idList = Array.from(productIds);
-  const productRows = await query<{ name: string }>(
-    `SELECT DISTINCT name FROM products WHERE _deleted = 0 AND id IN (${idList.map(() => "?").join(",")})`,
+  const productRows = await query<{ name: string | null; barcode: string | null }>(
+    `SELECT name, barcode FROM products WHERE _deleted = 0 AND id IN (${idList.map(() => "?").join(",")})`,
     idList,
   );
   const receivedNameSet = new Set(
     productRows
-      .map((r) => (r.name ?? "").trim().toLowerCase())
+      .flatMap((r) => [normalizeRequestKey(r.name), normalizeRequestKey(r.barcode)])
       .filter(Boolean),
   );
   if (receivedNameSet.size === 0) return [];
@@ -177,8 +189,7 @@ export async function findArrivedCustomerRequests(
 
   const matches: ArrivedCustomerRequestMatch[] = [];
   for (const req of requests) {
-    const normalized = (req.product_name ?? "").trim().toLowerCase();
-    if (!receivedNameSet.has(normalized)) continue;
+    if (!receivedNameSet.has(normalizeRequestKey(req.product_name))) continue;
     const contacts = parseRequestedByContacts(req.requested_by_customer);
     if (contacts.length === 0) continue;
     matches.push({
@@ -187,7 +198,7 @@ export async function findArrivedCustomerRequests(
       contacts,
       notes: req.notes ?? null,
       quantityRequested: req.quantity || 1,
-      status: req.status,
+      status: req.status === "ordered" ? "ordered" : "pending",
     });
   }
 

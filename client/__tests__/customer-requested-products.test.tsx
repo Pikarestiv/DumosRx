@@ -239,4 +239,62 @@ describe("Customer-linked Requested Products & PO arrival alerts", () => {
     expect(opts.description).toMatch(/Paid deposit/i);
     expect(opts.action?.label).toBe("Call");
   });
+  it("alerts once per request: a second receipt of the same product does not repeat the call prompt", async () => {
+    db.run(
+      `INSERT INTO products (id, name, barcode, selling_price, reorder_level, base_unit, units_per_bulk, created_at, updated_at, _deleted)
+       VALUES ('prod-a', 'Augmentin 625mg', '5012345678900', 8500, 5, 'Pack', 1, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 0)`,
+    );
+    await reqQueries.logRequestedProduct("Augmentin 625mg", "Mrs. Obi (08031234567)", 1);
+    db.run(
+      `INSERT INTO purchase_orders (id, status, type, total_amount, payment_status, amount_paid, created_at, updated_at, _deleted)
+       VALUES ('po-1', 'sent', 'standard', 0, 'unpaid', 0, '2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z', 0),
+              ('po-2', 'sent', 'standard', 0, 'unpaid', 0, '2026-11-21T10:00:00Z', '2026-11-21T10:00:00Z', 0)`,
+    );
+    db.run(
+      `INSERT INTO purchase_order_items (id, po_id, product_id, bulk_quantity, quantity_received, units_per_bulk, unit_cost, subtotal, created_at, updated_at, _deleted)
+       VALUES ('poi-a1', 'po-1', 'prod-a', 5, 0, 1, 6000, 30000, '2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z', 0),
+              ('poi-a2', 'po-2', 'prod-a', 5, 0, 1, 6000, 30000, '2026-11-21T10:00:00Z', '2026-11-21T10:00:00Z', 0)`,
+    );
+
+    const first = [{ po_item_id: "poi-a1", quantity: 5, product_id: "prod-a" }];
+    await receivePurchaseOrder("po-1", first);
+    expect(await notifyArrivedCustomerRequests("po-1", first)).toHaveLength(1);
+    expect(toastInfoSpy).toHaveBeenCalledTimes(1);
+
+    const [saved] = await reqQueries.getRequestedProducts("all");
+    expect(saved.status).toBe("arrived");
+    expect(await reqQueries.getRequestedProducts("pending")).toHaveLength(0);
+
+    const second = [{ po_item_id: "poi-a2", quantity: 5, product_id: "prod-a" }];
+    await receivePurchaseOrder("po-2", second);
+    expect(await notifyArrivedCustomerRequests("po-2", second)).toHaveLength(0);
+    expect(toastInfoSpy).toHaveBeenCalledTimes(1);
+
+    await reqQueries.logRequestedProduct("Augmentin 625mg", "Mr. Bello (08099887766)", 1);
+    const rows = await reqQueries.getRequestedProducts("all");
+    expect(rows.map((r) => r.status).sort()).toEqual(["arrived", "pending"]);
+  });
+
+  it("matches requests typed with different case, extra spaces, or the product barcode", async () => {
+    db.run(
+      `INSERT INTO products (id, name, barcode, selling_price, reorder_level, base_unit, units_per_bulk, created_at, updated_at, _deleted)
+       VALUES ('prod-v', 'Ventolin Inhaler 100mcg', '5000158100015', 4500, 5, 'Pack', 1, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 0)`,
+    );
+    await reqQueries.logRequestedProduct("  VENTOLIN   inhaler 100MCG ", "Mrs. Obi (08031234567)", 1);
+    await reqQueries.logRequestedProduct("5000158100015", "Chief Ade (08022223333)", 1);
+    await reqQueries.logRequestedProduct("Ventolin Syrup", "Mr. Bello (08099887766)", 1);
+    db.run(
+      `INSERT INTO purchase_orders (id, status, type, total_amount, payment_status, amount_paid, created_at, updated_at, _deleted)
+       VALUES ('po-v', 'sent', 'standard', 0, 'unpaid', 0, '2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z', 0)`,
+    );
+    db.run(
+      `INSERT INTO purchase_order_items (id, po_id, product_id, bulk_quantity, quantity_received, units_per_bulk, unit_cost, subtotal, created_at, updated_at, _deleted)
+       VALUES ('poi-v', 'po-v', 'prod-v', 2, 0, 1, 3000, 6000, '2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z', 0)`,
+    );
+    const received = [{ po_item_id: "poi-v", quantity: 2, product_id: "prod-v" }];
+    await receivePurchaseOrder("po-v", received);
+
+    const matches = await notifyArrivedCustomerRequests("po-v", received);
+    expect(matches.map((m) => m.contacts[0].name).sort()).toEqual(["Chief Ade", "Mrs. Obi"]);
+  });
 });

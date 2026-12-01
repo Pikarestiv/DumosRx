@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Check, Copy, Trash2, Loader2, Phone } from "lucide-react";
 import type { RequestedProduct } from "@/lib/db/requested-products-queries";
-import { parseRequestedByContacts } from "@/lib/utils/requested-product-contacts";
+import { parseRequestedByContacts, requestStatusLabel } from "@/lib/utils/requested-product-contacts";
 import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { ProductName } from "@/components/ui/product-name";
 
@@ -94,12 +94,12 @@ export function RequestedProductRow({
         <Badge
           variant={req.status === "pending" ? "outline" : "default"}
           className={
-            req.status === "ordered"
+            req.status !== "pending"
               ? "bg-emerald-500/10 text-emerald-600 border-emerald-200 shadow-none"
               : "bg-amber-500/10 text-amber-600 border-amber-200 shadow-none"
           }
         >
-          {req.status === "pending" ? "Pending" : "Ordered"}
+          {requestStatusLabel(req.status)}
         </Badge>
       </TableCell>
       <TableCell className="text-sm text-muted-foreground py-[14px]">

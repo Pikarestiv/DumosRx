@@ -214,4 +214,19 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     expect(rebalances.get("p-a2")?.sourceProductId).toBe("p-b2");
     expect(rebalances.get("p-a2")?.expiringIn60dQty).toBe(60);
   });
+  it("matches a sibling product whose name differs only in the case of an accented letter", async () => {
+    db.run(
+      `INSERT INTO products (id, store_id, name, strength, reorder_level) VALUES
+         ('p-acc-a', 'branch-a', 'paracétamol', '500mg', 10),
+         ('p-acc-b', 'branch-b', 'PARACÉTAMOL', '500mg', 10)`,
+    );
+    db.run(
+      `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+       VALUES ('b-acc', 'branch-b', 'p-acc-b', 'L', 50, 100, ?, 1)`,
+      [isoDaysOffset(20)],
+    );
+
+    const rebalances = await getSiblingBranchExcessForProducts(["p-acc-a"]);
+    expect(rebalances.get("p-acc-a")?.sourceProductId).toBe("p-acc-b");
+  });
 });

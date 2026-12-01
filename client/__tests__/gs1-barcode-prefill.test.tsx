@@ -215,6 +215,30 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     expect(toastInfo).toHaveBeenCalledTimes(1);
   });
 
+  it("falls back to manual entry without blocking the form when the registry lookup fails", async () => {
+    globalThis.fetch = vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))) as unknown as typeof fetch;
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <AddProductDialog open={true} onOpenChange={vi.fn()} onAddProduct={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const barcodeInput = (await screen.findByLabelText(/Barcode \(Optional\)/i)) as HTMLInputElement;
+    fireEvent.change(barcodeInput, { target: { value: "5000101054321" } });
+    fireEvent.click(screen.getByRole("button", { name: /Lookup product details from barcode/i }));
+
+    const nameInput = document.getElementById("name") as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "Typed while looking up" } });
+
+    await waitFor(() =>
+      expect(toastInfo).toHaveBeenCalledWith(
+        "No catalog match found for this barcode. Enter product details manually.",
+      ),
+    );
+    expect(nameInput.value).toBe("Typed while looking up");
+    expect(barcodeInput.value).toBe("5000101054321");
+  });
+
   it("prefills only empty fields from external barcode lookup without overwriting user-entered values", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,

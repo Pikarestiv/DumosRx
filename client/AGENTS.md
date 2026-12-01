@@ -8379,6 +8379,13 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - The PDF download is `usePoPdfDownload`; it keeps the lazy `@react-pdf/renderer`
   imports, which `heavy-dependency-laziness.test.ts` pins.
 
+## Barcode metadata lookup is an outbound call (2026-12-01)
+
+`lookupBarcodeMetadata()` (`lib/utils/barcode-product-lookup.ts`) first checks other stores' products in local SQLite, then calls the public Open Beauty Facts and Open Food Facts product APIs (`BARCODE_LOOKUP_ENDPOINTS` in `lib/constants/barcode-lookup.ts`, overridable with `NEXT_PUBLIC_BARCODE_LOOKUP_URL`). Only the barcode digits leave the device. It must never slow or break scanning:
+- It runs only from the product form: the camera scan fires it without awaiting (and only while the name is empty), and the Lookup button runs it on demand. A wedge scan into the Barcode box never calls it.
+- One `BARCODE_LOOKUP_TIMEOUT_MS` (3s) deadline covers every endpoint and candidate code together, raced against the fetches, so a registry that ignores the abort still cannot hold it.
+- Offline (`navigator.onLine === false`), an empty or malformed code, a network error, a non-200 or unparseable answer all return `null`; the Lookup button then says to enter details manually and the automatic path stays silent. Pinned by `__tests__/barcode-lookup-resilience.test.ts`.
+
 ## Duplicate products (2026-11-17)
 
 - Names are not unique on purpose: two real products can share a name and

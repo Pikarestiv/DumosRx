@@ -238,7 +238,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "On desktop, the 'Product actions' menu above the catalog holds Print barcode labels, Import products from a file, Export product list, Show or hide in online store, and Manage categories.",
     ],
     proTip:
-      "Scanning an EAN/UPC or GS1 2D medicine barcode starts the camera right away, extracts the GTIN automatically, and lets you tap 'Lookup' to optionally prefill empty product details when a match is found.",
+      "Scanning an EAN/UPC or GS1 2D medicine barcode starts the camera right away, extracts the GTIN automatically, and lets you tap 'Lookup' to optionally prefill empty product details when a match is found. Lookup checks your other stores first, then the free Open Food Facts and Open Beauty Facts registries over the internet (only the barcode number is sent); it gives up after about 3 seconds or when you are offline and never stops you typing the details yourself.",
     videoPlaceholderText: "Video Walkthrough: Adding a shelf of products, quick-editing from the catalog and using the Product actions menu",
   },
   {

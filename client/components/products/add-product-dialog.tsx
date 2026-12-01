@@ -44,6 +44,7 @@ interface AddProductDialogProps {
    * buttons stay disabled for the whole round trip, not just re-entry. */
   isSubmitting?: boolean;
   initialFocusField?: "name" | "sellingPrice";
+  notice?: string;
 }
 
 function readLastCategory(): string {
@@ -69,6 +70,7 @@ export function AddProductDialog({
   hideAddAnother,
   isSubmitting = false,
   initialFocusField,
+  notice,
 }: AddProductDialogProps) {
   const { withRestriction } = useFeatureGate();
   const { t, storeType, storeProfile } = useStore();
@@ -277,6 +279,11 @@ export function AddProductDialog({
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
           <div className="flex-1 overflow-y-auto stable-scrollbar px-4 sm:px-0 py-2">
+            {notice && (
+              <p role="note" className="mb-3 rounded-xl border border-amber-300 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                {notice}
+              </p>
+            )}
             <ProductFormFields
               formData={formData}
               onInputChange={handleInputChange}

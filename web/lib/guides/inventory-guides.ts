@@ -33,7 +33,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "Navigate to Inventory > Audits. Your cached product catalog opens immediately so you can start right away while DumosRx syncs the latest stock in the background and reports whether any quantities changed. If a product you already counted changes while that sync runs, its row asks you to confirm your count (or re-enter it) before you can review and submit.",
       "Toggle 'Blind Count' on if you want counters to enter physical shelf figures without seeing system quantities, variances, or totals.",
       "Scan any barcode, batch, or GS1 2D pack (via USB/Bluetooth scanner or camera) to jump straight to that product's Counted Qty box, then type the count or tap + / - (each row also shows its bulk-to-base unit conversion). Scanning never auto-adds +1.",
-      "Filter by Location (products stored across 2 or 3 shelves appear under each), Category, 'Counted', 'Not Counted', or 'Qty Differences'. Tap the pencil beside Avg. Cost Price or Selling Price to open its edit modal with the price box already focused.",
+      "Filter by Location (products stored across 2 or 3 shelves appear under each), Category, 'Counted', 'Not Counted', or 'Qty Differences'. Tap the pencil beside Avg. Cost Price or Selling Price to open its edit modal with the price box already focused. A price change made here is saved immediately and permanently; leaving or restarting the count does not undo it.",
       "Tap 'Review & Submit' to finalize. Only the rows you actually modified are posted to your inventory ledger.",
     ],
     proTip:

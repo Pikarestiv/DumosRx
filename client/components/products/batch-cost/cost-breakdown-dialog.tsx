@@ -29,6 +29,8 @@ export interface CostBreakdownDialogProps {
   canSeeQuantities?: boolean;
   initialEditBatchId?: string | null;
   onChangeSellingPrice?: () => void;
+  notice?: string;
+  savedToastSuffix?: string;
 }
 
 const DIVIDER = "border-slate-200 dark:border-slate-800";
@@ -46,6 +48,8 @@ export function CostBreakdownDialog({
   canSeeQuantities = true,
   initialEditBatchId = null,
   onChangeSellingPrice,
+  notice,
+  savedToastSuffix,
 }: CostBreakdownDialogProps) {
   const initialBatch = batches.find((b) => b.id === initialEditBatchId);
   const [editingBatchId, setEditingBatchId] = useState<string | null>(initialBatch?.id ?? null);
@@ -115,7 +119,7 @@ export function CostBreakdownDialog({
         detailsSaved = true;
       }
       if (isCostChanged) await correctCost.mutateAsync({ batchId: editingBatch.id, costPrice: roundMoney(newCost), reason });
-      toast.success(`Batch ${batchLabel(editingBatch)} updated`);
+      toast.success(`Batch ${batchLabel(editingBatch)} updated${savedToastSuffix ? `. ${savedToastSuffix}` : ""}`);
       if (initialEditBatchId) close();
       else cancelEdit();
     } catch (error) {
@@ -183,6 +187,11 @@ export function CostBreakdownDialog({
             </button>
           </div>
         </DialogHeader>
+        {notice && (
+          <p role="note" className="mx-5 mt-3 rounded-xl border border-amber-300 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            {notice}
+          </p>
+        )}
 
         <div className="max-h-[70vh] overflow-y-auto stable-scrollbar">
           {batches.length === 0 ? (

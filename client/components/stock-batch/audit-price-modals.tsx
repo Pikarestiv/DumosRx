@@ -13,6 +13,11 @@ import { transformProduct, type Product as ProductViewModel } from "@/components
 import { isSoldOut, lastReceivedBatch } from "@/lib/utils/batch-cost-breakdown";
 import type { ProductWithDetails } from "@/lib/types/product";
 
+const AUDIT_PRICE_EDIT_NOTICE =
+  "Price changes made here are saved immediately and permanently. Discarding or restarting this count does not undo them.";
+const AUDIT_PRICE_SAVED_SUFFIX =
+  "Saved immediately and permanently; Discarding this count does not undo it.";
+
 interface AuditPriceModalsProps {
   costProductId: string | null;
   onCloseCostModal: () => void;
@@ -66,6 +71,7 @@ export function AuditPriceModals({
     setShowAddDialog: (open) => {
       if (!open) onCloseSellingModal();
     },
+    savedToastSuffix: AUDIT_PRICE_SAVED_SUFFIX,
   });
 
   const activeBatches = batches ? batches.filter((b) => !isSoldOut(b)) : [];
@@ -91,6 +97,8 @@ export function AuditPriceModals({
           canSeeQuantities
           initialEditBatchId={defaultEditBatchId}
           onChangeSellingPrice={() => onSwitchCostToSelling(costProduct.id)}
+          notice={AUDIT_PRICE_EDIT_NOTICE}
+          savedToastSuffix={AUDIT_PRICE_SAVED_SUFFIX}
         />
       )}
 
@@ -102,6 +110,7 @@ export function AuditPriceModals({
         onAddProduct={handleAddProduct}
         editingProduct={sellingProduct}
         initialFocusField="sellingPrice"
+        notice={AUDIT_PRICE_EDIT_NOTICE}
         isSubmitting={isSaving}
       />
     </>

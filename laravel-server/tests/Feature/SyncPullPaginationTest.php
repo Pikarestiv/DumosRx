@@ -382,4 +382,48 @@ class SyncPullPaginationTest extends TestCase
             $firstPage->pluck('id')->merge($secondPage->pluck('id'))->all(),
         );
     }
+
+    public function test_page_limit_shrinks_a_page_and_the_cursor_walk_still_covers_every_row()
+    {
+        $expected = $this->seedSales($this->store, 150);
+
+        $first = $this->actingAs($this->user)->postJson('/api/v1/app/sync/pull', [
+            'last_synced' => [],
+            'page_limit' => 100,
+        ]);
+        $first->assertStatus(200);
+        $firstPage = collect($first->json('changes.sales'));
+        $this->assertCount(100, $firstPage);
+        $this->assertTrue($first->json('has_more.sales'));
+
+        $last = $firstPage->last();
+        $second = $this->actingAs($this->user)->postJson('/api/v1/app/sync/pull', [
+            'last_synced' => [],
+            'page_cursor' => [
+                'sales' => ['updated_at' => $last['updated_at'], 'id' => $last['id']],
+            ],
+        ]);
+        $secondPage = collect($second->json('changes.sales'));
+
+        $this->assertCount(50, $secondPage);
+        $this->assertFalse($second->json('has_more.sales'));
+        $this->assertEqualsCanonicalizing(
+            $expected,
+            $firstPage->pluck('id')->merge($secondPage->pluck('id'))->all(),
+        );
+    }
+
+    public function test_page_limit_is_clamped_to_the_default_page_size()
+    {
+        $this->seedSales($this->store, 600);
+
+        foreach ([5000, 0, -3, 'abc', null] as $pageLimit) {
+            $response = $this->actingAs($this->user)->postJson('/api/v1/app/sync/pull', [
+                'last_synced' => [],
+                'page_limit' => $pageLimit,
+            ]);
+            $response->assertStatus(200);
+            $this->assertCount(500, $response->json('changes.sales'), 'page_limit '.json_encode($pageLimit));
+        }
+    }
 }

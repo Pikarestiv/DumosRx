@@ -689,6 +689,7 @@ class SyncController extends Controller
         $pageOffsets = $request->input('page_offset', []);
         $pageCursors = $request->input('page_cursor', []);
         $pager = app(PullPager::class);
+        $pageLimit = $pager->pageLimit($request->input('page_limit'));
         $scoper = app(PullTenantScope::class);
         $rowMapper = app(PullRowMapper::class);
         $changes = [];
@@ -737,6 +738,7 @@ class SyncController extends Controller
                 $table,
                 (int) ($pageOffsets[$table] ?? 0),
                 $pager->normalizePageCursor($pageCursors[$table] ?? null),
+                $pageLimit,
             );
 
             $changes[$table] = $records->map(fn ($item) => $rowMapper->mapPullRowForClient($item, $table));

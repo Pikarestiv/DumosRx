@@ -1110,6 +1110,8 @@ migration here **and** the corresponding update on the `client/` side
   scope through a **Builder** subquery — never `->pluck('id')`, which
   inlines every id the tenant owns as bound literals on every page. The
   tenant scope is resolved once per request by `resolvePullTenantScope()`.
+  An optional `page_limit` (clamped to 1–500 by `PullPager::pageLimit()`)
+  lets a client retry a page whose response stream was cut with fewer rows.
   Read `docs/SYNC_PULL_PAGINATION.md` before changing any of it;
   `tests/Feature/SyncPullPaginationTest.php` is what guards it.
 - **`quantity` is derived, never accepted — except through

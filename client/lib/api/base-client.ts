@@ -73,10 +73,12 @@ export class BaseApiClient {
           ? "body unreadable"
           : `${raw.length} bytes, starts ${JSON.stringify(raw.slice(0, 120))}, ends ${JSON.stringify(raw.slice(-120))}`;
 
-      throw new Error(
+      const failure = new Error(
         `Expected JSON from ${url} but got a non-JSON ${response.status} response` +
           ` (content-type: ${contentType}, ${kind}, ${detail})`,
-      );
+      ) as Error & { bodyUnreadable?: boolean };
+      failure.bodyUnreadable = raw === null && error instanceof TypeError;
+      throw failure;
     }
   }
 

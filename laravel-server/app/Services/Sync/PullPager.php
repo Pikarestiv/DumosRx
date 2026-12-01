@@ -7,6 +7,15 @@ class PullPager
 {
     private array $hasSyncedAtColumnCache = [];
 
+    public const PAGE_SIZE = 500;
+
+    public function pageLimit(mixed $requested): int
+    {
+        $limit = filter_var($requested, FILTER_VALIDATE_INT);
+
+        return $limit === false || $limit < 1 ? self::PAGE_SIZE : min($limit, self::PAGE_SIZE);
+    }
+
     public function applyPullCursor($query, string $table, $lastSynced): void
     {
         if ($lastSynced && $table !== 'stores') {
@@ -27,7 +36,7 @@ class PullPager
         }
     }
 
-    public function fetchPullPage($query, string $table, int $offset, ?array $cursor = null): array
+    public function fetchPullPage($query, string $table, int $offset, ?array $cursor = null, int $limit = self::PAGE_SIZE): array
     {
         if ($table === 'stores') {
             return [$query->get(), false];
@@ -47,15 +56,15 @@ class PullPager
                         $q2->where('updated_at', '=', $at)->where('id', '>', $id);
                     });
             });
-            $page = $query->orderBy('updated_at')->orderBy('id')->limit(501)->get();
+            $page = $query->orderBy('updated_at')->orderBy('id')->limit($limit + 1)->get();
         } else {
             $page = $query->orderBy('updated_at')->orderBy('id')
-                ->skip($offset)->limit(501)->get();
+                ->skip($offset)->limit($limit + 1)->get();
         }
 
-        $hasMore = $page->count() > 500;
+        $hasMore = $page->count() > $limit;
 
-        return [$hasMore ? $page->slice(0, 500) : $page, $hasMore];
+        return [$hasMore ? $page->slice(0, $limit) : $page, $hasMore];
     }
 
     public function normalizePageCursor($cursor): ?array

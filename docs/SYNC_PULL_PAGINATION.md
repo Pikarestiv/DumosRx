@@ -37,6 +37,8 @@ The change is deliberately additive in both directions, so client and server can
 - The server prefers `page_cursor` when a table supplies one and falls back to `page_offset` otherwise, so a client older than this change pages exactly as before.
 - A client newer than the server has its `page_cursor` ignored and its `page_offset` honoured, which is the pre-change behaviour.
 
+`page_limit` (added 2026-12-01) is optional too. The server clamps it to 1–500 and treats a missing, zero, negative or non-integer value as 500 (`PullPager::pageLimit()`). A server older than this ignores it and returns a full page, so a newer client's smaller-page retry costs nothing there beyond the extra request.
+
 `normalizePageCursor()` rejects anything that isn't a complete, parseable `(updated_at, id)` pair by returning `null`, which falls back to offset paging rather than throwing — a corrupt cursor costs a re-walk, never a failed pull.
 
 ## Held-back progress
@@ -45,6 +47,10 @@ Two cases deliberately do **not** persist the position for a page:
 
 - **A skipped record.** If a pulled row was skipped (a pending local edit in `_sync_queue`, or a UNIQUE collision under the retry cap), that table's *persisted* position stops advancing for the rest of the round, exactly as its window stamp does — the row must stay re-offerable. The *in-memory* position keeps advancing regardless, or the next request would ask for the same page again and the round would never terminate.
 - **`stock_movements` with deferred deltas.** A movement whose `stock_batches` row hadn't arrived yet has its quantity delta recorded in `_pending_stock_deltas` (in the same page transaction as the movement row itself) and drained in a final transaction. Persisting a position that claims those movements as pulled before their deltas land would lose the increments permanently (a movement is only seen by the insert branch once), so both the position and the window stamp are carried into that same final transaction. The persistence is what makes the delta survive an interrupted round at all — see `A-54` in `docs/FIXED_BUGS.md` and `client/AGENTS.md`, "Deferred movement deltas".
+
+## Cut response bodies
+
+A pull page whose headers arrived but whose body stream was cut (a mobile network drop or a proxy idle timeout) used to abort the whole round before page 1 committed (Sentry DUMOSRX-CLIENT-2J; diagnosis in `A-206`, `docs/FIXED_BUGS.md`). `fetchPullPage()` in `client/lib/db/sync-engine/pull-page-fetch.ts` now retries that one page: the same request twice more after 500 ms and 1.5 s, then once more after 3 s with `page_limit: 100`, so a smaller response has less time on the wire to be cut. It retries only errors that `parseJsonResponse()` marks `bodyUnreadable`. A `SyntaxError` from a body that did arrive, an HTTP error status, and a thrown fetch all surface on the first attempt as before. After the fourth attempt the last error is rethrown unchanged, with the same message and the same `logCrash` report. Retrying is safe because nothing from the page has been applied until its response parses, and the page's cursor and offsets are the same on every attempt. The smaller page affects only that request. Offsets and cursors advance by the rows actually received, so the next page goes back to 500.
 
 ## Tenant scoping cost
 

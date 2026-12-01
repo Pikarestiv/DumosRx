@@ -7452,6 +7452,20 @@ always has `text()`, but plenty of tests hand this client a hand-rolled
 `{ ok, status, json }` object, and a diagnostic improvement is not worth
 breaking every one of them over.
 
+A cut stream (`TypeError` from the body read, so `body unreadable`) also sets
+`bodyUnreadable: true` on the thrown error. A `SyntaxError` from a body that
+did arrive never sets it. Only the sync pull reads the flag:
+`fetchPullPage()` (`lib/db/sync-engine/pull-page-fetch.ts`) retries the same
+page twice more (500 ms, then 1.5 s), then once with `page_limit: 100` after 3 s,
+and rethrows the last error unchanged, so the final failure carries the same
+text and reaches Sentry through `pull.ts`'s `logCrash` exactly as before. Each
+failed attempt still goes to `/logs/client-error` from `request()`. Push and
+every other endpoint are not retried: re-sending a write whose response was cut
+could apply it twice. See `docs/SYNC_PULL_PAGINATION.md`, "Cut response bodies".
+The generic `withNetworkRetry()` (`lib/api/retry-on-network-error.ts`) is not
+used here because it retries every status-less error, `SyntaxError` included,
+and has no smaller-page step.
+
 `isChunkLoadError()` (`lib/utils/chunk-error.ts`) excludes V8's
 `… is not valid JSON` wording for exactly this reason — a failing API response
 must not be mistaken for a stale chunk and trigger a reload loop.

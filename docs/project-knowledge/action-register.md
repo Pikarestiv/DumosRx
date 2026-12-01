@@ -35,7 +35,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Status:** Open
 - **Priority:** Medium
 - **Reason:** Past feature work frequently bypassed doc updates, leaving high-traffic `READ WHEN RELEVANT` docs behind current code:
-  1. `docs/state-machines/04-purchase-orders-and-receiving.md`, `07-stock-audit-and-distributed-leases.md`, `12-storefront-orders-and-intents.md` (last touched 2026-11-11; miss PO locks/void receipts, `cloudSessionId`/row-locking/60s recovery, and Starter/Pro storefront split + service bookings).
+  1. ~~`docs/state-machines/`~~ — **Done (`2026-12-01`)**: audited all 12 files and updated `02`, `03`, `04`, `06`, `07`, `10`, `11`, and `12`.
   2. `docs/FEATURE_LIST.md` (last touched 2026-11-18) & `docs/FEATURE_ROADMAP_SPEC.md` (reconcile recently shipped items).
   3. `docs/LOCAL_DB_INDEXES.md` (last touched 2026-09-28) & `docs/DATABASE_CONCURRENCY.md` (2026-10-23).
   4. `docs/marketing/*.md` (2026-09-03 / 09-28) & `docs/*.pdf` (2026-09-04 / 09-18 static exports).

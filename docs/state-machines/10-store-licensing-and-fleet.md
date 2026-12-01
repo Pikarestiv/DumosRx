@@ -1,5 +1,7 @@
 # State Machine 10: Store Fleet, Subscriptions & Offline License Tokens
 
+> Verified against code: `2026-12-01`
+
 ## 1. Domain Context & Entities
 DumosRx manages multi-tenant pharmacy fleets through cloud subscriptions, web admin tenant controls, and cryptographically verified offline JWT license tokens that protect software integrity when tills are offline for extended periods.
 
@@ -40,7 +42,7 @@ stateDiagram-v2
     Trial --> GracePeriod: Trial ends without payment
     Active --> GracePeriod: Renewal charge fails
     GracePeriod --> Active: Payment recovered
-    GracePeriod --> Expired: Grace period expires (14 days)
+    GracePeriod --> Expired: Grace period expires (subscription_plans.grace_period_days)
     
     Active --> Suspended: Platform Admin manual suspension
     Suspended --> Active: Admin unsuspends store
@@ -72,7 +74,7 @@ stateDiagram-v2
 3. **`Suspension & Sync Refusal`**:
    - Platform admin clicks "Suspend Store" in Super Admin dashboard.
    - Sets `stores.status = 'Suspended'`.
-   - Next sync attempt by any store till is intercepted by [`SyncController.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Http/Controllers/Api/SyncController.php).
+   - Next sync attempt by any store till is intercepted by [`SyncController.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Http/Controllers/Api/App/SyncController.php).
    - Server returns HTTP 403 with refusal payload.
    - Client [`handleStoreRefusal()`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/store-refusal.ts) halts all push/pull queues and surfaces notification.
 4. **`Store Archival & Token Revocation`**:

@@ -1,5 +1,7 @@
 # State Machine 11: Staff Accounts, Credential Mutilation & Sync Tombstones
 
+> Verified against code: `2026-12-01`
+
 ## 1. Domain Context & Entities
 Managing staff lifecycle in DumosRx balances immediate operational security (revoking cashier till access upon termination) with immutable regulatory audit trails (sales, dispense records, and till logs must retain attribution to the staff member who performed them).
 
@@ -7,7 +9,7 @@ Key entities:
 - **Staff Accounts**: `users` ([`0001_01_01_000000_create_users_table.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/database/migrations/0001_01_01_000000_create_users_table.php))
 - **Roles & Permissions**: `roles`, `permission_groups`, `permission_user`
 - **Sync Attribution**: `SyncOwnershipResolver.php` (resolves historical actors using `withTrashed()`)
-- **Staff Deletion Manager**: [`use-staff-management.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/hooks/use-staff-management.ts)
+- **Staff Deletion Manager**: [`staff-management.tsx`](file:///Users/admin/Documents/Projects/DumosRx/client/components/settings/staff-management.tsx)
 
 ---
 
@@ -16,7 +18,8 @@ Key entities:
 ### Account State Columns
 - `is_active`: `1` (permitted to log in at till/web) | `0` (suspended/deactivated).
 - `_deleted` (SQLite) / `deleted_at` (MySQL): Soft-delete indicator.
-- `username`, `email`: Unique per tenant store.
+- `username`: Unique per store (`UNIQUE(store_id, username)`).
+- `email`: Globally unique when non-null; blank staff emails are stored as `NULL` (not `""`) so staff without emails never collide (`A-422`), and store owners can be edited without requiring a `permission_group_id` (`A-423`).
 - **Credential Mutilation Pattern**:
   - Deleted accounts have their credentials suffixed: `username_del_<timestamp>` and `email_del_<timestamp>`.
   - Releases the original username and email for reuse by future hires.

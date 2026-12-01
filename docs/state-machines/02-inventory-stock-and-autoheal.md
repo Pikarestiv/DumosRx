@@ -1,5 +1,7 @@
 # State Machine 02: Inventory Stock Batches, Oversell & Auto-Heal
 
+> Verified against code: `2026-12-01` (added `edit_batch_details`, `products.location` / `stock_batches.location`, and PO receipt reversals)
+
 ## 1. Domain Context & Entities
 In DumosRx, inventory quantity is an event-sourced ledger model wrapped in a high-performance cached column:
 - **`stock_movements`** is the append-only source of truth.
@@ -7,8 +9,8 @@ In DumosRx, inventory quantity is an event-sourced ledger model wrapped in a hig
 - **Auto-Heal Engine** ([`stock-auto-heal.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/stock-auto-heal.ts)) detects and repairs drift between the cached batch quantity and the replayed ledger.
 
 Key entities:
-- **Batches**: `stock_batches` ([`batch-quantity.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/batch-quantity.ts))
-- **Movement Ledger**: `stock_movements` ([`inventory-sale-stock.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/queries/inventory-sale-stock.ts))
+- **Batches**: `stock_batches` ([`batch-quantity.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/batch-quantity.ts)); batch cost/expiry/lot/manufacture/location edits require `edit_batch_details` ([`batch-details-correction.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/queries/batch-details-correction.ts), `A-421` server-enforced). Default shelf location also lives on `products.location`.
+- **Movement Ledger**: `stock_movements` ([`inventory-sale-stock.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/queries/inventory-sale-stock.ts); receipt reversals use `movement_type = 'adjustment'` with `reference_type = 'purchase_order_reversal'`)
 - **Pending Out-of-Order Deltas**: `_pending_stock_deltas` ([`deferred-stock-deltas.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/deferred-stock-deltas.ts))
 - **Integrity Verifier**: [`stock-integrity.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/stock-integrity.ts)
 - **Backorders**: [`backorders.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/queries/backorders.ts)

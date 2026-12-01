@@ -17,23 +17,23 @@ Navigational index for `docs/` and package documentation. **Do not load this dir
 
 ## 2. State Machines (`docs/state-machines/`)
 
-Intended workflow transition maps (`12` workflows). **All 12 were authored 2026-11-11** — workflows changed after 2026-11-11 (notably `04`, `07`, `12`) may lag recent commits and must be checked against code until refreshed (`ACT-004`).
+Intended workflow transition maps (`12` workflows). Audited against source code on `2026-12-01`; `02`, `03`, `04`, `06`, `07`, `10`, `11`, and `12` were refreshed to match current code.
 
 | File | Workflow | Last Modified | Freshness Status | Context Class |
 |---|---|---|---|---|
-| [`IMPLICIT_STATE_MACHINES.md`](IMPLICIT_STATE_MACHINES.md) | Overview & bug-verification guide across workflows | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/01-pos-cart-and-sales.md`](state-machines/01-pos-cart-and-sales.md) | POS cart, checkout, voids, held sales | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/02-inventory-stock-and-autoheal.md`](state-machines/02-inventory-stock-and-autoheal.md) | Products, batches, derived stock quantity, auto-heal | 2026-11-11 | Verify vs Code (batch edit/shelf location added post-11-11) | READ WHEN RELEVANT |
-| [`state-machines/03-offline-sync-engine.md`](state-machines/03-offline-sync-engine.md) | Client push/pull, queue collapsing, pull cursors | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/04-purchase-orders-and-receiving.md`](state-machines/04-purchase-orders-and-receiving.md) | Purchase orders, drafts, receiving, voiding | 2026-11-11 | **Needs Refresh** (predates PO lock/recovered copy/void receipt) | READ WHEN RELEVANT |
-| [`state-machines/05-prescriptions-and-refills.md`](state-machines/05-prescriptions-and-refills.md) | Pharmacy prescriptions & refills | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/06-device-linking-and-till-sessions.md`](state-machines/06-device-linking-and-till-sessions.md) | Device IDs, till codes, PIN login, inspection | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/07-stock-audit-and-distributed-leases.md`](state-machines/07-stock-audit-and-distributed-leases.md) | Cycle count drafts, cloud leases, reconciliation | 2026-11-11 | **Needs Refresh** (predates `cloudSessionId`, row locking, 60s recovery) | READ WHEN RELEVANT |
-| [`state-machines/08-reseller-commissions-and-payouts.md`](state-machines/08-reseller-commissions-and-payouts.md) | Reseller commissions & payouts | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/09-customer-credit-and-debt.md`](state-machines/09-customer-credit-and-debt.md) | Customer credit balances & repayments | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/10-store-licensing-and-fleet.md`](state-machines/10-store-licensing-and-fleet.md) | Subscription plans, offline JWT license, fleet lifecycle | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/11-staff-accounts-and-tombstones.md`](state-machines/11-staff-accounts-and-tombstones.md) | Staff accounts, soft deletes, purged-user sweeping | 2026-11-11 | Verify vs Code | READ WHEN RELEVANT |
-| [`state-machines/12-storefront-orders-and-intents.md`](state-machines/12-storefront-orders-and-intents.md) | Public storefront orders & Paystack payment intents | 2026-11-11 | **Needs Refresh** (predates service bookings & Starter/Pro tier split) | READ WHEN RELEVANT |
+| [`IMPLICIT_STATE_MACHINES.md`](IMPLICIT_STATE_MACHINES.md) | Overview & bug-verification guide across workflows | 2026-11-11 | Reference Overview | READ WHEN RELEVANT |
+| [`state-machines/01-pos-cart-and-sales.md`](state-machines/01-pos-cart-and-sales.md) | POS cart, checkout, voids, held sales | 2026-11-11 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
+| [`state-machines/02-inventory-stock-and-autoheal.md`](state-machines/02-inventory-stock-and-autoheal.md) | Products, batches, derived stock quantity, auto-heal | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`state-machines/03-offline-sync-engine.md`](state-machines/03-offline-sync-engine.md) | Client push/pull, queue collapsing, pull cursors | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`state-machines/04-purchase-orders-and-receiving.md`](state-machines/04-purchase-orders-and-receiving.md) | Purchase orders, drafts, locks, receiving, short-close, voiding | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`state-machines/05-prescriptions-and-refills.md`](state-machines/05-prescriptions-and-refills.md) | Pharmacy prescriptions & refills | 2026-11-11 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
+| [`state-machines/06-device-linking-and-till-sessions.md`](state-machines/06-device-linking-and-till-sessions.md) | Device IDs, relink codes, till login, inspection | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`state-machines/07-stock-audit-and-distributed-leases.md`](state-machines/07-stock-audit-and-distributed-leases.md) | Cycle count drafts, cloud leases, locking, reconciliation | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`state-machines/08-reseller-commissions-and-payouts.md`](state-machines/08-reseller-commissions-and-payouts.md) | Reseller commissions & payouts | 2026-11-11 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
+| [`state-machines/09-customer-credit-and-debt.md`](state-machines/09-customer-credit-and-debt.md) | Customer credit balances & repayments | 2026-11-11 | Reviewed 2026-12-01 | READ WHEN RELEVANT |
+| [`state-machines/10-store-licensing-and-fleet.md`](state-machines/10-store-licensing-and-fleet.md) | Subscription plans, offline JWT license, fleet lifecycle | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`state-machines/11-staff-accounts-and-tombstones.md`](state-machines/11-staff-accounts-and-tombstones.md) | Staff accounts, soft deletes, tombstones, restoration | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`state-machines/12-storefront-orders-and-intents.md`](state-machines/12-storefront-orders-and-intents.md) | Storefront tier entitlements, checkout, services & Paystack intents | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
 
 ---
 

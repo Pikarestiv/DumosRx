@@ -1,5 +1,7 @@
 # State Machine 06: Device Linking, Relink Codes & Till Inspection Sessions
 
+> Verified against code: `2026-12-01`
+
 ## 1. Domain Context & Entities
 DumosRx runs on physical tills (desktop Tauri apps, browsers, mobile tablets) that must securely pair with a store tenant, maintain persistent device identity for sync replication tracking, and permit emergency Super Admin physical audit inspections without compromising store security or corrupting data.
 
@@ -94,19 +96,22 @@ stateDiagram-v2
 
 ## 6. Latent Edge-Case Bugs & Traps
 
-1. **Stale Inspection Flag Across App Restarts**: If the client stores `dumos_till_inspection` in persistent `localStorage` rather than session storage, a crash during inspection permanently freezes the till in read-only mode.
-2. **Token Device Mismatch**: If an API request carries an access token whose stored `device_id` disagrees with the `X-Device-Id` HTTP header, requests must be rejected to prevent token stealing.
-3. **Bare Device ID Presentation**: Presenting bare `DRX-` IDs in UI/logs without resolving against `user_devices.device_label` and `device_nicknames` violates Rule 6 and causes operator confusion during audit reviews.
+1. **Inspection Storage Is Session-Scoped**: `dumos_till_inspection` lives in `sessionStorage` (`till-inspection.ts`), so browser restarts don't leave a till stranded in read-only mode.
+2. **Token Device Mismatch & Rotation Grace**: If an API request carries a token whose `device_id` disagrees with `X-Device-Id`, requests are rejected (subject to the till token rotation grace window).
+3. **Multi-Store Staff Login Collisions (`ambiguous_multi_store_match`)**: Because `getUsersByUsernameOrEmail()` scans all synced stores on the device, two stores sharing the exact same `username` and `PIN` on a multi-store device trigger an ambiguity block in [`auth-login.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/context/auth-login.ts). Staff may also log in via unique email (`username` or `email` + PIN / password / till code).
+4. **Bare Device ID Presentation**: Presenting bare `DRX-` IDs in UI/logs without resolving against `user_devices.device_label` and `device_nicknames` violates Rule 6 and causes operator confusion during audit reviews.
 
 ---
 
-## 7. Diagnostic Queries & State Verification
+## 7. Diagnostic Queries & State Verification (MySQL — set UTC session timezone first)
 
 ```sql
+SET time_zone = '+00:00';
+
 -- Find active admin till sessions that have exceeded their hard cap or expiration
 SELECT id, admin_id, store_id, device_id, started_at, expires_at, ended_at
 FROM admin_till_sessions
-WHERE ended_at IS NULL AND (expires_at < NOW() OR TIMESTAMPDIFF(HOUR, started_at, NOW()) > 4);
+WHERE ended_at IS NULL AND (expires_at < UTC_TIMESTAMP() OR TIMESTAMPDIFF(HOUR, started_at, UTC_TIMESTAMP()) > 4);
 
 -- Audit expired or revoked till codes
 SELECT id, admin_id, label, last_used_at, revoked_at

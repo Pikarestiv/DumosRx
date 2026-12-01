@@ -4,7 +4,7 @@ export interface RequestedCustomerContact {
   phone: string | null;
 }
 
-const REQUESTED_BY_MAX_LENGTH = 255;
+export const REQUESTED_BY_MAX_LENGTH = 255;
 const CONTACT_WITH_PHONE_RE = /^(.*?)\s*\(([+\d\s()-]{5,})\)$/;
 const STANDALONE_PHONE_RE = /^[+]?[\d\s()-]{7,}$/;
 

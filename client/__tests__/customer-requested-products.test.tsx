@@ -87,6 +87,7 @@ describe("Customer-linked Requested Products & PO arrival alerts", () => {
     toastSuccessSpy.mockClear();
     toastErrorSpy.mockClear();
     db.run("DELETE FROM requested_products;");
+    db.run("DELETE FROM _sync_queue;");
     db.run("DELETE FROM purchase_order_items;");
     db.run("DELETE FROM purchase_orders;");
     db.run("DELETE FROM stock_movements;");
@@ -338,6 +339,25 @@ describe("Customer-linked Requested Products & PO arrival alerts", () => {
       expect(part).toMatch(/^Customer Number \d{2} \(0803000\d{4}\)$/);
     }
     expect(row.request_count).toBe(20);
+  });
+
+  it("caps a contact list already stored over 255 characters the next time requests are read, and queues the fix for push", async () => {
+    const legacy = Array.from({ length: 20 }, (_, i) => `Old Customer ${String(i).padStart(2, "0")} (0803000${String(i).padStart(4, "0")})`).join(", ");
+    expect(legacy.length).toBeGreaterThan(255);
+    db.run(
+      `INSERT INTO requested_products (id, product_name, requested_by_customer, request_count, quantity, status, created_at, updated_at, _deleted)
+       VALUES ('legacy-1', 'Insulin Pen', ?, 20, 20, 'pending', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 0)`,
+      [legacy],
+    );
+
+    const [row] = await reqQueries.getRequestedProducts("all");
+    expect((row.requested_by_customer ?? "").length).toBeLessThanOrEqual(255);
+    expect(row.requested_by_customer).toContain("Old Customer 19 (08030000019)");
+
+    const stored = db.exec("SELECT requested_by_customer FROM requested_products WHERE id = 'legacy-1'")[0].values[0][0] as string;
+    expect(stored).toBe(row.requested_by_customer);
+    const queued = db.exec("SELECT payload FROM _sync_queue WHERE table_name = 'requested_products' AND record_id = 'legacy-1'");
+    expect(queued[0]?.values.some(([payload]) => String(payload).includes("Old Customer 19"))).toBe(true);
   });
 
   it("caps a single over-long contact on insert without leaving a broken phone fragment", async () => {

@@ -3,6 +3,7 @@ import { insert, update, softDelete } from "./base-helpers";
 import {
   mergeRequestedByContactList,
   parseRequestedByContacts,
+  REQUESTED_BY_MAX_LENGTH,
   type RequestedCustomerContact,
 } from "@/lib/utils/requested-product-contacts";
 
@@ -103,7 +104,14 @@ export async function getRequestedProducts(
 
   sql += ` ORDER BY request_count DESC, created_at DESC`;
 
-  return query<RequestedProduct>(sql, params);
+  const rows = await query<RequestedProduct>(sql, params);
+  for (const row of rows) {
+    if ((row.requested_by_customer?.length ?? 0) <= REQUESTED_BY_MAX_LENGTH) continue;
+    const capped = mergeRequestedByContactList(null, row.requested_by_customer);
+    await update("requested_products", row.id, { requested_by_customer: capped });
+    row.requested_by_customer = capped;
+  }
+  return rows;
 }
 
 export async function markRequestedProductAsOrdered(id: string): Promise<void> {

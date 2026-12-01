@@ -17,6 +17,8 @@ export interface BatchDispensingRecord {
   transactionNumber: string;
   transactionDate: string;
   quantityDispensed: number;
+  quantityReturned: number;
+  quantityHeld: number;
   unitPrice: number;
   customerId: string | null;
   customerName: string;
@@ -32,6 +34,7 @@ export interface BatchTraceabilityReport {
     isActive: boolean;
   };
   totalDispensedUnits: number;
+  totalReturnedUnits: number;
   totalReceipts: number;
   identifiedCustomersCount: number;
   walkInReceiptsCount: number;
@@ -109,6 +112,8 @@ interface RawDispensingRow {
   transaction_number: string;
   tx_date: string;
   dispensed_qty: number;
+  sale_product_qty: number;
+  returned_qty: number;
   unit_price: number;
   customer_id: string | null;
   first_name: string | null;
@@ -152,7 +157,7 @@ export async function getBatchTraceabilityReport(
   const header = headers[0];
   if (!header) return null;
 
-  const saleParams: string[] = [batchId, batchId];
+  const saleParams: string[] = [batchId, batchId, header.product_id, header.product_id];
   if (storeId) saleParams.push(storeId);
 
   const rows = await query<RawDispensingRow>(
@@ -182,6 +187,18 @@ export async function getBatchTraceabilityReport(
        s.transaction_number,
        COALESCE(s.transaction_date, s.created_at) AS tx_date,
        SUM(ba.qty) AS dispensed_qty,
+       COALESCE((
+         SELECT SUM(si_all.quantity) FROM sale_items si_all
+         WHERE si_all.sale_id = s.id AND si_all.product_id = ?
+           AND (si_all._deleted = 0 OR si_all._deleted IS NULL)
+       ), 0) AS sale_product_qty,
+       COALESCE((
+         SELECT SUM(ri.quantity) FROM return_items ri
+         JOIN returns r ON r.id = ri.return_id
+         WHERE r.sale_id = s.id AND ri.product_id = ?
+           AND (ri._deleted = 0 OR ri._deleted IS NULL)
+           AND (r._deleted = 0 OR r._deleted IS NULL)
+       ), 0) AS returned_qty,
        MAX(si.unit_price) AS unit_price,
        s.customer_id,
        c.first_name,
@@ -205,12 +222,17 @@ export async function getBatchTraceabilityReport(
   );
 
   let totalDispensedUnits = 0;
+  let totalReturnedUnits = 0;
   let walkInReceiptsCount = 0;
   const identifiedKeys = new Set<string>();
 
   const allRecords: BatchDispensingRecord[] = rows.map((row) => {
     const qty = Number(row.dispensed_qty) || 0;
+    const fromOtherBatches = Math.max(0, (Number(row.sale_product_qty) || 0) - qty);
+    const returned = Math.min(qty, Math.max(0, (Number(row.returned_qty) || 0) - fromOtherBatches));
+    const held = qty - returned;
     totalDispensedUnits += qty;
+    totalReturnedUnits += returned;
 
     const fullCustomerName = [row.first_name, row.last_name]
       .filter(Boolean)
@@ -221,11 +243,11 @@ export async function getBatchTraceabilityReport(
       row.customer_phone?.trim() || row.rx_patient_phone?.trim() || null;
     const isIdentified = Boolean(resolvedName || resolvedPhone);
 
-    if (isIdentified) {
+    if (held > 0 && isIdentified) {
       identifiedKeys.add(
         row.customer_id || `${resolvedName.toLowerCase()}|${resolvedPhone ?? ""}`,
       );
-    } else {
+    } else if (held > 0) {
       walkInReceiptsCount += 1;
     }
 
@@ -234,6 +256,8 @@ export async function getBatchTraceabilityReport(
       transactionNumber: row.transaction_number,
       transactionDate: row.tx_date || "",
       quantityDispensed: qty,
+      quantityReturned: returned,
+      quantityHeld: held,
       unitPrice: Number(row.unit_price) || 0,
       customerId: row.customer_id ?? null,
       customerName: resolvedName || "Walk-in Customer",
@@ -258,6 +282,7 @@ export async function getBatchTraceabilityReport(
       isActive: header.is_active !== 0,
     },
     totalDispensedUnits,
+    totalReturnedUnits,
     totalReceipts: allRecords.length,
     identifiedCustomersCount: identifiedKeys.size,
     walkInReceiptsCount,

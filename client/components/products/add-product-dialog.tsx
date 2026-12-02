@@ -158,12 +158,8 @@ export function AddProductDialog({
   };
 
   const submitProduct = (keepOpen: boolean) => {
-    // Determine status
-    const status: Product["status"] = formData.status || "active";
-
-    // Convert to snake_case for backend
     const payload = {
-      ...(editingProduct?.id ? { id: editingProduct.id } : {}),
+      ...(editingProduct?.id ? { id: editingProduct.id } : { is_active: 1 }),
       name: formData.name,
       generic_name: formData.genericName,
       category_id: formData.category, // Storing as string name for now
@@ -178,7 +174,6 @@ export function AddProductDialog({
       base_unit: formData.baseUnit,
       bulk_unit: formData.bulkUnit,
       units_per_bulk: formData.unitsPerBulk,
-      is_active: status === "active" ? 1 : 0,
       show_online: formData.showOnline ? 1 : 0,
       requires_prescription: formData.requiresPrescription ? 1 : 0,
       is_controlled: formData.isControlled ? 1 : 0,

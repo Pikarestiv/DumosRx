@@ -1,3 +1,22 @@
+### A-438 — editing an out-of-stock, low-stock or expired product silently deactivated it and hid it from the storefront
+- **Fixed:** 2026-12-02, client only, TDD. Proven from production-shaped activity logs: Koscent store product INSERTs carried `is_active: 1`, and the UPDATEs saved while stock was 0 carried `is_active: 0`.
+- **Was:** `transformProduct()` (`client/components/products/types.ts`) derives a display `status` from stock and expiry (`expired`, `out_of_stock`, `low_stock`, `active`). `productFormFromEditing()` seeded the form with it, and `AddProductDialog`'s `submitProduct()` wrote `is_active: status === "active" ? 1 : 0`. So every edit (Update, and Update & Add Another) of a product with no stock, stock at or under its reorder level, or an expired earliest batch wrote `is_active = 0`, and nothing ever set it back. The till shows no sign (POS search, catalog and reports do not filter on `is_active`), but `StorefrontCatalogService::storeProducts()` requires `is_active = true`, so the product vanished from the public storefront and its checkout, and it dropped out of the dashboard stock counts, low-stock list, PO line suggestions and stock-velocity insights. It also re-activated a product that was already `is_active = 0` once its stock looked healthy.
+- **Now:** a create sends `is_active: 1`; an edit leaves `is_active` out of the payload, so the stored value stands (partial UPDATE locally and on the server push). No client, server or admin path deliberately deactivates a product, so there is no control to keep working; `status` stays display-only.
+- **Compat (§11):** no schema or payload-shape change; `NewProductPayload.is_active` stays optional. Shipped clients without this fix keep writing `0` on such edits until they update, which is why the repair below should run after the release has reached the tills (or alongside a server shim that ignores `is_active` on product UPDATE pushes, not built here).
+- **Repair proposal (not run, no migration written):** a wrongly deactivated row is a live product (`deleted_at IS NULL`) with `is_active = 0` that has an `activity_logs` UPDATE for it whose `details` carry `is_active: 0`; since no intentional deactivate path exists, any such row is this bug. A row at `0` with no such log (legacy import, seed) is listed for manual review instead. The repair must go through sync so tills pull it: set `is_active = 1` merged with `SyncRowStamp::for('products')` (bumps `_version`, `updated_at`, `_synced_at`), as a one-off artisan command with a dry-run, run only after explicit owner clearance. Known affected now: dev store Koscent Fragrance Store (10 products) and FC Test Store (6 products). Candidate query (read-only):
+  ```sql
+  SET time_zone = '+00:00';
+  SELECT s.name AS store, p.id, p.name, p.updated_at,
+         (SELECT MAX(al.created_at) FROM activity_logs al
+           WHERE al.table_name = 'products' AND al.record_id = p.id AND al.action = 'UPDATE'
+             AND JSON_VALID(al.details) AND JSON_EXTRACT(al.details, '$.is_active') = 0) AS last_bug_write
+  FROM products p
+  JOIN stores s ON s.id = p.store_id
+  WHERE p.is_active = 0 AND p.deleted_at IS NULL
+  ORDER BY (last_bug_write IS NULL), s.name, p.name;
+  ```
+- **Coverage:** `client/__tests__/edit-product-keeps-active.test.tsx` (6 cases, 5 RED before the fix): the dialog's saved payload, written through `saveProductToLocalDb()` into a real SQLite DB, keeps an out-of-stock, a low-stock and an expired product at `is_active = 1` (Update and Update & Add Another), keeps an inactive product at `0`, and creates a new product at `1`.
+
 ### A-436 — an un-ticked Cycle Count row came back counted from the cloud session and then could not be cleared
 - **Issue:** #412
 - **Fixed:** 2026-12-01, client only, TDD. Found in the browser on a resumed, cloud-backed draft: a row stepped +1, -1 and un-ticked showed uncounted, came back ticked at its system quantity a few minutes later, stayed ticked across a reload, and further un-ticks left it ticked with no count and a "—" difference.

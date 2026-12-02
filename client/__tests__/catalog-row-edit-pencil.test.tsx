@@ -52,7 +52,8 @@ vi.mock("@/lib/hooks/use-permissions", () => ({
   useHasPermission: () => true,
 }));
 
-vi.mock("@/lib/hooks/use-uppercase-display", () => ({
+vi.mock("@/lib/hooks/use-uppercase-display", async (importOriginal) => ({
+  ...((await importOriginal()) as object),
   useUppercaseDisplayClass: () => "",
   useUppercaseDisplay: () => false,
 }));

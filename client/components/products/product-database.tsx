@@ -27,9 +27,9 @@ import { useSortableData } from "@/lib/hooks/use-sortable-data";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { useProductDatabaseNavigation } from "./use-product-database-navigation";
+import { useCategoryFilterOptions } from "./use-category-filter-options";
 import {
   UNCATEGORIZED_CATEGORY_VALUE,
-  UNCATEGORIZED_CATEGORY_LABEL,
   PHARMACY_DEFAULT_CATEGORIES,
   RETAIL_DEFAULT_CATEGORIES,
   CATALOG_STATUS_FILTERS,
@@ -144,6 +144,7 @@ export function ProductDatabase() {
     return list;
   }, [rawCategories, isStore, hasUncategorizedProducts]);
 
+  const categoryOptions = useCategoryFilterOptions(categories);
   const statuses = CATALOG_STATUS_FILTERS;
   const duplicateIds = useMemo(() => findDuplicateProductIds(products), [products]);
   const missingExpiryCount = useMemo(() => products.filter((p) => (p.missingExpiryBatches ?? 0) > 0).length, [products]);
@@ -233,15 +234,7 @@ export function ProductDatabase() {
               label="Category"
               value={categoryFilter}
               onValueChange={setCategoryFilter}
-              options={categories.map((c) => ({
-                value: c,
-                label:
-                  c === "all"
-                    ? "All"
-                    : c === UNCATEGORIZED_CATEGORY_VALUE
-                      ? UNCATEGORIZED_CATEGORY_LABEL
-                      : c,
-              }))}
+              options={categoryOptions}
               className="bg-card"
             />
             <FilterPill

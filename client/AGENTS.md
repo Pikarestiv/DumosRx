@@ -4471,14 +4471,16 @@ than on history.
   (`quantity = 0`) still does not block, which is what keeps a sold-through
   product deletable. There is
   **no "deactivate" alternative offered for products, on purpose**:
-  `products.is_active` is read in exactly **two** places, both in
-  `lib/db/queries/inventory.ts` and both feeding the same inventory-dashboard
-  widget: `getStockBatchStats()`, which tests `p.is_active = 1` three times,
-  for `active_products`, `low_stock_count` and `critical_stock_count`, and —
-  since the `A-53` fix — `getLowStockAlerts()`, whose `(m.is_active = 1 OR
-  m.is_active IS NULL)` exists only to keep that card's drill-down list over
-  the same population as the count above it. So an `is_active = 0` product
-  drops out of those figures and that one list, and out of nothing else.
+  `products.is_active` is read by the inventory-dashboard widget
+  (`getStockBatchStats()` in `lib/db/queries/inventory-stats.ts`, for
+  `active_products`, `low_stock_count` and `critical_stock_count`, and —
+  since the `A-53` fix — `getLowStockAlerts()` in `inventory-alerts.ts`, which
+  keeps the card's drill-down list over the same population), by the PO line
+  suggestions (`po-line-intelligence.ts`) and stock-velocity insights
+  (`stock-velocity-insights.ts`), and on the server by
+  `StorefrontCatalogService::storeProducts()`, so an `is_active = 0` product
+  is also hidden from the public storefront and its checkout. The POS search,
+  the catalog list and reports do not filter on it, so the till shows nothing.
 
   **Low-stock card and its list.** `getStockBatchStats()`'s
   `low_stock_count + critical_stock_count` and `getLowStockAlerts()`' rows
@@ -4501,12 +4503,13 @@ than on history.
   subquery is strict too — admitting `store_id IS NULL` batches on one side
   only would recreate exactly the divergence the fix closes, so a legacy
   `store_id`-less batch is excluded from both the card and the list while a
-  store is active. The write path can already produce a `0`:
-  `components/products/add-product-dialog.tsx` sends
-  `is_active: status === "active" ? 1 : 0` from a `status` form field (no
-  visible control is currently wired to set it to anything but `"active"`,
-  but the code path exists). So the column is neither write-only nor
-  fully-read — it is a half-wired flag. Building a real deactivate feature
+  store is active. No client, server or admin path writes `is_active = 0`:
+  `AddProductDialog` sends `is_active: 1` on create and leaves the column out
+  of an edit's payload, so the stored value stands. It used to derive it from
+  `transformProduct()`'s stock-based `status`, which deactivated every edited
+  out-of-stock, low-stock or expired product (`A-439`); `status` is a display
+  value only and must never be written back. So the column is a half-wired
+  flag. Building a real deactivate feature
   on it would still mean adding a new `is_active` filter to **every**
   catalog/POS/report read before it could safely gate visibility anywhere,
   which is a much larger and riskier change than this feature warrants, and

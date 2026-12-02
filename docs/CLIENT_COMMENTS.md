@@ -9402,10 +9402,11 @@ loaded JavaScript against the NEW build's cache/manifest - e.g. a
 client-side navigation's ".txt" RSC fetch (cache key normalized to
 pathname only, see sw.js) would be served the new build's payload under
 the old page's still-running code, which Next's own build-ID mismatch
-handling usually catches and force-reloads anyway, but not reliably. This
-reloads deliberately and visibly instead of leaving that mismatch to
-happen implicitly mid-session. The POS cart survives this: it's persisted
-to localStorage (zustand persist), not in-memory state.
+handling usually catches and force-reloads anyway, but not reliably. Since A-444 the
+page asks instead of reloading at once ("A new version is ready", Update now /
+Later, see client/AGENTS.md "Updates are offered, not forced"); this flag
+keeps that notice to one per page. The POS cart survives a reload: it's
+persisted to localStorage (zustand persist), not in-memory state.
 
 ## line-components-pwa-registrar-tsx-L32
 
@@ -9444,20 +9445,11 @@ take over the next time the device goes offline.
 
 ## line-components-pwa-registrar-tsx-L83
 
-`client/components/pwa-registrar.tsx:59`
-
-Reloads immediately rather than after a delay to let the toast be
-seen (the original version waited 1200ms): sw.js's activate() prunes
-cache entries not in the new build's manifest BEFORE clients.claim()
-fires this event, so by the time this handler runs, the old build's
-chunks are already gone from both cache and (on a real deploy) the
-server. Every millisecond this tab keeps running the old build's
-already-loaded JS during that window is a chance for some lazy
-import() to request one of those now-gone chunks - confirmed live as
-"TypeError: Cannot read properties of undefined (reading 'call')"
-(a stale chunk reference webpack's runtime can no longer resolve),
-which the 1200ms delay was directly responsible for widening from a
-near-zero window into an actually-hit one.
+Retired by A-444: the registrar no longer reloads on `controllerchange`.
+The history (the 1200 ms delay that widened a stale-chunk window into
+"Cannot read properties of undefined (reading 'call')") is why a deferred
+page leans on the one-generation chunk retention in `sw.js` and on the
+chunk-error reload.
 
 ## line-components-reports-daily-close-report-tsx-L29
 

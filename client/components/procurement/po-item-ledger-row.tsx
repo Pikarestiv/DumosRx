@@ -10,6 +10,7 @@ import { ProductName } from "@/components/ui/product-name";
 import { EditProductPencil } from "@/components/products/edit-product-pencil";
 import { useHasTouchCapability } from "@/lib/hooks/use-has-touch-capability";
 import { useFormatCurrency } from "@/lib/hooks/use-format-currency";
+import { useExpiryCountdown } from "@/lib/hooks/use-expiry-countdown";
 import { cn } from "@/lib/utils";
 import type { POProduct } from "@/lib/db/queries/procurement";
 import type { BranchRebalanceSuggestion, ProductSupplierPriceInsight } from "@/lib/db/queries/po-line-intelligence";
@@ -57,6 +58,7 @@ export const POItemLedgerRow = React.memo(function POItemLedgerRow({
   const formatCurrency = useFormatCurrency();
   const revertable = (field: RevertableField) => ({ item, field, baseline, onRevert: onRevertField });
   const uid = useId();
+  const countdown = useExpiryCountdown(item.expiry_date);
   const hasTouchCapability = useHasTouchCapability();
   const currentCost = product?.cost_price ?? 0;
   const stock = product?.stock_quantity ?? 0;
@@ -148,6 +150,7 @@ export const POItemLedgerRow = React.memo(function POItemLedgerRow({
               value={item.expiry_date}
               onChange={(val) => onUpdateItem(index, { expiry_date: val })}
               ariaLabel={`Expiry date for ${item.product_name}`}
+              ariaDescribedBy={countdown ? `${uid}-expiry` : undefined}
               inputClassName={edited}
               placeholder="Select"
               disablePast
@@ -156,7 +159,12 @@ export const POItemLedgerRow = React.memo(function POItemLedgerRow({
             />
           )}
         </PORevertableField>
-        <POFieldCaption />
+        <POFieldCaption
+          id={`${uid}-expiry`}
+          text={countdown?.text}
+          description={countdown?.description}
+          tone={countdown?.urgent ? "warning" : undefined}
+        />
       </div>
       <div role="cell" className="px-3 py-2">
         <PORevertableField {...revertable("lot_number")}>

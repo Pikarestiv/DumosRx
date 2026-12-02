@@ -4,8 +4,10 @@ import { POItemLedgerTable, type POLineItemDraft } from "@/components/procuremen
 import { POItemCardList } from "@/components/procurement/po-item-card-list";
 import type { POProduct } from "@/lib/db/queries/procurement";
 
+const storeProfile = vi.hoisted(() => ({ currency: "NGN", expiry_warning_days: undefined as number | undefined }));
+
 vi.mock("@/lib/context/store-context", () => ({
-  useStore: () => ({ storeProfile: { currency: "NGN" } }),
+  useStore: () => ({ storeProfile }),
 }));
 
 const product: POProduct = {
@@ -62,7 +64,11 @@ const describedBy = (el: HTMLElement) =>
 
 const cellOf = (el: HTMLElement) => el.closest('[role="cell"]') as HTMLElement;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  storeProfile.expiry_warning_days = undefined;
+});
 
 describe("purchase order item table", () => {
   it("shows stock and current cost as captions tied to their inputs", () => {
@@ -153,5 +159,49 @@ describe("purchase order item cards", () => {
     expect(onRevertField).toHaveBeenCalledWith("l1", "lot_number");
     expect(screen.queryByText(/2,200/)).toBeNull();
     expect(screen.getByText(/Stock: 14/)).toBeTruthy();
+  });
+
+  describe("expiry countdown caption", () => {
+    const expiryInput = () => screen.getByLabelText("Expiry date for Oud Noir");
+    const captionOf = () => cellOf(expiryInput()).querySelector('[data-slot="po-field-caption"]') as HTMLElement;
+
+    it("shows days away in the alert colour when inside the store's expiry window", () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 2, 12) });
+      renderTable({ item: line({ expiry_date: "2027-01-16" }) });
+      expect(captionOf().textContent).toContain("in 45 days");
+      expect(captionOf().className).toContain("text-destructive");
+    });
+
+    it("stays muted when the date is beyond the store's expiry window", () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 2, 12) });
+      storeProfile.expiry_warning_days = 30;
+      renderTable({ item: line({ expiry_date: "2027-01-16" }) });
+      expect(captionOf().textContent).toContain("in 45 days");
+      expect(captionOf().className).not.toContain("text-destructive");
+    });
+
+    it("leaves the caption empty with no expiry date", () => {
+      renderTable();
+      expect(captionOf().textContent).toBe("");
+    });
+
+    it("links the caption to the expiry input for screen readers", () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 2, 12) });
+      renderTable({ item: line({ expiry_date: "2027-01-16" }) });
+      expect(describedBy(expiryInput())).toBe("Expires in 45 days, within your 90-day expiry alert");
+    });
+
+    it("shows the same countdown on the phone card", () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 2, 12) });
+      render(
+        <POItemCardList
+          rows={[{ item: line({ expiry_date: "2027-01-16" }), index: 0 }]}
+          products={[product]}
+          onUpdateItem={() => {}}
+          onRemoveItem={() => {}}
+        />,
+      );
+      expect(screen.getByText("in 45 days")).toBeTruthy();
+    });
   });
 });

@@ -3689,8 +3689,11 @@ e2e/                       Playwright end-to-end specs
   and delete (~966px min, so it fits a 1024px window without scrolling).
   Stock and current cost are not columns: they are fixed-height captions
   ("Stock N", "Now ₦X", `po-field-caption.tsx`) under Received and New
-  Cost, tied with `aria-describedby`; Expiry and Lot render an empty
-  caption so every input lines up. The current cost (caption, New Cost
+  Cost, tied with `aria-describedby`. The Expiry caption is a countdown
+  ("in 45 days", "today", "expired 3 days ago", months past 100 days,
+  `lib/utils/expiry-countdown.ts`), red when within the store's
+  `expiry_warning_days` (default 90); Lot renders an empty caption so every
+  input lines up. The current cost (caption, New Cost
   placeholder, phone card) is shown only with `view_cost_fields`
   (`canViewCost`); the line Total still implies it (A-438). The row lives
   in `po-item-ledger-row.tsx`.

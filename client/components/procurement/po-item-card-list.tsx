@@ -13,6 +13,7 @@ import { PORevertableField } from "./po-was-marker";
 import type { RevertableField } from "./order-screen/po-draft-state";
 import { clampMoneyInput, getImmediateUnitCost, getLineTotal } from "./po-line-item-math";
 import { useFormatCurrency } from "@/lib/hooks/use-format-currency";
+import { useExpiryCountdown } from "@/lib/hooks/use-expiry-countdown";
 import type { POProduct } from "@/lib/db/queries/procurement";
 import { useProductMap, type POItemRow, type POLineItemDraft } from "./po-item-ledger-table";
 import { ProductName } from "@/components/ui/product-name";
@@ -76,6 +77,7 @@ const POItemCard = React.memo(function POItemCard({
   onRequestTransfer?: (rebalance: BranchRebalanceSuggestion, item: POLineItemDraft) => void;
 }) {
   const revertable = (field: RevertableField) => ({ item, field, baseline, onRevert: onRevertField });
+  const countdown = useExpiryCountdown(item.expiry_date);
   const formatCurrency = useFormatCurrency();
   const hasTouchCapability = useHasTouchCapability();
   const currentCost = product?.cost_price ?? 0;
@@ -212,6 +214,12 @@ const POItemCard = React.memo(function POItemCard({
               />
             )}
           </PORevertableField>
+          {countdown && (
+            <p className={cn("text-[11px] tabular-nums", countdown.urgent ? "text-destructive" : "text-muted-foreground")}>
+              <span aria-hidden>{countdown.text}</span>
+              <span className="sr-only">{countdown.description}</span>
+            </p>
+          )}
         </div>
       </div>
 

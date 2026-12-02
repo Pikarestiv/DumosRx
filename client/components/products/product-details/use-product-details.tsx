@@ -9,6 +9,7 @@ import { queryKeys } from "@/lib/query-keys";
 import type { StoreProfile } from "@/lib/context/store-context";
 
 import { Product } from "../types";
+import { expiryWarningDays as resolveExpiryWarningDays } from "@/lib/utils/expiry-warning-days";
 export type { Product };
 
 export function useProductDetails(
@@ -60,7 +61,7 @@ export function useProductDetails(
     );
   };
 
-  const expiryWarningDays = storeProfile?.expiry_warning_days || 90;
+  const expiryWarningDays = resolveExpiryWarningDays(storeProfile);
 
   const profitMargin =
     product && product.costPrice > 0

@@ -14,6 +14,7 @@ import { useStore } from "@/lib/context/store-context";
 import { useStockMoM } from "@/lib/hooks/use-analytics";
 import { useMyTodaySales } from "@/lib/hooks/use-my-today-sales";
 import { HorizontalScrollFade } from "@/components/ui/scroll-fade";
+import { expiryWarningDays } from "@/lib/utils/expiry-warning-days";
 
 interface StockBatchMetricsProps {
   stock_batchValue: number;
@@ -37,7 +38,7 @@ export function StockBatchMetrics({
   const { storeProfile } = useStore();
   const { data: momData } = useStockMoM();
   const { isCashier, totalToday } = useMyTodaySales();
-  const expiryDays = storeProfile?.expiry_warning_days || 90;
+  const expiryDays = expiryWarningDays(storeProfile);
   const stockValue = describeStockValue(stock_batchValue, retailValue, formatCurrency);
 
   return (

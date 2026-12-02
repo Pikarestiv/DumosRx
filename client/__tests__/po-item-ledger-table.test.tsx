@@ -180,6 +180,14 @@ describe("purchase order item cards", () => {
       expect(captionOf().className).not.toContain("text-destructive");
     });
 
+    it("turns red only for today or earlier when the store set no early warning", () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 2, 12) });
+      storeProfile.expiry_warning_days = 0;
+      renderTable({ item: line({ expiry_date: "2026-12-03" }) });
+      expect(captionOf().textContent).toContain("in 1 day");
+      expect(captionOf().className).not.toContain("text-destructive");
+    });
+
     it("leaves the caption empty with no expiry date", () => {
       renderTable();
       expect(captionOf().textContent).toBe("");

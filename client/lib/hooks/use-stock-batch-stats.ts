@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useStore } from "@/lib/context/store-context";
 import { getStockBatchStats } from "@/lib/db/queries/inventory";
 import { queryKeys } from "@/lib/query-keys";
+import { expiryWarningDays } from "@/lib/utils/expiry-warning-days";
 
 export interface StockBatchStats {
   totalProducts: number;
@@ -26,7 +27,7 @@ export function useStockBatchStats(): StockBatchStats {
   const { storeProfile } = useStore();
   // 90, matching the schema default (`expiry_warning_days INTEGER DEFAULT 90`) and every consumer that captions this figure - stock-batch-metric…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-stock-batch-stats-ts-L26
-  const expiryDays = storeProfile?.expiry_warning_days || 90;
+  const expiryDays = expiryWarningDays(storeProfile);
 
   const { data: statsData, isLoading: loading } = useQuery({
     ...queryKeys.stockBatches.stats(expiryDays),

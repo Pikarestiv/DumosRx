@@ -1714,7 +1714,8 @@ extending or relying on any of this):
   (tested via `Store::isSuspended()` — see "stores.status casing" below).
   `Product::booted()` mirrors it for the other half of what a customer sees:
   `created` when `show_online`, `updated` on
-  `name`/`selling_price`/`show_online`/`is_active`, and `deleted` when
+  `name`/`selling_price`/`show_online`/`is_controlled`/`image_key`
+  (`is_active` dropped in A-440: it no longer gates the page), and `deleted` when
   `show_online`. Keep those two field lists in step with
   `web/app/s/[store_slug]/page.tsx` and `StorefrontProductResource` — a
   column the page renders but neither list names is a silently-stale page.
@@ -1833,7 +1834,9 @@ places that must stay in step:
 
 **Existing rows: `php artisan products:backfill-show-online [--dry-run]`.** Sets
 `show_online = true` on every product with `show_online = false`,
-`is_active = true`, `is_controlled = false` and `deleted_at IS NULL`
+`is_active = true`, `is_controlled = false` and `deleted_at IS NULL` (its
+`is_active` condition predates A-440 and is left as is: the command is a
+one-off that has already run)
 (`is_controlled` is the real column on `products`, from the original
 `medicines` table). It walks by `id` in chunks of `--chunk` (default 500),
 writes through the query builder, stamps `updated_at` from PHP
@@ -1861,8 +1864,31 @@ theirs. Coverage: `tests/Feature/BackfillShowOnlineCommandTest.php`.
 
 ### Which products a storefront lists (PG-21 stopgap and ranking)
 
+- **`show_online` is the single publish flag (A-440, DEC-005).**
+  `StorefrontCatalogService::storeProducts()` (listing, search, landing,
+  categories, `product_count`, best sellers and checkout's `priceCart()`) is
+  `user_id` = the store's owner, `store_id` = the store or NULL,
+  `show_online = true`, `is_controlled = false`, not soft-deleted. It no
+  longer reads `products.is_active`: that column has no deliberate writer and
+  was only ever set to 0 by the A-439 edit-dialog bug. The column stays and
+  shipped tills may keep pushing `is_active: 0` on edit; it is stored and
+  ignored. Stock and expiry are never stored flags: the page shows "In stock /
+  Only N left", ranks in-stock first, and checkout refuses insufficient stock.
+- **The flag may not be on for a product that cannot display.** Per-product
+  conditions are enforced on the sync write path by
+  `StorefrontListingCap::withholdsListing()`: a controlled product (any store,
+  including store-less rows) is saved with `show_online = false` on INSERT
+  and UPDATE (also when an UPDATE marks a listed product controlled), and the
+  listing cap below withholds past-cap listings; both are stamped with
+  `stampWithheld()` so the till pulls the corrected value. The `is_controlled`
+  filter in `storeProducts()` stays as a backstop for rows written before
+  A-440. Store-level conditions (`online_store_enabled`, a plan without
+  `storefront_enabled`, a suspended store, an inactive `storefronts` row)
+  switch the whole storefront off rather than one product; the per-product
+  flag is left alone and the client explains them next to the switch
+  ("also requires Online Store enabled in Settings").
 - **Controlled products are strictly excluded from the online storefront:**
-  `StorefrontController::storeProducts()` enforces `where('is_controlled', false)`
+  `storeProducts()` enforces `where('is_controlled', false)`
   across `show()` and `checkout()`. Even if `show_online` is true, controlled
   substances (narcotics/regulated meds) cannot be listed or ordered.
 - **In-stock inventory ranks first:** `Product::scopeInStockFirstAt($store->id)`
@@ -2029,7 +2055,9 @@ on the server; the till and web only lock, hide and explain.
   create with `show_online` on, or an off-to-on change, at or past the cap is
   saved with `show_online = false`, then `stampWithheld()` bumps `_version`,
   `updated_at` and `_synced_at` past the version the push reports, so the till
-  pulls the corrected value back. An already-listed product is never touched.
+  pulls the corrected value back. An already-listed product is never touched
+  by the cap. The same method first refuses any controlled product (A-440),
+  regardless of cap or `store_id`.
   Turning one off frees a slot. There are no REST product write endpoints, so
   the 422 message (`StorefrontListingCap::OVER_CAP_MESSAGE`) is used only by
   the till.

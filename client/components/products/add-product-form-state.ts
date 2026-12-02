@@ -61,7 +61,7 @@ export function productFormFromEditing(editingProduct: Product): Product {
     bulkUnit: editingProduct.bulkUnit || "",
     unitsPerBulk: editingProduct.unitsPerBulk || 1,
     status: editingProduct.status || "active",
-    showOnline: editingProduct.showOnline || false,
+    showOnline: Boolean(editingProduct.showOnline && !editingProduct.isControlled),
     requiresPrescription: editingProduct.requiresPrescription || false,
     isControlled: editingProduct.isControlled || false,
     costPrice: editingProduct.costPrice || 0,

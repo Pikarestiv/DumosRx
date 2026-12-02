@@ -138,7 +138,7 @@ export async function createDestProduct(
       bulk_unit: product.bulk_unit ?? null,
       units_per_bulk: product.units_per_bulk ?? 1,
       location: product.location ?? null,
-      show_online: 1,
+      show_online: product.is_controlled ? 0 : 1,
       store_id: destStoreId,
     },
     { storeId: destStoreId },

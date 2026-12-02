@@ -43,7 +43,7 @@ class Product extends Model
         'name',
         'selling_price',
         'show_online',
-        'is_active',
+        'is_controlled',
         'image_key',
     ];
 

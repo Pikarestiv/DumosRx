@@ -4506,13 +4506,17 @@ than on history.
   subquery is strict too — admitting `store_id IS NULL` batches on one side
   only would recreate exactly the divergence the fix closes, so a legacy
   `store_id`-less batch is excluded from both the card and the list while a
-  store is active. No client, server or admin path writes `is_active = 0`:
-  `AddProductDialog` sends `is_active: 1` on create and leaves the column out
-  of an edit's payload, so the stored value stands. It used to derive it from
+  store is active. `products.is_active` is deprecated (A-440, DEC-005):
+  no reader filters on it any more (`getStockBatchStats`, `getLowStockAlerts`,
+  `getSiblingBranchExcessForProducts`, `getDeadStockExposure`, the server
+  storefront) and `AddProductDialog` no longer writes it at all: a create
+  relies on the column default of 1 (client schema and MySQL both), which
+  keeps old tills that still filter on it seeing new products, and an edit
+  leaves it out so the stored value stands. It used to derive it from
   `transformProduct()`'s stock-based `status`, which deactivated every edited
   out-of-stock, low-stock or expired product (`A-439`); `status` is a display
-  value only and must never be written back. So the column is a half-wired
-  flag. Building a real deactivate feature
+  value only and must never be written back. `show_online` is the only
+  publish flag; `stock_batches.is_active` is a different, live column. Building a real deactivate feature
   on it would still mean adding a new `is_active` filter to **every**
   catalog/POS/report read before it could safely gate visibility anywhere,
   which is a much larger and riskier change than this feature warrants, and
@@ -7670,9 +7674,22 @@ much, so don't promise instant updates anywhere.
   applies only with a `max_online_products` and `online_store_enabled = 1`. The
   add/edit product dialog refuses to turn Show Online on for a product not
   already listed once the count reaches the cap (toast with
-  `overCapMessage()`), and a new product starts unlisted at the cap. Bulk
-  "Show online" publishes at most the remaining slots
-  (`setProductsShowOnline(..., maxToList)`). `OnlineListingCapBanner` on the
+  `overCapMessage()`), and a new product starts unlisted at the cap. The bulk
+  action (Product actions > "Online store visibility" > "List all products on
+  online store" / "Remove all products from online store",
+  `bulk-show-online-actions.tsx`) always covers every product of the active
+  store, never the catalog filter. Before confirming it runs
+  `previewBulkListing()` (`{ toList, controlled, listed }`, counting only rows
+  that would change) and recomputes the cap from that fresh `listed` count; a
+  full cap toasts `overCapMessage()` with no dialog. The dialog
+  (`lib/utils/bulk-online-listing.ts`) names the count, the plan's cap and how
+  many will actually be listed, and the controlled substances that will be
+  skipped; Remove names the listed count. `setProductsShowOnline(showOnline,
+  maxToList)` returns `{ changed, skippedCap, skippedControlled }`, never lists
+  an `is_controlled` product, and Remove also clears a controlled product left
+  listed by old data; the toast reports listed and skipped counts with each
+  reason. Wording uses "list"/"remove", never "offline" (that word means the
+  app's offline mode). `OnlineListingCapBanner` on the
   Products page shows when the cap is reached or exceeded. The server enforces
   the same cap on push and versions the row back if a device gets past this.
   For an `owner_opt_in_required` plan the cap applies only once the settings

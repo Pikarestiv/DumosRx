@@ -13,7 +13,7 @@ export const STOREFRONT_GUIDES: GuideItem[] = [
     steps: [
       "Ask your account manager to switch your online store on. Your plan alone does not publish it.",
       "On Pro, your account manager picks your style from the styles on your plan and sets your details. On Enterprise, open Settings > Store > Online Storefront and change the look, colours, languages and opening hours yourself.",
-      "Choose which products appear online with the Show Online switch on each product, or the bulk Show or hide in online store action on the Products page. Pro lists up to 300 products per store; turn one off to free a slot for another.",
+      "Choose which products appear online with the Show Online switch on each product, or Product actions > Online store visibility > List all products on online store on the Products page (it lists every product in the store up to your plan's limit, skips controlled substances, and tells you how many it skipped). Controlled substances can't be sold online, so their switch stays off. Pro lists up to 300 products per store; turn one off to free a slot for another.",
       "Set how customers pay. Pro takes bank transfer or mobile money (add your payment instructions) and pay on delivery. Enterprise can also connect a payout account under Settings > Payment Methods to take card payments online.",
       "Publish your changes. On Pro, your home page (featured products, style, colours, services and languages) updates every night at 03:00 Lagos time. On Enterprise, tap Publish changes now in Settings > Store > Online Storefront. The Shop page, cart prices, stock and checkout are always live on both plans.",
     ],
@@ -34,7 +34,7 @@ export const STOREFRONT_GUIDES: GuideItem[] = [
       "Make sure your store has an online address. If Settings > Store > Online Storefront says it isn't set up yet, contact your account manager and they will reserve one for you.",
       "Open Settings > Store > Online Storefront and tap Turn on my online store, or ask your account manager to switch it on for you. Nothing goes online until one of you does.",
       "If the card says your store isn't switched on yet, ask your account manager to switch it on. Your store page appears after the next nightly update at 03:00 Lagos time.",
-      "Choose your products with the Show Online switch on each product, or the bulk Show or hide in online store action on the Products page. Starter lists up to 50 products per store; turn one off to free a slot for another.",
+      "Choose your products with the Show Online switch on each product, or Product actions > Online store visibility > List all products on online store on the Products page (it lists every product in the store up to your plan's limit, skips controlled substances, and tells you how many it skipped). Controlled substances can't be sold online, so their switch stays off. Starter lists up to 50 products per store; turn one off to free a slot for another.",
       "Add your WhatsApp number and switch on pay on delivery if you deliver, through your account manager. Customers can order on WhatsApp or check out in the cart and pay when they collect or when you deliver. Online card payment and bank transfer at checkout are part of the Pro and Enterprise plans.",
     ],
     proTip:

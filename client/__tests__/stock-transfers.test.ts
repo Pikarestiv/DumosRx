@@ -177,6 +177,15 @@ describe('transferStock', () => {
     vi.clearAllMocks();
   });
 
+  it('creates a controlled destination product hidden from the online store (A-440)', async () => {
+    products['p1'] = { id: 'p1', name: 'Tramadol', store_id: 's1', selling_price: 500, base_unit: 'Tablet', is_controlled: 1 };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 10, cost_price: 100, expiry_date: '2027-01-01', created_at: '2026-01-01', store_id: 's1' };
+
+    const result = await transferStock({ sourceStoreId: 's1', destStoreId: 's2', productId: 'p1', quantity: 5, performedBy: 'user-1' });
+
+    expect(products[result.destProductId]).toMatchObject({ name: 'Tramadol', store_id: 's2', is_controlled: 1, show_online: 0 });
+  });
+
   it('happy path: moves stock, writes paired transfer_out/transfer_in rows, creates the destination product', async () => {
     products['p1'] = { id: 'p1', name: 'Paracetamol 500mg', barcode: 'B1', store_id: 's1', selling_price: 500, base_unit: 'Tablet' };
     batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 50, cost_price: 100, expiry_date: '2027-01-01', created_at: '2026-01-01', store_id: 's1' };

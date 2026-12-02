@@ -178,14 +178,14 @@ class StorefrontBestSellerRankingTest extends TestCase
         $this->assertSame(['Ibuprofen', 'Aspirin', 'Zz Syrup', 'Amoxil'], $this->landingNames());
     }
 
-    public function test_hidden_controlled_and_inactive_best_sellers_never_appear(): void
+    public function test_hidden_and_controlled_best_sellers_never_appear_while_is_active_no_longer_hides(): void
     {
         $this->sell($this->product('Hidden', ['show_online' => false]), 900, 90000);
         $this->sell($this->product('Tramadol', ['is_controlled' => true]), 900, 90000);
-        $this->sell($this->product('Retired', ['is_active' => false]), 900, 90000);
+        $this->sell($this->product('Legacy Inactive', ['is_active' => false]), 900, 90000);
         $this->product('Aspirin');
 
-        $this->assertSame(['Aspirin'], $this->landingNames());
+        $this->assertSame(['Legacy Inactive', 'Aspirin'], $this->landingNames());
     }
 
     public function test_a_store_with_no_sales_lists_products_by_name(): void

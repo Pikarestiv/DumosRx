@@ -278,7 +278,6 @@ export async function getSiblingBranchExcessForProducts(
        AND (sb.expiry_date IS NULL OR sb.expiry_date = '' OR date(sb.expiry_date) > date('now'))
      WHERE p.store_id != ?
        AND (p._deleted = 0 OR p._deleted IS NULL)
-       AND (p.is_active = 1 OR p.is_active IS NULL)
        AND (LOWER(TRIM(p.name)) IN (${normalizePlaceholders(localNames.length)})${barcodeClause}${nonAsciiNameClause})
      GROUP BY p.id
      HAVING SUM(sb.quantity) > 0

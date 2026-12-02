@@ -19,7 +19,7 @@ interface ProductDatabaseFiltersProps {
   missingExpiryCount?: number;
   onManageCategories: () => void;
   onProductsChanged: () => void;
-  // Currently-filtered product ids, so Export and the bulk online-visibility action both default to what's on screen — undef…
+  // Currently-filtered product ids, so Export defaults to what's on screen — undef…
   // Rationale: docs/CLIENT_COMMENTS.md#block-components-products-product-database-filters-tsx-L21
   filteredProductIds?: string[];
   labelProducts?: Product[];

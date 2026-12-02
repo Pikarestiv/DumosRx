@@ -15,6 +15,7 @@ import { ProductFormFields } from "./product-form-fields";
 import {
   emptyProductForm,
   productFormFromEditing,
+  applyProductFormChange,
   useProductSuggestions,
 } from "./add-product-form-state";
 import type { NewProductPayload } from "@/lib/types/product";
@@ -159,7 +160,7 @@ export function AddProductDialog({
 
   const submitProduct = (keepOpen: boolean) => {
     const payload = {
-      ...(editingProduct?.id ? { id: editingProduct.id } : { is_active: 1 }),
+      ...(editingProduct?.id ? { id: editingProduct.id } : {}),
       name: formData.name,
       generic_name: formData.genericName,
       category_id: formData.category, // Storing as string name for now
@@ -192,7 +193,7 @@ export function AddProductDialog({
       toast.error(overCapMessage(listingCap.cap ?? 0, listingCap.tier));
       return;
     }
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => applyProductFormChange(prev, field, value));
   };
 
   return (

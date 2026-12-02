@@ -44,7 +44,7 @@ class AdminCatalogService
                     $stockLevel = 'Low';
                 }
 
-                $status = $product->is_active ? 'Active' : 'Inactive';
+                $status = $product->show_online ? 'Online' : 'Not online';
                 $hasExpired = DB::table('stock_batches')
                     ->where('product_id', $product->id)
                     ->where('expiry_date', '<', now())

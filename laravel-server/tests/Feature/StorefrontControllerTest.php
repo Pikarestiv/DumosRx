@@ -631,14 +631,14 @@ class StorefrontControllerTest extends TestCase
         ]);
     }
 
-    public function test_a_paid_checkout_whose_product_was_deactivated_is_refunded()
+    public function test_a_paid_checkout_whose_product_was_taken_offline_is_refunded()
     {
         $product = $this->purchasableProduct(['name' => 'Panadol', 'selling_price' => 100, 'user_id' => $this->ownerA->id]);
         $items = [['product_id' => $product->id, 'quantity' => 1]];
 
         $this->initializePaystackCheckout($items, 'DEACTIVATED-WHILE-PAYING')->assertStatus(200);
 
-        $product->update(['is_active' => false]);
+        $product->update(['show_online' => false]);
 
         $this->mock(PaymentService::class, function ($mock) {
             $mock->shouldReceive('verifyTransaction')
@@ -1026,7 +1026,7 @@ class StorefrontControllerTest extends TestCase
         }
     }
 
-    public function test_checkout_rejects_a_deactivated_product()
+    public function test_checkout_accepts_a_listed_product_whose_legacy_is_active_is_off()
     {
         $product = $this->purchasableProduct([
             'name' => 'Panadol', 'selling_price' => 100, 'user_id' => $this->ownerA->id,
@@ -1040,8 +1040,9 @@ class StorefrontControllerTest extends TestCase
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
         ]);
 
-        $response->assertStatus(404);
-        $this->assertDatabaseCount('online_orders', 0);
+        $response->assertStatus(201);
+        $this->assertDatabaseCount('online_orders', 1);
+        $this->assertDatabaseHas('online_orders', ['store_id' => $this->storeA->id, 'total_amount' => 100]);
     }
 
     public function test_checkout_rejects_a_product_hidden_from_the_online_store()

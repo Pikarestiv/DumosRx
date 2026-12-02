@@ -57,7 +57,7 @@ class StorefrontProductCountTest extends TestCase
         ]);
         $this->listed(['store_id' => $otherBranch->id]);
         $this->listed(['show_online' => false]);
-        $this->listed(['is_active' => false]);
+        $this->listed(['is_active' => false, 'store_id' => $this->store->id]);
         $this->listed(['is_controlled' => true]);
         $stranger = User::create([
             'first_name' => 'Other', 'last_name' => 'Owner', 'email' => 'count-other@dumosrx.com',
@@ -69,7 +69,7 @@ class StorefrontProductCountTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonCount($cap, 'products');
-        $this->assertSame($cap + 2, $response->json('product_count'));
+        $this->assertSame($cap + 3, $response->json('product_count'));
     }
 
     public function test_product_count_is_zero_for_a_store_with_nothing_listed(): void

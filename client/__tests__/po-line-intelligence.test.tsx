@@ -126,6 +126,70 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     expect(formatted).toBe("Last bought at ₦1,550 from XYZ Pharma (vs ₦1,400 from Fidson)");
   });
 
+  it("does not treat an Opening Stock import batch as something that was bought", async () => {
+    db.run(`INSERT INTO suppliers (id, store_id, name) VALUES ('sup-system', 'branch-a', 'System')`);
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-open', 'branch-a', 'Visita Soap', 'Unit')`);
+    db.run(
+      `INSERT INTO stock_batches (id, product_id, store_id, supplier_id, batch_number, quantity, cost_price, created_at)
+       VALUES ('b-open', 'p-open', 'branch-a', 'sup-system', 'Opening Stock', 0, 650, '2026-10-13T14:05:15Z')`,
+    );
+
+    expect((await getSupplierPriceInsightsForProducts(["p-open"])).get("p-open")).toBeUndefined();
+  });
+
+  it("counts a purchase with no supplier as a walk-in quote, so a newer walk-in price is the last bought", async () => {
+    db.run(`INSERT INTO suppliers (id, store_id, name) VALUES ('sup-emzor', 'branch-a', 'Emzor')`);
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-walk', 'branch-a', 'Visita Soap', 'Unit')`);
+    db.run(
+      `INSERT INTO stock_batches (id, product_id, store_id, supplier_id, batch_number, quantity, cost_price, created_at)
+       VALUES ('b-emzor', 'p-walk', 'branch-a', 'sup-emzor', 'EM-1', 5, 650, '2026-10-20T10:00:00Z'),
+              ('b-walk', 'p-walk', 'branch-a', NULL, '0CC0BA63', 20, 900, '2026-11-21T00:18:21Z')`,
+    );
+
+    const insight = (await getSupplierPriceInsightsForProducts(["p-walk"])).get("p-walk");
+    expect([insight?.lastQuote.supplierName, insight?.lastQuote.baseUnitCost]).toEqual(["Walk-in purchase", 900]);
+    expect([insight?.comparisonQuote?.supplierName, insight?.comparisonQuote?.baseUnitCost]).toEqual(["Emzor", 650]);
+    expect(formatSupplierPriceComparison(insight!, (n) => `₦${n.toLocaleString()}`)).toBe(
+      "Last bought at ₦900 from Walk-in purchase (vs ₦650 from Emzor)",
+    );
+  });
+
+  it("does not count a pending walk-in draft as something that was bought", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-draft', 'branch-a', 'Visita Soap', 'Unit')`);
+    db.run(
+      `INSERT INTO purchase_orders (id, store_id, supplier_id, status, created_at)
+       VALUES ('po-draft', 'branch-a', NULL, 'pending', '2026-12-01T10:00:00Z')`,
+    );
+    db.run(
+      `INSERT INTO purchase_order_items (id, po_id, product_id, bulk_quantity, units_per_bulk, unit_cost, subtotal)
+       VALUES ('poi-draft', 'po-draft', 'p-draft', 5, 1, 950, 4750)`,
+    );
+
+    expect((await getSupplierPriceInsightsForProducts(["p-draft"])).get("p-draft")).toBeUndefined();
+  });
+
+  it("does not label a real supplier as walk-in when that supplier's row is missing on this device", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-gone', 'branch-a', 'Visita Soap', 'Unit')`);
+    db.run(
+      `INSERT INTO stock_batches (id, product_id, store_id, supplier_id, batch_number, quantity, cost_price, created_at)
+       VALUES ('b-gone', 'p-gone', 'branch-a', 'sup-not-pulled-yet', 'GN-1', 5, 700, '2026-11-01T10:00:00Z')`,
+    );
+
+    expect((await getSupplierPriceInsightsForProducts(["p-gone"])).get("p-gone")).toBeUndefined();
+  });
+
+  it("shows no last-bought line when there is only one source to compare against", () => {
+    const lastQuote = { supplierId: "walk-in", supplierName: "Walk-in purchase", baseUnitCost: 900, recordedAt: "2026-11-21" };
+    const { container } = render(
+      <POLineIntelligenceCues
+        priceInsight={{ productId: "p-walk", lastQuote, comparisonQuote: null, hasCheaperAlternative: false }}
+        canViewCost
+        canTransfer={false}
+      />,
+    );
+    expect(container.textContent).toBe("");
+  });
+
   it("flags excess or expiring stock in Branch B when ordering for Branch A and pre-fills TransferStockDialog", async () => {
     db.run(
       `INSERT INTO products (id, store_id, name, strength, barcode, reorder_level)
@@ -182,6 +246,19 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     const qtyInput = (await screen.findByLabelText(/Quantity/i)) as HTMLInputElement;
     expect(qtyInput.value).toBe("50");
   });
+  it("suggests a sibling branch's product whose legacy is_active is 0 (A-440)", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, reorder_level) VALUES ('p-a', 'branch-a', 'Ciprotab', 10)`);
+    db.run(`INSERT INTO products (id, store_id, name, reorder_level, is_active) VALUES ('p-b', 'branch-b', 'Ciprotab', 10, 0)`);
+    db.run(
+      `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+       VALUES ('b-b', 'branch-b', 'p-b', 'LOT-B', 60, 100, ?, 1)`,
+      [isoDaysOffset(300)],
+    );
+
+    const suggestion = (await getSiblingBranchExcessForProducts(["p-a"])).get("p-a");
+    expect([suggestion?.sourceProductId, suggestion?.availableQty]).toEqual(["p-b", 60]);
+  });
+
   it("finds the sibling branch's matching product by name or barcode even when that branch stocks many unrelated excess products", async () => {
     db.run(
       `INSERT INTO products (id, store_id, name, strength, barcode, reorder_level) VALUES

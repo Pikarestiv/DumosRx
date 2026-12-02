@@ -164,6 +164,21 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 
 ---
 
+### Product images: preview or adjust the square crop before upload (logged 2026-12-02)
+
+- **Current state:** gallery uploads are centre-cropped to a square and shrunk to 512px with no preview; the camera path captures a square directly.
+- **What to build:** first a "Use this / Choose another" preview of the cropped square after picking a file; a drag-and-zoom cropper only if cut-off products become a real complaint.
+- **Why it is not urgent:** the automatic crop is fast, and a full cropper slows owners adding many products.
+- **Effort:** ~half a day for the preview step; ~2-3 days for a full cropper with touch support. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-008.
+
+### Select mode with batch actions in the catalog and services list (logged 2026-12-02)
+
+- **Current state:** the `Product actions` menu applies to the whole catalog (or the filtered rows); there is no way to pick specific rows.
+- **What to build:** a select mode with a checkbox on every row and a batch action bar (list on the online store, remove from it, delete, later change category and print labels), products first, then services.
+- **Why it is deferred:** the bulk online-store action applying to all products covers the main need for now.
+- **Open questions:** selection across pages; delete safeguards for products with stock or sales history; the online listing cap and `show_online` rules; Enterprise-only services listing; mobile long-press and a bottom action bar.
+- **Effort:** ~1 week with a design pass first. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-009.
+
 ## 🔴 Large (1+ week)
 
 ### Register configurations: real cash-session management (Deferred 2026-08-14)

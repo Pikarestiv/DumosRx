@@ -76,7 +76,7 @@ describe("the Show Online switch on a capped storefront", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
-    return screen.getByRole("switch", { name: /show online/i });
+    return screen.getByRole("switch", { name: /list on online store/i });
   }
 
   it("starts a new product off and refuses to turn it on once the listing is full", async () => {

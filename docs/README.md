@@ -89,11 +89,9 @@ Read only the specific file(s) for the subsystem you are modifying, and check ag
 | [`CLIENT_COMMENTS.md`](CLIENT_COMMENTS.md) | Migrated rationale comments from `client/` (~136k tok) | 2026-11-18 | Reference Index (line numbers can drift) | **NEVER AUTO-LOAD** (lookup by `#anchor` only) |
 | [`CLIENT_LIB_COMMENTS.md`](CLIENT_LIB_COMMENTS.md) | Migrated rationale comments from `client/lib/` (~111k tok) | 2026-11-24 | Reference Index (line numbers can drift) | **NEVER AUTO-LOAD** (lookup by `#anchor` only) |
 | [`SYNC_SERVER_RATIONALE.md`](SYNC_SERVER_RATIONALE.md) | Migrated rationale comments from `SyncController` (~18k tok) | 2026-11-03 | Reference Index | **NEVER AUTO-LOAD** (lookup by symbol/section only) |
-| [`BUG_REVIEW_PROMPT.md`](BUG_REVIEW_PROMPT.md) | Reusable checklist for full bug-review sweeps | 2026-09-24 | Utility Prompt | **NEVER AUTO-LOAD** |
-| `superpowers/specs/` | Design specs (~24 files) | Varies | Verify vs Code (specs reflect design time) | READ WHEN RELEVANT |
-| `superpowers/plans/` | Implementation plans & handoffs (~18 files) | Varies | Historical | **NEVER AUTO-LOAD** |
+| [`../.agents/skills/bug-review/SKILL.md`](../.agents/skills/bug-review/SKILL.md) | Bug-review sweep checklist (skill; moved from `docs/BUG_REVIEW_PROMPT.md` 2026-12-02) | 2026-09-24 | Utility Prompt | **NEVER AUTO-LOAD** |
+| `superpowers/specs/` | Design specs (25 files) | Varies | Verify vs Code (specs reflect design time) | READ WHEN RELEVANT |
 | `marketing/` | Customer feature copy & video plan (`README.md` + 10 pages) | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
 | `partner-sop/` | Partner SOP (`DumosRx-Partner-SOP.docx`) | 2026-11-17 | Static Binary Export | **NEVER AUTO-LOAD** |
 | `storefront-redesign/` | Design PNG screenshots | Reference | Static Assets | **NEVER AUTO-LOAD** |
-| `dumosrx-seed-*.md` | Manual product & PO seed fixtures | 2026-08-25 | Reference Fixtures | **NEVER AUTO-LOAD** |
 | `*.pdf` | Exported client flyers & feature PDFs (3 files) | 2026-09-04 / 09-18 | **Stale Exports** (predate Oct–Nov changes) | **NEVER AUTO-LOAD** |

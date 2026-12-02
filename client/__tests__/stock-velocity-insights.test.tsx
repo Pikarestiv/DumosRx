@@ -170,6 +170,24 @@ describe("Dead Stock & Will Expire Before Sold (real SQLite)", () => {
     expect(report90.items.map((i) => i.productId)).toEqual(["p-dead", "p-ret"]);
   });
 
+  it("reports dead stock on a product whose legacy is_active is 0 (A-440)", async () => {
+    const oldDate = isoDaysOffset(-120);
+    db.run(
+      `INSERT INTO products (id, store_id, name, base_unit, selling_price, is_active, created_at)
+       VALUES ('p-off', 's1', 'Wrongly Deactivated', 'Pack', 500, 0, ?)`,
+      [oldDate],
+    );
+    db.run(
+      `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, created_at)
+       VALUES ('b-off', 's1', 'p-off', 'LOT-OFF', 4, 300, ?)`,
+      [oldDate],
+    );
+
+    const report = await getDeadStockExposure(30);
+    expect(report.items.map((i) => i.productId)).toEqual(["p-off"]);
+    expect(report.trappedCostValue).toBe(1200);
+  });
+
   it("projects FEFO cumulative expiry risk against 30-day sales velocity", async () => {
     const tenDaysAgo = isoDaysOffset(-10);
     db.run(

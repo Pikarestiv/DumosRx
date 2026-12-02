@@ -28,6 +28,7 @@ import { usePoOrderEditor } from "./use-po-order-editor";
 import { usePoOrderActions } from "./use-po-order-actions";
 import { PoLeaveUnsavedDialog } from "./po-leave-unsaved-dialog";
 import { useReloadOnLockHandover } from "./use-reload-on-lock-handover";
+import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
 
 interface PoOrderScreenProps {
   initialId: string | null;
@@ -59,6 +60,7 @@ export function PoOrderScreen({ initialId, defaultSupplierId, initialProductId }
   });
 
   const { draft, change, autosave } = editor;
+  useUnsavedWork(Boolean(autosave.saveError));
   const isWalkIn = draft.supplierId === SELF_PURCHASE_VENDOR_ID;
   const supplierName = isWalkIn
     ? "Self / Walk-in Purchase"

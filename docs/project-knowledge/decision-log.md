@@ -7,7 +7,8 @@ Significant product, business, operational, and architectural decisions. Link to
 ### DEC-001 — Documentation Rationalisation & Progressive AI Context Policy
 - **Date:** 2026-12-01
 - **Status:** Accepted
-- **Decision:** Keep existing technical/historical documents (`docs/FIXED_BUGS.md`, `docs/CLIENT_COMMENTS.md`, `docs/CLIENT_LIB_COMMENTS.md`, `docs/superpowers/plans/`, and the 3 large package `AGENTS.md` files) in place to preserve existing links, but stop auto-loading them. Govern all AI agents via [`../AI_CONTEXT_POLICY.md`](../AI_CONTEXT_POLICY.md) with a ~1,500–2,500 token `ALWAYS READ` baseline and section-targeted retrieval for package manuals.
+- **Decision:** Keep existing technical/historical documents (`docs/FIXED_BUGS.md`, `docs/CLIENT_COMMENTS.md`, `docs/CLIENT_LIB_COMMENTS.md`, and the 3 large package `AGENTS.md` files) in place to preserve existing links, but stop auto-loading them. Govern all AI agents via [`../AI_CONTEXT_POLICY.md`](../AI_CONTEXT_POLICY.md) with a ~1,500–2,500 token `ALWAYS READ` baseline and section-targeted retrieval for package manuals.
+- **Amendment (2026-12-02):** `docs/superpowers/plans/` was later removed (shipped build scripts, recoverable from git history); the one section worth keeping, the Android widget snapshot schema, moved into its spec.
 - **Reason:** `docs/` exceeded 1.1M tokens and the three package `AGENTS.md` files totalled ~280k tokens (~149k in `client/AGENTS.md` alone), causing severe unnecessary context consumption on ordinary tasks.
 
 ### DEC-002 — Storefront Tier Entitlements, Listing Caps & Owner Opt-In
@@ -33,3 +34,20 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Decision:** Keep the background pre-count sync (the A-211 mitigation stays; counting is not blocked behind the pull). When a row was counted while the pull was running and its system quantity changed, do not guess which baseline the counter meant and do not move a ticked "matches" row. Flag it "Stock changed during sync, confirm your count", show the entered value next to the new system quantity (hidden in Blind Count), and hold Review/Submit until every flagged row is confirmed or re-entered.
 - **Reason:** Whether a count taken mid-sync already reflects the sales the pull brought in is unknowable on the device; silently rebasing could post a wrong delta either way. A one-tap human confirmation is cheaper than either reverting to a blocking pull or guessing.
 - **Canonical Docs:** `client/AGENTS.md` ("Counting on a device that is behind sync"), `docs/KNOWN_BUGS.md` A-211.
+
+### DEC-005 — `show_online` is the single publish flag; `products.is_active` is deprecated
+- **Date:** 2026-12-02
+- **Status:** Accepted (owner decision, after A-439)
+- **Decision:** Whether a product is on the online storefront is controlled by `products.show_online` alone, and the flag must never be on while the product is not actually displayed. Stock and expiry stay derived at read time and each screen filters on them itself. `products.is_active` stops gating anything; retire the column when no shipped client writes it.
+- **Reason:** `is_active` had no deliberate writer; the only thing that set it to 0 was the A-439 dialog bug, which hid 296 products while their Show Online switch read on. One flag the owner can see and toggle is the only honest control.
+- **How the flag stays truthful:** per-product conditions are enforced on the sync write path (controlled drug, plan listing cap) with a version stamp so tills pull the correction, and the dialog disables the switch with a reason. Store-level conditions (online store switched off, plan without a storefront, suspended store) hide the whole storefront and are named next to the switch.
+- **Compat / when the shim can retire:** the server keeps the column and accepts `is_active` in pushes. Drop it only after every till runs a build containing A-440 (no client then reads or writes it) and the push payload allow-list and the client schema are updated in the same change, with a schema test run (`npm run test:schema`).
+- **Canonical Docs:** `docs/FIXED_BUGS.md` A-440 and A-439, `laravel-server/AGENTS.md` ("Which products a storefront lists", "Online listing cap"), `client/AGENTS.md` (A-439 paragraph, "Listing cap").
+
+### DEC-006 — A new web version is offered, not forced
+- **Date:** 2026-12-02
+- **Status:** Accepted (owner-approved design)
+- **Decision:** When a new service worker takes over an open browser/PWA page, show a persistent, non-blocking notice ("A new version is ready", Update now / Later) instead of reloading. Later re-reminds every 15 minutes and lets the next route change apply the update as a full page load, unless a screen has registered unsaved work (`registerUnsavedWork` / `useUnsavedWork` in `client/lib/utils/reload-guard.ts`). A failed chunk load still reloads once per build, after flushing registered saves.
+- **Reason:** The automatic reload wiped work held only in React state (A-444). A modal would interrupt a cashier mid-sale, so the notice is a toast. A route change is the natural safe point. Screens that autosave locally (PO drafts, cycle counts) are not registered; their flush hooks already cover a reload. The POS cart (while it has items or the payment dialog is open), the Add/Edit product dialog, stock receiving and a failing PO autosave are registered as unsaved work. The check runs after the route change, so it mainly protects work that survives navigation; a screen left behind has already dropped its React state, as before.
+- **Not applied to:** the Tauri desktop and Android apps, which bundle the client and update through `components/tauri/auto-updater.tsx` (desktop: silent patch download then "Restart to Apply"; major versions ask first; Android: a prompt to install the new build).
+- **Canonical Docs:** `client/AGENTS.md` ("Updates are offered, not forced"), `docs/FIXED_BUGS.md` A-444.

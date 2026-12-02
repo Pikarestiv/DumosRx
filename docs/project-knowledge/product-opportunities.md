@@ -56,3 +56,25 @@ Allowed statuses: `Idea` | `To Investigate` | `Under Evaluation` | `Approved` | 
 - **Trade-offs to evaluate:** roughly double the local data per extra store (Nest Amawbia alone has about 2,800 products and 3,500 batches); slower first syncs on weak devices; more load on a shared host that already cuts responses (`DUMOSRX-CLIENT-2J`); the tenant-scoping boundary that keeps staff out of other stores.
 - **Cheaper alternative:** finish an interrupted store's pull the next time that store is active, and pull `stock_batches` before `stock_movements` within a round. Not yet checked against the pull ordering.
 - **Dependencies:** `PullTenantScope`, per-store `_sync_state` windows (`docs/SYNC_PULL_PAGINATION.md`), `docs/state-machines/03-offline-sync-engine.md`. Roadmap pointer: `FEATURE_ROADMAP_SPEC.md`, "Owner accounts: sync every owned store on one till".
+
+### PO-008 — Interactive square crop when uploading a product image
+- **Status:** `Idea` (raised 2026-12-02)
+- **Problem:** a gallery upload is centre-cropped to a square and shrunk to 512px automatically (`squareCropSource` in `client/lib/product-images/compress.ts`), and the user never sees the result. An off-centre product, such as a tall bottle, can be cut. The camera path already captures a square (`square-camera-dialog.tsx`).
+- **Idea:** after choosing a file, show the square crop before upload. Smallest version: a preview with "Use this" and "Choose another". Fuller version: drag and zoom to reposition the crop.
+- **Trade-offs to evaluate:** a full cropper adds UI and touch handling and slows an owner adding dozens of products; the preview step is much cheaper. How the storefront card fits images (`object-contain` in the POS card; storefront fit not checked) decides how much a bad crop matters.
+- **Recommendation:** do not build yet. Revisit if customers report cut-off products, starting with the preview step.
+- **Dependencies:** `client/components/products/product-details/product-image-section.tsx`, `client/lib/hooks/use-product-image-upload.ts`.
+
+### PO-009 — Select mode with batch actions in the product catalog and services list
+- **Status:** `Idea` (raised 2026-12-02; deferred, the bulk "online store" action covers all products for now)
+- **Problem:** batch actions today (`Product actions` menu) act on the whole catalog or on whatever the filter shows, so an owner cannot pick specific rows. Show-online and hide-online are the main need; delete, change category and print labels are the others.
+- **Idea:** a select mode that puts a checkbox in front of every row (products first, then services) with a batch action bar: list on the online store, remove from it, delete, and later change category and print barcode labels.
+- **Hard parts:**
+  - Selection across pages (Nest Amawbia has about 2,800 products), so "select all N matching this filter" and a visible count.
+  - Delete is the dangerous action: soft-delete tombstones through sync, products with stock or sales history; reuse the existing delete guards and confirm with a count.
+  - Listing online must respect the plan's online listing cap and the rules that keep `show_online` truthful, and report how many were skipped and why.
+  - Services are a separate table with Enterprise-only storefront listing, so one shared selection hook with a per-list action set.
+  - Mobile: long-press to enter select mode with a bottom action bar; per-action permission gating; selection state that does not re-render every row on a 2,800-row list.
+- **Recommendation:** run a read-only design pass with mockups first, then build products, then services.
+- **Dependencies:** `client/components/products/product-actions-menu.tsx`, `bulk-show-online-actions.tsx`, `use-bulk-show-online-mutation.ts`, `lib/db/queries/product-visibility.ts`; roadmap pointer: `FEATURE_ROADMAP_SPEC.md`, "Select mode with batch actions".
+

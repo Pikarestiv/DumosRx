@@ -14,7 +14,7 @@ export const PROCUREMENT_GUIDES: GuideItem[] = [
       "Tap 'Create Order' and add an item. The header now reads 'Saved on this device', then 'Saved · synced' once the cloud has it. Tap 'Save now' any time you want to be sure.",
       "Just tap Back when you are done for now. There is no 'discard changes' question any more; the draft stays in the list as a Draft, with how old it is beside it. Only if this device could not save your last change are you asked whether to stay and retry or leave without it.",
       "Tap 'Create Order' again within a day and you are asked whether to continue your last order or start a new one.",
-      "Changed a quantity, cost, lot or expiry by mistake? Each changed field shows what it was with a 'revert' link, and Ctrl+Z (or the undo arrow) steps back through this visit's changes.",
+      "Changed a quantity, cost, lot or expiry by mistake? Each changed field gets a coloured border and a small undo arrow inside it: point at the arrow to see what it was, tap it to put that back, and Ctrl+Z (or the undo arrow) steps back through this visit's changes.",
       "If another till is editing the same order, you see 'Being edited on Counter 2' and can only look. Tap 'Take over' if that till has walked away. If two tills did change it, you are told and can load their version or keep yours as a new draft; if your till was offline, yours is kept as a 'Recovered copy' for you.",
       "To get rid of a draft, use the three dots in the header and 'Delete draft'. You have a few seconds to undo it.",
     ],

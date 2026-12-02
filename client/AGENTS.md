@@ -3684,7 +3684,26 @@ e2e/                       Playwright end-to-end specs
   confirmation sheet (or `ReceivePOPanel` for a receive-only role); a sent
   order through `ReceivePOPanel`. All of them share one item-entry UI
   (`POItemBuilder`/`POItemLedgerTable`/`POItemCardList`), which has only
-  the receiving column set; the Standard branch is gone.
+  the receiving column set; the Standard branch is gone. The table's eight
+  columns are Item, Received, New Cost, Expiry, Lot/Batch, Sell Price, Total
+  and delete (~970px min, so it fits a 1024px window without scrolling).
+  Stock and last cost are not columns: they are fixed-height captions
+  ("Stock N", "Last cost ₦X", `po-field-caption.tsx`) under Received and New
+  Cost, tied with `aria-describedby`. The Expiry caption is a countdown
+  ("in 45 days", "today", "expired 3 days ago", months past 100 days,
+  `lib/utils/expiry-countdown.ts`), red when within the store's
+  `expiry_warning_days` (default 90); Lot renders an empty caption so every
+  input lines up. "Last cost" is the cost of the most recent
+  non-adjustment batch (`getActiveProductsForPO`, falling back to the
+  weighted average only when no batch has a cost), **not** the average the
+  catalog's Avg Cost column shows (`LAST_COST_HINT` vs `AVG_COST_HINT`); it
+  never says "average" or "now". The "Last bought at X from Y (vs Z from W)"
+  cue under the item name appears only when two sources can be compared; walk-in
+  (supplier-less) purchases count as "Walk-in purchase" and an `Opening Stock`
+  import batch is not a purchase (A-445). The last cost (caption, New Cost
+  placeholder, phone card) is shown only with `view_cost_fields`
+  (`canViewCost`); the line Total still implies it (A-438). The row lives
+  in `po-item-ledger-row.tsx`.
   `purchase_orders.supplier_id` is **nullable** — a self/walk-in purchase
   (no real vendor) is represented as `NULL`, the same convention
   `sales.customer_id` uses for "Walk-in Customer"; the UI sentinel
@@ -3777,9 +3796,12 @@ e2e/                       Playwright end-to-end specs
   - **Undo and revert:** Ctrl+Z (outside an input, textarea or editable
     element, so native undo in a field is untouched) and the header's undo
     button step back through this session's edits (typing bursts grouped
-    within a second, 50 steps). Each changed quantity, cost, lot or expiry
-    shows "was X · revert" against the order as it was opened. Nothing is
-    kept across sessions.
+    within a second, 50 steps). Each quantity, cost, lot or expiry that
+    differs from the order as it was opened gets a tinted border and an
+    undo icon inside its left edge (`PORevertableField` in
+    `po-was-marker.tsx`, tooltip "Was X. Revert"); the icon is
+    `tabIndex={-1}` so Tab still runs Received → New Cost → Expiry → Lot.
+    Nothing is kept across sessions.
   - **Back and delete:** Back saves and leaves, with no discard prompt,
     unless the last save failed: then an AlertDialog offers Stay or Leave
     anyway (`po-leave-unsaved-dialog.tsx`). Leaving any other way (browser
@@ -4459,14 +4481,16 @@ than on history.
   (`quantity = 0`) still does not block, which is what keeps a sold-through
   product deletable. There is
   **no "deactivate" alternative offered for products, on purpose**:
-  `products.is_active` is read in exactly **two** places, both in
-  `lib/db/queries/inventory.ts` and both feeding the same inventory-dashboard
-  widget: `getStockBatchStats()`, which tests `p.is_active = 1` three times,
-  for `active_products`, `low_stock_count` and `critical_stock_count`, and —
-  since the `A-53` fix — `getLowStockAlerts()`, whose `(m.is_active = 1 OR
-  m.is_active IS NULL)` exists only to keep that card's drill-down list over
-  the same population as the count above it. So an `is_active = 0` product
-  drops out of those figures and that one list, and out of nothing else.
+  `products.is_active` is read by the inventory-dashboard widget
+  (`getStockBatchStats()` in `lib/db/queries/inventory-stats.ts`, for
+  `active_products`, `low_stock_count` and `critical_stock_count`, and —
+  since the `A-53` fix — `getLowStockAlerts()` in `inventory-alerts.ts`, which
+  keeps the card's drill-down list over the same population), by the PO line
+  suggestions (`po-line-intelligence.ts`) and stock-velocity insights
+  (`stock-velocity-insights.ts`), and on the server by
+  `StorefrontCatalogService::storeProducts()`, so an `is_active = 0` product
+  is also hidden from the public storefront and its checkout. The POS search,
+  the catalog list and reports do not filter on it, so the till shows nothing.
 
   **Low-stock card and its list.** `getStockBatchStats()`'s
   `low_stock_count + critical_stock_count` and `getLowStockAlerts()`' rows
@@ -4489,12 +4513,17 @@ than on history.
   subquery is strict too — admitting `store_id IS NULL` batches on one side
   only would recreate exactly the divergence the fix closes, so a legacy
   `store_id`-less batch is excluded from both the card and the list while a
-  store is active. The write path can already produce a `0`:
-  `components/products/add-product-dialog.tsx` sends
-  `is_active: status === "active" ? 1 : 0` from a `status` form field (no
-  visible control is currently wired to set it to anything but `"active"`,
-  but the code path exists). So the column is neither write-only nor
-  fully-read — it is a half-wired flag. Building a real deactivate feature
+  store is active. `products.is_active` is deprecated (A-440, DEC-005):
+  no reader filters on it any more (`getStockBatchStats`, `getLowStockAlerts`,
+  `getSiblingBranchExcessForProducts`, `getDeadStockExposure`, the server
+  storefront) and `AddProductDialog` no longer writes it at all: a create
+  relies on the column default of 1 (client schema and MySQL both), which
+  keeps old tills that still filter on it seeing new products, and an edit
+  leaves it out so the stored value stands. It used to derive it from
+  `transformProduct()`'s stock-based `status`, which deactivated every edited
+  out-of-stock, low-stock or expired product (`A-439`); `status` is a display
+  value only and must never be written back. `show_online` is the only
+  publish flag; `stock_batches.is_active` is a different, live column. Building a real deactivate feature
   on it would still mean adding a new `is_active` filter to **every**
   catalog/POS/report read before it could safely gate visibility anywhere,
   which is a much larger and riskier change than this feature warrants, and
@@ -5937,6 +5966,51 @@ backstop for that case. Tauri is unaffected — it loads `out/` off disk.
 `self` and reads the policy off `self.__swInternals`. The cache plumbing around
 it (`cache.keys()`/`delete`/`put`) is not unit-tested and needs a browser check
 after any change to it.
+
+### Updates are offered, not forced (A-444, DEC-006, 2026-12-02)
+
+`sw.js` still calls `skipWaiting()` after a successful precache and
+`clients.claim()` at the end of `activate()`, so a new deploy's worker takes
+over open pages at once and fires `controllerchange`. `PwaRegistrar` no longer
+reloads on that event. It shows one persistent sonner toast, "A new version is
+ready", with **Update now** (`reloadAfterFlush()`: run the `registerBeforeReload`
+flushes for up to 2 s, then reload) and **Later**. Closing or swiping the toast
+counts as Later. After Later:
+
+- the toast comes back every 15 minutes while the old page keeps running;
+- the next route change (`usePathname`) reloads the page, which is a full load
+  of the destination, unless `hasUnsavedWork()` is true. Then it waits for a
+  later route change.
+
+`hasUnsavedWork()` (`lib/utils/reload-guard.ts`) is true when the catalog's
+`useUnsavedEdit` guard holds an edit or any `registerUnsavedWork(isDirty)`
+callback returns true. `useUnsavedWork(flag)` (`lib/hooks/use-unsaved-work.ts`)
+registers while `flag` is true. Registered today: the Add/Edit Product dialog
+while open, the POS while the cart is non-empty or the payment dialog is open,
+the PO receiving panel while a PO is open, and the PO order screen while its
+autosave is failing. Do not register screens that autosave locally (PO drafts,
+cycle counts, stock adjustments, the persisted POS cart contents); their
+`registerBeforeReload` flush already covers a reload. A registration on a page
+component only matters while that component is still mounted after the route
+change (shared layouts, persisted stores); a page the user leaves unmounts and
+unregisters first.
+
+Unchanged: no notice and no reload when the page had no controller at load
+(first install); the module-level `hasPromptedForUpdate` flag stops repeated
+`controllerchange` events stacking notices. A failed lazy chunk still reloads
+once per build (`shouldReloadForChunkError`, A-257) from `GlobalErrorListener`
+and `ErrorBoundary`, now through `reloadAfterFlush()`. That matters more now: a
+page deferred across two deploys has lost its chunks to `activate()`'s prune.
+Next's own build-ID check can still turn a client navigation into a hard load
+after a deploy; the unsaved-work gate cannot stop that.
+
+Tauri does not use this path: the desktop and Android apps bundle `out/`
+(`frontendDist`) and update through `components/tauri/auto-updater.tsx`
+(desktop minor/patch: silent download, then a "Restart to Apply" banner; desktop
+major: asks first; Android: fetches `updater.json` and prompts to install the
+new build). Their webviews are not expected to register `sw.js`, but
+`PwaRegistrar` has no `isTauri()` check, so that rests on webview behaviour and
+has not been verified on a device.
 
 ## Tauri webview content-security policy
 
@@ -7623,7 +7697,7 @@ much, so don't promise instant updates anywhere.
 - **`canUseEcommerce` reads `store_url`** (with `ecommerce` as an alt key for an
   old saved config). Bundles before this change read `ecommerce` first with an
   Enterprise-only default, so a Pro owner on an old bundle still sees the
-  upgrade message on the Show Online switch until the till updates (A-429).
+  upgrade message on the List on online store switch until the till updates (A-429).
 - **Online Storefront card.** A plan without `storefront_enabled` sees an
   upgrade prompt instead of the address (naming Starter too once the plan map
   gives Starter a storefront, `useFeatureGate().starterHasStorefront`). An
@@ -7650,11 +7724,24 @@ much, so don't promise instant updates anywhere.
 - **Listing cap.** `useOnlineListingCap()` counts this store's listed products
   locally (`countListedProducts()`, `queryKeys.products.onlineListedCount`) and
   applies only with a `max_online_products` and `online_store_enabled = 1`. The
-  add/edit product dialog refuses to turn Show Online on for a product not
+  add/edit product dialog refuses to turn List on online store on for a product not
   already listed once the count reaches the cap (toast with
-  `overCapMessage()`), and a new product starts unlisted at the cap. Bulk
-  "Show online" publishes at most the remaining slots
-  (`setProductsShowOnline(..., maxToList)`). `OnlineListingCapBanner` on the
+  `overCapMessage()`), and a new product starts unlisted at the cap. The bulk
+  action (Product actions > "Online store visibility" > "List all products on
+  online store" / "Remove all products from online store",
+  `bulk-show-online-actions.tsx`) always covers every product of the active
+  store, never the catalog filter. Before confirming it runs
+  `previewBulkListing()` (`{ toList, controlled, listed }`, counting only rows
+  that would change) and recomputes the cap from that fresh `listed` count; a
+  full cap toasts `overCapMessage()` with no dialog. The dialog
+  (`lib/utils/bulk-online-listing.ts`) names the count, the plan's cap and how
+  many will actually be listed, and the controlled substances that will be
+  skipped; Remove names the listed count. `setProductsShowOnline(showOnline,
+  maxToList)` returns `{ changed, skippedCap, skippedControlled }`, never lists
+  an `is_controlled` product, and Remove also clears a controlled product left
+  listed by old data; the toast reports listed and skipped counts with each
+  reason. Wording uses "list"/"remove", never "offline" (that word means the
+  app's offline mode). `OnlineListingCapBanner` on the
   Products page shows when the cap is reached or exceeded. The server enforces
   the same cap on push and versions the row back if a device gets past this.
   For an `owner_opt_in_required` plan the cap applies only once the settings
@@ -7917,12 +8004,8 @@ what's already covered above:
 
 Before that, the **Procurement revamp**: replacing one-at-a-time PO item
 entry with the Moniebook-inspired bulk ledger table, and splitting
-Standard vs. Immediate PO types. Design doc at
-`docs/superpowers/specs/2026-08-29-procurement-revamp-design.md`,
-implementation plan at
-`docs/superpowers/plans/2026-08-29-procurement-revamp.md` (both worth
-reading before touching this area again — they carry the "why" behind the
-decisions summarized in Domain model essentials above). Key pieces, beyond
+Standard vs. Immediate PO types. The design doc and plan for it are no longer in the repo; the decisions
+are summarized in Domain model essentials above. Key pieces, beyond
 what's already covered above:
 
 - `getActiveProductsForPO()` (`lib/db/queries/procurement.ts`) returns the
@@ -8160,7 +8243,7 @@ Owner decision: profit uses the real FEFO batch cost, not the active-batch avera
 
 ## "Average cost" always carries a tooltip
 
-Average cost is a quantity-weighted blend across stock batches, and clients read a single number as "the cost". Wherever it is shown (catalog Avg Cost header, the cost breakdown popover's footer, product pricing card, PO "Current Cost" header and phone card) wrap the label in `HintTooltip` with `AVG_COST_HINT` / `CURRENT_COST_HINT` from `lib/constants/cost-hints.ts`. `SortableHeaderCell` takes a `tooltip` prop for sortable headers. Since sale COGS moved to the consumed batch cost (2026-11-18) the hint also says a sale is costed at the batch it sells from, not at the average; keep that sentence while the average is shown anywhere near profit.
+Average cost is a quantity-weighted blend across stock batches, and clients read a single number as "the cost". Wherever it is shown (catalog Avg Cost header, the cost breakdown popover's footer, product pricing card, PO "New Cost" header and phone card) wrap the label in `HintTooltip` with `AVG_COST_HINT` / `CURRENT_COST_HINT` from `lib/constants/cost-hints.ts`. `SortableHeaderCell` takes a `tooltip` prop for sortable headers. Since sale COGS moved to the consumed batch cost (2026-11-18) the hint also says a sale is costed at the batch it sells from, not at the average; keep that sentence while the average is shown anywhere near profit.
 
 ## Money inputs use `step="any"`
 

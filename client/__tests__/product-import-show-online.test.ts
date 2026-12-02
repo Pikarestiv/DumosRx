@@ -163,29 +163,28 @@ describe("setProductsShowOnline", () => {
     seed("b", null);
     seed("c", 1);
 
-    const changed = await setProductsShowOnline(true);
+    const result = await setProductsShowOnline(true);
 
-    expect(changed).toBe(2);
+    expect(result).toEqual({ changed: 2, skippedCap: 0, skippedControlled: 0 });
     expect(showOnlineFor("a")).toBe(1);
     expect(showOnlineFor("b")).toBe(1);
   });
 
-  it("only touches the filtered ids when given some", async () => {
+  it("never lists a controlled product and reports it as skipped (A-440)", async () => {
     seed("a", 0);
-    seed("b", 0);
+    db.run(`INSERT INTO products (id, name, selling_price, show_online, is_controlled, _deleted) VALUES ('ctl', 'ctl', 100, 0, 1, 0)`);
 
-    const changed = await setProductsShowOnline(true, ["a"]);
-
-    expect(changed).toBe(1);
-    expect(showOnlineFor("a")).toBe(1);
-    expect(showOnlineFor("b")).toBe(0);
+    expect(await setProductsShowOnline(true)).toEqual({ changed: 1, skippedCap: 0, skippedControlled: 1 });
+    expect(showOnlineFor("ctl")).toBe(0);
   });
 
-  it("hides products again", async () => {
+  it("removes products again, including a controlled one left listed by old data", async () => {
     seed("a", 1);
+    db.run(`INSERT INTO products (id, name, selling_price, show_online, is_controlled, _deleted) VALUES ('ctl', 'ctl', 100, 1, 1, 0)`);
 
-    expect(await setProductsShowOnline(false)).toBe(1);
+    expect((await setProductsShowOnline(false)).changed).toBe(2);
     expect(showOnlineFor("a")).toBe(0);
+    expect(showOnlineFor("ctl")).toBe(0);
   });
 
   it("is scoped to the active store", async () => {
@@ -193,7 +192,7 @@ describe("setProductsShowOnline", () => {
     seed("mine", 0, "store-1");
     seed("theirs", 0, "store-2");
 
-    const changed = await setProductsShowOnline(true);
+    const { changed } = await setProductsShowOnline(true);
 
     expect(changed).toBe(1);
     expect(showOnlineFor("mine")).toBe(1);

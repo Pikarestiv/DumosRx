@@ -33,10 +33,20 @@ class StorefrontListingCap
         return Product::where('store_id', $storeId)->where('show_online', true)->count();
     }
 
-    /** Forces show_online off on a product about to be listed past its store's cap; true when it did. */
+    /** Forces show_online off on a product that would not display (a controlled drug, or past its store's cap); true when it did. */
     public function withholdsListing(string $table, Model $model): bool
     {
-        if ($table !== 'products' || ! $model->getAttribute('show_online') || ! $model->getAttribute('store_id')) {
+        if ($table !== 'products' || ! $model->getAttribute('show_online')) {
+            return false;
+        }
+
+        if ($model->getAttribute('is_controlled')) {
+            $model->setAttribute('show_online', false);
+
+            return true;
+        }
+
+        if (! $model->getAttribute('store_id')) {
             return false;
         }
 

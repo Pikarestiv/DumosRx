@@ -7,9 +7,9 @@ import { authorizeToolCall } from "@/lib/assistant/permission-gate";
 import { suggestionExampleFor } from "@/lib/assistant/suggestion-examples";
 import { useAssistantPanel } from "@/lib/store/use-assistant-panel";
 import type { ToolContext } from "@/lib/assistant/types";
+import { expiryWarningDays } from "@/lib/utils/expiry-warning-days";
 
 const MAX_SUGGESTIONS = 5;
-const DEFAULT_EXPIRY_WARNING_DAYS = 90;
 
 function buildToolContext(
   user: { id: string; role: string; store_id?: string | null } | null,
@@ -22,7 +22,7 @@ function buildToolContext(
     user,
     permissionGroup,
     currencyCode: storeProfile?.currency,
-    expiryWarningDays: storeProfile?.expiry_warning_days ?? DEFAULT_EXPIRY_WARNING_DAYS,
+    expiryWarningDays: expiryWarningDays(storeProfile),
     storeType,
     t,
     now: new Date(),

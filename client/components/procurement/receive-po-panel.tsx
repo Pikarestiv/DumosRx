@@ -30,6 +30,7 @@ import {
 import { useDroppedReceiptSignal } from "@/lib/hooks/use-dropped-receipt-signal";
 import { OwedSettlementNotice } from "./owed-settlement-notice";
 import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
+import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
 
 export interface ReceivedItemPayload {
   po_item_id: string;
@@ -87,6 +88,7 @@ export function ReceivePOPanel({
   >({});
   const [showWarningModal, setShowWarningModal] = useState(false);
   const displayName = useDisplayName();
+  useUnsavedWork(Boolean(po));
   const isTabletUp = useMediaQuery("(min-width: 640px)");
   const mode = isTabletUp ? "ledger" : "standard";
   const { signal: droppedReceipt, dismiss: dismissDroppedReceipt } =

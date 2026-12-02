@@ -1,5 +1,7 @@
 # Traction Snapshot
 
+> **Valid as at 2026-11-17 only.** Everything below (customers, plan statuses, trial end dates, revenue, pipeline) is a snapshot taken on that date. It will drift: re-verify with the production query and the founder before quoting any of it, and update the date when you do.
+
 Point-in-time commercial facts used for the Techstars application, grant
 applications and investor conversations. These are founder-reported plus one
 production sales query; they are not derived from the codebase. Re-run the
@@ -7,8 +9,7 @@ query below and update the date when you reuse them.
 
 **As of 2026-11-17.** First production sale was 2026-09-22 (Nest, which was still trying the app out); Divamax went live in October. Say "late September" externally.
 
-## Customers
-
+## Customers (as at 2026-11-17)
 | Store | Segment | Status |
 | :--- | :--- | :--- |
 | Nest Pharmacy (Amawbia) + Enugu Agidi | Pharmacy | Free enterprise pilot until 2027-01-01. Switched from Moniepoint Moniebook and QuickBooks POS. 2 branch tills + 1 personal till. |
@@ -20,8 +21,7 @@ Paying: 2 stores on enterprise yearly plans, ₦300,000 total. Normalised MRR is
 ₦300,000 / 12 = **₦25,000** (enterprise yearly is ₦150,000, i.e. ₦12,500/month
 equivalent per store). No store is on a monthly plan yet.
 
-## Pipeline (unconverted)
-
+## Pipeline (unconverted) (as at 2026-11-17)
 - Austin Judith Pharmacies (referred by Cynthia): starts after finishing a stock audit on QuickBooks 2013 POS.
 - FC Digitals (Chisom): starts once his new branch opens; wants remote monitoring of sales staff to prevent fraud.
 - Pharm Favour (referred by Ifeoma of Austin Judith): asking whether it serves a hospital and a pharmacy.
@@ -31,13 +31,11 @@ equivalent per store). No store is on a monthly plan yet.
 Most leads came by referral without pressure. Active cold-DM and ad marketing
 begins after the app stabilised (November 2026).
 
-## Storefront
-
+## Storefront (as at 2026-11-17)
 Live for Nest, Cutis, Divamax and Epik Footwears. No orders placed through one
 yet; stores reported being glad to have an online presence.
 
-## Sales through the system (production)
-
+## Sales through the system (production) (as at 2026-11-17)
 All-time, completed, non-deleted: **2,728 sales, ₦20,634,027, first sale
 2026-09-22.** The founder's own test store (Pikachuu Stores) has zero sales, so
 the totals are clean. Per store: Nest Enugu Agidi 2,154, Nest Amawbia 388,
@@ -68,8 +66,7 @@ WHERE s.deleted_at IS NULL AND s.payment_status = 'completed'
 GROUP BY st.name, month ORDER BY month DESC, naira_value DESC;
 ```
 
-## Plan prices
-
+## Plan prices (as at 2026-11-17)
 Live prices are in `system_configs` (key `subscription_plans`), not in code.
 `docs/GTM_STRATEGY.md` and `client/lib/constants/subscription-plans-catalog.ts`
 carry only launch targets and fallbacks (the Starter price was cut from
@@ -93,20 +90,17 @@ Re-read the live value with:
 SELECT value FROM system_configs WHERE `key` = 'subscription_plans';
 ```
 
-## Competitors met in the field
-
+## Competitors met in the field (as at 2026-11-17)
 Moniepoint Moniebook (strongest; Nest switched from it, and Cutis chose us while it was courting them),
 cracked QuickBooks 2013 POS (offline only), VirtualRx, Shopkite, Orda, SwiftPOS.
 
-## Market size
-
+## Market size (as at 2026-11-17)
 ~25,000 pharmacies and patent medicine stores nationally (PSN figure cited in
 a Moniepoint case study; mixes both). PCN registered Abuja premises: 1,084
 (December 2024). No single clean national pharmacy-only count was found.
 Patent medicine vendors are part of the addressable market.
 
-## Founder and references
-
+## Founder and references (as at 2026-11-17)
 Okwudili Joshua Odumodu, sole founder of DumosRx. B.Eng Chemical Engineering,
 Nnamdi Azikiwe University, 2008–2013; self-taught developer; 6+ years
 building web applications; installed pharmacy software for pharmacies.
@@ -119,21 +113,18 @@ Currently contracts part-time as an AI trainer and evaluator (Handshake AI,
 Outlier, Mercor) since January 2026. References: Cynthia Adaeze (Nest, customer)
 and Obinna Odumodu (software engineer, 15+ years).
 
-## Techstars
-
+## Techstars (as at 2026-11-17)
 Spring 2027 programs close 2026-11-18 per third-party listings (cutoff time not
 confirmed on techstars.com).
 
-## Origin dates
-
+## Origin dates (as at 2026-11-17)
 Building started 2025-08-16 (first commit); full-time on it from January 2026.
 Divamax (Cameroon, referred by Cynthia) became the first paying customer on
 2026-09-16, so the first customer is outside Nigeria. Cynthia's earlier
 QuickBooks installation crashed and took her data, which is where the
 data-loss pain point in the pitch comes from.
 
-## Why stores switch (from the founder)
-
+## Why stores switch (from the founder) (as at 2026-11-17)
 Main pain points: crashes and data loss (cloud sync fixes both), expiry and
 low-stock tracking, remote monitoring of staff and branches, and online-only
 systems that need a constant connection to reach their data.

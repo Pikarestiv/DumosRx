@@ -4,5 +4,5 @@ alwaysApply: true
 ---
 
 Read `.agents/AGENTS.md` and `docs/AI_CONTEXT_POLICY.md` before starting work.
-Use `docs/README.md` to locate domain docs on demand. Never auto-load full package `AGENTS.md` files (`client/`, `web/`, `laravel-server/`), `docs/FIXED_BUGS.md`, `docs/CLIENT*_COMMENTS.md`, or `docs/superpowers/plans/`.
+Use `docs/README.md` to locate domain docs on demand. Never auto-load full package `AGENTS.md` files (`client/`, `web/`, `laravel-server/`), `docs/FIXED_BUGS.md`, or `docs/CLIENT*_COMMENTS.md`.
 When creating, editing, or reviewing tests, also read `.agents/skills/strict-testing/SKILL.md`.

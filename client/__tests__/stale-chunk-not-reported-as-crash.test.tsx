@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
+import { registerBeforeReload } from "@/lib/utils/reload-guard";
 
 const logCrashMock = vi.fn(async (..._args: unknown[]) => {});
 
@@ -16,8 +17,9 @@ describe("GlobalErrorListener and stale chunks", () => {
   beforeEach(async () => {
     ({ GlobalErrorListener } = await import("@/components/tauri/global-error-listener"));
     logCrashMock.mockClear();
-    reloadSpy.mockClear();
+    reloadSpy.mockReset();
     window.sessionStorage.clear();
+    window.localStorage.clear();
     Object.defineProperty(window, "location", {
       value: { ...window.location, reload: reloadSpy },
       writable: true,
@@ -33,13 +35,25 @@ describe("GlobalErrorListener and stale chunks", () => {
     window.dispatchEvent(new ErrorEvent("error", { error, message }));
   };
 
-  it("reloads a stale chunk without reporting it as a fatal crash", () => {
+  it("reloads a stale chunk without reporting it as a fatal crash", async () => {
     render(<GlobalErrorListener><div /></GlobalErrorListener>);
 
     fireError("Unexpected token '<'");
 
-    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(reloadSpy).toHaveBeenCalledTimes(1));
     expect(logCrashMock).not.toHaveBeenCalled();
+  });
+
+  it("lets registered saves land before the chunk reload", async () => {
+    const events: string[] = [];
+    reloadSpy.mockImplementation(() => events.push("reload"));
+    const unregister = registerBeforeReload(() => { events.push("saved"); return Promise.resolve(); });
+    render(<GlobalErrorListener><div /></GlobalErrorListener>);
+
+    fireError("Loading chunk 812 failed.");
+
+    await waitFor(() => expect(events).toEqual(["saved", "reload"]));
+    unregister();
   });
 
   /** If the reload already happened and it is still broken, that is real. */

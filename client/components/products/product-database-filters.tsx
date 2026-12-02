@@ -2,10 +2,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { FilterPill } from "@/components/ui/filter-pill";
 import { catalogStatusLabel } from "./catalog-status";
 import { ProductActionsMenu } from "./product-actions-menu";
-import {
-  UNCATEGORIZED_CATEGORY_VALUE,
-  UNCATEGORIZED_CATEGORY_LABEL,
-} from "@/lib/constants/categories";
+import { useCategoryFilterOptions } from "./use-category-filter-options";
 import type { Product } from "./types";
 
 interface ProductDatabaseFiltersProps {
@@ -22,7 +19,7 @@ interface ProductDatabaseFiltersProps {
   missingExpiryCount?: number;
   onManageCategories: () => void;
   onProductsChanged: () => void;
-  // Currently-filtered product ids, so Export and the bulk online-visibility action both default to what's on screen — undef…
+  // Currently-filtered product ids, so Export defaults to what's on screen — undef…
   // Rationale: docs/CLIENT_COMMENTS.md#block-components-products-product-database-filters-tsx-L21
   filteredProductIds?: string[];
   labelProducts?: Product[];
@@ -45,6 +42,7 @@ export function ProductDatabaseFilters({
   filteredProductIds,
   labelProducts,
 }: ProductDatabaseFiltersProps) {
+  const categoryOptions = useCategoryFilterOptions(categories);
   // Search bar + filter pills render standalone above the card on mobile (see ProductDatabase).
   // This whole panel is desktop-only to avoid leaving an empty padded/bordered row on mobile.
   return (
@@ -68,15 +66,7 @@ export function ProductDatabaseFilters({
           label="Category"
           value={categoryFilter}
           onValueChange={setCategoryFilter}
-          options={categories.map((c) => ({
-            value: c,
-            label:
-              c === "all"
-                ? "All"
-                : c === UNCATEGORIZED_CATEGORY_VALUE
-                  ? UNCATEGORIZED_CATEGORY_LABEL
-                  : c,
-          }))}
+          options={categoryOptions}
         />
         <FilterPill
           label="Inventory"

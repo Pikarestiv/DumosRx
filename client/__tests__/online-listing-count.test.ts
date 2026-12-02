@@ -47,29 +47,40 @@ describe("online listing count and capped bulk publishing", () => {
     expect(await visibility.countListedProducts()).toBe(2);
   });
 
+  it("previews what a whole-store listing would change", async () => {
+    seed("listed", 1);
+    seed("x", 0);
+    seed("y", 0);
+    seed("gone", 0, "store-1", 1);
+    seed("elsewhere", 0, "store-2");
+    db.run(`INSERT INTO products (id, name, selling_price, show_online, is_controlled, store_id, _deleted) VALUES ('ctl', 'ctl', 100, 0, 1, 'store-1', 0)`);
+
+    expect(await visibility.previewBulkListing()).toEqual({ toList: 2, controlled: 1, listed: 1 });
+  });
+
   it("publishes no more than the slots left", async () => {
     seed("listed", 1);
     seed("x", 0);
     seed("y", 0);
     seed("z", 0);
 
-    expect(await visibility.setProductsShowOnline(true, undefined, 2)).toBe(2);
+    expect(await visibility.setProductsShowOnline(true, 2)).toEqual({ changed: 2, skippedCap: 1, skippedControlled: 0 });
     expect(listed()).toBe(3);
   });
 
   it("publishes nothing once there are no slots left", async () => {
     seed("x", 0);
 
-    expect(await visibility.setProductsShowOnline(true, undefined, 0)).toBe(0);
+    expect(await visibility.setProductsShowOnline(true, 0)).toEqual({ changed: 0, skippedCap: 1, skippedControlled: 0 });
     expect(listed()).toBe(0);
   });
 
   it("is unlimited without a slot count and never limits hiding", async () => {
     seed("x", 0);
     seed("y", 0);
-    expect(await visibility.setProductsShowOnline(true)).toBe(2);
+    expect((await visibility.setProductsShowOnline(true)).changed).toBe(2);
 
-    expect(await visibility.setProductsShowOnline(false, undefined, 0)).toBe(2);
+    expect((await visibility.setProductsShowOnline(false, 0)).changed).toBe(2);
     expect(listed()).toBe(0);
   });
 });

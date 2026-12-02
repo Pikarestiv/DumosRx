@@ -15,6 +15,7 @@ import { ProductFormFields } from "./product-form-fields";
 import {
   emptyProductForm,
   productFormFromEditing,
+  applyProductFormChange,
   useProductSuggestions,
 } from "./add-product-form-state";
 import type { NewProductPayload } from "@/lib/types/product";
@@ -24,6 +25,7 @@ import { useDuplicateProducts } from "@/lib/hooks/use-duplicate-products";
 import { useOnlineListingCap } from "@/lib/hooks/use-online-listing-cap";
 import { overCapMessage, refusesNewListing } from "@/lib/utils/storefront-entitlements";
 import { toast } from "sonner";
+import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
 
 interface AddProductDialogProps {
   open: boolean;
@@ -101,6 +103,8 @@ export function AddProductDialog({
     }
   }
 
+  useUnsavedWork(open);
+
   const listingCap = useOnlineListingCap();
   const alreadyListed = Boolean(editingProduct?.showOnline);
   if (formData.showOnline && refusesNewListing(listingCap, { turningOn: true, alreadyListed })) {
@@ -158,10 +162,6 @@ export function AddProductDialog({
   };
 
   const submitProduct = (keepOpen: boolean) => {
-    // Determine status
-    const status: Product["status"] = formData.status || "active";
-
-    // Convert to snake_case for backend
     const payload = {
       ...(editingProduct?.id ? { id: editingProduct.id } : {}),
       name: formData.name,
@@ -178,7 +178,6 @@ export function AddProductDialog({
       base_unit: formData.baseUnit,
       bulk_unit: formData.bulkUnit,
       units_per_bulk: formData.unitsPerBulk,
-      is_active: status === "active" ? 1 : 0,
       show_online: formData.showOnline ? 1 : 0,
       requires_prescription: formData.requiresPrescription ? 1 : 0,
       is_controlled: formData.isControlled ? 1 : 0,
@@ -197,7 +196,7 @@ export function AddProductDialog({
       toast.error(overCapMessage(listingCap.cap ?? 0, listingCap.tier));
       return;
     }
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => applyProductFormChange(prev, field, value));
   };
 
   return (

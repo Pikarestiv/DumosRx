@@ -54,6 +54,7 @@ interface DatePickerInputProps {
   // Accessible name for the text input, for the dense ledger tables where the visible column header is not programmatically…
   // Rationale: docs/CLIENT_COMMENTS.md#block-components-ui-date-picker-input-tsx-L62
   ariaLabel?: string;
+  ariaDescribedBy?: string;
   disabled?: boolean;
   // Bounds for the calendar's quick month/year dropdown jump:
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-ui-date-picker-input-tsx-L67
@@ -72,6 +73,7 @@ export function DatePickerInput({
   inputClassName,
   placeholder = "DD/MM/YYYY",
   ariaLabel,
+  ariaDescribedBy,
   disabled = false,
   fromYear,
   toYear,
@@ -169,6 +171,7 @@ export function DatePickerInput({
           type="text"
           inputMode="numeric"
           aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
           placeholder={placeholder}
           value={inputValue}
           onChange={handleInputChange}

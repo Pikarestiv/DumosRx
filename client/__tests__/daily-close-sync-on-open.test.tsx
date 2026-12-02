@@ -77,7 +77,7 @@ describe("Daily Close syncs when it opens", () => {
 
   describe("after a sync that could not refresh", () => {
     beforeEach(() => {
-      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
       sync.mockResolvedValue({ success: false, pushed: 0, pulled: 0, error: "Server error" });
     });
 
@@ -92,6 +92,7 @@ describe("Daily Close syncs when it opens", () => {
       render(<DailyCloseSyncNote />);
       expect(await screen.findByRole("note")).toBeTruthy();
 
+      vi.advanceTimersByTime(5);
       recordSyncOutcome({ success: true, pushed: 0, pulled: 2 });
       await waitOnePoll();
 
@@ -100,7 +101,7 @@ describe("Daily Close syncs when it opens", () => {
 
     it("keeps the note when the only recorded success came before the page went stale", async () => {
       recordSyncOutcome({ success: true, pushed: 0, pulled: 2 });
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      vi.advanceTimersByTime(5);
       render(<DailyCloseSyncNote />);
       expect(await screen.findByRole("note")).toBeTruthy();
 

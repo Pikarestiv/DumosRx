@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { queryKeys } from "@/lib/query-keys";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 import { useStockVisibility } from "@/lib/hooks/use-stock-visibility";
+import { expiryWarningDays } from "@/lib/utils/expiry-warning-days";
 
 interface AttentionItem {
   type: "expiring" | "critical" | "low";
@@ -60,7 +61,7 @@ export function NeedsAttention({ stockData, onSelectProduct }: NeedsAttentionPro
   const { storeProfile } = useStore();
   const capsClass = useUppercaseDisplayClass();
   const { canSeeQuantities } = useStockVisibility();
-  const expiryDays = storeProfile?.expiry_warning_days || 90;
+  const expiryDays = expiryWarningDays(storeProfile);
 
   const { data: expiringBatchesData } = useQuery({
     ...queryKeys.stockBatches.expiring(expiryDays),

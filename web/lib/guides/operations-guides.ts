@@ -68,7 +68,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     summary:
       "Launch a professional customer-facing webstore under your brand. Customers can browse your shop, order online for pickup/delivery, and read about your store, branches and policies on one home page.",
     steps: [
-      "Products in your catalog automatically list online unless 'Show Online' is turned off.",
+      "Products in your catalog automatically list online unless 'List on online store' is turned off.",
       "Share your branded storefront URL (e.g. dumosrx.com/s/your-pharmacy) with customers on WhatsApp and social media.",
       "Customers can switch between branches, search available medicines, and complete purchases via Paystack.",
       "Your home page opens with your tagline and an open/closed status, then shows your best sellers from the last 90 days (refreshed nightly, in-stock items first), how ordering works, and a footer with your address and hours, so keep those details current in the app.",
@@ -93,7 +93,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Choose an accent colour from the swatches or type your own hex code. If the text on it would be hard to read, you will see a warning.",
       "Add a tagline, your WhatsApp number and a pickup time, and set your opening hours day by day. Your storefront then shows 'Open until 6:00 pm' or 'Closed, opens tomorrow at 8:00 am' automatically.",
       "Choose a default language and tick 'Let customers switch language' to show an English/French switch. Product names and your tagline stay exactly as you wrote them.",
-      "Press 'Save look & details'. Your storefront updates within about 15 minutes, once the next site rebuild finishes.",
+      "Press 'Save look & details'. Your storefront updates once the next site rebuild finishes, which can take a while depending on your plan.",
     ],
     proTip:
       "Products without a price show 'Price on request' with an Ask button that opens WhatsApp with a ready-made message, so a WhatsApp number turns every unpriced item into a lead. With no WhatsApp number, the button becomes a Call link to the store phone.",

@@ -40,8 +40,7 @@ Never include these in default context; open only by exact ID, anchor, or explic
 - `docs/FIXED_BUGS.md` (~280k tok) — lookup by `A-*` ID only
 - `docs/KNOWN_BUGS.md` (~39k tok) — search by ID/keyword, never read whole file
 - `docs/CLIENT_COMMENTS.md` (~136k tok), `docs/CLIENT_LIB_COMMENTS.md` (~111k tok), `docs/SYNC_SERVER_RATIONALE.md` (~18k tok) — lookup by `#anchor` only
-- `docs/superpowers/plans/*` (~260k tok historical plans/handoffs)
-- `docs/STOREFRONT_REVIEW.md`, `docs/BUG_REVIEW_PROMPT.md`, `docs/dumosrx-seed-*.md`, `docs/partner-sop/*`, `docs/storefront-redesign/*.png`, `docs/*.pdf`
+- `docs/STOREFRONT_REVIEW.md`, `docs/partner-sop/*`, `docs/storefront-redesign/*.png`, `docs/*.pdf`
 
 ---
 

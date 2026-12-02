@@ -2,6 +2,9 @@ import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import { roundMoney } from "@/lib/utils/pos-calculations";
 
+const WALK_IN_SUPPLIER_ID = "walk-in";
+const WALK_IN_SUPPLIER_NAME = "Walk-in purchase";
+
 export interface SupplierPriceQuote {
   supplierId: string;
   supplierName: string;
@@ -68,20 +71,21 @@ export async function getSupplierPriceInsightsForProducts(
   const poRows = await query<RawPurchaseQuoteRow>(
     `SELECT
        poi.product_id,
-       po.supplier_id,
-       s.name AS supplier_name,
+       COALESCE(po.supplier_id, '${WALK_IN_SUPPLIER_ID}') AS supplier_id,
+       COALESCE(s.name, '${WALK_IN_SUPPLIER_NAME}') AS supplier_name,
        poi.unit_cost,
        poi.units_per_bulk,
        poi.cost_price_override,
        COALESCE(po.received_at, po.order_date, po.created_at, poi.created_at, '') AS recorded_at
      FROM purchase_order_items poi
      JOIN purchase_orders po ON po.id = poi.po_id
-     JOIN suppliers s ON s.id = po.supplier_id
+     LEFT JOIN suppliers s ON s.id = po.supplier_id
      WHERE poi.product_id IN (${inList})
        AND (poi._deleted = 0 OR poi._deleted IS NULL)
        AND (po._deleted = 0 OR po._deleted IS NULL)
-       AND (s._deleted = 0 OR s._deleted IS NULL)
-       AND COALESCE(po.status, 'pending') != 'cancelled'
+       AND (po.supplier_id IS NULL OR s.id IS NOT NULL)
+       AND (s.id IS NULL OR s._deleted = 0 OR s._deleted IS NULL)
+       AND (COALESCE(poi.quantity_received, 0) > 0 OR po.received_at IS NOT NULL OR COALESCE(po.status, 'pending') IN ('received', 'partial'))
        ${excludePoId ? "AND po.id != ?" : ""}
        ${storeId ? "AND po.store_id = ?" : ""}
      ORDER BY recorded_at DESC`,
@@ -94,17 +98,19 @@ export async function getSupplierPriceInsightsForProducts(
   const batchRows = await query<RawBatchQuoteRow>(
     `SELECT
        sb.product_id,
-       sb.supplier_id,
-       s.name AS supplier_name,
+       COALESCE(sb.supplier_id, '${WALK_IN_SUPPLIER_ID}') AS supplier_id,
+       COALESCE(s.name, '${WALK_IN_SUPPLIER_NAME}') AS supplier_name,
        sb.cost_price,
        COALESCE(sb.created_at, '') AS recorded_at
      FROM stock_batches sb
-     JOIN suppliers s ON s.id = sb.supplier_id
+     LEFT JOIN suppliers s ON s.id = sb.supplier_id
      WHERE sb.product_id IN (${inList})
        AND (sb._deleted = 0 OR sb._deleted IS NULL)
-       AND (s._deleted = 0 OR s._deleted IS NULL)
+       AND (sb.supplier_id IS NULL OR s.id IS NOT NULL)
+       AND (s.id IS NULL OR s._deleted = 0 OR s._deleted IS NULL)
        AND sb.cost_price > 0
        AND COALESCE(sb.batch_number, '') NOT LIKE 'ADJ-%'
+       AND COALESCE(sb.batch_number, '') != 'Opening Stock'
        ${storeId ? "AND (sb.store_id = ? OR sb.store_id IS NULL)" : ""}
      ORDER BY recorded_at DESC`,
     batchParams,
@@ -278,7 +284,6 @@ export async function getSiblingBranchExcessForProducts(
        AND (sb.expiry_date IS NULL OR sb.expiry_date = '' OR date(sb.expiry_date) > date('now'))
      WHERE p.store_id != ?
        AND (p._deleted = 0 OR p._deleted IS NULL)
-       AND (p.is_active = 1 OR p.is_active IS NULL)
        AND (LOWER(TRIM(p.name)) IN (${normalizePlaceholders(localNames.length)})${barcodeClause}${nonAsciiNameClause})
      GROUP BY p.id
      HAVING SUM(sb.quantity) > 0

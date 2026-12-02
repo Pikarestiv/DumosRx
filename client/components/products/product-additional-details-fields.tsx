@@ -198,6 +198,7 @@ export function ProductAdditionalDetailsFields({
           <Switch
             id="showOnline"
             checked={formData.showOnline}
+            disabled={formData.isControlled}
             onCheckedChange={(checked) => {
               if (checked && !canUseEcommerce) {
                 toast.error(getUpgradeMessage('store_url', "Upgrade to a premium plan to sell this product on your online store."));
@@ -207,7 +208,9 @@ export function ProductAdditionalDetailsFields({
             }}
           />
           <span className="text-xs text-muted-foreground">
-            List this product on your online store (also requires Online Store enabled in Settings)
+            {formData.isControlled
+              ? "Controlled substances can't be sold in your online store."
+              : "List this product on your online store (also requires Online Store enabled in Settings)"}
           </span>
         </div>
       </div>

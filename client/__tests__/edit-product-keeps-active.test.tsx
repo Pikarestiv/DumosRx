@@ -125,10 +125,10 @@ describe("saving the product dialog never ties is_active to stock", () => {
     expect(storedIsActive()).toBe(0);
   });
 
-  it("creates a new product active", async () => {
+  it("creates a new product active through the column default without writing is_active (A-440)", async () => {
     const payload = await saveThroughDialog(null, /^add product$/i);
 
-    expect(payload.is_active).toBe(1);
+    expect("is_active" in payload).toBe(false);
     expect(db.exec("SELECT is_active FROM products WHERE name = 'ibuprofen'")[0]?.values[0]?.[0]).toBe(1);
   });
 });

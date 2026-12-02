@@ -20,7 +20,7 @@ import { ProductName } from "@/components/ui/product-name";
 import { EditProductPencil } from "@/components/products/edit-product-pencil";
 import { useHasTouchCapability } from "@/lib/hooks/use-has-touch-capability";
 import { HintTooltip } from "@/components/ui/hint-tooltip";
-import { CURRENT_COST_HINT } from "@/lib/constants/cost-hints";
+import { LAST_COST_HINT } from "@/lib/constants/cost-hints";
 import { cn } from "@/lib/utils";
 import { POLineIntelligenceCues } from "./po-line-intelligence-cues";
 import type {
@@ -108,8 +108,8 @@ const POItemCard = React.memo(function POItemCard({
             {canViewCost && (
               <>
                 {" · "}
-                <HintTooltip text={CURRENT_COST_HINT}>
-                  <span tabIndex={0}>Current Cost</span>
+                <HintTooltip text={LAST_COST_HINT}>
+                  <span tabIndex={0}>Last cost</span>
                 </HintTooltip>
                 : {formatCurrency(currentCost)}
               </>

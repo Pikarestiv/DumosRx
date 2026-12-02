@@ -22,7 +22,7 @@ export function POLineIntelligenceCues({
   onRequestTransfer,
 }: POLineIntelligenceCuesProps) {
   const formatCurrency = useFormatCurrency();
-  const showPrice = canViewCost && Boolean(priceInsight);
+  const showPrice = canViewCost && Boolean(priceInsight?.comparisonQuote);
   const showRebalance = Boolean(rebalance);
 
   if (!showPrice && !showRebalance) return null;

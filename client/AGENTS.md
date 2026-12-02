@@ -3687,13 +3687,20 @@ e2e/                       Playwright end-to-end specs
   the receiving column set; the Standard branch is gone. The table's eight
   columns are Item, Received, New Cost, Expiry, Lot/Batch, Sell Price, Total
   and delete (~970px min, so it fits a 1024px window without scrolling).
-  Stock and current cost are not columns: they are fixed-height captions
-  ("Stock N", "Now ₦X", `po-field-caption.tsx`) under Received and New
+  Stock and last cost are not columns: they are fixed-height captions
+  ("Stock N", "Last cost ₦X", `po-field-caption.tsx`) under Received and New
   Cost, tied with `aria-describedby`. The Expiry caption is a countdown
   ("in 45 days", "today", "expired 3 days ago", months past 100 days,
   `lib/utils/expiry-countdown.ts`), red when within the store's
   `expiry_warning_days` (default 90); Lot renders an empty caption so every
-  input lines up. The current cost (caption, New Cost
+  input lines up. "Last cost" is the cost of the most recent
+  non-adjustment batch (`getActiveProductsForPO`, falling back to the
+  weighted average only when no batch has a cost), **not** the average the
+  catalog's Avg Cost column shows (`LAST_COST_HINT` vs `AVG_COST_HINT`); it
+  never says "average" or "now". The "Last bought at X from Y (vs Z from W)"
+  cue under the item name appears only when two sources can be compared; walk-in
+  (supplier-less) purchases count as "Walk-in purchase" and an `Opening Stock`
+  import batch is not a purchase (A-444). The last cost (caption, New Cost
   placeholder, phone card) is shown only with `view_cost_fields`
   (`canViewCost`); the line Total still implies it (A-438). The row lives
   in `po-item-ledger-row.tsx`.

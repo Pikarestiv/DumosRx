@@ -126,6 +126,46 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     expect(formatted).toBe("Last bought at ₦1,550 from XYZ Pharma (vs ₦1,400 from Fidson)");
   });
 
+  it("does not treat an Opening Stock import batch as something that was bought", async () => {
+    db.run(`INSERT INTO suppliers (id, store_id, name) VALUES ('sup-system', 'branch-a', 'System')`);
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-open', 'branch-a', 'Visita Soap', 'Unit')`);
+    db.run(
+      `INSERT INTO stock_batches (id, product_id, store_id, supplier_id, batch_number, quantity, cost_price, created_at)
+       VALUES ('b-open', 'p-open', 'branch-a', 'sup-system', 'Opening Stock', 0, 650, '2026-10-13T14:05:15Z')`,
+    );
+
+    expect((await getSupplierPriceInsightsForProducts(["p-open"])).get("p-open")).toBeUndefined();
+  });
+
+  it("counts a purchase with no supplier as a walk-in quote, so a newer walk-in price is the last bought", async () => {
+    db.run(`INSERT INTO suppliers (id, store_id, name) VALUES ('sup-emzor', 'branch-a', 'Emzor')`);
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-walk', 'branch-a', 'Visita Soap', 'Unit')`);
+    db.run(
+      `INSERT INTO stock_batches (id, product_id, store_id, supplier_id, batch_number, quantity, cost_price, created_at)
+       VALUES ('b-emzor', 'p-walk', 'branch-a', 'sup-emzor', 'EM-1', 5, 650, '2026-10-20T10:00:00Z'),
+              ('b-walk', 'p-walk', 'branch-a', NULL, '0CC0BA63', 20, 900, '2026-11-21T00:18:21Z')`,
+    );
+
+    const insight = (await getSupplierPriceInsightsForProducts(["p-walk"])).get("p-walk");
+    expect([insight?.lastQuote.supplierName, insight?.lastQuote.baseUnitCost]).toEqual(["Walk-in purchase", 900]);
+    expect([insight?.comparisonQuote?.supplierName, insight?.comparisonQuote?.baseUnitCost]).toEqual(["Emzor", 650]);
+    expect(formatSupplierPriceComparison(insight!, (n) => `₦${n.toLocaleString()}`)).toBe(
+      "Last bought at ₦900 from Walk-in purchase (vs ₦650 from Emzor)",
+    );
+  });
+
+  it("shows no last-bought line when there is only one source to compare against", () => {
+    const lastQuote = { supplierId: "walk-in", supplierName: "Walk-in purchase", baseUnitCost: 900, recordedAt: "2026-11-21" };
+    const { container } = render(
+      <POLineIntelligenceCues
+        priceInsight={{ productId: "p-walk", lastQuote, comparisonQuote: null, hasCheaperAlternative: false }}
+        canViewCost
+        canTransfer={false}
+      />,
+    );
+    expect(container.textContent).toBe("");
+  });
+
   it("flags excess or expiring stock in Branch B when ordering for Branch A and pre-fills TransferStockDialog", async () => {
     db.run(
       `INSERT INTO products (id, store_id, name, strength, barcode, reorder_level)

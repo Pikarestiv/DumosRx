@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { POItemLedgerTable, type POLineItemDraft } from "@/components/procurement/po-item-ledger-table";
 import { POItemCardList } from "@/components/procurement/po-item-card-list";
 import type { POProduct } from "@/lib/db/queries/procurement";
+import { LAST_COST_HINT } from "@/lib/constants/cost-hints";
 
 const storeProfile = vi.hoisted(() => ({ currency: "NGN", expiry_warning_days: undefined as number | undefined }));
 
@@ -71,15 +72,16 @@ afterEach(() => {
 });
 
 describe("purchase order item table", () => {
-  it("shows stock and current cost as captions tied to their inputs", () => {
+  it("shows stock and the last cost as captions tied to their inputs", () => {
     renderTable();
     expect(describedBy(screen.getByRole("spinbutton", { name: "Received for Oud Noir" }))).toBe("Stock on hand 14");
-    expect(describedBy(screen.getByRole("spinbutton", { name: "New Cost for Oud Noir" }))).toBe("Current cost ₦2,200");
+    expect(describedBy(screen.getByRole("spinbutton", { name: "New Cost for Oud Noir" }))).toBe("Last cost, from your most recent batch: ₦2,200");
     expect(screen.getByText("Stock 14")).toBeTruthy();
-    expect(screen.getByText("Now ₦2,200")).toBeTruthy();
+    expect(screen.getByText("Last cost ₦2,200")).toBeTruthy();
+    expect(screen.queryByText(/^Now /)).toBeNull();
   });
 
-  it("drops the Stock and Current Cost columns and puts Sell Price before Total", () => {
+  it("drops the Stock and Last Cost columns and puts Sell Price before Total", () => {
     renderTable();
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean);
     expect(headers).toEqual(["Item", "Received", "New Cost", "Expiry", "Lot/Batch", "Sell Price", "Total"]);
@@ -93,6 +95,14 @@ describe("purchase order item table", () => {
     }
     const expiryCaption = cellOf(screen.getByLabelText("Expiry date for Oud Noir")).querySelector('[data-slot="po-field-caption"]');
     expect(expiryCaption?.textContent).toBe("");
+  });
+
+  it("says in the New Cost header tooltip what Last cost is, and that it is not the average", () => {
+    renderTable();
+    fireEvent.focus(screen.getByRole("columnheader", { name: "New Cost" }));
+    expect(LAST_COST_HINT).toContain("most recent batch");
+    expect(LAST_COST_HINT).toContain("average cost");
+    expect(LAST_COST_HINT).not.toMatch(/^Average cost/);
   });
 
   it("shows no current cost anywhere to a role without cost visibility", () => {

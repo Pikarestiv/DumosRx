@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Search } from "lucide-react";
 import { HintTooltip } from "@/components/ui/hint-tooltip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CURRENT_COST_HINT } from "@/lib/constants/cost-hints";
+import { LAST_COST_HINT } from "@/lib/constants/cost-hints";
 import type { POProduct } from "@/lib/db/queries/procurement";
 import type { BranchRebalanceSuggestion, ProductSupplierPriceInsight } from "@/lib/db/queries/po-line-intelligence";
 import type { RevertableField } from "./order-screen/po-draft-state";
@@ -90,7 +90,7 @@ export function POItemLedgerTable({
           <div role="row" className={`grid ${gridCols} bg-muted/40 text-muted-foreground text-[11px] uppercase font-semibold`}>
             <div role="columnheader" className="text-left px-3 py-2 sticky left-0 bg-muted/40">Item</div>
             <div role="columnheader" className="text-right px-3 py-2">Received</div>
-            <HintTooltip text={canViewCost ? `${NEW_COST_HINT} "Now" is the current cost: ${CURRENT_COST_HINT}` : NEW_COST_HINT}>
+            <HintTooltip text={canViewCost ? `${NEW_COST_HINT} "Last cost" is ${LAST_COST_HINT.charAt(0).toLowerCase()}${LAST_COST_HINT.slice(1)}` : NEW_COST_HINT}>
               <div role="columnheader" tabIndex={0} className="text-right px-3 py-2">
                 New Cost
               </div>

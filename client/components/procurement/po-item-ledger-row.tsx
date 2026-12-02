@@ -136,8 +136,8 @@ export const POItemLedgerRow = React.memo(function POItemLedgerRow({
         {canViewCost ? (
           <POFieldCaption
             id={`${uid}-cost`}
-            text={`Now ${formatCurrency(currentCost)}`}
-            description={`Current cost ${formatCurrency(currentCost)}`}
+            text={`Last cost ${formatCurrency(currentCost)}`}
+            description={`Last cost, from your most recent batch: ${formatCurrency(currentCost)}`}
           />
         ) : (
           <POFieldCaption />

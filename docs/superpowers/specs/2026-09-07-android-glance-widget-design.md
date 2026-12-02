@@ -191,3 +191,32 @@ left as assumptions:
   possible with Glance's `actionParametersOf` but adds complexity — v1
   should use the standard configuration-Activity pattern and revisit if it
   proves annoying in practice.
+
+## Canonical widget snapshot schema
+
+Moved here from the implementation plan when the plans were removed (2026-12-02); `WidgetSnapshotStore.kt` refers to this section.
+
+(produced by the TypeScript writer, written natively by the foreground sync and `RefreshWorker`, read by `DumosRxWidgetProvider`):
+
+```json
+{
+  "linked": true,
+  "updatedAtEpochMs": 1731000000000,
+  "fleet": {
+    "todaySalesFormatted": "₦142,500.00",
+    "lowStockCount": 5,
+    "expiringCount": 2
+  },
+  "stores": [
+    {
+      "id": "b3f1...",
+      "name": "Main Branch",
+      "todaySalesFormatted": "₦80,000.00",
+      "lowStockCount": 3,
+      "expiringCount": 1
+    }
+  ]
+}
+```
+
+When `linked` is `false`, only `{ "linked": false, "updatedAtEpochMs": ... }` is present — `fleet`/`stores` are omitted.

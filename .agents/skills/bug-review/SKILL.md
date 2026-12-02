@@ -1,3 +1,9 @@
+---
+name: bug-review
+description: >
+  Use when asked to run a full bug-review sweep, or to dispatch a review pass (Opus or otherwise) to find bugs in DumosRx. Forces systematic multi-pass coverage and iterating to a fixed point instead of a single open-ended "find bugs" prompt.
+---
+
 # Bug Review Prompt & Checklist
 
 Reusable prompt for dispatching a review pass (Opus or otherwise) to find bugs

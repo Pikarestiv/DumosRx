@@ -7929,12 +7929,8 @@ what's already covered above:
 
 Before that, the **Procurement revamp**: replacing one-at-a-time PO item
 entry with the Moniebook-inspired bulk ledger table, and splitting
-Standard vs. Immediate PO types. Design doc at
-`docs/superpowers/specs/2026-08-29-procurement-revamp-design.md`,
-implementation plan at
-`docs/superpowers/plans/2026-08-29-procurement-revamp.md` (both worth
-reading before touching this area again — they carry the "why" behind the
-decisions summarized in Domain model essentials above). Key pieces, beyond
+Standard vs. Immediate PO types. The design doc and plan for it are no longer in the repo; the decisions
+are summarized in Domain model essentials above. Key pieces, beyond
 what's already covered above:
 
 - `getActiveProductsForPO()` (`lib/db/queries/procurement.ts`) returns the

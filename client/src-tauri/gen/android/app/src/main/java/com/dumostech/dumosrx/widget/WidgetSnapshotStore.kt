@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Shared storage for the widget data snapshot (see the "Canonical widget
- * snapshot schema" in docs/superpowers/plans/2026-09-07-android-glance-widget.md).
+ * snapshot schema" in docs/superpowers/specs/2026-09-07-android-glance-widget-design.md).
  * Written by two independent producers - the app's foreground sync
  * (MainActivity.writeWidgetSnapshot, called from Rust) and RefreshWorker's
  * background fetch - and read only by DumosRxWidgetProvider. Neither writer

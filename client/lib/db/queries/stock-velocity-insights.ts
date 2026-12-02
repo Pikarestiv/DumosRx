@@ -118,7 +118,6 @@ export async function getDeadStockExposure(
        GROUP BY ri.product_id
      ) recent_returns ON recent_returns.product_id = p.id
      WHERE (p._deleted = 0 OR p._deleted IS NULL)
-       AND (p.is_active = 1 OR p.is_active IS NULL)
        ${storeId ? "AND p.store_id = ?" : ""}
      GROUP BY p.id
      HAVING MAX(COALESCE(recent_sales.gross_sold, 0) - COALESCE(recent_returns.returned_qty, 0), 0) = 0

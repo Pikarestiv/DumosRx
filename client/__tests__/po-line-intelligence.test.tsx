@@ -182,6 +182,19 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     const qtyInput = (await screen.findByLabelText(/Quantity/i)) as HTMLInputElement;
     expect(qtyInput.value).toBe("50");
   });
+  it("suggests a sibling branch's product whose legacy is_active is 0 (A-440)", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, reorder_level) VALUES ('p-a', 'branch-a', 'Ciprotab', 10)`);
+    db.run(`INSERT INTO products (id, store_id, name, reorder_level, is_active) VALUES ('p-b', 'branch-b', 'Ciprotab', 10, 0)`);
+    db.run(
+      `INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, cost_price, expiry_date, is_active)
+       VALUES ('b-b', 'branch-b', 'p-b', 'LOT-B', 60, 100, ?, 1)`,
+      [isoDaysOffset(300)],
+    );
+
+    const suggestion = (await getSiblingBranchExcessForProducts(["p-a"])).get("p-a");
+    expect([suggestion?.sourceProductId, suggestion?.availableQty]).toEqual(["p-b", 60]);
+  });
+
   it("finds the sibling branch's matching product by name or barcode even when that branch stocks many unrelated excess products", async () => {
     db.run(
       `INSERT INTO products (id, store_id, name, strength, barcode, reorder_level) VALUES

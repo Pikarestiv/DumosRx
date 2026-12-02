@@ -159,11 +159,11 @@ describe("inventory stock alerts", () => {
       expect(rows.map((r) => r.quantity)).toEqual([0, 1, 2, 3, 4]);
     });
 
-    it("ignores a deactivated product, matching getStockBatchStats's population", async () => {
-      seedProduct("p1", "Retired", 10, undefined, 0);
+    it("still flags a product whose legacy is_active is 0 (A-440)", async () => {
+      seedProduct("p1", "Wrongly deactivated", 10, undefined, 0);
       seedBatch("b1", "p1", { quantity: 2, expiry: iso(200) });
 
-      expect(await q.getLowStockAlerts()).toEqual([]);
+      expect((await q.getLowStockAlerts()).map((r) => r.product)).toEqual(["Wrongly deactivated"]);
     });
 
     it("still flags a product whose is_active was never recorded", async () => {
@@ -183,7 +183,18 @@ describe("inventory stock alerts", () => {
       const stats = await q.getStockBatchStats();
       const rows = await q.getLowStockAlerts();
       expect(rows).toHaveLength(stats.low_stock_count + stats.critical_stock_count);
-      expect(rows.map((r) => r.product).sort()).toEqual(["Live critical", "Live low"]);
+      expect(rows.map((r) => r.product).sort()).toEqual(["Live critical", "Live low", "Retired low"]);
+    });
+
+    it("counts a product whose legacy is_active is 0 in the dashboard stock stats (A-440)", async () => {
+      seedProduct("p1", "Inactive low", 10, undefined, 0);
+      seedBatch("b1", "p1", { quantity: 2, expiry: iso(200) });
+      seedProduct("p2", "Inactive empty", 10, undefined, 0);
+      seedProduct("p3", "Never recorded", 10, undefined, null);
+      seedBatch("b3", "p3", { quantity: 50, expiry: iso(200) });
+
+      const stats = await q.getStockBatchStats();
+      expect([stats.active_products, stats.low_stock_count, stats.critical_stock_count]).toEqual([3, 1, 1]);
     });
 
     it("reports only the active store's products", async () => {

@@ -43,3 +43,11 @@ Significant product, business, operational, and architectural decisions. Link to
 - **How the flag stays truthful:** per-product conditions are enforced on the sync write path (controlled drug, plan listing cap) with a version stamp so tills pull the correction, and the dialog disables the switch with a reason. Store-level conditions (online store switched off, plan without a storefront, suspended store) hide the whole storefront and are named next to the switch.
 - **Compat / when the shim can retire:** the server keeps the column and accepts `is_active` in pushes. Drop it only after every till runs a build containing A-440 (no client then reads or writes it) and the push payload allow-list and the client schema are updated in the same change, with a schema test run (`npm run test:schema`).
 - **Canonical Docs:** `docs/FIXED_BUGS.md` A-440 and A-439, `laravel-server/AGENTS.md` ("Which products a storefront lists", "Online listing cap"), `client/AGENTS.md` (A-439 paragraph, "Listing cap").
+
+### DEC-006 — A new web version is offered, not forced
+- **Date:** 2026-12-02
+- **Status:** Accepted (owner-approved design)
+- **Decision:** When a new service worker takes over an open browser/PWA page, show a persistent, non-blocking notice ("A new version is ready", Update now / Later) instead of reloading. Later re-reminds every 15 minutes and lets the next route change apply the update as a full page load, unless a screen has registered unsaved work (`registerUnsavedWork` / `useUnsavedWork` in `client/lib/utils/reload-guard.ts`). A failed chunk load still reloads once per build, after flushing registered saves.
+- **Reason:** The automatic reload wiped work held only in React state (A-444). A modal would interrupt a cashier mid-sale, so the notice is a toast. A route change is the natural safe point. Screens that autosave locally (PO drafts, cycle counts, the POS cart in localStorage) are not registered; their flush hooks already cover a reload.
+- **Not applied to:** the Tauri desktop and Android apps, which bundle the client and update through `components/tauri/auto-updater.tsx` (desktop: silent patch download then "Restart to Apply"; major versions ask first; Android: a prompt to install the new build).
+- **Canonical Docs:** `client/AGENTS.md` ("Updates are offered, not forced"), `docs/FIXED_BUGS.md` A-444.

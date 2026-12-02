@@ -3700,7 +3700,7 @@ e2e/                       Playwright end-to-end specs
   never says "average" or "now". The "Last bought at X from Y (vs Z from W)"
   cue under the item name appears only when two sources can be compared; walk-in
   (supplier-less) purchases count as "Walk-in purchase" and an `Opening Stock`
-  import batch is not a purchase (A-444). The last cost (caption, New Cost
+  import batch is not a purchase (A-445). The last cost (caption, New Cost
   placeholder, phone card) is shown only with `view_cost_fields`
   (`canViewCost`); the line Total still implies it (A-438). The row lives
   in `po-item-ledger-row.tsx`.
@@ -5966,6 +5966,51 @@ backstop for that case. Tauri is unaffected — it loads `out/` off disk.
 `self` and reads the policy off `self.__swInternals`. The cache plumbing around
 it (`cache.keys()`/`delete`/`put`) is not unit-tested and needs a browser check
 after any change to it.
+
+### Updates are offered, not forced (A-444, DEC-006, 2026-12-02)
+
+`sw.js` still calls `skipWaiting()` after a successful precache and
+`clients.claim()` at the end of `activate()`, so a new deploy's worker takes
+over open pages at once and fires `controllerchange`. `PwaRegistrar` no longer
+reloads on that event. It shows one persistent sonner toast, "A new version is
+ready", with **Update now** (`reloadAfterFlush()`: run the `registerBeforeReload`
+flushes for up to 2 s, then reload) and **Later**. Closing or swiping the toast
+counts as Later. After Later:
+
+- the toast comes back every 15 minutes while the old page keeps running;
+- the next route change (`usePathname`) reloads the page, which is a full load
+  of the destination, unless `hasUnsavedWork()` is true. Then it waits for a
+  later route change.
+
+`hasUnsavedWork()` (`lib/utils/reload-guard.ts`) is true when the catalog's
+`useUnsavedEdit` guard holds an edit or any `registerUnsavedWork(isDirty)`
+callback returns true. `useUnsavedWork(flag)` (`lib/hooks/use-unsaved-work.ts`)
+registers while `flag` is true. Registered today: the Add/Edit Product dialog
+while open, the POS while the cart is non-empty or the payment dialog is open,
+the PO receiving panel while a PO is open, and the PO order screen while its
+autosave is failing. Do not register screens that autosave locally (PO drafts,
+cycle counts, stock adjustments, the persisted POS cart contents); their
+`registerBeforeReload` flush already covers a reload. A registration on a page
+component only matters while that component is still mounted after the route
+change (shared layouts, persisted stores); a page the user leaves unmounts and
+unregisters first.
+
+Unchanged: no notice and no reload when the page had no controller at load
+(first install); the module-level `hasPromptedForUpdate` flag stops repeated
+`controllerchange` events stacking notices. A failed lazy chunk still reloads
+once per build (`shouldReloadForChunkError`, A-257) from `GlobalErrorListener`
+and `ErrorBoundary`, now through `reloadAfterFlush()`. That matters more now: a
+page deferred across two deploys has lost its chunks to `activate()`'s prune.
+Next's own build-ID check can still turn a client navigation into a hard load
+after a deploy; the unsaved-work gate cannot stop that.
+
+Tauri does not use this path: the desktop and Android apps bundle `out/`
+(`frontendDist`) and update through `components/tauri/auto-updater.tsx`
+(desktop minor/patch: silent download, then a "Restart to Apply" banner; desktop
+major: asks first; Android: fetches `updater.json` and prompts to install the
+new build). Their webviews are not expected to register `sw.js`, but
+`PwaRegistrar` has no `isTauri()` check, so that rests on webview behaviour and
+has not been verified on a device.
 
 ## Tauri webview content-security policy
 

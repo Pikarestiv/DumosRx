@@ -1,20 +1,33 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { runBeforeReload } from "@/lib/utils/reload-guard";
-
-const RELOAD_FLUSH_TIMEOUT_MS = 2000;
+import { hasUnsavedWork, reloadAfterFlush } from "@/lib/utils/reload-guard";
+import { toastTiming } from "@/lib/utils/toast-timing";
 // Side-effect import only:
 // Rationale: docs/CLIENT_COMMENTS.md#line-components-pwa-registrar-tsx-L5
 import "@/lib/hooks/use-install-prompt";
 import { isDevelopment } from "@/lib/constants";
 
+const UPDATE_REMINDER_MS = 15 * 60 * 1000;
+const UPDATE_TOAST_ID = "app-update-ready";
+
 // sw.js calls skipWaiting()/clients.claim() unconditionally on every install, so a new deploy's worker takes over an alrea…
 // Rationale: docs/CLIENT_COMMENTS.md#line-components-pwa-registrar-tsx-L12
-let hasReloadedForUpdate = false;
+let hasPromptedForUpdate = false;
 
 export function PwaRegistrar() {
+  const pathname = usePathname();
+  const lastPathname = useRef(pathname);
+  const updateDeferred = useRef(false);
+
+  useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    if (updateDeferred.current && !hasUnsavedWork()) reloadAfterFlush();
+  }, [pathname]);
+
   useEffect(() => {
     // precache-manifest.json is a build artifact that never exists under
     // `next dev` - see docs/FIXED_BUGS.md for why registering here 404s.
@@ -54,19 +67,34 @@ export function PwaRegistrar() {
       cleanup = () => window.removeEventListener("load", register);
     }
 
+    let reminder: ReturnType<typeof setTimeout> | undefined;
+    const later = () => {
+      updateDeferred.current = true;
+      clearTimeout(reminder);
+      reminder = setTimeout(showUpdateNotice, UPDATE_REMINDER_MS);
+    };
+    const showUpdateNotice = () => {
+      toast("A new version is ready", {
+        id: UPDATE_TOAST_ID,
+        description: "Update now, or pick Later and it updates when you next change page.",
+        ...toastTiming(Infinity),
+        action: { label: "Update now", onClick: reloadAfterFlush },
+        cancel: { label: "Later", onClick: later },
+        onDismiss: later,
+      });
+    };
+
     const handleControllerChange = () => {
       if (!hadControllerAtLoad) return;
-      if (hasReloadedForUpdate) return;
-      hasReloadedForUpdate = true;
-      // Reloads immediately rather than after a delay to let the toast be seen (the original version waited 1200ms):
-      // Rationale: docs/CLIENT_COMMENTS.md#line-components-pwa-registrar-tsx-L83
-      toast.info("App updated - reloading...");
-      void runBeforeReload(RELOAD_FLUSH_TIMEOUT_MS).then(() => window.location.reload());
+      if (hasPromptedForUpdate) return;
+      hasPromptedForUpdate = true;
+      showUpdateNotice();
     };
     navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
 
     return () => {
       cleanup?.();
+      clearTimeout(reminder);
       navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
     };
   }, []);

@@ -49,7 +49,7 @@ describe("Online store visibility bulk action (whole store)", () => {
     plan.tier = "starter";
   });
 
-  function seed(id: string, showOnline: number, isControlled = 0, storeId = "store-1") {
+  function seed(id: string, showOnline: number, isControlled = 0, storeId: string | null = "store-1") {
     db.run(
       `INSERT INTO products (id, name, selling_price, show_online, is_controlled, store_id, _deleted) VALUES (?, ?, 100, ?, ?, ?, 0)`,
       [id, id, showOnline, isControlled, storeId],
@@ -136,5 +136,45 @@ describe("Online store visibility bulk action (whole store)", () => {
       expect(toast.error).toHaveBeenCalledWith("Your Starter plan lists up to 2 products online. Turn another product off or upgrade to Pro."),
     );
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("also removes legacy store-less products, which the public storefront still lists", async () => {
+    seed("a", 1);
+    seed("legacy", 1, 0, null);
+
+    await choose(/^remove all products from online store$/i);
+
+    expect(await screen.findByRole("alertdialog", { name: "Remove all 2 products from your online store?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^remove all$/i }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("2 products removed from your online store"));
+    expect(listedIds()).toEqual([]);
+  });
+
+  it("lists legacy store-less products too, and keeps another store's products out", async () => {
+    plan.cap = null;
+    plan.tier = "enterprise";
+    seed("a", 0);
+    seed("legacy", 0, 0, null);
+    seed("other-branch", 0, 0, "store-2");
+
+    await choose(/^list all products on online store$/i);
+
+    expect(await screen.findByRole("alertdialog", { name: "List all 2 products on your online store?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^list all$/i }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("2 products listed on your online store"));
+    expect(listedIds()).toEqual(["a", "legacy"]);
+  });
+
+  it("lists products in a stable name order when the cap cuts the list", async () => {
+    ["d", "b", "a", "c"].forEach((id) => seed(id, 0));
+
+    await choose(/^list all products on online store$/i);
+    await screen.findByRole("alertdialog");
+    fireEvent.click(screen.getByRole("button", { name: /^list all$/i }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(listedIds()).toEqual(["a", "b"]);
   });
 });

@@ -3,7 +3,7 @@ import type { BulkListingPreview, BulkListingResult } from "@/lib/utils/bulk-onl
 
 function storeScope(): { clause: string; params: string[] } {
   const storeId = getActiveStoreId();
-  return storeId ? { clause: " AND store_id = ?", params: [storeId] } : { clause: "", params: [] };
+  return storeId ? { clause: " AND (store_id = ? OR store_id IS NULL)", params: [storeId] } : { clause: "", params: [] };
 }
 
 // Bulk publish/unpublish for the online storefront, always across the whole active store.
@@ -12,7 +12,7 @@ export async function setProductsShowOnline(showOnline: boolean, maxToList?: num
   const scope = storeScope();
   const stateFilter = showOnline ? "COALESCE(show_online, 0) = 0" : "show_online = 1";
   const found = await query<{ id: string; is_controlled: number | null }>(
-    `SELECT id, is_controlled FROM products WHERE _deleted = 0 AND ${stateFilter}${scope.clause}`,
+    `SELECT id, is_controlled FROM products WHERE _deleted = 0 AND ${stateFilter}${scope.clause} ORDER BY name, id`,
     scope.params,
   );
 

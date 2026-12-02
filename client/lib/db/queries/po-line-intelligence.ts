@@ -83,8 +83,9 @@ export async function getSupplierPriceInsightsForProducts(
      WHERE poi.product_id IN (${inList})
        AND (poi._deleted = 0 OR poi._deleted IS NULL)
        AND (po._deleted = 0 OR po._deleted IS NULL)
+       AND (po.supplier_id IS NULL OR s.id IS NOT NULL)
        AND (s.id IS NULL OR s._deleted = 0 OR s._deleted IS NULL)
-       AND COALESCE(po.status, 'pending') != 'cancelled'
+       AND (COALESCE(poi.quantity_received, 0) > 0 OR po.received_at IS NOT NULL OR COALESCE(po.status, 'pending') IN ('received', 'partial'))
        ${excludePoId ? "AND po.id != ?" : ""}
        ${storeId ? "AND po.store_id = ?" : ""}
      ORDER BY recorded_at DESC`,
@@ -105,6 +106,7 @@ export async function getSupplierPriceInsightsForProducts(
      LEFT JOIN suppliers s ON s.id = sb.supplier_id
      WHERE sb.product_id IN (${inList})
        AND (sb._deleted = 0 OR sb._deleted IS NULL)
+       AND (sb.supplier_id IS NULL OR s.id IS NOT NULL)
        AND (s.id IS NULL OR s._deleted = 0 OR s._deleted IS NULL)
        AND sb.cost_price > 0
        AND COALESCE(sb.batch_number, '') NOT LIKE 'ADJ-%'

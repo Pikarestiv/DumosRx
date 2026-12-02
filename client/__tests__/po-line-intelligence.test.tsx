@@ -154,6 +154,30 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     );
   });
 
+  it("does not count a pending walk-in draft as something that was bought", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-draft', 'branch-a', 'Visita Soap', 'Unit')`);
+    db.run(
+      `INSERT INTO purchase_orders (id, store_id, supplier_id, status, created_at)
+       VALUES ('po-draft', 'branch-a', NULL, 'pending', '2026-12-01T10:00:00Z')`,
+    );
+    db.run(
+      `INSERT INTO purchase_order_items (id, po_id, product_id, bulk_quantity, units_per_bulk, unit_cost, subtotal)
+       VALUES ('poi-draft', 'po-draft', 'p-draft', 5, 1, 950, 4750)`,
+    );
+
+    expect((await getSupplierPriceInsightsForProducts(["p-draft"])).get("p-draft")).toBeUndefined();
+  });
+
+  it("does not label a real supplier as walk-in when that supplier's row is missing on this device", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-gone', 'branch-a', 'Visita Soap', 'Unit')`);
+    db.run(
+      `INSERT INTO stock_batches (id, product_id, store_id, supplier_id, batch_number, quantity, cost_price, created_at)
+       VALUES ('b-gone', 'p-gone', 'branch-a', 'sup-not-pulled-yet', 'GN-1', 5, 700, '2026-11-01T10:00:00Z')`,
+    );
+
+    expect((await getSupplierPriceInsightsForProducts(["p-gone"])).get("p-gone")).toBeUndefined();
+  });
+
   it("shows no last-bought line when there is only one source to compare against", () => {
     const lastQuote = { supplierId: "walk-in", supplierName: "Walk-in purchase", baseUnitCost: 900, recordedAt: "2026-11-21" };
     const { container } = render(

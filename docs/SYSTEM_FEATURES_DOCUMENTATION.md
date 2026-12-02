@@ -241,7 +241,7 @@ We take the safety of your business data seriously.
 
 **Instant Broadcasts:** Receive important alerts, updates, and maintenance notices directly on your store's screens.
 
-**Over-The-Air (OTA) Updates:** The system intelligently manages software updates. Minor patches and bug fixes are downloaded automatically in the background without interrupting your workflow, while major new versions will prompt you for installation. Mobile users are seamlessly directed to their respective app stores. In the browser and installed web app, a new version shows a "A new version is ready" notice instead of reloading on its own: choose Update now, or Later and it updates when you next change page (it waits while a product form, a sale or a stock receipt is still open), with a reminder every 15 minutes.
+**Over-The-Air (OTA) Updates:** The system intelligently manages software updates. Minor patches and bug fixes are downloaded automatically in the background without interrupting your workflow, while major new versions will prompt you for installation. Mobile users are seamlessly directed to their respective app stores. In the browser and installed web app, a new version shows a "A new version is ready" notice instead of reloading on its own: choose Update now, or Later and it updates when you next change page, with a reminder every 15 minutes. Update now saves pending work first, and a deferred update waits while a sale is in progress.
 
 ---
 

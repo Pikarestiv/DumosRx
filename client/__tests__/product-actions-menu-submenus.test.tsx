@@ -50,4 +50,10 @@ describe("Product actions sub-menus", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: /^show online$/i }));
     expect(await screen.findByRole("alertdialog", { name: /show these products online/i })).toBeTruthy();
   });
+
+  it("turns a menu item's icon to the highlighted text colour when the row is focused", () => {
+    openMenu();
+    const item = screen.getByRole("menuitem", { name: /manage categories/i });
+    expect(item.className).toContain("focus:[&_svg:not([class*='text-'])]:text-accent-foreground");
+  });
 });

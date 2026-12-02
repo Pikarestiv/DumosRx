@@ -7645,7 +7645,7 @@ much, so don't promise instant updates anywhere.
 - **`canUseEcommerce` reads `store_url`** (with `ecommerce` as an alt key for an
   old saved config). Bundles before this change read `ecommerce` first with an
   Enterprise-only default, so a Pro owner on an old bundle still sees the
-  upgrade message on the Show Online switch until the till updates (A-429).
+  upgrade message on the List on online store switch until the till updates (A-429).
 - **Online Storefront card.** A plan without `storefront_enabled` sees an
   upgrade prompt instead of the address (naming Starter too once the plan map
   gives Starter a storefront, `useFeatureGate().starterHasStorefront`). An
@@ -7672,7 +7672,7 @@ much, so don't promise instant updates anywhere.
 - **Listing cap.** `useOnlineListingCap()` counts this store's listed products
   locally (`countListedProducts()`, `queryKeys.products.onlineListedCount`) and
   applies only with a `max_online_products` and `online_store_enabled = 1`. The
-  add/edit product dialog refuses to turn Show Online on for a product not
+  add/edit product dialog refuses to turn List on online store on for a product not
   already listed once the count reaches the cap (toast with
   `overCapMessage()`), and a new product starts unlisted at the cap. The bulk
   action (Product actions > "Online store visibility" > "List all products on

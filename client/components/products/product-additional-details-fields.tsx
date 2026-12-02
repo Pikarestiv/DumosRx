@@ -193,7 +193,7 @@ export function ProductAdditionalDetailsFields({
             className="cursor-pointer whitespace-nowrap"
             hint="Lists this product on your public online store. The online store must also be enabled in Settings."
           >
-            Show Online
+            List on online store
           </FieldLabel>
           <Switch
             id="showOnline"

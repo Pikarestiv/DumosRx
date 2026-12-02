@@ -68,7 +68,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     summary:
       "Launch a professional customer-facing webstore under your brand. Customers can browse your shop, order online for pickup/delivery, and read about your store, branches and policies on one home page.",
     steps: [
-      "Products in your catalog automatically list online unless 'Show Online' is turned off.",
+      "Products in your catalog automatically list online unless 'List on online store' is turned off.",
       "Share your branded storefront URL (e.g. dumosrx.com/s/your-pharmacy) with customers on WhatsApp and social media.",
       "Customers can switch between branches, search available medicines, and complete purchases via Paystack.",
       "Your home page opens with your tagline and an open/closed status, then shows your best sellers from the last 90 days (refreshed nightly, in-stock items first), how ordering works, and a footer with your address and hours, so keep those details current in the app.",

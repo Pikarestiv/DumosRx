@@ -68,7 +68,7 @@ describe("A-440: a controlled product cannot be shown online", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
-    return screen.getByRole("switch", { name: /show online/i });
+    return screen.getByRole("switch", { name: /list on online store/i });
   }
 
   it("turns Show Online off and locks it with a reason when the product is marked controlled", async () => {

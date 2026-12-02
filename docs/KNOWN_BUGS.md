@@ -486,6 +486,12 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-438. `client/` — a purchase order still implies a product's current cost to a role without `view_cost_fields`
+- **Found:** 2026-12-02, fixing A-437 (the Current Cost column, caption and placeholder are now gated).
+- **What's wrong:** `addOrMergeLineItem()` seeds a new line's `unit_cost` from the product's `cost_price`, so with a blank New Cost the line Total is quantity × current cost; Total divided by Received gives the cost back. The order details, PDF and the receive screens' cost fields were not audited for `canViewCost`. The Sell Price cell's "At or below cost" / "Thinner margin" cue also compares against it.
+- **Who it affects:** only a custom role with `manage_purchase_orders` (or `receive_purchase_orders`) and without `view_cost_fields`; no default role.
+- **Fix, if wanted:** decide whether ordering without cost visibility is a supported combination. If it is, hide Total and the margin cue (and the details/PDF unit costs) without `canViewCost`; if not, have the role editor require `view_cost_fields` alongside the purchase order permissions.
+
 #### A-393. `client/` — a product price edit is logged with the new price only
 - **Issue:** #367
 - **Found:** 2026-11-17, auditing service activity logging for the storefront booking work.

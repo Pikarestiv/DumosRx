@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { EditableNumberCell } from "@/components/ui/editable-number-cell";
 import { POSellPriceCell } from "./po-sell-price-cell";
-import { POWasMarker } from "./po-was-marker";
+import { PORevertableField } from "./po-was-marker";
 import type { RevertableField } from "./order-screen/po-draft-state";
 import { clampMoneyInput, getImmediateUnitCost, getLineTotal } from "./po-line-item-math";
 import { useFormatCurrency } from "@/lib/hooks/use-format-currency";
@@ -20,6 +20,7 @@ import { EditProductPencil } from "@/components/products/edit-product-pencil";
 import { useHasTouchCapability } from "@/lib/hooks/use-has-touch-capability";
 import { HintTooltip } from "@/components/ui/hint-tooltip";
 import { CURRENT_COST_HINT } from "@/lib/constants/cost-hints";
+import { cn } from "@/lib/utils";
 import { POLineIntelligenceCues } from "./po-line-intelligence-cues";
 import type {
   BranchRebalanceSuggestion,
@@ -74,7 +75,7 @@ const POItemCard = React.memo(function POItemCard({
   canTransfer?: boolean;
   onRequestTransfer?: (rebalance: BranchRebalanceSuggestion, item: POLineItemDraft) => void;
 }) {
-  const was = (field: RevertableField) => <POWasMarker item={item} field={field} baseline={baseline} onRevert={onRevertField} />;
+  const revertable = (field: RevertableField) => ({ item, field, baseline, onRevert: onRevertField });
   const formatCurrency = useFormatCurrency();
   const hasTouchCapability = useHasTouchCapability();
   const currentCost = product?.cost_price ?? 0;
@@ -100,11 +101,16 @@ const POItemCard = React.memo(function POItemCard({
             )}
           </div>
           <p className="text-[12px] text-muted-foreground">
-            Stock: {stock} ·{" "}
-            <HintTooltip text={CURRENT_COST_HINT}>
-              <span tabIndex={0}>Current Cost</span>
-            </HintTooltip>
-            : {formatCurrency(currentCost)}
+            Stock: {stock}
+            {canViewCost && (
+              <>
+                {" · "}
+                <HintTooltip text={CURRENT_COST_HINT}>
+                  <span tabIndex={0}>Current Cost</span>
+                </HintTooltip>
+                : {formatCurrency(currentCost)}
+              </>
+            )}
           </p>
           <POLineIntelligenceCues
             priceInsight={priceInsight}
@@ -132,34 +138,42 @@ const POItemCard = React.memo(function POItemCard({
           <Label className="text-[11.5px] font-medium text-muted-foreground">
             Received ({item.bulk_unit})
           </Label>
-          <EditableNumberCell
-            value={item.bulk_quantity}
-            onCommit={(val) => onUpdateItem(index, { bulk_quantity: val })}
-            parse={(raw) => parseInt(raw, 10)}
-            min={0}
-            widthClassName="w-full"
-            ariaLabel={`Received for ${item.product_name}`}
-          />
-          {was("bulk_quantity")}
+          <PORevertableField {...revertable("bulk_quantity")}>
+            {(edited) => (
+              <EditableNumberCell
+                value={item.bulk_quantity}
+                onCommit={(val) => onUpdateItem(index, { bulk_quantity: val })}
+                parse={(raw) => parseInt(raw, 10)}
+                min={0}
+                widthClassName="w-full"
+                className={edited}
+                ariaLabel={`Received for ${item.product_name}`}
+              />
+            )}
+          </PORevertableField>
         </div>
         <div className="space-y-1">
           <Label className="text-[11.5px] font-medium text-muted-foreground">
             New cost
           </Label>
-          <Input
-            type="number"
-            min={0}
-            step="any"
-            aria-label={`New Cost for ${item.product_name}`}
-            placeholder={formatCurrency(currentCost)}
-            value={item.cost_price_override ?? ""}
-            onChange={(e) =>
-              onUpdateItem(index, {
-                cost_price_override: clampMoneyInput(e.target.value),
-              })
-            }
-          />
-          {was("cost_price_override")}
+          <PORevertableField {...revertable("cost_price_override")}>
+            {(edited) => (
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                className={edited}
+                aria-label={`New Cost for ${item.product_name}`}
+                placeholder={canViewCost ? formatCurrency(currentCost) : undefined}
+                value={item.cost_price_override ?? ""}
+                onChange={(e) =>
+                  onUpdateItem(index, {
+                    cost_price_override: clampMoneyInput(e.target.value),
+                  })
+                }
+              />
+            )}
+          </PORevertableField>
         </div>
       </div>
 
@@ -168,30 +182,36 @@ const POItemCard = React.memo(function POItemCard({
           <Label className="text-[11px] font-medium text-muted-foreground">
             Lot/Batch (Optional)
           </Label>
-          <Input
-            aria-label={`Lot or batch number for ${item.product_name}`}
-            placeholder="e.g. BATCH-123"
-            className="bg-background"
-            value={item.lot_number || ""}
-            onChange={(e) => onUpdateItem(index, { lot_number: e.target.value })}
-          />
-          {was("lot_number")}
+          <PORevertableField {...revertable("lot_number")}>
+            {(edited) => (
+              <Input
+                aria-label={`Lot or batch number for ${item.product_name}`}
+                placeholder="e.g. BATCH-123"
+                className={cn("bg-background", edited)}
+                value={item.lot_number || ""}
+                onChange={(e) => onUpdateItem(index, { lot_number: e.target.value })}
+              />
+            )}
+          </PORevertableField>
         </div>
         <div className="space-y-1">
           <Label className="text-[11px] font-medium text-muted-foreground">
             Expiry (Optional)
           </Label>
-          <DatePickerInput
-            value={item.expiry_date}
-            onChange={(val) => onUpdateItem(index, { expiry_date: val })}
-            ariaLabel={`Expiry date for ${item.product_name}`}
-            placeholder="Select"
-            inputClassName="bg-background"
-            disablePast
-            fromYear={new Date().getFullYear()}
-            toYear={new Date().getFullYear() + 15}
-          />
-          {was("expiry_date")}
+          <PORevertableField {...revertable("expiry_date")}>
+            {(edited) => (
+              <DatePickerInput
+                value={item.expiry_date}
+                onChange={(val) => onUpdateItem(index, { expiry_date: val })}
+                ariaLabel={`Expiry date for ${item.product_name}`}
+                placeholder="Select"
+                inputClassName={cn("bg-background", edited)}
+                disablePast
+                fromYear={new Date().getFullYear()}
+                toYear={new Date().getFullYear() + 15}
+              />
+            )}
+          </PORevertableField>
         </div>
       </div>
 

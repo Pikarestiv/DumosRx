@@ -3684,7 +3684,16 @@ e2e/                       Playwright end-to-end specs
   confirmation sheet (or `ReceivePOPanel` for a receive-only role); a sent
   order through `ReceivePOPanel`. All of them share one item-entry UI
   (`POItemBuilder`/`POItemLedgerTable`/`POItemCardList`), which has only
-  the receiving column set; the Standard branch is gone.
+  the receiving column set; the Standard branch is gone. The table's eight
+  columns are Item, Received, New Cost, Expiry, Lot/Batch, Sell Price, Total
+  and delete (~966px min, so it fits a 1024px window without scrolling).
+  Stock and current cost are not columns: they are fixed-height captions
+  ("Stock N", "Now ₦X", `po-field-caption.tsx`) under Received and New
+  Cost, tied with `aria-describedby`; Expiry and Lot render an empty
+  caption so every input lines up. The current cost (caption, New Cost
+  placeholder, phone card) is shown only with `view_cost_fields`
+  (`canViewCost`); the line Total still implies it (A-438). The row lives
+  in `po-item-ledger-row.tsx`.
   `purchase_orders.supplier_id` is **nullable** — a self/walk-in purchase
   (no real vendor) is represented as `NULL`, the same convention
   `sales.customer_id` uses for "Walk-in Customer"; the UI sentinel
@@ -3777,9 +3786,12 @@ e2e/                       Playwright end-to-end specs
   - **Undo and revert:** Ctrl+Z (outside an input, textarea or editable
     element, so native undo in a field is untouched) and the header's undo
     button step back through this session's edits (typing bursts grouped
-    within a second, 50 steps). Each changed quantity, cost, lot or expiry
-    shows "was X · revert" against the order as it was opened. Nothing is
-    kept across sessions.
+    within a second, 50 steps). Each quantity, cost, lot or expiry that
+    differs from the order as it was opened gets a tinted border and an
+    undo icon inside its left edge (`PORevertableField` in
+    `po-was-marker.tsx`, tooltip "Was X. Revert"); the icon is
+    `tabIndex={-1}` so Tab still runs Received → New Cost → Expiry → Lot.
+    Nothing is kept across sessions.
   - **Back and delete:** Back saves and leaves, with no discard prompt,
     unless the last save failed: then an AlertDialog offers Stay or Leave
     anyway (`po-leave-unsaved-dialog.tsx`). Leaving any other way (browser
@@ -8160,7 +8172,7 @@ Owner decision: profit uses the real FEFO batch cost, not the active-batch avera
 
 ## "Average cost" always carries a tooltip
 
-Average cost is a quantity-weighted blend across stock batches, and clients read a single number as "the cost". Wherever it is shown (catalog Avg Cost header, the cost breakdown popover's footer, product pricing card, PO "Current Cost" header and phone card) wrap the label in `HintTooltip` with `AVG_COST_HINT` / `CURRENT_COST_HINT` from `lib/constants/cost-hints.ts`. `SortableHeaderCell` takes a `tooltip` prop for sortable headers. Since sale COGS moved to the consumed batch cost (2026-11-18) the hint also says a sale is costed at the batch it sells from, not at the average; keep that sentence while the average is shown anywhere near profit.
+Average cost is a quantity-weighted blend across stock batches, and clients read a single number as "the cost". Wherever it is shown (catalog Avg Cost header, the cost breakdown popover's footer, product pricing card, PO "New Cost" header and phone card) wrap the label in `HintTooltip` with `AVG_COST_HINT` / `CURRENT_COST_HINT` from `lib/constants/cost-hints.ts`. `SortableHeaderCell` takes a `tooltip` prop for sortable headers. Since sale COGS moved to the consumed batch cost (2026-11-18) the hint also says a sale is costed at the batch it sells from, not at the average; keep that sentence while the average is shown anywhere near profit.
 
 ## Money inputs use `step="any"`
 

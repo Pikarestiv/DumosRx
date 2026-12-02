@@ -93,7 +93,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Choose an accent colour from the swatches or type your own hex code. If the text on it would be hard to read, you will see a warning.",
       "Add a tagline, your WhatsApp number and a pickup time, and set your opening hours day by day. Your storefront then shows 'Open until 6:00 pm' or 'Closed, opens tomorrow at 8:00 am' automatically.",
       "Choose a default language and tick 'Let customers switch language' to show an English/French switch. Product names and your tagline stay exactly as you wrote them.",
-      "Press 'Save look & details'. Your storefront updates within about 15 minutes, once the next site rebuild finishes.",
+      "Press 'Save look & details'. Your storefront updates once the next site rebuild finishes, which can take a while depending on your plan.",
     ],
     proTip:
       "Products without a price show 'Price on request' with an Ask button that opens WhatsApp with a ready-made message, so a WhatsApp number turns every unpriced item into a lead. With no WhatsApp number, the button becomes a Call link to the store phone.",

@@ -8,7 +8,7 @@ import {
 } from "@/lib/utils/bulk-online-listing";
 import { listingCapState } from "@/lib/utils/storefront-entitlements";
 
-const REFRESH = "Your storefront page refreshes within about 15 minutes.";
+const REFRESH = "Your storefront page updates at its next refresh, which can take a while.";
 
 describe("bulk online-store listing wording", () => {
   it("names how many a capped Starter plan will list and that the rest are skipped", () => {

@@ -106,7 +106,7 @@ function AppearanceForm({ settings }: { settings: StorefrontSettings }) {
         enabled_locales: switchOn ? [locale, ...settings.available_locales.filter((code) => code !== locale)] : [locale],
       },
       {
-        onSuccess: () => toast.success("Saved. Your storefront updates within about 15 minutes."),
+        onSuccess: () => toast.success("Saved. Your storefront will update at its next refresh."),
         onError: (error) =>
           toast.error(error instanceof Error && error.message ? error.message : "Could not save your storefront settings"),
       },

@@ -111,7 +111,7 @@ export function useBulkShowOnlineActions({ onUpdated }: { onUpdated: () => void 
             {pending &&
               (pending.showOnline
                 ? bulkListDescription(pending.preview, pending.cap)
-                : "They stay in your inventory and on the till. Your storefront page refreshes within about 15 minutes.")}
+                : "They stay in your inventory and on the till. Your storefront page updates at its next refresh, which can take a while.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

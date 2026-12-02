@@ -12,7 +12,7 @@ export interface BulkListingResult {
   skippedControlled: number;
 }
 
-const REFRESH_NOTE = "Your storefront page refreshes within about 15 minutes.";
+const REFRESH_NOTE = "Your storefront page updates at its next refresh, which can take a while.";
 
 const count = (value: number) => value.toLocaleString("en-US");
 const products = (value: number) => `${count(value)} product${value === 1 ? "" : "s"}`;

@@ -4,6 +4,7 @@ import React, { Component, ErrorInfo, ReactNode } from "react";
 import { logCrash } from "@/lib/utils/error-logger";
 import { isChunkLoadError, shouldReloadForChunkError } from "@/lib/utils/chunk-error";
 import { BUILD_SHA } from "@/lib/constants";
+import { reloadAfterFlush } from "@/lib/utils/reload-guard";
 
 interface Props {
   children: ReactNode;
@@ -34,7 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
     if (isChunkLoadError(error) && typeof window !== "undefined") {
       if (shouldReloadForChunkError(BUILD_SHA)) {
-        window.location.reload();
+        reloadAfterFlush();
       }
     }
   }

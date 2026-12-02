@@ -25,6 +25,7 @@ import { useDuplicateProducts } from "@/lib/hooks/use-duplicate-products";
 import { useOnlineListingCap } from "@/lib/hooks/use-online-listing-cap";
 import { overCapMessage, refusesNewListing } from "@/lib/utils/storefront-entitlements";
 import { toast } from "sonner";
+import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
 
 interface AddProductDialogProps {
   open: boolean;
@@ -101,6 +102,8 @@ export function AddProductDialog({
       );
     }
   }
+
+  useUnsavedWork(open);
 
   const listingCap = useOnlineListingCap();
   const alreadyListed = Boolean(editingProduct?.showOnline);

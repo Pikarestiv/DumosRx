@@ -17,6 +17,7 @@ import { BarcodeDisambiguationDialog } from "./barcode-disambiguation-dialog";
 import { PullToRefreshIndicator } from "@/components/ui/pull-to-refresh-indicator";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useBarcodeWedge } from "@/lib/hooks/use-barcode-wedge";
+import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
 
 export function POSSystem() {
   const {
@@ -103,6 +104,7 @@ export function POSSystem() {
     disambiguationBarcode,
   } = usePOSSystem();
 
+  useUnsavedWork(cart.length > 0 || showPaymentDialog);
   useBarcodeWedge({
     onScan: handleScanSuccess,
     searchInputRef,

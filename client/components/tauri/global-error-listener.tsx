@@ -5,6 +5,7 @@ import { logCrash } from "@/lib/utils/error-logger";
 import { devLog } from "@/lib/utils/dev-log";
 import { isChunkLoadError, shouldReloadForChunkError } from "@/lib/utils/chunk-error";
 import { BUILD_SHA } from "@/lib/constants";
+import { reloadAfterFlush } from "@/lib/utils/reload-guard";
 
 // Benign browser-internal notices that show up as window "error" events but don't indicate anything actually broke, e.g.
 // Rationale: docs/CLIENT_COMMENTS.md#line-components-tauri-global-error-listener-tsx-L9
@@ -25,7 +26,7 @@ export function GlobalErrorListener({ children }: { children: ReactNode }) {
       if (!isChunkLoadError(error instanceof Error ? error : undefined)) return false;
       if (typeof window === "undefined") return false;
       if (!shouldReloadForChunkError(BUILD_SHA)) return false;
-      window.location.reload();
+      reloadAfterFlush();
       return true;
     };
 

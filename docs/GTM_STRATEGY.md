@@ -25,6 +25,19 @@ To win early trust and rapidly capture market share, DumosRx will deploy a **Pen
 * **Objective**: Establish DumosRx as their primary operating system, making it indispensable before any payment conversation.
 * **Onboarding Friction Reduction**: No card setup required for the trial. Activation is automated upon initial local sync.
 
+### Live Production Plan Snapshot (2026-12-02)
+Source of truth is the `subscription_plans` row in `system_configs` (read-only `SELECT value FROM system_configs WHERE \`key\` = 'subscription_plans'`), which overrides `laravel-server/config/plans.php`. Marketing copy uses these figures:
+
+| Plan | Monthly | Yearly | Stores | Staff | Cloud sync | Notes |
+|---|---|---|---|---|---|---|
+| Free | ₦0 | ₦0 | 1 | 1 | none | no cloud sync, no web dashboard |
+| Starter | ₦3,000 | ₦30,000 | 1 | 3 | every 180 min | web dashboard, prescriptions, procurement, expenses, audit mode, storefront (50 online products) |
+| Pro | ₦8,000 | ₦80,000 | 3 | 10 | every 30 min | adds mobile app, smart POS, loyalty, AI assistant, daily close report, advanced reports |
+| Enterprise | ₦15,000 | ₦150,000 | unlimited | unlimited | instant | adds multi-store, custom branding, data export, unrestricted storefront |
+
+* **Free trial:** 14 days on the Pro plan (`trial_days: 14`, `trial_plan: pro`), 3-day grace period. The "7-Day Free Trial" section above and the `config/plans.php` defaults (7 days, Starter ₦5,000/₦50,000, Pro ₦96,000/yr) are stale and are only fallbacks when the database row is absent.
+* **Storefront caps by plan:** `laravel-server/config/storefront_entitlements.php` (Starter 50 products, Pro 300, Enterprise unlimited); see DEC-002.
+
 ### Post-Trial Conversion Lifecycle
 After the trial period expires, users are presented with three paths:
 

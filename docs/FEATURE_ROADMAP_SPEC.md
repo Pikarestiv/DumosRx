@@ -164,6 +164,13 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 
 ---
 
+### Product images: preview or adjust the square crop before upload (logged 2026-12-02)
+
+- **Current state:** gallery uploads are centre-cropped to a square and shrunk to 512px with no preview; the camera path captures a square directly.
+- **What to build:** first a "Use this / Choose another" preview of the cropped square after picking a file; a drag-and-zoom cropper only if cut-off products become a real complaint.
+- **Why it is not urgent:** the automatic crop is fast, and a full cropper slows owners adding many products.
+- **Effort:** ~half a day for the preview step; ~2-3 days for a full cropper with touch support. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-008.
+
 ## 🔴 Large (1+ week)
 
 ### Register configurations: real cash-session management (Deferred 2026-08-14)

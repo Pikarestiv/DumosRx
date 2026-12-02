@@ -4503,13 +4503,17 @@ than on history.
   subquery is strict too — admitting `store_id IS NULL` batches on one side
   only would recreate exactly the divergence the fix closes, so a legacy
   `store_id`-less batch is excluded from both the card and the list while a
-  store is active. No client, server or admin path writes `is_active = 0`:
-  `AddProductDialog` sends `is_active: 1` on create and leaves the column out
-  of an edit's payload, so the stored value stands. It used to derive it from
+  store is active. `products.is_active` is deprecated (A-440, DEC-005):
+  no reader filters on it any more (`getStockBatchStats`, `getLowStockAlerts`,
+  `getSiblingBranchExcessForProducts`, `getDeadStockExposure`, the server
+  storefront) and `AddProductDialog` no longer writes it at all: a create
+  relies on the column default of 1 (client schema and MySQL both), which
+  keeps old tills that still filter on it seeing new products, and an edit
+  leaves it out so the stored value stands. It used to derive it from
   `transformProduct()`'s stock-based `status`, which deactivated every edited
   out-of-stock, low-stock or expired product (`A-439`); `status` is a display
-  value only and must never be written back. So the column is a half-wired
-  flag. Building a real deactivate feature
+  value only and must never be written back. `show_online` is the only
+  publish flag; `stock_batches.is_active` is a different, live column. Building a real deactivate feature
   on it would still mean adding a new `is_active` filter to **every**
   catalog/POS/report read before it could safely gate visibility anywhere,
   which is a much larger and riskier change than this feature warrants, and

@@ -42,13 +42,13 @@ describe("Product actions sub-menus", () => {
     expect(trigger.closest('[data-slot="dropdown-menu-content"]')?.contains(csv)).toBe(false);
   });
 
-  it("opens the online store choices on click and Show online asks for confirmation", async () => {
+  it("opens the online store visibility choices on click", async () => {
     openMenu();
-    const trigger = screen.getByRole("menuitem", { name: /show or hide in online store/i });
+    const trigger = screen.getByRole("menuitem", { name: /^online store visibility$/i });
     fireEvent.pointerMove(trigger, { pointerType: "mouse" });
     fireEvent.click(trigger);
-    fireEvent.click(await screen.findByRole("menuitem", { name: /^show online$/i }));
-    expect(await screen.findByRole("alertdialog", { name: /show these products online/i })).toBeTruthy();
+    expect(await screen.findByRole("menuitem", { name: /^list all products on online store$/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^remove all products from online store$/i })).toBeTruthy();
   });
 
   it("turns a menu item's icon to the highlighted text colour when the row is focused", () => {

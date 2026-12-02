@@ -7667,9 +7667,22 @@ much, so don't promise instant updates anywhere.
   applies only with a `max_online_products` and `online_store_enabled = 1`. The
   add/edit product dialog refuses to turn Show Online on for a product not
   already listed once the count reaches the cap (toast with
-  `overCapMessage()`), and a new product starts unlisted at the cap. Bulk
-  "Show online" publishes at most the remaining slots
-  (`setProductsShowOnline(..., maxToList)`). `OnlineListingCapBanner` on the
+  `overCapMessage()`), and a new product starts unlisted at the cap. The bulk
+  action (Product actions > "Online store visibility" > "List all products on
+  online store" / "Remove all products from online store",
+  `bulk-show-online-actions.tsx`) always covers every product of the active
+  store, never the catalog filter. Before confirming it runs
+  `previewBulkListing()` (`{ toList, controlled, listed }`, counting only rows
+  that would change) and recomputes the cap from that fresh `listed` count; a
+  full cap toasts `overCapMessage()` with no dialog. The dialog
+  (`lib/utils/bulk-online-listing.ts`) names the count, the plan's cap and how
+  many will actually be listed, and the controlled substances that will be
+  skipped; Remove names the listed count. `setProductsShowOnline(showOnline,
+  maxToList)` returns `{ changed, skippedCap, skippedControlled }`, never lists
+  an `is_controlled` product, and Remove also clears a controlled product left
+  listed by old data; the toast reports listed and skipped counts with each
+  reason. Wording uses "list"/"remove", never "offline" (that word means the
+  app's offline mode). `OnlineListingCapBanner` on the
   Products page shows when the cap is reached or exceeded. The server enforces
   the same cap on push and versions the row back if a device gets past this.
   For an `owner_opt_in_required` plan the cap applies only once the settings

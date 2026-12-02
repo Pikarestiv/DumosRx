@@ -22,55 +22,66 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useBulkShowOnlineMutation } from "@/lib/hooks/use-bulk-show-online-mutation";
 import { useOnlineListingCap } from "@/lib/hooks/use-online-listing-cap";
-import { overCapMessage } from "@/lib/utils/storefront-entitlements";
+import { previewBulkListing } from "@/lib/db/queries/product-visibility";
+import { listingCapState, overCapMessage, type ListingCapState } from "@/lib/utils/storefront-entitlements";
+import {
+  bulkListDescription,
+  bulkListResultText,
+  bulkListTitle,
+  bulkRemoveResultText,
+  bulkRemoveTitle,
+  type BulkListingPreview,
+} from "@/lib/utils/bulk-online-listing";
 
-interface BulkShowOnlineActionsProps {
-  onUpdated: () => void;
-  // The catalog table's currently-filtered product ids, so this acts on "what's on screen" exactly like Export does — undefi…
-  // Rationale: docs/CLIENT_COMMENTS.md#block-components-products-bulk-show-online-action-tsx-L28
-  filteredProductIds?: string[];
+interface PendingBulkListing {
+  showOnline: boolean;
+  preview: BulkListingPreview;
+  cap: ListingCapState;
 }
 
-export function useBulkShowOnlineActions({
-  onUpdated,
-  filteredProductIds,
-}: BulkShowOnlineActionsProps): { menuItems: ReactNode; overlays: ReactNode } {
-  const [pendingShowOnline, setPendingShowOnline] = useState<boolean | null>(null);
+export function useBulkShowOnlineActions({ onUpdated }: { onUpdated: () => void }): { menuItems: ReactNode; overlays: ReactNode } {
+  const [pending, setPending] = useState<PendingBulkListing | null>(null);
   const mutation = useBulkShowOnlineMutation();
   const listingCap = useOnlineListingCap();
-  const isFiltered = filteredProductIds !== undefined;
-  const scopeLabel = isFiltered
-    ? `the ${filteredProductIds.length} product${filteredProductIds.length === 1 ? "" : "s"} currently shown`
-    : "every product in this store";
 
-  const handleConfirm = () => {
-    const showOnline = pendingShowOnline;
-    setPendingShowOnline(null);
-    if (showOnline === null) return;
-    const maxToList = showOnline && listingCap.applies ? (listingCap.remaining ?? 0) : undefined;
-    if (maxToList === 0) {
-      toast.error(overCapMessage(listingCap.cap ?? 0, listingCap.tier));
+  const start = async (showOnline: boolean) => {
+    const preview = await previewBulkListing();
+    const cap = listingCap.applies ? { ...listingCapState(listingCap.cap, true, preview.listed), tier: listingCap.tier } : listingCap;
+    if (!showOnline && preview.listed === 0) {
+      toast.info("No products are listed on your online store");
       return;
     }
+    if (showOnline && preview.toList === 0) {
+      toast.info(
+        preview.controlled > 0
+          ? "Every product that can be sold online is already listed. Controlled substances can't be sold online."
+          : "Every product is already listed on your online store",
+      );
+      return;
+    }
+    if (showOnline && cap.applies && cap.remaining === 0) {
+      toast.error(overCapMessage(cap.cap ?? 0, cap.tier));
+      return;
+    }
+    setPending({ showOnline, preview, cap });
+  };
+
+  const handleConfirm = () => {
+    if (!pending) return;
+    const { showOnline, cap } = pending;
+    setPending(null);
+    const maxToList = showOnline && cap.applies ? (cap.remaining ?? 0) : undefined;
 
     mutation.mutate(
-      { showOnline, productIds: filteredProductIds, maxToList },
+      { showOnline, maxToList },
       {
-        onSuccess: (changed) => {
-          toast.success(
-            changed === 0
-              ? showOnline
-                ? "Those products were already shown online"
-                : "Those products were already hidden"
-              : `${changed} product${changed === 1 ? "" : "s"} ${showOnline ? "now shown in" : "hidden from"} your online store`,
-          );
+        onSuccess: (result) => {
+          toast.success(showOnline ? bulkListResultText(result, cap) : bulkRemoveResultText(result.changed));
           onUpdated();
         },
         onError: (error) => {
           console.error(error);
-          toast.error(
-            error instanceof Error ? error.message : "Couldn't update those products",
-          );
+          toast.error(error instanceof Error ? error.message : "Couldn't update those products");
         },
       },
     );
@@ -80,51 +91,35 @@ export function useBulkShowOnlineActions({
     <DropdownMenuSub>
       <DropdownMenuSubTrigger disabled={mutation.isPending}>
         <Globe className="h-3.5 w-3.5" />
-        Show or hide in online store
+        Online store visibility
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
-        {isFiltered && (
-          <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
-            Filter active: applies to {filteredProductIds.length} shown product
-            {filteredProductIds.length === 1 ? "" : "s"}
-          </div>
-        )}
-        <DropdownMenuItem onSelect={() => setPendingShowOnline(true)}>
-          Show online
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setPendingShowOnline(false)}>
-          Hide online
-        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void start(true)}>List all products on online store</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void start(false)}>Remove all products from online store</DropdownMenuItem>
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   );
 
   const overlays = (
-      <AlertDialog
-        open={pendingShowOnline !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingShowOnline(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingShowOnline ? "Show these products online?" : "Hide these products online?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingShowOnline
-                ? `This publishes ${scopeLabel} on your public storefront, with their current prices. Your storefront page refreshes within about 15 minutes.`
-                : `This removes ${scopeLabel} from your public storefront. Your storefront page refreshes within about 15 minutes.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirm}>
-              {pendingShowOnline ? "Show online" : "Hide online"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+    <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {pending && (pending.showOnline ? bulkListTitle(pending.preview) : bulkRemoveTitle(pending.preview))}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {pending &&
+              (pending.showOnline
+                ? bulkListDescription(pending.preview, pending.cap)
+                : "They stay in your inventory and on the till. Your storefront page refreshes within about 15 minutes.")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleConfirm}>{pending?.showOnline ? "List all" : "Remove all"}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 
   return { menuItems, overlays };

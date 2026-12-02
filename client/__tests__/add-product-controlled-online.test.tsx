@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
-import type { Product } from "@/lib/types";
+import type { Product } from "@/components/products/types";
 
 if (!globalThis.ResizeObserver) {
   globalThis.ResizeObserver = class {

@@ -29,7 +29,7 @@ export function ProductActionsMenu({ onManageCategories, onProductsChanged, filt
   const canPrintLabels = useHasPermission("print_product_labels");
   const [showLabels, setShowLabels] = useState(false);
   const importExport = useImportExportActions({ onImported: onProductsChanged, filteredProductIds });
-  const bulkOnline = useBulkShowOnlineActions({ onUpdated: onProductsChanged, filteredProductIds });
+  const bulkOnline = useBulkShowOnlineActions({ onUpdated: onProductsChanged });
   const hasOnlineStore = storeProfile?.online_store_enabled === 1;
 
   if (!canManageStockBatch && !(canPrintLabels && labelProducts)) return null;

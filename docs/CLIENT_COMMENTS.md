@@ -9248,9 +9248,8 @@ reset-on-open effect above handles the next open; this matters for
 
 `client/components/products/bulk-show-online-action.tsx:28`
 
-The catalog table's currently-filtered product ids, so this acts on
-"what's on screen" exactly like Export does — undefined (no filter
-active) means every product in the store.
+Retired (A-440): the bulk Online store visibility action no longer takes the
+catalog filter; it always lists or removes every product in the active store.
 
 ## block-components-products-catalog-editable-cells-tsx-L8
 
@@ -9349,8 +9348,8 @@ including four stateful editable cells that were never on screen.
 
 `client/components/products/product-database-filters.tsx:21`
 
-Currently-filtered product ids, so Export and the bulk online-visibility
-action both default to what's on screen — undefined when no filter is
+Currently-filtered product ids, so Export defaults to what's on screen (the
+bulk Online store visibility action always covers the whole store since A-440) — undefined when no filter is
 active (search/category/status all at their defaults).
 
 ## line-components-products-product-database-tsx-L35

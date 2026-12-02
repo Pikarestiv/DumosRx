@@ -1,0 +1,157 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { POItemLedgerTable, type POLineItemDraft } from "@/components/procurement/po-item-ledger-table";
+import { POItemCardList } from "@/components/procurement/po-item-card-list";
+import type { POProduct } from "@/lib/db/queries/procurement";
+
+vi.mock("@/lib/context/store-context", () => ({
+  useStore: () => ({ storeProfile: { currency: "NGN" } }),
+}));
+
+const product: POProduct = {
+  id: "p1",
+  name: "Oud Noir",
+  bulk_unit: "Unit",
+  base_unit: "Unit",
+  units_per_bulk: 1,
+  cost_price: 2200,
+  stock_quantity: 14,
+  selling_price: 3000,
+};
+
+function line(overrides: Partial<POLineItemDraft> = {}): POLineItemDraft {
+  return {
+    id: "l1",
+    product_id: "p1",
+    product_name: "Oud Noir",
+    bulk_unit: "Unit",
+    bulk_quantity: 15,
+    units_per_bulk: 1,
+    unit_cost: 2200,
+    subtotal: 33000,
+    ...overrides,
+  };
+}
+
+function renderTable(opts: {
+  item?: POLineItemDraft;
+  baseline?: POLineItemDraft;
+  canViewCost?: boolean;
+  onRevertField?: (lineId: string, field: string) => void;
+} = {}) {
+  const item = opts.item ?? line();
+  return render(
+    <POItemLedgerTable
+      rows={[{ item, index: 0 }]}
+      products={[product]}
+      onUpdateItem={() => {}}
+      onRemoveItem={() => {}}
+      baseline={opts.baseline ? new Map([["l1", opts.baseline]]) : undefined}
+      onRevertField={opts.onRevertField ?? (() => {})}
+      canViewCost={opts.canViewCost}
+    />,
+  );
+}
+
+const describedBy = (el: HTMLElement) =>
+  (el.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
+
+const cellOf = (el: HTMLElement) => el.closest('[role="cell"]') as HTMLElement;
+
+afterEach(cleanup);
+
+describe("purchase order item table", () => {
+  it("shows stock and current cost as captions tied to their inputs", () => {
+    renderTable();
+    expect(describedBy(screen.getByRole("spinbutton", { name: "Received for Oud Noir" }))).toBe("Stock on hand 14");
+    expect(describedBy(screen.getByRole("spinbutton", { name: "New Cost for Oud Noir" }))).toBe("Current cost ₦2,200");
+    expect(screen.getByText("Stock 14")).toBeTruthy();
+    expect(screen.getByText("Now ₦2,200")).toBeTruthy();
+  });
+
+  it("drops the Stock and Current Cost columns and puts Sell Price before Total", () => {
+    renderTable();
+    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean);
+    expect(headers).toEqual(["Item", "Received", "New Cost", "Expiry", "Lot/Batch", "Sell Price", "Total"]);
+  });
+
+  it("gives Expiry and Lot an empty caption line so every input sits on the same baseline", () => {
+    renderTable();
+    for (const name of ["Received for Oud Noir", "New Cost for Oud Noir", "Expiry date for Oud Noir", "Lot or batch number for Oud Noir"]) {
+      const cell = cellOf(screen.getByLabelText(name));
+      expect(cell.querySelectorAll('[data-slot="po-field-caption"]')).toHaveLength(1);
+    }
+    const expiryCaption = cellOf(screen.getByLabelText("Expiry date for Oud Noir")).querySelector('[data-slot="po-field-caption"]');
+    expect(expiryCaption?.textContent).toBe("");
+  });
+
+  it("shows no current cost anywhere to a role without cost visibility", () => {
+    renderTable({ canViewCost: false });
+    expect(screen.queryByText(/2,200/)).toBeNull();
+    const newCost = screen.getByRole("spinbutton", { name: "New Cost for Oud Noir" });
+    expect(describedBy(newCost)).toBe("");
+    expect(cellOf(newCost).querySelectorAll('[data-slot="po-field-caption"]')).toHaveLength(1);
+    expect(describedBy(screen.getByRole("spinbutton", { name: "Received for Oud Noir" }))).toBe("Stock on hand 14");
+  });
+
+  it("offers a revert icon only on the field that changed, naming the old value", () => {
+    const onRevertField = vi.fn();
+    renderTable({ baseline: line({ bulk_quantity: 0, expiry_date: "2027-12-19" }), item: line({ expiry_date: "" }), onRevertField });
+    const buttons = screen.getAllByRole("button", { name: /^Revert / });
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Revert received for Oud Noir, was 0",
+      "Revert expiry for Oud Noir, was 19/12/2027",
+    ]);
+    fireEvent.click(buttons[1]);
+    expect(onRevertField).toHaveBeenCalledWith("l1", "expiry_date");
+  });
+
+  it("says blank for a cleared field and offers nothing when nothing changed", () => {
+    renderTable({ baseline: line(), item: line({ cost_price_override: 2500 }) });
+    expect(screen.getByRole("button", { name: "Revert new cost for Oud Noir, was blank" })).toBeTruthy();
+    cleanup();
+    renderTable({ baseline: line() });
+    expect(screen.queryByRole("button", { name: /^Revert / })).toBeNull();
+  });
+
+  it("keeps the revert icon out of the tab order", () => {
+    renderTable({ baseline: line({ bulk_quantity: 0 }) });
+    const row = cellOf(screen.getByLabelText("Received for Oud Noir")).parentElement as HTMLElement;
+    const tabbable = Array.from(row.querySelectorAll<HTMLElement>("input, button"))
+      .filter((el) => el.tabIndex >= 0)
+      .map((el) => el.getAttribute("aria-label"));
+    expect(tabbable.filter((l) => l?.startsWith("Revert"))).toEqual([]);
+    const inputs = tabbable.filter((l) => /^(Received|New Cost|Expiry date|Lot or batch)/.test(l ?? ""));
+    expect(inputs).toEqual([
+      "Received for Oud Noir",
+      "New Cost for Oud Noir",
+      "Expiry date for Oud Noir",
+      "Lot or batch number for Oud Noir",
+    ]);
+  });
+});
+
+describe("purchase order item cards", () => {
+  it("uses the same revert icon and hides current cost without cost visibility", () => {
+    const onRevertField = vi.fn();
+    render(
+      <POItemCardList
+        rows={[{ item: line({ lot_number: "AB-1" }), index: 0 }]}
+        products={[product]}
+        onUpdateItem={() => {}}
+        onRemoveItem={() => {}}
+        baseline={new Map([["l1", line()]])}
+        onRevertField={onRevertField}
+        canViewCost={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Revert lot/batch for Oud Noir, was blank" }));
+    expect(onRevertField).toHaveBeenCalledWith("l1", "lot_number");
+    expect(screen.queryByText(/2,200/)).toBeNull();
+    expect(screen.getByText(/Stock: 14/)).toBeTruthy();
+  });
+});

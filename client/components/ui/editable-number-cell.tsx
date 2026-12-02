@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 
 // A number input that tracks its own text while typing instead of mirroring the committed number on every keystroke.
 // Rationale: docs/CLIENT_COMMENTS.md#block-components-ui-editable-number-cell-tsx-L3
@@ -25,6 +26,8 @@ export function EditableNumberCell({
   inputMode,
   placeholder,
   onClear,
+  className,
+  ariaDescribedBy,
 }: {
   id?: string;
   value: number | undefined;
@@ -56,6 +59,8 @@ export function EditableNumberCell({
   // When provided, blurring an empty field reports the value as cleared instead of reverting to the last committed number.
   // Rationale: docs/CLIENT_COMMENTS.md#block-components-ui-editable-number-cell-tsx-L68
   onClear?: () => void;
+  className?: string;
+  ariaDescribedBy?: string;
 }) {
   const [text, setText] = useState(toText(value));
   const [isFocused, setIsFocused] = useState(false);
@@ -77,11 +82,12 @@ export function EditableNumberCell({
       step={step}
       autoFocus={autoFocus}
       aria-label={ariaLabel}
-      className={`${widthClassName} text-right border rounded-md px-2 py-1 outline-none focus:border-primary bg-background font-semibold placeholder:font-normal [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+      aria-describedby={ariaDescribedBy}
+      className={cn(`${widthClassName} text-right border rounded-md px-2 py-1 outline-none focus:border-primary bg-background font-semibold placeholder:font-normal [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
         hasError
           ? "border-destructive text-destructive"
           : "border-border text-foreground"
-      }`}
+      }`, className)}
       placeholder={placeholder}
       value={text}
       onChange={(e) => {

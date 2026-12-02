@@ -1,3 +1,10 @@
+### A-437 — the purchase order item table showed a product's current cost to a role without cost visibility
+- **Fixed:** 2026-12-02, client only, TDD, with the compact PO table redesign.
+- **Was (pre-existing):** `POItemLedgerTable` rendered a Current Cost column, and both it and `POItemCardList` put the current cost in the New Cost placeholder and (on the phone card) in the "Current Cost:" line, whatever the role. Only `POLineIntelligenceCues` checked `canViewCost` (`view_cost_fields`). No default role is affected: every default role with `manage_purchase_orders` also has `view_cost_fields`, so only a custom role granted the first without the second saw it.
+- **Now:** the Current Cost column is gone; the "Now ₦X" caption under New Cost, the New Cost placeholder and the phone card's current cost all render only with `canViewCost`. Without it the caption line stays empty so the row still lines up. The New Cost input itself stays editable for everyone who can build an order, as before: it is what this order pays, not the stored cost.
+- **Not fixed:** the line Total and the order's saved unit costs still imply the current cost (A-438).
+- **Coverage:** `client/__tests__/po-item-ledger-table.test.tsx` ("shows no current cost anywhere to a role without cost visibility", and the phone card case).
+
 ### A-436 — an un-ticked Cycle Count row came back counted from the cloud session and then could not be cleared
 - **Issue:** #412
 - **Fixed:** 2026-12-01, client only, TDD. Found in the browser on a resumed, cloud-backed draft: a row stepped +1, -1 and un-ticked showed uncounted, came back ticked at its system quantity a few minutes later, stayed ticked across a reload, and further un-ticks left it ticked with no count and a "—" difference.

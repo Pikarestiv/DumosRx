@@ -161,6 +161,12 @@ describe("purchase order item cards", () => {
     expect(screen.getByText(/Stock: 14/)).toBeTruthy();
   });
 
+  it("falls back to Unit(s) under the product name when the product has no bulk unit", () => {
+    renderTable({ item: line({ bulk_unit: "" }) });
+    expect(screen.getByText("Unit(s)")).toBeTruthy();
+    expect(screen.queryByText("(s)")).toBeNull();
+  });
+
   describe("room for an edited field's revert icon", () => {
     it("gives the Received input room for a four digit quantity beside the icon", () => {
       renderTable();

@@ -27,6 +27,7 @@ import type {
   BranchRebalanceSuggestion,
   ProductSupplierPriceInsight,
 } from "@/lib/db/queries/po-line-intelligence";
+import { bulkUnitLabel } from "@/lib/utils/bulk-unit-label";
 
 interface POItemCardListProps {
   rows: POItemRow[];
@@ -138,7 +139,7 @@ const POItemCard = React.memo(function POItemCard({
       <div className="grid grid-cols-2 gap-2.5">
         <div className="space-y-1">
           <Label className="text-[11.5px] font-medium text-muted-foreground">
-            Received ({item.bulk_unit})
+            Received ({bulkUnitLabel(item.bulk_unit)})
           </Label>
           <PORevertableField {...revertable("bulk_quantity")}>
             {(edited) => (

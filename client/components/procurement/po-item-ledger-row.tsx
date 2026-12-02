@@ -21,6 +21,7 @@ import { PORevertableField } from "./po-was-marker";
 import { POFieldCaption } from "./po-field-caption";
 import { POLineIntelligenceCues } from "./po-line-intelligence-cues";
 import { clampMoneyInput, getImmediateUnitCost, getLineTotal } from "./po-line-item-math";
+import { bulkUnitLabel } from "@/lib/utils/bulk-unit-label";
 
 // Memoised so editing one line's quantity re-renders that line only, not every other line's inputs, date picker and price…
 // Rationale: docs/CLIENT_COMMENTS.md#block-components-procurement-po-item-ledger-table-tsx-L57
@@ -71,7 +72,7 @@ export const POItemLedgerRow = React.memo(function POItemLedgerRow({
         <div className="flex items-center gap-1">
           <ProductName
             name={item.product_name}
-            tooltipSuffix={`${item.bulk_unit}(s)`}
+            tooltipSuffix={`${bulkUnitLabel(item.bulk_unit)}(s)`}
             className="font-semibold text-foreground"
           />
           {onEditProduct && (
@@ -82,7 +83,7 @@ export const POItemLedgerRow = React.memo(function POItemLedgerRow({
             />
           )}
         </div>
-        <div className="text-[11px] text-muted-foreground/70">{item.bulk_unit}(s)</div>
+        <div className="text-[11px] text-muted-foreground/70">{bulkUnitLabel(item.bulk_unit)}(s)</div>
         <POLineIntelligenceCues
           priceInsight={priceInsight}
           rebalance={rebalance}

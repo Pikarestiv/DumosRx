@@ -26,6 +26,7 @@ import {
 import { ReceiveItemCategoryEditor } from "./receive-item-category-editor";
 import { gs1LotInputHandlers } from "./apply-gs1-lot-input";
 import { ProductName } from "@/components/ui/product-name";
+import { bulkUnitLabel } from "@/lib/utils/bulk-unit-label";
 
 /** One-item-at-a-time cards, used on phones, where the ledger table's
  * columns would be too cramped to use even with horizontal scroll. */
@@ -68,8 +69,8 @@ export const ReceiveItemCard = React.memo(
               />
             </div>
             <p className="text-sm text-muted-foreground">
-              Ordered: {item.bulk_quantity} {item.bulk_unit}(s) @{" "}
-              {formatCurrency(item.unit_cost, currency)}/{item.bulk_unit}
+              Ordered: {item.bulk_quantity} {bulkUnitLabel(item.bulk_unit)}(s) @{" "}
+              {formatCurrency(item.unit_cost, currency)}/{bulkUnitLabel(item.bulk_unit)}
             </p>
             {alreadyReceived > 0 && (
               <p className="text-sm text-amber-600 font-medium">
@@ -82,7 +83,7 @@ export const ReceiveItemCard = React.memo(
         <div className="flex flex-col gap-4 bg-muted/20 p-4 rounded-lg">
           <div className="space-y-2">
             <Label className="text-xs flex items-center gap-1">
-              Qty Received (in {item.bulk_unit}s)
+              Qty Received (in {bulkUnitLabel(item.bulk_unit)}s)
               <TooltipProvider delayDuration={0}>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -90,7 +91,7 @@ export const ReceiveItemCard = React.memo(
                   </TooltipTrigger>
                   <TooltipContent>
                     <p>
-                      Enter the number of {item.bulk_unit}s received, not base
+                      Enter the number of {bulkUnitLabel(item.bulk_unit)}s received, not base
                       units. This is automatically converted to{" "}
                       {(item.product_units_per_bulk || item.units_per_bulk) *
                         (Number(state.quantity ?? outstanding) || 0)}{" "}

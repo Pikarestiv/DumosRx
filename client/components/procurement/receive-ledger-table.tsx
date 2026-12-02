@@ -18,6 +18,7 @@ import { gs1LotInputHandlers } from "./apply-gs1-lot-input";
 import { formatCurrency } from "@/lib/utils";
 import { useStore } from "@/lib/context/store-context";
 import { ProductName } from "@/components/ui/product-name";
+import { bulkUnitLabel } from "@/lib/utils/bulk-unit-label";
 
 interface ReceiveLedgerTableProps {
   items: PurchaseOrderItem[];
@@ -105,7 +106,7 @@ export function ReceiveLedgerTable({
                     />
                   </div>
                   <div className="text-[11px] text-muted-foreground/70">
-                    {item.bulk_unit}(s)
+                    {bulkUnitLabel(item.bulk_unit)}(s)
                   </div>
                 </div>
                 <div

@@ -161,6 +161,19 @@ describe("purchase order item cards", () => {
     expect(screen.getByText(/Stock: 14/)).toBeTruthy();
   });
 
+  describe("room for an edited field's revert icon", () => {
+    it("gives the Received input room for a four digit quantity beside the icon", () => {
+      renderTable();
+      expect(screen.getByRole("spinbutton", { name: "Received for Oud Noir" }).className).toContain("w-20");
+    });
+
+    it("makes the Expiry column wide enough for a full date beside the icon and the calendar button", () => {
+      renderTable();
+      const row = screen.getByRole("spinbutton", { name: "Received for Oud Noir" }).closest('[role="row"]') as HTMLElement;
+      expect(row.className).toContain("168px");
+    });
+  });
+
   describe("expiry countdown caption", () => {
     const expiryInput = () => screen.getByLabelText("Expiry date for Oud Noir");
     const captionOf = () => cellOf(expiryInput()).querySelector('[data-slot="po-field-caption"]') as HTMLElement;

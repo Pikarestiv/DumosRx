@@ -503,11 +503,6 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** the in-field revert icon has `tabIndex={-1}` (to keep Tab on Received, New Cost, Expiry, Lot), and the old tabbable "revert" link is gone; there is no keyboard shortcut for it. The header undo still works.
 - **Fix:** add Esc (or Ctrl+Z) on an edited field to revert it, or make the icon tabbable.
 
-#### A-443. `client/` — an edited purchase order quantity may be clipped (plausible, not seen in a browser)
-- **Found:** 2026-12-02, PR #413 vet.
-- **What's wrong:** an edited field gets `pl-7` for the revert icon inside the `w-16` (64px) Received cell, leaving about 26px for digits; a 4-digit quantity probably clips.
-- **Fix:** widen the cell when edited, or reserve the icon space outside the digits; check in a real browser first.
-
 #### A-393. `client/` — a product price edit is logged with the new price only
 - **Issue:** #367
 - **Found:** 2026-11-17, auditing service activity logging for the storefront booking work.

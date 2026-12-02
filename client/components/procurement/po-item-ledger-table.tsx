@@ -50,7 +50,7 @@ interface POItemLedgerTableProps {
   onRequestTransfer?: (rebalance: BranchRebalanceSuggestion, item: POLineItemDraft) => void;
 }
 
-const GRID_COLS = "grid-cols-[minmax(200px,1fr)_104px_124px_144px_128px_120px_110px_36px]";
+const GRID_COLS = "grid-cols-[minmax(180px,1fr)_104px_124px_168px_128px_120px_110px_36px]";
 
 const NEW_COST_HINT = "The cost you're actually paying this time. Leave blank to keep using the product's current cost.";
 

@@ -3686,7 +3686,7 @@ e2e/                       Playwright end-to-end specs
   (`POItemBuilder`/`POItemLedgerTable`/`POItemCardList`), which has only
   the receiving column set; the Standard branch is gone. The table's eight
   columns are Item, Received, New Cost, Expiry, Lot/Batch, Sell Price, Total
-  and delete (~966px min, so it fits a 1024px window without scrolling).
+  and delete (~970px min, so it fits a 1024px window without scrolling).
   Stock and current cost are not columns: they are fixed-height captions
   ("Stock N", "Now ₦X", `po-field-caption.tsx`) under Received and New
   Cost, tied with `aria-describedby`. The Expiry caption is a countdown

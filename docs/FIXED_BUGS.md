@@ -1,3 +1,9 @@
+### A-443 — an edited purchase order quantity or expiry date was clipped by the revert icon
+- **Fixed:** 2026-12-02, client only, found in a real browser on dev during the PR #413 smoke test (the vet had flagged the quantity as plausible).
+- **Was:** an edited field takes `pl-7` for the in-field revert icon. In the `w-16` Received input a four digit quantity showed as "123" and cut off, and in the 144px Expiry column a typed date showed as "16/01/20".
+- **Now:** the Received input is `w-20` (it fits its 104px column) and the Expiry column is 168px, with the Item column's minimum taking 20px back (`minmax(180px,1fr)`), so the table stays at about 970px and still fits a 1024px window.
+- **Coverage:** `client/__tests__/po-item-ledger-table.test.tsx` asserts the widths (jsdom cannot measure the layout). **Not re-checked in a browser after the fix.**
+
 ### A-437 — the purchase order item table showed a product's current cost to a role without cost visibility
 - **Fixed:** 2026-12-02, client only, TDD, with the compact PO table redesign.
 - **Was (pre-existing):** `POItemLedgerTable` rendered a Current Cost column, and both it and `POItemCardList` put the current cost in the New Cost placeholder and (on the phone card) in the "Current Cost:" line, whatever the role. Only `POLineIntelligenceCues` checked `canViewCost` (`view_cost_fields`). No default role is affected: every default role with `manage_purchase_orders` also has `view_cost_fields`, so only a custom role granted the first without the second saw it.

@@ -102,7 +102,7 @@ export const POItemLedgerRow = React.memo(function POItemLedgerRow({
               onCommit={(val) => onUpdateItem(index, { bulk_quantity: val })}
               parse={(raw) => parseInt(raw, 10)}
               min={0}
-              widthClassName="w-16"
+              widthClassName="w-20"
               className={edited}
               ariaLabel={`Received for ${item.product_name}`}
               ariaDescribedBy={`${uid}-stock`}

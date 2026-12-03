@@ -13,6 +13,7 @@ use App\Services\Storefront\StorefrontEntitlements;
 use App\Services\Storefront\StorefrontListingTrimmer;
 use App\Services\Storefront\StorefrontOptInService;
 use App\Services\Storefront\StorefrontStyleService;
+use App\Support\ReservedStoreSlugs;
 use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -177,6 +178,10 @@ class AdminStoreStorefrontService
 
         if ($slug === $store->store_slug) {
             return null;
+        }
+
+        if (ReservedStoreSlugs::isReserved($slug)) {
+            throw new StoreActionBlockedException(ReservedStoreSlugs::MESSAGE);
         }
 
         $previousSlug = $store->store_slug;

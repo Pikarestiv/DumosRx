@@ -4211,6 +4211,22 @@ lives in `config/backups.php` rather than in the controller:
   tenant's newest backup** regardless of age — a store that has not synced in a
   year still has a restore point, which is the entire point of the feature.
 
+## Store subdomains: CORS and reserved slugs (2026-12-03, DEC-007)
+
+- **CORS:** `config/cors.php` keeps its explicit `allowed_origins` and adds one pattern,
+  `#^https://[a-z0-9-]+\.dumosrx\.com$#`, for `{label}.dumosrx.com` storefronts. `supports_credentials` is true,
+  so never use `*`. The pattern refuses `http://`, a port, two-level hosts and lookalikes such as
+  `koscent.dumosrx.com.evil.com` (`StoreSubdomainCorsTest`).
+- **Reserved slugs:** `App\Support\ReservedStoreSlugs::ALL` (api, app, care, dev, downloads, report, www, admin,
+  mail, ftp, cpanel, webmail) are service subdomains, so no store may take one as `store_slug` (and so as
+  `storefronts.slug`, which is copied from it). The admin storefront editor (`AdminStoreStorefrontService::applySlug`)
+  refuses one with 422 and `ReservedStoreSlugs::MESSAGE`; `GET stores/check-slug` reports it unavailable; the
+  `Store` saving hook reverts it on any other write, including a sync push (which cannot 422 one field), the same
+  way it reverts an unusable slug. A store already holding a reserved slug keeps it: the hook only acts on a
+  change, and re-sending the same slug is a no-op. `php artisan stores:reserved-slugs` lists such stores and
+  storefronts, read-only. The list must equal the web `.htaccess` exclusions and `web/lib/storefront-host.ts`
+  (`ReservedStoreSlugsTest` reads `../web/public/.htaccess`).
+
 ## Public storefront endpoints
 
 `Api/Public/StorefrontController` is the only unauthenticated tenant-data

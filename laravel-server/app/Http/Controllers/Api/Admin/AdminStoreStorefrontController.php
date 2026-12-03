@@ -29,7 +29,7 @@ class AdminStoreStorefrontController extends AdminBaseController
     #[OA\Put(
         path: '/admin/stores/{id}/storefront',
         summary: "Publish or unpublish a store's online storefront, and optionally set its slug",
-        description: 'Sets stores.online_store_enabled, and stores.store_slug when `store_slug` is sent. The public endpoints additionally require a slug and the owner\'s current store_url entitlement, so enabling this is necessary but not sufficient for a reachable page. Enabling a store with no slug is still refused. A slug is refused (422) if it slugifies to nothing or over 100 characters, if any other store (including an archived one) already holds it, or if the store\'s 6-month slug-change cooldown is live.',
+        description: 'Sets stores.online_store_enabled, and stores.store_slug when `store_slug` is sent. The public endpoints additionally require a slug and the owner\'s current store_url entitlement, so enabling this is necessary but not sufficient for a reachable page. Enabling a store with no slug is still refused. A slug is refused (422) if it slugifies to nothing or over 100 characters, if it is a reserved subdomain name (App\\Support\\ReservedStoreSlugs), if any other store (including an archived one) already holds it, or if the store\'s 6-month slug-change cooldown is live.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],

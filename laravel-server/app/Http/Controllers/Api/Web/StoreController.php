@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\ReservedStoreSlugs;
 use App\Support\StoreTypes;
 use App\Support\SyncRowStamp;
 use Illuminate\Http\Request;
@@ -84,7 +85,7 @@ class StoreController extends Controller
         $exists = $query->exists();
 
         return response()->json([
-            'available' => ! $exists,
+            'available' => ! $exists && ! ReservedStoreSlugs::isReserved($slug),
             'slug' => $slug,
         ]);
     }

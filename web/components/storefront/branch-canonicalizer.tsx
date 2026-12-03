@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import type { StorefrontBranch } from "@/lib/api/storefront-data";
+import { toStorefrontPathname } from "@/lib/storefront-host";
 import { canonicalBranchPath } from "@/lib/storefront-scope";
 import { useCartStore } from "@/lib/store/use-cart-store";
 
@@ -24,7 +25,7 @@ export function BranchCanonicalizer({ storeSlug, branches }: BranchCanonicalizer
     if (params.has("reference") || params.has("trxref")) return;
     const requested = params.get("branch");
     const wanted = branches?.find((branch) => branch.id === requested || branch.slug === requested) ?? primary;
-    const target = canonicalBranchPath(pathname ?? "", storeSlug, wanted.slug ?? primary.slug);
+    const target = canonicalBranchPath(toStorefrontPathname(pathname ?? "", window.location.hostname), storeSlug, wanted.slug ?? primary.slug);
     if (!target) return;
     useCartStore.getState().moveCart(storeSlug, `${storeSlug}/${wanted.slug ?? primary.slug}`);
     params.delete("branch");

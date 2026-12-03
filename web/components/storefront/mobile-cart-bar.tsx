@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 
 import { OPEN_CART_EVENT } from "@/components/storefront/storefront-cart";
 import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provider";
+import { currentHostname, toStorefrontPathname } from "@/lib/storefront-host";
 import { scopeFromPathname } from "@/lib/storefront-scope";
 import { useCart } from "@/lib/store/use-cart-store";
 
@@ -18,7 +19,7 @@ const subscribeNothing = () => () => {};
 export function MobileCartBar({ storeSlug, currency }: MobileCartBarProps) {
   const { t, money } = useStorefrontI18n();
   const pathname = usePathname();
-  const cart = useCart(scopeFromPathname(pathname) ?? storeSlug);
+  const cart = useCart(scopeFromPathname(toStorefrontPathname(pathname ?? "", currentHostname())) ?? storeSlug);
   const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const count = cart.getItemCount();
 

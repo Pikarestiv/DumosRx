@@ -4211,7 +4211,7 @@ lives in `config/backups.php` rather than in the controller:
   tenant's newest backup** regardless of age — a store that has not synced in a
   year still has a restore point, which is the entire point of the feature.
 
-## Store subdomains: CORS and reserved slugs (2026-12-03, DEC-007)
+## Store subdomains: CORS and reserved slugs (2026-12-03, DEC-008)
 
 - **CORS:** `config/cors.php` keeps its explicit `allowed_origins` and adds one pattern,
   `#^https://[a-z0-9-]+\.dumosrx\.com$#`, for `{label}.dumosrx.com` storefronts. `supports_credentials` is true,

@@ -576,6 +576,45 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   `<Suspense>` boundary or the static export's prerender of the checkout page
   fails.
 
+## Store subdomains (`{label}.dumosrx.com`, 2026-12-03, DEC-008)
+
+- **How it works:** the cPanel wildcard `*.dumosrx.com` uses the same `/dumosrx.com` docroot. `public/.htaccess`
+  (copied to `out/` by `next build`) internally rewrites `{label}.dumosrx.com/x` to `/s/{label}/x`, so the
+  address bar keeps the subdomain. Not rewritten: paths under `/s/`, `/_next/`, `/store-fonts/`, `/images/`, any
+  existing file, the apex, every reserved label (the alternation in the host condition), two-level hosts
+  (`api.dev`, `report.care`, ...) and uppercase hosts (browsers send lowercase). A path whose last segment has no
+  dot and no trailing slash gets a 301 to the same path plus `/` (relative, so it keeps the scheme) because the
+  export uses `trailingSlash`; RSC payloads (`*.txt`) are rewritten without the slash.
+- **The file replaces the live one.** The FTP sync makes the server match `out/`, so `.htaccess` must keep the
+  live file's only line, `Options -Indexes`, first. `scripts/verify-storefront-output.mjs` fails the deploy if
+  `out/.htaccess` is missing. The same file also lands in `/dev.dumosrx.com/` via `deploy-dev.yml`; there the
+  host never matches, so only `Options -Indexes` applies.
+- **Reserved labels** equal `App\Support\ReservedStoreSlugs::ALL` and `RESERVED_SUBDOMAINS` in
+  `lib/storefront-host.ts`; `__tests__/store-subdomain-htaccess.test.ts` and the server's
+  `ReservedStoreSlugsTest` pin all three equal. Add a label in all three in one change.
+- **The test is an emulation of the rule text, not Apache.** It parses the `RewriteCond`/`RewriteRule` lines
+  and replays them in JS for sample hosts and paths. It does not prove real mod_rewrite (or LiteSpeed) behaviour:
+  PCRE lookahead support, `%N` backreferences (the host condition is last in each block on purpose, because
+  `%N` comes from the last matched condition), `-f` against the real disk and `DirectoryIndex`. Smoke-test a
+  real `{label}.dumosrx.com` after the first deploy.
+- **No force-HTTPS yet.** The wildcard has no certificate (cPanel AutoSSL cannot issue wildcards; plan is
+  Cloudflare Universal SSL plus an Origin CA certificate). Add this block at the top of the `<IfModule>` only
+  after HTTPS is verified on a real `{label}.dumosrx.com`. Behind Cloudflare Full (strict) the origin sees
+  HTTPS, so `%{HTTPS} !=on` is safe; under Flexible SSL the origin sees HTTP and this rule would loop:
+  ```apache
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP_HOST} ^(?!(?:api|app|care|dev|downloads|report|www|admin|mail|ftp|cpanel|webmail)\.)([a-z0-9-]+)\.dumosrx\.com$
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  ```
+  Then relax the test that asserts the file has no `%{HTTPS}`.
+- **In the browser:** the static HTML is shared, so links still render as `/s/{slug}/...` (no hydration
+  change). `SubdomainUrlCleaner` (storefront layout) replaces the address with the clean path after every
+  navigation, on the store's own subdomain only (`toHostPath`); Next's patched `history.replaceState` keeps
+  `usePathname` in step. Next reads `usePathname` from the address bar, so code that parses the storefront path
+  must pass it through `toStorefrontPathname(pathname, hostname)` first (`MobileCartBar`, `BranchCanonicalizer`);
+  otherwise `/ikeja/catalog/` loses its branch cart scope. Server render sees no hostname and is unchanged.
+- **Known gap:** a Paystack payment started on a subdomain returns to the apex (A-446).
+
 ## Download and site URLs come from `lib/constants.ts` (A-104)
 
 `DOWNLOAD_URL` and `WEB_APP_URL` are env-overridable

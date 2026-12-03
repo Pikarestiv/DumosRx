@@ -1,6 +1,6 @@
 # Runtime Storefront Shell and Wildcard Subdomains (Design)
 
-Status: proposed, not approved, nothing implemented. Date: 2026-12-03.
+Status: DEFERRED until DumosRx moves to a VPS (DEC-008). Not approved, the runtime shell is not implemented. Only the wildcard subdomain part shipped, as an Apache rewrite onto the existing static export (`web/public/.htaccess`). Date: 2026-12-03.
 
 ## 1. Goal and constraints
 

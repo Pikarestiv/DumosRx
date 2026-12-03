@@ -41,6 +41,13 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
+#### A-446. `laravel-server/` — a Paystack payment started on a store subdomain returns to the apex, where the pending checkout is not found
+
+- **Found:** 2026-12-03, while adding store subdomains (DEC-008).
+- **What's wrong:** `StorefrontPaymentService::initializePayment` builds the Paystack callback as `config('app.frontend_url')` (`https://dumosrx.com`) plus `StorefrontBranchSlugs::checkoutPath`. The cart and pending checkout live in `localStorage`, which is per origin, so a customer who paid on `koscent.dumosrx.com` lands on `dumosrx.com/s/koscent/checkout/?reference=…` and sees the orphan-reference state although the payment went through.
+- **Consequence:** only once the wildcard is live and a store has online payments; pay-on-delivery and the `/s/` apex address are unaffected.
+- **Fix:** build the callback on the caller's origin when the request `Origin` is exactly `https://{brand}.dumosrx.com` for this store's brand slug (the `/s/` path is passed through by the rewrite, so the existing path still works there), else keep `frontend_url`. Add a feature test for both origins and a foreign origin.
+
 #### A-377. `client/` — two tills counting the same store offline can both post a cycle-count correction for the same product
 
 - **Found:** 2026-11-13, in the stock-audit durability investigation (A-375, A-376).

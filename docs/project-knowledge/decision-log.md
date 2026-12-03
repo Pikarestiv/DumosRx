@@ -59,3 +59,11 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Reason:** A "Desktop download" link inside the install card made the card taller than its text area and broke its padding; the PWA is the path being promoted for now.
 - **Still reachable:** Settings > System keeps the desktop download, and the install card falls back to it ("View Options") when the browser offers no install prompt and it is not iPhone Safari.
 - **Canonical Docs:** `docs/FEATURE_LIST.md` (Action Center), `client/lib/hooks/get-the-app-alert.ts`.
+
+### DEC-008 — Store subdomains via an Apache rewrite onto the existing static export
+- **Date:** 2026-12-03
+- **Status:** Accepted (owner decision). Runtime shell / SSR deferred until a VPS.
+- **Decision:** `{label}.dumosrx.com` serves the prebuilt storefront at `/s/{label}/` through `web/public/.htaccess` (internal rewrite, the address bar keeps the subdomain). The cPanel wildcard `*.dumosrx.com` points at the same `/dumosrx.com` docroot. The static generation and storefront rebuild pipeline stay as they are. Reserved labels (`App\Support\ReservedStoreSlugs`, mirrored in `web/lib/storefront-host.ts` and the `.htaccess`, pinned equal by tests) can no longer be taken as store slugs.
+- **Reason:** Shared hosting (Apache + PHP, no Node) cannot run SSR, and converting the storefront to a client-rendered SPA or adding a PHP metadata injector would lose prerendered SEO metadata or add a second rendering path to maintain. The rewrite is a few lines of config on what already works.
+- **Not done / conditions:** no force-HTTPS rule ships until a certificate covers the wildcard (cPanel AutoSSL cannot issue wildcard certificates; plan is Cloudflare Universal SSL + Origin CA); the snippet and its enable condition are in `web/AGENTS.md`. Paystack returns to the apex (A-446) until the callback is made host-aware. Rejected for now: SPA conversion, PHP injector, SSR (`docs/superpowers/specs/2026-12-03-runtime-storefront-shell-design.md`, deferred).
+- **Canonical Docs:** `web/AGENTS.md` ("Store subdomains"), `laravel-server/AGENTS.md` ("Store subdomains: CORS and reserved slugs").

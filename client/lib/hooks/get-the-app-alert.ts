@@ -1,10 +1,10 @@
-import { Download } from "lucide-react";
+import { Download, Monitor } from "lucide-react";
 import { toast } from "sonner";
 import { isIosDevice, isIosSafari } from "@/lib/utils/platform";
 import type { AlertItem } from "@/lib/hooks/use-action-center-alerts";
 
 const IOS_INSTALL_STEPS = "Tap Share, then Add to Home Screen";
-const DESKTOP_DOWNLOAD = { label: "Desktop download", route: "/settings/system" };
+const DOWNLOAD_OPTIONS_ROUTE = "/settings/system";
 
 export function buildGetTheAppAlert(canInstall: boolean, promptInstall: () => Promise<void>): AlertItem {
   const base = { id: "get-the-app", icon: Download, priority: "info" as const };
@@ -16,7 +16,6 @@ export function buildGetTheAppAlert(canInstall: boolean, promptInstall: () => Pr
       description: "Add DumosRx to this device for faster access.",
       actionLabel: "Install",
       onAction: () => void promptInstall(),
-      secondaryAction: DESKTOP_DOWNLOAD,
     };
   }
 
@@ -28,7 +27,6 @@ export function buildGetTheAppAlert(canInstall: boolean, promptInstall: () => Pr
       description: `${IOS_INSTALL_STEPS}.`,
       actionLabel: "Show Me",
       onAction: () => toast.info(IOS_INSTALL_STEPS),
-      secondaryAction: DESKTOP_DOWNLOAD,
     };
   }
 
@@ -37,6 +35,19 @@ export function buildGetTheAppAlert(canInstall: boolean, promptInstall: () => Pr
     title: "Get the App",
     description: "Install or download DumosRx for faster access.",
     actionLabel: "View Options",
-    actionRoute: DESKTOP_DOWNLOAD.route,
+    actionRoute: DOWNLOAD_OPTIONS_ROUTE,
+  };
+}
+
+export function buildDesktopDownloadAlert(enabled: boolean): AlertItem | null {
+  if (!enabled) return null;
+  return {
+    id: "desktop-download",
+    title: "Desktop Download",
+    description: "Get the DumosRx desktop app for Windows and Mac.",
+    icon: Monitor,
+    priority: "info",
+    actionLabel: "Download",
+    actionRoute: DOWNLOAD_OPTIONS_ROUTE,
   };
 }

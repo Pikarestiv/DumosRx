@@ -23,7 +23,14 @@ const state = {
   isTauri: true,
   isStandalonePwa: false,
   payables: { overdueCount: 0, overdueTotal: 0, dueSoonCount: 0, dueSoonTotal: 0 },
+  showDesktopDownloadCard: false,
 };
+
+vi.mock("@/lib/constants/action-center-flags", () => ({
+  get SHOW_DESKTOP_DOWNLOAD_CARD() {
+    return state.showDesktopDownloadCard;
+  },
+}));
 
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({
@@ -90,6 +97,7 @@ describe("useActionCenterAlerts", () => {
       isTauri: true,
       isStandalonePwa: false,
       payables: { overdueCount: 0, overdueTotal: 0, dueSoonCount: 0, dueSoonTotal: 0 },
+      showDesktopDownloadCard: false,
     });
     promptPinWidget.mockClear();
   });
@@ -348,6 +356,34 @@ describe("useActionCenterAlerts", () => {
     state.role = "pharmacist";
     result = await alerts();
     expect(ids(result.current)).not.toContain("get-the-app");
+  });
+
+  it("keeps the desktop download card out while its flag is off", async () => {
+    state.isTauri = false;
+    const result = await alerts();
+    expect(ids(result.current)).toContain("get-the-app");
+    expect(ids(result.current)).not.toContain("desktop-download");
+  });
+
+  it("offers the desktop download, routed to Settings > System, only to an owner on a plain browser tab when its flag is on", async () => {
+    state.showDesktopDownloadCard = true;
+    state.isTauri = false;
+    let result = await alerts();
+    expect(result.current.find((a) => a.id === "desktop-download")?.actionRoute).toBe("/settings/system");
+
+    state.isTauri = true;
+    result = await alerts();
+    expect(ids(result.current)).not.toContain("desktop-download");
+
+    state.isTauri = false;
+    state.isStandalonePwa = true;
+    result = await alerts();
+    expect(ids(result.current)).not.toContain("desktop-download");
+
+    state.isStandalonePwa = false;
+    state.role = "pharmacist";
+    result = await alerts();
+    expect(ids(result.current)).not.toContain("desktop-download");
   });
 
   it("warns about unsynced changes with the pending count", async () => {

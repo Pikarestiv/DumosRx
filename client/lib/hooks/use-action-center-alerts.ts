@@ -25,7 +25,8 @@ import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
 import { queryKeys } from "@/lib/query-keys";
 import { usePayablesDue } from "@/lib/hooks/use-payables-due";
 import { buildPayableAlerts } from "@/lib/hooks/payable-alerts";
-import { buildGetTheAppAlert } from "@/lib/hooks/get-the-app-alert";
+import { buildDesktopDownloadAlert, buildGetTheAppAlert } from "@/lib/hooks/get-the-app-alert";
+import { SHOW_DESKTOP_DOWNLOAD_CARD } from "@/lib/constants/action-center-flags";
 import { useInstallPrompt } from "@/lib/hooks/use-install-prompt";
 
 export type AlertPriority = "critical" | "warning" | "info" | "success";
@@ -41,7 +42,6 @@ export interface AlertItem {
   // handler in place (e.g. triggering a native prompt) instead.
   actionRoute?: string;
   onAction?: () => void;
-  secondaryAction?: { label: string; route: string };
 }
 
 export function useActionCenterAlerts(
@@ -282,6 +282,8 @@ export function useActionCenterAlerts(
 
       if (isStoreOwner && !isTauri() && !isStandalonePwa()) {
         items.push(buildGetTheAppAlert(canInstall, promptInstall));
+        const desktopDownload = buildDesktopDownloadAlert(SHOW_DESKTOP_DOWNLOAD_CARD);
+        if (desktopDownload) items.push(desktopDownload);
       }
 
       if (pendingSyncCount > 0) {

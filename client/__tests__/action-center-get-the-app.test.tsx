@@ -51,7 +51,6 @@ describe("Get the App action card", () => {
     const { result } = renderCard();
 
     expect(result.current.description).toBe("Tap Share, then Add to Home Screen.");
-    expect(result.current.secondaryAction).toEqual({ label: "Desktop download", route: "/settings/system" });
     result.current.onAction?.();
     expect(toastInfo).toHaveBeenCalledWith("Tap Share, then Add to Home Screen");
   });
@@ -72,7 +71,6 @@ describe("Get the App action card", () => {
     await waitFor(() => expect(result.current.title).toBe("Install the App"));
 
     expect(result.current.actionRoute).toBeUndefined();
-    expect(result.current.secondaryAction).toEqual({ label: "Desktop download", route: "/settings/system" });
     await act(async () => {
       result.current.onAction?.();
       await Promise.resolve();

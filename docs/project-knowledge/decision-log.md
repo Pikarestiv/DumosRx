@@ -51,3 +51,11 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Reason:** The automatic reload wiped work held only in React state (A-444). A modal would interrupt a cashier mid-sale, so the notice is a toast. A route change is the natural safe point. Screens that autosave locally (PO drafts, cycle counts) are not registered; their flush hooks already cover a reload. The POS cart (while it has items or the payment dialog is open), the Add/Edit product dialog, stock receiving and a failing PO autosave are registered as unsaved work. The check runs after the route change, so it mainly protects work that survives navigation; a screen left behind has already dropped its React state, as before.
 - **Not applied to:** the Tauri desktop and Android apps, which bundle the client and update through `components/tauri/auto-updater.tsx` (desktop: silent patch download then "Restart to Apply"; major versions ask first; Android: a prompt to install the new build).
 - **Canonical Docs:** `client/AGENTS.md` ("Updates are offered, not forced"), `docs/FIXED_BUGS.md` A-444.
+
+### DEC-007 — Desktop download is parked behind a flag; the PWA is the promoted install path
+- **Date:** 2026-12-04
+- **Status:** Accepted (owner decision)
+- **Decision:** The dashboard "Install the App" action card promotes the PWA only (browser install prompt, or the iPhone Safari Add to Home Screen steps). The desktop download is a separate "Desktop Download" action card (owner only, hidden in Tauri and in a standalone PWA, routes to `/settings/system`) that is never built while `SHOW_DESKTOP_DOWNLOAD_CARD` in `client/lib/constants/action-center-flags.ts` is `false`. Flip it once a Tauri-first decision is made.
+- **Reason:** A "Desktop download" link inside the install card made the card taller than its text area and broke its padding; the PWA is the path being promoted for now.
+- **Still reachable:** Settings > System keeps the desktop download, and the install card falls back to it ("View Options") when the browser offers no install prompt and it is not iPhone Safari.
+- **Canonical Docs:** `docs/FEATURE_LIST.md` (Action Center), `client/lib/hooks/get-the-app-alert.ts`.

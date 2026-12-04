@@ -18,12 +18,24 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { ActivatePlanReferralReward } from "@/components/admin/activate-plan-referral-reward";
+import {
+  useReferralRewardPreview,
+  type ReferralRewardTarget,
+} from "@/lib/api/admin-hooks-referrals";
 
 interface SharedActivatePlanDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   targetName?: string;
-  onConfirm: (plan: string, billingCycle: string, amount: number, reference?: string) => void;
+  referralTarget?: ReferralRewardTarget | null;
+  onConfirm: (
+    plan: string,
+    billingCycle: string,
+    amount: number,
+    reference: string | undefined,
+    awardReferralReward: boolean,
+  ) => void;
   isPending: boolean;
 }
 
@@ -31,6 +43,7 @@ export function SharedActivatePlanDialog({
   open,
   onOpenChange,
   targetName,
+  referralTarget = null,
   onConfirm,
   isPending,
 }: SharedActivatePlanDialogProps) {
@@ -38,13 +51,21 @@ export function SharedActivatePlanDialog({
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
+  const [awardReferralReward, setAwardReferralReward] = useState(false);
+  const rewardPreview = useReferralRewardPreview(open ? referralTarget : null);
 
   const amountValue = Number(amount);
   const isAmountValid = amount.trim() !== "" && !Number.isNaN(amountValue) && amountValue >= 0;
 
   const handleConfirm = () => {
     if (!isAmountValid) return;
-    onConfirm(plan, billingCycle, amountValue, reference.trim() || undefined);
+    onConfirm(
+      plan,
+      billingCycle,
+      amountValue,
+      reference.trim() || undefined,
+      awardReferralReward && rewardPreview.data?.eligible === true,
+    );
   };
 
   return (
@@ -109,6 +130,15 @@ export function SharedActivatePlanDialog({
               onChange={(e) => setReference(e.target.value)}
             />
           </div>
+          {referralTarget && (
+            <ActivatePlanReferralReward
+              preview={rewardPreview.data}
+              isLoading={rewardPreview.isLoading}
+              paidAmount={isAmountValid ? amountValue : null}
+              checked={awardReferralReward}
+              onCheckedChange={setAwardReferralReward}
+            />
+          )}
         </div>
         <DialogFooter className="gap-2 sm:space-x-2">
           <Button

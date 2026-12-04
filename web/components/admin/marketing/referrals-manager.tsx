@@ -18,7 +18,7 @@ import { ReferralsSummaryCards } from "./referrals-summary-cards";
 import { ReferralsSettingsForm } from "./referrals-settings-form";
 import { ReferralsRelationshipsTable } from "./referrals-relationships-table";
 import { ReferralsAuditLog } from "./referrals-audit-log";
-import { ReferralsAdjustDialog } from "./referrals-adjust-dialog";
+import { ReferralsAdjustDialog, type AdjustmentLink } from "./referrals-adjust-dialog";
 
 import {
   useReferralsSummary,
@@ -90,13 +90,16 @@ export function ReferralsManager() {
     userId: string,
     amount: number,
     type: "earned" | "spent" | "admin_adjustment",
-    description: string
+    description: string,
+    link: AdjustmentLink
   ) => {
     return await adjustCreditsMutation.mutateAsync({
       user_id: userId,
       amount,
       type,
       description,
+      referred_user_id: link.referredUserId,
+      reference: link.reference,
     });
   };
 

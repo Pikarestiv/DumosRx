@@ -37,6 +37,40 @@ export const useReferralsRelationships = (page = 1) => {
   });
 };
 
+export const useReferrerReferrals = (referrerId: string | null) => {
+  return useQuery({
+    queryKey: useScopedKey(["referrals-relationships", "by-referrer", referrerId]),
+    queryFn: () =>
+      webApiClient.request<PaginatedResponse<ReferralRelationship>>(
+        `admin/referrals?referrer_id=${encodeURIComponent(referrerId ?? "")}&per_page=50`,
+      ),
+    enabled: referrerId !== null,
+  });
+};
+
+export interface ReferralRewardPreview {
+  eligible: boolean;
+  reason: string | null;
+  referrer_name: string | null;
+  reward_percentage: number;
+}
+
+export type ReferralRewardTarget = { kind: "users" | "stores"; id: string };
+
+export const referralRewardAmount = (paidAmount: number, percentage: number) =>
+  Math.round(paidAmount * percentage) / 100;
+
+export const useReferralRewardPreview = (target: ReferralRewardTarget | null) => {
+  return useQuery({
+    queryKey: useScopedKey(["referral-reward-preview", target?.kind, target?.id]),
+    queryFn: () =>
+      webApiClient.request<ReferralRewardPreview>(
+        `admin/${target?.kind}/${target?.id}/referral-reward-preview`,
+      ),
+    enabled: target !== null,
+  });
+};
+
 export const useReferralsTransactions = (page = 1) => {
   return useQuery({
     queryKey: useScopedKey(["referrals-transactions", page]),
@@ -69,6 +103,8 @@ export const useAdjustReferralsCreditsMutation = () => {
       amount: number;
       type: string;
       description: string;
+      referred_user_id?: string;
+      reference?: string;
     }) =>
       webApiClient.request<{ message: string; referral_credits: number }>(
         "admin/referrals/adjust-credits",

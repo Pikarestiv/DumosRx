@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { UserSearchSelect } from "./referrals-user-search-select";
+import { ReferredUserSelect, referralLabel } from "./referrals-referred-user-select";
+import type { ReferralRelationship } from "./types";
 import type { AdminUser } from "@/lib/types/admin";
 
 type AdjustType = "earned" | "spent" | "admin_adjustment";
@@ -32,9 +34,18 @@ interface ReferralsAdjustDialogProps {
     userId: string,
     amount: number,
     type: AdjustType,
-    description: string
+    description: string,
+    link: AdjustmentLink
   ) => Promise<{ referral_credits?: number } | void>;
 }
+
+export interface AdjustmentLink {
+  referredUserId?: string;
+  reference?: string;
+}
+
+export const adjustmentLedgerDescription = (description: string, reference: string) =>
+  `[Admin Adjustment] ${description}${reference ? ` (ref: ${reference})` : ""}`;
 
 const TYPE_LABELS: Record<AdjustType, string> = {
   earned: "Credit / Award Wallet (Earned)",
@@ -55,18 +66,29 @@ export function ReferralsAdjustDialog({
   const [adjustDescription, setAdjustDescription] = useState("");
   const [adjusting, setAdjusting] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [referredUser, setReferredUser] = useState<ReferralRelationship | null>(null);
+  const [reference, setReference] = useState("");
+
+  const selectUser = (user: AdminUser) => {
+    setSelectedUser(user);
+    setReferredUser(null);
+  };
+
+  const selectType = (type: AdjustType) => {
+    setAdjustType(type);
+    if (type === "spent") setReferredUser(null);
+  };
 
   const resetForm = () => {
     setSelectedUser(null);
+    setReferredUser(null);
+    setReference("");
     setAdjustAmount("");
     setAdjustDescription("");
     setAdjustType("admin_adjustment");
     setIsConfirming(false);
   };
 
-  /** Reset on *every* close, not just on success. Keeping the previous
-   * user and amount around after a cancel is how a careless confirm applies
-   * a stale adjustment to the wrong wallet. */
   const handleOpenChange = (open: boolean) => {
     if (!open) resetForm();
     onOpenChange(open);
@@ -83,10 +105,6 @@ export function ReferralsAdjustDialog({
       toast.error("Please fill in all adjustment fields");
       return;
     }
-    // The `min={0}` attribute alone never fired here - this is not a form
-    // submit, so the browser never validates it, and a negative amount went
-    // out as typed. On the server a negative "spent" amount used to slip
-    // past the insufficient-funds guard and *credit* the wallet.
     if (!amountIsValid) {
       toast.error("Enter a positive amount", {
         description:
@@ -106,7 +124,11 @@ export function ReferralsAdjustDialog({
         selectedUser.id,
         parsedAmount,
         adjustType,
-        adjustDescription
+        adjustDescription,
+        {
+          referredUserId: referredUser?.id,
+          reference: reference.trim() || undefined,
+        }
       );
       const newBalance =
         result && typeof result.referral_credits === "number"
@@ -163,9 +185,15 @@ export function ReferralsAdjustDialog({
               </p>
             </div>
             <div className="text-sm text-muted-foreground">
-              <span className="font-semibold">Reason:</span>{" "}
-              {adjustDescription}
+              <span className="font-semibold">Ledger entry:</span>{" "}
+              {adjustmentLedgerDescription(adjustDescription, reference.trim())}
             </div>
+            {referredUser && (
+              <div className="text-sm text-muted-foreground">
+                <span className="font-semibold">For referral:</span>{" "}
+                {referralLabel(referredUser)}
+              </div>
+            )}
           </div>
         ) : (
           <div className="grid gap-4 py-4">
@@ -175,7 +203,7 @@ export function ReferralsAdjustDialog({
               </Label>
               <UserSearchSelect
                 selected={selectedUser}
-                onSelect={setSelectedUser}
+                onSelect={selectUser}
               />
             </div>
 
@@ -188,7 +216,7 @@ export function ReferralsAdjustDialog({
               </Label>
               <Select
                 value={adjustType}
-                onValueChange={(v: AdjustType) => setAdjustType(v)}
+                onValueChange={selectType}
               >
                 <SelectTrigger
                   id="type"
@@ -247,6 +275,33 @@ export function ReferralsAdjustDialog({
                 placeholder="e.g. Compensation for payment gateway delay"
                 value={adjustDescription}
                 onChange={(e) => setAdjustDescription(e.target.value)}
+                className="bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+              />
+            </div>
+
+            {selectedUser && adjustType !== "spent" && (
+              <div className="grid gap-2">
+                <Label htmlFor="referred-user" className="font-bold text-xs text-slate-500">
+                  Referred user (optional)
+                </Label>
+                <ReferredUserSelect
+                  referrerId={selectedUser.id}
+                  selected={referredUser}
+                  onSelect={setReferredUser}
+                />
+              </div>
+            )}
+
+            <div className="grid gap-2">
+              <Label htmlFor="reference" className="font-bold text-xs text-slate-500">
+                Payment reference (optional)
+              </Label>
+              <Input
+                id="reference"
+                maxLength={100}
+                placeholder="e.g. GTB transfer ref"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
                 className="bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800"
               />
             </div>

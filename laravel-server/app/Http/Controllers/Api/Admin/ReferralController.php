@@ -50,17 +50,27 @@ class ReferralController extends Controller
         summary: 'List users who were referred by someone',
         tags: ['Admin: Referrals'],
         security: [['sanctum' => []]],
+        parameters: [
+            new OA\Parameter(name: 'referrer_id', in: 'query', required: false, description: 'Only users referred by this user', schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'per_page', in: 'query', required: false, schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 50, default: 20)),
+        ],
         responses: [
             new OA\Response(response: 200, description: 'Paginated referred users, with referrer/store eager-loaded', content: new OA\JsonContent(type: 'object')),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
         ],
     )]
-    public function getReferrals()
+    public function getReferrals(Request $request)
     {
+        $request->validate([
+            'referrer_id' => 'nullable|uuid',
+            'per_page' => 'nullable|integer|min:1|max:50',
+        ]);
+
         $referrals = User::whereNotNull('referred_by_id')
+            ->when($request->referrer_id, fn ($query, $referrerId) => $query->where('referred_by_id', $referrerId))
             ->with(['referredBy', 'store'])
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->paginate((int) $request->input('per_page', 20));
 
         return response()->json($this->paginated($referrals));
     }

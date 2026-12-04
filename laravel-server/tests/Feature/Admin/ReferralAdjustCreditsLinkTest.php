@@ -125,4 +125,21 @@ class ReferralAdjustCreditsLinkTest extends TestCase
     {
         $this->adjust(['reference' => str_repeat('x', 101)])->assertStatus(422);
     }
+
+    public function test_the_referral_list_can_be_limited_to_one_referrers_referrals_for_the_picker(): void
+    {
+        $this->makeUser('store_owner', 'eze', $this->stranger->id);
+
+        $response = $this->actingAs($this->superAdmin)
+            ->getJson("/api/v1/admin/referrals?referrer_id={$this->referrer->id}&per_page=50")
+            ->assertStatus(200);
+
+        $this->assertSame([$this->referred->id], array_column($response->json('data'), 'id'));
+        $this->assertSame(50, $response->json('meta.per_page'));
+    }
+
+    public function test_the_referral_list_page_size_is_capped_at_fifty(): void
+    {
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/referrals?per_page=51')->assertStatus(422);
+    }
 }

@@ -260,6 +260,8 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     description:
       "Ask 'what's low on stock?', 'total sales yesterday', or 'how do I run daily close?' from the header assistant without internet or API keys.",
     permission: "view_dashboard",
+    action: "open-assistant",
+    actionLabel: "Ask the Assistant",
     gate: { key: "canUseAiAssistant", planLabel: "Pro & Enterprise" },
   },
   {

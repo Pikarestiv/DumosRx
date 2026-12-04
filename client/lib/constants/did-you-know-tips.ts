@@ -15,6 +15,8 @@ export interface FeatureGateSnapshot {
   canManageMultiStore: boolean;
 }
 
+export type DidYouKnowTipAction = "open-assistant";
+
 export interface DidYouKnowTipDefinition {
   id: string;
   title: string;
@@ -22,6 +24,7 @@ export interface DidYouKnowTipDefinition {
   permission: string | string[];
   pharmacyOnly?: boolean;
   href?: string;
+  action?: DidYouKnowTipAction;
   actionLabel?: string;
   gate?: {
     key: keyof FeatureGateSnapshot;

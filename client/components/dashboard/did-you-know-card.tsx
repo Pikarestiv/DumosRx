@@ -8,10 +8,22 @@ import { useAuth } from "@/lib/context/auth-context";
 import { useStore } from "@/lib/context/store-context";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { useAssistantPanel } from "@/lib/store/use-assistant-panel";
 import {
   selectVisibleDidYouKnowTips,
   shuffleDidYouKnowTips,
+  type DidYouKnowTipAction,
 } from "@/lib/constants/did-you-know-tips";
+
+const TIP_LINK_CLASS = "h-auto px-0 py-0 has-[>svg]:px-0 text-[12.5px] font-semibold gap-1";
+
+function runTipAction(action: DidYouKnowTipAction): void {
+  switch (action) {
+    case "open-assistant":
+      useAssistantPanel.getState().open();
+      return;
+  }
+}
 
 const DISMISSED_SESSION_KEY = "drx_did_you_know_dismissed";
 const AUTO_ROTATE_INTERVAL_MS = 8000;
@@ -129,14 +141,15 @@ export function DidYouKnowCard() {
               {activeTip.description}
             </p>
             <div className="pt-1 flex items-center gap-3 flex-wrap">
-              {!activeTip.isPlanLocked && activeTip.href && (
+              {!activeTip.isPlanLocked && (activeTip.href || activeTip.action) && (
                 <Button
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto px-0 py-0 text-[12.5px] font-semibold text-primary gap-1"
+                  className={`${TIP_LINK_CLASS} text-primary`}
                   onClick={() => {
                     if (activeTip.href) router.push(activeTip.href);
+                    else if (activeTip.action) runTipAction(activeTip.action);
                   }}
                 >
                   {activeTip.actionLabel ?? "Explore feature"}
@@ -148,7 +161,7 @@ export function DidYouKnowCard() {
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto px-0 py-0 text-[12.5px] font-semibold text-amber-700 dark:text-amber-400 gap-1"
+                  className={`${TIP_LINK_CLASS} text-amber-700 dark:text-amber-400`}
                   onClick={() => router.push("/settings/billing")}
                 >
                   View upgrade plans

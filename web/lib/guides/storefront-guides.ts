@@ -9,7 +9,7 @@ export const STOREFRONT_GUIDES: GuideItem[] = [
     readTime: "3 min read",
     videoDuration: "2:30",
     summary:
-      "Pro gives your shop a public online store with up to 300 products, three styles and payment by transfer, mobile money or on delivery. Enterprise adds every style, your own colours, card payments, services, a language switch and instant publishing.",
+      "Pro gives your shop a public online store with up to 300 products, three styles, your services and payment by transfer, mobile money or on delivery. Enterprise adds every style, your own colours, card payments, a language switch and instant publishing.",
     steps: [
       "Ask your account manager to switch your online store on. Your plan alone does not publish it. Customers can reach it at dumosrx.com/s/your-store or your-store.dumosrx.com.",
       "On Pro, your account manager picks your style from the styles on your plan and sets your details. On Enterprise, open Settings > Store > Online Storefront and change the look, colours, languages and opening hours yourself.",
@@ -29,7 +29,7 @@ export const STOREFRONT_GUIDES: GuideItem[] = [
     readTime: "3 min read",
     videoDuration: "2:00",
     summary:
-      "Starter gives your shop a simple public online store at dumosrx.com/s/your-store, also open at your-store.dumosrx.com: up to 50 products you choose, orders by WhatsApp or the cart, pickup in store or pay on delivery, and the style made for your type of store.",
+      "Starter gives your shop a simple public online store at dumosrx.com/s/your-store, also open at your-store.dumosrx.com: up to 50 products you choose, your services, orders by WhatsApp or the cart, pickup in store or pay on delivery, and the style made for your type of store.",
     steps: [
       "Make sure your store has an online address. If Settings > Store > Online Storefront says it isn't set up yet, contact your account manager and they will reserve one for you.",
       "Open Settings > Store > Online Storefront and tap Turn on my online store, or ask your account manager to switch it on for you. Nothing goes online until one of you does.",

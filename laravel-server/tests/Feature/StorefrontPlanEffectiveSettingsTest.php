@@ -81,7 +81,7 @@ class StorefrontPlanEffectiveSettingsTest extends TestCase
         $this->getJson('/api/v1/storefront/divamax')->assertOk()
             ->assertJsonPath('storefront.theme', 'workshop')
             ->assertJsonPath('storefront.accent', null)
-            ->assertJsonPath('storefront.show_services', false)
+            ->assertJsonPath('storefront.show_services', true)
             ->assertJsonPath('storefront.locale', 'fr')
             ->assertJsonPath('storefront.enabled_locales', ['fr'])
             ->assertJsonPath('storefront.show_powered_by', true)
@@ -133,12 +133,16 @@ class StorefrontPlanEffectiveSettingsTest extends TestCase
         $this->getJson('/api/v1/storefront/divamax/products')->assertJsonPath('store.online_payment_available', true);
     }
 
-    public function test_services_are_not_listed_on_pro_even_when_switched_on(): void
+    public function test_services_switched_on_are_listed_on_pro_and_enterprise_and_disappear_on_free(): void
     {
-        $this->getJson('/api/v1/storefront/divamax/services')->assertOk()->assertExactJson(['data' => []]);
+        $this->getJson('/api/v1/storefront/divamax/services')->assertOk()->assertJsonPath('data.0.name', 'Fitting');
 
         $this->onPlan('enterprise');
         $this->getJson('/api/v1/storefront/divamax/services')->assertOk()->assertJsonPath('data.0.name', 'Fitting');
+
+        $this->onPlan('free');
+        $this->getJson('/api/v1/storefront/divamax/services')->assertNotFound();
+        $this->assertTrue($this->storefront->refresh()->show_services);
     }
 
     public function test_pro_refuses_paystack_at_both_checkout_endpoints_but_takes_transfer(): void

@@ -134,7 +134,7 @@ tracks current behavior.
 - Plan-aware storefront copy & checkout: "How ordering works", FAQs, page metadata, and checkout refusals reflect only the payment methods allowed on that store's plan
 - Home page features up to eight best sellers (last 90 days, units and revenue weighted equally, in stock first), refreshed nightly at 23:00 Lagos only when the top eight changed
 - Product cards show the product photo when it has one
-- Home, Shop (searchable, paginated catalog), Services (Enterprise), and Checkout (`StorefrontCheckoutService` validates stock & auto-refunds unfulfillable Paystack payments); multi-branch owners get one storefront with branch routing (`/s/[slug]/[branch]`)
+- Home, Shop (searchable, paginated catalog), Services (Starter, Pro and Enterprise once support switches them on), and Checkout (`StorefrontCheckoutService` validates stock & auto-refunds unfulfillable Paystack payments); multi-branch owners get one storefront with branch routing (`/s/[slug]/[branch]`)
 - Static pages rebuild automatically (debounced or scheduled nightly by tier, plus on-demand publish for Enterprise), dispatching per environment (`main` vs `dev`)
 
 ## Superadmin Panel (`web/`, a separate app from the store-facing dashboard above)

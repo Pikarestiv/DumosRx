@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Notification;
 use App\Models\Product;
+use App\Models\Service;
 use App\Models\StockBatch;
 use App\Models\Store;
 use App\Models\Storefront;
@@ -99,11 +100,11 @@ class StorefrontStarterTierTest extends TestCase
         $this->assertSame(50, $starter['max_online_products']);
         $this->assertSame(['clinic'], $starter['allowed_presets']);
         $this->assertSame('scheduled', $starter['rebuild_mode']);
-        foreach (['checkout_whatsapp', 'checkout_pay_on_delivery'] as $granted) {
+        foreach (['checkout_whatsapp', 'checkout_pay_on_delivery', 'services_on_storefront'] as $granted) {
             $this->assertTrue($starter[$granted], "Starter should get {$granted}");
         }
         foreach (['checkout_transfer_mobile_money', 'checkout_paystack', 'checkout_flutterwave', 'custom_accent_colour',
-            'remove_powered_by_badge', 'services_on_storefront', 'visitor_language_switch', 'owner_self_edit_look', 'custom_domain'] as $withheld) {
+            'remove_powered_by_badge', 'visitor_language_switch', 'owner_self_edit_look', 'custom_domain'] as $withheld) {
             $this->assertFalse($starter[$withheld], "Starter should not get {$withheld}");
         }
     }
@@ -245,6 +246,27 @@ class StorefrontStarterTierTest extends TestCase
 
         $saved = Storefront::where('user_id', $this->owner->id)->sole();
         $this->assertSame(['studio', '#7A4252', 'MoMo 677 000 000'], [$saved->theme, $saved->accent, $saved->payment_instructions]);
+    }
+
+    public function test_an_opted_in_starter_lists_and_books_its_services_once_they_are_switched_on(): void
+    {
+        $this->optIn()->assertOk();
+        $consultation = Service::create(['store_id' => $this->store->id, 'name' => 'Consultation', 'price' => 500, 'is_active' => true]);
+
+        $this->getJson('/api/v1/storefront/corner-shop')->assertJsonPath('storefront.show_services', false);
+        $this->getJson('/api/v1/storefront/corner-shop/services')->assertOk()->assertExactJson(['data' => []]);
+
+        Storefront::where('user_id', $this->owner->id)->update(['show_services' => true]);
+
+        $this->getJson('/api/v1/storefront/corner-shop')->assertJsonPath('storefront.show_services', true);
+        $this->getJson('/api/v1/storefront/corner-shop/services')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Consultation');
+        $this->postJson('/api/v1/storefront/corner-shop/checkout', [
+            'customer_name' => 'Marie', 'customer_phone' => '677123456', 'payment_method' => 'in_store',
+            'items' => [['service_id' => $consultation->id, 'quantity' => 1]],
+        ])->assertCreated();
+        $this->assertDatabaseHas('online_order_items', ['service_id' => $consultation->id]);
     }
 
     public function test_a_starter_owner_cannot_change_the_look_or_publish_on_demand(): void

@@ -38,11 +38,11 @@ class StorefrontEntitlementsTest extends TestCase
         $this->assertSame(['workshop', 'clinic', 'market'], $pro['allowed_presets']);
         $this->assertSame(300, $pro['max_online_products']);
         $this->assertSame('scheduled', $pro['rebuild_mode']);
-        foreach (['checkout_whatsapp', 'checkout_transfer_mobile_money', 'checkout_pay_on_delivery'] as $granted) {
+        foreach (['checkout_whatsapp', 'checkout_transfer_mobile_money', 'checkout_pay_on_delivery', 'services_on_storefront'] as $granted) {
             $this->assertTrue($pro[$granted], "Pro should get {$granted}");
         }
         foreach (['custom_accent_colour', 'checkout_paystack', 'checkout_flutterwave', 'remove_powered_by_badge',
-            'services_on_storefront', 'visitor_language_switch', 'owner_self_edit_look', 'custom_domain'] as $withheld) {
+            'visitor_language_switch', 'owner_self_edit_look', 'custom_domain'] as $withheld) {
             $this->assertFalse($pro[$withheld], "Pro should not get {$withheld}");
         }
     }
@@ -59,6 +59,17 @@ class StorefrontEntitlementsTest extends TestCase
                 $this->assertTrue($value, "Enterprise should get {$flag}");
             }
         }
+    }
+
+    public function test_services_on_the_storefront_come_with_every_plan_from_starter_up(): void
+    {
+        $entitlements = app(StorefrontEntitlements::class);
+        $byPlan = collect(StorefrontEntitlements::PLANS)
+            ->mapWithKeys(fn (string $plan) => [$plan => $entitlements->forPlan($plan)['services_on_storefront']])
+            ->all();
+
+        $this->assertSame(['free' => false, 'starter' => true, 'pro' => true, 'enterprise' => true], $byPlan);
+        $this->assertFalse($entitlements->forPlan('legacy-unknown')['services_on_storefront']);
     }
 
     public function test_free_and_planless_owners_get_no_storefront(): void

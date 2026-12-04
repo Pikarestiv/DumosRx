@@ -110,7 +110,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Let customers book your services online from the same cart as your products. They pay now or at the store, get an order code that doubles as their booking code, and you see the booking in Online Orders on the till.",
     steps: [
       "Add your services with a price in Inventory > Services on the till. Give each one a category so customers can filter them.",
-      "Ask DumosRx support to switch on 'Show this store's services on the storefront'. Your Services section then appears under Products, with category filters and a count.",
+      "Ask DumosRx support to switch on 'Show this store's services on the storefront'. Services are part of the Starter, Pro and Enterprise storefronts. Your Services section then appears under Products, with category filters and a count.",
       "A customer taps + on a service to add it to the cart, alongside any products, and checks out with their name and phone number (an email is optional and gets a confirmation).",
       "They choose how to pay: pay at the store, transfer or mobile money if you have given payment details, or online where you accept online payment.",
       "They get an order code, a confirmation page they can print, and, if they gave an email, a confirmation email. There is no time slot to pick: call them on the number they gave to arrange a time.",

@@ -255,9 +255,9 @@ without updating that.
   `style_dirty_at`, since nothing visible changed.
   **Services (2026-11-16).** `storefronts.show_services` (default false, super admin
   only) makes `GET /storefront/{slug}/services` return the branch's active `services`
-  rows (name, description, category, price); off returns an empty list. It is
-  display-only: the cart, checkout and `online_order_items` are keyed to products, so a
-  service cannot be ordered online. `services` has no `show_online` column, so every
+  rows (name, description, category, price); off returns an empty list. Services
+  are bookable at checkout (see "Pricing" under booked services) on every plan with
+  a storefront (DEC-009). `services` has no `show_online` column, so every
   active service shows once the switch is on. The admin rebuild answers 422, not 5xx,
   when GitHub is not configured or refuses, because the admin client replaces every 5xx
   message with a generic one.
@@ -1985,7 +1985,7 @@ on the server; the till and web only lock, hide and explain.
 | `checkout_whatsapp` | no | yes | yes | yes | payload `whatsapp` is `null` without it (no plan with a storefront lacks it today) |
 | `checkout_flutterwave` | no | no | no | yes | **flag only**: not a checkout method today, so nothing reads it |
 | `remove_powered_by_badge` | no | no | no | yes | public payload `show_powered_by` |
-| `services_on_storefront` | no | no | no | yes | payload `show_services`; `GET /storefront/{slug}/services` returns `[]` |
+| `services_on_storefront` | no | yes (2026-12-05) | yes (2026-12-05) | yes | payload `show_services`; `GET /storefront/{slug}/services` returns `[]` (DEC-009) |
 | `visitor_language_switch` | no | no | no | yes | payload `enabled_locales` is `[locale]` without it |
 | `owner_self_edit_look` | no | no | no | yes | `PUT /app/storefront-settings` 403 `UPGRADE_REQUIRED` (replaces the old `subscription:custom_branding` route middleware); the super-admin `owner_style_enabled` switch is still required as well |
 | `rebuild_mode` | scheduled | scheduled | scheduled | on_demand | `storefront:rebuild-if-dirty`; owner `POST /app/storefront/rebuild` (403 unless `on_demand`, super admins always allowed, `throttle:storefront-owner-rebuild` 3/hour) |

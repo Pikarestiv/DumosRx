@@ -11,7 +11,7 @@ export const STOREFRONT_GUIDES: GuideItem[] = [
     summary:
       "Pro gives your shop a public online store with up to 300 products, three styles and payment by transfer, mobile money or on delivery. Enterprise adds every style, your own colours, card payments, services, a language switch and instant publishing.",
     steps: [
-      "Ask your account manager to switch your online store on. Your plan alone does not publish it.",
+      "Ask your account manager to switch your online store on. Your plan alone does not publish it. Customers can reach it at dumosrx.com/s/your-store or your-store.dumosrx.com.",
       "On Pro, your account manager picks your style from the styles on your plan and sets your details. On Enterprise, open Settings > Store > Online Storefront and change the look, colours, languages and opening hours yourself.",
       "Choose which products appear online with the List on online store switch on each product, or Product actions > Online store visibility > List all products on online store on the Products page (it lists every product in the store up to your plan's limit, skips controlled substances, and tells you how many it skipped). Controlled substances can't be sold online, so their switch stays off. Pro lists up to 300 products per store; turn one off to free a slot for another.",
       "Set how customers pay. Pro takes bank transfer or mobile money (add your payment instructions) and pay on delivery. Enterprise can also connect a payout account under Settings > Payment Methods to take card payments online.",
@@ -29,7 +29,7 @@ export const STOREFRONT_GUIDES: GuideItem[] = [
     readTime: "3 min read",
     videoDuration: "2:00",
     summary:
-      "Starter gives your shop a simple public online store at dumosrx.com/s/your-store: up to 50 products you choose, orders by WhatsApp or the cart, pickup in store or pay on delivery, and the style made for your type of store.",
+      "Starter gives your shop a simple public online store at dumosrx.com/s/your-store, also open at your-store.dumosrx.com: up to 50 products you choose, orders by WhatsApp or the cart, pickup in store or pay on delivery, and the style made for your type of store.",
     steps: [
       "Make sure your store has an online address. If Settings > Store > Online Storefront says it isn't set up yet, contact your account manager and they will reserve one for you.",
       "Open Settings > Store > Online Storefront and tap Turn on my online store, or ask your account manager to switch it on for you. Nothing goes online until one of you does.",

@@ -296,7 +296,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "online-storefront",
     title: "Publish live inventory to your Online Storefront",
     description:
-      "List products online, customize your storefront theme, accept service bookings, and fulfill web orders straight from POS.",
+      "List products online at your own your-store.dumosrx.com address, customize your storefront theme, accept service bookings, and fulfill web orders straight from POS.",
     permission: "manage_online_store",
     href: "/settings/store",
     actionLabel: "Storefront Settings",

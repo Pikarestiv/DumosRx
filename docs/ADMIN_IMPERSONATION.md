@@ -59,8 +59,8 @@ no real business data, so the link is reusable and never expires.
   it is never sent to the app's server, its access logs, or a `Referer`
   header. `/demo` strips it from the address bar before the network call.
 - **Revocation** is either "Regenerate Demo Link" (old links 404 at once) or
-  unticking demo on the store (every link 404s, and stays dead if the flag is
-  later turned back on until it is re-copied, since the key is kept). Unknown
+  unticking demo on the store (the key is deleted, so every link 404s and
+  stays dead if the flag is turned back on; copy a fresh link). Unknown
   key, non-demo store and ownerless store all answer the same 404 so the
   endpoint does not reveal which case applied.
 - **The key never reaches clients through sync.** It is in `Store::$hidden`

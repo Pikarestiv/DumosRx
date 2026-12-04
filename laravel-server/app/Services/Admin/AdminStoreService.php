@@ -404,6 +404,9 @@ class AdminStoreService
         return DB::transaction(function () use ($id, $isDemo) {
             $store = Store::findOrFail($id);
             $store->is_demo = $isDemo;
+            if (! $isDemo) {
+                $store->demo_access_key = null;
+            }
             $store->save();
 
             ActivityLog::create([

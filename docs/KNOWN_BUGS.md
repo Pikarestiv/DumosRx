@@ -503,11 +503,6 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** the in-field revert icon has `tabIndex={-1}` (to keep Tab on Received, New Cost, Expiry, Lot), and the old tabbable "revert" link is gone; there is no keyboard shortcut for it. The header undo still works.
 - **Fix:** add Esc (or Ctrl+Z) on an edited field to revert it, or make the icon tabbable.
 
-#### A-446. `laravel-server/` — `EnsureEmailIsVerified` never guards the GET sync routes it names
-- **Found:** 2026-12-04, building demo login links.
-- **What's wrong:** the middleware treats a request as guarded when it is not a GET **or** `$request->is('api/sync*')`, but the sync routes live at `api/v1/app/sync/*`, so the pattern matches nothing. `GET /app/sync/counts` and `GET /app/sync/peer-freshness` answer an unverified account. Push and pull are POSTs and stay guarded.
-- **Fix:** change the pattern to `api/v1/app/sync*` (or drop it if GET sync reads are meant to be open), with a test for each GET sync route.
-
 #### A-393. `client/` — a product price edit is logged with the new price only
 - **Issue:** #367
 - **Found:** 2026-11-17, auditing service activity logging for the storefront booking work.

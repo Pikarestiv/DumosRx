@@ -1,3 +1,9 @@
+### A-446 — `EnsureEmailIsVerified` never guarded the GET sync routes it named
+- **Fixed:** 2026-12-04, server only, TDD. Found while building demo login links.
+- **Was:** the middleware guarded a request when it was not a GET or matched `api/sync*`, but the sync routes live under `api/v1/app/sync/*`, so `GET /app/sync/counts` and `/app/sync/peer-freshness` answered an unverified account when `require_email_verification` was on.
+- **Now:** the pattern is `api/v1/app/sync*`; both GET routes return 403 `email_not_verified` for an unverified non-admin account.
+- **Coverage:** `laravel-server/tests/Feature/UnverifiedAccountSyncReadsTest.php`.
+
 ### A-445 — a purchase order line's "Last bought" and "Now" figures contradicted each other and the "Now" tooltip said "average"
 - **Fixed:** 2026-12-02, client only, TDD. Found with the owner on a local product (VISITA SOAP BIG: batches Opening Stock 650, 800, 800, 900); the local MySQL matched the screenshot exactly.
 - **Was:** (1) the cue under the item name read "Last bought at ₦650 from System" because `getSupplierPriceInsightsForProducts()` inner-joined `suppliers`, so purchases with no supplier (self/walk-in, the nullable `supplier_id` convention) were invisible and the import's `Opening Stock` batch (supplier "System", an opening balance, not a purchase) was the only quote: it showed the oldest cost as the "last" one, older than the ₦900 batch received later. (2) The caption "Now ₦900" and its tooltip ("Average cost of the batches currently in stock, weighted by quantity") were wrong: `getActiveProductsForPO()` takes the newest non-adjustment batch's cost, not an average (the weighted average would have been about ₦895).

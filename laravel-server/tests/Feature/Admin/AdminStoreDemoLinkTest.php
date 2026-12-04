@@ -160,6 +160,19 @@ class AdminStoreDemoLinkTest extends TestCase
         return $this->postJson('/api/v1/auth/demo-link/consume', ['key' => $key]);
     }
 
+    #[Test]
+    public function unticking_demo_deletes_the_key_so_ticking_it_again_does_not_revive_old_links(): void
+    {
+        $admin = $this->userWithRole('super_admin');
+        $key = $this->actingAs($admin)->postJson($this->generateUrl())->assertOk()->json('key');
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/stores/{$this->store->id}/unmark-demo")->assertOk();
+        $this->assertNull($this->store->fresh()->demo_access_key);
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/stores/{$this->store->id}/mark-demo")->assertOk();
+        $this->postJson('/api/v1/auth/demo-link/consume', ['key' => $key])->assertNotFound();
+    }
+
     private function generateUrl(): string
     {
         return "/api/v1/admin/stores/{$this->store->id}/demo-link";

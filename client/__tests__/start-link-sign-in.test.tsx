@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import StartPage from "@/app/start/page";
-import DemoAliasPage from "@/app/demo/page";
 import { getStoredActiveStoreId } from "@/lib/storage-keys";
 
 const {
@@ -9,6 +8,9 @@ const {
   loginMock,
   linkWithTokenMock,
   consumeDemoLinkMock,
+  peekDemoLinkMock,
+  clearDatabaseMock,
+  syncQueueCountMock,
   syncMock,
   getTotalUserCountMock,
   getLocalStoresMock,
@@ -17,6 +19,9 @@ const {
   loginMock: vi.fn(() => Promise.resolve(true)),
   linkWithTokenMock: vi.fn(),
   consumeDemoLinkMock: vi.fn(),
+  peekDemoLinkMock: vi.fn(),
+  clearDatabaseMock: vi.fn(() => Promise.resolve()),
+  syncQueueCountMock: vi.fn(() => Promise.resolve(0)),
   syncMock: vi.fn(),
   getTotalUserCountMock: vi.fn(() => Promise.resolve(1)),
   getLocalStoresMock: vi.fn(() => Promise.resolve([] as { id: string; name: string }[])),
@@ -30,11 +35,21 @@ vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({ login: loginMock, linkWithToken: linkWithTokenMock }),
 }));
 
-vi.mock("@/lib/db/core", () => ({ setActiveStoreId: vi.fn() }));
+vi.mock("@/lib/db/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db/core")>()),
+  setActiveStoreId: vi.fn(),
+  clearDatabaseForNewStore: () => clearDatabaseMock(),
+}));
 
 vi.mock("@/lib/db/queries/setup", () => ({
   getTotalUserCount: () => getTotalUserCountMock(),
   getLocalStores: () => getLocalStoresMock(),
+  getSyncQueueCount: () => syncQueueCountMock(),
+}));
+
+vi.mock("@/lib/db/queries/stock-audit-drafts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db/queries/stock-audit-drafts")>()),
+  hasAnyLocalStockAuditCount: () => Promise.resolve(false),
 }));
 
 vi.mock("@/lib/db/sync-engine", () => ({
@@ -42,7 +57,10 @@ vi.mock("@/lib/db/sync-engine", () => ({
 }));
 
 vi.mock("@/lib/api/client", () => ({
-  apiClient: { consumeDemoLink: (key: string) => consumeDemoLinkMock(key) },
+  apiClient: {
+    consumeDemoLink: (key: string) => consumeDemoLinkMock(key),
+    peekDemoLink: (key: string) => peekDemoLinkMock(key),
+  },
 }));
 
 vi.mock("sonner", () => ({
@@ -66,12 +84,16 @@ function setUserAgent(ua: string) {
   Object.defineProperty(window.navigator, "userAgent", { value: ua, configurable: true });
 }
 
-async function openLink(hash: string, { path = "/start", Page = StartPage } = {}) {
-  window.history.replaceState({}, "", `${path}${hash}`);
-  render(<Page />);
+async function settle() {
   await act(async () => {
     await vi.runAllTimersAsync();
   });
+}
+
+async function openLink(hash: string) {
+  window.history.replaceState({}, "", `/start${hash}`);
+  render(<StartPage />);
+  await settle();
 }
 
 describe("/start sign-in link (demo and one-time)", () => {
@@ -83,6 +105,8 @@ describe("/start sign-in link (demo and one-time)", () => {
     getTotalUserCountMock.mockResolvedValue(1);
     getLocalStoresMock.mockResolvedValue([]);
     consumeDemoLinkMock.mockResolvedValue(session);
+    peekDemoLinkMock.mockResolvedValue({ store_id: "store-demo", store_name: "Demo Pharmacy" });
+    syncQueueCountMock.mockResolvedValue(0);
     syncMock.mockImplementation((_m: unknown, _s: unknown, onReady?: (ok: boolean) => void) => {
       onReady?.(true);
       return Promise.resolve({ success: true });
@@ -105,16 +129,26 @@ describe("/start sign-in link (demo and one-time)", () => {
     expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("re-opening the link on a browser that already holds the demo store signs straight in", async () => {
+  it("re-opening the link on a browser that already holds the same store signs straight in without asking", async () => {
     getLocalStoresMock.mockResolvedValue([{ id: "store-demo", name: "Demo Pharmacy" }]);
 
     await openLink("#key=abc");
 
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(clearDatabaseMock).not.toHaveBeenCalled();
     expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard");
   });
 
+  it("signs a fresh browser in without asking", async () => {
+    await openLink("#key=abc");
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(peekDemoLinkMock).toHaveBeenCalledWith("abc");
+    expect(consumeDemoLinkMock).toHaveBeenCalledWith("abc");
+  });
+
   it("shows a friendly error for a link the server no longer accepts", async () => {
-    consumeDemoLinkMock.mockRejectedValue(new Error("This link is no longer valid or has already been used."));
+    peekDemoLinkMock.mockRejectedValue(new Error("This link is no longer valid or has already been used."));
 
     await openLink("#key=used");
 
@@ -130,15 +164,45 @@ describe("/start sign-in link (demo and one-time)", () => {
     expect(consumeDemoLinkMock).not.toHaveBeenCalled();
   });
 
-  it("refuses to replace another store's data already on this browser", async () => {
-    getLocalStoresMock.mockResolvedValue([{ id: "real-pharmacy", name: "Real Pharmacy" }]);
+  it("asks before replacing another store, naming both stores and the unsynced changes, without using the key", async () => {
+    getLocalStoresMock.mockResolvedValue([{ id: "old-store", name: "Old Pharmacy" }]);
+    syncQueueCountMock.mockResolvedValue(3);
 
-    await openLink("#key=abc");
+    await openLink("#key=one-time");
 
-    expect(screen.getByText(/already set up for another store/i)).toBeTruthy();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Old Pharmacy");
+    expect(dialog.textContent).toContain("Demo Pharmacy");
+    expect(dialog.textContent).toMatch(/3 changes on this device have not been synced/);
+    expect(consumeDemoLinkMock).not.toHaveBeenCalled();
+    expect(clearDatabaseMock).not.toHaveBeenCalled();
+  });
+
+  it("clears the previous store and then signs in once the switch is confirmed", async () => {
+    getLocalStoresMock.mockResolvedValue([{ id: "old-store", name: "Old Pharmacy" }]);
+    await openLink("#key=one-time");
+
+    fireEvent.click(screen.getByRole("button", { name: /wipe & sync new store/i }));
+    await vi.waitFor(() => expect(consumeDemoLinkMock).toHaveBeenCalledWith("one-time"));
+    await settle();
+
+    expect(clearDatabaseMock).toHaveBeenCalledTimes(1);
+    expect(linkWithTokenMock).toHaveBeenCalledWith("1|owner-token");
+    expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("cancelling leaves the previous store in place and never uses the key", async () => {
+    getLocalStoresMock.mockResolvedValue([{ id: "old-store", name: "Old Pharmacy" }]);
+    await openLink("#key=one-time");
+
+    fireEvent.click(screen.getByRole("button", { name: /keep current store/i }));
+    await settle();
+
+    expect(consumeDemoLinkMock).not.toHaveBeenCalled();
+    expect(clearDatabaseMock).not.toHaveBeenCalled();
     expect(linkWithTokenMock).not.toHaveBeenCalled();
-    expect(syncMock).not.toHaveBeenCalled();
     expect(getStoredActiveStoreId()).toBeNull();
+    expect(screen.getByText(/link was not used/i)).toBeTruthy();
   });
 
   it("reports a failed demo data download instead of an empty app", async () => {
@@ -153,13 +217,6 @@ describe("/start sign-in link (demo and one-time)", () => {
     expect(routerReplaceMock).not.toHaveBeenCalled();
   });
 
-  it("keeps the old /demo route working as an alias", async () => {
-    await openLink("#key=abc", { path: "/demo", Page: DemoAliasPage });
-
-    expect(consumeDemoLinkMock).toHaveBeenCalledWith("abc");
-    expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard");
-  });
-
   it.each([
     ["WhatsApp on Android", WHATSAPP_ANDROID, /Chrome on your Android phone/],
     ["Facebook on iPhone", FACEBOOK_IPHONE, /Safari on your iPhone or iPad/],
@@ -168,6 +225,7 @@ describe("/start sign-in link (demo and one-time)", () => {
 
     await openLink("#key=one-time");
 
+    expect(peekDemoLinkMock).not.toHaveBeenCalled();
     expect(consumeDemoLinkMock).not.toHaveBeenCalled();
     expect(linkWithTokenMock).not.toHaveBeenCalled();
     expect(window.location.hash).toBe("#key=one-time");

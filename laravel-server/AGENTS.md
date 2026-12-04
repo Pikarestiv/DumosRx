@@ -4128,7 +4128,9 @@ storefront ones do (see the next section):
   key): held in the cache as `onboarding_link:{key}` for
   `dumos.onboarding_link_ttl_minutes` (default 30) and taken with
   `Cache::pull`, so it works once. Used, expired and unknown keys share the
-  same 404. Covered by `tests/Feature/Admin/AdminStoreOnboardingLinkTest.php`;
+  same 404. `POST /auth/demo-link/peek` (same throttle group) resolves either
+  kind of key to `{ store_id, store_name }` without spending it (`Cache::get`)
+  so `/start` can ask before replacing another store; same 404 rules. Covered by `tests/Feature/Admin/AdminStoreOnboardingLinkTest.php`;
   design in `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
 
 `tests/Feature/PublicSurfaceHardeningTest.php` covers all of this (the

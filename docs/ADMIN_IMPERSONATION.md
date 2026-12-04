@@ -15,6 +15,20 @@ URL (override or build default) equal to `PRODUCTION_APP_URL`
 the build default instead was wrong (A-448): the dev web build's default is
 already the dev app, so every dev link was flagged.
 
+## The App URL override
+
+`getAppURL()` (`web/lib/constants.ts`) is a runtime override stored in
+`localStorage` (`dumos_app_url`), set from the "App URL" field of
+`ServerSelector`, in the same vein as `getBaseURL`/`setBaseURL`. It exists
+because the `client/` dev server runs on whatever port the developer picked,
+unlike the API URLs, which have fixed local targets, so a fixed env default
+does not fit. In a production build the stored value is honoured only if it
+matches the shipped `APP_ENVIRONMENTS` list (`resolveAppOverride` in
+`web/lib/api/server-environments.ts`), for the reason that file records:
+impersonation, demo links and one-time links all build their URLs from it,
+and those URLs carry a live credential, so a writable `localStorage` key must
+not be able to aim them anywhere of its own choosing.
+
 ## Two codes, minted one at a time
 
 Impersonation needs two handoff codes: one for the owner's session and one
@@ -36,8 +50,9 @@ the super admin's own live token — stays client-side only.
 ## Demo login links
 
 A store flagged `is_demo` can carry a permanent sign-in link for prospects:
-`{app}/start#key=<demo_access_key>` (links copied before 2026-12-04 use
-`/demo`, which stays as an alias of `/start`). Anyone who opens it lands in the app as
+`{app}/start#key=<demo_access_key>`. (Before 2026-12-04 the route was `/demo`;
+it was removed rather than kept as an alias because no `/demo` link had been
+shared.) Anyone who opens it lands in the app as
 the demo store's owner. Security is deliberately relaxed here: demo stores hold
 no real business data, so the link is reusable and never expires.
 
@@ -78,7 +93,7 @@ no real business data, so the link is reusable and never expires.
   set the active store, then `useOnboardingSync().startSyncProcess(email)`
   pulls the store, signs the owner in without a PIN, and goes to
   `/dashboard`. If the browser already holds a **different** store, `/start`
-  refuses rather than wiping it and asks for a private window.
+  asks first (see "Another store already on the browser" below).
 - **What can still block a prospect:** the same things that block an owner's
   first cloud restore. If `require_email_verification` is on and the demo
   owner's email is unverified, `EnsureEmailIsVerified` refuses every non-GET
@@ -123,15 +138,31 @@ single-use.
   is thrown away and not shared with the real browser. Consuming there would
   burn the single-use key in the wrong place. `/start` checks
   `isInAppBrowser(navigator.userAgent)` (`client/lib/utils/platform.ts`) first
-  and, on a match, leaves the key in the URL and shows "Open in your
+  and, on a match, calls neither peek nor consume, leaves the key in the URL and shows "Open in your
   browser": Safari on iPhone/iPad, Chrome on Android, Microsoft Edge on desktop
   (Chrome also fine), with a Copy link button. Detection is by user agent and
   **unverified on real devices**; iOS `SFSafariViewController` sends the plain
   Safari user agent and cannot be detected.
-- **Another store already on the browser.** As with demo links, the store id is
-  only known after consume, so a browser that already holds a different store
-  burns a one-time key before `/start` refuses. Send the link to a fresh
-  browser or a private window.
+- **Another store already on the browser.** `/start` first calls
+  `POST /auth/demo-link/peek` (public, `throttle:handoff`,
+  `DemoLinkService::peek`), which returns only `{ store_id, store_name }` for
+  a demo or one-time key and uses `Cache::get`, so a one-time key stays
+  unspent. Unknown, expired, used and ownerless keys get the same 404 as
+  consume. Then: no local store, or the same store, signs in straight away; a
+  **different** local store opens `StoreSwitchConfirmDialog`
+  (`client/components/auth/store-switch-confirm-dialog.tsx`, the same dialog
+  the setup tab's cloud-restore switch uses). It names the store on the
+  browser and the one being signed into, says local data will be deleted,
+  shows the count of unsynced local changes (`getSyncQueueCount`) and any
+  unfinished cycle count. "Keep Current Store" changes nothing and never calls
+  consume. "Wipe & Sync New Store" runs `clearPreviousStoreFromDevice()`
+  (`client/app/setup/clear-previous-store.ts`, shared with the setup tab) and
+  only then consumes the key. If the key expires between the prompt and the
+  confirm, the previous store is already cleared and the client needs a new
+  link.
+- **Rate limiting** is server-side only: peek and consume sit in the
+  `throttle:handoff` group, and a 48-character random key is not guessable
+  within it. No client-side limit is added (decision, 2026-12-04).
 - **iOS home-screen caveat (unverified).** An app added to the iPhone home
   screen may not share Safari's storage, so a client who signs in through the
   link in Safari and then opens the home-screen app may have to sign in again

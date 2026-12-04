@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/context/auth-context";
 import { setActiveStoreId } from "@/lib/db/core";
 import { getLocalStores } from "@/lib/db/queries/setup";
-import { restoreDatabase, clearDatabaseForNewStore } from "@/lib/db/core";
+import { restoreDatabase } from "@/lib/db/core";
+import { clearPreviousStoreFromDevice } from "./clear-previous-store";
 import { apiClient } from "@/lib/api/client";
 import { withNetworkRetry } from "@/lib/api/retry-on-network-error";
 import { toast } from "sonner";
@@ -163,16 +164,7 @@ export function useOnboarding(onDeviceDataChanged?: () => Promise<unknown> | voi
     setShowConfirmSwitch(false);
     setIsLoading(true);
     try {
-      await clearDatabaseForNewStore();
-      // In-memory zustand drafts survive the wipe; see use-pos-cart.ts's own note.
-      try {
-        const { clearLocalDrafts } = await import(
-          "@/lib/utils/clear-local-drafts"
-        );
-        clearLocalDrafts();
-      } catch (err) {
-        console.warn("Failed to clear the outgoing store's drafts", err);
-      }
+      await clearPreviousStoreFromDevice();
       notifyDeviceDataChanged();
 
       if (pendingNewRegistration) {

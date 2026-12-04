@@ -1,11 +1,13 @@
 "use client";
 
 import { Loader2, ShieldAlert } from "lucide-react";
+import { StoreSwitchConfirmDialog } from "@/components/auth/store-switch-confirm-dialog";
 import { useSignInLink } from "./use-sign-in-link";
 import { OpenInBrowser } from "./open-in-browser";
 
 export default function StartPage() {
-  const { error, inAppBrowser, syncProgress, syncStatus } = useSignInLink();
+  const { error, inAppBrowser, pendingSwitch, confirmSwitch, cancelSwitch, syncProgress, syncStatus } =
+    useSignInLink();
 
   if (inAppBrowser) return <OpenInBrowser />;
 
@@ -25,6 +27,13 @@ export default function StartPage() {
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {syncProgress > 0 ? syncStatus : "Signing you in..."}
       </p>
+      <StoreSwitchConfirmDialog
+        open={pendingSwitch !== null}
+        currentStoreName={pendingSwitch?.currentStoreName ?? ""}
+        targetStoreName={pendingSwitch?.targetStoreName}
+        onConfirm={confirmSwitch}
+        onCancel={cancelSwitch}
+      />
     </div>
   );
 }

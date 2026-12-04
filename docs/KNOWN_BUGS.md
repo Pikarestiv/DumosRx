@@ -486,6 +486,11 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-449. `client/` — confirming the setup tab's store switch also runs its cancel handler, which logs out
+- **Found:** 2026-12-04, while reusing the dialog for `/start`. Read from source only, not seen in a browser.
+- **What's wrong:** `ConfirmDialog.handleConfirm` calls `onOpenChange(false)` after `onConfirm` resolves, and the setup tab's `StoreSwitchConfirmDialog` maps a close to `cancelCloudRestoreSwitch()`, which calls `logout()`. So right after "Wipe & Sync New Store" starts the sync, the session user is cleared; the sync's own `login(email)` at the end appears to restore it, so the effect may be invisible. `/start` guards its own cancel with a ref and is not affected.
+- **Fix:** have `StoreSwitchConfirmDialog` (or `ConfirmDialog`) not report a cancel after a confirm, then check the setup tab's switch end to end in a browser.
+
 #### A-447. `web/` — a store's storefront tab shows the DumosRx favicon, and its sub-pages can end with "| DumosRx"
 - **Found:** 2026-12-04, raised by the owner while reviewing storefront rebuilds. Read from source only, not yet seen in a browser.
 - **What's wrong:** `web/app/layout.tsx` sets `icons` (DumosRx favicon, apple icon) and a title `template` of `"%s | DumosRx"` for every route, and nothing under `web/app/s/` overrides the icons, so every storefront tab carries the DumosRx icon. The home page and order page set `title: { absolute }` through `buildStorefrontMetadata`, but pages that pass a plain string (e.g. the catalog's `` `${shop} | ${store.name}` ``) pick up the template, giving "Shop | Store | DumosRx". Check the other storefront pages (about, faq, locations, track, prescription, checkout, branch) the same way.

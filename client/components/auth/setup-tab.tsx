@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence } from "framer-motion";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { StoreSwitchConfirmDialog } from "@/components/auth/store-switch-confirm-dialog";
 import { WelcomeStep } from "@/components/setup/steps/welcome-step";
 import { RegisterStep } from "@/components/setup/steps/register-step";
 import { CloudStep } from "@/components/setup/steps/cloud-step";
@@ -9,10 +9,6 @@ import { BackupStep } from "@/components/setup/steps/backup-step";
 import { SyncingStep } from "@/components/setup/steps/syncing-step";
 import { SelectStoreStep } from "@/components/setup/steps/select-store-step";
 import type { Onboarding } from "@/app/setup/use-onboarding";
-import {
-  UNFINISHED_COUNT_WIPE_NOTE,
-  useUnfinishedStockCountOnDevice,
-} from "@/lib/hooks/use-stock-audit-draft";
 
 export interface SetupTabProps {
   authHeader: React.ReactNode;
@@ -22,7 +18,6 @@ export interface SetupTabProps {
 // Every setup step renders through AuthCardShell now, so the header is always injected inside the step's own Card (see eac…
 // Rationale: docs/CLIENT_COMMENTS.md#line-components-auth-setup-tab-tsx-L18
 export function SetupTab({ authHeader, onboarding }: SetupTabProps) {
-  const wipesUnfinishedCount = useUnfinishedStockCountOnDevice(onboarding.showConfirmSwitch);
   return (
     <>
       <AnimatePresence mode="wait">
@@ -85,53 +80,12 @@ export function SetupTab({ authHeader, onboarding }: SetupTabProps) {
         )}
       </AnimatePresence>
 
-      <ConfirmDialog
+      <StoreSwitchConfirmDialog
         open={onboarding.showConfirmSwitch}
-        onOpenChange={(open) => {
-          if (!open) {
-            void onboarding.cancelCloudRestoreSwitch();
-          }
-        }}
-        title={
-          onboarding.isPendingNewRegistration
-            ? "Confirm New Account Setup"
-            : "Confirm Store Switch"
-        }
-        description={
-          <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-            <p>
-              This device is already configured with local data for{" "}
-              <strong className="text-foreground font-semibold">
-                &ldquo;{onboarding.pendingStoreName}&rdquo;
-              </strong>
-              .
-            </p>
-            <p>
-              {onboarding.isPendingNewRegistration
-                ? "Linking this device to the new account you just created will"
-                : "Syncing a different store will"}{" "}
-              <strong className="text-destructive font-semibold">
-                permanently DELETE
-              </strong>{" "}
-              all current local data (products, batches, sales, and accounts)
-              {onboarding.isPendingNewRegistration
-                ? " to make room for the new, empty store."
-                : " and replace it with the new store's data."}
-            </p>
-            {wipesUnfinishedCount && <p>{UNFINISHED_COUNT_WIPE_NOTE}</p>}
-            <p className="font-semibold text-foreground mt-2">
-              Do you want to proceed?
-            </p>
-          </div>
-        }
-        confirmLabel={
-          onboarding.isPendingNewRegistration
-            ? "Wipe & Link New Account"
-            : "Wipe & Sync New Store"
-        }
-        cancelLabel="Keep Current Store"
-        variant="destructive"
+        currentStoreName={onboarding.pendingStoreName}
+        isNewRegistration={onboarding.isPendingNewRegistration}
         onConfirm={onboarding.confirmCloudRestoreSwitch}
+        onCancel={() => void onboarding.cancelCloudRestoreSwitch()}
       />
     </>
   );

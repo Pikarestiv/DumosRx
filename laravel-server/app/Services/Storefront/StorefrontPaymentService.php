@@ -83,6 +83,7 @@ class StorefrontPaymentService
         array $orderItems,
         array $validated,
         PaymentService $paymentService,
+        ?string $origin = null,
     ): JsonResponse {
         if ($totalAmount <= 0) {
             return response()->json([
@@ -108,7 +109,7 @@ class StorefrontPaymentService
                     'store_id' => $store->id,
                     'store_slug' => $store->store_slug,
                 ],
-                config('app.frontend_url').$this->branchSlugs->checkoutPath($store, $validated['branch_id'] ?? null),
+                $this->branchSlugs->checkoutUrl($store, $validated['branch_id'] ?? null, $origin),
                 $store->paystack_subaccount_code,
                 $currency,
             );

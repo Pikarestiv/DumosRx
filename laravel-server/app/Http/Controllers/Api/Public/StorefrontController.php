@@ -180,7 +180,7 @@ class StorefrontController extends Controller
             ...StorefrontCheckoutRules::itemRules(),
         ]);
 
-        return $this->checkoutService->initializePayment($branch, $validated, $paymentService);
+        return $this->checkoutService->initializePayment($branch, $validated, $paymentService, $request->headers->get('Origin'));
     }
 
     #[OA\Post(

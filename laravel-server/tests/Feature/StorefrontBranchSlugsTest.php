@@ -113,6 +113,16 @@ class StorefrontBranchSlugsTest extends TestCase
         $this->assertSame('/s/nestpharmacy/checkout', $slugs->checkoutPath($agidi, 'nest-amawbia'));
     }
 
+    public function test_a_branch_checkout_on_the_brand_subdomain_returns_to_the_clean_branch_path(): void
+    {
+        config(['app.frontend_url' => 'https://dumosrx.com']);
+        $agidi = $this->enableBranch('Nest Agidi');
+        $slugs = app(\App\Services\Storefront\StorefrontBranchSlugs::class);
+
+        $this->assertSame('https://nestpharmacy.dumosrx.com/nest-agidi/checkout', $slugs->checkoutUrl($agidi, 'nest-agidi', 'https://nestpharmacy.dumosrx.com'));
+        $this->assertSame('https://dumosrx.com/s/nestpharmacy/nest-agidi/checkout', $slugs->checkoutUrl($agidi, 'nest-agidi', 'https://nest-agidi.dumosrx.com'));
+    }
+
     public function test_checkout_refuses_a_branch_that_does_not_exist_with_a_clear_message_instead_of_charging_the_primary(): void
     {
         $this->enableBranch('Nest Agidi');

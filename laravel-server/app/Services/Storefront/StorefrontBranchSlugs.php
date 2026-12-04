@@ -5,6 +5,7 @@ namespace App\Services\Storefront;
 use App\Models\Store;
 use App\Models\Storefront;
 use App\Models\StorefrontBranch;
+use App\Support\ReservedStoreSlugs;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,18 @@ class StorefrontBranchSlugs
         }
 
         return StorefrontBranch::where('store_id', $store->id)->value('slug') ?? throw new \RuntimeException("Could not allocate a branch slug for store {$store->id}.");
+    }
+
+    public function checkoutUrl(Store $store, ?string $cameFromBranch = null, ?string $origin = null): string
+    {
+        $path = $this->checkoutPath($store, $cameFromBranch);
+        $frontend = rtrim((string) config('app.frontend_url'), '/');
+        $brand = Str::before(Str::after($path, '/s/'), '/');
+        $ownSubdomain = 'https://'.$brand.'.'.parse_url($frontend, PHP_URL_HOST);
+
+        return $origin === $ownSubdomain && ! ReservedStoreSlugs::isReserved($brand)
+            ? $ownSubdomain.Str::after($path, "/s/{$brand}")
+            : $frontend.$path;
     }
 
     public function checkoutPath(Store $store, ?string $cameFromBranch = null): string

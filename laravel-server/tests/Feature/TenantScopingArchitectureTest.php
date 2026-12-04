@@ -83,6 +83,10 @@ class TenantScopingArchitectureTest extends TestCase
         // (super_admin only, route-gated) - "across all stores" per its own
         // OA summary. Intentional cross-tenant access, not a gap.
         'AdminPlatformController',
+        // ActivityLog::create() records the super_admin's own credit
+        // adjustment (route-gated role:super_admin): one platform-level audit
+        // row, not a tenant query.
+        'ReferralController',
     ];
 
     public function test_every_controller_touching_tenant_owned_models_uses_scopes_to_tenant(): void

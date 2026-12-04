@@ -118,7 +118,7 @@ export function StoreProfileCard({
                   onChange={(e) => setLocalPcn(e.target.value)}
                 />
               ) : (
-                <p className="text-sm font-medium py-2">
+                <p id="pcn" className="text-sm font-medium py-2">
                   {localPcn || "Not set"}
                 </p>
               )}

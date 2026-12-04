@@ -4,8 +4,10 @@ import { StoreProfileCard } from "@/components/settings/store/store-profile-card
 import { OnlineStorefrontCard } from "@/components/settings/store/online-storefront-card";
 import { ContactSpecialistCard } from "@/components/settings/store/contact-specialist-card";
 import type { SettingsState } from "@/hooks/use-settings";
+import { useScrollToHashTarget } from "@/lib/hooks/use-scroll-to-hash-target";
 
 export function BusinessInfoPanel(s: SettingsState) {
+  useScrollToHashTarget();
   return (
     <>
       <BusinessVerticalCard

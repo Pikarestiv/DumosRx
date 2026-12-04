@@ -1,3 +1,9 @@
+### A-450 — the customer Referral tab showed an admin credit adjustment as a debit
+- **Fixed:** 2026-12-04, client only, TDD. Found while adding upline and plan status to the Referral tab.
+- **Was:** Settings > Billing > Referral's Credit Statements signed every row that was not `earned` with "-" in red. `admin_adjustment` rows are always written by `User::addCredits()` (a deduction is type `spent`), so a manual credit from the platform read as money taken away while the balance had gone up.
+- **Now:** `ledgerRow()` in `client/lib/hooks/use-referral-tab.ts` treats only `spent` as a debit; `earned` and `admin_adjustment` show "+" in green.
+- **Coverage:** `client/__tests__/referral-tab-upline-and-status.test.tsx` (RED against the old component). Not checked in a browser.
+
 ### A-448 — the admin panel on dev warned that every demo link and impersonation "points at production"
 - **Fixed:** 2026-12-04, web only, TDD.
 - **Was:** `appUrlEnvironmentMismatch()` (`web/lib/app-url-environment.ts`) treated "the App URL resolves to the build default" as "the override was never set, so it is production". The dev web build is compiled with `NEXT_PUBLIC_APP_URL=https://app.dev.dumosrx.com`, so on dev the default already is the dev app: "Copy Demo Link" showed the production warning and "Impersonate" raised the environment challenge every time, though the link was right.

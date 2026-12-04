@@ -8,6 +8,7 @@ import { StorefrontFooter } from "@/components/storefront/storefront-footer";
 import { StorefrontHeader } from "@/components/storefront/storefront-header";
 import { getStorefrontData } from "@/lib/api/storefront-data";
 import { getStorefrontSlugs } from "@/lib/api/storefront-slugs";
+import { resolveLocale } from "@/lib/storefront-i18n";
 import { buildStorefrontMetadata, withStorefrontTitle } from "@/lib/storefront-metadata";
 
 interface AboutPageProps {
@@ -25,8 +26,8 @@ export async function generateMetadata({
 }: AboutPageProps): Promise<Metadata> {
   const { store_slug } = await params;
   const data = await getStorefrontData(store_slug);
-  const base = buildStorefrontMetadata(store_slug, data?.store, undefined, data?.storefront);
-  return withStorefrontTitle(base, data?.store?.name ? `About Us | ${data.store.name}` : "About Us");
+  const base = buildStorefrontMetadata(store_slug, data?.store, resolveLocale(data?.storefront?.locale), data?.storefront);
+  return withStorefrontTitle(base, data?.store?.name ? `About Us | ${data.store.name}` : "About Us", "about");
 }
 
 export default async function StorefrontAboutPage({ params }: AboutPageProps) {

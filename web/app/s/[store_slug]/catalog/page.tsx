@@ -29,7 +29,7 @@ export async function generateMetadata({
   const locale = resolveLocale(data?.storefront?.locale);
   const base = buildStorefrontMetadata(store_slug, data?.store, locale, data?.storefront);
   const shop = translate(locale, "shop.title");
-  return withStorefrontTitle(base, data?.store?.name ? `${shop} | ${data.store.name}` : shop);
+  return withStorefrontTitle(base, data?.store?.name ? `${shop} | ${data.store.name}` : shop, "catalog");
 }
 
 export default async function StorefrontCatalogPage({

@@ -21,7 +21,7 @@ let logoUrl: string | null = LOGO;
 beforeEach(() => {
   logoUrl = LOGO;
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(
-    JSON.stringify({ store: { id: "s1", name: "Koscent", location: "Ikeja", logo_url: logoUrl }, storefront: { id: "f1", slug: "koscent", name: "Koscent" } }),
+    JSON.stringify({ store: { id: "s1", name: "Koscent", location: "Ikeja", logo_url: logoUrl }, storefront: { id: "f1", slug: "koscent", name: "Koscent", locale: "fr" } }),
     { status: 200, headers: { "content-type": "application/json" } },
   ))));
 });
@@ -30,25 +30,29 @@ afterEach(() => vi.unstubAllGlobals());
 const brand = { params: Promise.resolve({ store_slug: "koscent" }) };
 const branch = () => ({ params: Promise.resolve({ store_slug: "koscent", branch: "ikeja" }) });
 
-const PAGES: [string, () => Promise<Metadata>][] = [
-  ["home", () => home(brand)],
-  ["about", () => about(brand)],
-  ["catalog", () => catalog(brand)],
-  ["checkout", () => checkout(brand)],
-  ["faq", () => faq(brand)],
-  ["locations", () => locations(brand)],
-  ["order", () => order(brand)],
-  ["prescription", () => prescription(brand)],
-  ["track", () => track(brand)],
-  ["branch home", () => branchHome(branch())],
-  ["branch catalog", () => branchCatalog(branch())],
-  ["branch checkout", () => branchCheckout(branch())],
-  ["branch order", () => branchOrder(branch())],
+const BASE = "https://dumosrx.com/s/koscent/";
+const PAGES: [string, () => Promise<Metadata>, string][] = [
+  ["home", () => home(brand), BASE],
+  ["about", () => about(brand), `${BASE}about/`],
+  ["catalog", () => catalog(brand), `${BASE}catalog/`],
+  ["checkout", () => checkout(brand), `${BASE}checkout/`],
+  ["faq", () => faq(brand), `${BASE}faq/`],
+  ["locations", () => locations(brand), `${BASE}locations/`],
+  ["order", () => order(brand), `${BASE}order/`],
+  ["prescription", () => prescription(brand), `${BASE}prescription/`],
+  ["track", () => track(brand), `${BASE}track/`],
+  ["branch home", () => branchHome(branch()), `${BASE}ikeja/`],
+  ["branch catalog", () => branchCatalog(branch()), `${BASE}ikeja/catalog/`],
+  ["branch checkout", () => branchCheckout(branch()), `${BASE}ikeja/checkout/`],
+  ["branch order", () => branchOrder(branch()), `${BASE}ikeja/order/`],
 ];
+const NEUTRAL_SHARE_IMAGE = "https://dumosrx.com/storefront-og.png";
+const ogOf = (meta: Metadata) => meta.openGraph as Record<string, unknown>;
+const imagesOf = (meta: Metadata) => ogOf(meta).images as { url: string; width?: number; height?: number }[];
 
 const titleOf = (meta: Metadata) => meta.title as { absolute?: string } | string | undefined;
 
-describe.each(PAGES)("the %s storefront page metadata", (_, build) => {
+describe.each(PAGES)("the %s storefront page metadata", (_, build, url) => {
   it("uses an absolute title naming the store, so the root '| DumosRx' template never applies", async () => {
     const title = titleOf(await build());
     expect(typeof title).toBe("object");
@@ -65,5 +69,32 @@ describe.each(PAGES)("the %s storefront page metadata", (_, build) => {
     const icons = JSON.stringify((await build()).icons);
     expect(icons).toContain("/storefront-icon.svg");
     expect(icons).not.toMatch(/favicon|apple-touch-icon/);
+  });
+
+  it("shares as the store: its own title, page address, store name, French locale and no DumosRx defaults", async () => {
+    const meta = await build();
+    const title = (meta.title as { absolute: string }).absolute;
+    expect(ogOf(meta)).toMatchObject({ title, url, siteName: "Koscent", locale: "fr_FR", type: "website" });
+    expect(meta.alternates?.canonical).toBe(url);
+    expect(meta.twitter).toMatchObject({ title });
+    expect(JSON.stringify([meta.openGraph, meta.twitter])).not.toMatch(/DumosRx|og-image\.jpg/);
+    expect(meta.description).toContain("Koscent");
+  });
+
+  it("shares the store's logo when it is a fetchable https image", async () => {
+    expect(imagesOf(await build())).toEqual([{ url: LOGO, alt: "Koscent" }]);
+  });
+
+  it("shares the neutral 1200x630 image when the logo is an inline data URI or missing, since crawlers cannot fetch those", async () => {
+    for (const logo of ["data:image/png;base64,iVBORw0KGgo=", null, "http://insecure.example.test/logo.png"]) {
+      logoUrl = logo;
+      const meta = await build();
+      expect(imagesOf(meta)).toEqual([{ url: NEUTRAL_SHARE_IMAGE, width: 1200, height: 630, alt: "Koscent" }]);
+      expect(meta.twitter).toMatchObject({ card: "summary_large_image", images: [NEUTRAL_SHARE_IMAGE] });
+    }
+  });
+
+  it("does not offer to install the store as the DumosRx web app", async () => {
+    expect((await build()).manifest).toBeNull();
   });
 });

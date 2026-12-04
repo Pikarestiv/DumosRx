@@ -4226,6 +4226,12 @@ lives in `config/backups.php` rather than in the controller:
   change, and re-sending the same slug is a no-op. `php artisan stores:reserved-slugs` lists such stores and
   storefronts, read-only. The list must equal the web `.htaccess` exclusions and `web/lib/storefront-host.ts`
   (`ReservedStoreSlugsTest` reads `../web/public/.htaccess`).
+- **Paystack return on a subdomain (A-451):** `StorefrontBranchSlugs::checkoutUrl($store, $branch, $origin)` builds
+  the storefront callback. It returns `https://{brand}.{frontend_url host}` plus the clean path only when the
+  request `Origin` equals exactly that server-built string and the brand slug is not reserved; otherwise
+  `frontend_url` plus `checkoutPath()`, as before. The `Origin` is compared, never echoed, so it cannot redirect
+  anywhere else. Storefront payments are Paystack only, and no server-built email or WhatsApp text links to a
+  storefront page.
 
 ## Public storefront endpoints
 

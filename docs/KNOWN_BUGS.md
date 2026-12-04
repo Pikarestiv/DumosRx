@@ -41,13 +41,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
-#### A-446. `laravel-server/` — a Paystack payment started on a store subdomain returns to the apex, where the pending checkout is not found
-
-- **Found:** 2026-12-03, while adding store subdomains (DEC-008).
-- **What's wrong:** `StorefrontPaymentService::initializePayment` builds the Paystack callback as `config('app.frontend_url')` (`https://dumosrx.com`) plus `StorefrontBranchSlugs::checkoutPath`. The cart and pending checkout live in `localStorage`, which is per origin, so a customer who paid on `koscent.dumosrx.com` lands on `dumosrx.com/s/koscent/checkout/?reference=…` and sees the orphan-reference state although the payment went through.
-- **Consequence:** only once the wildcard is live and a store has online payments; pay-on-delivery and the `/s/` apex address are unaffected.
-- **Fix:** build the callback on the caller's origin when the request `Origin` is exactly `https://{brand}.dumosrx.com` for this store's brand slug (the `/s/` path is passed through by the rewrite, so the existing path still works there), else keep `frontend_url`. Add a feature test for both origins and a foreign origin.
-
 #### A-377. `client/` — two tills counting the same store offline can both post a cycle-count correction for the same product
 
 - **Found:** 2026-11-13, in the stock-audit durability investigation (A-375, A-376).
@@ -497,11 +490,6 @@ suggested tackle order rather than a strict ranking.
 - **Found:** 2026-12-04, while reusing the dialog for `/start`. Read from source only, not seen in a browser.
 - **What's wrong:** `ConfirmDialog.handleConfirm` calls `onOpenChange(false)` after `onConfirm` resolves, and the setup tab's `StoreSwitchConfirmDialog` maps a close to `cancelCloudRestoreSwitch()`, which calls `logout()`. So right after "Wipe & Sync New Store" starts the sync, the session user is cleared; the sync's own `login(email)` at the end appears to restore it, so the effect may be invisible. `/start` guards its own cancel with a ref and is not affected.
 - **Fix:** have `StoreSwitchConfirmDialog` (or `ConfirmDialog`) not report a cancel after a confirm, then check the setup tab's switch end to end in a browser.
-
-#### A-447. `web/` — a store's storefront tab shows the DumosRx favicon, and its sub-pages can end with "| DumosRx"
-- **Found:** 2026-12-04, raised by the owner while reviewing storefront rebuilds. Read from source only, not yet seen in a browser.
-- **What's wrong:** `web/app/layout.tsx` sets `icons` (DumosRx favicon, apple icon) and a title `template` of `"%s | DumosRx"` for every route, and nothing under `web/app/s/` overrides the icons, so every storefront tab carries the DumosRx icon. The home page and order page set `title: { absolute }` through `buildStorefrontMetadata`, but pages that pass a plain string (e.g. the catalog's `` `${shop} | ${store.name}` ``) pick up the template, giving "Shop | Store | DumosRx". Check the other storefront pages (about, faq, locations, track, prescription, checkout, branch) the same way.
-- **Fix:** have `buildStorefrontMetadata` and its sibling builders return `icons` from the store's `logo_url` (fall back to a neutral icon, not DumosRx's) and make every storefront title `absolute`. A store's `logo_url` is already in the storefront data. Cover with a metadata unit test per page. If the runtime storefront shell design (`docs/superpowers/specs/2026-12-03-runtime-storefront-shell-design.md`) is approved, section 4's head rewriting must carry the same two rules.
 
 #### A-438. `client/` — a purchase order still implies a product's current cost to a role without `view_cost_fields`
 - **Found:** 2026-12-02, fixing A-437 (the Current Cost column, caption and placeholder are now gated).

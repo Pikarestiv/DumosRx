@@ -1,6 +1,6 @@
 # Runtime Storefront Shell and Wildcard Subdomains (Design)
 
-Status: DEFERRED until DumosRx moves to a VPS (DEC-008). Not approved, the runtime shell is not implemented. Only the wildcard subdomain part shipped, as an Apache rewrite onto the existing static export (`web/public/.htaccess`). Date: 2026-12-03.
+Status: DEFERRED until DumosRx moves to a VPS (DEC-008). Not approved, the runtime shell is not implemented. Only the wildcard subdomain part shipped, as an Apache rewrite onto the existing static export (`web/public/.htaccess`); rebuild frequency is handled by the debounce (ACT-005), not by this design. If this is ever revived: the shipped reserved list is `App\Support\ReservedStoreSlugs`, not the list in section 4, and section 4's head rewriting must keep the A-447 rules (store logo icon with a neutral fallback, absolute titles). Date: 2026-12-03.
 
 ## 1. Goal and constraints
 

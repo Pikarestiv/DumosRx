@@ -613,7 +613,31 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   `usePathname` in step. Next reads `usePathname` from the address bar, so code that parses the storefront path
   must pass it through `toStorefrontPathname(pathname, hostname)` first (`MobileCartBar`, `BranchCanonicalizer`);
   otherwise `/ikeja/catalog/` loses its branch cart scope. Server render sees no hostname and is unchanged.
-- **Known gap:** a Paystack payment started on a subdomain returns to the apex (A-446).
+- **Paystack return:** a checkout started on the store's own subdomain returns there (`/checkout/?reference=`), so the
+  per-origin cart and pending checkout are found (A-451, `StorefrontBranchSlugs::checkoutUrl` on the server).
+- **Tab icon and title (A-447):** every storefront page's metadata uses `storefrontIcons(store)` from
+  `lib/storefront-metadata.ts` (the store's `logo_url`, else the neutral `public/storefront-icon.svg`, never the
+  DumosRx favicon) and an `{ absolute }` title (`withStorefrontTitle`), so the root `"%s | DumosRx"` template never
+  applies. A new storefront page must do both; `__tests__/storefront-page-metadata.test.ts` lists every page.
+- **Cloudflare SSL runbook (NOT YET EXECUTED, UNVERIFIED).** Goal: HTTPS for `*.dumosrx.com` without buying a
+  wildcard certificate.
+  1. In cPanel Zone Editor, export the `dumosrx.com` zone (keep the file as the rollback).
+  2. Add the site to Cloudflare (Free) and recreate every record from the export; check MX, TXT (SPF, DKIM,
+     DMARC) and every explicit host before changing nameservers.
+  3. `*` (wildcard A record to the cPanel IP): Proxied (orange cloud), so Cloudflare Universal SSL covers
+     `{label}.dumosrx.com`.
+  4. Explicit hosts DNS only (grey cloud), keeping their cPanel AutoSSL certificates: `api`, `app`, `care`, `dev`,
+     `downloads`, `report`, `www` and the two-level hosts (`api.dev`, `app.dev`, `api.care`, `report.care`), plus
+     `mail`, `ftp`, `cpanel`, `webmail` (mail and FTP cannot go through the proxy). Proxy the apex only once it is
+     checked to work proxied.
+  5. Switch the nameservers at Namecheap to Cloudflare's; wait for the zone to be Active.
+  6. SSL/TLS mode **Full** first (the origin's AutoSSL certificate does not cover the wildcard; Full accepts it),
+     then create a Cloudflare **Origin CA** certificate for `dumosrx.com` and `*.dumosrx.com`, install it in cPanel
+     SSL/TLS for the wildcard host, then switch to **Full (strict)**. Never Flexible: the origin would see HTTP.
+  7. Turn on **Always Use HTTPS** at the edge. That replaces the `.htaccess` force-HTTPS snippet above, which then
+     stays out of the file.
+  8. Verify on a real store: `https://{label}.dumosrx.com/`, `/catalog/`, a branch page, add to cart, a Paystack
+     test checkout that returns to the subdomain.
 
 ## Download and site URLs come from `lib/constants.ts` (A-104)
 

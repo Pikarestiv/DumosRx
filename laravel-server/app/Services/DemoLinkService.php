@@ -58,12 +58,11 @@ class DemoLinkService
     public function consume(string $key, array $device): ?array
     {
         $tokenName = 'Demo Link Token';
-        $store = Store::where('demo_access_key', $key)->where('is_demo', true)->first();
+        $store = $this->demoStore($key);
 
         if (! $store) {
             $tokenName = 'Onboarding Link Token';
-            $storeId = Cache::pull(self::ONBOARDING_CACHE_PREFIX.$key);
-            $store = $storeId ? Store::find($storeId) : null;
+            $store = $this->storeById(Cache::pull(self::ONBOARDING_CACHE_PREFIX.$key));
         }
 
         $user = $store?->user;
@@ -84,5 +83,27 @@ class DemoLinkService
             'user' => $user->append('effective_permissions'),
             'store_id' => $store->id,
         ];
+    }
+
+    /** @return array{store_id: string, store_name: string}|null */
+    public function peek(string $key): ?array
+    {
+        $store = $this->demoStore($key) ?? $this->storeById(Cache::get(self::ONBOARDING_CACHE_PREFIX.$key));
+
+        if (! $store?->user) {
+            return null;
+        }
+
+        return ['store_id' => $store->id, 'store_name' => $store->name];
+    }
+
+    private function demoStore(string $key): ?Store
+    {
+        return Store::where('demo_access_key', $key)->where('is_demo', true)->first();
+    }
+
+    private function storeById(mixed $storeId): ?Store
+    {
+        return is_string($storeId) ? Store::find($storeId) : null;
     }
 }

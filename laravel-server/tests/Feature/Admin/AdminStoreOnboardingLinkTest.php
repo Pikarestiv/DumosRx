@@ -182,6 +182,65 @@ class AdminStoreOnboardingLinkTest extends TestCase
         $this->consume($demoKey)->assertOk()->assertJsonPath('store_id', $this->store->id);
     }
 
+    #[Test]
+    public function peeking_names_the_store_without_spending_the_one_time_key(): void
+    {
+        $key = $this->issueKey();
+
+        $this->peek($key)->assertOk()->assertExactJson(['store_id' => $this->store->id, 'store_name' => 'Real Pharmacy']);
+        $this->peek($key)->assertOk();
+        $this->assertSame(0, $this->owner->tokens()->count());
+
+        $this->consume($key)->assertOk();
+        $this->peek($key)->assertNotFound()->assertJsonMissingPath('store_id');
+    }
+
+    #[Test]
+    public function peeking_a_demo_key_names_the_demo_store_and_mints_no_token(): void
+    {
+        $this->store->update(['is_demo' => true]);
+        $demoKey = $this->actingAs($this->userWithRole('super_admin'))
+            ->postJson("/api/v1/admin/stores/{$this->store->id}/demo-link")
+            ->json('key');
+        $this->app['auth']->forgetGuards();
+
+        $this->peek($demoKey)->assertOk()->assertJsonPath('store_id', $this->store->id);
+
+        $this->assertSame(0, $this->owner->tokens()->count());
+    }
+
+    #[Test]
+    public function peeking_unknown_expired_or_ownerless_keys_gives_the_same_404(): void
+    {
+        Carbon::setTestNow('2026-12-04 10:00:00');
+        $expired = $this->issueKey();
+        $ownerGone = $this->issueKey();
+        $unknown = $this->peek('not-a-real-key')->assertNotFound()->json();
+
+        Carbon::setTestNow('2026-12-04 10:30:01');
+        $this->assertSame($unknown, $this->peek($expired)->assertNotFound()->json());
+
+        Carbon::setTestNow('2026-12-04 10:00:01');
+        $this->owner->delete();
+        $this->assertSame($unknown, $this->peek($ownerGone)->assertNotFound()->json());
+        $this->postJson('/api/v1/auth/demo-link/peek', [])->assertStatus(422);
+    }
+
+    #[Test]
+    public function peeking_writes_no_activity_log_carrying_the_key(): void
+    {
+        $key = $this->issueKey();
+
+        $this->peek($key)->assertOk();
+
+        $this->assertStringNotContainsString($key, json_encode(ActivityLog::all()->toArray()));
+    }
+
+    private function peek(string $key)
+    {
+        return $this->postJson('/api/v1/auth/demo-link/peek', ['key' => $key]);
+    }
+
     private function issueKey(): string
     {
         $key = $this->actingAs($this->userWithRole('super_admin'))->postJson($this->generateUrl())->assertOk()->json('key');

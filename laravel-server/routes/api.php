@@ -74,6 +74,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/handoff', [AuthHandoffController::class, 'create']);
         Route::post('/auth/handoff/consume', [AuthHandoffController::class, 'consume']);
         Route::post('/auth/demo-link/consume', [\App\Http\Controllers\Api\DemoLinkController::class, 'consume']);
+        Route::post('/auth/demo-link/peek', [\App\Http\Controllers\Api\DemoLinkController::class, 'peek']);
     });
     // Documented via App\OpenApi\ClosureRoutes (swagger-php doesn't scan inline
     // closure docblocks; see that file for why).

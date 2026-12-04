@@ -71,6 +71,7 @@ interface AuthContextType {
   verifyPin: (pin: string) => Promise<boolean>;
   linkCloudAccount: (email: string, password: string) => Promise<CloudLinkResult>;
   linkWithRelinkCode: (code: string) => Promise<CloudLinkResult>;
+  linkWithToken: (token: string) => void;
   isCloudLinked: boolean;
   // True while this session came from a superadmin impersonation handoff (see loginFromHandoff).
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#context-auth-context-tsx-L160
@@ -238,7 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [user]);
 
-  const { linkCloudAccount, linkWithRelinkCode } = useCloudLink({
+  const { linkCloudAccount, linkWithRelinkCode, linkWithToken } = useCloudLink({
     user,
     setUser,
     setIsCloudLinked,
@@ -303,6 +304,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       verifyPin,
       linkCloudAccount,
       linkWithRelinkCode,
+      linkWithToken,
       isCloudLinked,
       isImpersonating,
       isInspecting,
@@ -322,6 +324,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       verifyPin,
       linkCloudAccount,
       linkWithRelinkCode,
+      linkWithToken,
       isCloudLinked,
       isImpersonating,
       isInspecting,

@@ -12,16 +12,6 @@ export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || PRODUCTION_APP_URL;
 
 const APP_URL_STORAGE_KEY = "dumos_app_url";
 
-// The client/ dev server's port is whatever the developer happened to run it
-// on, unlike the API URLs (which have fixed local targets), so instead of a
-// fixed env default, this is a runtime override in the same vein as
-// getBaseURL/setBaseURL (see ServerSelector), settable via its "App URL"
-// field.
-// In a production build this is constrained to the shipped environment list,
-// for the reason server-environments.ts records: the impersonation handoff in
-// app/admin/stores builds its redirect from this, and that URL carries a live
-// session code - a writable localStorage key must not get to aim it anywhere
-// of its own choosing.
 export const getAppURL = () => {
   if (typeof window === "undefined") return APP_URL;
 

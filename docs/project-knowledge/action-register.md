@@ -29,6 +29,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Priority:** Medium
 - **Reason:** Offer importing her QuickBooks 2013 product list first and running stock-taking inside DumosRx Cycle Count (`CI-001`, `PO-003`).
 
+### ACT-005 — Decide the storefront rebuild cadence (and whether to approve the runtime shell)
+- **Source:** Owner review of the Actions list (2026-12-04): `Deploy Public Website` ran about every 15 minutes through the working day.
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** Medium
+- **Reason:** `storefront:rebuild-if-dirty` runs every 15 minutes and any product name/price/`show_online`/`is_controlled`/`image_key` edit or store profile edit on an online store triggers a full build. Quick relief: raise the debounce (30-60 min). Real fix: the proposed runtime storefront shell (`docs/superpowers/specs/2026-12-03-runtime-storefront-shell-design.md`, not approved). Which store is dirtying it has not been checked (needs read-only production access, not cleared).
+
 ### ACT-004 — Targeted Refresh of Stale Documentation
 - **Source:** Documentation audit (2026-12-01)
 - **Owner:** AI Context & Docs Pass

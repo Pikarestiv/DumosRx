@@ -15,6 +15,8 @@ import {
   ArchiveRestore,
   Trash2,
   KeyRound,
+  Link2,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +35,8 @@ export interface StoreRowActionHandlers {
   handleImpersonate: (store: AdminStoreSummary) => void;
   handleViewBilling: (store: AdminStoreSummary) => void;
   handleOpenRelinkCode?: (store: AdminStoreSummary) => void;
+  handleCopyDemoLink?: (store: AdminStoreSummary) => void;
+  handleRegenerateDemoLink?: (store: AdminStoreSummary) => void;
   setSelectedStore: (store: AdminStoreSummary) => void;
   setIsSuspendDialogOpen: (open: boolean) => void;
   setIsTrialDialogOpen: (open: boolean) => void;
@@ -75,6 +79,8 @@ export function StoreRowActions({
   handleImpersonate,
   handleViewBilling,
   handleOpenRelinkCode,
+  handleCopyDemoLink,
+  handleRegenerateDemoLink,
   setSelectedStore,
   setIsSuspendDialogOpen,
   setIsTrialDialogOpen,
@@ -136,6 +142,18 @@ export function StoreRowActions({
           <DropdownMenuItem className={ITEM_CLASS} onClick={() => handleOpenRelinkCode(store)}>
             <KeyRound className="h-4 w-4 text-amber-500" />
             Generate Till Re-link Code
+          </DropdownMenuItem>
+        )}
+        {canImpersonate && store.is_demo && handleCopyDemoLink && (
+          <DropdownMenuItem className={ITEM_CLASS} onClick={() => handleCopyDemoLink(store)}>
+            <Link2 className="h-4 w-4 text-purple-500" />
+            Copy Demo Link
+          </DropdownMenuItem>
+        )}
+        {canImpersonate && store.is_demo && handleRegenerateDemoLink && (
+          <DropdownMenuItem className={ITEM_CLASS} onClick={() => handleRegenerateDemoLink(store)}>
+            <RefreshCw className="h-4 w-4 text-purple-500" />
+            Regenerate Demo Link
           </DropdownMenuItem>
         )}
         {isSuperAdmin && (

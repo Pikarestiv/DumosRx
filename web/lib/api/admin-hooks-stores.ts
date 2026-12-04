@@ -319,6 +319,12 @@ export const useImpersonateStoreMutation = () => {
   });
 };
 
+export const useStoreDemoLinkMutation = () =>
+  useMutation({
+    mutationFn: ({ id, regenerate }: { id: string; regenerate: boolean }) =>
+      webApiClient.request<{ key: string }>(`admin/stores/${id}/demo-link`, { method: "POST", body: { regenerate } }),
+  });
+
 export const useRestoreSessionMutation = () => {
   return useMutation({
     mutationFn: (token: string) => webApiClient.restoreSession(token),

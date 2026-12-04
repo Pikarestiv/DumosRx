@@ -2,9 +2,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useImpersonateStoreMutation } from "@/lib/api/admin-hooks-stores";
 import { webApiClient } from "@/lib/api/client";
-import { getBaseURL } from "@/lib/api/base-client";
-import { getAppURL, APP_URL } from "@/lib/constants";
-import { getCurrentEnvironmentName } from "@/components/ui/server-selector";
+import { getAppURL } from "@/lib/constants";
+import { appUrlEnvironmentMismatch } from "@/lib/app-url-environment";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
@@ -22,14 +21,12 @@ export function useStoreImpersonation() {
   } | null>(null);
 
   const environmentMismatchMessage = () => {
-    const apiEnv = getCurrentEnvironmentName(getBaseURL());
-    const appUrl = getAppURL();
-
-    if (apiEnv === "Production Server" || appUrl !== APP_URL) return null;
+    const mismatch = appUrlEnvironmentMismatch();
+    if (!mismatch) return null;
 
     return (
-      `You're on ${apiEnv}, but the impersonation "App URL" is still set ` +
-      `to production (${appUrl}). Continuing will send a real handoff ` +
+      `You're on ${mismatch.apiEnv}, but the impersonation "App URL" is still set ` +
+      `to production (${mismatch.appUrl}). Continuing will send a real handoff ` +
       `code there. Set the App URL under "Server Config" first unless ` +
       `you mean to do this.`
     );

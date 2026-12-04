@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StoreRelinkCodeDialog } from "@/components/admin/stores/store-relink-code-dialog";
 import type { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
 import type { useStoreImpersonation } from "@/hooks/use-store-impersonation";
+import type { useStoreDemoLink } from "@/hooks/use-store-demo-link";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 export interface StoreDialogHostProps {
@@ -22,6 +23,7 @@ export interface StoreDialogHostProps {
   relinkCode: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   deletion: ReturnType<typeof useStoreDeletionActions>;
   impersonation: ReturnType<typeof useStoreImpersonation>;
+  demoLink: ReturnType<typeof useStoreDemoLink>;
 }
 
 export function StoreDialogHost({
@@ -33,6 +35,7 @@ export function StoreDialogHost({
   relinkCode,
   deletion,
   impersonation,
+  demoLink,
 }: StoreDialogHostProps) {
   return (
     <>
@@ -118,6 +121,22 @@ export function StoreDialogHost({
         description={impersonation.environmentChallenge?.message ?? ""}
         confirmLabel="Continue anyway"
         onConfirm={impersonation.confirmEnvironmentChallenge}
+      />
+
+      <ConfirmDialog
+        open={demoLink.regenerateTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) demoLink.clearRegenerateTarget();
+        }}
+        title="Regenerate the demo link?"
+        description={
+          demoLink.regenerateTarget
+            ? `Every link already shared for ${demoLink.regenerateTarget.name} stops working. The new link is copied to your clipboard.`
+            : ""
+        }
+        confirmLabel="Regenerate"
+        variant="destructive"
+        onConfirm={demoLink.confirmRegenerate}
       />
     </>
   );

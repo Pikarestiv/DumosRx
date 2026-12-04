@@ -5,6 +5,17 @@ import type { StorefrontProfile, StorefrontStore } from "@/lib/api/storefront-da
 import { DEFAULT_STOREFRONT_LOCALE, translate, type StorefrontLocale } from "@/lib/storefront-i18n";
 import { paymentMetaSentence, paymentWaysOf } from "@/lib/storefront-payment-ways";
 
+const NEUTRAL_STOREFRONT_ICON = "/storefront-icon.svg";
+
+export function storefrontIcons(store?: StorefrontStore): NonNullable<Metadata["icons"]> {
+  const icon = store?.logo_url || NEUTRAL_STOREFRONT_ICON;
+  return { icon, apple: icon };
+}
+
+export function withStorefrontTitle(base: Metadata, title: string): Metadata {
+  return { ...base, title: { absolute: title } };
+}
+
 export function storefrontUrl(store_slug: string): string {
   return `${WEB_APP_URL}/s/${store_slug}/`;
 }
@@ -30,6 +41,7 @@ export function buildStorefrontMetadata(
       title: { absolute: translate(locale, "meta.unavailable") },
       robots: { index: false, follow: false },
       alternates: { canonical: url },
+      icons: storefrontIcons(),
     };
   }
 
@@ -40,6 +52,7 @@ export function buildStorefrontMetadata(
     title: { absolute: title },
     description,
     alternates: { canonical: url },
+    icons: storefrontIcons(store),
     openGraph: {
       type: "website",
       url,
@@ -67,6 +80,7 @@ export function buildStorefrontCheckoutMetadata(
       ? translate(locale, "meta.checkout.description", { name: store.name })
       : translate(locale, "meta.checkout.description.plain"),
     alternates: { canonical: `${storefrontUrl(store_slug)}checkout/` },
+    icons: storefrontIcons(store),
     robots: { index: false, follow: false },
   };
 }

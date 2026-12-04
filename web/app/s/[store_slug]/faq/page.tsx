@@ -8,7 +8,7 @@ import { StorefrontFooter } from "@/components/storefront/storefront-footer";
 import { StorefrontHeader } from "@/components/storefront/storefront-header";
 import { getStorefrontData } from "@/lib/api/storefront-data";
 import { getStorefrontSlugs } from "@/lib/api/storefront-slugs";
-import { buildStorefrontMetadata } from "@/lib/storefront-metadata";
+import { buildStorefrontMetadata, withStorefrontTitle } from "@/lib/storefront-metadata";
 import { paymentWaysOf } from "@/lib/storefront-payment-ways";
 
 interface FaqPageProps {
@@ -27,10 +27,7 @@ export async function generateMetadata({
   const { store_slug } = await params;
   const data = await getStorefrontData(store_slug);
   const base = buildStorefrontMetadata(store_slug, data?.store, undefined, data?.storefront);
-  return {
-    ...base,
-    title: data?.store?.name ? `FAQ & Policies | ${data.store.name}` : "FAQ",
-  };
+  return withStorefrontTitle(base, data?.store?.name ? `FAQ & Policies | ${data.store.name}` : "FAQ");
 }
 
 export default async function StorefrontFaqPage({ params }: FaqPageProps) {

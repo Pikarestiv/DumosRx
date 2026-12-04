@@ -6,7 +6,7 @@ import { StorefrontHeader } from "@/components/storefront/storefront-header";
 import { getStorefrontData } from "@/lib/api/storefront-data";
 import { getStorefrontSlugs } from "@/lib/api/storefront-slugs";
 import { resolveLocale, translate } from "@/lib/storefront-i18n";
-import { storefrontUrl } from "@/lib/storefront-metadata";
+import { storefrontIcons, storefrontUrl } from "@/lib/storefront-metadata";
 
 interface OrderPageProps {
   params: Promise<{ store_slug: string }>;
@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: OrderPageProps): Promise<Meta
     title: { absolute: translate(locale, "order.meta", { name: data?.store?.name ?? "" }) },
     alternates: { canonical: `${storefrontUrl(store_slug)}order/` },
     robots: { index: false, follow: false },
+    icons: storefrontIcons(data?.store),
   };
 }
 

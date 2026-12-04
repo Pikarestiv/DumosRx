@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { RESERVED_SUBDOMAINS } from "@/lib/storefront-host";
 
 const HTACCESS = readFileSync(resolve(__dirname, "../public/.htaccess"), "utf8");
-const FILES = new Set(["/favicon.ico", "/sw.js", "/_next/static/app.js"]);
+const FILES = new Set(["/favicon.ico", "/sw.js", "/storefront-icon.svg", "/_next/static/app.js"]);
 
 interface Cond { variable: string; pattern: string }
 interface Rule { conds: Cond[]; pattern: RegExp; target: string; redirect: boolean }
@@ -91,7 +91,7 @@ describe("web .htaccess store subdomain rules (an emulation of the rule text, no
   });
 
   it("passes /s/, /_next/, fonts, images and existing files straight through", () => {
-    for (const uri of ["/s/koscent/catalog/", "/_next/static/app.js", "/store-fonts/a.woff2", "/images/logo.png", "/favicon.ico", "/sw.js"]) {
+    for (const uri of ["/s/koscent/catalog/", "/_next/static/app.js", "/store-fonts/a.woff2", "/images/logo.png", "/favicon.ico", "/sw.js", "/storefront-icon.svg"]) {
       expect(resolveRequest("koscent.dumosrx.com", uri)).toEqual({ serve: uri });
     }
   });

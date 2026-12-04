@@ -18,11 +18,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 1 — cross-tenant writes, security, silent data loss
 
-#### A-447. `web/` — a store's storefront tab shows the DumosRx favicon, and its sub-pages can end with "| DumosRx"
-- **Found:** 2026-12-04, raised by the owner while reviewing storefront rebuilds. Read from source only, not yet seen in a browser.
-- **What's wrong:** `web/app/layout.tsx` sets `icons` (DumosRx favicon, apple icon) and a title `template` of `"%s | DumosRx"` for every route, and nothing under `web/app/s/` overrides the icons, so every storefront tab carries the DumosRx icon. The home page and order page set `title: { absolute }` through `buildStorefrontMetadata`, but pages that pass a plain string (e.g. the catalog's `` `${shop} | ${store.name}` ``) pick up the template, giving "Shop | Store | DumosRx". Check the other storefront pages (about, faq, locations, track, prescription, checkout, branch) the same way.
-- **Fix:** have `buildStorefrontMetadata` and its sibling builders return `icons` from the store's `logo_url` (fall back to a neutral icon, not DumosRx's) and make every storefront title `absolute`. A store's `logo_url` is already in the storefront data. Cover with a metadata unit test per page. If the runtime storefront shell design (`docs/superpowers/specs/2026-12-03-runtime-storefront-shell-design.md`) is approved, section 4's head rewriting must carry the same two rules.
-
 #### A-326. `laravel-server/` — a store-less INSERT of a non-product row from a multi-store session still takes the active store
 
 - **Found:** 2026-10-23, closing A-248, whose part (c) stopped this guess for `products` only.
@@ -490,6 +485,11 @@ suggested tackle order rather than a strict ranking.
 - **Next step:** a device report that lists sample ids of the orphaned rows, compared against the server by id.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
+
+#### A-447. `web/` — a store's storefront tab shows the DumosRx favicon, and its sub-pages can end with "| DumosRx"
+- **Found:** 2026-12-04, raised by the owner while reviewing storefront rebuilds. Read from source only, not yet seen in a browser.
+- **What's wrong:** `web/app/layout.tsx` sets `icons` (DumosRx favicon, apple icon) and a title `template` of `"%s | DumosRx"` for every route, and nothing under `web/app/s/` overrides the icons, so every storefront tab carries the DumosRx icon. The home page and order page set `title: { absolute }` through `buildStorefrontMetadata`, but pages that pass a plain string (e.g. the catalog's `` `${shop} | ${store.name}` ``) pick up the template, giving "Shop | Store | DumosRx". Check the other storefront pages (about, faq, locations, track, prescription, checkout, branch) the same way.
+- **Fix:** have `buildStorefrontMetadata` and its sibling builders return `icons` from the store's `logo_url` (fall back to a neutral icon, not DumosRx's) and make every storefront title `absolute`. A store's `logo_url` is already in the storefront data. Cover with a metadata unit test per page. If the runtime storefront shell design (`docs/superpowers/specs/2026-12-03-runtime-storefront-shell-design.md`) is approved, section 4's head rewriting must carry the same two rules.
 
 #### A-438. `client/` — a purchase order still implies a product's current cost to a role without `view_cost_fields`
 - **Found:** 2026-12-02, fixing A-437 (the Current Cost column, caption and placeholder are now gated).

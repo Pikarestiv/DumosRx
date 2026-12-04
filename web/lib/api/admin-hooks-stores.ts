@@ -325,6 +325,12 @@ export const useStoreDemoLinkMutation = () =>
       webApiClient.request<{ key: string }>(`admin/stores/${id}/demo-link`, { method: "POST", body: { regenerate } }),
   });
 
+export const useStoreOnboardingLinkMutation = () =>
+  useMutation({
+    mutationFn: (id: string) =>
+      webApiClient.request<{ key: string; expires_in: number }>(`admin/stores/${id}/onboarding-link`, { method: "POST" }),
+  });
+
 export const useRestoreSessionMutation = () => {
   return useMutation({
     mutationFn: (token: string) => webApiClient.restoreSession(token),

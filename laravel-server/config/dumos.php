@@ -95,4 +95,6 @@ return [
     ],
 
     'client_app_url' => env('CLIENT_APP_URL', 'https://app.dumosrx.com'),
+
+    'onboarding_link_ttl_minutes' => (int) env('ONBOARDING_LINK_TTL_MINUTES', 30),
 ];

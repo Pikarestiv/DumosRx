@@ -37,6 +37,7 @@ export interface StoreRowActionHandlers {
   handleOpenRelinkCode?: (store: AdminStoreSummary) => void;
   handleCopyDemoLink?: (store: AdminStoreSummary) => void;
   handleRegenerateDemoLink?: (store: AdminStoreSummary) => void;
+  handleCopyOnboardingLink?: (store: AdminStoreSummary) => void;
   setSelectedStore: (store: AdminStoreSummary) => void;
   setIsSuspendDialogOpen: (open: boolean) => void;
   setIsTrialDialogOpen: (open: boolean) => void;
@@ -81,6 +82,7 @@ export function StoreRowActions({
   handleOpenRelinkCode,
   handleCopyDemoLink,
   handleRegenerateDemoLink,
+  handleCopyOnboardingLink,
   setSelectedStore,
   setIsSuspendDialogOpen,
   setIsTrialDialogOpen,
@@ -154,6 +156,12 @@ export function StoreRowActions({
           <DropdownMenuItem className={ITEM_CLASS} onClick={() => handleRegenerateDemoLink(store)}>
             <RefreshCw className="h-4 w-4 text-purple-500" />
             Regenerate Demo Link
+          </DropdownMenuItem>
+        )}
+        {canImpersonate && !store.is_demo && handleCopyOnboardingLink && (
+          <DropdownMenuItem className={ITEM_CLASS} onClick={() => handleCopyOnboardingLink(store)}>
+            <Link2 className="h-4 w-4 text-purple-500" />
+            Generate One-Time Sign-in Link (30 min)
           </DropdownMenuItem>
         )}
         {isSuperAdmin && (

@@ -47,14 +47,14 @@ describe("useStoreDemoLink", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   });
 
-  it("copies an app /demo link carrying the key in the fragment", async () => {
+  it("copies an app /start link carrying the key in the fragment", async () => {
     mockRequest.mockResolvedValue({ key: "abc+/=key" });
     const { result } = renderHook(() => useStoreDemoLink(), { wrapper });
 
     act(() => result.current.copyDemoLink(demoStore));
 
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("https://app.dumosrx.com/demo#key=abc%2B%2F%3Dkey"),
+      expect(writeText).toHaveBeenCalledWith("https://app.dumosrx.com/start#key=abc%2B%2F%3Dkey"),
     );
     expect(mockRequest).toHaveBeenCalledWith("admin/stores/store-demo/demo-link", {
       method: "POST",
@@ -73,7 +73,7 @@ describe("useStoreDemoLink", () => {
 
     act(() => result.current.confirmRegenerate());
 
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://app.dumosrx.com/demo#key=rotated"));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://app.dumosrx.com/start#key=rotated"));
     expect(mockRequest).toHaveBeenCalledWith("admin/stores/store-demo/demo-link", {
       method: "POST",
       body: { regenerate: true },
@@ -101,7 +101,7 @@ describe("useStoreDemoLink", () => {
 
     await waitFor(() =>
       expect(mockToast.info).toHaveBeenCalledWith(expect.any(String), {
-        description: "https://app.dumosrx.com/demo#key=k",
+        description: "https://app.dumosrx.com/start#key=k",
       }),
     );
   });
@@ -126,6 +126,7 @@ describe("useStoreDemoLink", () => {
         handleViewBilling={noop}
         handleCopyDemoLink={noop}
         handleRegenerateDemoLink={noop}
+        handleCopyOnboardingLink={noop}
         setSelectedStore={noop}
         setIsSuspendDialogOpen={noop}
         setIsTrialDialogOpen={noop}
@@ -142,6 +143,38 @@ describe("useStoreDemoLink", () => {
 
     expect(screen.queryByRole("menuitem", { name: /copy demo link/i }) !== null).toBe(shown);
     expect(screen.queryByRole("menuitem", { name: /regenerate demo link/i }) !== null).toBe(shown);
+    expect(screen.queryByRole("menuitem", { name: /one-time sign-in link/i }) !== null).toBe(
+      !isDemo && canImpersonate,
+    );
+  });
+
+  it("copies a fresh one-time /start link for a real store and says it expires and works once", async () => {
+    mockRequest.mockResolvedValueOnce({ key: "first", expires_in: 1800 }).mockResolvedValueOnce({ key: "second", expires_in: 1800 });
+    const realStore = { ...demoStore, id: "store-real", name: "Real Pharmacy", is_demo: false };
+    const { result } = renderHook(() => useStoreDemoLink(), { wrapper });
+
+    act(() => result.current.copyOnboardingLink(realStore));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://app.dumosrx.com/start#key=first"));
+    act(() => result.current.copyOnboardingLink(realStore));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://app.dumosrx.com/start#key=second"));
+
+    expect(mockRequest).toHaveBeenCalledWith("admin/stores/store-real/onboarding-link", { method: "POST" });
+    expect(mockToast.success).toHaveBeenLastCalledWith(expect.any(String), {
+      description: expect.stringMatching(/expires in 30 minutes.*works once/i),
+    });
+  });
+
+  it("does not warn on the dev API when the app link already points at the dev app", async () => {
+    environment.name = "Staging / Dev Server";
+    environment.appUrl = "https://app.dev.dumosrx.com";
+    mockRequest.mockResolvedValue({ key: "k", expires_in: 1800 });
+    const { result } = renderHook(() => useStoreDemoLink(), { wrapper });
+
+    act(() => result.current.copyOnboardingLink({ ...demoStore, is_demo: false }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://app.dev.dumosrx.com/start#key=k"));
+    expect(mockToast.success).toHaveBeenCalled();
+    expect(mockToast.warning).not.toHaveBeenCalled();
   });
 
   it("reports a refused request without touching the clipboard", async () => {

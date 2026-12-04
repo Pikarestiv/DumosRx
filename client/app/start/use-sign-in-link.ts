@@ -7,30 +7,32 @@ import { useAuth } from "@/lib/context/auth-context";
 import { setActiveStoreId } from "@/lib/db/core";
 import { getLocalStores } from "@/lib/db/queries/setup";
 import { setStoredActiveStoreId } from "@/lib/storage-keys";
+import { isInAppBrowser } from "@/lib/utils/platform";
 import { useOnboardingSync } from "@/app/setup/use-onboarding-sync";
 
-export const DEMO_LINK_INVALID = "This demo link is no longer valid";
-export const DEMO_LINK_OTHER_STORE =
-  "This browser is already set up for another store. Open the demo link in a private window or a different browser.";
-export const DEMO_LINK_LOAD_FAILED =
-  "We could not load the demo store. Check your internet connection and open the link again.";
+export const SIGN_IN_LINK_INVALID = "This link is no longer valid or has already been used. Ask for a new one.";
+export const SIGN_IN_LINK_OTHER_STORE =
+  "This browser is already set up for another store. Open the link in a private window or a different browser.";
+export const SIGN_IN_LINK_LOAD_FAILED =
+  "We could not load the store. Check your internet connection and ask for a new link if this one no longer works.";
 
-function readDemoKey(): string | null {
+function readLinkKey(): string | null {
   return new URLSearchParams(window.location.hash.replace(/^#/, "")).get("key");
 }
 
-/** Signs a browser into a demo store from its permanent link by running the cloud-restore onboarding path with the link's owner token. See docs/ADMIN_IMPERSONATION.md#demo-login-links. */
-export function useDemoLinkSignIn() {
+/** Signs a browser into a store from a demo or one-time sign-in link by running the cloud-restore onboarding path with the link's owner token. See docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links. */
+export function useSignInLink() {
   const router = useRouter();
   const { login, linkWithToken } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [inAppBrowser, setInAppBrowser] = useState(false);
   const hasRun = useRef(false);
 
   const { syncProgress, syncStatus, startSyncProcess } = useOnboardingSync({
     login,
     navigate: (path) => router.replace(path),
     setStep: (step) => {
-      if (step !== "syncing") setError(DEMO_LINK_LOAD_FAILED);
+      if (step !== "syncing") setError(SIGN_IN_LINK_LOAD_FAILED);
     },
     notifyDeviceDataChanged: () => {},
     onNoLocalAccounts: () => {},
@@ -40,18 +42,20 @@ export function useDemoLinkSignIn() {
     if (hasRun.current) return;
     hasRun.current = true;
 
-    const key = readDemoKey();
-    window.history.replaceState({}, "", window.location.pathname);
+    const inApp = isInAppBrowser(navigator.userAgent);
+    const key = inApp ? null : readLinkKey();
+    if (!inApp) window.history.replaceState({}, "", window.location.pathname);
 
     void (async () => {
-      if (!key) return setError(DEMO_LINK_INVALID);
+      if (inApp) return setInAppBrowser(true);
+      if (!key) return setError(SIGN_IN_LINK_INVALID);
 
       const session = await apiClient.consumeDemoLink(key).catch(() => null);
-      if (!session) return setError(DEMO_LINK_INVALID);
+      if (!session) return setError(SIGN_IN_LINK_INVALID);
 
       const localStores = await getLocalStores();
       if (localStores.some((store) => store.id !== session.store_id)) {
-        return setError(DEMO_LINK_OTHER_STORE);
+        return setError(SIGN_IN_LINK_OTHER_STORE);
       }
 
       linkWithToken(session.token);
@@ -62,5 +66,5 @@ export function useDemoLinkSignIn() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { error, syncProgress, syncStatus };
+  return { error, inAppBrowser, syncProgress, syncStatus };
 }

@@ -11,8 +11,8 @@ class DemoLinkController extends Controller
 {
     #[OA\Post(
         path: '/auth/demo-link/consume',
-        summary: "Sign in as a demo store's owner with its permanent demo link key",
-        description: "Public and reusable: every call mints a fresh owner till token stamped with the caller's X-Device-Id, like /app/relink-code/consume. Returns the /auth/handoff/consume shape plus store_id so the app can restore that store onto a fresh browser. Unknown keys, stores no longer flagged is_demo, and stores without an owner all return the same 404.",
+        summary: "Sign in as a store's owner with a permanent demo link key or a one-time onboarding link key",
+        description: "Public. A demo key is reusable; a one-time onboarding key (POST /admin/stores/{id}/onboarding-link) is pulled from the cache on first use and expires after its TTL. Each successful call mints a fresh owner till token stamped with the caller's X-Device-Id, like /app/relink-code/consume. Returns the /auth/handoff/consume shape plus store_id so the app can restore that store onto a fresh browser. Unknown, expired and already-used keys, stores no longer flagged is_demo, and stores without an owner all return the same 404.",
         tags: ['Auth'],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['key'],
@@ -41,7 +41,7 @@ class DemoLinkController extends Controller
         ]);
 
         if (! $session) {
-            return response()->json(['error' => 'This demo link is no longer valid.'], 404);
+            return response()->json(['error' => 'This link is no longer valid or has already been used.'], 404);
         }
 
         return response()->json($session);

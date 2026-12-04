@@ -13,29 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { isTauri } from "@/lib/db/core";
-import { isStandalonePwa } from "@/lib/utils/platform";
-
-function isIos() {
-  if (typeof window === "undefined") return false;
-  // iPadOS 13+ Safari sends a desktop macOS user agent by default ("Macintosh; Intel Mac OS X..."), so the UA-string check a…
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-ios-install-card-tsx-L19
-  const isIpadOs = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-  return (/iPad|iPhone|iPod/.test(navigator.userAgent) || isIpadOs) && !window.MSStream;
-}
-
-// iOS forces every browser to use WebKit, but "Add to Home Screen" only produces a real standalone-mode install in Safari…
-// Rationale: docs/CLIENT_COMMENTS.md#block-components-settings-ios-install-card-tsx-L30
-function isIosSafari() {
-  if (typeof window === "undefined") return false;
-  const ua = navigator.userAgent;
-  // In-app WebViews (Facebook, Instagram, LinkedIn, etc.) render on WebKit and include "Safari" in their UA string just like…
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-ios-install-card-tsx-L40
-  const isOtherIosBrowser =
-    /CriOS|FxiOS|EdgiOS|OPiOS|mercury|FBAN|FBAV|Instagram|Line\/|MicroMessenger|LinkedInApp|Twitter|Pinterest|Snapchat|GSA\//i.test(
-      ua,
-    );
-  return /Safari/.test(ua) && !isOtherIosBrowser;
-}
+import { isIosDevice, isIosSafari, isStandalonePwa } from "@/lib/utils/platform";
 
 const steps = [
   {
@@ -63,8 +41,8 @@ const steps = [
 ];
 
 function detectInstallCardVisibility(): "hidden" | "safari" | "other-browser" {
-  if (isTauri() || !isIos() || isStandalonePwa()) return "hidden";
-  return isIosSafari() ? "safari" : "other-browser";
+  if (isTauri() || !isIosDevice(navigator.userAgent, navigator.maxTouchPoints) || isStandalonePwa()) return "hidden";
+  return isIosSafari(navigator.userAgent) ? "safari" : "other-browser";
 }
 
 // Shown only on iOS Safari when not already running as an installed PWA/desktop app.

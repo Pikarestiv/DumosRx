@@ -6,12 +6,14 @@ side is `POST /admin/stores/{id}/impersonate` plus `AuthHandoffController`.
 
 ## Environment mismatch challenge
 
-A dev/staging admin session (talking to a non-production API) whose "App
-URL" override was never set falls back to the hardcoded production
-`app.dumosrx.com`, which would send a real handoff code to production from
-a session the admin believes is fully sandboxed. The hook challenges
-exactly that mismatch — non-production API plus an un-overridden production
-app URL — and leaves a genuine production session alone.
+A dev/staging admin session (talking to a non-production API) whose app
+links resolve to production `app.dumosrx.com` would send a real handoff code
+to production from a session the admin believes is fully sandboxed. The hook
+challenges exactly that mismatch: a non-production API **and** a resolved app
+URL (override or build default) equal to `PRODUCTION_APP_URL`
+(`web/lib/constants.ts`). A production API never warns. Comparing against
+the build default instead was wrong (A-448): the dev web build's default is
+already the dev app, so every dev link was flagged.
 
 ## Two codes, minted one at a time
 
@@ -34,7 +36,8 @@ the super admin's own live token — stays client-side only.
 ## Demo login links
 
 A store flagged `is_demo` can carry a permanent sign-in link for prospects:
-`{app}/demo#key=<demo_access_key>`. Anyone who opens it lands in the app as
+`{app}/start#key=<demo_access_key>` (links copied before 2026-12-04 use
+`/demo`, which stays as an alias of `/start`). Anyone who opens it lands in the app as
 the demo store's owner. Security is deliberately relaxed here: demo stores hold
 no real business data, so the link is reusable and never expires.
 
@@ -57,7 +60,7 @@ no real business data, so the link is reusable and never expires.
   That is acceptable for demo traffic; add pruning if the table grows.
 - **The key lives in the fragment** for the same reason as the handoff codes:
   it is never sent to the app's server, its access logs, or a `Referer`
-  header. `/demo` strips it from the address bar before the network call.
+  header. `/start` strips it from the address bar before the network call.
 - **Revocation** is either "Regenerate Demo Link" (old links 404 at once) or
   unticking demo on the store (the key is deleted, so every link 404s and
   stays dead if the flag is turned back on; copy a fresh link). Unknown
@@ -66,20 +69,70 @@ no real business data, so the link is reusable and never expires.
 - **The key never reaches clients through sync.** It is in `Store::$hidden`
   (sync pull serialises with `toArray()`) and in
   `PushPayloadNormalizer::STORE_SYNC_FORBIDDEN_FIELDS`.
-- **Why `/demo` does not reuse the `/auth/callback` path.** The handoff
+- **Why `/start` does not reuse the `/auth/callback` path.** The handoff
   callback calls `loginFromHandoff()`, which marks the session as an
   impersonation, and an impersonated session never syncs. On a fresh browser
-  the local database is empty, so a prospect would see an empty app. `/demo`
+  the local database is empty, so a prospect would see an empty app. `/start`
   instead follows the setup tab's cloud-restore path: adopt the token as a
   normal cloud link (`linkWithToken`, which clears any impersonation flag),
   set the active store, then `useOnboardingSync().startSyncProcess(email)`
   pulls the store, signs the owner in without a PIN, and goes to
-  `/dashboard`. If the browser already holds a **different** store, `/demo`
+  `/dashboard`. If the browser already holds a **different** store, `/start`
   refuses rather than wiping it and asks for a private window.
 - **What can still block a prospect:** the same things that block an owner's
   first cloud restore. If `require_email_verification` is on and the demo
   owner's email is unverified, `EnsureEmailIsVerified` refuses every non-GET
   request, which includes `POST /app/sync/pull`, so the demo data never
-  downloads and `/demo` shows its load-failed message. Make sure demo owners
+  downloads and `/start` shows its load-failed message. Make sure demo owners
   are verified. A demo store's plan also governs sync as usual, though the
   first (device-init) pull is exempt from the plan's `cloud_sync` gate.
+
+## One-time onboarding links
+
+For a real client: the owner account is created first (it already has a
+password and PIN), then an admin sends a link that signs the client straight
+into their store. Because it is a real account the link is short-lived and
+single-use.
+
+- **Admin side.** Store Fleet row menu, "Generate One-Time Sign-in Link
+  (30 min)", for non-demo stores, to holders of `impersonate_store`
+  (`useStoreDemoLink().copyOnboardingLink` in `web/hooks/use-store-demo-link.ts`).
+  `POST /admin/stores/{id}/onboarding-link` returns `{ key, expires_in }` and
+  the panel copies `{app}/start#key=...`. Every click mints a new key (no
+  Regenerate step); earlier keys stay valid until used or expired. A demo store
+  gets a 422 pointing at its permanent demo link; a store whose owner is gone
+  gets a 422. Each issue writes an `ADMIN_ONBOARDING_LINK_ISSUED` activity log
+  row naming the store, never the key. The environment-mismatch helper above
+  turns the toast into a warning on a mismatched link.
+- **Lifetime.** `config('dumos.onboarding_link_ttl_minutes')`
+  (`ONBOARDING_LINK_TTL_MINUTES`, default 30).
+- **Cache, not DB.** The key is held only in the cache as
+  `onboarding_link:{key}` → store id (`DemoLinkService::issueOnboardingKey`).
+  Nothing about it is stored durably, so a cache flush or restart only kills
+  links still outstanding; the admin generates a new one. No migration, no
+  sync surface, nothing to prune.
+- **Single use.** `POST /auth/demo-link/consume` resolves either kind of key
+  (`DemoLinkService::consume`): a demo key first, otherwise `Cache::pull`,
+  which reads and deletes atomically like `AuthHandoffController::consume`, so
+  a second open gets the same generic 404 as an unknown or expired key. The
+  token it mints is named `Onboarding Link Token`, with the same till lifetime
+  and `X-Device-Id` stamping as a demo link. The owner is signed in by email
+  without a PIN: the link is the credential.
+- **In-app browsers are intercepted before consume.** WhatsApp, Facebook,
+  Instagram, TikTok and similar open links in their own webview, whose storage
+  is thrown away and not shared with the real browser. Consuming there would
+  burn the single-use key in the wrong place. `/start` checks
+  `isInAppBrowser(navigator.userAgent)` (`client/lib/utils/platform.ts`) first
+  and, on a match, leaves the key in the URL and shows "Open in your
+  browser": Safari on iPhone/iPad, Chrome on Android, Microsoft Edge on desktop
+  (Chrome also fine), with a Copy link button. Detection is by user agent and
+  **unverified on real devices**; iOS `SFSafariViewController` sends the plain
+  Safari user agent and cannot be detected.
+- **Another store already on the browser.** As with demo links, the store id is
+  only known after consume, so a browser that already holds a different store
+  burns a one-time key before `/start` refuses. Send the link to a fresh
+  browser or a private window.
+- **iOS home-screen caveat (unverified).** An app added to the iPhone home
+  screen may not share Safari's storage, so a client who signs in through the
+  link in Safari and then opens the home-screen app may have to sign in again
+  there with their own password and PIN.

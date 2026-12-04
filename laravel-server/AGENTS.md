@@ -4121,7 +4121,15 @@ storefront ones do (see the next section):
   `Store::$hidden` so sync pull never ships it, and is in
   `STORE_SYNC_FORBIDDEN_FIELDS` so a push cannot set it. Covered by
   `tests/Feature/Admin/AdminStoreDemoLinkTest.php`; design in
-  `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
+  `docs/ADMIN_IMPERSONATION.md#demo-login-links`. The same endpoint also
+  accepts a one-time onboarding key minted by `POST
+  /admin/stores/{id}/onboarding-link` (same permission and controller, 422 for
+  a demo or ownerless store, `ADMIN_ONBOARDING_LINK_ISSUED` log without the
+  key): held in the cache as `onboarding_link:{key}` for
+  `dumos.onboarding_link_ttl_minutes` (default 30) and taken with
+  `Cache::pull`, so it works once. Used, expired and unknown keys share the
+  same 404. Covered by `tests/Feature/Admin/AdminStoreOnboardingLinkTest.php`;
+  design in `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
 
 `tests/Feature/PublicSurfaceHardeningTest.php` covers all of this (the
 downloads manifest in `tests/Feature/PublicDownloadsManifestTest.php`) and, like

@@ -1,3 +1,9 @@
+### A-448 — the admin panel on dev warned that every demo link and impersonation "points at production"
+- **Fixed:** 2026-12-04, web only, TDD.
+- **Was:** `appUrlEnvironmentMismatch()` (`web/lib/app-url-environment.ts`) treated "the App URL resolves to the build default" as "the override was never set, so it is production". The dev web build is compiled with `NEXT_PUBLIC_APP_URL=https://app.dev.dumosrx.com`, so on dev the default already is the dev app: "Copy Demo Link" showed the production warning and "Impersonate" raised the environment challenge every time, though the link was right.
+- **Now:** a mismatch is a non-production API whose resolved app URL equals `PRODUCTION_APP_URL` (`web/lib/constants.ts`, `https://app.dumosrx.com`). A production API never warns.
+- **Coverage:** `web/__tests__/app-url-environment.test.ts`, `web/__tests__/admin-store-demo-link.test.tsx`.
+
 ### A-446 — `EnsureEmailIsVerified` never guarded the GET sync routes it named
 - **Fixed:** 2026-12-04, server only, TDD. Found while building demo login links.
 - **Was:** the middleware guarded a request when it was not a GET or matched `api/sync*`, but the sync routes live under `api/v1/app/sync/*`, so `GET /app/sync/counts` and `/app/sync/peer-freshness` answered an unverified account when `require_email_verification` was on.

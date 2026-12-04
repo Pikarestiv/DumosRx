@@ -73,6 +73,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:handoff')->group(function () {
         Route::post('/auth/handoff', [AuthHandoffController::class, 'create']);
         Route::post('/auth/handoff/consume', [AuthHandoffController::class, 'consume']);
+        Route::post('/auth/demo-link/consume', [\App\Http\Controllers\Api\DemoLinkController::class, 'consume']);
     });
     // Documented via App\OpenApi\ClosureRoutes (swagger-php doesn't scan inline
     // closure docblocks; see that file for why).
@@ -294,6 +295,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/referral-code', [AdminUserController::class, 'updateReferralCode']);
                 Route::post('/stores/{id}/impersonate', [AdminStoreController::class, 'impersonateStore'])->middleware('permission:impersonate_store');
                 Route::post('/stores/{id}/relink-code', [\App\Http\Controllers\Api\Admin\AdminStoreRelinkController::class, 'generate'])->middleware('permission:impersonate_store');
+                Route::post('/stores/{id}/demo-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'generate'])->middleware('permission:impersonate_store');
                 Route::put('/stores/{id}/account-manager', [AdminStoreController::class, 'updateAccountManager'])->middleware('role:super_admin');
                 Route::put('/stores/{id}/referrer', [AdminStoreController::class, 'updateReferrer'])->middleware('role:super_admin');
                 Route::get('/account-managers', [AdminStoreController::class, 'accountManagerCandidates'])->middleware('role:super_admin');

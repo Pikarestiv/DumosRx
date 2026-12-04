@@ -16,7 +16,6 @@ import {
   Clock,
   RefreshCw,
   ShieldAlert,
-  Download,
   AlertOctagon,
   LayoutGrid,
   PackageCheck,
@@ -26,6 +25,8 @@ import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
 import { queryKeys } from "@/lib/query-keys";
 import { usePayablesDue } from "@/lib/hooks/use-payables-due";
 import { buildPayableAlerts } from "@/lib/hooks/payable-alerts";
+import { buildGetTheAppAlert } from "@/lib/hooks/get-the-app-alert";
+import { useInstallPrompt } from "@/lib/hooks/use-install-prompt";
 
 export type AlertPriority = "critical" | "warning" | "info" | "success";
 
@@ -40,6 +41,7 @@ export interface AlertItem {
   // handler in place (e.g. triggering a native prompt) instead.
   actionRoute?: string;
   onAction?: () => void;
+  secondaryAction?: { label: string; route: string };
 }
 
 export function useActionCenterAlerts(
@@ -57,6 +59,7 @@ export function useActionCenterAlerts(
   const isStoreOwner = user?.role === "store_owner";
   const { showWidgetPrompt, promptPinWidget } = useWidgetPinPrompt();
   const payablesDue = usePayablesDue();
+  const { canInstall, promptInstall } = useInstallPrompt();
 
   const { data: staffCountData } = useQuery({
     ...queryKeys.staff.count(),
@@ -278,15 +281,7 @@ export function useActionCenterAlerts(
       }
 
       if (isStoreOwner && !isTauri() && !isStandalonePwa()) {
-        items.push({
-          id: "get-the-app",
-          title: "Get the App",
-          description: "Install or download DumosRx for faster access.",
-          icon: Download,
-          priority: "info",
-          actionLabel: "View Options",
-          actionRoute: "/settings/system",
-        });
+        items.push(buildGetTheAppAlert(canInstall, promptInstall));
       }
 
       if (pendingSyncCount > 0) {
@@ -326,6 +321,8 @@ export function useActionCenterAlerts(
     showWidgetPrompt,
     promptPinWidget,
     onOpenProfileChecklist,
+    canInstall,
+    promptInstall,
   ]);
 
   return alerts;

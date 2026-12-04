@@ -60,6 +60,7 @@ function ActionCenterCard({ alert }: { alert: AlertItem }) {
   const router = useRouter();
   const Icon = alert.icon;
   const BackdropIcon = BACKDROP_ICONS[alert.id] ?? alert.icon;
+  const secondaryAction = alert.secondaryAction;
 
   // Split from a single combined string (A-158):
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-dashboard-dashboard-action-center-tsx-L61
@@ -111,6 +112,18 @@ function ActionCenterCard({ alert }: { alert: AlertItem }) {
               <p className="text-[11px] sm:text-xs text-muted-foreground line-clamp-2 leading-snug" title={alert.description}>
                 {alert.description}
               </p>
+              {secondaryAction && (
+                <button
+                  type="button"
+                  className="text-[11px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    router.push(secondaryAction.route);
+                  }}
+                >
+                  {secondaryAction.label}
+                </button>
+              )}
             </div>
           </div>
         </div>

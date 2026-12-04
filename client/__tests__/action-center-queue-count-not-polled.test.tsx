@@ -47,7 +47,8 @@ vi.mock("@/lib/db/core", async (importOriginal) => ({
   isTauri: () => false,
 }));
 
-vi.mock("@/lib/utils/platform", () => ({
+vi.mock("@/lib/utils/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/utils/platform")>()),
   isStandalonePwa: () => false,
 }));
 

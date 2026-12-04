@@ -55,7 +55,7 @@ export function BusinessProfileField({
           onChange={(e) => onChange(e.target.value)}
         />
       ) : (
-        <p className="text-sm font-medium py-2">{value || "Not set"}</p>
+        <p id={id} className="text-sm font-medium py-2">{value || "Not set"}</p>
       )}
     </div>
   );

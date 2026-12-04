@@ -576,6 +576,97 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   `<Suspense>` boundary or the static export's prerender of the checkout page
   fails.
 
+## Store subdomains (`{label}.dumosrx.com`, 2026-12-03, DEC-008)
+
+- **How it works:** the cPanel wildcard `*.dumosrx.com` uses the same `/dumosrx.com` docroot. `public/.htaccess`
+  (copied to `out/` by `next build`) internally rewrites `{label}.dumosrx.com/x` to `/s/{label}/x`, so the
+  address bar keeps the subdomain. Not rewritten: paths under `/s/`, `/_next/`, `/store-fonts/`, `/images/`, any
+  existing file, the apex, every reserved label (the alternation in the host condition), two-level hosts
+  (`api.dev`, `report.care`, ...) and uppercase hosts (browsers send lowercase). A path whose last segment has no
+  dot and no trailing slash gets a 301 to the same path plus `/` (relative, so it keeps the scheme) because the
+  export uses `trailingSlash`; RSC payloads (`*.txt`) are rewritten without the slash.
+- **The file replaces the live one.** The FTP sync makes the server match `out/`, so `.htaccess` must keep the
+  live file's only line, `Options -Indexes`, first. `scripts/verify-storefront-output.mjs` fails the deploy if
+  `out/.htaccess` is missing. The same file also lands in `/dev.dumosrx.com/` via `deploy-dev.yml`; there the
+  host never matches, so only `Options -Indexes` applies.
+- **Reserved labels** equal `App\Support\ReservedStoreSlugs::ALL` and `RESERVED_SUBDOMAINS` in
+  `lib/storefront-host.ts`; `__tests__/store-subdomain-htaccess.test.ts` and the server's
+  `ReservedStoreSlugsTest` pin all three equal. Add a label in all three in one change.
+- **The test is an emulation of the rule text, not Apache.** It parses the `RewriteCond`/`RewriteRule` lines
+  and replays them in JS for sample hosts and paths. It does not prove real mod_rewrite (or LiteSpeed) behaviour:
+  PCRE lookahead support, `%N` backreferences (the host condition is last in each block on purpose, because
+  `%N` comes from the last matched condition), `-f` against the real disk and `DirectoryIndex`. Smoke-test a
+  real `{label}.dumosrx.com` after the first deploy.
+- **No force-HTTPS yet.** The wildcard has no certificate (cPanel AutoSSL cannot issue wildcards; plan is
+  Cloudflare Universal SSL plus an Origin CA certificate). Add this block at the top of the `<IfModule>` only
+  after HTTPS is verified on a real `{label}.dumosrx.com`. Behind Cloudflare Full (strict) the origin sees
+  HTTPS, so `%{HTTPS} !=on` is safe; under Flexible SSL the origin sees HTTP and this rule would loop:
+  ```apache
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP_HOST} ^(?!(?:api|app|care|dev|downloads|report|www|admin|mail|ftp|cpanel|webmail)\.)([a-z0-9-]+)\.dumosrx\.com$
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  ```
+  Then relax the test that asserts the file has no `%{HTTPS}`.
+- **In the browser:** the static HTML is shared, so links still render as `/s/{slug}/...` (no hydration
+  change). `SubdomainUrlCleaner` (storefront layout) replaces the address with the clean path after every
+  navigation, on the store's own subdomain only (`toHostPath`); Next's patched `history.replaceState` keeps
+  `usePathname` in step. Next reads `usePathname` from the address bar, so code that parses the storefront path
+  must pass it through `toStorefrontPathname(pathname, hostname)` first (`MobileCartBar`, `BranchCanonicalizer`);
+  otherwise `/ikeja/catalog/` loses its branch cart scope. Server render sees no hostname and is unchanged.
+- **Paystack return:** a checkout started on the store's own subdomain returns there (`/checkout/?reference=`), so the
+  per-origin cart and pending checkout are found (A-451, `StorefrontBranchSlugs::checkoutUrl` on the server).
+- **Tab icon and title (A-447):** every storefront page's metadata uses `storefrontIcons(store)` from
+  `lib/storefront-metadata.ts` (the store's `logo_url`, else the neutral `public/storefront-icon.svg`, never the
+  DumosRx favicon) and an `{ absolute }` title (`withStorefrontTitle`), so the root `"%s | DumosRx"` template never
+  applies. A new storefront page must do both; `__tests__/storefront-page-metadata.test.ts` lists every page.
+- **Share tags and manifest (A-452, 2026-12-04):** all storefront metadata goes through `storefrontShareMetadata`
+  in `lib/storefront-metadata.ts`, so no storefront page inherits the root DumosRx `openGraph`, `twitter`,
+  description or manifest. Each page carries `og:title` (its own title), `og:url` and canonical (its own page under
+  `https://dumosrx.com/s/{slug}/`, branch pages under `/s/{slug}/{branch}/`; subdomain canonicals are not decided),
+  `og:site_name` (store name), `og:locale` (`en_US`/`fr_FR` from the store locale), `og:type`, `twitter:card` and
+  `og:image`. The image is the store logo only when `logo_url` is an `https://` URL; logos are stored as base64
+  data URIs today, which crawlers cannot fetch, so every store currently shares the neutral 1200x630
+  `public/storefront-og.png` (`summary_large_image`) (A-453). `manifest: null` stops a storefront offering to
+  install as DumosRx; the trade-off is that a storefront is not installable at all (a per-store manifest would need
+  a generated file per slug). The service worker registration (`PwaRegistrar`) is unchanged. After a local
+  `STOREFRONT_ALLOW_EMPTY=1 npx next build --webpack` (Turbopack refuses a symlinked `node_modules` in a worktree),
+  `__tests__/storefront-built-html-share-tags.test.ts` checks the real `<head>` of every demo page; it is skipped
+  when `out/` is absent, as in CI.
+- **WhatsApp shows no link preview: checks (production only, none verified yet).**
+  1. `curl -sIL -A "WhatsApp/2.23.20.0" https://dumosrx.com/s/{slug}/` must end in one `200` with `text/html`,
+     no more than one redirect (`/s/{slug}` without the slash costs a 301), and no 403/406/challenge page. Repeat
+     with `-A "facebookexternalhit/1.1"`. A 403 means the host (Namecheap Imunify360/ModSecurity) or, once it is in
+     front, Cloudflare (Bot Fight Mode, WAF custom rules, Browser Integrity Check, "Under Attack" mode) blocks the
+     crawler; allow both user agents (Cloudflare: skip rule for verified bots).
+  2. `curl -s -A "WhatsApp/2.23.20.0" https://dumosrx.com/s/{slug}/ | grep -o '<meta property="og:[^>]*>'` must
+     list the tags; note the byte offset of `og:title` (about 160 KB today, behind the inlined CSS, A-454).
+  3. `curl -sI https://dumosrx.com/storefront-og.png` must be `200` `image/png` over a valid certificate.
+  4. Paste the URL into the Facebook Sharing Debugger (developers.facebook.com/tools/debug), press Scrape Again,
+     and read its warnings.
+  5. WhatsApp caches a preview per exact URL: test with a fresh query each time (`/s/{slug}/?v=2`), in a chat
+     where the link was never sent, and wait for the preview before sending.
+- **Cloudflare SSL runbook (NOT YET EXECUTED, UNVERIFIED).** Goal: HTTPS for `*.dumosrx.com` without buying a
+  wildcard certificate.
+  1. In cPanel Zone Editor, export the `dumosrx.com` zone (keep the file as the rollback).
+  2. Add the site to Cloudflare (Free) and recreate every record from the export; check MX, TXT (SPF, DKIM,
+     DMARC) and every explicit host before changing nameservers.
+  3. `*` (wildcard A record to the cPanel IP): Proxied (orange cloud), so Cloudflare Universal SSL covers
+     `{label}.dumosrx.com`.
+  4. Explicit hosts DNS only (grey cloud), keeping their cPanel AutoSSL certificates: `api`, `app`, `care`, `dev`,
+     `downloads`, `report`, `www` and the two-level hosts (`api.dev`, `app.dev`, `api.care`, `report.care`), plus
+     `mail`, `ftp`, `cpanel`, `webmail` (mail and FTP cannot go through the proxy). Proxy the apex only once it is
+     checked to work proxied.
+  5. Switch the nameservers at Namecheap to Cloudflare's; wait for the zone to be Active.
+  6. SSL/TLS mode **Full** first (the origin's AutoSSL certificate does not cover the wildcard; Full accepts it),
+     then create a Cloudflare **Origin CA** certificate for `dumosrx.com` and `*.dumosrx.com`, install it in cPanel
+     SSL/TLS for the wildcard host, then switch to **Full (strict)**. Never Flexible: the origin would see HTTP.
+  7. Turn on **Always Use HTTPS** at the edge. That replaces the `.htaccess` force-HTTPS snippet above, which then
+     stays out of the file.
+  8. Verify on a real store: `https://{label}.dumosrx.com/`, `/catalog/`, a branch page, add to cart, a Paystack
+     test checkout that returns to the subdomain.
+  9. Re-run the WhatsApp checks above through Cloudflare: Bot Fight Mode and Super Bot Fight Mode can challenge
+     `facebookexternalhit`/WhatsApp, so allow verified bots before testing a shared link.
+
 ## Download and site URLs come from `lib/constants.ts` (A-104)
 
 `DOWNLOAD_URL` and `WEB_APP_URL` are env-overridable
@@ -1006,6 +1097,26 @@ is the only place that mapping belongs.
   step-by-step instructions for the cashier on the till screen.
   `handleOpenRelinkCode` is optional on `StoreRowActionHandlers` so legacy test
   harnesses mocking `StoreRowActions` or `StoreTable` retain backward compatibility.
+- **Demo login links (2026-12-04)**: for `is_demo` stores, holders of
+  `impersonate_store` see "Copy Demo Link" and "Regenerate Demo Link".
+  `hooks/use-store-demo-link.ts` calls `useStoreDemoLinkMutation`
+  (`POST /admin/stores/{id}/demo-link`, `{ regenerate }`), builds
+  `getAppURL() + "/start#key=" + encodeURIComponent(key)`, copies it, and falls
+  back to showing the link in a toast if the clipboard refuses. Regenerate goes
+  through a `ConfirmDialog` in `StoreDialogHost`. The impersonation
+  environment-mismatch check lives in `lib/app-url-environment.ts`, shared by
+  both hooks; for a demo link it downgrades the success toast to a warning
+  rather than blocking. Both handlers are optional on `StoreRowActionHandlers`,
+  like `handleOpenRelinkCode`. Full design: `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
+- **One-time onboarding links (2026-12-04)**: for non-demo stores the same
+  menu offers "Generate One-Time Sign-in Link (30 min)"
+  (`handleCopyOnboardingLink` → `useStoreDemoLink().copyOnboardingLink` →
+  `useStoreOnboardingLinkMutation`, `POST /admin/stores/{id}/onboarding-link`).
+  Every click mints a fresh key, so there is no confirm. The toast states the
+  lifetime from `expires_in` and that it works once.
+  `appUrlEnvironmentMismatch()` flags only a non-production API whose resolved
+  app URL equals `PRODUCTION_APP_URL` (A-448). Design:
+  `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
 
 ### Guides & Video Tutorials Hub (`/guides` & `/guides/[slug]`, 2026-11-11)
 
@@ -1592,6 +1703,32 @@ Operational Metrics rendered `50 minutes ago — Device sync` and now reads
 fields and the staff rows. The remaining em dashes on the page are the
 `Field` component's empty-value placeholder and prose inside toasts/dialogs,
 which are not separators — leave those alone.
+
+## Referral credits in the admin panel (2026-12-04)
+
+- **Adjust dialog** (`components/admin/marketing/referrals-adjust-dialog.tsx`):
+  the form resets on every close, not only on success, so a cancelled
+  adjustment never carries its user and amount into the next one. The amount
+  is checked in `handleReview()` because the dialog is not a form submit and
+  the input's `min` never fires; the type carries the direction and the
+  amount is always positive (the server enforces `min:0.01` too). The
+  optional "Referred user" picker (`referrals-referred-user-select.tsx`)
+  lists only the selected wallet owner's referrals
+  (`useReferrerReferrals`, `admin/referrals?referrer_id=…&per_page=50`) and
+  is hidden and cleared for a deduction. The confirm step shows the exact
+  ledger description the server will store
+  (`adjustmentLedgerDescription`, including `(ref: …)`).
+- **Activate paid plan** (`components/admin/shared-activate-plan-dialog.tsx`,
+  shared by the stores table/detail, users page and subscription worklist):
+  pass `referralTarget` (`{ kind: "users" | "stores", id }`) to show the
+  "Award referrer's reward" checkbox. It reads
+  `admin/{kind}/{id}/referral-reward-preview`, shows the referrer and
+  `referralRewardAmount()` of the typed amount, and is disabled with the
+  server's reason (no referrer, program off, `first` trigger already used,
+  not a super admin). `onConfirm`'s fifth argument is the flag, sent as
+  `award_referral_reward` and only when the preview says eligible.
+  Server rules: `laravel-server/AGENTS.md`, "Referral rewards: one service,
+  idempotent per subscription".
 
 ## Error boundaries: `app/admin/error.tsx` and `app/global-error.tsx`
 

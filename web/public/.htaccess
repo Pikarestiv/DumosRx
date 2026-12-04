@@ -1,0 +1,17 @@
+Options -Indexes
+
+# DumosRx store subdomains: {label}.dumosrx.com serves the static storefront at /s/{label}/.
+# Reserved labels must match App\Support\ReservedStoreSlugs (pinned by tests). See web/AGENTS.md.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+RewriteCond %{REQUEST_URI} !^/(?:s|_next|store-fonts|images)/
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{HTTP_HOST} ^(?!(?:api|app|care|dev|downloads|report|www|admin|mail|ftp|cpanel|webmail)\.)([a-z0-9-]+)\.dumosrx\.com$
+RewriteRule ^((?:[^/]+/)*[^/.]+)$ /$1/ [R=301,L]
+
+RewriteCond %{REQUEST_URI} !^/(?:s|_next|store-fonts|images)/
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{HTTP_HOST} ^(?!(?:api|app|care|dev|downloads|report|www|admin|mail|ftp|cpanel|webmail)\.)([a-z0-9-]+)\.dumosrx\.com$
+RewriteRule ^(.*)$ /s/%1/$1 [L]
+</IfModule>

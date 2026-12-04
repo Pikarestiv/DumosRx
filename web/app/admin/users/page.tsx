@@ -255,6 +255,7 @@ function GlobalUsersDirectoryContent() {
         open={isActivatePlanDialogOpen}
         onOpenChange={setIsActivatePlanDialogOpen}
         targetName={selectedUser?.name}
+        referralTarget={selectedUser ? { kind: "users", id: selectedUser.id } : null}
         onConfirm={handleActivatePlan}
         isPending={isActivatingPlan}
       />

@@ -37,7 +37,9 @@ return [
         'tauri://localhost',
     ],
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => [
+        '#^https://[a-z0-9-]+\.dumosrx\.com$#',
+    ],
 
     'allowed_headers' => ['*'],
 

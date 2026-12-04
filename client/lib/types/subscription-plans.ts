@@ -62,7 +62,11 @@ export interface ReferredUser {
   store_name: string;
   created_at: string;
   status: "active" | "pending";
+  plan_status?: ReferralPlanStatus;
+  reward_earned?: number;
 }
+
+export type ReferralPlanStatus = "paid" | "trial" | "none";
 
 export interface CreditTransaction {
   id: string;
@@ -70,11 +74,20 @@ export interface CreditTransaction {
   amount: string;
   description: string;
   created_at: string;
+  referred_user_id?: string | null;
+  referred_user_name?: string | null;
+}
+
+export interface ReferralUpline {
+  name: string;
+  store_name: string | null;
 }
 
 export interface ReferralStats {
   referral_code?: string;
   referral_credits?: number;
+  referred_by?: ReferralUpline | null;
+  referrals_total?: number;
   referrals: ReferredUser[];
   transactions: CreditTransaction[];
 }

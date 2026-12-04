@@ -12,6 +12,7 @@ import {
 } from "@/lib/api/admin-hooks";
 import { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
 import { useStoreImpersonation } from "@/hooks/use-store-impersonation";
+import { useStoreDemoLink } from "@/hooks/use-store-demo-link";
 import type { StoreRowActionHandlers } from "@/components/admin/stores/store-row-actions";
 import type { StoreDialogHostProps } from "@/components/admin/stores/store-dialog-host";
 import type { AdminStoreSummary } from "@/lib/types/admin";
@@ -40,6 +41,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
 
   const deletion = useStoreDeletionActions(onChanged);
   const impersonation = useStoreImpersonation();
+  const demoLink = useStoreDemoLink();
 
   // TanStack exposes the in-flight mutation's own `variables` (the store id
   // here), so no extra state is needed to identify the busy row.
@@ -120,12 +122,13 @@ export function useStoreActions(onChanged: () => void): StoreActions {
     plan: string,
     billingCycle: string,
     amount: number,
-    reference?: string,
+    reference: string | undefined,
+    awardReferralReward: boolean,
   ) => {
     if (!selectedStore) return;
 
     activatePlanMutation.mutate(
-      { id: selectedStore.id, plan, billingCycle, amount, reference },
+      { id: selectedStore.id, plan, billingCycle, amount, reference, awardReferralReward },
       {
         onSuccess: () => {
           toast.success("Plan Activated", {
@@ -178,6 +181,9 @@ export function useStoreActions(onChanged: () => void): StoreActions {
       handleImpersonate: impersonation.handleImpersonate,
       handleViewBilling,
       handleOpenRelinkCode,
+      handleCopyDemoLink: demoLink.copyDemoLink,
+      handleRegenerateDemoLink: demoLink.requestRegenerate,
+      handleCopyOnboardingLink: demoLink.copyOnboardingLink,
       setSelectedStore,
       setIsSuspendDialogOpen,
       setIsTrialDialogOpen,
@@ -213,6 +219,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
       relinkCode: { isOpen: isRelinkDialogOpen, onOpenChange: setIsRelinkDialogOpen },
       deletion,
       impersonation,
+      demoLink,
     },
   };
 }

@@ -9665,7 +9665,7 @@ APK here is a fallback for devices/browsers where the PWA install prompt
 
 ## line-components-settings-ios-install-card-tsx-L19
 
-`client/components/settings/ios-install-card.tsx:21`
+`client/lib/utils/platform.ts:20` (`isIosDevice`, moved out of `ios-install-card.tsx` on 2026-12-04)
 
 iPadOS 13+ Safari sends a desktop macOS user agent by default
 ("Macintosh; Intel Mac OS X..."), so the UA-string check alone misses
@@ -9677,7 +9677,7 @@ to tell a touchscreen "Mac" (real iPad) apart from an actual Mac
 
 ## block-components-settings-ios-install-card-tsx-L30
 
-`client/components/settings/ios-install-card.tsx:27`
+`client/lib/utils/platform.ts:25` (`isIosSafari`, moved out of `ios-install-card.tsx` on 2026-12-04)
 
 iOS forces every browser to use WebKit, but "Add to Home Screen" only
 produces a real standalone-mode install in Safari itself. Chrome/Firefox/
@@ -9687,17 +9687,20 @@ needs to detect actual Safari, not just "is this an iOS device".
 
 ## line-components-settings-ios-install-card-tsx-L40
 
-`client/components/settings/ios-install-card.tsx:32`
+`client/lib/utils/platform.ts:12` (`IN_APP_BROWSER`, moved out of `ios-install-card.tsx` on 2026-12-04)
 
 In-app WebViews (Facebook, Instagram, LinkedIn, etc.) render on WebKit
 and include "Safari" in their UA string just like real Safari does, but
 have no Share -> Add to Home Screen action, so the "safari" branch's
 instructions don't work there - the "other-browser" fallback below
 (correctly telling the user to open in Safari) needs to catch these too.
+The same `isInAppBrowser()` list also stops `/start` from spending a
+one-time sign-in key inside such a webview (see
+`docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`).
 
 ## block-components-settings-ios-install-card-tsx-L77
 
-`client/components/settings/ios-install-card.tsx:71`
+`client/components/settings/ios-install-card.tsx:49`
 
 Shown only on iOS Safari when not already running as an installed
 PWA/desktop app. iOS has no automatic install prompt (unlike Android

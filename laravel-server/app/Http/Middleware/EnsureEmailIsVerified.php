@@ -13,7 +13,7 @@ class EnsureEmailIsVerified
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        $isGuardedRequest = ! $request->isMethod('get') || $request->is('api/sync*');
+        $isGuardedRequest = ! $request->isMethod('get') || $request->is('api/v1/app/sync*');
 
         if ($user && $isGuardedRequest && $refusal = self::refusalFor($user)) {
             return $refusal;

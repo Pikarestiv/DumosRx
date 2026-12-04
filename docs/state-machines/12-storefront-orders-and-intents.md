@@ -16,9 +16,9 @@ Key entities:
 
 ### Storefront Plan Entitlements (`config/storefront_entitlements.php`)
 - **`free`**: `storefront_enabled = false`.
-- **`starter`**: Opt-in (`owner_opted_in_at` via owner `/app/storefront/opt-in` or admin enable), `max_online_products = 50`, `checkout_whatsapp = true`, `checkout_pay_on_delivery = true`, 1 store-type preset, scheduled daily rebuild (`03:00` `Africa/Lagos`), auto-relists trimmed items on upgrade (`relist_trimmed_on_upgrade_plans`).
-- **`pro`**: `max_online_products = 300`, curated presets (`storefront.pro_allowed_presets` or fallback), adds `checkout_transfer_mobile_money`, scheduled daily rebuild, trims excess `show_online` items without auto-relist tracking.
-- **`enterprise`**: `max_online_products = null` (unlimited), all presets + custom accent colour, Paystack/Flutterwave online payments, `services_on_storefront`, visitor language switch, `rebuild_mode = 'on_demand'`, `remove_powered_by_badge`.
+- **`starter`**: Opt-in (`owner_opted_in_at` via owner `/app/storefront/opt-in` or admin enable), `max_online_products = 50`, `checkout_whatsapp = true`, `checkout_pay_on_delivery = true`, `services_on_storefront = true` (2026-12-05, DEC-009), 1 store-type preset, scheduled daily rebuild (`03:00` `Africa/Lagos`), auto-relists trimmed items on upgrade (`relist_trimmed_on_upgrade_plans`).
+- **`pro`**: `max_online_products = 300`, curated presets (`storefront.pro_allowed_presets` or fallback), adds `checkout_transfer_mobile_money`, keeps `services_on_storefront`, scheduled daily rebuild, trims excess `show_online` items without auto-relist tracking.
+- **`enterprise`**: `max_online_products = null` (unlimited), all presets + custom accent colour, Paystack/Flutterwave online payments, visitor language switch, `rebuild_mode = 'on_demand'`, `remove_powered_by_badge`.
 
 ### Payment Intent Verification (`storefront_payment_intents`)
 - `status`: `'pending'` | `'paid'` | `'consumed'` | `'refunded'` | `'abandoned'` (`CLAIMABLE_STATUSES` covers claimable pre-consumed states).

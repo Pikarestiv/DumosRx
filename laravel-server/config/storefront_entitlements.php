@@ -39,6 +39,7 @@ return [
             'max_online_products' => 50,
             'checkout_whatsapp' => true,
             'checkout_pay_on_delivery' => true,
+            'services_on_storefront' => true,
         ],
         'pro' => [
             'storefront_enabled' => true,
@@ -51,7 +52,7 @@ return [
             'checkout_paystack' => false,
             'checkout_flutterwave' => false,
             'remove_powered_by_badge' => false,
-            'services_on_storefront' => false,
+            'services_on_storefront' => true,
             'visitor_language_switch' => false,
             'owner_self_edit_look' => false,
             'rebuild_mode' => 'scheduled',

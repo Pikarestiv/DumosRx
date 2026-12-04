@@ -16,6 +16,7 @@ import {
   CloudUpload,
   CloudOff,
   Download,
+  Monitor,
   PackageCheck,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -40,6 +41,7 @@ const BACKDROP_ICONS: Record<string, React.ElementType> = {
   "missing-expiry": CalendarX,
   "add-widget": Smartphone,
   "get-the-app": Download,
+  "desktop-download": Monitor,
   "pending-sync": CloudUpload,
 };
 

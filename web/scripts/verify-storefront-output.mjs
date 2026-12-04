@@ -69,6 +69,12 @@ async function fetchExpectedSlugs(apiUrl) {
 }
 
 async function main() {
+  try {
+    await stat(join(process.cwd(), "out", ".htaccess"));
+  } catch {
+    fail("out/.htaccess is missing — the sync would delete the live Options -Indexes and store subdomain rules.");
+  }
+
   if (process.env.STOREFRONT_ALLOW_EMPTY === "1") {
     console.log(
       "[verify-storefront-output] STOREFRONT_ALLOW_EMPTY=1 — skipping the storefront output check.",

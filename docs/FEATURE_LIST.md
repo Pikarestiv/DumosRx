@@ -8,10 +8,10 @@ tracks current behavior.
 
 ## Dashboard
 - Today's Sales (net of refunds, with a "vs yesterday" comparison), Active Products, Inventory Value, and Orders Today stat cards
-- Action Center (admin only): trial days remaining, low-stock count, oversold count, batches missing expiry (opening the catalog filtered to affected products), profile completeness, "Get the App," no cloud account, subscription expiring, no staff accounts, and unsynced-changes count — each a clickable card linking to the relevant screen
+- Action Center (admin only): trial days remaining, low-stock count, oversold count, batches missing expiry (opening the catalog filtered to affected products), profile completeness (opens a checklist whose rows jump to the exact setting), "Install the App" (opens the browser's install prompt where available, shows "Tap Share, then Add to Home Screen" on iPhone Safari, otherwise "Get the App" opens the download options in Settings > System; a separate Desktop Download card exists but is switched off, see DEC-007), no cloud account, subscription expiring, no staff accounts, and unsynced-changes count — each a clickable card linking to the relevant screen
 - Recent Activity feed (5 most recent, "View All" opens Activity Log), each row opening a details dialog scoped to its type (sale, expense, purchase order, prescription, stock movement, product)
 - Quick Actions shortcuts, role-filtered (with responsive mobile labels)
-- Role- & plan-aware "Did you know?" feature discovery card: surfaces rotating tips strictly filtered by the viewer's permissions, with an "Available only on …" badge when a tip belongs to a higher subscription tier
+- Role- & plan-aware "Did you know?" feature discovery card: surfaces rotating tips strictly filtered by the viewer's permissions, with an "Available only on …" badge when a tip belongs to a higher subscription tier; a tip can link to a page or run an in-app action (the assistant tip opens the in-app assistant)
 - Notifications bell — demarcated unread/read activity-log alerts with humanized labels, distinct from the curated Recent Activity card
 
 ## Point of Sale
@@ -106,7 +106,7 @@ tracks current behavior.
 - Notifications: low-stock and expiry warnings, with a configurable "days before expiry to warn"
 - Security & Sessions: PIN change, auto-lock duration (plan-gated), and Sessions & Devices management (view active sessions across physical tills and web browsers with parsed device names, IP addresses, last active timestamps, and monospace device IDs paired with device labels; revoke individual sessions or log out all other devices remotely)
 - Cloud sync and account linking: auto-sync interval is plan-tiered, with Enterprise able to sync instantly on every change ("Sync Instantly"); local backup/restore and a Danger Zone-styled local-only Factory Reset also live here
-- Billing and subscription management (Free / Starter / Pro / Enterprise, monthly/yearly, referral program)
+- Billing and subscription management (Free / Starter / Pro / Enterprise, monthly/yearly, referral program). The Referral tab shows who referred the store, each referral's plan status (Paid / On trial / Not subscribed) and the credit earned from them, and which referral each credit statement line came from
 
 ## Authentication
 - PIN-based clock-in via an account-tile picker (up to 5 recent accounts per device, each removable from this device), or identifier+PIN/password form (`username` or `email`; email login supports PIN, cloud password, or admin till code), with a multi-store ambiguity check (`ambiguous_multi_store_match`) when identical `username + PIN` exist across two synced stores on one device
@@ -134,16 +134,18 @@ tracks current behavior.
 - Plan-aware storefront copy & checkout: "How ordering works", FAQs, page metadata, and checkout refusals reflect only the payment methods allowed on that store's plan
 - Home page features up to eight best sellers (last 90 days, units and revenue weighted equally, in stock first), refreshed nightly at 23:00 Lagos only when the top eight changed
 - Product cards show the product photo when it has one
-- Home, Shop (searchable, paginated catalog), Services (Enterprise), and Checkout (`StorefrontCheckoutService` validates stock & auto-refunds unfulfillable Paystack payments); multi-branch owners get one storefront with branch routing (`/s/[slug]/[branch]`)
+- Home, Shop (searchable, paginated catalog), Services (Starter, Pro and Enterprise once support switches them on), and Checkout (`StorefrontCheckoutService` validates stock & auto-refunds unfulfillable Paystack payments); multi-branch owners get one storefront with branch routing (`/s/[slug]/[branch]`)
 - Static pages rebuild automatically (debounced or scheduled nightly by tier, plus on-demand publish for Enterprise), dispatching per environment (`main` vs `dev`)
 
 ## Superadmin Panel (`web/`, a separate app from the store-facing dashboard above)
 - PIN/password login gated to `super_admin`/`platform_admin`/`agent` roles; session token is memory-only, restored via a refresh cookie on reload
-- Store Fleet: list/search/filter every store on the platform, view details (Overview / Sync / Activity tabs; Sync compares every synced table per device against the cloud and shows oldest unsent edit age; Storefront card shows Starter opt-in status & admin live toggle), assign an account manager, grant a trial, mark/unmark demo, suspend/unsuspend, view billing history, register a new store
+- Store Fleet: list/search/filter every store on the platform, view details (Overview / Sync / Activity tabs; Sync compares every synced table per device against the cloud and shows oldest unsent edit age; Storefront card shows Starter opt-in status & admin live toggle), assign an account manager, grant a trial, activate a paid plan for a bank-transfer payment (a super admin can opt in to paying the owner's referrer the standard referral reward, shown with the referrer and amount before confirming), mark/unmark demo, suspend/unsuspend, view billing history, register a new store
 - Platform Users: list/search/filter every user, open a dedicated user detail page (`/admin/users/detail`), send notification, force password reset, grant a free trial, deactivate/reactivate, delete, and create new platform-level accounts (admin/agent/super admin)
 - Impersonate a store: log in as that store's owner in the store-facing app, then return to the superadmin session via a one-time handoff code
+- Demo login links: for a store marked demo, copy a permanent, reusable link (`{app}/start#key=…`) that signs anyone who opens it into the app as the demo store's owner, downloading the demo data onto a fresh browser; "Regenerate Demo Link" retires every link already shared
+- One-time sign-in links: for a real (non-demo) store, generate a link that signs the client straight into their store; it expires after 30 minutes and works once. Opened inside WhatsApp, Facebook or a similar in-app browser, the app asks the client to open it in Safari, Chrome or Edge first instead of using it up; if the browser already holds another store it asks before replacing it (naming both stores and any unsynced changes) and only uses the link once confirmed
 - Global Products: a platform-wide, read-mostly rollup over every store's inventory (category breakdown, per-product store-instance counts, stock-health and NAFDAC-compliance metrics), a bulk "Standardize Catalog" cleanup action, and a metrics CSV export
-- Marketing: **Coupons** (create/edit/toggle/delete discount or trial-extension codes) and **Affiliates & Referrals** (program-wide settings, relationship/transaction ledgers, and an administrative credit-balance override) — a coupon-style referral program, distinct from the personal "My Referrals" page below
+- Marketing: **Coupons** (create/edit/toggle/delete discount or trial-extension codes) and **Affiliates & Referrals** (program-wide settings, relationship/transaction ledgers, and an administrative credit-balance override that can name the referral a credit rewards and carry a payment reference) — a coupon-style referral program, distinct from the personal "My Referrals" page below
 - My Referrals: every platform user's own personal referral code/link and who signed up through it
 - Activity Log: a platform-wide audit trail across every store and staff account, searchable and filterable by action type
 - System & Maintenance: live server health metrics, live Sentry error feed, default account-manager fallback, Pending Migrations runner, and R2 Database Backups panel (manual trigger, backup pruning with `d-m-Y_H-i` naming, frequency selector, and last-run tracking)

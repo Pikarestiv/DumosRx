@@ -5,8 +5,8 @@ import { StorefrontFooter } from "@/components/storefront/storefront-footer";
 import { StorefrontHeader } from "@/components/storefront/storefront-header";
 import { getStorefrontData } from "@/lib/api/storefront-data";
 import { getStorefrontSlugs } from "@/lib/api/storefront-slugs";
-import { resolveLocale, translate } from "@/lib/storefront-i18n";
-import { storefrontUrl } from "@/lib/storefront-metadata";
+import { resolveLocale } from "@/lib/storefront-i18n";
+import { buildStorefrontOrderMetadata } from "@/lib/storefront-metadata";
 
 interface OrderPageProps {
   params: Promise<{ store_slug: string }>;
@@ -21,11 +21,7 @@ export async function generateMetadata({ params }: OrderPageProps): Promise<Meta
   const data = await getStorefrontData(store_slug);
   const locale = resolveLocale(data?.storefront?.locale);
 
-  return {
-    title: { absolute: translate(locale, "order.meta", { name: data?.store?.name ?? "" }) },
-    alternates: { canonical: `${storefrontUrl(store_slug)}order/` },
-    robots: { index: false, follow: false },
-  };
+  return buildStorefrontOrderMetadata(store_slug, data?.store, locale);
 }
 
 export default async function OrderPage({ params }: OrderPageProps) {

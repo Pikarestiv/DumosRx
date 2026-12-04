@@ -39,19 +39,19 @@ export function useInstallPrompt() {
     };
   }, []);
 
-  const promptInstall = async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") {
-      installed = true;
-    }
-    deferredPrompt = null;
-    notify();
-  };
-
   return {
     canInstall: !!deferredPrompt && !installed,
     promptInstall,
   };
+}
+
+async function promptInstall() {
+  if (!deferredPrompt) return;
+  await deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === "accepted") {
+    installed = true;
+  }
+  deferredPrompt = null;
+  notify();
 }

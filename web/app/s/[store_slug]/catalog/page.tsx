@@ -9,7 +9,7 @@ import { StorefrontHeader } from "@/components/storefront/storefront-header";
 import { getStorefrontData, getStorefrontProducts } from "@/lib/api/storefront-data";
 import { getStorefrontSlugs } from "@/lib/api/storefront-slugs";
 import { resolveLocale, translate } from "@/lib/storefront-i18n";
-import { buildStorefrontMetadata } from "@/lib/storefront-metadata";
+import { buildStorefrontMetadata, withStorefrontTitle } from "@/lib/storefront-metadata";
 
 interface CatalogPageProps {
   params: Promise<{
@@ -29,10 +29,7 @@ export async function generateMetadata({
   const locale = resolveLocale(data?.storefront?.locale);
   const base = buildStorefrontMetadata(store_slug, data?.store, locale, data?.storefront);
   const shop = translate(locale, "shop.title");
-  return {
-    ...base,
-    title: data?.store?.name ? `${shop} | ${data.store.name}` : shop,
-  };
+  return withStorefrontTitle(base, data?.store?.name ? `${shop} | ${data.store.name}` : shop, "catalog");
 }
 
 export default async function StorefrontCatalogPage({

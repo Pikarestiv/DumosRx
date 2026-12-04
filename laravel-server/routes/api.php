@@ -73,6 +73,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:handoff')->group(function () {
         Route::post('/auth/handoff', [AuthHandoffController::class, 'create']);
         Route::post('/auth/handoff/consume', [AuthHandoffController::class, 'consume']);
+        Route::post('/auth/demo-link/consume', [\App\Http\Controllers\Api\DemoLinkController::class, 'consume']);
+        Route::post('/auth/demo-link/peek', [\App\Http\Controllers\Api\DemoLinkController::class, 'peek']);
     });
     // Documented via App\OpenApi\ClosureRoutes (swagger-php doesn't scan inline
     // closure docblocks; see that file for why).
@@ -239,12 +241,14 @@ Route::prefix('v1')->group(function () {
                 Route::put('/storefront/pro-presets', [\App\Http\Controllers\Api\Admin\AdminStorefrontPresetController::class, 'update'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/grant-trial', [AdminStoreController::class, 'grantTrial'])->middleware('permission:grant_trials');
                 Route::post('/stores/{id}/activate-plan', [AdminStoreController::class, 'activatePlan'])->middleware('permission:grant_trials');
+                Route::get('/stores/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forStore'])->middleware('permission:grant_trials');
                 Route::get('/stores/{id}/billing-history', [AdminStoreController::class, 'billingHistory'])->middleware('permission:view_platform_revenue');
                 Route::delete('/stores/{id}/purge', [AdminStoreDeletionController::class, 'purgeStore'])->middleware('role:super_admin');
                 Route::delete('/stores/{id}', [AdminStoreDeletionController::class, 'archiveStore'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/restore', [AdminStoreDeletionController::class, 'restoreStore'])->middleware('role:super_admin');
                 Route::post('/users/{id}/grant-trial', [AdminUserController::class, 'grantUserTrial'])->middleware('permission:grant_trials');
                 Route::post('/users/{id}/activate-plan', [AdminUserController::class, 'activateUserPlan'])->middleware('permission:grant_trials');
+                Route::get('/users/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forUser'])->middleware('permission:grant_trials');
                 Route::get('/products', [AdminPlatformController::class, 'products'])->middleware('role:super_admin');
                 Route::post('/products/standardize', [AdminPlatformController::class, 'standardize'])->middleware('role:super_admin');
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');
@@ -294,6 +298,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('/referral-code', [AdminUserController::class, 'updateReferralCode']);
                 Route::post('/stores/{id}/impersonate', [AdminStoreController::class, 'impersonateStore'])->middleware('permission:impersonate_store');
                 Route::post('/stores/{id}/relink-code', [\App\Http\Controllers\Api\Admin\AdminStoreRelinkController::class, 'generate'])->middleware('permission:impersonate_store');
+                Route::post('/stores/{id}/demo-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'generate'])->middleware('permission:impersonate_store');
+                Route::post('/stores/{id}/onboarding-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'onboarding'])->middleware('permission:impersonate_store');
                 Route::put('/stores/{id}/account-manager', [AdminStoreController::class, 'updateAccountManager'])->middleware('role:super_admin');
                 Route::put('/stores/{id}/referrer', [AdminStoreController::class, 'updateReferrer'])->middleware('role:super_admin');
                 Route::get('/account-managers', [AdminStoreController::class, 'accountManagerCandidates'])->middleware('role:super_admin');

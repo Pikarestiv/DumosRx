@@ -5,6 +5,49 @@ import type { StorefrontProfile, StorefrontStore } from "@/lib/api/storefront-da
 import { DEFAULT_STOREFRONT_LOCALE, translate, type StorefrontLocale } from "@/lib/storefront-i18n";
 import { paymentMetaSentence, paymentWaysOf } from "@/lib/storefront-payment-ways";
 
+const NEUTRAL_STOREFRONT_ICON = "/storefront-icon.svg";
+const NEUTRAL_SHARE_IMAGE = { url: `${WEB_APP_URL}/storefront-og.png`, width: 1200, height: 630 };
+const OG_LOCALES: Record<StorefrontLocale, string> = { en: "en_US", fr: "fr_FR" };
+
+export function storefrontIcons(store?: StorefrontStore): NonNullable<Metadata["icons"]> {
+  const icon = store?.logo_url || NEUTRAL_STOREFRONT_ICON;
+  return { icon, apple: icon };
+}
+
+interface SharedPage {
+  url: string;
+  title: string;
+  description?: string;
+  store?: StorefrontStore;
+  locale: StorefrontLocale;
+}
+
+function storefrontShareMetadata({ url, title, description, store, locale }: SharedPage): Metadata {
+  const logo = store?.logo_url?.startsWith("https://") ? store.logo_url : null;
+  const alt = store?.name ?? title;
+  const image = logo ? { url: logo, alt } : { ...NEUTRAL_SHARE_IMAGE, alt };
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: url },
+    icons: storefrontIcons(store),
+    manifest: null,
+    openGraph: { type: "website", url, siteName: store?.name, title, description, locale: OG_LOCALES[locale], images: [image] },
+    twitter: { card: logo ? "summary" : "summary_large_image", title, description, images: [image.url] },
+  };
+}
+
+export function withStorefrontTitle(base: Metadata, title: string, page: string): Metadata {
+  const url = `${String(base.alternates?.canonical ?? "")}${page}/`;
+  return {
+    ...base,
+    title: { absolute: title },
+    alternates: { canonical: url },
+    openGraph: { ...base.openGraph, title, url },
+    twitter: { ...base.twitter, title },
+  };
+}
+
 export function storefrontUrl(store_slug: string): string {
   return `${WEB_APP_URL}/s/${store_slug}/`;
 }
@@ -27,33 +70,18 @@ export function buildStorefrontMetadata(
 
   if (!store) {
     return {
-      title: { absolute: translate(locale, "meta.unavailable") },
+      ...storefrontShareMetadata({ url, title: translate(locale, "meta.unavailable"), locale }),
       robots: { index: false, follow: false },
-      alternates: { canonical: url },
     };
   }
 
-  const description = storefrontDescription(store, locale, storefront);
-  const title = translate(locale, "meta.title", { name: store.name });
-
-  return {
-    title: { absolute: title },
-    description,
-    alternates: { canonical: url },
-    openGraph: {
-      type: "website",
-      url,
-      siteName: store.name,
-      title,
-      description,
-      images: store.logo_url ? [{ url: store.logo_url, alt: `${store.name} logo` }] : undefined,
-    },
-    twitter: {
-      card: "summary",
-      title,
-      description,
-    },
-  };
+  return storefrontShareMetadata({
+    url,
+    title: translate(locale, "meta.title", { name: store.name }),
+    description: storefrontDescription(store, locale, storefront),
+    store,
+    locale,
+  });
 }
 
 export function buildStorefrontCheckoutMetadata(
@@ -62,11 +90,32 @@ export function buildStorefrontCheckoutMetadata(
   locale: StorefrontLocale = DEFAULT_STOREFRONT_LOCALE,
 ): Metadata {
   return {
-    title: { absolute: store ? translate(locale, "meta.checkout", { name: store.name }) : translate(locale, "meta.checkout.plain") },
-    description: store
-      ? translate(locale, "meta.checkout.description", { name: store.name })
-      : translate(locale, "meta.checkout.description.plain"),
-    alternates: { canonical: `${storefrontUrl(store_slug)}checkout/` },
+    ...storefrontShareMetadata({
+      url: `${storefrontUrl(store_slug)}checkout/`,
+      title: store ? translate(locale, "meta.checkout", { name: store.name }) : translate(locale, "meta.checkout.plain"),
+      description: store
+        ? translate(locale, "meta.checkout.description", { name: store.name })
+        : translate(locale, "meta.checkout.description.plain"),
+      store,
+      locale,
+    }),
+    robots: { index: false, follow: false },
+  };
+}
+
+export function buildStorefrontOrderMetadata(
+  store_slug: string,
+  store?: StorefrontStore,
+  locale: StorefrontLocale = DEFAULT_STOREFRONT_LOCALE,
+): Metadata {
+  return {
+    ...storefrontShareMetadata({
+      url: `${storefrontUrl(store_slug)}order/`,
+      title: translate(locale, "order.meta", { name: store?.name ?? "" }),
+      description: store ? storefrontDescription(store, locale) : undefined,
+      store,
+      locale,
+    }),
     robots: { index: false, follow: false },
   };
 }

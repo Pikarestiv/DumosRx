@@ -138,7 +138,7 @@ export function BusinessInformationCard({
             tooltip="Shown on the Tax Invoice receipt variant, for customers who need a formal VAT/tax document."
           />
 
-          <div className="grid gap-2">
+          <div id="business-logo" className="grid gap-2">
             <Label>Business Logo</Label>
             <p className="text-[0.8rem] text-muted-foreground -mt-1">
               Shown on receipts and your public storefront (if enabled below).

@@ -164,6 +164,25 @@ class ApiClient extends FleetBillingApiClient {
     });
   }
 
+  async consumeDemoLink(key: string) {
+    return this.request<{
+      token: string;
+      store_id: string;
+      user: { id: string; email: string; name: string; role: string };
+    }>("/auth/demo-link/consume", {
+      method: "POST",
+      headers: syncHeaders(),
+      body: JSON.stringify({ key }),
+    });
+  }
+
+  async peekDemoLink(key: string) {
+    return this.request<{ store_id: string; store_name: string }>("/auth/demo-link/peek", {
+      method: "POST",
+      body: JSON.stringify({ key }),
+    });
+  }
+
   // Sync Endpoints
   async pushChanges(
     payload: {

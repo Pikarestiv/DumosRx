@@ -1,3 +1,39 @@
+### A-452 — a storefront link shared on WhatsApp showed no image, and checkout/order pages shared as DumosRx
+- **Fixed:** 2026-12-04, web only, TDD. Found diagnosing "no WhatsApp preview" from a local static build of the demo store (`STOREFRONT_ALLOW_EMPTY=1 next build --webpack`), reading the emitted `<head>`.
+- **Was (emitted HTML):** the home, catalog and other store pages had no `og:image` at all (the store's `openGraph` replaced the root's and only added the logo when there was one, and logos are base64 data URIs crawlers cannot fetch); every sub-page's `og:url`, `og:title` and canonical pointed at the store home (`https://dumosrx.com/s/demo/` on `/s/demo/catalog/`); checkout and order emitted the root's `og:title` "DumosRx - NextGen Retail & Store OS", `og:image` `https://dumosrx.com/og-image.jpg`, `twitter:creator` `@dumosrx`, and the order page the DumosRx meta description; every storefront page linked `<link rel="manifest" href="/site.webmanifest"/>` (installs as DumosRx). The tags were in the static `<head>` (not streamed into `<body>`), so they were not the missing piece by themselves.
+- **Now:** `storefrontShareMetadata` gives every storefront page its own title, description, canonical and `og:url`, `og:site_name` (store), `og:locale`, `twitter:card`, an absolute https `og:image` (the logo only when it is an https URL, else the neutral 1200x630 `/storefront-og.png`, 3.8 KB) and `manifest: null`.
+- **Coverage:** `web/__tests__/storefront-page-metadata.test.ts` (13 pages, RED before the fix) and `web/__tests__/storefront-built-html-share-tags.test.ts` over the real built demo HTML (skipped without `out/`). Not yet checked against WhatsApp itself; the production checks are in `web/AGENTS.md` ("WhatsApp shows no link preview").
+
+### A-451 — a Paystack payment started on a store subdomain returned to the apex, where the pending checkout was not found
+- **Fixed:** 2026-12-04, server only, TDD. Found while adding store subdomains (DEC-008), before the wildcard went live.
+- **Was:** `StorefrontPaymentService::initializePayment` always built the Paystack callback as `config('app.frontend_url')` plus `/s/{brand}/…/checkout`. The cart and pending checkout live in per-origin `localStorage`, so a customer paying on `koscent.dumosrx.com` would land on `dumosrx.com` and see the orphan-reference state.
+- **Now:** `StorefrontBranchSlugs::checkoutUrl()` returns `https://{brand}.{frontend host}` plus the clean path (`/checkout` or `/{branch}/checkout`) only when the request `Origin` equals exactly that string for this store's own brand slug and the slug is not reserved; anything else (another store's subdomain, `http://`, a port, uppercase, lookalikes, `null`, no Origin) keeps the old apex URL. The origin is compared to a string the server builds, never echoed, so there is no open redirect. Storefront payments are Paystack only (Flutterwave is used for subscriptions), and no server-built email or WhatsApp message carries a storefront link, so nothing else needed the change.
+- **Coverage:** `laravel-server/tests/Feature/StorefrontSubdomainPaymentReturnTest.php` (the subdomain case was RED before the fix), `StorefrontBranchSlugsTest::test_a_branch_checkout_on_the_brand_subdomain_returns_to_the_clean_branch_path`. Not checked against real Paystack or a real subdomain.
+
+### A-447 — a store's storefront tab showed the DumosRx favicon, and its sub-pages ended with "| DumosRx"
+- **Fixed:** 2026-12-04, web only, TDD.
+- **Was:** the root layout's `icons` (DumosRx favicon, apple icon) applied to every storefront page, and the about, FAQ, locations, track, prescription and catalog pages passed a plain string title, so the root `"%s | DumosRx"` template turned "Shop | Koscent" into "Shop | Koscent | DumosRx".
+- **Now:** `buildStorefrontMetadata`, `buildStorefrontCheckoutMetadata` and the order page return `icons` from `storefrontIcons(store)`: the store's `logo_url`, else a neutral `/storefront-icon.svg` (a slate shopping bag, not DumosRx-branded). Every storefront page title is `{ absolute }` (`withStorefrontTitle`). Branch pages reuse the brand pages' builders. Still inherited from the root: `manifest` (`/site.webmanifest`, DumosRx) on every storefront page, and the root `openGraph`/`twitter` on the noindex checkout and order pages.
+- **Coverage:** `web/__tests__/storefront-page-metadata.test.ts` (13 pages including the four branch routes, each: absolute title naming the store without "DumosRx", logo icons, neutral fallback; RED before the fix). Not checked in a browser tab.
+
+### A-450 — the customer Referral tab showed an admin credit adjustment as a debit
+- **Fixed:** 2026-12-04, client only, TDD. Found while adding upline and plan status to the Referral tab.
+- **Was:** Settings > Billing > Referral's Credit Statements signed every row that was not `earned` with "-" in red. `admin_adjustment` rows are always written by `User::addCredits()` (a deduction is type `spent`), so a manual credit from the platform read as money taken away while the balance had gone up.
+- **Now:** `ledgerRow()` in `client/lib/hooks/use-referral-tab.ts` treats only `spent` as a debit; `earned` and `admin_adjustment` show "+" in green.
+- **Coverage:** `client/__tests__/referral-tab-upline-and-status.test.tsx` (RED against the old component). Not checked in a browser.
+
+### A-448 — the admin panel on dev warned that every demo link and impersonation "points at production"
+- **Fixed:** 2026-12-04, web only, TDD.
+- **Was:** `appUrlEnvironmentMismatch()` (`web/lib/app-url-environment.ts`) treated "the App URL resolves to the build default" as "the override was never set, so it is production". The dev web build is compiled with `NEXT_PUBLIC_APP_URL=https://app.dev.dumosrx.com`, so on dev the default already is the dev app: "Copy Demo Link" showed the production warning and "Impersonate" raised the environment challenge every time, though the link was right.
+- **Now:** a mismatch is a non-production API whose resolved app URL equals `PRODUCTION_APP_URL` (`web/lib/constants.ts`, `https://app.dumosrx.com`). A production API never warns.
+- **Coverage:** `web/__tests__/app-url-environment.test.ts`, `web/__tests__/admin-store-demo-link.test.tsx`.
+
+### A-446 — `EnsureEmailIsVerified` never guarded the GET sync routes it named
+- **Fixed:** 2026-12-04, server only, TDD. Found while building demo login links.
+- **Was:** the middleware guarded a request when it was not a GET or matched `api/sync*`, but the sync routes live under `api/v1/app/sync/*`, so `GET /app/sync/counts` and `/app/sync/peer-freshness` answered an unverified account when `require_email_verification` was on.
+- **Now:** the pattern is `api/v1/app/sync*`; both GET routes return 403 `email_not_verified` for an unverified non-admin account.
+- **Coverage:** `laravel-server/tests/Feature/UnverifiedAccountSyncReadsTest.php`.
+
 ### A-445 — a purchase order line's "Last bought" and "Now" figures contradicted each other and the "Now" tooltip said "average"
 - **Fixed:** 2026-12-02, client only, TDD. Found with the owner on a local product (VISITA SOAP BIG: batches Opening Stock 650, 800, 800, 900); the local MySQL matched the screenshot exactly.
 - **Was:** (1) the cue under the item name read "Last bought at ₦650 from System" because `getSupplierPriceInsightsForProducts()` inner-joined `suppliers`, so purchases with no supplier (self/walk-in, the nullable `supplier_id` convention) were invisible and the import's `Opening Stock` batch (supplier "System", an opening balance, not a purchase) was the only quote: it showed the oldest cost as the "last" one, older than the ₦900 batch received later. (2) The caption "Now ₦900" and its tooltip ("Average cost of the batches currently in stock, weighted by quantity") were wrong: `getActiveProductsForPO()` takes the newest non-adjustment batch's cost, not an average (the weighted average would have been about ₦895).

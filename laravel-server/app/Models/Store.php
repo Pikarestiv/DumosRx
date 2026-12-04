@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\JsonList;
+use App\Support\ReservedStoreSlugs;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -80,6 +81,8 @@ class Store extends Model
         'paystack_account_number_last4',
     ];
 
+    protected $hidden = ['demo_access_key'];
+
     protected $casts = [
         'enabled_payment_methods' => JsonList::class,
         'custom_units' => JsonList::class,
@@ -153,7 +156,7 @@ class Store extends Model
             if (! empty($model->store_slug)) {
                 $normalized = Str::limit(Str::slug((string) $model->store_slug), 100, '');
 
-                if ($normalized === '') {
+                if ($normalized === '' || ($normalized !== $previousSlug && ReservedStoreSlugs::isReserved($normalized))) {
                     $model->store_slug = $previousSlug;
 
                     return;

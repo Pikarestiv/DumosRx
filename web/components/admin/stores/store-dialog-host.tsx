@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { SuspendStoreDialog, BillingHistoryDialog } from "@/components/admin/stores/store-dialogs";
 import {
   ArchiveStoreDialog,
@@ -11,17 +12,19 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StoreRelinkCodeDialog } from "@/components/admin/stores/store-relink-code-dialog";
 import type { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
 import type { useStoreImpersonation } from "@/hooks/use-store-impersonation";
+import type { useStoreDemoLink } from "@/hooks/use-store-demo-link";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 export interface StoreDialogHostProps {
   selectedStore: AdminStoreSummary | null;
   suspend: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (reason: string) => void; isPending: boolean };
   trial: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (plan: string, duration?: string, endDate?: string) => void; isPending: boolean };
-  activatePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (plan: string, billingCycle: string, amount: number, reference?: string) => void; isPending: boolean };
+  activatePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: ComponentProps<typeof SharedActivatePlanDialog>["onConfirm"]; isPending: boolean };
   billing: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   relinkCode: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   deletion: ReturnType<typeof useStoreDeletionActions>;
   impersonation: ReturnType<typeof useStoreImpersonation>;
+  demoLink: ReturnType<typeof useStoreDemoLink>;
 }
 
 export function StoreDialogHost({
@@ -33,6 +36,7 @@ export function StoreDialogHost({
   relinkCode,
   deletion,
   impersonation,
+  demoLink,
 }: StoreDialogHostProps) {
   return (
     <>
@@ -56,6 +60,7 @@ export function StoreDialogHost({
         open={activatePlan.isOpen}
         onOpenChange={activatePlan.onOpenChange}
         targetName={selectedStore?.name}
+        referralTarget={selectedStore ? { kind: "stores", id: selectedStore.id } : null}
         onConfirm={activatePlan.onConfirm}
         isPending={activatePlan.isPending}
       />
@@ -118,6 +123,22 @@ export function StoreDialogHost({
         description={impersonation.environmentChallenge?.message ?? ""}
         confirmLabel="Continue anyway"
         onConfirm={impersonation.confirmEnvironmentChallenge}
+      />
+
+      <ConfirmDialog
+        open={demoLink.regenerateTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) demoLink.clearRegenerateTarget();
+        }}
+        title="Regenerate the demo link?"
+        description={
+          demoLink.regenerateTarget
+            ? `Every link already shared for ${demoLink.regenerateTarget.name} stops working. The new link is copied to your clipboard.`
+            : ""
+        }
+        confirmLabel="Regenerate"
+        variant="destructive"
+        onConfirm={demoLink.confirmRegenerate}
       />
     </>
   );

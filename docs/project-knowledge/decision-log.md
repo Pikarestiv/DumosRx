@@ -51,3 +51,28 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Reason:** The automatic reload wiped work held only in React state (A-444). A modal would interrupt a cashier mid-sale, so the notice is a toast. A route change is the natural safe point. Screens that autosave locally (PO drafts, cycle counts) are not registered; their flush hooks already cover a reload. The POS cart (while it has items or the payment dialog is open), the Add/Edit product dialog, stock receiving and a failing PO autosave are registered as unsaved work. The check runs after the route change, so it mainly protects work that survives navigation; a screen left behind has already dropped its React state, as before.
 - **Not applied to:** the Tauri desktop and Android apps, which bundle the client and update through `components/tauri/auto-updater.tsx` (desktop: silent patch download then "Restart to Apply"; major versions ask first; Android: a prompt to install the new build).
 - **Canonical Docs:** `client/AGENTS.md` ("Updates are offered, not forced"), `docs/FIXED_BUGS.md` A-444.
+
+### DEC-007 — Desktop download is parked behind a flag; the PWA is the promoted install path
+- **Date:** 2026-12-04
+- **Status:** Accepted (owner decision)
+- **Decision:** The dashboard "Install the App" action card promotes the PWA only (browser install prompt, or the iPhone Safari Add to Home Screen steps). The desktop download is a separate "Desktop Download" action card (owner only, hidden in Tauri and in a standalone PWA, routes to `/settings/system`) that is never built while `SHOW_DESKTOP_DOWNLOAD_CARD` in `client/lib/constants/action-center-flags.ts` is `false`. Flip it once a Tauri-first decision is made.
+- **Reason:** A "Desktop download" link inside the install card made the card taller than its text area and broke its padding; the PWA is the path being promoted for now.
+- **Still reachable:** Settings > System keeps the desktop download, and the install card falls back to it ("View Options") when the browser offers no install prompt and it is not iPhone Safari.
+- **Canonical Docs:** `docs/FEATURE_LIST.md` (Action Center), `client/lib/hooks/get-the-app-alert.ts`.
+
+### DEC-008 — Store subdomains via an Apache rewrite onto the existing static export
+- **Date:** 2026-12-03
+- **Status:** Accepted (owner decision). Runtime shell / SSR deferred until a VPS.
+- **Decision:** `{label}.dumosrx.com` serves the prebuilt storefront at `/s/{label}/` through `web/public/.htaccess` (internal rewrite, the address bar keeps the subdomain). The cPanel wildcard `*.dumosrx.com` points at the same `/dumosrx.com` docroot. The static generation and storefront rebuild pipeline stay as they are. Reserved labels (`App\Support\ReservedStoreSlugs`, mirrored in `web/lib/storefront-host.ts` and the `.htaccess`, pinned equal by tests) can no longer be taken as store slugs.
+- **Reason:** Shared hosting (Apache + PHP, no Node) cannot run SSR, and converting the storefront to a client-rendered SPA or adding a PHP metadata injector would lose prerendered SEO metadata or add a second rendering path to maintain. The rewrite is a few lines of config on what already works.
+- **Not done / conditions:** no force-HTTPS rule ships until a certificate covers the wildcard (cPanel AutoSSL cannot issue wildcard certificates; plan is Cloudflare Universal SSL + Origin CA, runbook in `web/AGENTS.md`, not yet executed); the snippet and its enable condition are in `web/AGENTS.md`. A Paystack payment started on a subdomain returns to that subdomain (A-451). Rejected for now: SPA conversion, PHP injector, SSR. The runtime shell (`docs/superpowers/specs/2026-12-03-runtime-storefront-shell-design.md`) is deferred until a VPS and is not the plan of record; rebuild frequency is handled by the debounce (ACT-005). A longer debounce delays when a new store's storefront and subdomain first go live.
+- **Canonical Docs:** `web/AGENTS.md` ("Store subdomains"), `laravel-server/AGENTS.md` ("Store subdomains: CORS and reserved slugs").
+
+### DEC-009 — Storefront services move down to Starter (and Pro)
+- **Date:** 2026-12-05
+- **Status:** Accepted (owner decision)
+- **Decision:** `services_on_storefront` is `true` for Starter, Pro and Enterprise in `laravel-server/config/storefront_entitlements.php` (Free stays `false`). Pro was flipped with Starter so a higher plan never has less than a lower one. Services still only show when the super admin switch `storefronts.show_services` is on; nothing else about the services listing or booking changed.
+- **Reason:** Owner decision 2026-12-05 to make listing and booking services online part of the entry storefront.
+- **Considered and deferred:** moving storefront entitlements into the admin plan editor (SystemConfig `subscription_plans`) so they can change without a deploy. The flip was made in code instead; entitlements stay config-driven and the till keeps reading them from the server's computed `storefront_entitlements` map.
+- **Compatibility:** the server is authoritative (`StorefrontPresenter::showsServices()`, `GET /storefront/{slug}/services`); old tills only render the server's map, so they need no update. A downgrade to Free hides services with the whole storefront and leaves `show_services` saved.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Storefront plan entitlements"), `docs/state-machines/12-storefront-orders-and-intents.md`.

@@ -181,7 +181,7 @@ export function HelpPage() {
             <div>
               <Button
                 variant="link"
-                className="p-0 h-auto text-primary text-xs font-semibold gap-1 hover:underline cursor-pointer"
+                className="p-0 has-[>svg]:px-0 h-auto text-primary text-xs font-semibold gap-1 hover:underline cursor-pointer"
                 onClick={() => router.push("/settings/business-info#contact-specialist")}
               >
                 <span>View your Contact Specialist in Business Info</span>

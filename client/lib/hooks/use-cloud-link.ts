@@ -78,5 +78,5 @@ export function useCloudLink({ user, setUser, setIsCloudLinked, setIsImpersonati
     [adoptCloudToken],
   );
 
-  return { linkCloudAccount, linkWithRelinkCode };
+  return { linkCloudAccount, linkWithRelinkCode, linkWithToken: adoptCloudToken };
 }

@@ -28,12 +28,12 @@ import { useSystemConfigStore } from "@/lib/store/system-config-store";
 const starter: StorefrontEntitlements = {
   ...LOCKED_STOREFRONT,
   storefront_enabled: true, allowed_presets: ["clinic"], max_online_products: 50,
-  checkout_whatsapp: true, checkout_pay_on_delivery: true, owner_opt_in_required: true,
+  checkout_whatsapp: true, checkout_pay_on_delivery: true, services_on_storefront: true, owner_opt_in_required: true,
 };
 const pro: StorefrontEntitlements = {
   ...LOCKED_STOREFRONT,
   storefront_enabled: true, allowed_presets: ["workshop", "clinic", "market"], max_online_products: 300,
-  checkout_whatsapp: true, checkout_pay_on_delivery: true, checkout_transfer_mobile_money: true,
+  checkout_whatsapp: true, checkout_pay_on_delivery: true, checkout_transfer_mobile_money: true, services_on_storefront: true,
 };
 
 function withQuery(node: ReactNode) {
@@ -105,6 +105,7 @@ describe("Starter storefront in Settings", () => {
     lockedOn(/Remove the Powered by DumosRx badge/).getByText("Enterprise");
     lockedOn(/Card payments online/).getByText("Enterprise");
     lockedOn(/Publish changes instantly/).getByText("Enterprise");
+    expect(screen.queryByText("List your services")).toBeNull();
     expect(screen.getByText(/Upgrade to Pro/)).toBeTruthy();
   });
 
@@ -114,6 +115,7 @@ describe("Starter storefront in Settings", () => {
 
     expect(screen.queryByText("Pro")).toBeNull();
     expect(screen.queryByText(/More styles/)).toBeNull();
+    expect(screen.queryByText("List your services")).toBeNull();
     expect(screen.getByText(/upgrade to enterprise/i)).toBeTruthy();
   });
 });

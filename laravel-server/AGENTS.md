@@ -255,9 +255,9 @@ without updating that.
   `style_dirty_at`, since nothing visible changed.
   **Services (2026-11-16).** `storefronts.show_services` (default false, super admin
   only) makes `GET /storefront/{slug}/services` return the branch's active `services`
-  rows (name, description, category, price); off returns an empty list. It is
-  display-only: the cart, checkout and `online_order_items` are keyed to products, so a
-  service cannot be ordered online. `services` has no `show_online` column, so every
+  rows (name, description, category, price); off returns an empty list. Services
+  are bookable at checkout (see "Pricing" under booked services) on every plan with
+  a storefront (DEC-009). `services` has no `show_online` column, so every
   active service shows once the switch is on. The admin rebuild answers 422, not 5xx,
   when GitHub is not configured or refuses, because the admin client replaces every 5xx
   message with a generic one.
@@ -471,7 +471,7 @@ Neither is a staff relationship, and neither may ever widen a staff query:
 'referred_by_id', …)`, so a referred owner was returned to the caller as one
 of their employees, email and last-login included — cross-tenant PII through
 an ordinary authenticated endpoint (A-83). Referral data has its own scoped
-endpoint (`GET /subscription/referral-stats`, name/store/status only).
+endpoint (`GET /subscription/referral-stats`, display name/store/status only).
 Pinned by `tests/Feature/DashboardStaffScopingTest.php`.
 
 `GET /admin/users` exposes that distinction through **`account_type`**
@@ -1339,7 +1339,8 @@ migration here **and** the corresponding update on the `client/` side
   `STORE_SYNC_FORBIDDEN_FIELDS` for `stores` (every `paystack_*` column —
   settlement destination and the fee-dirty flag — plus the account-state
   columns `status`/`suspension_reason`/`is_demo`, which only
-  `AdminStoreService` may write, and the `*_seeded_at` server-seeding
+  `AdminStoreService` may write, `demo_access_key` (only `DemoLinkService`
+  writes it), and the `*_seeded_at` server-seeding
   watermarks), and `stock_batches.quantity`
   inline in `push()`. `authorizeChangeTarget()` admits **any** caller whose
   allowed stores include the row — staff, not just the owner — so a money-
@@ -1984,7 +1985,7 @@ on the server; the till and web only lock, hide and explain.
 | `checkout_whatsapp` | no | yes | yes | yes | payload `whatsapp` is `null` without it (no plan with a storefront lacks it today) |
 | `checkout_flutterwave` | no | no | no | yes | **flag only**: not a checkout method today, so nothing reads it |
 | `remove_powered_by_badge` | no | no | no | yes | public payload `show_powered_by` |
-| `services_on_storefront` | no | no | no | yes | payload `show_services`; `GET /storefront/{slug}/services` returns `[]` |
+| `services_on_storefront` | no | yes (2026-12-05) | yes (2026-12-05) | yes | payload `show_services`; `GET /storefront/{slug}/services` returns `[]` (DEC-009) |
 | `visitor_language_switch` | no | no | no | yes | payload `enabled_locales` is `[locale]` without it |
 | `owner_self_edit_look` | no | no | no | yes | `PUT /app/storefront-settings` 403 `UPGRADE_REQUIRED` (replaces the old `subscription:custom_branding` route middleware); the super-admin `owner_style_enabled` switch is still required as well |
 | `rebuild_mode` | scheduled | scheduled | scheduled | on_demand | `storefront:rebuild-if-dirty`; owner `POST /app/storefront/rebuild` (403 unless `on_demand`, super admins always allowed, `throttle:storefront-owner-rebuild` 3/hour) |
@@ -3783,6 +3784,63 @@ The rules that follow from that, all of which matter:
 - Coverage: `tests/Feature/SubscriptionCreditReservationTest.php`, including
   the two-concurrent-checkouts race that produced the original stranding.
 
+## Referral rewards: one service, idempotent per subscription
+
+`App\Services\Referral\ReferralRewardService` is the only place a referral
+reward is computed and paid. Checkout activation
+(`SubscriptionController::activateSubscriptionFromTransaction()`) and admin
+manual activation (`AdminUserService` / `AdminStoreService::activatePaidPlan()`)
+both call `award($user, $subscription, $paidAmount, $planName)`; never copy the
+rules into a third caller.
+
+- **Rules** (`preview()` returns the first failing one as `reason`): the user
+  has a referrer; `referral_program.enabled` is true (a missing config row
+  counts as disabled, matching the checkout behaviour from before the
+  extraction); the subscription is not a trial; and when `reward_trigger` is
+  `first`, the user has no *other* non-trial subscription. That last check
+  excludes the subscription just created and every trial, because every
+  account gets a trial from `SubscriptionService::createTrial()`; counting it
+  made "first paid subscription" never true. Reward = `paidAmount ×
+  reward_percentage / 100`; a zero reward writes nothing.
+- **Idempotent per subscription.** The ledger row carries
+  `referral_credit_transactions.subscription_id` (nullable, **unique**;
+  migration `2026_12_04_000010`). `award()` returns `null` if a row for that
+  subscription exists, and the unique index backs it under a race. Rows from
+  before the column existed have `NULL` and never collide.
+- **Manual activation is opt-in.** `POST /admin/{users|stores}/{id}/activate-plan`
+  takes `award_referral_reward` (default false, so older admin builds change
+  nothing). Setting it requires **super_admin**: the route itself only needs
+  `grant_trials`, and the admin types the amount, so without the role check a
+  partner could mint credits for any referrer by typing a large amount (403).
+  The admin dialog reads `GET /admin/{users|stores}/{id}/referral-reward-preview`
+  (`AdminReferralRewardController`) for the referrer name, the percentage and
+  the reason it cannot award; for a non-super_admin caller it reports
+  `eligible: false` with that reason.
+- **Manual credit adjustments can name the referral they reward.**
+  `POST /admin/referrals/adjust-credits` takes optional `referred_user_id`
+  (must be a user whose `referred_by_id` is the credited user, else 422; not
+  allowed with `type: spent`) and `reference` (max 100, appended to the
+  description as `(ref: …)`), and writes an `ADJUST_REFERRAL_CREDITS` activity
+  log. `amount` keeps `min:0.01`: with plain `numeric` a negative `spent`
+  amount passed the insufficient-funds check and credited the wallet; the
+  direction is carried by `type`, never by the sign. The admin dialog's
+  "Referred user" picker reads `GET /admin/referrals?referrer_id=…&per_page=50`
+  (`per_page` max 50).
+- **`GET /subscription/referral-stats` is additive-only** (the `web/` package
+  reads it too, see rule 11). Existing fields keep their meaning: per-referral
+  `status` is still `active` for any active unexpired subscription, trials
+  included. New: `referred_by` (`{name, store_name}` or null; the upline's
+  display info only, never email/phone/ids), `referrals_total`, and per
+  referral `plan_status` (`paid` | `trial` | `none`) and `reward_earned` (sum
+  of this user's `earned`/`admin_adjustment` rows linked to that referral).
+  `referrals` is capped at the newest 50; the referral list eager-loads
+  stores and active subscriptions, and rewards come from one grouped query, so
+  the query count does not grow with the list. Ledger rows gain
+  `referred_user_name`. Built in `ReferralStatsService`.
+- Coverage: `tests/Feature/ReferralRewardTest.php`,
+  `tests/Feature/ReferralStatsTest.php`,
+  `tests/Feature/Admin/ReferralAdjustCreditsLinkTest.php`.
+
 ## `stores.status` casing: never compare it with `===`
 
 `stores.status` holds `'Active'`/`'Suspended'` — capitalised. That is the
@@ -4110,6 +4168,27 @@ storefront ones do (see the next section):
   (`ActivityLogController::MAX_*`), and `details` is capped in **bytes** by
   `App\Rules\EncodedSizeAtMost` — Laravel's `max:` on an array counts elements,
   which is no defence against one key holding a megabyte.
+- **`POST /auth/demo-link/consume`** (`throttle:handoff`, beside the handoff
+  routes) — trades a demo store's permanent `stores.demo_access_key` for a
+  fresh owner till token (`DemoLinkService::consume`, stamped with
+  `X-Device-Id` like `/app/relink-code/consume`). Unknown key, `is_demo` off,
+  and ownerless store all return the same 404. The key is minted and rotated
+  only by `POST /admin/stores/{id}/demo-link` (`permission:impersonate_store`,
+  `AdminStoreDemoLinkController`, 422 for a non-demo store), sits in
+  `Store::$hidden` so sync pull never ships it, and is in
+  `STORE_SYNC_FORBIDDEN_FIELDS` so a push cannot set it. Covered by
+  `tests/Feature/Admin/AdminStoreDemoLinkTest.php`; design in
+  `docs/ADMIN_IMPERSONATION.md#demo-login-links`. The same endpoint also
+  accepts a one-time onboarding key minted by `POST
+  /admin/stores/{id}/onboarding-link` (same permission and controller, 422 for
+  a demo or ownerless store, `ADMIN_ONBOARDING_LINK_ISSUED` log without the
+  key): held in the cache as `onboarding_link:{key}` for
+  `dumos.onboarding_link_ttl_minutes` (default 30) and taken with
+  `Cache::pull`, so it works once. Used, expired and unknown keys share the
+  same 404. `POST /auth/demo-link/peek` (same throttle group) resolves either
+  kind of key to `{ store_id, store_name }` without spending it (`Cache::get`)
+  so `/start` can ask before replacing another store; same 404 rules. Covered by `tests/Feature/Admin/AdminStoreOnboardingLinkTest.php`;
+  design in `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
 
 `tests/Feature/PublicSurfaceHardeningTest.php` covers all of this (the
 downloads manifest in `tests/Feature/PublicDownloadsManifestTest.php`) and, like
@@ -4131,6 +4210,28 @@ lives in `config/backups.php` rather than in the controller:
   scheduled nightly at 03:00 in `routes/console.php`). It **always keeps each
   tenant's newest backup** regardless of age — a store that has not synced in a
   year still has a restore point, which is the entire point of the feature.
+
+## Store subdomains: CORS and reserved slugs (2026-12-03, DEC-008)
+
+- **CORS:** `config/cors.php` keeps its explicit `allowed_origins` and adds one pattern,
+  `#^https://[a-z0-9-]+\.dumosrx\.com$#`, for `{label}.dumosrx.com` storefronts. `supports_credentials` is true,
+  so never use `*`. The pattern refuses `http://`, a port, two-level hosts and lookalikes such as
+  `koscent.dumosrx.com.evil.com` (`StoreSubdomainCorsTest`).
+- **Reserved slugs:** `App\Support\ReservedStoreSlugs::ALL` (api, app, care, dev, downloads, report, www, admin,
+  mail, ftp, cpanel, webmail) are service subdomains, so no store may take one as `store_slug` (and so as
+  `storefronts.slug`, which is copied from it). The admin storefront editor (`AdminStoreStorefrontService::applySlug`)
+  refuses one with 422 and `ReservedStoreSlugs::MESSAGE`; `GET stores/check-slug` reports it unavailable; the
+  `Store` saving hook reverts it on any other write, including a sync push (which cannot 422 one field), the same
+  way it reverts an unusable slug. A store already holding a reserved slug keeps it: the hook only acts on a
+  change, and re-sending the same slug is a no-op. `php artisan stores:reserved-slugs` lists such stores and
+  storefronts, read-only. The list must equal the web `.htaccess` exclusions and `web/lib/storefront-host.ts`
+  (`ReservedStoreSlugsTest` reads `../web/public/.htaccess`).
+- **Paystack return on a subdomain (A-451):** `StorefrontBranchSlugs::checkoutUrl($store, $branch, $origin)` builds
+  the storefront callback. It returns `https://{brand}.{frontend_url host}` plus the clean path only when the
+  request `Origin` equals exactly that server-built string and the brand slug is not reserved; otherwise
+  `frontend_url` plus `checkoutPath()`, as before. The `Origin` is compared, never echoed, so it cannot redirect
+  anywhere else. Storefront payments are Paystack only, and no server-built email or WhatsApp text links to a
+  storefront page.
 
 ## Public storefront endpoints
 

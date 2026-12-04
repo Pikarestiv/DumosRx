@@ -126,8 +126,18 @@ class SyncStoresPaystackFieldGuardTest extends TestCase
         $this->assertSame('ACCT_owner_real', $this->store->paystack_subaccount_code);
     }
 
+    public function test_a_push_cannot_set_or_clear_the_demo_access_key()
+    {
+        \Illuminate\Support\Facades\DB::table('stores')->where('id', $this->store->id)->update(['demo_access_key' => 'server-issued-key']);
+
+        $this->pushStoreChange($this->owner, ['demo_access_key' => 'client-chosen-key'])->assertStatus(200);
+        $this->pushStoreChange($this->owner, ['demo_access_key' => null])->assertStatus(200);
+
+        $this->assertSame('server-issued-key', $this->store->fresh()->demo_access_key);
+    }
+
     /**
-     * A-75: `status`/`suspension_reason` are server-authoritative (only
+     * A-75:`status`/`suspension_reason` are server-authoritative (only
      * AdminStoreService may write them), but they sit in $fillable and push()
      * applies a stores payload with forceFill(), so without the strip a
      * suspended owner could lift their own suspension over sync.

@@ -260,6 +260,8 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     description:
       "Ask 'what's low on stock?', 'total sales yesterday', or 'how do I run daily close?' from the header assistant without internet or API keys.",
     permission: "view_dashboard",
+    action: "open-assistant",
+    actionLabel: "Ask the Assistant",
     gate: { key: "canUseAiAssistant", planLabel: "Pro & Enterprise" },
   },
   {
@@ -294,7 +296,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "online-storefront",
     title: "Publish live inventory to your Online Storefront",
     description:
-      "List products online, customize your storefront theme, accept service bookings, and fulfill web orders straight from POS.",
+      "List products online at your own your-store.dumosrx.com address, customize your storefront theme, accept service bookings, and fulfill web orders straight from POS.",
     permission: "manage_online_store",
     href: "/settings/store",
     actionLabel: "Storefront Settings",

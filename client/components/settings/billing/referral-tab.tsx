@@ -7,14 +7,20 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Copy, Check, Users, Gift } from "lucide-react";
+import { Copy, Check, Users, Gift, UserCheck } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
-import { useReferralStats } from "@/lib/hooks/use-billing";
+import { useReferralTab, type BadgeTone } from "@/lib/hooks/use-referral-tab";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 
+const BADGE_TONES = new Map<BadgeTone, string>([
+  ["success", "bg-green-500/10 text-green-500 border-green-500/20"],
+  ["warning", "bg-yellow-500/10 text-yellow-500 border-yellow-500/20"],
+  ["muted", "bg-muted text-muted-foreground border-border"],
+]);
+
 export function ReferralTab() {
-  const { data: stats, isLoading, isError } = useReferralStats();
+  const { data: stats, isLoading, isError, referredByLabel, referrals, truncationNote, transactions } = useReferralTab();
   const [copied, setCopied] = useState(false);
 
   const referralLink = stats?.referral_code ? `${window.location.origin}/register?ref=${stats.referral_code}` : "";
@@ -47,6 +53,13 @@ export function ReferralTab() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {referredByLabel && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <UserCheck className="h-4 w-4" />
+                <span>Referred by</span>
+                <span className="font-semibold text-foreground">{referredByLabel}</span>
+              </p>
+            )}
             <div className="flex items-center gap-2">
               <Input readOnly value={referralLink} placeholder="Loading your referral link..." className="bg-muted/30 border-muted text-sm font-mono truncate" />
               <Button onClick={copyReferralLink} size="icon" variant="outline" disabled={!referralLink}>
@@ -84,7 +97,7 @@ export function ReferralTab() {
                 <Skeleton key={i} className="h-10 w-full" />
               ))}
             </div>
-          ) : !stats?.referrals?.length ? (
+          ) : !referrals.length ? (
             <div className="text-center py-8 text-muted-foreground">You haven&apos;t referred anyone yet. Share your link to get started!</div>
           ) : (
             <Table>
@@ -94,24 +107,27 @@ export function ReferralTab() {
                   <TableHead>Owner</TableHead>
                   <TableHead>Registered On</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Reward Earned</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {stats.referrals.map((ref) => (
+                {referrals.map((ref) => (
                   <TableRow key={ref.id}>
                     <TableCell className="font-semibold">{ref.store_name}</TableCell>
                     <TableCell>{ref.name}</TableCell>
                     <TableCell className="text-muted-foreground text-sm">{formatDateSafe(ref.created_at, "dd/MM/yyyy")}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={ref.status === "active" ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-yellow-500/10 text-yellow-500 border-yellow-500/20"}>
-                        {ref.status === "active" ? "Subscribed" : "Registered / Trial"}
+                      <Badge variant="outline" className={BADGE_TONES.get(ref.badge.tone)}>
+                        {ref.badge.label}
                       </Badge>
                     </TableCell>
+                    <TableCell className="text-right font-semibold">{ref.rewardLabel ?? "—"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
+          {truncationNote && <p className="pt-3 text-xs text-muted-foreground">{truncationNote}</p>}
         </CardContent>
       </Card>
 
@@ -126,7 +142,7 @@ export function ReferralTab() {
                 <Skeleton key={i} className="h-10 w-full" />
               ))}
             </div>
-          ) : !stats?.transactions?.length ? (
+          ) : !transactions.length ? (
             <EmptyState icon={Gift} title="No credit transactions recorded yet" className="py-8" />
           ) : (
             <Table>
@@ -139,18 +155,21 @@ export function ReferralTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {stats.transactions.map((txn) => (
+                {transactions.map((txn) => (
                   <TableRow key={txn.id}>
                     <TableCell className="text-muted-foreground text-sm font-mono">{formatDateSafe(txn.created_at, "dd/MM/yyyy HH:mm")}</TableCell>
                     <TableCell>
                       <Badge className={txn.type === "earned" ? "bg-green-500" : "bg-muted-foreground/30 text-foreground"}>
-                        {txn.type === "earned" ? "Credit" : txn.type === "spent" ? "Debit" : "Adjustment"}
+                        {txn.typeLabel}
                       </Badge>
                     </TableCell>
-                    <TableCell className={`font-bold ${txn.type === "earned" ? "text-green-500" : "text-rose-500"}`}>
-                      {txn.type === "earned" ? "+" : "-"}₦{Number(txn.amount).toLocaleString()}
+                    <TableCell className={`font-bold ${txn.isCredit ? "text-green-500" : "text-rose-500"}`}>
+                      {txn.amountLabel}
                     </TableCell>
-                    <TableCell className="text-sm">{txn.description}</TableCell>
+                    <TableCell className="text-sm">
+                      <div>{txn.description}</div>
+                      {txn.fromLabel && <div className="text-xs text-muted-foreground">{txn.fromLabel}</div>}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

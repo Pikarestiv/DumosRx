@@ -12,7 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { useStore, type StoreProfile } from "@/lib/context/store-context";
+import { useStore } from "@/lib/context/store-context";
+import {
+  storeProfileChecklistTarget,
+  type StoreProfileChecklistKey,
+} from "@/lib/constants/store-profile-checklist-targets";
 
 interface StoreProfileChecklistDialogProps {
   open: boolean;
@@ -20,7 +24,7 @@ interface StoreProfileChecklistDialogProps {
 }
 
 interface ChecklistItem {
-  key: keyof StoreProfile;
+  key: StoreProfileChecklistKey;
   label: string;
   description: string;
   isFilled: boolean;
@@ -80,9 +84,9 @@ export function StoreProfileChecklistDialog({
   const completedCount = checklist.filter((item) => item.isFilled).length;
   const percentage = Math.round((completedCount / checklist.length) * 100);
 
-  const handleNavigateToSettings = () => {
+  const navigateTo = (url: string) => {
     onOpenChange(false);
-    router.push("/settings/business-info");
+    router.push(url);
   };
 
   return (
@@ -112,25 +116,27 @@ export function StoreProfileChecklistDialog({
 
           <div className="divide-y divide-border/50 border border-border/50 rounded-2xl overflow-hidden bg-muted/20">
             {checklist.map((item) => (
-              <div
+              <button
+                type="button"
                 key={item.key}
-                className="flex items-start justify-between gap-3 p-3 text-xs"
+                onClick={() => navigateTo(storeProfileChecklistTarget(item.key))}
+                className="flex w-full items-start justify-between gap-3 p-3 text-xs text-left cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <div className="flex items-start gap-2.5">
+                <span className="flex items-start gap-2.5">
                   {item.isFilled ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
                   ) : (
                     <Circle className="w-4 h-4 text-muted-foreground/40 mt-0.5 shrink-0" />
                   )}
-                  <div>
+                  <span>
                     <span className={`font-semibold ${item.isFilled ? "text-foreground" : "text-foreground/80"}`}>
                       {item.label}
                     </span>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <span className="block text-[11px] text-muted-foreground mt-0.5">
                       {item.description}
-                    </p>
-                  </div>
-                </div>
+                    </span>
+                  </span>
+                </span>
                 <span
                   className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full shrink-0 ${
                     item.isFilled
@@ -140,7 +146,7 @@ export function StoreProfileChecklistDialog({
                 >
                   {item.isFilled ? "Done" : "Missing"}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -156,7 +162,7 @@ export function StoreProfileChecklistDialog({
           </Button>
           <Button
             size="sm"
-            onClick={handleNavigateToSettings}
+            onClick={() => navigateTo("/settings/business-info")}
             className="text-xs bg-primary text-primary-foreground font-semibold hover:bg-primary/90"
           >
             Update in Settings

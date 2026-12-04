@@ -110,5 +110,13 @@ describe("HelpPage", () => {
 
     expect(mockPush).toHaveBeenCalledWith("/settings/business-info#contact-specialist");
   });
+
+  it("keeps the contact specialist link flush left even though it holds an icon", () => {
+    render(<HelpPage />);
+
+    const specialistButton = screen.getByRole("button", { name: /View your Contact Specialist in Business Info/i });
+
+    expect(specialistButton.className).toContain("has-[>svg]:px-0");
+  });
 });
 

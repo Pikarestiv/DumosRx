@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { PinPad } from "@/components/ui/pin-pad";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { SearchInput } from "@/components/ui/search-input";
@@ -9,6 +9,7 @@ describe("PIN haptic feedback", () => {
   const originalResizeObserver = globalThis.ResizeObserver;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     Object.defineProperty(navigator, "vibrate", {
       value: vi.fn(),
       configurable: true,
@@ -24,6 +25,9 @@ describe("PIN haptic feedback", () => {
   });
 
   afterEach(() => {
+    cleanup();
+    vi.clearAllTimers();
+    vi.useRealTimers();
     Object.defineProperty(navigator, "vibrate", {
       value: originalVibrate,
       configurable: true,

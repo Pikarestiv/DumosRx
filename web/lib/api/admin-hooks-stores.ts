@@ -259,10 +259,10 @@ export const useGrantTrialMutation = () => {
 export const useActivatePlanMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, plan, billingCycle, amount, reference }: { id: string; plan: string; billingCycle: string; amount: number; reference?: string }) =>
+    mutationFn: ({ id, plan, billingCycle, amount, reference, awardReferralReward = false }: { id: string; plan: string; billingCycle: string; amount: number; reference?: string; awardReferralReward?: boolean }) =>
       webApiClient.request<unknown>(`admin/stores/${id}/activate-plan`, {
         method: "POST",
-        body: { plan, billing_cycle: billingCycle, amount, reference }
+        body: { plan, billing_cycle: billingCycle, amount, reference, award_referral_reward: awardReferralReward }
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
@@ -318,6 +318,18 @@ export const useImpersonateStoreMutation = () => {
     mutationFn: (id: string) => webApiClient.impersonateStore(id),
   });
 };
+
+export const useStoreDemoLinkMutation = () =>
+  useMutation({
+    mutationFn: ({ id, regenerate }: { id: string; regenerate: boolean }) =>
+      webApiClient.request<{ key: string }>(`admin/stores/${id}/demo-link`, { method: "POST", body: { regenerate } }),
+  });
+
+export const useStoreOnboardingLinkMutation = () =>
+  useMutation({
+    mutationFn: (id: string) =>
+      webApiClient.request<{ key: string; expires_in: number }>(`admin/stores/${id}/onboarding-link`, { method: "POST" }),
+  });
 
 export const useRestoreSessionMutation = () => {
   return useMutation({

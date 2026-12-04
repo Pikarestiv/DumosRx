@@ -37,10 +37,16 @@ export function useUserPlanActions(
     });
   };
 
-  const handleActivatePlan = (plan: string, billingCycle: string, amount: number, reference?: string) => {
+  const handleActivatePlan = (
+    plan: string,
+    billingCycle: string,
+    amount: number,
+    reference: string | undefined,
+    awardReferralReward: boolean,
+  ) => {
     if (!selectedUser) return;
 
-    activatePlanMutation.mutate({ id: selectedUser.id, plan, billingCycle, amount, reference }, {
+    activatePlanMutation.mutate({ id: selectedUser.id, plan, billingCycle, amount, reference, awardReferralReward }, {
       onSuccess: () => {
         toast.success("Plan Activated", {
           description: `Activated ${billingCycle} ${plan} plan for ${selectedUser.name}.`,

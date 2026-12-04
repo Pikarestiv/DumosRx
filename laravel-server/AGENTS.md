@@ -1339,7 +1339,8 @@ migration here **and** the corresponding update on the `client/` side
   `STORE_SYNC_FORBIDDEN_FIELDS` for `stores` (every `paystack_*` column —
   settlement destination and the fee-dirty flag — plus the account-state
   columns `status`/`suspension_reason`/`is_demo`, which only
-  `AdminStoreService` may write, and the `*_seeded_at` server-seeding
+  `AdminStoreService` may write, `demo_access_key` (only `DemoLinkService`
+  writes it), and the `*_seeded_at` server-seeding
   watermarks), and `stock_batches.quantity`
   inline in `push()`. `authorizeChangeTarget()` admits **any** caller whose
   allowed stores include the row — staff, not just the owner — so a money-
@@ -4110,6 +4111,17 @@ storefront ones do (see the next section):
   (`ActivityLogController::MAX_*`), and `details` is capped in **bytes** by
   `App\Rules\EncodedSizeAtMost` — Laravel's `max:` on an array counts elements,
   which is no defence against one key holding a megabyte.
+- **`POST /auth/demo-link/consume`** (`throttle:handoff`, beside the handoff
+  routes) — trades a demo store's permanent `stores.demo_access_key` for a
+  fresh owner till token (`DemoLinkService::consume`, stamped with
+  `X-Device-Id` like `/app/relink-code/consume`). Unknown key, `is_demo` off,
+  and ownerless store all return the same 404. The key is minted and rotated
+  only by `POST /admin/stores/{id}/demo-link` (`permission:impersonate_store`,
+  `AdminStoreDemoLinkController`, 422 for a non-demo store), sits in
+  `Store::$hidden` so sync pull never ships it, and is in
+  `STORE_SYNC_FORBIDDEN_FIELDS` so a push cannot set it. Covered by
+  `tests/Feature/Admin/AdminStoreDemoLinkTest.php`; design in
+  `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
 
 `tests/Feature/PublicSurfaceHardeningTest.php` covers all of this (the
 downloads manifest in `tests/Feature/PublicDownloadsManifestTest.php`) and, like

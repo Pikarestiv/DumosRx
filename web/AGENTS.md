@@ -1006,6 +1006,17 @@ is the only place that mapping belongs.
   step-by-step instructions for the cashier on the till screen.
   `handleOpenRelinkCode` is optional on `StoreRowActionHandlers` so legacy test
   harnesses mocking `StoreRowActions` or `StoreTable` retain backward compatibility.
+- **Demo login links (2026-12-04)**: for `is_demo` stores, holders of
+  `impersonate_store` see "Copy Demo Link" and "Regenerate Demo Link".
+  `hooks/use-store-demo-link.ts` calls `useStoreDemoLinkMutation`
+  (`POST /admin/stores/{id}/demo-link`, `{ regenerate }`), builds
+  `getAppURL() + "/demo#key=" + encodeURIComponent(key)`, copies it, and falls
+  back to showing the link in a toast if the clipboard refuses. Regenerate goes
+  through a `ConfirmDialog` in `StoreDialogHost`. The impersonation
+  environment-mismatch check lives in `lib/app-url-environment.ts`, shared by
+  both hooks; for a demo link it downgrades the success toast to a warning
+  rather than blocking. Both handlers are optional on `StoreRowActionHandlers`,
+  like `handleOpenRelinkCode`. Full design: `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
 
 ### Guides & Video Tutorials Hub (`/guides` & `/guides/[slug]`, 2026-11-11)
 

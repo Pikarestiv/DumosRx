@@ -486,6 +486,16 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-453. `client/` + `laravel-server/` — store logos are base64 data URIs, so no store can share its own logo and each page carries the logo inline several times
+- **Found:** 2026-12-04, diagnosing WhatsApp previews (A-452).
+- **What's wrong:** `stores.logo_url` / `storefronts.logo_url` hold an inline `data:` URI of up to 1 MB (`SyncPayloadMapper::MAX_LOGO_BYTES`). A crawler cannot fetch a data URI, so `og:image` falls back to the neutral image for every store. The same URI is also written into the page's icon and apple-touch-icon links, the header `<img>` and the RSC payload, so a store with a large logo ships several copies of it in every static page.
+- **Fix, if wanted:** upload the logo to R2 like product images (`config/product_images.php`), keep `logo_url` as an https URL, and keep accepting data URIs from old tills (backfill by uploading them). `storefrontShareMetadata` then uses the logo with no web change.
+
+#### A-454. `web/` — storefront share tags sit about 160 KB into the HTML, behind the inlined CSS
+- **Found:** 2026-12-04, local demo build: `<title>` at byte 161,516 and `og:title` at 162,195 of `out/s/demo/index.html`, after a 158 KB `<style>` from `experimental.inlineCss`.
+- **Why it may matter:** link-preview crawlers read a limited number of bytes; if WhatsApp's limit is below that offset it never sees the tags. Not confirmed: needs the `curl` and Sharing Debugger checks in `web/AGENTS.md` on production.
+- **Fix, if confirmed:** drop `experimental.inlineCss` (CSS ships as a cached `<link>` file; re-check the storefront Lighthouse score, which is why it was turned on) or trim the global CSS.
+
 #### A-449. `client/` — confirming the setup tab's store switch also runs its cancel handler, which logs out
 - **Found:** 2026-12-04, while reusing the dialog for `/start`. Read from source only, not seen in a browser.
 - **What's wrong:** `ConfirmDialog.handleConfirm` calls `onOpenChange(false)` after `onConfirm` resolves, and the setup tab's `StoreSwitchConfirmDialog` maps a close to `cancelCloudRestoreSwitch()`, which calls `logout()`. So right after "Wipe & Sync New Store" starts the sync, the session user is cleared; the sync's own `login(email)` at the end appears to restore it, so the effect may be invisible. `/start` guards its own cancel with a ref and is not affected.

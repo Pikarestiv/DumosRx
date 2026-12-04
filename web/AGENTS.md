@@ -619,6 +619,32 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   `lib/storefront-metadata.ts` (the store's `logo_url`, else the neutral `public/storefront-icon.svg`, never the
   DumosRx favicon) and an `{ absolute }` title (`withStorefrontTitle`), so the root `"%s | DumosRx"` template never
   applies. A new storefront page must do both; `__tests__/storefront-page-metadata.test.ts` lists every page.
+- **Share tags and manifest (A-452, 2026-12-04):** all storefront metadata goes through `storefrontShareMetadata`
+  in `lib/storefront-metadata.ts`, so no storefront page inherits the root DumosRx `openGraph`, `twitter`,
+  description or manifest. Each page carries `og:title` (its own title), `og:url` and canonical (its own page under
+  `https://dumosrx.com/s/{slug}/`, branch pages under `/s/{slug}/{branch}/`; subdomain canonicals are not decided),
+  `og:site_name` (store name), `og:locale` (`en_US`/`fr_FR` from the store locale), `og:type`, `twitter:card` and
+  `og:image`. The image is the store logo only when `logo_url` is an `https://` URL; logos are stored as base64
+  data URIs today, which crawlers cannot fetch, so every store currently shares the neutral 1200x630
+  `public/storefront-og.png` (`summary_large_image`) (A-453). `manifest: null` stops a storefront offering to
+  install as DumosRx; the trade-off is that a storefront is not installable at all (a per-store manifest would need
+  a generated file per slug). The service worker registration (`PwaRegistrar`) is unchanged. After a local
+  `STOREFRONT_ALLOW_EMPTY=1 npx next build --webpack` (Turbopack refuses a symlinked `node_modules` in a worktree),
+  `__tests__/storefront-built-html-share-tags.test.ts` checks the real `<head>` of every demo page; it is skipped
+  when `out/` is absent, as in CI.
+- **WhatsApp shows no link preview: checks (production only, none verified yet).**
+  1. `curl -sIL -A "WhatsApp/2.23.20.0" https://dumosrx.com/s/{slug}/` must end in one `200` with `text/html`,
+     no more than one redirect (`/s/{slug}` without the slash costs a 301), and no 403/406/challenge page. Repeat
+     with `-A "facebookexternalhit/1.1"`. A 403 means the host (Namecheap Imunify360/ModSecurity) or, once it is in
+     front, Cloudflare (Bot Fight Mode, WAF custom rules, Browser Integrity Check, "Under Attack" mode) blocks the
+     crawler; allow both user agents (Cloudflare: skip rule for verified bots).
+  2. `curl -s -A "WhatsApp/2.23.20.0" https://dumosrx.com/s/{slug}/ | grep -o '<meta property="og:[^>]*>'` must
+     list the tags; note the byte offset of `og:title` (about 160 KB today, behind the inlined CSS, A-454).
+  3. `curl -sI https://dumosrx.com/storefront-og.png` must be `200` `image/png` over a valid certificate.
+  4. Paste the URL into the Facebook Sharing Debugger (developers.facebook.com/tools/debug), press Scrape Again,
+     and read its warnings.
+  5. WhatsApp caches a preview per exact URL: test with a fresh query each time (`/s/{slug}/?v=2`), in a chat
+     where the link was never sent, and wait for the preview before sending.
 - **Cloudflare SSL runbook (NOT YET EXECUTED, UNVERIFIED).** Goal: HTTPS for `*.dumosrx.com` without buying a
   wildcard certificate.
   1. In cPanel Zone Editor, export the `dumosrx.com` zone (keep the file as the rollback).
@@ -638,6 +664,8 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
      stays out of the file.
   8. Verify on a real store: `https://{label}.dumosrx.com/`, `/catalog/`, a branch page, add to cart, a Paystack
      test checkout that returns to the subdomain.
+  9. Re-run the WhatsApp checks above through Cloudflare: Bot Fight Mode and Super Bot Fight Mode can challenge
+     `facebookexternalhit`/WhatsApp, so allow verified bots before testing a shared link.
 
 ## Download and site URLs come from `lib/constants.ts` (A-104)
 

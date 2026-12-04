@@ -13,6 +13,7 @@ use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Filters\StoreListFilters;
 use App\Services\Admin\Support\ListSortResolver;
+use App\Services\Referral\ReferralRewardService;
 use App\Support\SyncRowStamp;
 use App\Support\TokenLifetime;
 use Illuminate\Support\Facades\Auth;
@@ -496,9 +497,9 @@ class AdminStoreService
      * PaymentTransaction so the payment shows up in billing history and
      * platform revenue reporting.
      */
-    public function activatePaidPlan($storeId, $plan, $billingCycle, $amount, $reference = null)
+    public function activatePaidPlan($storeId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false)
     {
-        return DB::transaction(function () use ($storeId, $plan, $billingCycle, $amount, $reference) {
+        return DB::transaction(function () use ($storeId, $plan, $billingCycle, $amount, $reference, $awardReferralReward) {
             $store = Store::findOrFail($storeId);
             $user = $store->user;
 
@@ -546,6 +547,10 @@ class AdminStoreService
                     'store_id' => $store->id,
                 ],
             ]);
+
+            if ($awardReferralReward) {
+                app(ReferralRewardService::class)->award($user, $subscription, (float) $amount, ucfirst($plan));
+            }
 
             ActivityLog::create([
                 'user_id' => Auth::id(),

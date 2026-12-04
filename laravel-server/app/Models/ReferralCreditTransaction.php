@@ -14,6 +14,7 @@ class ReferralCreditTransaction extends Model
     protected $fillable = [
         'user_id',
         'referred_user_id',
+        'subscription_id',
         'type',
         'amount',
         'description',

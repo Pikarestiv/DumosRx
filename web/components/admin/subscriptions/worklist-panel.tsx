@@ -93,11 +93,12 @@ export function WorklistPanel({ bucket, days, canGrantTrials, canNotify }: Workl
         open={planTarget !== null}
         onOpenChange={(open) => !open && setPlanTarget(null)}
         targetName={planTarget?.owner_name}
+        referralTarget={planTarget ? { kind: "users", id: planTarget.user_id } : null}
         isPending={activatePlan.isPending}
-        onConfirm={(plan, billingCycle, amount, reference) => {
+        onConfirm={(plan, billingCycle, amount, reference, awardReferralReward) => {
           if (!planTarget) return;
           activatePlan.mutate(
-            { id: planTarget.user_id, plan, billingCycle, amount, reference },
+            { id: planTarget.user_id, plan, billingCycle, amount, reference, awardReferralReward },
             {
               onSuccess: () => {
                 toast.success(`Plan activated for ${planTarget.owner_name}`);

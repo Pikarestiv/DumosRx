@@ -447,15 +447,16 @@ class User extends Authenticatable
         return $this->hasMany(ReferralCreditTransaction::class);
     }
 
-    public function addCredits(float $amount, string $description, ?string $referredUserId = null, string $type = 'earned')
+    public function addCredits(float $amount, string $description, ?string $referredUserId = null, string $type = 'earned', ?string $subscriptionId = null)
     {
-        return DB::transaction(function () use ($amount, $description, $referredUserId, $type) {
+        return DB::transaction(function () use ($amount, $description, $referredUserId, $type, $subscriptionId) {
             $this->lockCreditBalance();
             $this->referral_credits = (float) $this->referral_credits + $amount;
             $this->save();
 
             return $this->creditTransactions()->create([
                 'referred_user_id' => $referredUserId,
+                'subscription_id' => $subscriptionId,
                 'type' => $type,
                 'amount' => $amount,
                 'description' => $description,

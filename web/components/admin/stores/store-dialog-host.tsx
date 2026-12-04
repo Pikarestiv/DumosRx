@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { SuspendStoreDialog, BillingHistoryDialog } from "@/components/admin/stores/store-dialogs";
 import {
   ArchiveStoreDialog,
@@ -18,7 +19,7 @@ export interface StoreDialogHostProps {
   selectedStore: AdminStoreSummary | null;
   suspend: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (reason: string) => void; isPending: boolean };
   trial: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (plan: string, duration?: string, endDate?: string) => void; isPending: boolean };
-  activatePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (plan: string, billingCycle: string, amount: number, reference?: string) => void; isPending: boolean };
+  activatePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: ComponentProps<typeof SharedActivatePlanDialog>["onConfirm"]; isPending: boolean };
   billing: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   relinkCode: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   deletion: ReturnType<typeof useStoreDeletionActions>;
@@ -59,6 +60,7 @@ export function StoreDialogHost({
         open={activatePlan.isOpen}
         onOpenChange={activatePlan.onOpenChange}
         targetName={selectedStore?.name}
+        referralTarget={selectedStore ? { kind: "stores", id: selectedStore.id } : null}
         onConfirm={activatePlan.onConfirm}
         isPending={activatePlan.isPending}
       />

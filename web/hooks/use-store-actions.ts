@@ -122,12 +122,13 @@ export function useStoreActions(onChanged: () => void): StoreActions {
     plan: string,
     billingCycle: string,
     amount: number,
-    reference?: string,
+    reference: string | undefined,
+    awardReferralReward: boolean,
   ) => {
     if (!selectedStore) return;
 
     activatePlanMutation.mutate(
-      { id: selectedStore.id, plan, billingCycle, amount, reference },
+      { id: selectedStore.id, plan, billingCycle, amount, reference, awardReferralReward },
       {
         onSuccess: () => {
           toast.success("Plan Activated", {

@@ -471,7 +471,7 @@ Neither is a staff relationship, and neither may ever widen a staff query:
 'referred_by_id', …)`, so a referred owner was returned to the caller as one
 of their employees, email and last-login included — cross-tenant PII through
 an ordinary authenticated endpoint (A-83). Referral data has its own scoped
-endpoint (`GET /subscription/referral-stats`, name/store/status only).
+endpoint (`GET /subscription/referral-stats`, display name/store/status only).
 Pinned by `tests/Feature/DashboardStaffScopingTest.php`.
 
 `GET /admin/users` exposes that distinction through **`account_type`**
@@ -3783,6 +3783,63 @@ The rules that follow from that, all of which matter:
   footgun note in the sync section).
 - Coverage: `tests/Feature/SubscriptionCreditReservationTest.php`, including
   the two-concurrent-checkouts race that produced the original stranding.
+
+## Referral rewards: one service, idempotent per subscription
+
+`App\Services\Referral\ReferralRewardService` is the only place a referral
+reward is computed and paid. Checkout activation
+(`SubscriptionController::activateSubscriptionFromTransaction()`) and admin
+manual activation (`AdminUserService` / `AdminStoreService::activatePaidPlan()`)
+both call `award($user, $subscription, $paidAmount, $planName)`; never copy the
+rules into a third caller.
+
+- **Rules** (`preview()` returns the first failing one as `reason`): the user
+  has a referrer; `referral_program.enabled` is true (a missing config row
+  counts as disabled, matching the checkout behaviour from before the
+  extraction); the subscription is not a trial; and when `reward_trigger` is
+  `first`, the user has no *other* non-trial subscription. That last check
+  excludes the subscription just created and every trial, because every
+  account gets a trial from `SubscriptionService::createTrial()`; counting it
+  made "first paid subscription" never true. Reward = `paidAmount ×
+  reward_percentage / 100`; a zero reward writes nothing.
+- **Idempotent per subscription.** The ledger row carries
+  `referral_credit_transactions.subscription_id` (nullable, **unique**;
+  migration `2026_12_04_000010`). `award()` returns `null` if a row for that
+  subscription exists, and the unique index backs it under a race. Rows from
+  before the column existed have `NULL` and never collide.
+- **Manual activation is opt-in.** `POST /admin/{users|stores}/{id}/activate-plan`
+  takes `award_referral_reward` (default false, so older admin builds change
+  nothing). Setting it requires **super_admin**: the route itself only needs
+  `grant_trials`, and the admin types the amount, so without the role check a
+  partner could mint credits for any referrer by typing a large amount (403).
+  The admin dialog reads `GET /admin/{users|stores}/{id}/referral-reward-preview`
+  (`AdminReferralRewardController`) for the referrer name, the percentage and
+  the reason it cannot award; for a non-super_admin caller it reports
+  `eligible: false` with that reason.
+- **Manual credit adjustments can name the referral they reward.**
+  `POST /admin/referrals/adjust-credits` takes optional `referred_user_id`
+  (must be a user whose `referred_by_id` is the credited user, else 422; not
+  allowed with `type: spent`) and `reference` (max 100, appended to the
+  description as `(ref: …)`), and writes an `ADJUST_REFERRAL_CREDITS` activity
+  log. `amount` keeps `min:0.01`: with plain `numeric` a negative `spent`
+  amount passed the insufficient-funds check and credited the wallet; the
+  direction is carried by `type`, never by the sign. The admin dialog's
+  "Referred user" picker reads `GET /admin/referrals?referrer_id=…&per_page=50`
+  (`per_page` max 50).
+- **`GET /subscription/referral-stats` is additive-only** (the `web/` package
+  reads it too, see rule 11). Existing fields keep their meaning: per-referral
+  `status` is still `active` for any active unexpired subscription, trials
+  included. New: `referred_by` (`{name, store_name}` or null; the upline's
+  display info only, never email/phone/ids), `referrals_total`, and per
+  referral `plan_status` (`paid` | `trial` | `none`) and `reward_earned` (sum
+  of this user's `earned`/`admin_adjustment` rows linked to that referral).
+  `referrals` is capped at the newest 50; the referral list eager-loads
+  stores and active subscriptions, and rewards come from one grouped query, so
+  the query count does not grow with the list. Ledger rows gain
+  `referred_user_name`. Built in `ReferralStatsService`.
+- Coverage: `tests/Feature/ReferralRewardTest.php`,
+  `tests/Feature/ReferralStatsTest.php`,
+  `tests/Feature/Admin/ReferralAdjustCreditsLinkTest.php`.
 
 ## `stores.status` casing: never compare it with `===`
 

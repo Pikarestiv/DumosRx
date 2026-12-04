@@ -1613,6 +1613,32 @@ fields and the staff rows. The remaining em dashes on the page are the
 `Field` component's empty-value placeholder and prose inside toasts/dialogs,
 which are not separators — leave those alone.
 
+## Referral credits in the admin panel (2026-12-04)
+
+- **Adjust dialog** (`components/admin/marketing/referrals-adjust-dialog.tsx`):
+  the form resets on every close, not only on success, so a cancelled
+  adjustment never carries its user and amount into the next one. The amount
+  is checked in `handleReview()` because the dialog is not a form submit and
+  the input's `min` never fires; the type carries the direction and the
+  amount is always positive (the server enforces `min:0.01` too). The
+  optional "Referred user" picker (`referrals-referred-user-select.tsx`)
+  lists only the selected wallet owner's referrals
+  (`useReferrerReferrals`, `admin/referrals?referrer_id=…&per_page=50`) and
+  is hidden and cleared for a deduction. The confirm step shows the exact
+  ledger description the server will store
+  (`adjustmentLedgerDescription`, including `(ref: …)`).
+- **Activate paid plan** (`components/admin/shared-activate-plan-dialog.tsx`,
+  shared by the stores table/detail, users page and subscription worklist):
+  pass `referralTarget` (`{ kind: "users" | "stores", id }`) to show the
+  "Award referrer's reward" checkbox. It reads
+  `admin/{kind}/{id}/referral-reward-preview`, shows the referrer and
+  `referralRewardAmount()` of the typed amount, and is disabled with the
+  server's reason (no referrer, program off, `first` trigger already used,
+  not a super admin). `onConfirm`'s fifth argument is the flag, sent as
+  `award_referral_reward` and only when the preview says eligible.
+  Server rules: `laravel-server/AGENTS.md`, "Referral rewards: one service,
+  idempotent per subscription".
+
 ## Error boundaries: `app/admin/error.tsx` and `app/global-error.tsx`
 
 Until 2026-09-29 this app had **no error boundary anywhere**, so a single

@@ -254,6 +254,7 @@ class AdminUserController extends AdminBaseController
                 new OA\Property(property: 'billing_cycle', type: 'string', enum: ['monthly', 'yearly']),
                 new OA\Property(property: 'amount', type: 'number', description: 'Amount paid, in naira'),
                 new OA\Property(property: 'reference', type: 'string', nullable: true, description: 'Bank reference/note for the transfer'),
+                new OA\Property(property: 'award_referral_reward', type: 'boolean', nullable: true, description: "super_admin only. Award the owner's referrer the standard referral reward on `amount` (see ReferralRewardService). Defaults to false."),
             ],
         )),
         responses: [
@@ -274,10 +275,16 @@ class AdminUserController extends AdminBaseController
             'billing_cycle' => 'required|string|in:monthly,yearly',
             'amount' => 'required|numeric|min:0',
             'reference' => 'nullable|string|max:255',
+            'award_referral_reward' => 'sometimes|boolean',
         ]);
 
+        $awardReferralReward = $request->boolean('award_referral_reward');
+        if ($awardReferralReward && ! $request->user()->hasRole('super_admin')) {
+            return response()->json(['error' => 'Only a super admin can award a referral reward.'], 403);
+        }
+
         try {
-            $this->adminUserService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null);
+            $this->adminUserService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward);
 
             return response()->json(['message' => 'Plan activated successfully']);
         } catch (\Exception $e) {

@@ -11,6 +11,7 @@ use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\Support\ListSortResolver;
+use App\Services\Referral\ReferralRewardService;
 use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -312,9 +313,9 @@ class AdminUserService
      * manually activates a paid (non-trial) subscription for a payment
      * settled outside the automated checkout flow (e.g. bank transfer).
      */
-    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null)
+    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false)
     {
-        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference) {
+        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward) {
             $user = User::findOrFail($userId);
 
             $endDate = $billingCycle === 'yearly' ? now()->addYear() : now()->addMonth();
@@ -357,6 +358,10 @@ class AdminUserService
                     'user_id' => $user->id,
                 ],
             ]);
+
+            if ($awardReferralReward) {
+                app(ReferralRewardService::class)->award($user, $subscription, (float) $amount, ucfirst($plan));
+            }
 
             ActivityLog::create([
                 'user_id' => Auth::id(),

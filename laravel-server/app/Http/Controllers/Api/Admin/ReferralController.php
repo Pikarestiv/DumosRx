@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\ReferralCreditTransaction;
 use App\Models\SystemConfig;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use OpenApi\Attributes as OA;
 
 class ReferralController extends Controller
@@ -114,6 +116,8 @@ class ReferralController extends Controller
                 new OA\Property(property: 'amount', type: 'number', minimum: 0.01, description: 'Always positive; `type` carries the direction.'),
                 new OA\Property(property: 'type', type: 'string', enum: ['earned', 'spent', 'admin_adjustment']),
                 new OA\Property(property: 'description', type: 'string', maxLength: 255),
+                new OA\Property(property: 'referred_user_id', type: 'string', format: 'uuid', nullable: true, description: 'Links the ledger row to the referral it rewards. Must be a user referred by `user_id`; not allowed with type `spent`.'),
+                new OA\Property(property: 'reference', type: 'string', maxLength: 100, nullable: true, description: 'Payment or bank reference, appended to the description as "(ref: ...)".'),
             ],
         )),
         responses: [
@@ -128,34 +132,45 @@ class ReferralController extends Controller
     )]
     public function adjustCredits(Request $request)
     {
-        // `min:0.01` is load-bearing, not cosmetic. With a plain `numeric`
-        // rule a negative amount reached the logic below, where the
-        // insufficient-funds guard `$user->referral_credits < $amount` is
-        // always false for a negative $amount: a "spent" adjustment of -5000
-        // skipped the balance check and *credited* the wallet, and an
-        // "earned"/"admin_adjustment" of -5000 drove a balance below zero.
-        // The direction of the movement is carried by `type`, never by the
-        // sign of `amount`.
         $request->validate([
             'user_id' => 'required|uuid|exists:users,id',
             'amount' => 'required|numeric|min:0.01',
             'type' => 'required|in:earned,spent,admin_adjustment',
             'description' => 'required|string|max:255',
+            'referred_user_id' => [
+                'nullable', 'uuid', 'exists:users,id', 'prohibited_if:type,spent',
+                function (string $attribute, mixed $value, \Closure $fail) use ($request) {
+                    if (User::whereKey($value)->value('referred_by_id') !== $request->user_id) {
+                        $fail('That user was not referred by the account being credited.');
+                    }
+                },
+            ],
+            'reference' => 'nullable|string|max:100',
         ]);
 
         /** @var User $user */
         $user = User::findOrFail($request->user_id);
         $amount = (float) $request->amount;
+        $reference = $request->filled('reference') ? trim($request->reference) : null;
+        $description = '[Admin Adjustment] '.$request->description.($reference ? " (ref: {$reference})" : '');
+        $referredUser = $request->referred_user_id ? User::find($request->referred_user_id) : null;
 
         if ($request->type === 'spent') {
             if ($user->referral_credits < $amount) {
                 return response()->json(['message' => 'User does not have enough credits to deduct.'], 400);
             }
-            $user->deductCredits($amount, '[Admin Adjustment] '.$request->description);
+            $user->deductCredits($amount, $description);
         } else {
-            // Earned or general admin adjustment
-            $user->addCredits($amount, '[Admin Adjustment] '.$request->description, null, $request->type);
+            $user->addCredits($amount, $description, $referredUser?->id, $request->type);
         }
+
+        ActivityLog::create([
+            'user_id' => Auth::id(),
+            'action' => 'ADJUST_REFERRAL_CREDITS',
+            'description' => "Referral credits {$request->type} {$amount} for {$user->email} ({$user->id})"
+                .($referredUser ? ", for referral {$referredUser->email} ({$referredUser->id})" : '')
+                .($reference ? ", ref {$reference}" : ''),
+        ]);
 
         return response()->json([
             'message' => 'Credits adjusted successfully.',

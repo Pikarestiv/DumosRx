@@ -241,12 +241,14 @@ Route::prefix('v1')->group(function () {
                 Route::put('/storefront/pro-presets', [\App\Http\Controllers\Api\Admin\AdminStorefrontPresetController::class, 'update'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/grant-trial', [AdminStoreController::class, 'grantTrial'])->middleware('permission:grant_trials');
                 Route::post('/stores/{id}/activate-plan', [AdminStoreController::class, 'activatePlan'])->middleware('permission:grant_trials');
+                Route::get('/stores/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forStore'])->middleware('permission:grant_trials');
                 Route::get('/stores/{id}/billing-history', [AdminStoreController::class, 'billingHistory'])->middleware('permission:view_platform_revenue');
                 Route::delete('/stores/{id}/purge', [AdminStoreDeletionController::class, 'purgeStore'])->middleware('role:super_admin');
                 Route::delete('/stores/{id}', [AdminStoreDeletionController::class, 'archiveStore'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/restore', [AdminStoreDeletionController::class, 'restoreStore'])->middleware('role:super_admin');
                 Route::post('/users/{id}/grant-trial', [AdminUserController::class, 'grantUserTrial'])->middleware('permission:grant_trials');
                 Route::post('/users/{id}/activate-plan', [AdminUserController::class, 'activateUserPlan'])->middleware('permission:grant_trials');
+                Route::get('/users/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forUser'])->middleware('permission:grant_trials');
                 Route::get('/products', [AdminPlatformController::class, 'products'])->middleware('role:super_admin');
                 Route::post('/products/standardize', [AdminPlatformController::class, 'standardize'])->middleware('role:super_admin');
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');

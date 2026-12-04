@@ -62,4 +62,14 @@ use OpenApi\Attributes as OA;
     properties: [new OA\Property(property: 'message', type: 'string')],
     type: 'object',
 )]
+#[OA\Schema(
+    schema: 'ReferralRewardPreview',
+    properties: [
+        new OA\Property(property: 'eligible', type: 'boolean'),
+        new OA\Property(property: 'reason', type: 'string', nullable: true),
+        new OA\Property(property: 'referrer_name', type: 'string', nullable: true),
+        new OA\Property(property: 'reward_percentage', type: 'number'),
+    ],
+    type: 'object',
+)]
 class Schemas {}

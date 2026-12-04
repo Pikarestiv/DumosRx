@@ -6,11 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use App\Models\License;
 use App\Models\PaymentTransaction;
-use App\Models\ReferralCreditTransaction;
 use App\Models\Subscription;
 use App\Models\SystemConfig;
 use App\Models\User;
 use App\Services\Payment\PaymentService;
+use App\Services\Referral\ReferralRewardService;
+use App\Services\Referral\ReferralStatsService;
 use App\Services\SubscriptionService;
 use Exception;
 use Illuminate\Http\Request;
@@ -639,37 +640,8 @@ class SubscriptionController extends Controller
 
             $this->settleAppliedCredits($txn, $user);
 
-            // Award referral credits
-            if ($user && $user->referred_by_id) {
-                $referralConfig = SystemConfig::getVal('referral_program', []);
-                if ($referralConfig && ($referralConfig['enabled'] ?? false)) {
-                    $trigger = $referralConfig['reward_trigger'] ?? 'recurring';
-
-                    // Computed excluding trial subscriptions (every user has
-                    // one from SubscriptionService::createTrial()) and the
-                    // paid subscription just created above, so a genuine
-                    // first-ever paid subscription is correctly identified
-                    // as "first time" instead of always failing this check.
-                    $priorPaidSubscriptions = Subscription::where('user_id', $user->id)
-                        ->where('is_trial', false)
-                        ->where('id', '!=', $sub->id)
-                        ->count();
-                    $isFirstTime = $priorPaidSubscriptions === 0;
-
-                    if ($trigger === 'recurring' || ($trigger === 'first' && $isFirstTime)) {
-                        $rewardPercentage = (float) ($referralConfig['reward_percentage'] ?? 10.0);
-                        $rewardAmount = (float) $txn->amount * ($rewardPercentage / 100);
-
-                        $referrer = $user->referredBy;
-                        if ($referrer && $rewardAmount > 0) {
-                            $referrer->addCredits(
-                                $rewardAmount,
-                                'Referral reward from '.$user->name.' subscribing to '.$txn->metadata['plan_name'],
-                                $user->id
-                            );
-                        }
-                    }
-                }
+            if ($user) {
+                app(ReferralRewardService::class)->award($user, $sub, (float) $txn->amount, $txn->metadata['plan_name']);
             }
 
             // initiatePayment() already reserved the usage row, so activation
@@ -784,14 +756,21 @@ class SubscriptionController extends Controller
             new OA\Response(response: 200, description: 'Referral stats', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'referral_code', type: 'string'),
                 new OA\Property(property: 'referral_credits', type: 'number'),
+                new OA\Property(property: 'referred_by', type: 'object', nullable: true, description: 'Upline display info only; never contact details or ids.', properties: [
+                    new OA\Property(property: 'name', type: 'string'),
+                    new OA\Property(property: 'store_name', type: 'string', nullable: true),
+                ]),
+                new OA\Property(property: 'referrals_total', type: 'integer', description: 'All referrals; `referrals` holds the newest 50.'),
                 new OA\Property(property: 'referrals', type: 'array', items: new OA\Items(properties: [
                     new OA\Property(property: 'id', type: 'string'),
                     new OA\Property(property: 'name', type: 'string'),
                     new OA\Property(property: 'store_name', type: 'string'),
                     new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
-                    new OA\Property(property: 'status', type: 'string', enum: ['active', 'pending']),
+                    new OA\Property(property: 'status', type: 'string', enum: ['active', 'pending'], description: 'Legacy: active = any active unexpired subscription, trials included.'),
+                    new OA\Property(property: 'plan_status', type: 'string', enum: ['paid', 'trial', 'none']),
+                    new OA\Property(property: 'reward_earned', type: 'number', description: 'Sum of earned and admin_adjustment credits linked to this referral.'),
                 ])),
-                new OA\Property(property: 'transactions', type: 'array', items: new OA\Items(type: 'object')),
+                new OA\Property(property: 'transactions', type: 'array', items: new OA\Items(type: 'object', description: 'Ledger rows plus referred_user_name.')),
             ])),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
         ],
@@ -807,35 +786,6 @@ class SubscriptionController extends Controller
             $user->save();
         }
 
-        // Get referred users
-        $referrals = User::where('referred_by_id', $user->id)
-            ->with(['store'])
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(function ($referredUser) {
-                $hasActiveSub = Subscription::where('user_id', $referredUser->id)
-                    ->where('status', 'active')
-                    ->where('end_date', '>', now())
-                    ->exists();
-
-                return [
-                    'id' => $referredUser->id,
-                    'name' => $referredUser->name,
-                    'store_name' => $referredUser->store ? $referredUser->store->name : 'N/A',
-                    'created_at' => $referredUser->created_at,
-                    'status' => $hasActiveSub ? 'active' : 'pending',
-                ];
-            });
-
-        $transactions = ReferralCreditTransaction::where('user_id', $user->id)
-            ->orderBy('created_at', 'desc')
-            ->get();
-
-        return response()->json([
-            'referral_code' => $user->referral_code,
-            'referral_credits' => (float) $user->referral_credits,
-            'referrals' => $referrals,
-            'transactions' => $transactions,
-        ]);
+        return response()->json(app(ReferralStatsService::class)->forUser($user));
     }
 }

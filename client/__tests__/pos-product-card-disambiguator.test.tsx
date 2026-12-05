@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import type { POSProduct } from "@/lib/types/product";
 
 vi.mock("@/lib/context/store-context", () => ({
-  useStore: () => ({ storeProfile: { allow_sale_without_stock: 1, pos_show_product_images: 0 } }),
+  useStore: () => ({ storeProfile: { allow_sale_without_stock: 1, pos_show_product_images: 0 }, t: (key: string) => key }),
 }));
 
 vi.mock("@/lib/hooks/use-permissions", () => ({

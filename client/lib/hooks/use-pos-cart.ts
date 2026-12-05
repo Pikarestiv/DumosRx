@@ -46,7 +46,7 @@ export {
 } from "./use-pos-cart-store";
 
 export function usePOSCart(products: Product[]) {
-  const { vatPercentage } = useStore();
+  const { vatPercentage, t } = useStore();
   const { canUseLoyaltyProgram, canSellWithoutStock } = useFeatureGate();
   const { canSeeQuantities } = useStockVisibility();
   const cart = usePOSCartStore((state) => state.cart);
@@ -115,6 +115,10 @@ export function usePOSCart(products: Product[]) {
   const total = useMemo(() => calculateTotal(subtotal, tax, calculatedDiscount), [subtotal, tax, calculatedDiscount]);
 
   const displayName = useDisplayName();
+  const refuseUnavailable = useCallback(
+    (name: string) => toast.error(t("unavailable_toast").replace("{name}", displayName(name))),
+    [t, displayName],
+  );
 
   const removeFromCart = useCallback(
     (id: string) => {
@@ -155,7 +159,11 @@ export function usePOSCart(products: Product[]) {
       }
 
       const product = products.find((m) => m.id === id);
-      if (product && newQuantity > product.stock && !currentItem?.is_spot_sourced) {
+      if (product?.is_available === false && newQuantity > (currentItem?.quantity ?? 0)) {
+        refuseUnavailable(product.name);
+        return;
+      }
+      if (product && product.track_stock !== false && newQuantity > product.stock && !currentItem?.is_spot_sourced) {
         if (!canSellWithoutStock) {
           toast.warning(formatInsufficientStock(product.stock, canSeeQuantities));
           return;
@@ -178,11 +186,16 @@ export function usePOSCart(products: Product[]) {
         ),
       );
     },
-    [products, cart, setCart, removeFromCart, canSeeQuantities, canSellWithoutStock],
+    [products, cart, setCart, removeFromCart, canSeeQuantities, canSellWithoutStock, refuseUnavailable],
   );
 
   const addToCart = useCallback(
     (product: Product, options?: AddToCartOptions) => {
+      if (product.is_available === false) {
+        refuseUnavailable(product.name);
+        return;
+      }
+      const untracked = product.track_stock === false;
       const existingItem = cart.find((item) => item.id === product.id);
 
       if (existingItem) {
@@ -204,7 +217,7 @@ export function usePOSCart(products: Product[]) {
           toast.success(`${displayName(product.name)} added as spot-sourced`);
           return;
         }
-        if (canSellWithoutStock || existingItem.is_spot_sourced || existingItem.quantity < product.stock) {
+        if (canSellWithoutStock || untracked || existingItem.is_spot_sourced || existingItem.quantity < product.stock) {
           updateQuantity(product.id, existingItem.quantity + 1);
         } else {
           toast.warning(formatInsufficientStock(product.stock, canSeeQuantities));
@@ -212,12 +225,12 @@ export function usePOSCart(products: Product[]) {
         return;
       }
 
-      if (product.stock > 0 || canSellWithoutStock || options?.isSpotSourced) {
+      if (product.stock > 0 || untracked || canSellWithoutStock || options?.isSpotSourced) {
         const cartItem = buildNewCartItem(product, options);
         setCart((prev) => [...prev, cartItem]);
         if (options?.isSpotSourced) {
           toast.success(`${displayName(product.name)} added as spot-sourced`);
-        } else if (product.stock > 0) {
+        } else if (product.stock > 0 || untracked) {
           toast.success(`${displayName(product.name)} added to cart`);
         } else {
           toast.warning(formatBackorderWarning(product.stock, cartItem.quantity, canSeeQuantities));
@@ -226,7 +239,7 @@ export function usePOSCart(products: Product[]) {
         toast.error("This item is out of stock");
       }
     },
-    [cart, setCart, updateQuantity, displayName, canSeeQuantities, canSellWithoutStock],
+    [cart, setCart, updateQuantity, displayName, canSeeQuantities, canSellWithoutStock, refuseUnavailable],
   );
 
   const updateSpotSourcing = useCallback(
@@ -236,7 +249,7 @@ export function usePOSCart(products: Product[]) {
       const product = products.find((p) => p.id === baseProductId);
       const availableStock = product?.stock ?? currentItem?.stock ?? 0;
       const result = updateCartSpotSourcing(
-        cart, id, config, availableStock, canSellWithoutStock, isResellerSale, splitOptions,
+        cart, id, config, availableStock, canSellWithoutStock || product?.track_stock === false, isResellerSale, splitOptions,
       );
       setCart(result.cart);
       if (result.removedName) {
@@ -277,8 +290,6 @@ export function usePOSCart(products: Product[]) {
     (value: boolean) => {
       setStoreIsResellerSale(value);
       if (!value) {
-        // Turning reseller mode off with marked-up prices still in the cart would silently keep charging the marked-up amount with no commission track…
-        // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-cart-ts-L362
         setCart((prev) =>
           prev.map((item) => ({
             ...item,

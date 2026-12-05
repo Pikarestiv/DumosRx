@@ -12,7 +12,7 @@ const store = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/context/store-context", () => ({
-  useStore: () => ({ storeProfile: store.profile, updateStoreProfile: store.updateStoreProfile }),
+  useStore: () => ({ storeProfile: store.profile, updateStoreProfile: store.updateStoreProfile, t: (key: string) => key }),
 }));
 
 vi.mock("@/lib/hooks/use-permissions", () => ({

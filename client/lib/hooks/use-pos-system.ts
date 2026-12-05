@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "@/lib/context/store-context";
-import { usePOSCart, type SpotSourcingConfig, type Product } from "@/lib/hooks/use-pos-cart";
+import { usePOSCart, type Product } from "@/lib/hooks/use-pos-cart";
+import { usePOSAddToCart } from "@/lib/hooks/use-pos-add-to-cart";
 import { usePOSPayment } from "@/lib/hooks/use-pos-payment";
 import { useSmartSuggestions } from "@/hooks/use-smart-suggestions";
 import { usePOSProductFilter } from "@/lib/hooks/use-pos-product-filter";
@@ -212,48 +212,13 @@ export function usePOSSystem() {
     ? () => router.push(`/prescriptions?action=add&edit_rx=${dispensedRxId}`)
     : undefined;
 
-  const [spotSourceProduct, setSpotSourceProduct] = useState<Product | null>(null);
-
-  const handleSpotSourceConfirm = useCallback(
-    (config: SpotSourcingConfig, quantity?: number, sellingPrice?: number) => {
-      if (!spotSourceProduct) return;
-      addToCart(spotSourceProduct, {
-        isSpotSourced: true,
-        sourcingCost: config.sourcingCost,
-        paymentSource: config.paymentSource,
-        partner: config.partner,
-        quantity: quantity ?? config.quantity,
-        sellingPrice: sellingPrice ?? config.sellingPrice,
-      });
-      setSpotSourceProduct(null);
-      setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-    },
-    [spotSourceProduct, addToCart, setSearchTerm],
-  );
-
-  const handleAddToCart = useCallback(
-    (product: Parameters<typeof addToCart>[0]) => {
-      if (isPrescriptionLocked) {
-        toast.info(
-          "Cart is locked to this prescription. Edit the prescription to change medications.",
-        );
-        return;
-      }
-      if (product.stock <= 0 && !canSellWithoutStock) {
-        const existingInCart = cart.find((item) => item.id === product.id);
-        if (existingInCart?.is_spot_sourced) {
-          addToCart(product);
-          setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-          return;
-        }
-        setSpotSourceProduct(product);
-        return;
-      }
-      addToCart(product);
-      setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-    },
-    [isPrescriptionLocked, canSellWithoutStock, cart, addToCart, setSearchTerm],
-  );
+  const { handleAddToCart, spotSourceProduct, setSpotSourceProduct, handleSpotSourceConfirm } = usePOSAddToCart({
+    cart,
+    addToCart,
+    isPrescriptionLocked,
+    canSellWithoutStock,
+    setSearchTerm,
+  });
 
   const [disambiguationProducts, setDisambiguationProducts] = useState<Product[] | null>(null);
   const [disambiguationBarcode, setDisambiguationBarcode] = useState<string | null>(null);

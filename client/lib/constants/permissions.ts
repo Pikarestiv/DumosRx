@@ -230,7 +230,7 @@ export const ALL_GROUP_PERMISSION_ADDITIONS: Record<number, string[]> = {
 // Hand-maintained; add a key here in the same commit as its first call site.
 // See client/AGENTS.md's "Enforced permissions" section.
 export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
-  "process_sales", // pos-layout-header.tsx, auth-context.tsx (canProcessSales); assistant my_sales_today tool + "Make a sale" help topic
+  "process_sales", // pos-layout-header.tsx, pos-availability-toggle.tsx, auth-context.tsx (canProcessSales); assistant my_sales_today tool + "Make a sale" help topic
   "apply_discounts", // pos-cart.tsx
   "void_refund_sales", // pos-transaction-history.tsx
   "override_price", // pos-cart-item.tsx

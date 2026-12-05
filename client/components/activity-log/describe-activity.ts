@@ -75,6 +75,8 @@ const ACTION_VERBS: Record<string, string> = {
   STOCK_ADJUSTMENT: "Adjusted",
   BATCH_COST_CORRECTED: "Corrected",
   BATCH_DETAILS_CORRECTED: "Corrected",
+  MARK_UNAVAILABLE: "Marked unavailable",
+  MARK_AVAILABLE: "Marked available",
 };
 
 export function describeActionVerb(action: string): string {

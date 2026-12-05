@@ -5,11 +5,11 @@ import type { POSProduct } from "@/lib/types/product";
 const visibility = vi.hoisted(() => ({ canSee: true, allowSaleWithoutStock: 0 }));
 
 vi.mock("@/lib/context/store-context", () => ({
-  useStore: () => ({ storeProfile: { allow_sale_without_stock: visibility.allowSaleWithoutStock } }),
+  useStore: () => ({ storeProfile: { allow_sale_without_stock: visibility.allowSaleWithoutStock }, t: (key: string) => key }),
 }));
 
 vi.mock("@/lib/hooks/use-permissions", () => ({
-  useHasPermission: (key: string) => key !== "view_stock_quantities" || visibility.canSee,
+  useHasPermission: (key: string) => key === "view_stock_quantities" && visibility.canSee,
 }));
 
 import { POSProductCard, type GroupedProduct } from "@/components/pos/pos-product-list";

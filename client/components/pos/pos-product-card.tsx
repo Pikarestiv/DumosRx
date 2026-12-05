@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import { Sparkles, Clock, Star } from "lucide-react";
+import { AvailabilityToggle } from "./pos-availability-toggle";
 import { formatCurrency } from "@/lib/utils";
 import type { POSProduct } from "@/lib/types/product";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
@@ -64,10 +65,18 @@ export const POSProductCard = memo(function POSProductCard({
   }
 
   const { describeStock } = useStockVisibility();
-  const level = stockLevel(product.stock, product.reorder_level);
+  const { storeProfile, t } = useStore();
+  const isUnavailable = product.is_available === false;
+  const isUntracked = product.track_stock === false;
+  const level = isUntracked ? "ok" : stockLevel(product.stock, product.reorder_level);
   const isOutOfStock = level === "out";
-  const { storeProfile } = useStore();
-  const isBlocked = isOutOfStock && !isSaleWithoutStockEnabled(storeProfile?.allow_sale_without_stock);
+  const isBlocked =
+    isUnavailable || (isOutOfStock && !isSaleWithoutStockEnabled(storeProfile?.allow_sale_without_stock));
+  const chipLabel = isUnavailable
+    ? t("unavailable")
+    : isUntracked
+      ? t("available")
+      : describeStock(product.stock, product.reorder_level);
   const capsClass = useUppercaseDisplayClass();
 
   const hasRealGeneric =
@@ -92,73 +101,76 @@ export const POSProductCard = memo(function POSProductCard({
   const subtitle = genericAndStrength || barcodeAndCategory || fallbackId;
 
   return (
-    <button
-      type="button"
-      aria-disabled={isBlocked || undefined}
-      className={`relative w-full h-full text-left p-2 sm:p-3 border rounded-xl sm:rounded-2xl transition-all duration-200 shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex flex-col justify-between outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:border-ring cursor-pointer ${cardStyle} ${isBlocked ? "opacity-75 grayscale-[0.3]" : ""}`}
-      onClick={() => addToCart(product)}
-    >
-      <div className="w-full">
-        {indicator}
+    <div className="relative w-full h-full">
+      <button
+        type="button"
+        aria-disabled={isBlocked || undefined}
+        className={`relative w-full h-full text-left p-2 sm:p-3 border rounded-xl sm:rounded-2xl transition-all duration-200 shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex flex-col justify-between outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:border-ring cursor-pointer ${cardStyle} ${isBlocked ? "opacity-75 grayscale-[0.3]" : ""}`}
+        onClick={() => addToCart(product)}
+      >
+        <div className="w-full">
+          {indicator}
 
-        {cartQuantity > 0 && (
-          <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10 flex items-center justify-center min-w-[18px] h-[18px] sm:min-w-[22px] sm:h-[22px] px-1 text-[9px] sm:text-[10px] font-bold text-primary-foreground bg-primary shadow-sm rounded-full">
-            {cartQuantity}
+          {cartQuantity > 0 && (
+            <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10 flex items-center justify-center min-w-[18px] h-[18px] sm:min-w-[22px] sm:h-[22px] px-1 text-[9px] sm:text-[10px] font-bold text-primary-foreground bg-primary shadow-sm rounded-full">
+              {cartQuantity}
+            </div>
+          )}
+
+          <ProductImage
+            imageKey={product.image_key}
+            categoryName={product.category_name}
+            productName={product.name}
+            alt=""
+            sizePx={56}
+            fit="contain"
+            zoom="overlay"
+            showImage={storeProfile?.pos_show_product_images !== 0}
+            className="w-full h-12 sm:h-20 rounded-lg sm:rounded-xl bg-primary/5 text-primary/70 mb-1.5 sm:mb-2.5"
+            iconClassName="h-4 w-4 sm:h-5 sm:w-5"
+          />
+
+          <TooltipProvider delayDuration={1000}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  title={product.name}
+                  className={`text-[11.5px] sm:text-[13px] font-semibold leading-tight mb-0.5 sm:mb-1 line-clamp-2 min-h-[2.2rem] sm:min-h-[2.5rem] flex items-start ${capsClass}`}
+                >
+                  {product.name}
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                <p className="text-xs">{product.name}</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+
+          <div className="text-[10px] sm:text-[11px] text-muted-foreground truncate mb-1 sm:mb-2">
+            {subtitle || "\u00A0"}
           </div>
-        )}
-
-        <ProductImage
-          imageKey={product.image_key}
-          categoryName={product.category_name}
-          productName={product.name}
-          alt=""
-          sizePx={56}
-          fit="contain"
-          zoom="overlay"
-          showImage={storeProfile?.pos_show_product_images !== 0}
-          className="w-full h-12 sm:h-20 rounded-lg sm:rounded-xl bg-primary/5 text-primary/70 mb-1.5 sm:mb-2.5"
-          iconClassName="h-4 w-4 sm:h-5 sm:w-5"
-        />
-
-        <TooltipProvider delayDuration={1000}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div
-                title={product.name}
-                className={`text-[11.5px] sm:text-[13px] font-semibold leading-tight mb-0.5 sm:mb-1 line-clamp-2 min-h-[2.2rem] sm:min-h-[2.5rem] flex items-start ${capsClass}`}
-              >
-                {product.name}
-              </div>
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              <p className="text-xs">{product.name}</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-
-        <div className="text-[10px] sm:text-[11px] text-muted-foreground truncate mb-1 sm:mb-2">
-          {subtitle || "\u00A0"}
         </div>
-      </div>
 
-      <div className="flex items-center justify-between w-full mt-auto pt-0.5 sm:pt-1">
-        <div className="text-[12px] sm:text-[13.5px] font-bold text-primary">
-          {formatCurrency(product.unit_price, currencyCode)}
-        </div>
-        {displayStockLevels && (
-          <div
-            className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-md ${
-              isOutOfStock
-                ? "bg-destructive/10 text-destructive"
-                : level === "low"
-                  ? "bg-amber-500/10 text-amber-600"
-                  : "bg-emerald-500/10 text-emerald-600"
-            }`}
-          >
-            {describeStock(product.stock, product.reorder_level)}
+        <div className="flex items-center justify-between w-full mt-auto pt-0.5 sm:pt-1">
+          <div className="text-[12px] sm:text-[13.5px] font-bold text-primary">
+            {formatCurrency(product.unit_price, currencyCode)}
           </div>
-        )}
-      </div>
-    </button>
+          {(displayStockLevels || isUnavailable) && (
+            <div
+              className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-md ${
+                isOutOfStock || isUnavailable
+                  ? "bg-destructive/10 text-destructive"
+                  : level === "low"
+                    ? "bg-amber-500/10 text-amber-600"
+                    : "bg-emerald-500/10 text-emerald-600"
+              }`}
+            >
+              {chipLabel}
+            </div>
+          )}
+        </div>
+      </button>
+      <AvailabilityToggle productId={product.id} productName={product.name} isAvailable={!isUnavailable} />
+    </div>
   );
 });

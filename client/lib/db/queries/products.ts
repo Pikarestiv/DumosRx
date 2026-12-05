@@ -1,4 +1,4 @@
-import { query, softDelete } from "@/lib/db/local-database";
+import { query, softDelete, update } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import type { Product, ProductWithDetails, ProductWithStockRow, POSProduct } from "@/lib/types/product";
 import type { AuditLogRow } from "@/lib/types/audit-log";
@@ -140,7 +140,19 @@ export async function getProductsWithStock(): Promise<POSProduct[]> {
     category_id: m.category_id || "",
     category_name: m.category_name || "",
     image_key: m.image_key ?? null,
+    track_stock: m.track_stock !== 0,
+    is_available: m.is_available !== 0,
+    variant_group: m.variant_group ?? null,
   }));
+}
+
+export async function setProductAvailability(productId: string, available: boolean): Promise<void> {
+  await update(
+    "products",
+    productId,
+    { is_available: available ? 1 : 0 },
+    { action: available ? AUDIT_ACTIONS.MARK_AVAILABLE : AUDIT_ACTIONS.MARK_UNAVAILABLE },
+  );
 }
 
 export interface ProductCreator {

@@ -1,4 +1,4 @@
-import { insert, update, transaction as runInTransaction } from "@/lib/db/local-database";
+import { insert, query, update, transaction as runInTransaction } from "@/lib/db/local-database";
 import { generateId } from "@/lib/db/core";
 import { getCustomerBalance } from "@/lib/db/queries/customers";
 import { recordSaleItemStock } from "@/lib/db/queries/inventory";
@@ -9,6 +9,25 @@ import type { CartItem, RedeemedOption } from "./use-pos-cart-store";
 import type { Customer } from "@/lib/types/customer";
 import type { StoreType } from "@/lib/constants/store-types";
 import { saleLineLabel } from "@/lib/utils/sale-line-label";
+import { terminology } from "@/lib/context/store-terminology";
+import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
+
+export class ProductUnavailableError extends Error {}
+
+async function assertEveryLineAvailable(cart: CartItem[], storeType: StoreType): Promise<void> {
+  const lines = cart.filter((item) => item.item_type !== "service");
+  if (lines.length === 0) return;
+  const ids = lines.map((item) => item.product_id || item.id);
+  const blocked = await query<{ id: string }>(
+    `SELECT id FROM products WHERE is_available = 0 AND id IN (${ids.map(() => "?").join(", ")}) LIMIT 1`,
+    ids,
+  );
+  const line = blocked[0] && lines.find((item) => (item.product_id || item.id) === blocked[0].id);
+  if (!line) return;
+  throw new ProductUnavailableError(
+    terminology(storeType).unavailable_toast.replace("{name}", capitalizeWords(line.name)),
+  );
+}
 
 export interface SaleWriteInput {
   cart: CartItem[];
@@ -72,6 +91,7 @@ export async function writeSaleTransaction({
   // A store-markup sale has no reseller to pay, so there's nothing to redeem later - settle it right here, at checkout, instead of leaving it si…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-payment-ts-L174
   const isStoreMarkup = isResellerSale && markupType === "store";
+  await assertEveryLineAvailable(cart, storeType);
 
   // Every write below (the sale row, its line items + stock deduction, any credit-balance update, loyalty points) must land together or not at a…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-payment-ts-L180

@@ -21,14 +21,20 @@ class PushRowWriter
 
     public function reviveConflictTarget($conflict, string $tableName, array $payload, array &$hasSyncedAtCache, $now): void
     {
-        $conflict->restore();
+        if (is_object($conflict) && \method_exists($conflict, 'trashed') && \method_exists($conflict, 'restore') && $conflict->trashed()) {
+            $conflict->restore();
+        }
 
         $authoredColumns = match ($tableName) {
             'categories' => ['name', 'description', 'parent_id', 'is_active'],
+            'product_addons' => ['store_id', 'price_override', 'sort_order'],
             default => [],
         };
 
         $conflict->forceFill(array_intersect_key($payload, array_flip($authoredColumns)));
+        if ($tableName === 'product_addons') {
+            $conflict->_deleted = false;
+        }
         $conflict->_version = (int) ($conflict->_version ?? 1) + 1;
         $this->stampSyncedAt($conflict, $hasSyncedAtCache, $now);
         $conflict->save();

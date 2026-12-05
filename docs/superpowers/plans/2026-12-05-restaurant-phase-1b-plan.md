@@ -116,7 +116,7 @@
     - `ProductAddon::booted()` dirties `parentProduct?->store?->markStorefrontDirty()` on save/delete; `Product::STOREFRONT_PUBLISHED_FIELDS` adds `'is_addon'`. `SaleItem::$fillable` adds `'product_name'`, `'parent_line_id'`; `OnlineOrderItem::$fillable` adds `'parent_line_id'`; `SaleReturnItem::$fillable` adds `'sale_item_id'`.
   - **Verify:** `php artisan test --filter=ProductAddonModelTest`.
 
-- [ ] **Task 2: Sync push/pull, restaurant-only pull scoping, idempotent push dedup & purge**
+- [x] **Task 2: Sync push/pull, restaurant-only pull scoping, idempotent push dedup & purge**
   - **Files:** Modify `app/Http/Controllers/Api/App/SyncController.php`, `app/Services/Sync/PullTenantScope.php`, `SyncWriteAuthorizer.php`, `PushPayloadNormalizer.php`, `app/Services/Admin/Concerns/CountsSyncedTableRows.php`, `app/Services/Admin/PurgedUserRowSweeper.php`; create `tests/Feature/ProductAddonsSyncTest.php`.
   - **Behaviour:**
     - `SyncController::pull()` & `CountsSyncedTableRows`: include `'product_addons'` **only if** the caller is `super_admin` OR at least one store in `$tenantScope['storeIds']` normalizes to `'restaurant'` (`StoreTypes::normalize($store->store_type) === 'restaurant'`). Pharmacy, supermarket, and hardware tills never receive `'product_addons'`.

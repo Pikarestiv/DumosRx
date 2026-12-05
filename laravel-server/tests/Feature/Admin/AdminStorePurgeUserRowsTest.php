@@ -328,7 +328,7 @@ class AdminStorePurgeUserRowsTest extends TestCase
             foreach (\Illuminate\Support\Facades\Schema::getForeignKeys($table) as $foreignKey) {
                 $parent = \App\Support\SchemaTables::unqualified($foreignKey['foreign_table']);
                 if (isset(\App\Services\Admin\PurgedUserRowSweeper::CHILDREN[$parent]) && strtolower((string) $foreignKey['on_delete']) === 'cascade'
-                    && (\App\Services\Admin\PurgedUserRowSweeper::CHILDREN[$parent][$table] ?? null) !== $foreignKey['columns'][0]) {
+                    && ! in_array($foreignKey['columns'][0], (array) (\App\Services\Admin\PurgedUserRowSweeper::CHILDREN[$parent][$table] ?? []), true)) {
                     $missing[] = "{$parent} -> {$table}.{$foreignKey['columns'][0]}";
                 }
             }

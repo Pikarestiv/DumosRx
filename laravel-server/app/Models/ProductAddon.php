@@ -23,7 +23,18 @@ class ProductAddon extends Model
 {
     use HasFactory, HasUuids, SoftDeletes;
 
-    protected $guarded = [];
+    protected $fillable = [
+        'id',
+        'store_id',
+        'parent_product_id',
+        'addon_product_id',
+        'price_override',
+        'sort_order',
+        '_version',
+        '_synced',
+        '_synced_at',
+        '_deleted',
+    ];
 
     protected $casts = [
         'price_override' => 'decimal:2',

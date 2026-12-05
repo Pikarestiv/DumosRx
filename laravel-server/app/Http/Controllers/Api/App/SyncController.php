@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Product;
+use App\Models\ProductAddon;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\RequestedProduct;
@@ -33,7 +34,9 @@ use App\Services\Sync\SyncOwnershipResolver;
 use App\Services\Sync\SyncWriteAuthorizer;
 use App\Services\Web\SyncPayloadMapper;
 use App\Services\Web\UserDeviceTracker;
+use App\Support\StoreTypes;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -262,13 +265,17 @@ class SyncController extends Controller
                         $conflict = $conflicts->findDuplicateInsertConflict($modelClass, $change['table_name'], $payload, $recordId);
                         if ($conflict) {
                             $exists = true;
-                            if (\method_exists($conflict, 'trashed') && $conflict->trashed()) {
+                            $isTrashed = \method_exists($conflict, 'trashed') && $conflict->trashed();
+                            if ($isTrashed || $change['table_name'] === 'product_addons') {
                                 $rowWriter->reviveConflictTarget($conflict, $change['table_name'], $payload, $hasSyncedAtCache, $now);
                                 $restamper->remember($conflict);
                             }
                             $idMap[$recordId] = $conflict->id;
-                            if ($change['table_name'] === 'categories' || $change['table_name'] === 'suppliers') {
+                            if (in_array($change['table_name'], ['categories', 'suppliers', 'product_addons'], true)) {
                                 $idMapByTable[$change['table_name']][$recordId] = $conflict->id;
+                            }
+                            if ($change['table_name'] === 'product_addons' && $conflict->_version !== null) {
+                                $versions['product_addons'][$conflict->id] = (int) $conflict->_version;
                             }
                         }
 
@@ -320,7 +327,17 @@ class SyncController extends Controller
 
                             $guardCorrected = $behaviourGuard->corrects($change['table_name'], $model);
                             $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
-                            $model->save();
+                            if ($model instanceof ProductAddon) {
+                                $resolvedWinner = $this->saveProductAddonOrRecoverConflict($model, $rowWriter, $payload, $hasSyncedAtCache, $now);
+                                if ($resolvedWinner !== null) {
+                                    $model = $resolvedWinner;
+                                    $idMap[$recordId] = $resolvedWinner->id;
+                                    $idMapByTable['product_addons'][$recordId] = $resolvedWinner->id;
+                                    $versions['product_addons'][$resolvedWinner->id] = (int) $resolvedWinner->_version;
+                                }
+                            } else {
+                                $model->save();
+                            }
                             if ($listingWithheld || $guardCorrected) {
                                 $listingCap->stampWithheld($model);
                             }
@@ -518,6 +535,9 @@ class SyncController extends Controller
                                     if ($isDeleted && ! $model->trashed()) {
                                         $model->delete();
                                     } elseif (! $isDeleted && $model->trashed()) {
+                                        if ($change['table_name'] === 'product_addons') {
+                                            $model->setAttribute('_deleted', false);
+                                        }
                                         $model->restore();
                                     }
                                 }
@@ -702,15 +722,21 @@ class SyncController extends Controller
 
         $tables = LegacyServicesPullGate::tables($tables, $request->header('X-App-Version'));
 
-        if (app(SyncGate::class)->isStoresOnlySetupOverridePull($request, $lastSyncedMap)) {
+        $isStoresOnlyOverride = app(SyncGate::class)->isStoresOnlySetupOverridePull($request, $lastSyncedMap);
+        if ($isStoresOnlyOverride) {
             $tables = ['stores'];
         }
 
         $user = $request->user();
         UserDeviceTracker::touch($request, $user, $this->ownership()->resolvePushStoreId($request, $user));
-        $tenantScope = $user->hasRole('super_admin')
+        $isSuperAdmin = $user->hasRole('super_admin');
+        $tenantScope = $isSuperAdmin
             ? null
             : $scoper->resolvePullTenantScope($user, $request);
+
+        if (! $isStoresOnlyOverride && $this->shouldIncludeProductAddonsInPull($isSuperAdmin, $tenantScope)) {
+            $tables[] = 'product_addons';
+        }
 
         $refusedStoreId = $tenantScope['refusedStoreId'] ?? null;
         if ($refusedStoreId !== null) {
@@ -900,8 +926,53 @@ class SyncController extends Controller
             'held_transactions' => \App\Models\HeldTransaction::class,
             'loyalty_transactions' => \App\Models\LoyaltyTransaction::class,
             'customer_payments' => \App\Models\CustomerPayment::class,
+            'product_addons' => ProductAddon::class,
         ];
 
         return $map[$tableName] ?? null;
+    }
+
+    private function shouldIncludeProductAddonsInPull(bool $isSuperAdmin, ?array $tenantScope): bool
+    {
+        if ($isSuperAdmin) {
+            return true;
+        }
+
+        if ($tenantScope === null || $tenantScope['storeIds'] === []) {
+            return false;
+        }
+
+        return Store::withTrashed()
+            ->whereIn('id', $tenantScope['storeIds'])
+            ->pluck('store_type')
+            ->contains(fn ($type) => StoreTypes::normalize($type) === 'restaurant');
+    }
+
+    private function saveProductAddonOrRecoverConflict(
+        ProductAddon $model,
+        PushRowWriter $rowWriter,
+        array $payload,
+        array &$hasSyncedAtCache,
+        $now,
+    ): ?ProductAddon {
+        try {
+            $model->save();
+
+            return null;
+        } catch (UniqueConstraintViolationException $e) {
+            $winner = ProductAddon::withTrashed()
+                ->where('parent_product_id', $model->parent_product_id)
+                ->where('addon_product_id', $model->addon_product_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $winner) {
+                throw $e;
+            }
+
+            $rowWriter->reviveConflictTarget($winner, 'product_addons', $payload, $hasSyncedAtCache, $now);
+
+            return $winner;
+        }
     }
 }

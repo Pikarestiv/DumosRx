@@ -45,6 +45,7 @@ class PullTenantScope
             'prescription_items' => $query->whereIn('prescription_id', \App\Models\Prescription::withTrashed()->select('id')->whereIn('store_id', $storeIds)),
             'purchase_order_items' => $query->whereIn('purchase_order_id', PurchaseOrder::withTrashed()->select('id')->whereIn('store_id', $storeIds)),
             'stock_batches' => $query->whereIn('product_id', Product::withTrashed()->select('id')->whereIn('store_id', $storeIds)),
+            'product_addons' => $query->whereIn('parent_product_id', Product::withTrashed()->select('id')->whereIn('store_id', $storeIds)),
             'sale_item_batches' => $query->whereIn(
                 'sale_item_id',
                 SaleItem::withTrashed()->select('id')->whereIn('sale_id', $this->tenantSaleIds($storeIds)),

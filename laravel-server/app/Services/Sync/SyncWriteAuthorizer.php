@@ -15,6 +15,7 @@ class SyncWriteAuthorizer
 {
     private const PARENT_KEYS = [
         'stock_batches' => 'product_id',
+        'product_addons' => 'parent_product_id',
         'sale_items' => 'sale_id',
         'sale_services' => 'sale_id',
         'sale_item_batches' => 'sale_item_id',
@@ -104,6 +105,16 @@ class SyncWriteAuthorizer
 
     public function repointsToForeignParent(string $tableName, array $payload, $model, array $allowedStoreIds): bool
     {
+        if ($tableName === 'product_addons') {
+            $effectiveParent = isset($payload['parent_product_id']) ? (string) $payload['parent_product_id'] : (string) $model->parent_product_id;
+            $effectiveAddon = isset($payload['addon_product_id']) ? (string) $payload['addon_product_id'] : (string) $model->addon_product_id;
+            if ($effectiveParent === (string) $model->parent_product_id && $effectiveAddon === (string) $model->addon_product_id) {
+                return false;
+            }
+
+            return ! $this->validProductAddonEndpoints($effectiveParent, $effectiveAddon, $allowedStoreIds);
+        }
+
         $parentKey = self::PARENT_KEYS[$tableName] ?? null;
         if ($parentKey === null || empty($payload[$parentKey]) || (string) $payload[$parentKey] === (string) $model->{$parentKey}) {
             return false;
@@ -121,6 +132,14 @@ class SyncWriteAuthorizer
         }
         if ($tableName === 'users') {
             return in_array($model->id, $allowedUserIds, true);
+        }
+        if ($tableName === 'product_addons') {
+            return ($model->store_id === null || in_array($model->store_id, $allowedStoreIds, true))
+                && $this->validProductAddonEndpoints(
+                    is_string($model->parent_product_id ?? null) ? $model->parent_product_id : null,
+                    is_string($model->addon_product_id ?? null) ? $model->addon_product_id : null,
+                    $allowedStoreIds,
+                );
         }
 
         $resolvedStoreId = $this->resolveChangeStoreId($tableName, $model);
@@ -148,6 +167,18 @@ class SyncWriteAuthorizer
     {
         if ($tableName === 'stores' || $tableName === 'users') {
             return true;
+        }
+
+        if ($tableName === 'product_addons') {
+            if (! empty($payload['store_id']) && ! in_array($payload['store_id'], $allowedStoreIds, true)) {
+                return false;
+            }
+
+            return $this->validProductAddonEndpoints(
+                is_string($payload['parent_product_id'] ?? null) ? $payload['parent_product_id'] : null,
+                is_string($payload['addon_product_id'] ?? null) ? $payload['addon_product_id'] : null,
+                $allowedStoreIds,
+            );
         }
 
         if ($this->namesForeignBatch($tableName, $payload, $allowedStoreIds)) {
@@ -211,6 +242,9 @@ class SyncWriteAuthorizer
         if ($tableName === 'stock_batches') {
             return isset($model->product_id) ? Product::withTrashed()->where('id', $model->product_id)->value('store_id') : null;
         }
+        if ($tableName === 'product_addons') {
+            return isset($model->parent_product_id) ? Product::withTrashed()->where('id', $model->parent_product_id)->value('store_id') : null;
+        }
         if ($tableName === 'sale_item_batches') {
             if (! isset($model->sale_item_id)) {
                 return null;
@@ -221,5 +255,32 @@ class SyncWriteAuthorizer
         }
 
         return null;
+    }
+
+    /** @param array<int, string> $allowedStoreIds */
+    private function validProductAddonEndpoints(?string $parentProductId, ?string $addonProductId, array $allowedStoreIds): bool
+    {
+        if (! $parentProductId || ! $addonProductId || $parentProductId === $addonProductId) {
+            return false;
+        }
+
+        $products = Product::withTrashed()
+            ->whereIn('id', [$parentProductId, $addonProductId])
+            ->get(['id', 'store_id', 'is_addon'])
+            ->keyBy('id');
+
+        $parent = $products->get($parentProductId);
+        $addon = $products->get($addonProductId);
+
+        if (! $parent || ! $addon || ! $parent->store_id || ! $addon->store_id) {
+            return false;
+        }
+
+        if ((bool) $parent->is_addon || ! (bool) $addon->is_addon) {
+            return false;
+        }
+
+        return $parent->store_id === $addon->store_id
+            && in_array($parent->store_id, $allowedStoreIds, true);
     }
 }

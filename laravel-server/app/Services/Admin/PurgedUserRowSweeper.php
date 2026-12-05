@@ -27,7 +27,7 @@ class PurgedUserRowSweeper
         'stock_movements' => 'performed_by',
     ];
 
-    /** @var array<string, array<string, string>> Parent table to [child table => column naming the parent]; children are swept depth first. */
+    /** @var array<string, array<string, string|list<string>>> Parent table to [child table => column(s) naming the parent]; children are swept depth first. */
     public const CHILDREN = [
         'sales' => ['sale_items' => 'sale_id', 'sale_services' => 'sale_id', 'returns' => 'sale_id'],
         'sale_items' => ['sale_item_batches' => 'sale_item_id'],
@@ -50,6 +50,7 @@ class PurgedUserRowSweeper
             'return_items' => 'product_id',
             'prescription_items' => 'product_id',
             'storefront_trimmed_listings' => 'product_id',
+            'product_addons' => ['parent_product_id', 'addon_product_id'],
         ],
     ];
 
@@ -110,16 +111,33 @@ class PurgedUserRowSweeper
             return;
         }
 
-        foreach (self::CHILDREN[$parentTable] ?? [] as $childTable => $column) {
+        foreach (self::CHILDREN[$parentTable] ?? [] as $childTable => $columnOrColumns) {
             if (! Schema::hasTable($childTable)) {
                 continue;
             }
 
+            $columns = (array) $columnOrColumns;
+            $scope = function ($query) use ($columns, $parentIds): void {
+                $query->where(function ($nested) use ($columns, $parentIds): void {
+                    foreach ($columns as $index => $column) {
+                        if ($index === 0) {
+                            $nested->whereIn($column, $parentIds);
+                        } else {
+                            $nested->orWhereIn($column, $parentIds);
+                        }
+                    }
+                });
+            };
+
             if (isset(self::CHILDREN[$childTable])) {
-                $this->sweepChildren($childTable, DB::table($childTable)->whereIn($column, $parentIds)->pluck('id')->all(), $removed);
+                $childQuery = DB::table($childTable);
+                $scope($childQuery);
+                $this->sweepChildren($childTable, $childQuery->pluck('id')->all(), $removed);
             }
 
-            $this->count($removed, $childTable, DB::table($childTable)->whereIn($column, $parentIds)->delete());
+            $deleteQuery = DB::table($childTable);
+            $scope($deleteQuery);
+            $this->count($removed, $childTable, $deleteQuery->delete());
         }
     }
 

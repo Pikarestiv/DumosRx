@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { SaleItemDetail, SaleServiceDetail } from "@/lib/types/sale";
 import type { ReturnableItem, ReturnableService } from "@/lib/hooks/use-process-return-mutation";
+import { getMaxReturnable } from "@/lib/utils/returns-calculations";
 
 export interface ItemSelection {
   selected: boolean;
@@ -23,16 +24,31 @@ export function useReturnSelection(
   const [selectedItems, setSelectedItems] = useState<Map<string, ItemSelection>>(new Map());
   const [selectedServices, setSelectedServices] = useState<Map<string, ServiceSelection>>(new Map());
 
-  const handleToggleItem = (itemId: string, maxQty: number) => {
+  const handleToggleItem = (itemId: string, maxQty: number, includeChildren = false) => {
     setSelectedItems((prev) => {
       const next = new Map(prev);
       const current = next.get(itemId);
+      const nextSelected = !current?.selected;
       next.set(itemId, {
-        selected: !current?.selected,
+        selected: nextSelected,
         quantity: current?.quantity || maxQty,
         discardQuantity: current?.discardQuantity ?? 0,
         discardReason: current?.discardReason ?? "Damaged / Broken",
       });
+      if (includeChildren) {
+        for (const child of saleItems) {
+          if (child.parent_line_id !== itemId) continue;
+          const childMax = getMaxReturnable(child);
+          if (childMax <= 0) continue;
+          const childCur = next.get(child.id);
+          next.set(child.id, {
+            selected: nextSelected,
+            quantity: childCur?.quantity || childMax,
+            discardQuantity: childCur?.discardQuantity ?? 0,
+            discardReason: childCur?.discardReason ?? "Damaged / Broken",
+          });
+        }
+      }
       return next;
     });
   };

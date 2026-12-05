@@ -205,7 +205,7 @@
     - Prefer `ri.sale_item_id = si.id` in `returned_cogs` joins with legacy fallback.
   - **Verify:** `cd client && npx vitest run __tests__/return-paired-calculations.test.ts __tests__/sales-returned-quantity.test.ts`.
 
-- [ ] **Task 14: Return Dialog parent/child selection UI**
+- [x] **Task 14: Return Dialog parent/child selection UI**
   - **Files:** Modify `components/pos/return-dialog.tsx`, `lib/hooks/use-return-selection.ts`; create `__tests__/return-dialog-addons.test.tsx`.
   - **Behaviour:** render child add-ons indented below parent in `ReturnDialog`, key selection strictly by `sale_items.id`, offer optional `"Include linked extras"` helper on parent toggle while permitting parent-only, child-only, or independent multi-parent partial returns, and surface cumulative refund cap accurately.
   - **Verify:** `cd client && npx vitest run __tests__/return-dialog-addons.test.tsx`.

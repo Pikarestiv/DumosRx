@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/table";
 import { calculateProportionalRefund } from "@/lib/utils/pos-calculations";
 import { getMaxReturnable } from "@/lib/utils/returns-calculations";
+import { groupParentAndChildLines } from "@/lib/utils/sale-lines-hierarchy";
+import { formatCurrency } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getSaleById, getTransactionDetails } from "@/lib/db/queries/sales";
@@ -52,13 +54,23 @@ export function ReturnDialog({
   const [reason, setReason] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
   const [freshSale, setFreshSale] = useState<SaleWithDetails | null>(null);
+  const [includeLinkedExtras, setIncludeLinkedExtras] = useState(false);
 
   const { data: detailsData, isLoading: loadingSaleItems } = useQuery({
     ...queryKeys.sales.transactionDetails(sale?.id),
     queryFn: () => (sale ? getTransactionDetails(sale.id, storeType) : Promise.resolve(null)),
     enabled: !!sale,
   });
-  const saleItems = detailsData?.items || [];
+  const saleItems = useMemo(
+    () =>
+      groupParentAndChildLines(
+        detailsData?.items || [],
+        (item) => item.id,
+        (item) => item.parent_line_id,
+      ),
+    [detailsData?.items],
+  );
+  const hasLinkedAddons = saleItems.some((item) => Boolean(item.parent_line_id));
   const saleServices = detailsData?.services || [];
   const returnMutation = useProcessReturnMutation();
 
@@ -91,11 +103,22 @@ export function ReturnDialog({
     0,
   );
   const saleSubtotal = sale?.subtotal || 0;
+  const alreadyRefundedAmount = (detailsData?.returnsData || []).reduce(
+    (sum, r) => sum + Number(r.total_refunded || 0),
+    0,
+  );
+  const saleTotalAmount = sale?.total_amount ?? sale?.total;
+  const remainingRefundableCap =
+    saleTotalAmount !== undefined
+      ? Math.max(0, saleTotalAmount - alreadyRefundedAmount)
+      : undefined;
   const totalRefund = calculateProportionalRefund({
     itemsSubtotal: itemsSubtotal + servicesSubtotal,
     saleSubtotal,
     saleTaxAmount: sale?.tax_amount || 0,
     saleDiscountAmount: sale?.discount_total ?? sale?.discount_amount ?? 0,
+    saleTotalAmount,
+    alreadyRefundedAmount,
   });
 
   const commissionOwedBack =
@@ -170,6 +193,20 @@ export function ReturnDialog({
         }
       >
         <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+          {hasLinkedAddons && (
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs">
+              <label htmlFor="include-linked-extras" className="flex items-center gap-2 font-medium cursor-pointer">
+                <input
+                  id="include-linked-extras"
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-gray-300 text-accent focus:ring-accent"
+                  checked={includeLinkedExtras}
+                  onChange={(e) => setIncludeLinkedExtras(e.target.checked)}
+                />
+                Include linked extras when selecting a main item
+              </label>
+            </div>
+          )}
           <div className="border rounded-lg overflow-x-auto">
             <Table>
               <TableHeader>
@@ -206,7 +243,7 @@ export function ReturnDialog({
                         maxQty={maxQty}
                         currencyCode={currencyCode}
                         isSpotSourced={isSpotSourcedSaleLine(item, spotSourcedProductIds)}
-                        onToggle={() => handleToggleItem(item.id, maxQty)}
+                        onToggle={() => handleToggleItem(item.id, maxQty, includeLinkedExtras)}
                         onQtyChange={(qty) => handleQtyChange(item.id, qty, maxQty)}
                         onDiscardQtyChange={(dQty) => handleDiscardQtyChange(item.id, dQty)}
                         onDiscardReasonChange={(dReason) => handleDiscardReasonChange(item.id, dReason)}
@@ -232,6 +269,21 @@ export function ReturnDialog({
                   })}
               </TableBody>
             </Table>
+          </div>
+
+          <div
+            data-testid="return-refund-preview"
+            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-sm"
+          >
+            <span className="font-medium">
+              Refund total: {formatCurrency(totalRefund, currencyCode)}
+            </span>
+            {alreadyRefundedAmount > 0 && remainingRefundableCap !== undefined && (
+              <span className="text-xs text-muted-foreground">
+                Previously refunded: {formatCurrency(alreadyRefundedAmount, currencyCode)} · Remaining cap:{" "}
+                {formatCurrency(remainingRefundableCap, currencyCode)}
+              </span>
+            )}
           </div>
 
           <div className="grid gap-2 mt-4">

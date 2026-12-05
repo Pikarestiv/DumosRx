@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: OrderPageProps): Promise<Meta
   const data = await getStorefrontData(store_slug);
   const locale = resolveLocale(data?.storefront?.locale);
 
-  return buildStorefrontOrderMetadata(store_slug, data?.store, locale);
+  return buildStorefrontOrderMetadata(store_slug, data?.store, locale, data?.storefront);
 }
 
 export default async function OrderPage({ params }: OrderPageProps) {

@@ -20,6 +20,10 @@ export interface Product {
   is_controlled?: number;
   image_key?: string | null;
   location?: string | null;
+  track_stock?: number | null;
+  is_available?: number | null;
+  variant_group?: string | null;
+  is_addon?: number | null;
 }
 
 // Row shape returned by getProductsWithDetails():
@@ -61,6 +65,9 @@ export interface POSProduct {
   category_name?: string;
   reorder_level?: number;
   image_key?: string | null;
+  track_stock?: boolean;
+  is_available?: boolean;
+  variant_group?: string | null;
 }
 
 /** snake_case payload built by AddProductDialog's submit handler: the shape
@@ -86,6 +93,10 @@ export interface NewProductPayload {
   show_online?: number;
   requires_prescription?: number;
   is_controlled?: number;
+  track_stock?: number | null;
+  is_available?: number | null;
+  variant_group?: string | null;
+  is_addon?: number | null;
 }
 
 export interface ProductViewModel {

@@ -107,6 +107,10 @@ const SYNC_COLUMN_MIGRATIONS: { table: string; columns: string[] }[] = [
       "store_id TEXT",
       "image_key TEXT",
       "location TEXT",
+      "track_stock INTEGER",
+      "is_available INTEGER",
+      "variant_group TEXT",
+      "is_addon INTEGER",
     ],
   },
   {
@@ -214,6 +218,7 @@ const SYNC_COLUMN_MIGRATIONS: { table: string; columns: string[] }[] = [
       "_deleted INTEGER DEFAULT 0",
       "store_id TEXT",
       "list_price REAL",
+      "product_name TEXT",
     ],
   },
   {

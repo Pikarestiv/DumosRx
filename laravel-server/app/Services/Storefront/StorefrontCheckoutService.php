@@ -7,6 +7,7 @@ use App\Exceptions\StorefrontStockUnavailableException;
 use App\Models\Notification;
 use App\Models\OnlineOrder;
 use App\Models\OnlineOrderItem;
+use App\Models\Product;
 use App\Models\Service;
 use App\Models\StockBatch;
 use App\Models\Store;
@@ -45,17 +46,27 @@ class StorefrontCheckoutService
     /**
      * @param  array<int, array<string, mixed>>  $orderItems
      * @param  array<string, string>  $productNames
+     * @param  Collection<string, Product>|null  $products  keyed by id, carrying track_stock and is_available
      */
-    public function checkAvailability(Store $store, array $orderItems, array $productNames): ?JsonResponse
+    public function checkAvailability(Store $store, array $orderItems, array $productNames, ?Collection $products = null): ?JsonResponse
     {
         foreach ($orderItems as $item) {
             if (empty($item['product_id'])) {
                 continue;
             }
 
-            if ($this->availableQuantity($store, $item['product_id']) < $item['quantity']) {
-                $name = $productNames[$item['product_id']] ?? 'this item';
+            $product = $products?->get($item['product_id']);
+            $name = $productNames[$item['product_id']] ?? 'this item';
 
+            if ($product?->is_available === false) {
+                return response()->json(['message' => "{$name} is not available right now."], 422);
+            }
+
+            if ($product?->track_stock === false) {
+                continue;
+            }
+
+            if ($this->availableQuantity($store, $item['product_id']) < $item['quantity']) {
                 return response()->json([
                     'message' => "Insufficient stock for {$name}.",
                 ], 422);
@@ -101,7 +112,7 @@ class StorefrontCheckoutService
             ];
         }
 
-        $stockError = $this->checkAvailability($store, $orderItems, $productNames);
+        $stockError = $this->checkAvailability($store, $orderItems, $productNames, $products);
         if ($stockError) {
             return [0.0, [], $stockError, $productNames];
         }
@@ -199,7 +210,10 @@ class StorefrontCheckoutService
             $order = DB::transaction(function () use ($store, $validated, $totalAmount, $paymentStatus, $orderItems, $productNames, $intent) {
                 Store::where('id', $store->id)->lockForUpdate()->first();
 
-                $stockError = $this->checkAvailability($store, $orderItems, $productNames);
+                $flags = Product::whereIn('id', collect($orderItems)->pluck('product_id')->filter()->all())
+                    ->get(['id', 'track_stock', 'is_available'])
+                    ->keyBy('id');
+                $stockError = $this->checkAvailability($store, $orderItems, $productNames, $flags);
                 if ($stockError) {
                     throw new StorefrontStockUnavailableException($stockError);
                 }

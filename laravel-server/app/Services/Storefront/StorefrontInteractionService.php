@@ -4,8 +4,11 @@ namespace App\Services\Storefront;
 
 use App\Models\Notification;
 use App\Models\OnlineOrder;
+use App\Models\Product;
+use App\Models\Store;
 use App\Models\StorefrontPrescription;
 use App\Models\User;
+use App\Support\StoreTypes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -66,7 +69,7 @@ class StorefrontInteractionService
                 'customer_name' => $maskedName,
                 'created_at' => $order->created_at?->toIso8601String(),
                 'items' => $order->items->map(fn ($item) => [
-                    'product_name' => $item->product->name ?? 'Medicine Item',
+                    'product_name' => $this->lineName($item->product, $order->store),
                     'quantity' => $item->quantity,
                     'is_service' => false,
                 ])->concat($order->serviceItems->map(fn ($item) => [
@@ -76,6 +79,19 @@ class StorefrontInteractionService
                 ]))->values(),
             ],
         ]);
+    }
+
+    private function lineName(?Product $product, ?Store $store): string
+    {
+        if (! $product) {
+            return 'Medicine Item';
+        }
+
+        $size = trim((string) $product->strength);
+
+        return $size === '' || StoreTypes::normalize($store?->store_type) === 'pharmacy'
+            ? $product->name
+            : "{$product->name} – {$size}";
     }
 
     public function uploadPrescription(string $storeSlug, Request $request): JsonResponse

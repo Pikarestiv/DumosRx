@@ -39,8 +39,9 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'unit_of_measure', type: 'string', nullable: true),
         new OA\Property(property: 'selling_price', type: 'number'),
         new OA\Property(property: 'requires_prescription', type: 'boolean'),
-        new OA\Property(property: 'in_stock', type: 'boolean'),
-        new OA\Property(property: 'stock_quantity', type: 'number', description: 'Units on hand at the selected branch, before pending online orders; absent for a response that predates it'),
+        new OA\Property(property: 'in_stock', type: 'boolean', description: 'Available and (untracked, or stock on hand)'),
+        new OA\Property(property: 'is_available', type: 'boolean', description: 'False when the owner marked it sold out / unavailable'),
+        new OA\Property(property: 'stock_quantity', type: 'number', description: 'Units on hand at the selected branch, before pending online orders; absent for an untracked item or a response that predates it'),
         new OA\Property(property: 'image_url', type: 'string', nullable: true, description: 'Public CDN URL of the product image; null when the product has none or product images are not configured.'),
         new OA\Property(property: 'category', type: 'string', nullable: true),
     ],
@@ -67,8 +68,9 @@ class StorefrontProductResource extends JsonResource
             'selling_price' => $product->selling_price,
             'requires_prescription' => (bool) $product->requires_prescription,
             'image_url' => app(ProductImageService::class)->publicUrl($product->image_key),
-            'stock_quantity' => $this->stockQuantity(),
-            'in_stock' => $this->stockQuantity() > 0,
+            'stock_quantity' => $this->when($product->track_stock !== false, fn () => $this->stockQuantity()),
+            'is_available' => $product->is_available !== false,
+            'in_stock' => $product->is_available !== false && ($product->track_stock === false || $this->stockQuantity() > 0),
             'category' => $this->whenLoaded('category', fn () => $product->category
                 ? ['id' => $product->category->id, 'name' => $product->category->name]
                 : null),

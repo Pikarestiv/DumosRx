@@ -125,11 +125,14 @@ class Product extends Model
      */
     public function scopeInStockFirstAt(Builder $query, string $storeId): Builder
     {
-        return $query->orderByDesc(
-            DB::table('stock_batches')
-                ->selectRaw('CASE WHEN COALESCE(SUM(quantity), 0) > 0 THEN 1 ELSE 0 END')
-                ->whereColumn('stock_batches.product_id', 'products.id')
-                ->where(fn ($q) => $q->where('stock_batches.store_id', $storeId)->orWhereNull('stock_batches.store_id'))
+        $hasStock = DB::table('stock_batches')
+            ->selectRaw('CASE WHEN COALESCE(SUM(quantity), 0) > 0 THEN 1 ELSE 0 END')
+            ->whereColumn('stock_batches.product_id', 'products.id')
+            ->where(fn ($q) => $q->where('stock_batches.store_id', $storeId)->orWhereNull('stock_batches.store_id'));
+
+        return $query->orderByRaw(
+            'CASE WHEN products.track_stock = 0 THEN 1 ELSE ('.$hasStock->toSql().') END DESC',
+            $hasStock->getBindings(),
         );
     }
 

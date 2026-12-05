@@ -9,6 +9,7 @@ import type { CartItem, RedeemedOption } from "./use-pos-cart-store";
 import type { Customer } from "@/lib/types/customer";
 import type { StoreType } from "@/lib/constants/store-types";
 import { saleLineLabel } from "@/lib/utils/sale-line-label";
+import { orderParentLinesFirst } from "@/lib/utils/sale-lines-hierarchy";
 import { terminology } from "@/lib/context/store-terminology";
 import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
 
@@ -203,7 +204,10 @@ export async function writeSaleTransaction({
       }),
     }, { correlationId: newSaleId });
 
-    for (const item of cart) {
+    const cartLineToSaleItemId = new Map<string, string>();
+    const orderedCart = orderParentLinesFirst(cart, (item) => item.parent_cart_line_id);
+
+    for (const item of orderedCart) {
       if (item.item_type === "service") {
         await insert(
           "sale_services",
@@ -220,7 +224,10 @@ export async function writeSaleTransaction({
         );
       } else if (item.is_spot_sourced) {
         const sourcingCost = item.sourcing_cost ?? item.cost_price ?? 0;
-        await recordSaleItemStock({
+        const parentSaleItemId = item.parent_cart_line_id
+          ? cartLineToSaleItemId.get(item.parent_cart_line_id) ?? null
+          : null;
+        const saleItemId = await recordSaleItemStock({
           saleId: newSaleId,
           productId: item.product_id || item.id,
           quantity: item.quantity,
@@ -233,9 +240,14 @@ export async function writeSaleTransaction({
           recordShortfallAsOwed: false,
           isSpotSourced: true,
           productName: saleLineLabel(item.name, item.strength, storeType),
+          parentLineId: parentSaleItemId,
         });
+        cartLineToSaleItemId.set(item.id, saleItemId);
       } else {
-        await recordSaleItemStock({
+        const parentSaleItemId = item.parent_cart_line_id
+          ? cartLineToSaleItemId.get(item.parent_cart_line_id) ?? null
+          : null;
+        const saleItemId = await recordSaleItemStock({
           saleId: newSaleId,
           productId: item.product_id || item.id,
           quantity: item.quantity,
@@ -247,7 +259,9 @@ export async function writeSaleTransaction({
           correlationId: newSaleId,
           recordShortfallAsOwed,
           productName: saleLineLabel(item.name, item.strength, storeType),
+          parentLineId: parentSaleItemId,
         });
+        cartLineToSaleItemId.set(item.id, saleItemId);
       }
     }
 

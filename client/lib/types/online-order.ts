@@ -1,6 +1,7 @@
 export interface OnlineOrderItem {
   id: string;
   product_id: string;
+  parent_line_id?: string | null;
   quantity: number;
   unit_price: number;
   subtotal: number;

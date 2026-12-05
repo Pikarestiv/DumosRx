@@ -8,6 +8,7 @@ import type { Sale, SaleWithDetails, SaleItemDetail, ReturnRecord, ReturnItemDet
 import type { StockBatch } from "@/lib/types/stock-batch";
 import type { StoreType } from "@/lib/constants/store-types";
 import { withResolvedSaleLineNames, type SaleLineNameSource } from "@/lib/utils/sale-line-label";
+import { groupParentAndChildLines } from "@/lib/utils/sale-lines-hierarchy";
 
 export async function getSaleItems(saleId: string, storeType: StoreType) {
   // Products joined unfiltered on purpose, so a deleted product still names the
@@ -16,7 +17,11 @@ export async function getSaleItems(saleId: string, storeType: StoreType) {
     "SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength FROM sale_items si JOIN products m ON si.product_id = m.id WHERE si.sale_id = ?",
     [saleId]
   );
-  return withResolvedSaleLineNames(rows, storeType);
+  return groupParentAndChildLines(
+    withResolvedSaleLineNames(rows, storeType),
+    (row) => row.id,
+    (row) => row.parent_line_id,
+  );
 }
 
 export async function getTransactionDetails(saleId: string, storeType: StoreType) {
@@ -70,7 +75,8 @@ export async function getTransactionDetails(saleId: string, storeType: StoreType
     }
 
     const services = await getSaleServices(saleId).catch(() => [] as SaleServiceDetail[]);
-    return { items, returnsData, stockReconciliation, services };
+    const orderedItems = groupParentAndChildLines(items, (row) => row.id, (row) => row.parent_line_id);
+    return { items: orderedItems, returnsData, stockReconciliation, services };
   } catch (error) {
     console.error("Failed to fetch transaction details:", error);
     

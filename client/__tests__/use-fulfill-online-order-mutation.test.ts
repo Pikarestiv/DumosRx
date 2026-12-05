@@ -365,4 +365,56 @@ describe("useFulfillOnlineOrderMutation", () => {
       expect(owedRows()).toEqual([]);
     });
   });
+
+  describe("online orders with linked add-ons", () => {
+    it("aggregates stock gaps across multiple lines sharing the same add-on product_id", async () => {
+      seedProductWithBatch("cola", 300, 3);
+      db.run(`INSERT INTO products (id, name, selling_price, track_stock) VALUES ('pizza', 'Chicken Pizza', 7000, 0)`);
+      const { findOnlineOrderStockGaps } = await import("@/lib/hooks/use-fulfill-online-order-mutation");
+
+      const gaps = await findOnlineOrderStockGaps({
+        ...order,
+        id: "order-gaps",
+        items: [
+          { id: "oi1", product_id: "pizza", quantity: 1, unit_price: 7000, subtotal: 7000, parent_line_id: null, product: { name: "Chicken Pizza" } },
+          { id: "oi2", product_id: "cola", quantity: 2, unit_price: 500, subtotal: 1000, parent_line_id: "oi1", product: { name: "Canned Cola" } },
+          { id: "oi3", product_id: "pizza", quantity: 1, unit_price: 7000, subtotal: 7000, parent_line_id: null, product: { name: "Chicken Pizza" } },
+          { id: "oi4", product_id: "cola", quantity: 2, unit_price: 500, subtotal: 1000, parent_line_id: "oi3", product: { name: "Canned Cola" } },
+        ],
+      });
+
+      expect(gaps).toEqual([{ productId: "cola", productName: "Canned Cola", requested: 4, available: 3 }]);
+    });
+
+    it("maps online_order_items.parent_line_id onto persisted sale_items rows", async () => {
+      db.run(`INSERT INTO products (id, name, selling_price, track_stock) VALUES ('pizza', 'Chicken Pizza', 7000, 0)`);
+      db.run(`INSERT INTO products (id, name, selling_price, track_stock, is_addon) VALUES ('cheese', 'Extra Cheese', 500, 0, 1)`);
+      const { useFulfillOnlineOrderMutation } = await import("@/lib/hooks/use-fulfill-online-order-mutation");
+      const { result } = renderHook(() => useFulfillOnlineOrderMutation(), { wrapper });
+
+      await act(async () => {
+        await result.current.mutateAsync({
+          order: {
+            ...order,
+            id: "order-addons-1",
+            total_amount: 8000,
+            items: [
+              // Put child before parent intentionally to test parent-first persistence.
+              { id: "oi-c1", product_id: "cheese", quantity: 2, unit_price: 500, subtotal: 1000, parent_line_id: "oi-p1", product: { name: "Extra Cheese" } },
+              { id: "oi-p1", product_id: "pizza", quantity: 1, unit_price: 7000, subtotal: 7000, parent_line_id: null, product: { name: "Chicken Pizza" } },
+            ],
+          },
+          storeId: "store1",
+          cashierId: "cashier1",
+          storeType: "restaurant",
+        });
+      });
+
+      const rows = db.exec(`SELECT id, product_id, parent_line_id FROM sale_items`)[0].values as [string, string, string | null][];
+      const parent = rows.find((r) => r[1] === "pizza");
+      const child = rows.find((r) => r[1] === "cheese");
+      expect(parent?.[2]).toBeNull();
+      expect(child?.[2]).toBe(parent?.[0]);
+    });
+  });
 });

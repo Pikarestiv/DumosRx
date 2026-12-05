@@ -28,6 +28,7 @@ interface RecordSaleItemStockParams {
   /** Sourced on the spot externally: write sale_items and bypass shelf batch deduction. */
   isSpotSourced?: boolean;
   productName?: string | null;
+  parentLineId?: string | null;
 }
 
 interface ShortfallCompensation {
@@ -91,12 +92,14 @@ async function writeSaleItemStock({
   recordShortfallAsOwed,
   isSpotSourced = false,
   productName = null,
+  parentLineId = null,
 }: RecordSaleItemStockParams) {
   const untracked = !isSpotSourced && !(await productTracksStock(productId));
   if (isSpotSourced || untracked) {
     return insert("sale_items", {
       sale_id: saleId,
       product_id: productId,
+      parent_line_id: parentLineId ?? null,
       product_name: productName,
       stock_batch_id: null,
       quantity,
@@ -202,6 +205,7 @@ async function writeSaleItemStock({
   const saleItemId = await insert("sale_items", {
     sale_id: saleId,
     product_id: productId,
+    parent_line_id: parentLineId ?? null,
     product_name: productName,
     stock_batch_id: batches[0]?.id || null,
     quantity,

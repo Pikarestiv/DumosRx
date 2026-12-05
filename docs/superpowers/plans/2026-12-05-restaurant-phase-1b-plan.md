@@ -189,7 +189,7 @@
     - Clicking/scanning an item with linked add-ons opens `PosAddonPickerDialog`, showing `per_unit_qty`, effective prices, and unavailable/out-of-stock states; cart renders children indented under parent.
   - **Verify:** `cd client && npx vitest run __tests__/pos-addon-picker-and-guards.test.tsx`.
 
-- [ ] **Task 12: Sale `parent_line_id` persistence, receipts & online-order fulfilment**
+- [x] **Task 12: Sale `parent_line_id` persistence, receipts & online-order fulfilment**
   - **Files:** Create `lib/utils/sale-lines-hierarchy.ts`; modify `lib/db/queries/inventory-sale-stock.ts`, `lib/hooks/pos-sale-writer.ts`, `lib/db/queries/sales.ts`, `sale-line-summary-sql.ts`, `cart-to-receipt-transaction.ts`, `sale-to-receipt-transaction.ts`, `receipt-view.tsx`, `proforma-preview-dialog.tsx`, `transaction-details-dialog.tsx`, `transaction-items-view.tsx`, `online-order.ts`, `online-orders-modal.tsx`, `lib/hooks/use-fulfill-online-order-mutation.ts`; create `__tests__/pos-sale-addon-persistence.test.ts`, update `__tests__/use-fulfill-online-order-mutation.test.ts`.
   - **Behaviour:** write parent `sale_items` first and link children via `parent_line_id`; format receipts/proformas/details with indented add-ons; aggregate online-order stock gaps per `product_id` and map `online_order_items.parent_line_id -> sale_items.parent_line_id`; count parent/standalone items cleanly in `SALE_UNIT_COUNT_SQL`.
   - **Verify:** `cd client && npx vitest run __tests__/pos-sale-addon-persistence.test.ts __tests__/use-fulfill-online-order-mutation.test.ts`.

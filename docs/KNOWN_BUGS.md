@@ -496,6 +496,13 @@ suggested tackle order rather than a strict ranking.
 - **Why it may matter:** link-preview crawlers read a limited number of bytes; if WhatsApp's limit is below that offset it never sees the tags. Not confirmed: needs the `curl` and Sharing Debugger checks in `web/AGENTS.md` on production.
 - **Fix, if confirmed:** drop `experimental.inlineCss` (CSS ships as a cached `<link>` file; re-check the storefront Lighthouse score, which is why it was turned on) or trim the global CSS.
 
+
+#### A-455. `laravel-server/` — a partial product update resets `pack_size` and `unit_of_measure`
+- **Found:** 2026-12-05, read from source during the restaurant menu-items old-client investigation; not reproduced.
+- **What's wrong:** `PushPayloadNormalizer` (`:147-157`) writes `pack_size = 1` and `unit_of_measure = 'piece'` whenever the payload omits them, and it runs on UPDATE as well as INSERT; `PushRowWriter` (`:57-64`) repeats the reset after the fill. Any edit that sends only some fields, such as `show_online` from `product-visibility.ts`, resets both columns on the server.
+- **Who it affects:** nobody today, because the client never edits those two fields. It becomes real as soon as one of them is editable, and it is the exact failure the new product columns must avoid.
+- **Fix:** apply the defaults on INSERT only, and test that a partial UPDATE leaves every other column unchanged.
+
 #### A-449. `client/` — confirming the setup tab's store switch also runs its cancel handler, which logs out
 - **Found:** 2026-12-04, while reusing the dialog for `/start`. Read from source only, not seen in a browser.
 - **What's wrong:** `ConfirmDialog.handleConfirm` calls `onOpenChange(false)` after `onConfirm` resolves, and the setup tab's `StoreSwitchConfirmDialog` maps a close to `cancelCloudRestoreSwitch()`, which calls `logout()`. So right after "Wipe & Sync New Store" starts the sync, the session user is cleared; the sync's own `login(email)` at the end appears to restore it, so the effect may be invisible. `/start` guards its own cancel with a ref and is not affected.

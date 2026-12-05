@@ -24,6 +24,7 @@ interface SourceProductRow {
   bulk_unit: string | null;
   units_per_bulk: number | null;
   location: string | null;
+  variant_group: string | null;
 }
 
 export async function getSourceProduct(
@@ -138,6 +139,7 @@ export async function createDestProduct(
       bulk_unit: product.bulk_unit ?? null,
       units_per_bulk: product.units_per_bulk ?? 1,
       location: product.location ?? null,
+      variant_group: product.variant_group ?? null,
       show_online: product.is_controlled ? 0 : 1,
       store_id: destStoreId,
     },

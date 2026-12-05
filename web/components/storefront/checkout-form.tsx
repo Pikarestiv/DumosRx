@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/store/use-cart-store";
-import { checkoutLine, isServiceLine } from "@/lib/storefront-cart-lines";
+import { checkoutLine, getCartLineId, isServiceLine } from "@/lib/storefront-cart-lines";
 import { useCartRepricing } from "@/lib/store/use-cart-repricing";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -308,10 +308,18 @@ export function CheckoutForm({ storeSlug, paymentInstructions, deliveryAvailable
             <CardTitle>{t("checkout.summary")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {cart.items.map(item => (
-              <div key={item.id} className="flex justify-between text-sm">
-                <span>{toDisplayTitle(item.name)} (x{item.quantity}){isServiceLine(item) ? ` · ${t("booking.tag")}` : ""}</span>
-                <span className="font-medium">{money(item.price * item.quantity, currency)}</span>
+            {cart.items.map((item) => (
+              <div key={getCartLineId(item)} className="space-y-1">
+                <div className="flex justify-between text-sm">
+                  <span>{toDisplayTitle(item.name)} (x{item.quantity}){isServiceLine(item) ? ` · ${t("booking.tag")}` : ""}</span>
+                  <span className="font-medium">{money(item.price * item.quantity, currency)}</span>
+                </div>
+                {item.addons?.map((addon) => (
+                  <div key={addon.productId} className="flex justify-between pl-4 text-xs text-muted-foreground">
+                    <span>+ {addon.perUnitQuantity * item.quantity} × {toDisplayTitle(addon.name)}</span>
+                    <span>{money(addon.price * addon.perUnitQuantity * item.quantity, currency)}</span>
+                  </div>
+                ))}
               </div>
             ))}
             <div className="border-t pt-4 flex justify-between font-bold text-lg">

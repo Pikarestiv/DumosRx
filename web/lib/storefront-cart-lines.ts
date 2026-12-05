@@ -31,5 +31,19 @@ export function cartLineUnitTotal(item: CartItem): number {
   return item.price + addonsUnit;
 }
 
-export const checkoutLine = (item: CartItem) =>
-  isServiceLine(item) ? { service_id: item.id, quantity: item.quantity } : { product_id: item.id, quantity: item.quantity };
+export const checkoutLine = (item: CartItem) => {
+  if (isServiceLine(item)) {
+    return { service_id: item.id, quantity: item.quantity };
+  }
+  const line = { product_id: getCartProductId(item), quantity: item.quantity };
+  if (item.addons && item.addons.length > 0) {
+    return {
+      ...line,
+      addons: item.addons.map((addon) => ({
+        product_id: addon.productId,
+        per_unit_quantity: addon.perUnitQuantity,
+      })),
+    };
+  }
+  return line;
+};

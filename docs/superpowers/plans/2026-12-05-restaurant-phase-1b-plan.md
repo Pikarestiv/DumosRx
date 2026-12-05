@@ -217,7 +217,7 @@
   - **Behaviour:** Zustand persist v3 migration; distinct `lineId` per add-on configuration; `useCartRepricing` requests `/products?ids=` with deduplicated root `productId`s (never `lineId`!), refreshes parent & linked `price_override` prices from `StorefrontProduct.addons`, drops unavailable/unlinked entries without corrupting valid lines.
   - **Verify:** `cd web && npx vitest run __tests__/storefront-addon-cart.test.ts __tests__/checkout-redirect-and-reprice.test.tsx`.
 
-- [ ] **Task 16: Web `AddonPickerDialog`, cart display & checkout submission (`per_unit_quantity`)**
+- [x] **Task 16: Web `AddonPickerDialog`, cart display & checkout submission (`per_unit_quantity`)**
   - **Files:** Create `web/components/storefront/addon-picker-dialog.tsx`; modify `web/components/storefront/product-card.tsx`, `storefront-cart.tsx`, `checkout-form.tsx`, `web/lib/storefront-cart-lines.ts`; update `__tests__/checkout-form.test.tsx`, create `__tests__/storefront-addon-picker.test.tsx`.
   - **Behaviour:** products with `addons` open `AddonPickerDialog` (`per_unit_quantity`), cart/checkout display chosen add-ons under parent with computed totals, and `checkoutLine()` submits `addons: [{ product_id, per_unit_quantity }]`.
   - **Verify:** `cd web && npx vitest run __tests__/storefront-addon-picker.test.tsx __tests__/checkout-form.test.tsx`.

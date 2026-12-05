@@ -10,7 +10,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useCart, type CartItem, type ScopedCart } from "@/lib/store/use-cart-store";
-import { isServiceLine } from "@/lib/storefront-cart-lines";
+import { cartLineUnitTotal, getCartLineId, isServiceLine } from "@/lib/storefront-cart-lines";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provider";
@@ -78,7 +78,7 @@ export function StorefrontCart({ storeSlug, currency }: StorefrontCartProps) {
           ) : (
             <ul aria-label={t("cart.items")} className="divide-y">
               {cart.items.map((item) => (
-                <CartLine key={item.id} item={item} currency={currency} cart={cart} />
+                <CartLine key={getCartLineId(item)} item={item} currency={currency} cart={cart} />
               ))}
             </ul>
           )}
@@ -120,7 +120,16 @@ function CartLine({
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="font-semibold leading-snug break-words">{name}</p>
         {isServiceLine(item) ? <p className="text-xs uppercase tracking-wide opacity-70">{t("booking.tag")}</p> : null}
-        <p className="text-sm text-primary tabular-nums">{money(item.price, currency)}</p>
+        {item.addons?.length ? (
+          <ul className="space-y-0.5 pl-3 text-xs opacity-75">
+            {item.addons.map((addon) => (
+              <li key={addon.productId}>
+                + {addon.perUnitQuantity * item.quantity} × {toDisplayTitle(addon.name)} ({money(addon.price, currency)})
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="text-sm text-primary tabular-nums">{money(cartLineUnitTotal(item), currency)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <Button
@@ -129,7 +138,9 @@ function CartLine({
           className="h-8 w-8"
           aria-label={t("cart.decrease", { name })}
           onClick={() =>
-            item.quantity > 1 ? cart.updateQuantity(item.id, item.quantity - 1) : cart.removeItem(item.id)
+            item.quantity > 1
+              ? cart.updateQuantity(getCartLineId(item), item.quantity - 1)
+              : cart.removeItem(getCartLineId(item))
           }
         >
           <Minus className="h-3 w-3" />
@@ -142,7 +153,7 @@ function CartLine({
           size="icon"
           className="h-8 w-8"
           aria-label={t("cart.increase", { name })}
-          onClick={() => cart.updateQuantity(item.id, item.quantity + 1)}
+          onClick={() => cart.updateQuantity(getCartLineId(item), item.quantity + 1)}
         >
           <Plus className="h-3 w-3" />
         </Button>
@@ -151,7 +162,7 @@ function CartLine({
           size="icon"
           className="h-8 w-8 ml-1 text-destructive hover:text-destructive/80"
           aria-label={t("cart.remove", { name })}
-          onClick={() => cart.removeItem(item.id)}
+          onClick={() => cart.removeItem(getCartLineId(item))}
         >
           <X className="h-4 w-4" />
         </Button>

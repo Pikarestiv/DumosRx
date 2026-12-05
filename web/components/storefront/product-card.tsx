@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { AddonPickerDialog } from "@/components/storefront/addon-picker-dialog";
+
 import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provider";
 import { CategoryTile } from "@/components/storefront/category-tile";
-import { useCart } from "@/lib/store/use-cart-store";
+import { useCart, type CartAddonItem } from "@/lib/store/use-cart-store";
 import { toDisplayTitle } from "@/lib/storefront-display";
 import { isPriceOnRequest, nameWithSize, phoneLink, stockHint, whatsappLink, type StockHint } from "@/lib/storefront-product";
 import { ADD_BUTTON, CARD_SURFACE, FOCUS_RING, PRICE_FONT } from "@/lib/storefront-styles";
@@ -47,12 +50,30 @@ export function ProductCard({ product, storeSlug, currency, whatsapp, phone, sto
   const askLink = onRequest ? whatsappLink(whatsapp, t("card.askMessage", { name: displayName })) : null;
   const callLink = onRequest && !askLink ? phoneLink(phone) : null;
 
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const addons = product.addons ?? [];
+
+  const handleConfirmAddons = (selectedAddons: CartAddonItem[], quantity: number) => {
+    const cartName = nameWithSize(product.name, product.strength, storeType);
+    if (selectedAddons.length > 0) {
+      cart.addItem({ id: product.id, productId: product.id, name: cartName, price, quantity, addons: selectedAddons });
+    } else {
+      cart.addItem({ id: product.id, name: cartName, price, quantity });
+    }
+    toast.success(t("card.added", { name: displayName }));
+  };
+
   const handleAddToCart = () => {
+    if (addons.length > 0) {
+      setPickerOpen(true);
+      return;
+    }
     cart.addItem({ id: product.id, name: nameWithSize(product.name, product.strength, storeType), price, quantity: 1 });
     toast.success(t("card.added", { name: displayName }));
   };
 
   return (
+    <>
     <article className={cn("flex h-full flex-col", CARD_SURFACE, className)}>
       <CategoryTile category={product.category?.name} image={product.image_url ?? product.image} alt={displayName} productName={product.name} />
       <div className="flex flex-1 flex-col gap-3 p-3 sm:p-4">
@@ -96,5 +117,18 @@ export function ProductCard({ product, storeSlug, currency, whatsapp, phone, sto
         </div>
       </div>
     </article>
+    {addons.length > 0 ? (
+      <AddonPickerDialog
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        productId={product.id}
+        displayName={displayName}
+        unitPrice={price}
+        addons={addons}
+        currency={currency}
+        onConfirm={handleConfirmAddons}
+      />
+    ) : null}
+    </>
   );
 }

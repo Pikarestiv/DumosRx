@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getProductsWithDetails } from "@/lib/db/queries/products";
 import { queryKeys } from "@/lib/query-keys";
@@ -23,10 +23,11 @@ export function useAuditSheetSource() {
     (state) => state.activeStoreId === null || state.loadedStoreId === state.activeStoreId,
   );
 
-  const { data: rawProducts, isLoading } = useQuery({
+  const { data: catalog, isLoading } = useQuery({
     ...queryKeys.products.withDetails(),
     queryFn: () => getProductsWithDetails(),
   });
+  const rawProducts = useMemo(() => catalog?.filter((product) => product.track_stock !== 0), [catalog]);
 
   const presync = usePreAuditSync();
   const preSyncSnapshotRef = useRef<Map<string, { name: string; qty: number }> | null>(null);

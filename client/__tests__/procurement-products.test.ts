@@ -26,7 +26,7 @@ describe("getActiveProductsForPO", () => {
       CREATE TABLE products (
         id TEXT PRIMARY KEY, name TEXT, base_unit TEXT, bulk_unit TEXT, units_per_bulk INTEGER,
         selling_price REAL, generic_name TEXT, manufacturer TEXT, strength TEXT,
-        dosage_form TEXT, barcode TEXT, reorder_level INTEGER DEFAULT 10, _deleted INTEGER DEFAULT 0
+        dosage_form TEXT, barcode TEXT, reorder_level INTEGER DEFAULT 10, track_stock INTEGER, _deleted INTEGER DEFAULT 0
       );
       CREATE TABLE stock_batches (
         id TEXT PRIMARY KEY, product_id TEXT, quantity INTEGER, cost_price REAL,

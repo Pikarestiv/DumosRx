@@ -1,4 +1,5 @@
 import { query, execute, getActiveStoreId } from "./core";
+import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 
 // `stock_batches.quantity` is a cache of its own movement log, not a running total maintained by deltas.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-batch-quantity-ts-L3
@@ -110,7 +111,7 @@ export async function getBatchDeficits(): Promise<BatchDeficit[]> {
        JOIN stock_batches sb ON sb.id = sm.stock_batch_id
        JOIN products p ON p.id = sb.product_id
       WHERE sm._deleted = 0 AND sb._deleted = 0 AND sb.is_active = 1
-        AND p._deleted = 0${storeId ? " AND p.store_id = ?" : ""}
+        AND p._deleted = 0 AND ${TRACKS_STOCK_SQL("p")}${storeId ? " AND p.store_id = ?" : ""}
       GROUP BY sb.id
      HAVING COALESCE(SUM(sm.quantity), 0) < 0
         AND sb.quantity <= COALESCE(SUM(CASE WHEN sm.quantity > 0 THEN sm.quantity ELSE 0 END), 0)

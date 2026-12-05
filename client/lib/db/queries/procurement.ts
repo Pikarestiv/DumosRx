@@ -1,5 +1,6 @@
 import { query, update } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
+import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import {
   conflictTouchedField,
   getUnresolvedConflicts,
@@ -84,7 +85,7 @@ export async function getActiveProductsForPO() {
        ) as cost_price,
        COALESCE((SELECT SUM(quantity) FROM stock_batches WHERE product_id = p.id AND _deleted = 0 AND is_active = 1), 0) as stock_quantity
      FROM products p
-     WHERE p._deleted = 0${storeId ? " AND p.store_id = ?" : ""}
+     WHERE p._deleted = 0 AND ${TRACKS_STOCK_SQL("p")}${storeId ? " AND p.store_id = ?" : ""}
      ORDER BY p.name ASC`,
     storeId ? [storeId] : [],
   );

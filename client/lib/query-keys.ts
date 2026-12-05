@@ -31,6 +31,12 @@ export const queryKeys = {
         "purchase_orders",
         "purchase_order_items",
       ]),
+    addons: (parentId?: string) =>
+      resource(["productAddons", parentId ?? null] as const, ["product_addons", "products"]),
+    allAddonLinks: () =>
+      resource(["productAddonsAll"] as const, ["product_addons", "products"]),
+    availableAddons: (excludeId?: string) =>
+      resource(["availableAddonProducts", excludeId ?? null] as const, ["products"]),
   },
   categories: {
     list: () => resource(["categoryList"] as const, ["categories"]),

@@ -1,3 +1,5 @@
+import type { ProductAddonInput } from "@/lib/db/queries/product-addons";
+
 export interface Product {
   id: string;
   name: string;
@@ -24,6 +26,7 @@ export interface Product {
   is_available?: number | null;
   variant_group?: string | null;
   is_addon?: number | null;
+  addons?: ProductAddonInput[];
 }
 
 // Row shape returned by getProductsWithDetails():
@@ -98,6 +101,7 @@ export interface NewProductPayload {
   is_available?: number | null;
   variant_group?: string | null;
   is_addon?: number | null;
+  addons?: ProductAddonInput[];
 }
 
 export interface ProductViewModel {
@@ -133,4 +137,5 @@ export interface ProductViewModel {
   missingExpiryBatches?: number;
   trackStock?: boolean;
   variantGroup?: string;
+  isAddon?: boolean;
 }

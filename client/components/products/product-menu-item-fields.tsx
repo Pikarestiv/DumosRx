@@ -1,6 +1,8 @@
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import type { EditableAddonRow } from "./add-product-form-state";
 import { FieldLabel } from "./field-label";
+import { MenuItemAddonsEditor } from "./menu-item-addons-editor";
 import type { Product } from "./types";
 
 const SIZE_GROUP_STORE_TYPES = new Set(["restaurant", "fashion", "beauty", "general"]);
@@ -9,13 +11,25 @@ interface Props {
   formData: Product;
   onInputChange: (field: keyof Product, value: string | number | boolean | null) => void;
   storeType: string | undefined;
+  addons?: EditableAddonRow[];
+  onAddonsChange?: (next: EditableAddonRow[]) => void;
 }
 
-export function MenuItemFields({ formData, onInputChange, storeType }: Props) {
+export function MenuItemFields({
+  formData,
+  onInputChange,
+  storeType,
+  addons = [],
+  onAddonsChange,
+}: Props) {
   const showSizeGroup = SIZE_GROUP_STORE_TYPES.has(storeType ?? "");
   const tracksStock = formData.trackStock !== false;
   const showTrackStock = storeType === "restaurant" || !tracksStock;
   const lockedByStock = tracksStock && formData.stockQuantity > 0;
+  const isAddon = formData.isAddon === true;
+  const showAddonToggle = storeType === "restaurant" || isAddon;
+  const isAddonLocked = addons.length > 0;
+  const showAddonsEditor = storeType === "restaurant" && !isAddon && Boolean(onAddonsChange);
 
   return (
     <>
@@ -57,6 +71,39 @@ export function MenuItemFields({ formData, onInputChange, storeType }: Props) {
             <p className="text-xs text-muted-foreground">Sell or adjust the remaining stock to zero first.</p>
           )}
         </div>
+      )}
+
+      {showAddonToggle && (
+        <div className="space-y-2 md:col-span-2">
+          <div className="flex items-center gap-2">
+            <FieldLabel
+              htmlFor="isAddon"
+              className="cursor-pointer whitespace-nowrap"
+              hint="Hide from the main menu and offer only as an extra attached to other menu items."
+            >
+              Serve as add-on (not sold alone)
+            </FieldLabel>
+            <Switch
+              id="isAddon"
+              checked={isAddon}
+              disabled={isAddonLocked}
+              onCheckedChange={(checked) => onInputChange("isAddon", checked)}
+            />
+          </div>
+          {isAddonLocked && (
+            <p className="text-xs text-muted-foreground">
+              Remove linked add-ons before marking this item as an add-on.
+            </p>
+          )}
+        </div>
+      )}
+
+      {showAddonsEditor && onAddonsChange && (
+        <MenuItemAddonsEditor
+          currentProductId={formData.id || undefined}
+          addons={addons}
+          onChange={onAddonsChange}
+        />
       )}
     </>
   );

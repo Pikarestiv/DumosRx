@@ -164,7 +164,7 @@
 
 ### Client Product Form Track (`client/`)
 
-- [ ] **Task 8: Product form `is_addon` switch, linked add-ons & `price_override` editor**
+- [x] **Task 8: Product form `is_addon` switch, linked add-ons & `price_override` editor**
   - **Files:** Modify `lib/types/product.ts`, `components/products/types.ts`, `add-product-form-state.ts`, `lib/hooks/use-save-product-mutation.ts`, `components/products/product-menu-item-fields.tsx`, `add-product-dialog.tsx`; create `components/products/menu-item-addons-editor.tsx`; update `__tests__/product-form-menu-item-fields.test.tsx`, `__tests__/save-product-track-stock.test.ts`.
   - **Behaviour:** remove `delete localPayload.is_addon;`, persist `is_addon: 1 | null` in `restaurant` stores, prevent `is_addon = 1` when child add-ons exist, pre-generate UUID on Add New so linked `product_addons` with `price_override` and `sort_order` save in one transaction.
   - **Verify:** `cd client && npx vitest run __tests__/product-form-menu-item-fields.test.tsx __tests__/save-product-track-stock.test.ts`.

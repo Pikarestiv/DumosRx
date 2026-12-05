@@ -16,6 +16,8 @@ import {
   emptyProductForm,
   productFormFromEditing,
   applyProductFormChange,
+  toAddonInputs,
+  useProductAddonsState,
   useProductSuggestions,
 } from "./add-product-form-state";
 import type { NewProductPayload } from "@/lib/types/product";
@@ -81,6 +83,7 @@ export function AddProductDialog({
       ? productFormFromEditing(editingProduct)
       : emptyProductForm(initialData),
   );
+  const addonsState = useProductAddonsState(open, editingProduct?.id, storeType);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [missingFieldsWarning, setMissingFieldsWarning] = useState<{
     keepOpen: boolean;
@@ -163,7 +166,11 @@ export function AddProductDialog({
 
   const submitProduct = (keepOpen: boolean) => {
     const payload = {
-      ...(editingProduct?.id ? { id: editingProduct.id } : {}),
+      ...(editingProduct?.id
+        ? { id: editingProduct.id }
+        : storeType === "restaurant"
+          ? { id: addonsState.draftProductId }
+          : {}),
       name: formData.name,
       generic_name: formData.genericName,
       category_id: formData.category, // Storing as string name for now
@@ -183,12 +190,19 @@ export function AddProductDialog({
       is_controlled: formData.isControlled ? 1 : 0,
       track_stock: formData.trackStock === false ? 0 : null,
       variant_group: formData.variantGroup || null,
+      is_addon: formData.isAddon ? 1 : null,
+      ...(storeType === "restaurant" && addonsState.isReady
+        ? { addons: formData.isAddon ? [] : toAddonInputs(addonsState.addons) }
+        : {}),
     };
 
     // Only clear the form once the caller reports the save succeeded — otherwise a failed save would wipe everything the user…
     // Rationale: docs/CLIENT_COMMENTS.md#line-components-products-add-product-dialog-tsx-L246
     onAddProduct(payload, keepOpen, () => {
-      if (!editingProduct) rememberLastCategory(formData.category);
+      if (!editingProduct) {
+        rememberLastCategory(formData.category);
+        addonsState.resetForNextCreate();
+      }
       setFormData(emptyProductForm({ category: keepOpen ? formData.category : "" }));
     });
   };
@@ -292,6 +306,8 @@ export function AddProductDialog({
               lastUsedCategory={editingProduct ? undefined : readLastCategory()}
               suggestions={suggestions}
               t={t}
+              addons={addonsState.addons}
+              onAddonsChange={addonsState.setAddons}
             />
           </div>
         </form>

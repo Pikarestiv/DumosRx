@@ -29,8 +29,12 @@ describe("saving a product's stock tracking and size group", () => {
   });
 
   beforeEach(() => {
-    db.run("DELETE FROM products; DELETE FROM stock_batches; DELETE FROM categories; DELETE FROM _sync_queue; DELETE FROM audit_logs;");
-    db.run("INSERT INTO products (id, name, selling_price) VALUES ('p1', 'margherita', 4500)");
+    db.run(
+      "DELETE FROM product_addons; DELETE FROM products; DELETE FROM stock_batches; DELETE FROM categories; DELETE FROM stores; DELETE FROM _sync_queue; DELETE FROM audit_logs;",
+    );
+    db.run("INSERT INTO stores (id, name, store_type) VALUES ('store-rest', 'Bistro', 'restaurant')");
+    db.run("INSERT INTO stores (id, name, store_type) VALUES ('store-pharm', 'CarePharm', 'pharmacy')");
+    db.run("INSERT INTO products (id, name, selling_price, store_id) VALUES ('p1', 'margherita', 4500, 'store-rest')");
   });
 
   const addBatch = (id: string, quantity: number, isActive = 1, deleted = 0) =>
@@ -96,9 +100,94 @@ describe("saving a product's stock tracking and size group", () => {
     expect(db.exec("SELECT variant_group FROM products")[0].values).toEqual([["pizza"]]);
   });
 
-  it("never writes is_addon", async () => {
-    await save.saveProductToLocalDb({ id: "p1", name: "margherita", is_addon: 1 });
+  it("persists is_addon = 1 in restaurant stores and clears it to NULL when turned off", async () => {
+    const core = await import("@/lib/db/core");
+    core.setActiveStoreId("store-rest");
 
+    await save.saveProductToLocalDb({ id: "p1", name: "extra cheese", is_addon: 1 });
+    expect(row().is_addon).toBe(1);
+
+    await save.saveProductToLocalDb({ id: "p1", name: "extra cheese", is_addon: null });
     expect(row().is_addon).toBeNull();
+  });
+
+  it("coerces is_addon to NULL in non-restaurant stores", async () => {
+    const core = await import("@/lib/db/core");
+    core.setActiveStoreId("store-pharm");
+    db.run("INSERT INTO products (id, name, selling_price, store_id) VALUES ('p2', 'bandage', 200, 'store-pharm')");
+
+    await save.saveProductToLocalDb({ id: "p2", name: "bandage", is_addon: 1 });
+
+    const isAddon = db.exec("SELECT is_addon FROM products WHERE id = 'p2'")[0].values[0][0];
+    expect(isAddon).toBeNull();
+  });
+
+  it("creates a new product with a pre-generated id and linked add-ons in one transaction", async () => {
+    const core = await import("@/lib/db/core");
+    core.setActiveStoreId("store-rest");
+    db.run("INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-rest', 0)");
+    db.run("INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a2', 'grilled chicken', 1200, 1, 1, 'store-rest', 0)");
+
+    const result = await save.saveProductToLocalDb({
+      id: "new-pizza-uuid",
+      name: "pepperoni pizza",
+      selling_price: 5500,
+      is_addon: null,
+      addons: [
+        { addon_product_id: "a1", price_override: 450, sort_order: 0 },
+        { addon_product_id: "a2", price_override: null, sort_order: 1 },
+      ],
+    });
+
+    expect(result).toEqual({ isEditing: false });
+    const created = db.exec("SELECT id, is_addon FROM products WHERE id = 'new-pizza-uuid'")[0]?.values[0];
+    expect(created).toEqual(["new-pizza-uuid", null]);
+
+    const links = db.exec(
+      "SELECT addon_product_id, price_override, sort_order FROM product_addons WHERE parent_product_id = 'new-pizza-uuid' AND _deleted = 0 ORDER BY sort_order ASC",
+    )[0]?.values;
+    expect(links).toEqual([
+      ["a1", 450, 0],
+      ["a2", null, 1],
+    ]);
+  });
+
+  it("refuses to mark a product as is_addon = 1 while active child add-ons exist and rolls back", async () => {
+    const core = await import("@/lib/db/core");
+    core.setActiveStoreId("store-rest");
+    db.run("INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-rest', 0)");
+    db.run(
+      "INSERT INTO product_addons (id, store_id, parent_product_id, addon_product_id, price_override, sort_order, _deleted) VALUES ('pa-1', 'store-rest', 'p1', 'a1', NULL, 0, 0)",
+    );
+
+    await expect(
+      save.saveProductToLocalDb({ id: "p1", name: "renamed pizza", is_addon: 1 }),
+    ).rejects.toThrow(save.AddonConflictError);
+
+    const stored = db.exec("SELECT name, is_addon FROM products WHERE id = 'p1'")[0].values[0];
+    expect(stored).toEqual(["margherita", null]);
+    expect(db.exec("SELECT COUNT(*) FROM _sync_queue")[0].values[0][0]).toBe(0);
+  });
+
+  it("allows marking a product as is_addon = 1 when linked add-ons are explicitly cleared in the same save", async () => {
+    const core = await import("@/lib/db/core");
+    core.setActiveStoreId("store-rest");
+    db.run("INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-rest', 0)");
+    db.run(
+      "INSERT INTO product_addons (id, store_id, parent_product_id, addon_product_id, price_override, sort_order, _deleted) VALUES ('pa-1', 'store-rest', 'p1', 'a1', NULL, 0, 0)",
+    );
+
+    await save.saveProductToLocalDb({
+      id: "p1",
+      name: "margherita",
+      is_addon: 1,
+      addons: [],
+    });
+
+    expect(row().is_addon).toBe(1);
+    const activeLinks = db.exec(
+      "SELECT COUNT(*) FROM product_addons WHERE parent_product_id = 'p1' AND _deleted = 0",
+    )[0].values[0][0];
+    expect(activeLinks).toBe(0);
   });
 });

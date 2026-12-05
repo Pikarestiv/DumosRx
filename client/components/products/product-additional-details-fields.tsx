@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { toast } from "sonner";
 import { useStore } from "@/lib/context/store-context";
+import type { EditableAddonRow } from "./add-product-form-state";
 import { MenuItemFields } from "./product-menu-item-fields";
 import type { Product } from "./types";
 import type { ProductSuggestions } from "./product-form-fields";
@@ -19,6 +20,8 @@ interface Props {
   t: (key: string) => string;
   isOpen: boolean;
   onToggle: () => void;
+  addons?: EditableAddonRow[];
+  onAddonsChange?: (next: EditableAddonRow[]) => void;
 }
 
 export function ProductAdditionalDetailsFields({
@@ -29,6 +32,8 @@ export function ProductAdditionalDetailsFields({
   t,
   isOpen,
   onToggle,
+  addons,
+  onAddonsChange,
 }: Props) {
   const { canUseEcommerce, getUpgradeMessage } = useFeatureGate();
   const { storeType } = useStore();
@@ -50,8 +55,8 @@ export function ProductAdditionalDetailsFields({
 
       <div
         className={cn(
-          "grid grid-cols-1 md:grid-cols-2 gap-4 pl-[1px] transition-all overflow-hidden",
-          isOpen ? "max-h-[1000px] opacity-100 mt-4" : "max-h-0 opacity-0 m-0",
+          "grid grid-cols-1 md:grid-cols-2 gap-4 pl-[1px] transition-all",
+          isOpen ? "opacity-100 mt-4 overflow-visible" : "max-h-0 opacity-0 overflow-hidden m-0",
         )}
       >
         <div className="space-y-2">
@@ -110,7 +115,13 @@ export function ProductAdditionalDetailsFields({
           </div>
         )}
 
-        <MenuItemFields formData={formData} onInputChange={onInputChange} storeType={storeType} />
+        <MenuItemFields
+          formData={formData}
+          onInputChange={onInputChange}
+          storeType={storeType}
+          addons={addons}
+          onAddonsChange={onAddonsChange}
+        />
 
         <div className="space-y-2">
           <FieldLabel htmlFor="manufacturer" hint="The company that makes the product.">

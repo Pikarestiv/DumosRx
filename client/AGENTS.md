@@ -8465,8 +8465,10 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
   reorder level and barcode. Strength/Size and Dosage Form live under
   Additional Details, which starts collapsed and remembers its last state in
   `STORAGE_KEYS.productFormDetailsOpen`. In `restaurant` stores, Additional Details
-  also renders `ProductMenuItemFields` (`Track stock` toggle, `Size group` /
-  `variant_group`, while `Dosage form` is hidden and `Size` replaces `Strength / Size`); `is_addon` is kept NULL in phase 1A. Storefront listing-cap checks reserve slots atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`, `useBulkShowOnline`). Every field label uses `FieldLabel`
+  also renders `MenuItemFields` (`Track stock` toggle, `Size group` /
+  `variant_group`, `Serve as add-on` (`is_addon`: `1 | null`), and `MenuItemAddonsEditor`
+  for linked `product_addons` with `price_override` & `sort_order`, saved atomically with
+  pre-generated UUIDs on create in `useSaveProductMutation`, while `Dosage form` is hidden and `Size` replaces `Strength / Size`); `is_addon = 1` is blocked whenever child add-ons exist. Storefront listing-cap checks reserve slots atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`, `useBulkShowOnline`). Every field label uses `FieldLabel`
   (label plus a `HintTooltip`); add a hint to any new field.
 - Pharmacies use the plain "Category" label (`store-terminology.ts`).
 - `CategoryCombobox` takes `lastUsed` and pins it first while the field is

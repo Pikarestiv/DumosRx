@@ -1,9 +1,68 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { FORM_SUGGESTIONS } from "@/lib/constants/suggestions";
+import { getAddonsForParent, type ProductAddonInput } from "@/lib/db/queries/product-addons";
 import { getSupplierNames } from "@/lib/db/queries/products";
+import { queryKeys } from "@/lib/query-keys";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 import type { Product } from "./types";
 import type { ProductSuggestions } from "./product-form-fields";
+
+export interface EditableAddonRow {
+  addon_product_id: string;
+  name: string;
+  strength?: string;
+  default_price: number;
+  price_override: number | null;
+}
+
+export function toAddonInputs(rows: EditableAddonRow[]): ProductAddonInput[] {
+  return rows.map((row, index) => ({
+    addon_product_id: row.addon_product_id,
+    price_override: row.price_override,
+    sort_order: index,
+  }));
+}
+
+export function useProductAddonsState(
+  open: boolean,
+  editingProductId: string | undefined,
+  storeType: string | undefined,
+) {
+  const [draftProductId, setDraftProductId] = useState(() => crypto.randomUUID());
+  const sourceKey = `${open}:${editingProductId ?? "new"}`;
+  const [edits, setEdits] = useState<{ key: string; rows: EditableAddonRow[] } | null>(null);
+
+  const addonsQuery = useQuery({
+    ...queryKeys.products.addons(editingProductId),
+    queryFn: () => getAddonsForParent(editingProductId ?? ""),
+    enabled: open && Boolean(editingProductId) && storeType === "restaurant",
+  });
+
+  const isDirty = edits?.key === sourceKey;
+  const loadedRows: EditableAddonRow[] = (addonsQuery.data ?? []).map((row) => ({
+    addon_product_id: row.addon_product_id,
+    name: row.addon_name,
+    strength: row.addon_strength ?? undefined,
+    default_price: Number(row.addon_selling_price) || 0,
+    price_override: row.price_override != null ? Number(row.price_override) : null,
+  }));
+
+  const addons = isDirty ? edits.rows : loadedRows;
+  const isReady = !editingProductId || addonsQuery.isFetched || isDirty;
+
+  return {
+    draftProductId,
+    addons,
+    isDirty,
+    isReady,
+    setAddons: (rows: EditableAddonRow[]) => setEdits({ key: sourceKey, rows }),
+    resetForNextCreate: () => {
+      setEdits(null);
+      setDraftProductId(crypto.randomUUID());
+    },
+  };
+}
 
 export function emptyProductForm(initialData?: Partial<Product>): Product {
   return {
@@ -28,6 +87,7 @@ export function emptyProductForm(initialData?: Partial<Product>): Product {
     isControlled: false,
     trackStock: true,
     variantGroup: initialData?.variantGroup || "",
+    isAddon: initialData?.isAddon ?? false,
     costPrice: 0,
     stockQuantity: 0,
     batchNumber: "",
@@ -68,6 +128,7 @@ export function productFormFromEditing(editingProduct: Product): Product {
     isControlled: editingProduct.isControlled || false,
     trackStock: editingProduct.trackStock !== false,
     variantGroup: editingProduct.variantGroup || "",
+    isAddon: editingProduct.isAddon === true,
     costPrice: editingProduct.costPrice || 0,
     stockQuantity: editingProduct.stockQuantity || 0,
     batchNumber: editingProduct.batchNumber || "",

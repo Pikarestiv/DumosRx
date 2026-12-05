@@ -4,6 +4,7 @@ import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { CameraScannerDialog } from "@/components/pos/camera-scanner-dialog";
 import { parseGs1Barcode } from "@/lib/utils/gs1-parser";
 import { lookupBarcodeMetadata } from "@/lib/utils/barcode-product-lookup";
+import type { EditableAddonRow } from "./add-product-form-state";
 import type { Product } from "./types";
 import { ProductBasicInfoFields } from "./product-basic-info-fields";
 import { ProductAdditionalDetailsFields } from "./product-additional-details-fields";
@@ -26,6 +27,8 @@ interface ProductFormFieldsProps {
   lastUsedCategory?: string;
   suggestions: ProductSuggestions;
   t: (key: string) => string;
+  addons?: EditableAddonRow[];
+  onAddonsChange?: (next: EditableAddonRow[]) => void;
 }
 
 function readDetailsOpen(): boolean {
@@ -43,6 +46,8 @@ export function ProductFormFields({
   lastUsedCategory,
   suggestions,
   t,
+  addons,
+  onAddonsChange,
 }: ProductFormFieldsProps) {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(readDetailsOpen);
@@ -166,6 +171,8 @@ export function ProductFormFields({
         t={t}
         isOpen={isDetailsOpen}
         onToggle={toggleDetails}
+        addons={addons}
+        onAddonsChange={onAddonsChange}
       />
 
       <ProductPackagingFields

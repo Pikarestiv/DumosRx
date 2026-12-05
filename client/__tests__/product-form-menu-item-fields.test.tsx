@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import initSqlJs from "sql.js";
+import initSqlJs, { type Database } from "sql.js";
 import type { Product } from "@/components/products/types";
 import type { StoreType } from "@/lib/constants/store-types";
 
@@ -59,11 +59,15 @@ const pizza = (overrides: Partial<Product> = {}): Product => ({
 });
 
 describe("product form menu-item fields", () => {
+  let db: Database;
+
   beforeAll(async () => {
+    window.HTMLElement.prototype.hasPointerCapture ??= () => false;
+    window.HTMLElement.prototype.scrollIntoView ??= () => {};
     const core = await import("@/lib/db/core");
     const { SCHEMA_SQL } = await import("@/lib/db/schema");
     const SQL = await initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") });
-    const db = new SQL.Database();
+    db = new SQL.Database();
     db.run(SCHEMA_SQL);
     const { runSchemaMigrations, makeSqlJsAdapter } = await import("@/lib/db/schema-migrations");
     await runSchemaMigrations(makeSqlJsAdapter(db));
@@ -73,6 +77,7 @@ describe("product form menu-item fields", () => {
 
   beforeEach(() => {
     env.storeType = "restaurant";
+    db.run("DELETE FROM product_addons; DELETE FROM products;");
   });
 
   async function open(editingProduct?: Product, onAddProduct = vi.fn()) {
@@ -135,7 +140,7 @@ describe("product form menu-item fields", () => {
     expect(screen.getByText(/sell or adjust the remaining stock to zero first/i)).toBeTruthy();
   });
 
-  it("saves an untracked item with its size group and never sends is_addon", async () => {
+  it("saves an untracked item with its size group and is_addon left NULL", async () => {
     const onAddProduct = await open(pizza());
 
     fireEvent.click(trackStock() as HTMLElement);
@@ -144,8 +149,7 @@ describe("product form menu-item fields", () => {
 
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     const payload = onAddProduct.mock.calls[0][0];
-    expect(payload).toMatchObject({ id: "p1", track_stock: 0, variant_group: "Margherita" });
-    expect(payload).not.toHaveProperty("is_addon");
+    expect(payload).toMatchObject({ id: "p1", track_stock: 0, variant_group: "Margherita", is_addon: null });
   });
 
   it("saves a tracked item with track_stock left NULL", async () => {
@@ -156,5 +160,106 @@ describe("product form menu-item fields", () => {
 
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     expect(onAddProduct.mock.calls[0][0]).toMatchObject({ track_stock: null });
+  });
+
+  it("shows Serve as add-on and Linked add-ons for restaurants and hides them for pharmacy unless editing an add-on", async () => {
+    await open();
+    expect(screen.getByRole("switch", { name: /serve as add-on/i })).toBeTruthy();
+    expect(screen.getByText(/linked add-ons/i)).toBeTruthy();
+
+    cleanup();
+    env.storeType = "pharmacy";
+    await open();
+    expect(screen.queryByRole("switch", { name: /serve as add-on/i })).toBeNull();
+    expect(screen.queryByText(/linked add-ons/i)).toBeNull();
+
+    cleanup();
+    await open(pizza({ isAddon: true }));
+    expect(screen.getByRole("switch", { name: /serve as add-on/i }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("hides linked add-ons when Serve as add-on is toggled on and submits is_addon = 1", async () => {
+    const onAddProduct = await open();
+
+    fireEvent.change(screen.getByLabelText(/menu item name/i), { target: { value: "Extra Cheese" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), { target: { value: "500" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /reorder level/i }), { target: { value: "5" } });
+
+    const addonSwitch = screen.getByRole("switch", { name: /serve as add-on/i });
+    fireEvent.click(addonSwitch);
+    expect(screen.queryByText(/linked add-ons/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Menu item" }));
+
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
+    const payload = onAddProduct.mock.calls[0][0];
+    expect(payload.is_addon).toBe(1);
+    expect(payload.id).toBeTruthy();
+  });
+
+  it("links add-ons with price override and sort order, pre-generating UUID on create", async () => {
+    db.run(
+      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-1', 0)",
+    );
+    db.run(
+      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a2', 'grilled chicken', 1200, 1, 1, 'store-1', 0)",
+    );
+    db.run(
+      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('p-main', 'margherita', 4000, 0, 1, 'store-1', 0)",
+    );
+
+    const onAddProduct = await open();
+    fireEvent.change(screen.getByLabelText(/menu item name/i), { target: { value: "Loaded Pizza" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), { target: { value: "5000" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /reorder level/i }), { target: { value: "5" } });
+
+    const picker = await screen.findByLabelText(/add an add-on/i);
+    fireEvent.click(picker);
+    expect(screen.queryByRole("option", { name: /margherita/i })).toBeNull();
+    fireEvent.click(await screen.findByRole("option", { name: /extra cheese/i }));
+
+    fireEvent.click(picker);
+    fireEvent.click(await screen.findByRole("option", { name: /grilled chicken/i }));
+
+    fireEvent.change(screen.getByLabelText(/price override for extra cheese/i), {
+      target: { value: "400" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /move grilled chicken up/i }));
+
+    expect(screen.getByRole("switch", { name: /serve as add-on/i }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Menu item" }));
+
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
+    const payload = onAddProduct.mock.calls[0][0];
+    expect(payload.id).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(payload.is_addon).toBeNull();
+    expect(payload.addons).toEqual([
+      { addon_product_id: "a2", price_override: null, sort_order: 0 },
+      { addon_product_id: "a1", price_override: 400, sort_order: 1 },
+    ]);
+  });
+
+  it("loads existing add-ons on edit and unlocks Serve as add-on once they are removed", async () => {
+    db.run(
+      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('p1', 'margherita', 4500, NULL, 1, 'store-1', 0)",
+    );
+    db.run(
+      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-1', 0)",
+    );
+    db.run(
+      "INSERT INTO product_addons (id, store_id, parent_product_id, addon_product_id, price_override, sort_order, _deleted) VALUES ('pa-1', 'store-1', 'p1', 'a1', 350, 0, 0)",
+    );
+
+    await open(pizza({ id: "p1" }));
+
+    const overrideInput = (await screen.findByLabelText(/price override for extra cheese/i)) as HTMLInputElement;
+    expect(overrideInput.value).toBe("350");
+
+    const addonSwitch = screen.getByRole("switch", { name: /serve as add-on/i });
+    expect(addonSwitch.hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /remove extra cheese/i }));
+    expect(addonSwitch.hasAttribute("disabled")).toBe(false);
   });
 });

@@ -6,10 +6,11 @@ function storeScope(): { clause: string; params: string[] } {
   return storeId ? { clause: " AND (store_id = ? OR store_id IS NULL)", params: [storeId] } : { clause: "", params: [] };
 }
 
-const SELLABLE_SQL = "COALESCE(is_controlled, 0) = 0";
+const SELLABLE_SQL = "COALESCE(is_controlled, 0) = 0 AND COALESCE(is_addon, 0) = 0";
+const CONTROLLED_SQL = "COALESCE(is_controlled, 0) = 1";
 const LISTING_SLOTS_SQL = "COUNT(DISTINCT CASE WHEN variant_group IS NULL THEN id END) + COUNT(DISTINCT variant_group)";
 
-type ListableRow = { id: string; is_controlled: number | null; variant_group: string | null };
+type ListableRow = { id: string; is_controlled: number | null; is_addon: number | null; variant_group: string | null };
 
 async function listedGroups(scope: { clause: string; params: string[] }): Promise<Set<string>> {
   const rows = await query<{ variant_group: string }>(
@@ -45,11 +46,11 @@ export async function setProductsShowOnline(showOnline: boolean, maxToList?: num
   const scope = storeScope();
   const stateFilter = showOnline ? "COALESCE(show_online, 0) = 0" : "show_online = 1";
   const found = await query<ListableRow>(
-    `SELECT id, is_controlled, variant_group FROM products WHERE _deleted = 0 AND ${stateFilter}${scope.clause} ORDER BY name, id`,
+    `SELECT id, is_controlled, is_addon, variant_group FROM products WHERE _deleted = 0 AND COALESCE(is_addon, 0) = 0 AND ${stateFilter}${scope.clause} ORDER BY name, id`,
     scope.params,
   );
 
-  const listable = showOnline ? found.filter((row) => !row.is_controlled) : found;
+  const listable = showOnline ? found.filter((row) => !row.is_controlled && !row.is_addon) : found;
   const rows =
     showOnline && maxToList !== undefined ? takeWholeGroups(listable, maxToList, await listedGroups(scope)) : listable;
 
@@ -75,7 +76,7 @@ export async function previewBulkListing(): Promise<BulkListingPreview> {
        (SELECT ${LISTING_SLOTS_SQL} FROM products
         WHERE _deleted = 0 AND COALESCE(show_online, 0) = 0 AND ${SELLABLE_SQL}${scope.clause}) AS to_list,
        (SELECT COUNT(*) FROM products
-        WHERE _deleted = 0 AND COALESCE(show_online, 0) = 0 AND NOT ${SELLABLE_SQL}${scope.clause}) AS controlled,
+        WHERE _deleted = 0 AND COALESCE(show_online, 0) = 0 AND ${CONTROLLED_SQL}${scope.clause}) AS controlled,
        (SELECT ${LISTING_SLOTS_SQL} FROM products
         WHERE _deleted = 0 AND show_online = 1 AND ${SELLABLE_SQL}${scope.clause}) AS listed`,
     [...scope.params, ...scope.params, ...scope.params],

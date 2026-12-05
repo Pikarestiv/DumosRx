@@ -68,6 +68,7 @@ export interface POSProduct {
   track_stock?: boolean;
   is_available?: boolean;
   variant_group?: string | null;
+  is_addon?: boolean;
 }
 
 /** snake_case payload built by AddProductDialog's submit handler: the shape

@@ -28,11 +28,11 @@ describe("till listing counts with size groups and controlled products", () => {
     core.setActiveStoreId("store-1");
   });
 
-  function seed(id: string, showOnline: number, group: string | null = null, controlled = 0, storeId = "store-1", deleted = 0) {
+  function seed(id: string, showOnline: number, group: string | null = null, controlled = 0, storeId = "store-1", deleted = 0, isAddon: number | null = 0) {
     db.run(
-      `INSERT INTO products (id, name, selling_price, show_online, variant_group, is_controlled, store_id, _deleted)
-       VALUES (?, ?, 100, ?, ?, ?, ?, ?)`,
-      [id, id, showOnline, group, controlled, storeId, deleted],
+      `INSERT INTO products (id, name, selling_price, show_online, variant_group, is_controlled, is_addon, store_id, _deleted)
+       VALUES (?, ?, 100, ?, ?, ?, ?, ?, ?)`,
+      [id, id, showOnline, group, controlled, isAddon, storeId, deleted],
     );
   }
 
@@ -111,5 +111,27 @@ describe("till listing counts with size groups and controlled products", () => {
 
     expect(await visibility.countListedProducts()).toBe(1);
     expect((await visibility.previewBulkListing()).listed).toBe(1);
+  });
+
+  it("excludes add-on products (is_addon = 1) from listed count, bulk preview, and bulk publish", async () => {
+    seed("pizza", 1, null, 0, "store-1", 0, null);
+    seed("extra-cheese", 1, null, 0, "store-1", 0, 1);
+    seed("hidden-sauce", 0, null, 0, "store-1", 0, 1);
+    seed("hidden-controlled", 0, null, 1, "store-1", 0, 0);
+    seed("hidden-burger", 0, null, 0, "store-1", 0, 0);
+
+    expect(await visibility.countListedProducts()).toBe(1);
+    expect(await visibility.previewBulkListing()).toEqual({
+      toList: 1,
+      controlled: 1,
+      listed: 1,
+    });
+
+    expect(await visibility.setProductsShowOnline(true, 2)).toEqual({
+      changed: 1,
+      skippedCap: 0,
+      skippedControlled: 1,
+    });
+    expect(listedIds()).toEqual(["extra-cheese", "hidden-burger", "pizza"]);
   });
 });

@@ -155,7 +155,7 @@
   - **Behaviour:** add `product_addons` table (without `deleted_at`, using `_deleted` per SQLite convention, with `UNIQUE(parent_product_id, addon_product_id)`), `sale_items.parent_line_id`, `return_items.sale_item_id`, `READ_PATH_INDEXES`, `STORE_SCOPED_TABLES`, `LOCAL_WIPE_TABLES`, `FORCE_SYNC_TABLES`, and deterministic push ordering (`products < product_addons`, `sales < parent sale_items < child sale_items < sale_item_batches < returns < return_items`) without splitting newly queued parent-child pairs across 50-row chunk boundaries.
   - **Verify:** `cd client && npx vitest run __tests__/menu-item-schema-migration.test.ts __tests__/push-queue-parent-order.test.ts` + `cd ../laravel-server && php artisan test --filter=SyncSchemaParityTest`.
 
-- [ ] **Task 7: Idempotent `product-addons` queries, cap exclusion & POS grid hiding**
+- [x] **Task 7: Idempotent `product-addons` queries, cap exclusion & POS grid hiding**
   - **Files:** Create `lib/db/queries/product-addons.ts`; modify `lib/db/queries/products.ts`, `lib/db/queries/product-visibility.ts`, `lib/hooks/use-pos-product-filter.ts`; update `__tests__/product-visibility-size-groups.test.ts`, create `__tests__/product-addons-queries.test.ts`.
   - **Behaviour:**
     - `saveProductAddonsForParent` and `copyAddonsToCategory`: check existing `(parent_product_id, addon_product_id)` links (active and `_deleted = 1`), updating/reactivating in place and soft-deleting removed links so repeated saves/applies never duplicate rows.

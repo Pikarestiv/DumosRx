@@ -143,6 +143,7 @@ export async function getProductsWithStock(): Promise<POSProduct[]> {
     track_stock: m.track_stock !== 0,
     is_available: m.is_available !== 0,
     variant_group: m.variant_group ?? null,
+    is_addon: m.is_addon === 1,
   }));
 }
 

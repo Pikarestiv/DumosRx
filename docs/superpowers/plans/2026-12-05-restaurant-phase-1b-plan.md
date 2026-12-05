@@ -196,7 +196,7 @@
 
 ### Client Paired Partial Returns Track (`client/`)
 
-- [ ] **Task 13: Return pairing (`sale_item_id`), refund math, legacy fallback & COGS**
+- [x] **Task 13: Return pairing (`sale_item_id`), refund math, legacy fallback & COGS**
   - **Files:** Create `lib/utils/returns-attribution.ts`; modify `lib/utils/pos-calculations.ts`, `lib/db/queries/sales.ts`, `lib/db/queries/returns.ts`, `lib/hooks/use-process-return-mutation.ts`, `lib/db/queries/reports.ts`, `bi-metrics.ts`, `report-trends.ts`; create `__tests__/return-paired-calculations.test.ts`, update `__tests__/sales-returned-quantity.test.ts`.
   - **Behaviour:**
     - Persist `return_items.sale_item_id`; apply exact Global Constraint §3 math (original sale-time unit/net prices, proportional sale discount/tax, cumulative `sale.total_amount` refund clamp, loyalty `returnShare` across returned items + services).

@@ -61,6 +61,17 @@ export function useProcessReturnMutation() {
       }
 
       await transaction(async () => {
+        const [storedSale] = await query<Sale>(`SELECT * FROM sales WHERE id = ?`, [sale.id]);
+        const priorRefundRows = await query<{ total_refunded: number | null }>(
+          `SELECT COALESCE(SUM(total_refunded), 0) as total_refunded FROM returns WHERE sale_id = ? AND (_deleted = 0 OR _deleted IS NULL)`,
+          [sale.id],
+        );
+        const alreadyRefunded = Number(priorRefundRows[0]?.total_refunded || 0);
+        const authoritativeTotal = Number((storedSale ?? sale).total_amount || 0);
+        const effectiveRefund = roundMoney(
+          Math.min(Math.max(0, totalRefund), Math.max(0, authoritativeTotal - alreadyRefunded)),
+        );
+
         // 1. Create return record
         const returnId = await insert(
           "returns",
@@ -68,7 +79,7 @@ export function useProcessReturnMutation() {
             sale_id: sale.id,
             user_id: userId,
             reason: reason,
-            total_refunded: totalRefund,
+            total_refunded: effectiveRefund,
             created_at: new Date().toISOString(),
           },
           { action: AUDIT_ACTIONS.SALE_RETURN },
@@ -82,6 +93,7 @@ export function useProcessReturnMutation() {
 
           await insert("return_items", {
             return_id: returnId,
+            sale_item_id: item.id,
             product_id: item.product_id,
             quantity: totalReturnQty,
             unit_price: item.unit_price,
@@ -123,7 +135,6 @@ export function useProcessReturnMutation() {
             itemsToReturn.map((i) => ({ id: i.id, returnQuantity: i.returnQuantity })),
           ) &&
           (await getSaleServices(sale.id)).every((s) => getMaxReturnable(s) === 0);
-        const [storedSale] = await query<Sale>(`SELECT * FROM sales WHERE id = ?`, [sale.id]);
         const resellerPatch = resellerPatchAfterReturn(
           storedSale ?? sale,
           saleItems,
@@ -176,7 +187,7 @@ export function useProcessReturnMutation() {
           }
 
           if (creditFraction > 0) {
-            const creditPortionOfRefund = totalRefund * creditFraction;
+            const creditPortionOfRefund = effectiveRefund * creditFraction;
 
             // The credit portion of a return covers debt forgiveness up to what this sale still owes.
             // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-process-return-mutation-ts-L134
@@ -210,7 +221,11 @@ export function useProcessReturnMutation() {
             (sum, i) => sum + (i.unit_price || 0) * i.returnQuantity,
             0,
           );
-          const returnShare = sale.subtotal > 0 ? itemsSubtotal / sale.subtotal : 0;
+          const servicesSubtotal = (servicesToReturn ?? []).reduce(
+            (sum, s) => sum + (s.unitPrice || 0) * s.returnQuantity,
+            0,
+          );
+          const returnShare = sale.subtotal > 0 ? (itemsSubtotal + servicesSubtotal) / sale.subtotal : 0;
           const { clawback: pointsEarnedClawback, refund: pointsRedeemedRefund } =
             calculateReturnPointsAdjustment(
               sale.points_earned || 0,

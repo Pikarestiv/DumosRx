@@ -9,6 +9,7 @@ import type { StockBatch } from "@/lib/types/stock-batch";
 import type { StoreType } from "@/lib/constants/store-types";
 import { withResolvedSaleLineNames, type SaleLineNameSource } from "@/lib/utils/sale-line-label";
 import { groupParentAndChildLines } from "@/lib/utils/sale-lines-hierarchy";
+import { attributeReturnedQuantities, type ReturnItemAttributionRow } from "@/lib/utils/returns-attribution";
 
 export async function getSaleItems(saleId: string, storeType: StoreType) {
   // Products joined unfiltered on purpose, so a deleted product still names the
@@ -31,12 +32,7 @@ export async function getTransactionDetails(saleId: string, storeType: StoreType
         si.*,
         si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength,
         si.cost_price as med_cost_price,
-        COALESCE((
-          SELECT SUM(ri.quantity)
-          FROM return_items ri
-          JOIN returns r ON ri.return_id = r.id
-          WHERE r.sale_id = si.sale_id AND ri.product_id = si.product_id AND (ri._deleted = 0 OR ri._deleted IS NULL) AND (r._deleted = 0 OR r._deleted IS NULL)
-        ), 0) as returned_quantity
+        0 as returned_quantity
        FROM sale_items si
        -- Unfiltered products join on purpose: a deleted product must still name
        -- its history (client/AGENTS.md; deleted-product-sales-history.test.ts).
@@ -46,15 +42,22 @@ export async function getTransactionDetails(saleId: string, storeType: StoreType
       [saleId]
     );
 
-    // The query above has no sale_item_id to join return_items against (that column doesn't exist), so it gives every sale_item row for a given pr…
-    // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-sales-ts-L37
     withResolvedSaleLineNames(items, storeType);
-    const returnedByProduct = new Map<string, number>();
+    const riCols = await query<{ name: string }>("PRAGMA table_info(return_items)");
+    const hasSaleItemId = riCols.some((c) => c.name === "sale_item_id");
+    const returnRows = await query<ReturnItemAttributionRow>(
+      `SELECT ${hasSaleItemId ? "ri.sale_item_id" : "NULL as sale_item_id"}, ri.product_id, ri.quantity
+       FROM return_items ri
+       JOIN returns r ON ri.return_id = r.id
+       WHERE r.sale_id = ?
+         AND (ri._deleted = 0 OR ri._deleted IS NULL)
+         AND (r._deleted = 0 OR r._deleted IS NULL)
+       ORDER BY r.created_at ASC, ri.id ASC`,
+      [saleId],
+    );
+    const attributed = attributeReturnedQuantities(items, returnRows);
     for (const item of items) {
-      const remaining = returnedByProduct.get(item.product_id) ?? (item.returned_quantity || 0);
-      const attributed = Math.min(item.quantity, remaining);
-      item.returned_quantity = attributed;
-      returnedByProduct.set(item.product_id, remaining - attributed);
+      item.returned_quantity = attributed.get(item.id) ?? 0;
     }
 
     const returnsData = await query<{ total_refunded?: number }>(

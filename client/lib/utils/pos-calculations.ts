@@ -68,13 +68,26 @@ export function calculateProportionalRefund(params: {
   saleSubtotal: number;
   saleTaxAmount: number;
   saleDiscountAmount: number;
+  saleTotalAmount?: number;
+  alreadyRefundedAmount?: number;
 }): number {
-  const { itemsSubtotal, saleSubtotal, saleTaxAmount, saleDiscountAmount } =
-    params;
+  const {
+    itemsSubtotal,
+    saleSubtotal,
+    saleTaxAmount,
+    saleDiscountAmount,
+    saleTotalAmount,
+    alreadyRefundedAmount = 0,
+  } = params;
   const returnShare = saleSubtotal > 0 ? itemsSubtotal / saleSubtotal : 0;
   const taxShare = returnShare * (saleTaxAmount || 0);
   const discountShare = returnShare * (saleDiscountAmount || 0);
-  return roundMoney(Math.max(0, itemsSubtotal + taxShare - discountShare));
+  const rawRefund = roundMoney(Math.max(0, itemsSubtotal + taxShare - discountShare));
+  if (saleTotalAmount !== undefined) {
+    const remainingCap = roundMoney(Math.max(0, saleTotalAmount - alreadyRefundedAmount));
+    return Math.min(rawRefund, remainingCap);
+  }
+  return rawRefund;
 }
 
 export function calculateNetSaleAmount(

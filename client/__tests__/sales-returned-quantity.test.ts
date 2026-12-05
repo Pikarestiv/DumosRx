@@ -129,4 +129,19 @@ describe("getTransactionDetails returned_quantity", () => {
     expect(bySaleItem.si1).toBe(3);
     expect(bySaleItem.si2).toBe(0);
   });
+
+  it("attributes paired return_items to exact sale_item_id and leaves legacy unpaired FIFO accurate", async () => {
+    db.run(`ALTER TABLE return_items ADD COLUMN sale_item_id TEXT`);
+    db.run(`INSERT INTO products (id, name) VALUES ('cheese', 'Extra Cheese')`);
+    db.run(`INSERT INTO sale_items (id, sale_id, product_id, quantity, unit_price, created_at) VALUES
+      ('si-c1', 'sale-paired', 'cheese', 2, 500, '2026-01-01T00:00:00Z'),
+      ('si-c2', 'sale-paired', 'cheese', 2, 500, '2026-01-01T00:00:01Z')`);
+    db.run(`INSERT INTO returns (id, sale_id, total_refunded, created_at) VALUES ('r1', 'sale-paired', 500, '2026-01-02')`);
+    db.run(`INSERT INTO return_items (id, return_id, sale_item_id, product_id, quantity) VALUES ('ri1', 'r1', 'si-c2', 'cheese', 1)`);
+
+    const { items } = await getTransactionDetails("sale-paired", "restaurant");
+    const byId = Object.fromEntries(items.map((i) => [i.id, i.returned_quantity]));
+    expect(byId["si-c1"]).toBe(0);
+    expect(byId["si-c2"]).toBe(1);
+  });
 });

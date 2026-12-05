@@ -20,11 +20,23 @@ export interface ReturnDispositionParams extends RestoreParams {
   discardReason?: string;
 }
 
-async function getAlreadyProcessedByBatch(
+async function getAlreadyProcessedLegacyByBatch(
   productId: string,
   saleId: string,
   excludeReturnId: string,
 ): Promise<Map<string, number>> {
+  const riCols = await query<{ name: string }>("PRAGMA table_info(return_items)");
+  const hasSaleItemId = riCols.some((c) => c.name === "sale_item_id");
+  const pairedGuard = hasSaleItemId
+    ? `AND NOT EXISTS (
+         SELECT 1 FROM return_items ri
+         WHERE ri.return_id = r.id
+           AND ri.product_id = sm.product_id
+           AND ri.sale_item_id IS NOT NULL
+           AND (ri._deleted = 0 OR ri._deleted IS NULL)
+       )`
+    : "";
+
   const rows = await query<{ stock_batch_id: string | null; processed: number }>(
     `SELECT sm.stock_batch_id as stock_batch_id, SUM(ABS(sm.quantity)) as processed
      FROM stock_movements sm
@@ -35,6 +47,7 @@ async function getAlreadyProcessedByBatch(
        AND r.sale_id = ?
        AND r.id != ?
        AND (sm._deleted = 0 OR sm._deleted IS NULL)
+       ${pairedGuard}
      GROUP BY sm.stock_batch_id`,
     [productId, saleId, excludeReturnId],
   );
@@ -43,6 +56,25 @@ async function getAlreadyProcessedByBatch(
     if (row.stock_batch_id) byBatch.set(row.stock_batch_id, row.processed || 0);
   }
   return byBatch;
+}
+
+async function getPriorPairedReturnedQtyForSaleItem(
+  saleItemId: string,
+  excludeReturnId: string,
+): Promise<number> {
+  const riCols = await query<{ name: string }>("PRAGMA table_info(return_items)");
+  if (!riCols.some((c) => c.name === "sale_item_id")) return 0;
+  const rows = await query<{ total: number | null }>(
+    `SELECT SUM(ri.quantity) as total
+     FROM return_items ri
+     JOIN returns r ON r.id = ri.return_id
+     WHERE ri.sale_item_id = ?
+       AND r.id != ?
+       AND (ri._deleted = 0 OR ri._deleted IS NULL)
+       AND (r._deleted = 0 OR r._deleted IS NULL)`,
+    [saleItemId, excludeReturnId],
+  );
+  return Number(rows[0]?.total || 0);
 }
 
 async function restoreBatchQuantity(
@@ -97,15 +129,18 @@ export async function recordReturnDisposition(params: ReturnDispositionParams) {
   let remainingDiscard = discardQty;
 
   const consumedBatches = await getSaleItemBatches(saleItemId);
-  const alreadyProcessed = saleId
-    ? await getAlreadyProcessedByBatch(productId, saleId, returnId)
+  const legacyAlreadyProcessed = saleId
+    ? await getAlreadyProcessedLegacyByBatch(productId, saleId, returnId)
     : new Map<string, number>();
+  let remainingPairedPrior = await getPriorPairedReturnedQtyForSaleItem(saleItemId, returnId);
 
   for (const consumed of consumedBatches) {
     if (remainingRestock <= 0 && remainingDiscard <= 0) break;
 
-    const processedSoFar = alreadyProcessed.get(consumed.stock_batch_id) || 0;
-    let availableInBatch = Math.max(0, consumed.quantity - processedSoFar);
+    const legacyProcessed = legacyAlreadyProcessed.get(consumed.stock_batch_id) || 0;
+    const pairedProcessed = Math.min(Math.max(0, consumed.quantity - legacyProcessed), remainingPairedPrior);
+    remainingPairedPrior -= pairedProcessed;
+    let availableInBatch = Math.max(0, consumed.quantity - legacyProcessed - pairedProcessed);
     if (availableInBatch <= 0) continue;
 
     let batchUnitCost = costPrice;

@@ -161,6 +161,37 @@ export async function getAvailableAddonProducts(
   return query<ProductWithStockRow>(sql, params);
 }
 
+export interface AddonParentTemplate {
+  id: string;
+  name: string;
+  strength: string | null;
+  addon_count: number;
+}
+
+export async function getAddonParentTemplates(
+  excludeProductId?: string,
+): Promise<AddonParentTemplate[]> {
+  const storeId = getActiveStoreId();
+  const params: (string | number)[] = [];
+  let sql = `
+    SELECT p.id, p.name, p.strength, COUNT(pa.id) as addon_count
+    FROM product_addons pa
+    INNER JOIN products p ON p.id = pa.parent_product_id
+    WHERE pa._deleted = 0
+      AND p._deleted = 0
+      AND COALESCE(p.is_addon, 0) = 0`;
+  if (storeId) {
+    sql += " AND (p.store_id = ? OR p.store_id IS NULL)";
+    params.push(storeId);
+  }
+  if (excludeProductId) {
+    sql += " AND p.id != ?";
+    params.push(excludeProductId);
+  }
+  sql += " GROUP BY p.id, p.name, p.strength ORDER BY p.name ASC";
+  return query<AddonParentTemplate>(sql, params);
+}
+
 export async function hasActiveChildAddons(productId: string): Promise<boolean> {
   const rows = await query<{ id: string }>(
     "SELECT id FROM product_addons WHERE parent_product_id = ? AND _deleted = 0 LIMIT 1",

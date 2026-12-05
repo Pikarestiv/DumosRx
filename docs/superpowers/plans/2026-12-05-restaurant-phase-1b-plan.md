@@ -169,7 +169,7 @@
   - **Behaviour:** remove `delete localPayload.is_addon;`, persist `is_addon: 1 | null` in `restaurant` stores, prevent `is_addon = 1` when child add-ons exist, pre-generate UUID on Add New so linked `product_addons` with `price_override` and `sort_order` save in one transaction.
   - **Verify:** `cd client && npx vitest run __tests__/product-form-menu-item-fields.test.tsx __tests__/save-product-track-stock.test.ts`.
 
-- [ ] **Task 9: `"Copy add-ons from another item"` & `"Apply to menu section"` shortcuts**
+- [x] **Task 9: `"Copy add-ons from another item"` & `"Apply to menu section"` shortcuts**
   - **Files:** Modify `components/products/menu-item-addons-editor.tsx`, `add-product-dialog.tsx`; create `__tests__/menu-item-addon-shortcuts.test.tsx`.
   - **Behaviour:** allow copying add-on links into the current item editor from another menu item, and applying current add-ons across non-addon items in the same category via custom `AlertDialog` confirmation (no `window.confirm`), using idempotent upsert/reactivation per target dish.
   - **Verify:** `cd client && npx vitest run __tests__/menu-item-addon-shortcuts.test.tsx`.

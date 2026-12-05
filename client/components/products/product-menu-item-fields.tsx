@@ -101,6 +101,7 @@ export function MenuItemFields({
       {showAddonsEditor && onAddonsChange && (
         <MenuItemAddonsEditor
           currentProductId={formData.id || undefined}
+          categoryName={formData.category}
           addons={addons}
           onChange={onAddonsChange}
         />

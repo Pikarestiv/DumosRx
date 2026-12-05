@@ -44,7 +44,8 @@ class StorefrontPresenter
             'show_services' => $this->showsServices($storefront, $entitlements),
             'show_powered_by' => ! $entitlements['remove_powered_by_badge'],
             'opening_hours' => $storefront->opening_hours,
-            'logo_url' => $storefront->logo_url ?? $branch->logo_url,
+            'logo_url' => StorefrontLogo::source($storefront, $branch),
+            'logo_image_url' => StorefrontLogo::url($storefront, $branch),
             'banner_url' => $storefront->banner_url,
         ];
     }

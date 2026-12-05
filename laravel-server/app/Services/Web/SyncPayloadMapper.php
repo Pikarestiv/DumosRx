@@ -11,7 +11,7 @@ class SyncPayloadMapper
      * (stores.logo_url is LONGTEXT, not a file upload), so nothing else
      * bounds their size. This is a backstop against a bypassed/buggy client
      * pushing an unbounded blob, not the primary control. */
-    private const MAX_LOGO_BYTES = 1024 * 1024;
+    public const MAX_LOGO_BYTES = 1024 * 1024;
 
     /**
      * Maps and cleans incoming payload data from the client to match the server schema.

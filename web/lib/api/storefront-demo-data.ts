@@ -57,6 +57,7 @@ export const DEMO_STOREFRONT_DATA: StorefrontData = {
     about: `${DEMO_NAME} is a placeholder store used for offline and sandbox builds of the storefront.`,
     theme: process.env.STOREFRONT_DEMO_THEME,
     accent: process.env.STOREFRONT_DEMO_ACCENT,
+    logo_image_url: process.env.STOREFRONT_DEMO_LOGO_IMAGE_URL,
     whatsapp: "+234 800 000 0000",
     pickup_minutes: 20,
     opening_hours: { mon: WEEKDAY_HOURS, tue: WEEKDAY_HOURS, wed: WEEKDAY_HOURS, thu: WEEKDAY_HOURS, fri: WEEKDAY_HOURS, sat: WEEKDAY_HOURS },

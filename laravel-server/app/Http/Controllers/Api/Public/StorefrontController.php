@@ -12,6 +12,7 @@ use App\Services\Storefront\StorefrontCatalogService;
 use App\Services\Storefront\StorefrontCheckoutService;
 use App\Services\Storefront\StorefrontEntitlements;
 use App\Services\Storefront\StorefrontInteractionService;
+use App\Services\Storefront\StorefrontLogo;
 use App\Services\Storefront\StorefrontPresenter;
 use App\Support\StorefrontCheckoutRules;
 use Illuminate\Http\JsonResponse;
@@ -235,6 +236,27 @@ class StorefrontController extends Controller
         }
 
         return $this->checkoutService->placeOrder($branch, $validated, $paymentService);
+    }
+
+    #[OA\Get(
+        path: '/storefront/{store_slug}/logo',
+        summary: 'The store logo as an image, for the tab icon and link previews',
+        tags: ['Storefront'],
+        parameters: [new OA\Parameter(name: 'store_slug', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        responses: [
+            new OA\Response(response: 200, description: 'PNG, JPEG, WebP or GIF bytes, cacheable for a day'),
+            new OA\Response(response: 404, ref: '#/components/responses/NotFound'),
+        ],
+    )]
+    public function logo($store_slug, Request $request)
+    {
+        $resolved = $this->publishedBranch($request, $store_slug);
+        $logo = $resolved instanceof JsonResponse ? null : StorefrontLogo::decode(StorefrontLogo::source($resolved[0], $resolved[1]));
+        if (! $logo) {
+            return response()->json(['error' => 'No logo'], 404);
+        }
+
+        return response($logo['bytes'], 200, ['Content-Type' => $logo['mime']]);
     }
 
     public function trackOrder($store_slug, $identifier)

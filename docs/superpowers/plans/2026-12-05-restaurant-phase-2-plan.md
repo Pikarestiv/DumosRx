@@ -82,7 +82,7 @@
     - `groupAvailabilityStatus()`: `"Temporarily unavailable"` when all variants have `is_available === false`; `"Out of stock"` when all available tracked variants are out of stock; otherwise available.
   - Create `web/components/storefront/variant-addon-picker-dialog.tsx`:
     - Displays dish title, photo/icon tile, size selector buttons (`strength || name` + price + `"Sold out"`/`"Out of stock"` disabled indicator per size), dynamically swaps the Phase 1B `addons[]` checklist & price overrides for the selected size, and shows live total = `(selectedVariant.price + addonsTotal) * qty`.
-    - Adds selected variant (`productId`, `name`, `strength`) + chosen `addons[]` into `useCartStore`.
+    - Adds selected variant (`productId`, `name`, `strength`) + chosen `addons[]` (`per_unit_quantity`) into `useCartStore` matching Phase 1B's checkout contract.
   - Update `web/components/storefront/product-card.tsx`, `featured-products.tsx`, `storefront-catalog-view.tsx`:
     - Request `grouped=1` on landing & catalog fetches; keep `?ids=` repricing unchanged.
     - If `variants.length > 1` or `addons.length > 0`, clicking card / `+` opens `VariantAddonPickerDialog` (using Phase 1B picker when ungrouped with add-ons); otherwise retains instant `+` add-to-cart.
@@ -99,13 +99,13 @@
     - Selecting a size loads its Phase 1B linked `product_addons`, lets cashier toggle extras + set quantity, validates aggregated cart demand across tracked items/add-ons, and adds the configured instance to cart.
   - Update `components/pos/pos-product-list.tsx`, `pos-product-card.tsx`, `lib/hooks/use-pos-add-to-cart.ts`:
     - Sum cart badge quantities (`cartQuantityMap`) across all `variants` in a grouped card.
-    - Clicking a grouped card opens `PosVariantPickerDialog`; keep barcode scanning resolving the exact scanned SKU directly (bypassing size selection, opening `PosAddonPickerDialog` only if that SKU has linked add-ons).
+    - Clicking a grouped card opens `PosVariantPickerDialog`; keep barcode scanning resolving the exact scanned SKU directly (bypassing size selection, opening `PosAddonPickerDialog` only if that SKU has linked add-ons, and preserving `addToCart()`'s standalone-addon refusal).
   - **Tests (`pos-variant-group-picker.test.tsx`):** multi-size group collapses into 1 POS tile, aggregated cart badge sums sizes, toggling one size Sold out disables only that size while keeping other sizes selectable, barcode scan adds exact size without ambiguity.
 
 - [ ] **Task 4: Bulk add-on management, override editing & add-on impact awareness (`client/`)**
   - Create `client/lib/db/queries/addon-impact.ts`:
     - `getParentDishesUsingAddon(addonId, storeId)`: counts & lists parent menu items currently linked to `addonId` (used to show `"Used on 8 menu items"` in Catalog details & confirmation warnings when marking `Sold out`, toggling `is_addon` off, or deleting).
-    - `bulkApplyAddons({ targetProductIds, links, mode: 'add' | 'replace', storeId })`: batch sync-tracked writes inside one SQLite transaction.
+    - `bulkApplyAddons({ targetProductIds, links, mode: 'add' | 'replace', storeId })`: idempotent batch sync-tracked writes inside one SQLite transaction (reactivating soft-deleted links on `(parent_product_id, addon_product_id)` without creating duplicates).
   - Create `client/components/products/bulk-addons-manager-dialog.tsx` (< 320 lines):
     - Reachable from Catalog `Product actions` menu (`"Manage Add-Ons & Sizes"`, `manage_products` gated, shown in `restaurant` stores or stores with size groups).
     - Lets owner select menu section(s) or multi-select dishes, attach/remove add-ons in bulk, adjust `price_override` across a category, and review dishes sharing a `variant_group` before saving.

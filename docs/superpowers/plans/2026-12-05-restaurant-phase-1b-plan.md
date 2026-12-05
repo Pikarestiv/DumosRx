@@ -212,7 +212,7 @@
 
 ### Web Storefront Track (`web/`)
 
-- [ ] **Task 15: Web cart store v3 (`lineId`, `productId`, `addons[]`) & safe repricing**
+- [x] **Task 15: Web cart store v3 (`lineId`, `productId`, `addons[]`) & safe repricing**
   - **Files:** Modify `web/lib/types/storefront.ts`, `web/lib/store/use-cart-store.ts`, `web/lib/store/use-cart-repricing.ts`; create `web/__tests__/storefront-addon-cart.test.ts`, update `__tests__/checkout-redirect-and-reprice.test.tsx`.
   - **Behaviour:** Zustand persist v3 migration; distinct `lineId` per add-on configuration; `useCartRepricing` requests `/products?ids=` with deduplicated root `productId`s (never `lineId`!), refreshes parent & linked `price_override` prices from `StorefrontProduct.addons`, drops unavailable/unlinked entries without corrupting valid lines.
   - **Verify:** `cd web && npx vitest run __tests__/storefront-addon-cart.test.ts __tests__/checkout-redirect-and-reprice.test.tsx`.

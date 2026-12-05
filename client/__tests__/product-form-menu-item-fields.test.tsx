@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs from "sql.js";
 import type { Product } from "@/components/products/types";
+import type { StoreType } from "@/lib/constants/store-types";
 
 if (!globalThis.ResizeObserver) {
   globalThis.ResizeObserver = class {
@@ -24,13 +25,16 @@ vi.mock("idb-keyval", () => ({ get: vi.fn(() => Promise.resolve(undefined)), set
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/db/queries/products", () => ({ getProductList: () => Promise.resolve([]), getSupplierNames: () => Promise.resolve([]) }));
 vi.mock("@/lib/db/queries/categories", () => ({ getCategoryList: () => Promise.resolve([]) }));
-vi.mock("@/lib/context/store-context", () => ({
-  useStore: () => ({
-    storeType: env.storeType,
-    t: (key: string) => (key === "product" ? "Product" : key),
-    storeProfile: { currency: "NGN", uppercase_display_enabled: 0, store_type: env.storeType, online_store_enabled: 1 },
-  }),
-}));
+vi.mock("@/lib/context/store-context", async () => {
+  const { terminology } = await import("@/lib/context/store-terminology");
+  return {
+    useStore: () => ({
+      storeType: env.storeType,
+      t: (key: string) => terminology(env.storeType as StoreType)[key] || key,
+      storeProfile: { currency: "NGN", uppercase_display_enabled: 0, store_type: env.storeType, online_store_enabled: 1 },
+    }),
+  };
+});
 vi.mock("@/lib/hooks/use-feature-gate", () => ({
   useFeatureGate: () => ({
     canUseEcommerce: true,
@@ -92,6 +96,14 @@ describe("product form menu-item fields", () => {
     expect(sizeGroup()).toBeTruthy();
   });
 
+  it("a restaurant calls the product a menu item and the category a menu section", async () => {
+    await open();
+
+    expect(screen.getByRole("button", { name: "Add Menu item" })).toBeTruthy();
+    expect(screen.getByText("Menu section")).toBeTruthy();
+    expect(screen.getByText("Menu item Name *")).toBeTruthy();
+  });
+
   it("a pharmacy shows Strength / Size and neither the switch nor the group", async () => {
     env.storeType = "pharmacy";
     await open();
@@ -128,7 +140,7 @@ describe("product form menu-item fields", () => {
 
     fireEvent.click(trackStock() as HTMLElement);
     fireEvent.change(sizeGroup() as HTMLElement, { target: { value: "Margherita" } });
-    fireEvent.click(screen.getByRole("button", { name: "Update Product" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
 
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     const payload = onAddProduct.mock.calls[0][0];
@@ -140,7 +152,7 @@ describe("product form menu-item fields", () => {
     const onAddProduct = await open(pizza({ trackStock: false }));
 
     fireEvent.click(trackStock() as HTMLElement);
-    fireEvent.click(screen.getByRole("button", { name: "Update Product" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
 
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     expect(onAddProduct.mock.calls[0][0]).toMatchObject({ track_stock: null });

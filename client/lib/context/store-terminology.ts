@@ -34,7 +34,15 @@ const BY_TYPE = new Map<string, Terminology>([
   ],
   [
     "restaurant",
-    { ...GENERAL, unavailable: "Sold out", unavailable_toast: "{name} is sold out", mark_unavailable: "Mark sold out" },
+    {
+      ...GENERAL,
+      product: "Menu item",
+      products: "Menu items",
+      category: "Menu section",
+      unavailable: "Sold out",
+      unavailable_toast: "{name} is sold out",
+      mark_unavailable: "Mark sold out",
+    },
   ],
 ]);
 

@@ -169,6 +169,20 @@ class CompensateOversellsTest extends TestCase
         $this->assertCount(0, $this->compensations($inactive));
     }
 
+    public function test_an_untracked_products_phantom_batch_is_not_a_deficit(): void
+    {
+        $tracked = $this->batch($this->store, 0, [4, -6]);
+        $phantom = $this->batch($this->store, 0, [4, -6]);
+        DB::table('products')->where('id', DB::table('stock_batches')->where('id', $phantom)->value('product_id'))->update(['track_stock' => false]);
+
+        $listed = app(\App\Services\Sync\OversellCompensationService::class)->deficits(null)->pluck('batch_id')->all();
+        $this->artisan('stock:compensate-oversells', ['--write' => true, '--run' => 'r1'])->assertSuccessful();
+
+        $this->assertSame([$tracked], $listed);
+        $this->assertCount(0, $this->compensations($phantom));
+        $this->assertCount(1, $this->compensations($tracked));
+    }
+
     public function test_store_limits_the_run_to_one_store(): void
     {
         $here = $this->batch($this->store, 0, [4, -6]);

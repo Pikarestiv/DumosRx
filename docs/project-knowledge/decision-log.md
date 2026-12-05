@@ -76,3 +76,15 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Considered and deferred:** moving storefront entitlements into the admin plan editor (SystemConfig `subscription_plans`) so they can change without a deploy. The flip was made in code instead; entitlements stay config-driven and the till keeps reading them from the server's computed `storefront_entitlements` map.
 - **Compatibility:** the server is authoritative (`StorefrontPresenter::showsServices()`, `GET /storefront/{slug}/services`); old tills only render the server's map, so they need no update. A downgrade to Free hides services with the whole storefront and leaves `show_services` saved.
 - **Canonical Docs:** `laravel-server/AGENTS.md` ("Storefront plan entitlements"), `docs/state-machines/12-storefront-orders-and-intents.md`.
+
+### DEC-010 — Restaurant Menu Items Phase 1A Foundation (Untracked Dishes, Sold-Out Toggle, Size Groups & Snapshots)
+- **Date:** 2026-12-05
+- **Status:** Accepted (Phase 1A implemented on branch `worktree-agent-a1ca39f91e517f4d2`)
+- **Decision:** Split Restaurant Menu Items support so **Phase 1A** ships the core foundation first:
+  1. Nullable product flags (`products.track_stock`, `products.is_available`, `products.variant_group`, `products.is_addon`) where `NULL` keeps existing pharmacy/retail defaults (tracked, available, normal item). `ProductBehaviourGuard` normalizes `variant_group`, forces `is_addon = NULL` until Phase 1B, and reverts `track_stock = false` for non-restaurant stores or items holding non-zero active batch stock.
+  2. Dedicated `'restaurant'` store type (`StoreTypes::IDS`, POS/storefront menu terminology, `market` storefront preset).
+  3. Untracked made-to-order sales bypass batch deduction, `stock_movements`, and cycle counts; uncosted sale lines (`cost_price IS NULL`) report profit/margin as unknown (`null` / `—`) instead of `100%`.
+  4. `sale_items.product_name` stores the sale-time dish + size snapshot (`formatSaleLineLabel`), resolved via `resolveSaleLineName()`.
+  5. `PosAvailabilityToggle` toggles `is_available`, blocking POS add/checkout and showing `"Temporarily unavailable"` on the storefront while retaining the item's online slot; `variant_group` items share one atomic online listing-cap slot across POS and server trimming/relist (including A-441 counting fixes).
+- **Explicitly Deferred (Not Built in Phase 1A):** Phase 1B (`product_addons`, add-on pickers on POS & storefront, add-ons-not-sold-alone enforcement, `parent_line_id` cart line instances, paired partial returns), Phase 2 (size-group picker), kitchen tickets, recipes/BOM, SyncGate minimum-version blocks, and Tauri updater changes.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-05-restaurant-menu-items-design.md`, `laravel-server/AGENTS.md` ("Menu-item product flags"), `client/AGENTS.md` ("Menu-item sales, availability toggle & snapshots"), `web/AGENTS.md` ("Storefront chrome and display conventions").

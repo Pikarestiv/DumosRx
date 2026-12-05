@@ -66,10 +66,11 @@ stateDiagram-v2
    - `SyncController::push` checks `StorefrontListingCap::withholdsListing()` so tills cannot turn `show_online` on past a store's cap.
 2. **Cart Pricing & Service Booking (`StorefrontCheckoutService::priceCart`)**:
    - Validates all `product_id` items against `catalogService->storeProducts($store)`, and validates `service_id` items via `bookableServices()` (requires `storefront.show_services` + active service with `price > 0`).
-   - `availableQuantity()` subtracts `pending` `online_order_items` quantities from `stock_batches.quantity`.
+   - Runs check #1 of `is_available`: products with `is_available === false` fail availability (`Temporarily unavailable`), while untracked items (`track_stock === false`) bypass stock-quantity limits as long as they remain available.
+   - `availableQuantity()` subtracts `pending` `online_order_items` quantities from `stock_batches.quantity` for tracked items.
 3. **Paystack Verification & Auto-Refund (`placeOrder` + `StorefrontPaymentService`)**:
-   - Inside `DB::transaction`, `placeOrder()` locks `Store` (`lockForUpdate`), re-runs `checkAvailability()`, locks `StorefrontPaymentIntent`, marks intent `'consumed'` with `online_order_id` and `consumed_at`, creates `online_orders` + `items`, notifies store staff, and dispatches `StorefrontOrderNotifier`.
-   - If stock runs out or a product disappears between payment and `placeOrder()`, `refundUnfulfillableCheckout()` verifies transaction ownership + cart fingerprint and automatically issues a gateway refund, marking intent `'refunded'`.
+   - Inside `DB::transaction`, `placeOrder()` locks `Store` (`lockForUpdate`), re-runs `checkAvailability()` (check #2 of both `is_available` and tracked stock), locks `StorefrontPaymentIntent`, marks intent `'consumed'` with `online_order_id` and `consumed_at`, creates `online_orders` + `items`, notifies store staff, and dispatches `StorefrontOrderNotifier`.
+   - If stock runs out, a product is marked unavailable (`is_available = false`), or a product disappears between payment and `placeOrder()`, `refundUnfulfillableCheckout()` verifies transaction ownership + cart fingerprint and automatically issues a gateway refund, marking intent `'refunded'`.
 
 ---
 

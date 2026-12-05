@@ -940,11 +940,11 @@ Checkout and checkout/initialize use `resolveBranch(..., requireExplicitMatch: t
 with two or more live branches; the web build makes branch pages from it. The primary branch
 is the brand's front door, so it has a slug but its canonical URL is the brand root.
 
-### Store types (`stores.store_type`, expanded 2026-11-27)
+### Store types (`stores.store_type`, expanded 2026-11-27; added `restaurant` 2026-12-05)
 
 `App\Support\StoreTypes::IDS` is the one list of store types, in display order:
 `pharmacy, supermarket, grocery, general, beauty, hardware, fashion, electronics,
-auto_parts, stationery, agro, other`. `StoreTypes::rule()` validates register
+auto_parts, stationery, agro, restaurant, other`. `StoreTypes::rule()` validates register
 (`RegistersAccounts`) and `POST/PUT /stores` (`Web\StoreController`); anything else is
 still a 422, as before. `LEGACY_IDS = ['retail']` stays accepted because older desktop
 bundles wrote it from the setup wizard; drop it once no `stores` row holds `retail` and

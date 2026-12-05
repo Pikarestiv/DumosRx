@@ -39,6 +39,17 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Recommendation (not applied):** a 30-60 minute debounce. A longer debounce also delays when a brand-new store's storefront and its `{label}.dumosrx.com` subdomain first go live, because both are prebuilt pages that only exist after a rebuild. Change the schedule only once the owner names the number.
 - **Still to do:** pick the cadence; check read-only in production which store is dirtying the rebuild (needs clearance).
 
+### ACT-006 — Pre-Launch Checks for Restaurant Menu Items Phase 1A
+- **Source:** `docs/superpowers/plans/2026-12-05-restaurant-phase-1a-plan.md` Task 19 (2026-12-05)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** High (before rolling out `restaurant` store flags to live tills)
+- **Items:**
+  1. Confirm via `user_devices` that every restaurant store's tills run a build carrying Phase 1A before enabling `track_stock = 0` or `is_available = 0`.
+  2. Confirm PWA reload behaviour (`Update now` banner) on target browser tills after deployment.
+  3. Approve and run `php artisan migrate` and `cd client && npm run test:schema` against local MySQL (and production `php artisan migrate` during deploy) for the `products` (`track_stock`, `is_available`, `variant_group`, `is_addon`) and `sale_items.product_name` columns.
+  4. Verify permission-gated Phase 1A UI (`ProductMenuItemFields`, `PosAvailabilityToggle`, unknown-profit reports, and `restaurant` storefront ordering) in a real logged-in browser.
+
 ### ACT-004 — Targeted Refresh of Stale Documentation
 - **Source:** Documentation audit (2026-12-01)
 - **Owner:** AI Context & Docs Pass

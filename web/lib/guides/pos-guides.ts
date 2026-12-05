@@ -232,5 +232,23 @@ export const POS_GUIDES: GuideItem[] = [
       "Multiple requests for the same pending product merge automatically, bumping the total requested quantity so your buyer orders enough for everyone waiting.",
     videoPlaceholderText: "Video Walkthrough: Logging customer product requests at POS and receiving arrival call alerts",
   },
+  {
+    id: "pos-item-availability",
+    title: "Mark Items Unavailable (Sold Out) Right From the POS Grid",
+    category: "Point of Sale",
+    badge: "New",
+    readTime: "1 min read",
+    videoDuration: "1:00",
+    summary:
+      "Temporarily pause any item directly from the POS grid without deleting it or hiding it from your catalog or online menu.",
+    steps: [
+      "Find the item on the POS grid and use the availability control on its card to choose 'Mark unavailable' (labelled 'Mark sold out' in restaurant stores).",
+      "While unavailable, the card stays dimmed on the till and refuses new cart additions or checkouts, and your online storefront shows it as 'Temporarily unavailable'.",
+      "When the item is ready to sell again, tap the control on the same POS card (or edit the product in Catalog) and mark it available.",
+    ],
+    proTip:
+      "Using the availability switch keeps the product's price, category, size group, and online storefront listing intact—customers can see you carry it while ordering is paused.",
+    videoPlaceholderText: "Video Walkthrough: Toggling an item Sold out and back available from the POS card",
+  },
 ];
 

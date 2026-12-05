@@ -302,4 +302,22 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Storefront Settings",
     gate: { key: "canUseEcommerce", planLabel: "Pro & Enterprise" },
   },
+  {
+    id: "mark-item-unavailable",
+    title: "Pause any item as Sold out right on POS",
+    description:
+      "Mark an item unavailable (Sold out in restaurants) straight from its POS tile when prep runs out, keeping it visible online as Temporarily unavailable until you restore it.",
+    permission: "process_sales",
+    href: "/pos",
+    actionLabel: "Open POS",
+  },
+  {
+    id: "restaurant-made-to-order-items",
+    title: "Configure made-to-order menu items without shelf stock",
+    description:
+      "In restaurant stores, turn Track stock off on made-to-order dishes in Additional Details and give sizes the same Size group so variants share one online listing slot.",
+    permission: "manage_products",
+    href: "/inventory/catalog",
+    actionLabel: "Open Catalog",
+  },
 ];

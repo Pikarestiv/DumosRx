@@ -179,6 +179,13 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Open questions:** selection across pages; delete safeguards for products with stock or sales history; the online listing cap and `show_online` rules; Enterprise-only services listing; mobile long-press and a bottom action bar.
 - **Effort:** ~1 week with a design pass first. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-009.
 
+### Restaurant Menu Items — Phase 1B (Linked Add-Ons) & Phase 2 (Size Picker) (logged 2026-12-05)
+
+- **Shipped (Phase 1A):** `restaurant` store type, untracked menu items (`track_stock = 0`), POS Sold-out toggle (`is_available`), `variant_group` size-group slot sharing, `sale_items.product_name` snapshot, and unknown-profit handling (`DEC-010`).
+- **Remaining to build:**
+  - **Phase 1B (Linked Add-Ons):** `product_addons` link table + sync, till and storefront add-on pickers, add-ons-not-sold-alone enforcement (`is_addon` activation), `parent_line_id` cart line instances, paired partial returns, and SyncGate minimum-version gating (`docs/superpowers/specs/2026-12-05-restaurant-menu-items-design.md`).
+  - **Phase 2 (Size Picker):** grouped size-picker modal/selector over `variant_group` rows on the storefront and POS.
+
 ## 🔴 Large (1+ week)
 
 ### Register configurations: real cash-session management (Deferred 2026-08-14)

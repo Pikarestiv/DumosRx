@@ -2734,6 +2734,13 @@ There are two distinct workflows for selling goods sourced outside the store:
      `allow_sale_without_stock = 1` logs an owed backorder. Entering the PO later
      settles backorders and re-costs the historical sale lines.
 
+### Menu-item sales, availability toggle & snapshots (restaurant phase 1A, 2026-12-05)
+
+- **Untracked items (`products.track_stock = 0`):** Only allowed for `restaurant` stores and only when active batches hold 0 stock (`useSaveProductMutation`, mirrored by server `ProductBehaviourGuard`). Untracked items bypass batch deduction, `stock_movements`, oversell/owed tracking, cycle-count sheets (`useAuditSheetSource`), and low/out-of-stock alerts.
+- **Sold-out toggle (`products.is_available = 0`):** `PosAvailabilityToggle` on `PosProductCard` toggles availability at the till. `usePosAddToCart` and `pos-sale-writer` refuse unavailable items (`ProductUnavailableError` with `terminology(storeType).unavailable_toast`); `is_available === 0` keeps the item listed online as `"Temporarily unavailable"` while still counting its storefront cap slot.
+- **Receipt & history snapshots (`sale_items.product_name`):** `pos-sale-writer` stamps `formatSaleLineLabel(name, strength)` into `sale_items.product_name` at checkout. Readers (`transaction-details-dialog`, returns, receipts, reprints) resolve line labels via `resolveSaleLineName()`, falling back to joined product metadata only for pre-snapshot rows or when the snapshot is empty.
+- **Unknown profit (`lib/utils/sale-line-profit.ts`):** When a sale line has `cost_price === null` (e.g. an untracked menu item with no cost set), reports show profit/margin as unknown (`null` / `—`) rather than treating cost as `0` and showing `100%` margin.
+
 ### Stock quantity reconciliation and the `sync_reconciliation` movement type (2026-10-02)
 
 **Health Sync is OFF as of 2026-10-10 and the section below is history, not
@@ -8457,7 +8464,9 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - The Add/Edit Product form: Basic Information holds name, category, price,
   reorder level and barcode. Strength/Size and Dosage Form live under
   Additional Details, which starts collapsed and remembers its last state in
-  `STORAGE_KEYS.productFormDetailsOpen`. Every field label uses `FieldLabel`
+  `STORAGE_KEYS.productFormDetailsOpen`. In `restaurant` stores, Additional Details
+  also renders `ProductMenuItemFields` (`Track stock` toggle, `Size group` /
+  `variant_group`, while `Dosage form` is hidden and `Size` replaces `Strength / Size`); `is_addon` is kept NULL in phase 1A. Storefront listing-cap checks reserve slots atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`, `useBulkShowOnline`). Every field label uses `FieldLabel`
   (label plus a `HintTooltip`); add a hint to any new field.
 - Pharmacies use the plain "Category" label (`store-terminology.ts`).
 - `CategoryCombobox` takes `lastUsed` and pins it first while the field is

@@ -223,14 +223,14 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   - **Product card** (`product-card.tsx`): a 4:3 `CategoryTile` (tint hashed
     from the category name over the accent, line icon by keyword in
     `lib/storefront-categories.ts`, neutral box when nothing matches; renders
-    `product.image` instead once the API sends one), name, price in the preset's
-    price font, a stock hint (`stockHint()`: "In stock", "Only N left" at 5 or
-    fewer, "Out of stock" disabling the add button) and one 44px "+" button
+    `product.image` instead once the API sends one), name (with `product.strength`
+    size/portion shown when present via `formatProductDisplayName` / size label), price in the preset's
+    price font, a stock/availability hint (`productAvailability()` / `stockHint()`: `"Temporarily unavailable"` when `is_available === false` disabling the add button; when available and `track_stock === false` shows available without a stock count; otherwise `"In stock"`, `"Only N left"` at 5 or fewer, `"Out of stock"` disabling the add button) and one 44px "+" button
     labelled "Add to cart: {name}". A price of 0 or missing reads "Price on
     request" with an "Ask" WhatsApp link, never a zero. Stock comes from
     `stock_quantity`/`in_stock` on the product payload (units on hand at the
     branch, before pending online orders); an older API without them shows no
-    hint. Known category typos are corrected by `correctCategoryName()`.
+    hint. For `restaurant` stores, copy uses `"Menu"` wording (`storefront-copy.ts`); add-ons are deferred to phase 1B and are not rendered in phase 1A. Known category typos are corrected by `correctCategoryName()`.
   - **Mobile:** 2-column grid, a compact header (name with the open status
     beneath it, a search icon linking to the shop) and `MobileCartBar`, a fixed
     "View cart · count · total" bar rendered by the layout once the cart has

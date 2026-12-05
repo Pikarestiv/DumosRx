@@ -508,11 +508,10 @@ suggested tackle order rather than a strict ranking.
 - **Who it affects:** only a custom role with `manage_purchase_orders` (or `receive_purchase_orders`) and without `view_cost_fields`; no default role.
 - **Fix, if wanted:** decide whether ordering without cost visibility is a supported combination. If it is, hide Total and the margin cue (and the details/PDF unit costs) without `canViewCost`; if not, have the role editor require `view_cost_fields` alongside the purchase order permissions.
 
-#### A-441. `laravel-server/` — the online listing cap and the trim ranking count controlled products that never display
-- **Found:** 2026-12-02, PR #413 vet.
-- **What's wrong:** `StorefrontListingCap::listedCount()` and `StorefrontListingTrimmer::rankedIds()` count every `show_online = 1` row, including controlled products (`is_controlled = 1`), which the storefront never shows. A pushed product that omits `show_online` takes the MySQL default of true and is not withheld, because `withholdsListing()` reads the model attribute (null). The client's `previewBulkListing` `listed` count is the same.
-- **Effect:** on a capped plan, legacy controlled rows use up listing slots, and a trim can keep invisible controlled products ahead of sellable ones.
-- **Fix:** add `is_controlled = false` to `listedCount()` and `rankedIds()`, and the matching condition to the client count; run the A-440 audit SELECT to see how many rows exist.
+#### A-457. `laravel-server/` — a pushed product INSERT that omits `show_online` is listed online without the cap check
+- **Found:** 2026-12-02, PR #413 vet (the other half of A-441, re-logged 2026-12-05 when A-441's counting half was fixed).
+- **What's wrong:** a pushed product that omits `show_online` takes the MySQL column default of true, but `StorefrontListingCap::withholdsListing()` reads the model attribute (null on the pushed model) and returns early, so the row is listed even past the cap. The client's `previewBulkListing` mirrors the same reading.
+- **Fix, if wanted:** treat a missing `show_online` on INSERT as true in `withholdsListing()` (or default the attribute before the check), and mirror it in the client preview.
 
 #### A-442. `client/` — a keyboard-only user cannot revert an edited purchase order field
 - **Found:** 2026-12-02, PR #413 vet.

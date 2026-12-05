@@ -5,6 +5,7 @@ namespace App\Services\Storefront;
 use App\Models\Product;
 use App\Models\Store;
 use App\Support\SyncRowStamp;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /** The per-store online listing cap (max_online_products); see laravel-server/AGENTS.md, "Online listing cap". */
@@ -28,9 +29,18 @@ class StorefrontListingCap
         return $entitlements['storefront_enabled'] ? $entitlements['max_online_products'] : null;
     }
 
+    /** Listed slots: each size group (variant_group) counts once, every other sellable product once. */
     public function listedCount(string $storeId): int
     {
-        return Product::where('store_id', $storeId)->where('show_online', true)->count();
+        return (int) $this->listedSellable($storeId)
+            ->selectRaw('COUNT(DISTINCT CASE WHEN variant_group IS NULL THEN id END) + COUNT(DISTINCT variant_group) AS slots')
+            ->value('slots');
+    }
+
+    /** @return Builder<Product> */
+    private function listedSellable(string $storeId): Builder
+    {
+        return Product::where('store_id', $storeId)->where('show_online', true)->where('is_controlled', false);
     }
 
     /** Forces show_online off on a product that would not display (a controlled drug, or past its store's cap); true when it did. */
@@ -55,6 +65,11 @@ class StorefrontListingCap
         }
 
         $storeId = (string) $model->getAttribute('store_id');
+        $group = $model->getAttribute('variant_group');
+        if ($group !== null && $this->listedSellable($storeId)->where('variant_group', $group)->whereKeyNot($model->getKey())->exists()) {
+            return false;
+        }
+
         if (! array_key_exists($storeId, $this->caps)) {
             $store = Store::find($storeId);
             $this->caps[$storeId] = $store ? $this->capFor($store) : null;

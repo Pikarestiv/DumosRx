@@ -318,8 +318,8 @@ class SyncController extends Controller
                                 $model->setAttribute('quantity', 0);
                             }
 
-                            $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
                             $guardCorrected = $behaviourGuard->corrects($change['table_name'], $model);
+                            $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
                             $model->save();
                             if ($listingWithheld || $guardCorrected) {
                                 $listingCap->stampWithheld($model);
@@ -500,8 +500,8 @@ class SyncController extends Controller
 
                             $rowWriter->applyNotNullColumnDefaults($request, $change['table_name'], $model);
 
-                            $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
                             $guardCorrected = $behaviourGuard->corrects($change['table_name'], $model);
+                            $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
                             $model->save();
                             if ($listingWithheld || $guardCorrected) {
                                 $listingCap->stampWithheld($model);

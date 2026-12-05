@@ -2047,8 +2047,12 @@ on the server; the till and web only lock, hide and explain.
 ### Online listing cap
 
 - **What counts:** products with `store_id` = the store, `show_online = true`,
-  not soft-deleted. POS inventory, hidden products and other branches never
-  count. The cap applies only while the store's `online_store_enabled` is on
+  `is_controlled = false` (A-441), not soft-deleted, one slot per size group
+  (`variant_group`, per store) plus one per ungrouped product. POS inventory,
+  hidden products and other branches never count. A new member of a group
+  that already has a listed member in the same store is never withheld; the
+  trim keeps or unlists whole groups (ranked at their best seller) and the
+  relist brings back whole groups, including members added after the trim. The cap applies only while the store's `online_store_enabled` is on
   and its plan has a `max_online_products`. Store-less legacy products are not
   capped.
 - **Sync push** (`StorefrontListingCap::withholdsListing()`, called in

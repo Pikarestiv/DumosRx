@@ -105,6 +105,25 @@ class StorefrontListingTrimTest extends TestCase
         $this->assertStringContainsString('3', $notice->message);
     }
 
+    public function test_a_trim_never_ranks_or_keeps_a_controlled_product(): void
+    {
+        $controlled = Product::create([
+            'name' => 'Tramadol', 'selling_price' => 100, 'is_active' => true, 'show_online' => true, 'is_controlled' => true,
+            'user_id' => $this->owner->id, 'store_id' => $this->store->id,
+        ]);
+        $this->sell($controlled, 99);
+        $products = collect(['Alpha', 'Bravo', 'Charlie', 'Delta'])->mapWithKeys(fn ($name) => [$name => $this->product($name)]);
+        $this->sell($products['Alpha'], 4);
+        $this->sell($products['Bravo'], 3);
+        $this->sell($products['Charlie'], 2);
+
+        $this->switchOn();
+
+        $this->assertSame(3, Product::where('store_id', $this->store->id)->where('show_online', true)->where('is_controlled', false)->count());
+        $this->assertFalse($products['Delta']->fresh()->show_online);
+        $this->assertStringContainsString('1 products', Notification::where('user_id', $this->owner->id)->sole()->message);
+    }
+
     public function test_equal_sales_go_to_the_most_recent_sale_then_to_the_name(): void
     {
         $recent = $this->product('Zulu recent');

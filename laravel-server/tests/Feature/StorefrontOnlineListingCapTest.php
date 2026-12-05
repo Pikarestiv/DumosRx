@@ -144,6 +144,32 @@ class StorefrontOnlineListingCapTest extends TestCase
         $this->assertTrue($this->insert(true, $branch)->show_online);
     }
 
+    private function controlled(): void
+    {
+        Product::create([
+            'name' => 'Tramadol', 'selling_price' => 100, 'is_active' => true, 'show_online' => true, 'is_controlled' => true,
+            'user_id' => $this->owner->id, 'store_id' => $this->store->id,
+        ]);
+    }
+
+    public function test_a_listed_controlled_product_is_not_counted(): void
+    {
+        $this->product();
+        $this->controlled();
+
+        $this->assertSame(1, app(\App\Services\Storefront\StorefrontListingCap::class)->listedCount($this->store->id));
+    }
+
+    public function test_a_controlled_product_does_not_block_a_sellable_one_at_the_cap(): void
+    {
+        foreach (range(1, self::CAP - 1) as $ignored) {
+            $this->product();
+        }
+        $this->controlled();
+
+        $this->assertTrue($this->insert(true)->show_online);
+    }
+
     public function test_enterprise_has_no_cap(): void
     {
         $this->owner->subscriptions()->update(['plan_name' => 'enterprise']);

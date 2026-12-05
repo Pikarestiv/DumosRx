@@ -95,7 +95,7 @@ export function resolveStorefrontTheme(id?: string | null): StorefrontTheme {
 }
 
 export function resolveStorefrontPreset(id?: string | null, storeType?: string | null): StorefrontPreset {
-  const presetId = resolveStorefrontTheme(id).preset ?? (storeType === "pharmacy" ? "clinic" : "workshop");
+  const presetId = resolveStorefrontTheme(id).preset ?? (storeType === "pharmacy" ? "clinic" : storeType === "restaurant" ? "market" : "workshop");
   return getStorefrontPreset(presetId) ?? STOREFRONT_PRESETS[0];
 }
 

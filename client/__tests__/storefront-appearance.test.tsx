@@ -91,6 +91,13 @@ describe("StorefrontAppearance", () => {
     expect((await screen.findByRole("radio", { name: /Clinic/ })).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("selects Market for a restaurant that has never chosen a preset", async () => {
+    getSettings.mockResolvedValue(settingsWith({ store_type: "restaurant" }));
+    renderAppearance();
+
+    expect((await screen.findByRole("radio", { name: /Market/ })).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("shows a store's saved choices", async () => {
     getSettings.mockResolvedValue(
       settingsWith({ theme: "studio", accent: "#7A4252", tagline: "Skin, ready.", whatsapp: "+237600000000", pickup_minutes: 30, locale: "fr", enabled_locales: ["fr", "en"] }),

@@ -110,6 +110,11 @@ describe("storefront preset resolution", () => {
     expect(resolveStorefrontPreset("rose", null).id).toBe("workshop");
   });
 
+  it("gives a restaurant with no chosen preset the market style", () => {
+    expect(resolveStorefrontPreset(undefined, "restaurant").id).toBe("market");
+    expect(resolveStorefrontPreset("emerald", "restaurant").id).toBe("market");
+  });
+
   it("an explicitly assigned preset wins over the store type", () => {
     expect(resolveStorefrontPreset("studio", "pharmacy").id).toBe("studio");
     expect(resolveStorefrontPreset("workshop", "pharmacy").id).toBe("workshop");

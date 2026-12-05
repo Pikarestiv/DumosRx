@@ -47,6 +47,19 @@ class StorefrontEntitlementsTest extends TestCase
         }
     }
 
+    public function test_a_starter_restaurant_gets_the_market_preset(): void
+    {
+        [$owner, $store] = $this->storefrontOwner('pizzeria', 'starter');
+        $owner->update(['store_id' => $store->id, 'is_active' => true]);
+
+        $this->actingAs($owner, 'sanctum')
+            ->putJson("/api/v1/stores/{$store->id}", ['name' => 'Pizzeria', 'store_type' => 'restaurant'])
+            ->assertOk();
+
+        $this->assertSame('restaurant', $store->fresh()->store_type);
+        $this->assertSame(['market'], app(StorefrontEntitlements::class)->forStore($store->fresh())['allowed_presets']);
+    }
+
     public function test_enterprise_gets_every_storefront_feature_and_every_preset(): void
     {
         $enterprise = $this->entitlementsOn('enterprise');

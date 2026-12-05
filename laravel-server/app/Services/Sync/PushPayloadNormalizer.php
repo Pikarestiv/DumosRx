@@ -148,12 +148,6 @@ class PushPayloadNormalizer
             foreach (self::PRODUCT_SYNC_FORBIDDEN_FIELDS as $field) {
                 unset($payload[$field]);
             }
-            if (empty($payload['pack_size'])) {
-                $payload['pack_size'] = 1;
-            }
-            if (empty($payload['unit_of_measure'])) {
-                $payload['unit_of_measure'] = 'piece';
-            }
         }
 
         if ($change['table_name'] === 'suppliers') {

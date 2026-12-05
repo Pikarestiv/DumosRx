@@ -149,21 +149,41 @@ export const POSCart = memo(function POSCart({
       <div ref={listRef} className="flex-1 overflow-y-auto px-5 py-1.5 min-h-[120px]">
         {cart.length === 0 && <EmptyCart />}
         {cart.length > 0 &&
-          cart.map((item, idx) => (
-            <POSCartItem
-              key={item.id}
-              highlighted={item.id === revealedId}
-              item={item}
-              currencyCode={currencyCode}
-              isLast={idx === cart.length - 1}
-              updateQuantity={updateQuantity}
-              removeFromCart={removeFromCart}
-              isLocked={isPrescriptionLocked}
-              isResellerSale={isResellerSale}
-              updateUnitPrice={updateUnitPrice}
-              onConfigureSpotSourcing={(item) => setSpotSourceItem(item)}
-            />
-          ))}
+          (() => {
+            const topLevel = cart.filter((item) => !item.parent_cart_line_id);
+            const childrenByParent = new Map<string, CartItem[]>();
+            for (const item of cart) {
+              if (!item.parent_cart_line_id) continue;
+              const group = childrenByParent.get(item.parent_cart_line_id) ?? [];
+              group.push(item);
+              childrenByParent.set(item.parent_cart_line_id, group);
+            }
+            const topIds = new Set(topLevel.map((item) => item.id));
+            const ordered: CartItem[] = [];
+            for (const parent of topLevel) {
+              ordered.push(parent, ...(childrenByParent.get(parent.id) ?? []));
+            }
+            for (const item of cart) {
+              if (item.parent_cart_line_id && !topIds.has(item.parent_cart_line_id)) {
+                ordered.push(item);
+              }
+            }
+            return ordered.map((item, idx) => (
+              <POSCartItem
+                key={item.id}
+                highlighted={item.id === revealedId}
+                item={item}
+                currencyCode={currencyCode}
+                isLast={idx === ordered.length - 1}
+                updateQuantity={updateQuantity}
+                removeFromCart={removeFromCart}
+                isLocked={isPrescriptionLocked}
+                isResellerSale={isResellerSale}
+                updateUnitPrice={updateUnitPrice}
+                onConfigureSpotSourcing={(cartItem) => setSpotSourceItem(cartItem)}
+              />
+            ));
+          })()}
       </div>
 
       <div className="border-t border-border px-5 pt-3 pb-4 bg-muted/10">

@@ -4,8 +4,11 @@ import { POSPaymentDialog } from "./pos-payment-dialog";
 import { POSReceiptDialog } from "./pos-receipt-dialog";
 import { ReturnDialog } from "./return-dialog";
 import { HeldTransactionsDialog } from "./held-transactions-dialog";
+import { PosAddonPickerDialog } from "./pos-addon-picker-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Customer } from "@/lib/hooks/use-pos-data";
+import type { ResolvedProductAddon } from "@/lib/db/queries/product-addons";
+import type { Product, SelectedAddonInput } from "@/lib/hooks/use-pos-cart";
 import type { ReceiptTransaction } from "./receipt-view";
 import type { PaymentAccount } from "@/lib/types/payment-account";
 import type { SaleWithDetails } from "@/lib/types/sale";
@@ -55,6 +58,11 @@ interface POSDialogsProps {
   setShowClearCartDialog: (show: boolean) => void;
   clearCart: () => void;
   cartLength: number;
+  addonPickerTarget?: { product: Product; addons: ResolvedProductAddon[] } | null;
+  setAddonPickerTarget?: (target: { product: Product; addons: ResolvedProductAddon[] } | null) => void;
+  handleAddonPickerConfirm?: (selectedAddons: SelectedAddonInput[], parentQuantity: number) => void;
+  catalogProducts?: Product[];
+  canSellWithoutStock?: boolean;
 }
 
 export function POSDialogs({
@@ -97,6 +105,11 @@ export function POSDialogs({
   setShowClearCartDialog,
   clearCart,
   cartLength,
+  addonPickerTarget = null,
+  setAddonPickerTarget,
+  handleAddonPickerConfirm,
+  catalogProducts = [],
+  canSellWithoutStock = false,
 }: POSDialogsProps) {
   // Recalling a held sale replaces whatever is in the cart.
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-pos-dialogs-tsx-L101
@@ -161,6 +174,18 @@ export function POSDialogs({
         isOpen={showHeldDialog}
         onClose={() => setShowHeldDialog(false)}
         onRecall={requestRecall}
+      />
+      <PosAddonPickerDialog
+        open={addonPickerTarget !== null}
+        onOpenChange={(nextOpen) => !nextOpen && setAddonPickerTarget?.(null)}
+        product={addonPickerTarget?.product ?? null}
+        addons={addonPickerTarget?.addons ?? []}
+        catalogProducts={catalogProducts}
+        currencyCode={currencyCode}
+        canSellWithoutStock={canSellWithoutStock}
+        onConfirm={(selectedAddons, parentQuantity) =>
+          handleAddonPickerConfirm?.(selectedAddons, parentQuantity)
+        }
       />
       <ConfirmDialog
         open={pendingRecall !== null}

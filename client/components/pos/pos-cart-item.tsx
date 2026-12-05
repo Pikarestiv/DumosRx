@@ -70,11 +70,15 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
     else setQtyInput(String(item.quantity));
   };
 
+  const isChildAddon = Boolean(item.parent_cart_line_id);
+
   return (
     <div
       data-cart-item-id={item.id}
+      data-parent-cart-line-id={item.parent_cart_line_id || undefined}
       className={cn(
         "relative overflow-hidden rounded-lg transition-colors duration-500 motion-reduce:transition-none",
+        isChildAddon && "pl-5 ml-2 border-l-2 border-primary/30",
         highlighted && "bg-primary/10",
       )}
     >
@@ -123,6 +127,11 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
             {item.item_type === "service" && (
               <span className="inline-flex items-center text-[9.5px] font-medium px-1 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shrink-0">
                 Service
+              </span>
+            )}
+            {isChildAddon && (
+              <span className="inline-flex items-center text-[9.5px] font-medium px-1.5 py-0.2 rounded bg-primary/10 text-primary border border-primary/20 shrink-0">
+                Add-on{item.per_unit_qty ? ` · ${item.per_unit_qty}/item` : ""}
               </span>
             )}
           </div>

@@ -33,6 +33,11 @@ export function usePOSScan({
     );
 
     if (matches.length === 1) {
+      if (matches[0].is_addon) {
+        toast.error("Add-on items cannot be sold on their own. Select a main menu item first.");
+        setSearchTerm("");
+        return;
+      }
       addToCart(matches[0]);
       setSearchTerm("");
       toast.success(`Scanned: ${displayName(matches[0].name)}`);

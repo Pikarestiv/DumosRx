@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { generateShortId } from "@/lib/db/core";
-import { writeSaleTransaction, ProductUnavailableError } from "./pos-sale-writer";
+import { writeSaleTransaction, ProductUnavailableError, StandaloneAddonError } from "./pos-sale-writer";
 import { CartItem, RedeemedOption } from "./use-pos-cart";
 import {
   validatePaymentReadiness,
@@ -262,7 +262,7 @@ export function usePOSPayment({
       ) {
         onInsufficientLoyaltyPoints?.();
         toast.error(`${error.message}. The reward has been removed - please try the sale again.`);
-      } else if (error instanceof ProductUnavailableError) {
+      } else if (error instanceof ProductUnavailableError || error instanceof StandaloneAddonError) {
         toast.error(error.message);
       } else {
         toast.error(

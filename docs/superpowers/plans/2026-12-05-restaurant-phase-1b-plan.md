@@ -181,7 +181,7 @@
   - **Behaviour:** unique `id` (`cartLineId`), `product_id`, `parent_cart_line_id`, `per_unit_qty`, `price_override`; scaling parent scales child quantities (`per_unit_qty * parent_qty`); removing parent removes children with atomic Undo; `repriceCartFromCatalog` keeps `price_override`; `updateQuantity` looks up product by `currentItem.product_id || id` and validates tracked stock using summed demand per `product_id`; `cartQuantityMap` sums by `product_id`; refactor `updateCartSpotSourcing` off `:spot_sourced` suffix mutation.
   - **Verify:** `cd client && npx vitest run __tests__/pos-cart-addon-instances.test.ts __tests__/pos-cart-reprices-from-catalog.test.ts __tests__/pos-spot-sourcing*.test.ts`.
 
-- [ ] **Task 11: Standalone add-on block on all POS paths, held-cart recall & `PosAddonPickerDialog`**
+- [x] **Task 11: Standalone add-on block on all POS paths, held-cart recall & `PosAddonPickerDialog`**
   - **Files:** Create `components/pos/pos-addon-picker-dialog.tsx`; modify `lib/hooks/use-pos-cart.ts` (`addToCart`), `use-pos-add-to-cart.ts`, `use-pos-held-transactions.ts`, `lib/hooks/pos-sale-writer.ts`, `components/pos/pos-cart.tsx`, `pos-cart-item.tsx`; create `__tests__/pos-addon-picker-and-guards.test.tsx`.
   - **Behaviour:**
     - Reject standalone `is_addon === true` inside `use-pos-cart.ts::addToCart` (blocks scan, search, tile, quick-add), strip/refuse unlinked add-ons on `handleRecallTransaction()`, and throw validation error in `pos-sale-writer.ts` if any `is_addon = 1` line lacks `parent_line_id`.

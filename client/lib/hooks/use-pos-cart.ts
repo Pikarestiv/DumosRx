@@ -18,40 +18,19 @@ import type { POSProduct as Product } from "@/lib/types/product";
 export type { POSProduct as Product } from "@/lib/types/product";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
-  usePOSCartStore,
-  clearPOSCartContents,
-  restorePOSCart,
-  repriceCartFromCatalog,
-  buildNewCartItem,
-  buildNewServiceCartItem,
-  applySpotSourcingConfig,
-  updateCartSpotSourcing,
-  type CartItem,
-  type MarkupType,
-  type AddToCartOptions,
-  type SpotSourcingConfig,
-  type SpotSourcingSplitOptions,
+  usePOSCartStore, clearPOSCartContents, restorePOSCart, repriceCartFromCatalog,
+  buildNewCartItem, buildNewServiceCartItem, applySpotSourcingConfig, updateCartSpotSourcing,
+  type CartItem, type MarkupType, type AddToCartOptions, type SpotSourcingConfig, type SpotSourcingSplitOptions,
 } from "./use-pos-cart-store";
 import {
-  applyCartQuantityUpdate,
-  buildConfiguredCartLines,
-  buildQuantityOverrides,
-  findMatchingCartParent,
-  getCartLineProductId,
-  sumTrackedDemandByProduct,
-  validateDemandIncrease,
+  applyCartQuantityUpdate, buildConfiguredCartLines, buildQuantityOverrides,
+  findMatchingCartParent, getCartLineProductId, sumTrackedDemandByProduct, validateDemandIncrease,
 } from "./pos-cart-helpers";
 import type { Service } from "@/lib/types/service";
 export {
-  clearPOSCartStorage,
-  repriceCartFromCatalog,
-  type CartItem,
-  type CartRepricing,
-  type MarkupType,
-  type RedeemedOption,
-  type AddToCartOptions,
-  type SpotSourcingConfig,
-  type SpotSourcingSplitOptions,
+  clearPOSCartStorage, repriceCartFromCatalog,
+  type CartItem, type CartRepricing, type MarkupType, type RedeemedOption,
+  type SelectedAddonInput, type AddToCartOptions, type SpotSourcingConfig, type SpotSourcingSplitOptions,
 } from "./use-pos-cart-store";
 
 export function usePOSCart(products: Product[]) {
@@ -195,6 +174,10 @@ export function usePOSCart(products: Product[]) {
 
   const addToCart = useCallback(
     (product: Product, options?: AddToCartOptions) => {
+      if (product.is_addon) {
+        toast.error("Add-on items cannot be sold on their own. Select a main menu item first.");
+        return;
+      }
       if (product.is_available === false) {
         refuseUnavailable(product.name);
         return;

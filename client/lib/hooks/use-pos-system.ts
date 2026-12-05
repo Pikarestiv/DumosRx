@@ -18,6 +18,7 @@ import { usePOSHeldTransactions } from "@/lib/hooks/use-pos-held-transactions";
 import { usePOSKeyboardShortcuts } from "@/lib/hooks/use-pos-keyboard-shortcuts";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
 import { queryKeys } from "@/lib/query-keys";
+import { getAllActiveAddonLinksForStore } from "@/lib/db/queries/product-addons";
 import type { SaleWithDetails } from "@/lib/types/sale";
 
 // Orchestrates every POS business-logic hook (cart, payment, prescriptions, held sales, scanning, keyboard shortcuts, pull-to-refresh) plus th…
@@ -212,12 +213,27 @@ export function usePOSSystem() {
     ? () => router.push(`/prescriptions?action=add&edit_rx=${dispensedRxId}`)
     : undefined;
 
-  const { handleAddToCart, spotSourceProduct, setSpotSourceProduct, handleSpotSourceConfirm } = usePOSAddToCart({
+  const { data: addonLinksByParent = {} } = useQuery({
+    ...queryKeys.products.allAddonLinks(),
+    queryFn: getAllActiveAddonLinksForStore,
+    enabled: storeType === "restaurant",
+  });
+
+  const {
+    handleAddToCart,
+    spotSourceProduct,
+    setSpotSourceProduct,
+    handleSpotSourceConfirm,
+    addonPickerTarget,
+    setAddonPickerTarget,
+    handleAddonPickerConfirm,
+  } = usePOSAddToCart({
     cart,
     addToCart,
     isPrescriptionLocked,
     canSellWithoutStock,
     setSearchTerm,
+    addonLinksByParent,
   });
 
   const [disambiguationProducts, setDisambiguationProducts] = useState<Product[] | null>(null);
@@ -316,6 +332,10 @@ export function usePOSSystem() {
     spotSourceProduct,
     setSpotSourceProduct,
     handleSpotSourceConfirm,
+    addonPickerTarget,
+    setAddonPickerTarget,
+    handleAddonPickerConfirm,
+    canSellWithoutStock,
     disambiguationProducts,
     setDisambiguationProducts,
     disambiguationBarcode,

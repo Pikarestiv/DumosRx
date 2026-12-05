@@ -33,10 +33,18 @@ interface UsePOSHeldTransactionsProps {
 }
 
 function recalledUnitPrice(
-  item: { unit_price: number; original_unit_price?: number; is_spot_sourced?: boolean },
+  item: {
+    unit_price: number;
+    original_unit_price?: number;
+    is_spot_sourced?: boolean;
+    price_override?: number | null;
+  },
   catalogPrice: number,
   wasResellerSale: boolean,
 ): number {
+  if (item.price_override !== undefined && item.price_override !== null) {
+    return roundMoney(Math.max(0, item.price_override));
+  }
   if (!wasResellerSale && !item.is_spot_sourced) return catalogPrice;
   if (item.original_unit_price == null) return Math.max(item.unit_price, catalogPrice);
   return roundMoney(Math.max(0, catalogPrice + item.unit_price - item.original_unit_price));
@@ -111,7 +119,7 @@ export function usePOSHeldTransactions({
       const serviceFor = (item: CartItem & { product_id?: string }) =>
         services.find((s) => s.id === (item.product_id || item.id));
 
-      const restoredItems: CartItem[] = items
+      const rawRestored = items
         .map((item): CartItem | null => {
           if (item.item_type === "service") {
             const service = serviceFor(item);
@@ -134,6 +142,11 @@ export function usePOSHeldTransactions({
           const unitPrice = recalledUnitPrice(item, product.unit_price, wasResellerSale);
           return {
             ...product,
+            id: item.id || product.id,
+            product_id: product.id,
+            parent_cart_line_id: item.parent_cart_line_id ?? null,
+            ...(item.per_unit_qty !== undefined ? { per_unit_qty: item.per_unit_qty } : {}),
+            ...(item.price_override !== undefined ? { price_override: item.price_override } : {}),
             quantity: item.quantity,
             unit_price: unitPrice,
             subtotal: roundMoney(unitPrice * item.quantity),
@@ -150,9 +163,29 @@ export function usePOSHeldTransactions({
         })
         .filter((item): item is CartItem => item !== null);
 
-      // Items whose physical product was deleted while the sale was held are dropped by the filter above.
-      // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-held-transactions-ts-L126
-      const missingCount = items.length - restoredItems.length;
+      const survivingParentIds = new Set(
+        rawRestored
+          .filter((item) => item.item_type !== "service" && !item.parent_cart_line_id && !item.is_addon)
+          .map((item) => item.id),
+      );
+      let blockedAddonCount = 0;
+      const restoredItems = rawRestored.filter((item) => {
+        if (item.item_type === "service") return true;
+        if (item.is_addon) {
+          if (!item.parent_cart_line_id || !survivingParentIds.has(item.parent_cart_line_id)) {
+            blockedAddonCount += 1;
+            return false;
+          }
+          return true;
+        }
+        if (item.parent_cart_line_id && !survivingParentIds.has(item.parent_cart_line_id)) {
+          blockedAddonCount += 1;
+          return false;
+        }
+        return true;
+      });
+
+      const missingCount = items.length - rawRestored.length;
 
       const hasDeactivatedService = items.some((item) => {
         if (item.item_type === "service") {
@@ -207,6 +240,11 @@ export function usePOSHeldTransactions({
       if (missingCount > 0) {
         toast.warning(
           `${missingCount} item(s) from this held sale are no longer available and were not restored.`,
+        );
+      }
+      if (blockedAddonCount > 0) {
+        toast.warning(
+          `${blockedAddonCount} standalone or unlinked add-on(s) from this held sale could not be restored.`,
         );
       }
       if (hasRepricedProduct) {

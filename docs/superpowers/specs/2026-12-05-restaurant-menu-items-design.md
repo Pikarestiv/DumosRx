@@ -1,6 +1,6 @@
 # Restaurant and made-to-order menu items (Design)
 
-Status: revised 2026-12-05 (two external reviews and the owner's deployment facts); awaiting owner approval. Nothing implemented. Phase 1A and Phase 1B are separate plans with separate review gates.
+Status: approved 2026-12-05; revised the same day with the owner's decisions after the 1A plan review (section 5, items 13-19). Plan: `docs/superpowers/plans/2026-12-05-restaurant-phase-1a-plan.md`. Nothing implemented. Phase 1A and Phase 1B are separate plans with separate review gates.
 
 ## 1. Intent and why
 
@@ -52,11 +52,21 @@ Add-ons: (i) ordinary products sold as separate lines; (ii) a modifier-group mod
 11. Phase 2 (size-group picker, richer add-on selection and management) gets its own plan and review.
 12. `is_available` applies to every store type; `track_stock` stays restaurant-only. The owner's deployment is about 9 PWAs with no restaurant stores, so backward-compatibility work is kept to the minimum in section 8.
 
+Decisions after the 1A plan review (2026-12-05):
+
+13. Untracked items show profit as Unknown in 1A, never zero; there is no per-product `standard_cost` column. Every report that sums `sale_items.cost_price` excludes uncosted revenue from profit and margin.
+14. Till availability words: restaurant = Available / Sold out, every other store type = Available / Unavailable (new terminology keys). The storefront uses Unavailable for non-restaurants. Availability is independent of inventory: an item can be Available with 0 stock and Unavailable with stock.
+15. `sale_items.product_name` keeps its name; the till queries' `product_name` join alias is renamed and one resolver produces every sale line name.
+16. Any user with `process_sales` may toggle availability (not only `manage_products`); the change is audited and shown in the Activity Log.
+17. The tracked-to-untracked block while stock is on hand is enforced on the till and on the server.
+18. A-441 (controlled products counted by the listing cap and the trim ranking) is fixed in 1A; its other half (an INSERT omitting `show_online`) is a separate follow-up.
+19. No pull re-wind and no version gate: the fleet is small and no server row holds the new columns before updated tills write them.
+
 ## 6. Design
 
 ### 6.1 Three separate switches on a product (phase 1A)
 - `show_online`: published on the storefront (exists).
-- `is_available`: can currently be ordered. A new synced column, NULL or 1 means available. When 0 the storefront shows the item as "Sold out / Temporarily unavailable" and checkout refuses it; the till greys it out with a one-tap toggle. It is a generic concept and applies to every store type (owner decision 12).
+- `is_available`: can currently be ordered. A new synced column, NULL or 1 means available. When 0 the storefront shows the item as "Sold out" (restaurants) or "Unavailable" (other stores) and checkout refuses it; the till greys it out with a one-tap toggle any `process_sales` user can use. Online orders already accepted are still fulfilled at the till. It is a generic concept and applies to every store type (owner decision 12).
 - `track_stock`: whether sales affect inventory. NULL or 1 tracked, 0 not tracked. Offered only to `restaurant` stores, because it is about product behaviour (made-to-order items versus stocked items), not compatibility.
 
 Two availability checks exist and must never be confused. **Inventory availability** (is there enough stock?) is skipped when `track_stock = 0`. **Business availability** (has the owner marked it sold out?) is always enforced, at the till and at storefront checkout, whatever `track_stock` says. An untracked pizza with zero inventory is orderable; an owner-marked sold-out pizza is always refused.
@@ -66,8 +76,8 @@ Two availability checks exist and must never be confused. **Inventory availabili
 - Returns do not restock.
 - The item drops out of low-stock, oversold, purchase-order suggestion and stock-audit lists.
 - Storefront `in_stock` is true while `is_available` is true, the inventory check in `checkAvailability` is skipped (the `is_available` check is not), and in-stock-first ordering does not demote it; checkout still re-prices from the database.
-- Switching tracked to untracked is blocked while stock is on hand; switching back leaves it at zero until stock is received.
-- Profit: an untracked item with no cost price shows profit as unknown, never as 100%.
+- Switching tracked to untracked is blocked while stock is on hand, on the till and on the server (the server reverts the flag and the till pulls it back); switching back leaves it at zero until stock is received. A store-less product is not corrected. If a restaurant changes store type, its untracked items revert to tracked on their next write.
+- Profit: an untracked item has no cost in 1A (no batches, no per-product cost), so its sale line stores `cost_price = NULL` and every profit figure shows it as Unknown, never as 100%. Spot-sourced and pharmacy lines keep `cost_price = 0` and today's maths.
 
 ### 6.3 Receipt snapshot (phase 1A)
 `sale_items` gains a `product_name` that stores the description shown at sale time, including the size label (for example "Chicken Pizza – Medium"). Past receipts never read the live name or size.
@@ -116,7 +126,7 @@ What is built (kept small, owner decision 12):
 1. Fix the default-filling block to INSERT only, with tests that a partial UPDATE leaves all new columns unchanged, including through the full-row resend path (`force-sync.ts`, `reconcile-identity.ts`).
 2. Server-side: refuse `track_stock = 0` for stores that are not `restaurant`.
 3. Make `OversellCompensationService` and the stock-integrity reports skip `track_stock = 0` products.
-4. Client: rewind the `products` pull window when the columns are added (`rewindPullWindow`), fall back to the live name and size when `sale_items.product_name` is NULL, and bump `_version` and `_synced_at` on any non-sync endpoint that writes `is_available`.
+4. Client: fall back to the live name and size when `sale_items.product_name` is NULL. No `products` pull re-wind is needed (owner, 2026-12-05): no server row has a non-NULL value in the new columns until the updated server or an updated till writes one. No server endpoint outside sync push writes `is_available` today; any future one must stamp `_version` and `_synced_at`.
 5. Release checklist before enabling a restaurant: confirm every till of that store runs the new version (`user_devices.app_version`). A PWA may download the new bundle without an open tab switching to it (DEC-006: a new web version is offered, not forced), so verify the real update and reload behaviour on a restaurant till, not just the two-minute window.
 
 Not built, on purpose: a restaurant-only minimum-version block in `SyncGate`, a version gate on the `product_addons` pull table, and any Tauri updater investigation (no customer runs Tauri). Revisit all three if a native or desktop customer appears, if stores number in the tens, or if stale-device crash reports appear.
@@ -126,7 +136,7 @@ The riskiest work stays in phase 1B (cart line identity in both carts, checkout 
 ## 9. Calls made without the owner (proposals, change any)
 
 - "Apply add-ons to category" copies links at the time of use; it does not create a live link.
-- Switching tracked to untracked is blocked while stock is on hand.
+- Switching tracked to untracked is blocked while stock is on hand (confirmed by the owner, enforced on till and server).
 - A tracked add-on deducts through the normal stock path.
 
 ## 10. Left to the builder

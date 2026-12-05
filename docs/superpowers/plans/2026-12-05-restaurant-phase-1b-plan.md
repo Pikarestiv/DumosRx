@@ -133,7 +133,7 @@
     - Exclude `is_addon = true` from `StorefrontListingCap::listedSellable()` & `withholdsListing()`, `StorefrontListingTrimmer::rankedGroups()`, and `StorefrontCatalogService::storeProducts()`.
   - **Verify:** `php artisan test --filter="ProductBehaviourGuardTest|StorefrontAddonsCapAndCatalogTest"`.
 
-- [ ] **Task 4: Storefront `addons` payload, `per_unit_quantity` checkout validation & `cartFingerprint`**
+- [x] **Task 4: Storefront `addons` payload, `per_unit_quantity` checkout validation & `cartFingerprint`**
   - **Files:** Modify `app/Http/Resources/StorefrontProductResource.php`, `app/Services/Storefront/StorefrontCatalogService.php`, `app/Support/StorefrontCheckoutRules.php`, `app/Services/Storefront/StorefrontCheckoutService.php`, `app/Models/StorefrontPaymentIntent.php`; create `tests/Feature/StorefrontAddonCheckoutTest.php`.
   - **Behaviour:**
     - `StorefrontCatalogService`: eager-load active `addonLinks.addonProduct` (`_deleted = 0`, `is_addon = true`, same store); `StorefrontProductResource` exposes `addons[]` (`id`, `name`, `strength`, `selling_price`, `effective_price`, `is_available`, `in_stock`, `track_stock`).

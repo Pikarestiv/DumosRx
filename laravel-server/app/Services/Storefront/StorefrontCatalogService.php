@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Support\StorefrontThemes;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -152,11 +154,10 @@ class StorefrontCatalogService
         $peaks = DB::query()->fromSub($sales, 'totals')
             ->selectRaw('MAX(units) AS max_units, MAX(revenue) AS max_revenue');
 
-        return $this->storeProducts($store)
+        return $this->withActiveAddons($this->storeProducts($store), $store)
             ->select('products.*')
             ->leftJoinSub($sales, 'best_sellers', 'best_sellers.product_id', '=', 'products.id')
             ->crossJoinSub($peaks, 'best_seller_peaks')
-            ->with('category')
             ->withStockAt($store->id)
             ->inStockFirstAt($store->id)
             ->orderByRaw(
@@ -213,7 +214,7 @@ class StorefrontCatalogService
         int $perPage = self::PER_PAGE,
         ?array $ids = null,
     ): LengthAwarePaginator {
-        $query = $this->storeProducts($store)->with('category')->withStockAt($store->id);
+        $query = $this->withActiveAddons($this->storeProducts($store), $store)->withStockAt($store->id);
 
         if ($ids !== null) {
             $query->whereIn('products.id', $ids);
@@ -302,5 +303,38 @@ class StorefrontCatalogService
             ->all();
 
         return array_values(array_unique(array_merge($storefrontSlugs, $storeSlugs)));
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
+    public function applyAddonProductScope(Builder $query, Store $store): Builder
+    {
+        return $query
+            ->whereNull('products.deleted_at')
+            ->where('products.user_id', $store->user_id)
+            ->where(fn ($sq) => $sq->where('products.store_id', $store->id)->orWhereNull('products.store_id'))
+            ->where('products.is_active', true)
+            ->where('products.is_addon', true)
+            ->where('products.is_controlled', false);
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
+    private function withActiveAddons(Builder $query, Store $store): Builder
+    {
+        return $query->with([
+            'category',
+            'addonLinks' => fn (HasMany $q) => $q
+                ->whereNull('product_addons.deleted_at')
+                ->where('product_addons._deleted', false)
+                ->orderBy('product_addons.sort_order'),
+            'addonLinks.addonProduct' => fn (BelongsTo $q) => $this
+                ->applyAddonProductScope($q->getQuery(), $store)
+                ->withStockAt($store->id),
+        ]);
     }
 }

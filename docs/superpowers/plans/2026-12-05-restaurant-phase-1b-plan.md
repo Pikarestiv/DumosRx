@@ -150,7 +150,7 @@
 
 ### Client Schema & Queries Track (`client/`)
 
-- [ ] **Task 6: SQLite schema, migrations, wipe/force-sync & push queue ordering**
+- [x] **Task 6: SQLite schema, migrations, wipe/force-sync & push queue ordering**
   - **Files:** Modify `lib/db/schema.ts`, `lib/db/schema-migrations.ts`, `lib/db/core.ts`, `lib/db/force-sync.ts`, `lib/db/sync-engine/push-queue-prep.ts`; update `client/__tests__/menu-item-schema-migration.test.ts`, create `client/__tests__/push-queue-parent-order.test.ts`.
   - **Behaviour:** add `product_addons` table (without `deleted_at`, using `_deleted` per SQLite convention, with `UNIQUE(parent_product_id, addon_product_id)`), `sale_items.parent_line_id`, `return_items.sale_item_id`, `READ_PATH_INDEXES`, `STORE_SCOPED_TABLES`, `LOCAL_WIPE_TABLES`, `FORCE_SYNC_TABLES`, and deterministic push ordering (`products < product_addons`, `sales < parent sale_items < child sale_items < sale_item_batches < returns < return_items`) without splitting newly queued parent-child pairs across 50-row chunk boundaries.
   - **Verify:** `cd client && npx vitest run __tests__/menu-item-schema-migration.test.ts __tests__/push-queue-parent-order.test.ts` + `cd ../laravel-server && php artisan test --filter=SyncSchemaParityTest`.

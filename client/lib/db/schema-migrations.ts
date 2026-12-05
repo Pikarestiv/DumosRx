@@ -12,6 +12,7 @@ import { STORAGE_KEYS } from "@/lib/storage-keys";
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-schema-migrations-ts-L12
 export const STORE_SCOPED_TABLES = [
   "products",
+  "product_addons",
   "stock_batches",
   "categories",
   "customers",
@@ -219,6 +220,7 @@ const SYNC_COLUMN_MIGRATIONS: { table: string; columns: string[] }[] = [
       "store_id TEXT",
       "list_price REAL",
       "product_name TEXT",
+      "parent_line_id TEXT",
     ],
   },
   {
@@ -338,7 +340,7 @@ const SYNC_COLUMN_MIGRATIONS: { table: string; columns: string[] }[] = [
   },
   {
     table: "return_items",
-    columns: ["store_id TEXT"],
+    columns: ["store_id TEXT", "sale_item_id TEXT"],
   },
   {
     table: "purchase_orders",
@@ -828,6 +830,10 @@ const READ_PATH_INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_sync_queue_table_name_record_id ON _sync_queue(table_name, record_id)`,
   `CREATE INDEX IF NOT EXISTS idx_sale_services_sale_id ON sale_services(sale_id)`,
   `CREATE INDEX IF NOT EXISTS idx_return_services_return_id ON return_services(return_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_product_addons_parent ON product_addons(parent_product_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_product_addons_addon ON product_addons(addon_product_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_sale_items_parent_line ON sale_items(parent_line_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_return_items_sale_item ON return_items(sale_item_id)`,
 ];
 
 // How far `sales` may outgrow the row count the last ANALYZE recorded before the stats are rebuilt.
@@ -926,6 +932,24 @@ async function ensureServiceTables(adapter: DbAdapter): Promise<void> {
   )`);
 }
 
+async function ensureProductAddonTable(adapter: DbAdapter): Promise<void> {
+  await tryRun(adapter, `CREATE TABLE IF NOT EXISTS product_addons (
+    id TEXT PRIMARY KEY,
+    store_id TEXT,
+    parent_product_id TEXT NOT NULL,
+    addon_product_id TEXT NOT NULL,
+    price_override REAL,
+    sort_order INTEGER DEFAULT 0,
+    created_at TEXT,
+    updated_at TEXT,
+    _version INTEGER DEFAULT 1,
+    _synced INTEGER DEFAULT 0,
+    _synced_at TEXT,
+    _deleted INTEGER DEFAULT 0,
+    UNIQUE(parent_product_id, addon_product_id)
+  )`);
+}
+
 // The full, ordered migration sequence initDatabase() applies to an existing local database, identical on both backends.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-schema-migrations-ts-L964
 export async function runSchemaMigrations(
@@ -933,6 +957,7 @@ export async function runSchemaMigrations(
   persist?: () => Promise<unknown>,
 ): Promise<void> {
   await ensureServiceTables(adapter);
+  await ensureProductAddonTable(adapter);
   await runSyncColumnMigrations(adapter, SYNC_COLUMN_MIGRATIONS);
   await backfillStoreIdOnLegacyRows(adapter);
   await backfillReceiptContactVisibility(adapter);

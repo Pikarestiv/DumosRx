@@ -10,6 +10,58 @@ export function compareCategoriesFirst(
   return Number(b.table_name === "categories") - Number(a.table_name === "categories");
 }
 
+function parsePayload(payloadRaw?: string | null): Record<string, unknown> | null {
+  if (!payloadRaw) return null;
+  try {
+    return JSON.parse(payloadRaw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function childSaleItemParentId(item: { table_name: string; payload?: string | null }): string | null {
+  if (item.table_name !== "sale_items") return null;
+  const parent = parsePayload(item.payload)?.parent_line_id;
+  return typeof parent === "string" && parent.length > 0 ? parent : null;
+}
+
+function productAddonEndpoints(item: { table_name: string; payload?: string | null }): string[] {
+  if (item.table_name !== "product_addons") return [];
+  const payload = parsePayload(item.payload);
+  const ids: string[] = [];
+  if (typeof payload?.parent_product_id === "string" && payload.parent_product_id) {
+    ids.push(payload.parent_product_id);
+  }
+  if (typeof payload?.addon_product_id === "string" && payload.addon_product_id) {
+    ids.push(payload.addon_product_id);
+  }
+  return ids;
+}
+
+const PUSH_ORDER_RANK: Record<string, number> = {
+  categories: 0,
+  products: 1,
+  product_addons: 2,
+  sales: 3,
+  sale_item_batches: 6,
+  returns: 7,
+  return_items: 8,
+};
+
+function pushOrderRank(item: { table_name: string; payload?: string | null }): number {
+  if (item.table_name === "sale_items") {
+    return childSaleItemParentId(item) ? 5 : 4;
+  }
+  return PUSH_ORDER_RANK[item.table_name] ?? 2;
+}
+
+export function comparePushOrder(
+  a: { table_name: string; payload?: string | null },
+  b: { table_name: string; payload?: string | null },
+): number {
+  return pushOrderRank(a) - pushOrderRank(b);
+}
+
 // MySQL DATETIME rejects the 'T'/'Z' and fractional seconds, so every
 // ISO-shaped string field is rewritten before it's sent.
 const ISO_DATETIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?$/;
@@ -153,6 +205,37 @@ export function chunkPushQueue(items: SyncQueueItem[], size: number): SyncQueueI
       const saleId = owedRowSaleId(items[j]);
       if (saleId && sales.has(saleId)) end = j + 1;
     }
+
+    let extended = true;
+    while (extended && end < items.length) {
+      extended = false;
+      const parentSaleItemIds = new Set<string>();
+      const parentProductIds = new Set<string>();
+      for (let k = start; k < end; k++) {
+        const entry = items[k];
+        if (entry.table_name === "sale_items" && !childSaleItemParentId(entry)) {
+          parentSaleItemIds.add(entry.record_id);
+        } else if (entry.table_name === "products") {
+          parentProductIds.add(entry.record_id);
+        }
+      }
+
+      for (let j = end; j < items.length; j++) {
+        const candidate = items[j];
+        const parentLineId = childSaleItemParentId(candidate);
+        if (parentLineId && parentSaleItemIds.has(parentLineId)) {
+          end = j + 1;
+          extended = true;
+          break;
+        }
+        if (productAddonEndpoints(candidate).some((pid) => parentProductIds.has(pid))) {
+          end = j + 1;
+          extended = true;
+          break;
+        }
+      }
+    }
+
     chunks.push(items.slice(start, end));
     start = end;
   }

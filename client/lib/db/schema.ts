@@ -72,6 +72,22 @@ CREATE TABLE IF NOT EXISTS stock_batches (
 -- migration pass that runs immediately after this.
 CREATE INDEX IF NOT EXISTS idx_stock_batches_product_id ON stock_batches(product_id);
 
+CREATE TABLE IF NOT EXISTS product_addons (
+  id TEXT PRIMARY KEY,
+  store_id TEXT,
+  parent_product_id TEXT NOT NULL,
+  addon_product_id TEXT NOT NULL,
+  price_override REAL,
+  sort_order INTEGER DEFAULT 0,
+  created_at TEXT,
+  updated_at TEXT,
+  _version INTEGER DEFAULT 1,
+  _synced INTEGER DEFAULT 0,
+  _synced_at TEXT,
+  _deleted INTEGER DEFAULT 0,
+  UNIQUE(parent_product_id, addon_product_id)
+);
+
 CREATE TABLE IF NOT EXISTS categories (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -160,6 +176,7 @@ CREATE TABLE IF NOT EXISTS sale_items (
   sale_id TEXT NOT NULL,
   product_id TEXT NOT NULL,
   product_name TEXT,
+  parent_line_id TEXT,
   stock_batch_id TEXT,
   quantity INTEGER NOT NULL,
   unit_price REAL NOT NULL,
@@ -255,6 +272,7 @@ CREATE TABLE IF NOT EXISTS returns (
 CREATE TABLE IF NOT EXISTS return_items (
   id TEXT PRIMARY KEY,
   return_id TEXT NOT NULL,
+  sale_item_id TEXT,
   product_id TEXT NOT NULL,
   quantity INTEGER NOT NULL,
   unit_price REAL NOT NULL,

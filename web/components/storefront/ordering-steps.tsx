@@ -4,15 +4,21 @@ import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provi
 import { DISPLAY_FONT } from "@/lib/storefront-styles";
 import { paymentStepBody, type PaymentWays } from "@/lib/storefront-payment-ways";
 
+const STEP_KINDS = new Map<string, "pharmacy" | "restaurant">([
+  ["pharmacy", "pharmacy"],
+  ["restaurant", "restaurant"],
+]);
+
 interface OrderingStepsProps {
-  isPharmacy: boolean;
+  storeType?: string | null;
   hasServices?: boolean;
   paymentWays: PaymentWays;
 }
 
-export function OrderingSteps({ isPharmacy, hasServices = false, paymentWays }: OrderingStepsProps) {
+export function OrderingSteps({ storeType, hasServices = false, paymentWays }: OrderingStepsProps) {
   const { t, locale } = useStorefrontI18n();
-  const kind = isPharmacy ? "pharmacy" : "retail";
+  const kind = STEP_KINDS.get(storeType ?? "") ?? "retail";
+  const isPharmacy = kind === "pharmacy";
   const steps = hasServices
     ? [
         { title: t("steps.choose.title"), body: [t("steps.choose.body.services"), isPharmacy ? t("steps.choose.rxNote") : ""].join(" ").trim() },

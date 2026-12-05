@@ -7,7 +7,7 @@ import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provi
 import { CategoryTile } from "@/components/storefront/category-tile";
 import { useCart } from "@/lib/store/use-cart-store";
 import { toDisplayTitle } from "@/lib/storefront-display";
-import { isPriceOnRequest, phoneLink, stockHint, whatsappLink, type StockHint } from "@/lib/storefront-product";
+import { isPriceOnRequest, nameWithSize, phoneLink, stockHint, whatsappLink, type StockHint } from "@/lib/storefront-product";
 import { ADD_BUTTON, CARD_SURFACE, FOCUS_RING, PRICE_FONT } from "@/lib/storefront-styles";
 import type { StorefrontProduct } from "@/lib/types/storefront";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ interface ProductCardProps {
   currency?: string | null;
   whatsapp?: string | null;
   phone?: string | null;
+  storeType?: string | null;
   className?: string;
 }
 
@@ -28,16 +29,18 @@ const HINT_STYLE: Record<StockHint["kind"], string> = {
   unknown: "",
 };
 
-export function ProductCard({ product, storeSlug, currency, whatsapp, phone, className }: ProductCardProps) {
+export function ProductCard({ product, storeSlug, currency, whatsapp, phone, storeType, className }: ProductCardProps) {
   const { t, money } = useStorefrontI18n();
   const cart = useCart(storeSlug);
+  const isRestaurant = storeType === "restaurant";
   const hintLabel = (hint: StockHint): string => {
-    if (hint.kind === "in") return t("stock.in");
+    if (hint.kind === "in") return t(isRestaurant ? "stock.in.restaurant" : "stock.in");
     if (hint.kind === "low") return t("stock.low", { count: hint.left });
-    if (hint.kind === "out") return t("stock.out");
+    if (hint.kind === "out" && isRestaurant) return t("stock.out.restaurant");
+    if (hint.kind === "out") return t(product.is_available === false ? "stock.unavailable" : "stock.out");
     return "";
   };
-  const displayName = toDisplayTitle(product.name);
+  const displayName = nameWithSize(toDisplayTitle(product.name), product.strength, storeType);
   const price = parseFloat(String(product.selling_price));
   const onRequest = isPriceOnRequest(product.selling_price);
   const hint = stockHint(product);
@@ -45,7 +48,7 @@ export function ProductCard({ product, storeSlug, currency, whatsapp, phone, cla
   const callLink = onRequest && !askLink ? phoneLink(phone) : null;
 
   const handleAddToCart = () => {
-    cart.addItem({ id: product.id, name: product.name, price, quantity: 1 });
+    cart.addItem({ id: product.id, name: nameWithSize(product.name, product.strength, storeType), price, quantity: 1 });
     toast.success(t("card.added", { name: displayName }));
   };
 

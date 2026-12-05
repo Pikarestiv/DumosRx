@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { formatMetricCurrency } from "@/lib/utils";
+import { UNCOSTED_NOTE, UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import { DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL, DAILY_CLOSE_PROFIT_LABEL, type FigureBreakdown } from "@/lib/utils/daily-close-breakdown";
 import { FigureBreakdownModal } from "./figure-breakdown-modal";
 import { MetricCard } from "@/components/ui/metric-card";
@@ -28,6 +29,7 @@ interface DailyCloseMetricsProps {
   profitAfterExpensesBreakdown: FigureBreakdown;
   openSalesModal: (filter: string) => void;
   showProfit?: boolean;
+  profitKnown?: boolean;
 }
 
 export function DailyCloseMetrics({
@@ -39,13 +41,15 @@ export function DailyCloseMetrics({
   profitAfterExpensesBreakdown,
   openSalesModal,
   showProfit = true,
+  profitKnown = true,
 }: DailyCloseMetricsProps) {
   const [openBreakdown, setOpenBreakdown] = useState<"netCash" | "profit" | "profitAfterExpenses" | null>(null);
   const closeBreakdown = (open: boolean) => !open && setOpenBreakdown(null);
   const totalProfit = profitBreakdown.total;
   const profitAfterExpenses = profitAfterExpensesBreakdown.total;
+  const profitValue = (value: number) => (profitKnown ? formatMetricCurrency(value, currencyCode) : UNKNOWN_PROFIT_LABEL);
   const profitTone = (value: number) =>
-    value >= 0
+    !profitKnown || value >= 0
       ? { icon: "bg-emerald-50 text-emerald-700", value: "font-serif text-emerald-600" }
       : { icon: "bg-red-50 text-red-700", value: "font-serif text-destructive" };
   return (
@@ -111,7 +115,8 @@ export function DailyCloseMetrics({
         <MetricCard
           className="border-emerald-200/50"
           title={DAILY_CLOSE_PROFIT_LABEL}
-          value={formatMetricCurrency(totalProfit, currencyCode)}
+          value={profitValue(totalProfit)}
+          description={profitKnown ? undefined : UNCOSTED_NOTE}
           icon={<TrendingUp className="h-4 w-4" />}
           iconBgClass={profitTone(totalProfit).icon}
           valueClassName={profitTone(totalProfit).value}
@@ -123,8 +128,8 @@ export function DailyCloseMetrics({
         <MetricCard
           className="border-emerald-200/50"
           title={DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL}
-          value={formatMetricCurrency(profitAfterExpenses, currencyCode)}
-          description="Spread expenses count one day's share"
+          value={profitValue(profitAfterExpenses)}
+          description={profitKnown ? "Spread expenses count one day's share" : UNCOSTED_NOTE}
           icon={<PiggyBank className="h-4 w-4" />}
           iconBgClass={profitTone(profitAfterExpenses).icon}
           valueClassName={profitTone(profitAfterExpenses).value}

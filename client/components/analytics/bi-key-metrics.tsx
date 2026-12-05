@@ -1,5 +1,6 @@
 import { DollarSign, TrendingUp, TrendingDown, Receipt, Package, Users } from "lucide-react";
 import { cn, formatMetricCurrency } from "@/lib/utils";
+import { formatKnownMoney, UNCOSTED_NOTE } from "@/lib/utils/sale-line-profit";
 import { MetricCard } from "@/components/ui/metric-card";
 import { useStore } from "@/lib/context/store-context";
 import { HorizontalScrollFade } from "@/components/ui/scroll-fade";
@@ -9,7 +10,7 @@ interface BIKeyMetricsProps {
   totalTransactions: number;
   stock_batchValue: number;
   activeCustomers: number;
-  netProfit: number;
+  netProfit: number | null;
   canViewFinancialReports: boolean;
 }
 
@@ -30,7 +31,7 @@ export function BIKeyMetrics({
 }: BIKeyMetricsProps) {
   const { storeProfile } = useStore();
   const currencyCode = storeProfile?.currency;
-  const isProfitable = netProfit >= 0;
+  const isProfitable = netProfit == null || netProfit >= 0;
   return (
     <div className="flex flex-col gap-5">
       <div className="-mx-4 sm:mx-0 px-4 sm:px-0">
@@ -58,11 +59,11 @@ export function BIKeyMetrics({
                   : "border-red-200/50 hover:border-red-500/50",
               )}
               title="Net Profit"
-              value={formatMetricCurrency(netProfit, currencyCode)}
+              value={formatKnownMoney(netProfit, (value) => formatMetricCurrency(value, currencyCode))}
               icon={isProfitable ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
               iconBgClass={isProfitable ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}
               valueClassName={cn("font-serif", isProfitable ? "text-emerald-600" : "text-red-600")}
-              description="After COGS & expenses"
+              description={netProfit == null ? UNCOSTED_NOTE : "After COGS & expenses"}
             />
           )}
           <MetricCard

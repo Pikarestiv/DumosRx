@@ -5,6 +5,7 @@ import {
   getSmoothedExpensesByMonth,
   type SalesFilters,
 } from "./report-helpers";
+import { UNCOSTED_REVENUE_SQL } from "./uncosted-sql";
 
 export async function getAdvancedMonthlySalesData(dateFilter: string, toFilter?: string, filters?: SalesFilters) {
   const storeId = getActiveStoreId();
@@ -21,13 +22,13 @@ export async function getAdvancedMonthlySalesData(dateFilter: string, toFilter?:
   const rawMonthlySales = await query<{ month: string; revenue: number; tax: number; transactions: number; }>(
     `SELECT strftime('%Y-%m', s.transaction_date, 'localtime') as month, SUM(s.total_amount) as revenue, SUM(s.tax_amount) as tax, COUNT(*) as transactions FROM sales s WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY strftime('%Y-%m', s.transaction_date, 'localtime') ORDER BY strftime('%Y-%m', s.transaction_date, 'localtime') ASC`, p1Joined
   );
-  const rawMonthlyCogs = await query<{ month: string; cogs: number; }>(
-    `SELECT strftime('%Y-%m', s.transaction_date, 'localtime') as month, SUM(si.cost_price * si.quantity) as cogs FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY strftime('%Y-%m', s.transaction_date, 'localtime')`, p1Joined
+  const rawMonthlyCogs = await query<{ month: string; cogs: number; uncosted: number; }>(
+    `SELECT strftime('%Y-%m', s.transaction_date, 'localtime') as month, SUM(si.cost_price * si.quantity) as cogs, ${UNCOSTED_REVENUE_SQL("si")} as uncosted FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY strftime('%Y-%m', s.transaction_date, 'localtime')`, p1Joined
   );
-  const rawMonthlyData = rawMonthlySales.map((s) => ({
-    ...s,
-    cogs: rawMonthlyCogs.find((c) => c.month === s.month)?.cogs || 0,
-  }));
+  const rawMonthlyData = rawMonthlySales.map((s) => {
+    const cogsRow = rawMonthlyCogs.find((c) => c.month === s.month);
+    return { ...s, cogs: cogsRow?.cogs || 0, uncosted: cogsRow?.uncosted || 0 };
+  });
 
   // SPLIT IN TWO, for exactly the reason rawMonthlySales/rawMonthlyCogs above are:
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L686

@@ -53,7 +53,7 @@ const REPORT_CONFIG = {
     label: "Profit & Loss",
     filenamePrefix: "ProfitLoss",
     fetch: fetchProfitLossReportData,
-    headers: ["Month", "Revenue", "COGS", "Gross Profit", "Expenses", "Net Profit", "Margin %"],
+    headers: ["Month", "Revenue", "COGS", "Revenue Without Cost", "Gross Profit", "Expenses", "Net Profit", "Margin %"],
     dateColumns: [],
     takesDateRange: true,
     takesSalesFilters: true,

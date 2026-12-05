@@ -1,6 +1,7 @@
 import { addMonths, startOfMonth, endOfMonth, getDaysInMonth } from "date-fns";
 import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
+import { UNCOSTED_REVENUE_SQL } from "@/lib/db/queries/uncosted-sql";
 import { parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { roundMoney } from "@/lib/utils/pos-calculations";
 import {
@@ -51,11 +52,11 @@ export async function getCurrentMonthRevenue({ from, to }: { from: string; to: s
 export async function getCurrentMonthCOGS({ from, to }: { from: string; to: string }) {
   const storeId = getActiveStoreId();
   const params = storeId ? [from, to, storeId] : [from, to];
-  const res = await query<{total: number}>(
-    `SELECT SUM(si.quantity * si.cost_price) as total FROM sale_items si JOIN sales s ON si.sale_id = s.id WHERE s._deleted = 0 AND s.transaction_date >= ? AND s.transaction_date < ?${storeId ? " AND s.store_id = ?" : ""}`,
+  const res = await query<{ total: number; uncosted: number }>(
+    `SELECT SUM(si.quantity * si.cost_price) as total, ${UNCOSTED_REVENUE_SQL("si")} as uncosted FROM sale_items si JOIN sales s ON si.sale_id = s.id WHERE s._deleted = 0 AND s.transaction_date >= ? AND s.transaction_date < ?${storeId ? " AND s.store_id = ?" : ""}`,
     params,
   );
-  return res[0]?.total || 0;
+  return { cogs: res[0]?.total || 0, uncostedRevenue: res[0]?.uncosted || 0 };
 }
 
 // Cost value of the stock written off as damaged or lost in a [from, to] window:

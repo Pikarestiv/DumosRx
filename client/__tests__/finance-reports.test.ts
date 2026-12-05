@@ -58,7 +58,7 @@ describe("finance.ts / reports.ts financial aggregates", () => {
 
       const window = currentMonthWindow();
       expect(await getCurrentMonthRevenue(window)).toBe(10000);
-      expect(await getCurrentMonthCOGS(window)).toBe(2000); // 4 * 500, s2 excluded (wrong month)
+      expect((await getCurrentMonthCOGS(window)).cogs).toBe(2000); // 4 * 500, s2 excluded (wrong month)
     });
 
     it("excludes soft-deleted sales from revenue", async () => {
@@ -72,7 +72,7 @@ describe("finance.ts / reports.ts financial aggregates", () => {
     it("returns 0, not null, when there are no sales this month", async () => {
       const window = currentMonthWindow();
       expect(await getCurrentMonthRevenue(window)).toBe(0);
-      expect(await getCurrentMonthCOGS(window)).toBe(0);
+      expect((await getCurrentMonthCOGS(window)).cogs).toBe(0);
     });
   });
 

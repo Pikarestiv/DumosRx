@@ -11,6 +11,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { formatCurrency } from "@/lib/utils";
 import { toQueryRange } from "@/lib/utils/date-range";
 import { useStore } from "@/lib/context/store-context";
+import { profitIsKnown } from "@/lib/utils/sale-line-profit";
 import type { DateRangeValue } from "@/components/ui/date-range-picker";
 
 const CATEGORY_CHART_COLORS = ["#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
@@ -82,7 +83,9 @@ export function useBIData(
   // rather than subtracted into netProfit - see docs/STOCK_LOSS_METRIC.md.
   const stockLoss = metrics?.stockLossData[0]?.total || 0;
 
-  const grossProfit = netSales - totalCogs;
+  const uncostedRevenue = metrics?.cogsData[0]?.uncosted || 0;
+  const grossMarginKnown = profitIsKnown(netSales, uncostedRevenue);
+  const grossProfit = netSales - uncostedRevenue - totalCogs;
   const netProfit = grossProfit - totalExpenses;
 
   const totalTransactions = metrics?.transactionData[0]?.count || 0;
@@ -140,7 +143,11 @@ export function useBIData(
     () =>
       (metrics?.productPerformance || []).map((p) => ({
         ...p,
-        margin: p.revenue > 0 ? ((p.revenue - p.cost) / p.revenue) * 100 : 0,
+        margin: !profitIsKnown(p.revenue, p.uncosted)
+          ? null
+          : p.revenue - p.uncosted > 0
+            ? ((p.revenue - p.uncosted - p.cost) / (p.revenue - p.uncosted)) * 100
+            : 0,
       })),
     [metrics?.productPerformance],
   );
@@ -236,6 +243,8 @@ export function useBIData(
     stockLoss,
     grossProfit,
     netProfit,
+    uncostedRevenue,
+    grossMarginKnown,
     totalTransactions,
     avgTransactionValue,
     avgTransactionChange,

@@ -1,4 +1,5 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { formatKnownMoney } from "@/lib/utils/sale-line-profit";
 import { DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL, DAILY_CLOSE_PROFIT_LABEL } from "@/lib/utils/daily-close-breakdown";
 
 const styles = StyleSheet.create({
@@ -51,8 +52,8 @@ interface DailyClosePdfProps {
   };
   cashExpenses: number;
   netCashExpected: number;
-  totalProfit: number;
-  profitAfterExpenses: number;
+  totalProfit: number | null;
+  profitAfterExpenses: number | null;
   topSellingMeds: { name: string; quantity: number; revenue: number }[];
   generatedAt: string;
   showProfit?: boolean;
@@ -91,7 +92,7 @@ export function DailyClosePdf({
             <View style={styles.metricBox}>
               <Text style={styles.metricLabel}>{DAILY_CLOSE_PROFIT_LABEL}</Text>
               <Text style={styles.metricValue}>
-                {money(currencyCode, totalProfit)}
+                {formatKnownMoney(totalProfit, (n) => money(currencyCode, n))}
               </Text>
             </View>
           )}
@@ -99,7 +100,7 @@ export function DailyClosePdf({
             <View style={styles.metricBox}>
               <Text style={styles.metricLabel}>{DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL}</Text>
               <Text style={styles.metricValue}>
-                {money(currencyCode, profitAfterExpenses)}
+                {formatKnownMoney(profitAfterExpenses, (n) => money(currencyCode, n))}
               </Text>
             </View>
           )}

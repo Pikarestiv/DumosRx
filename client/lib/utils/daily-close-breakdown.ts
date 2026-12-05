@@ -52,17 +52,22 @@ export function buildProfitBreakdown({
   tax,
   costOfGoods,
   resellerPayouts,
+  uncostedSales = 0,
 }: {
   grossSales: number;
   refunds: number;
   tax: number;
   costOfGoods: number;
   resellerPayouts: number;
+  uncostedSales?: number;
 }): FigureBreakdown {
   return fromLines([
     { label: "Sales", amount: grossSales },
     { label: "Refunds", amount: -refunds },
     { label: "VAT / tax collected (not yours to keep)", amount: -tax },
+    ...(uncostedSales
+      ? [{ label: "Sales of items with no cost price (profit unknown)", amount: -uncostedSales }]
+      : []),
     { label: "Cost of goods sold, minus returned stock", amount: -costOfGoods },
     ...(resellerPayouts
       ? [{ label: "Reseller commission paid out", amount: -resellerPayouts }]

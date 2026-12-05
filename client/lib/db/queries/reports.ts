@@ -1,5 +1,7 @@
 import { query } from "@/lib/db";
 import { getActiveStoreId } from "@/lib/db/core";
+import { UNCOSTED_REVENUE_SQL } from "@/lib/db/queries/uncosted-sql";
+import { profitIsKnown, UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import {
   salesFilterClause,
   getSmoothedExpensesByMonth,
@@ -130,10 +132,11 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
      ORDER BY 1 ASC`,
     params
   );
-  const cogsRows = await query<{ Month: string; COGS: number }>(
+  const cogsRows = await query<{ Month: string; COGS: number; uncosted: number }>(
     `SELECT
       strftime('%Y-%m', s.transaction_date, 'localtime') as "Month",
-      SUM(si.cost_price * si.quantity) as "COGS"
+      SUM(si.cost_price * si.quantity) as "COGS",
+      ${UNCOSTED_REVENUE_SQL("si")} as uncosted
      FROM sale_items si
      JOIN sales s ON s.id = si.sale_id
      WHERE ${where}
@@ -212,24 +215,30 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
       revenueRows.find((r) => String(r["Month"]) === month)?.["Revenue"] || 0,
     );
     const refunds = Number(refundRows.find((r) => r.Month === month)?.refunds || 0);
-    const grossCogs = Number(cogsRows.find((c) => c.Month === month)?.COGS || 0);
+    const cogsRow = cogsRows.find((c) => c.Month === month);
+    const grossCogs = Number(cogsRow?.COGS || 0);
+    const uncosted = Number(cogsRow?.uncosted || 0);
     const returnedCogs = Number(
       returnedCogsRows.find((c) => c.Month === month)?.returned_cogs || 0,
     );
     const exp = expensesByMonth.get(month) || 0;
 
     const revenue = grossRevenue - refunds;
+    const costedRevenue = revenue - uncosted;
     const cogs = grossCogs - returnedCogs;
-    const gross = revenue - cogs;
+    const gross = costedRevenue - cogs;
     const net = gross - exp;
+    const known = profitIsKnown(revenue, uncosted);
+    const knownMoney = (value: number) => (known ? value.toFixed(2) : UNKNOWN_PROFIT_LABEL);
     return {
       "Month": month,
       "Revenue": revenue.toFixed(2),
       "COGS": cogs.toFixed(2),
-      "Gross Profit": gross.toFixed(2),
+      "Revenue Without Cost": uncosted.toFixed(2),
+      "Gross Profit": knownMoney(gross),
       "Expenses": Number(exp).toFixed(2),
-      "Net Profit": net.toFixed(2),
-      "Margin %": revenue > 0 ? ((net / revenue) * 100).toFixed(1) + "%" : "0%",
+      "Net Profit": knownMoney(net),
+      "Margin %": !known ? UNKNOWN_PROFIT_LABEL : costedRevenue > 0 ? ((net / costedRevenue) * 100).toFixed(1) + "%" : "0%",
     };
   });
 }

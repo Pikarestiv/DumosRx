@@ -3,8 +3,9 @@
 export interface MonthlySalesDataPoint {
   month: string;
   revenue: number;
-  profit: number;
-  grossProfit: number;
+  profit: number | null;
+  grossProfit: number | null;
+  uncostedRevenue: number;
   expenses: number;
   transactions: number;
 }

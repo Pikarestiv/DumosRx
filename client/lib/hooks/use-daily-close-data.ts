@@ -7,6 +7,7 @@ import { getCashExpensesForDate } from "@/lib/db/queries/finance";
 import { queryKeys } from "@/lib/query-keys";
 import { buildNetCashBreakdown, buildProfitBreakdown } from "@/lib/utils/daily-close-breakdown";
 import { exportDailyCloseToCSV } from "@/lib/utils/daily-close-csv";
+import { profitIsKnown } from "@/lib/utils/sale-line-profit";
 import { useDailyCloseProfitAfterExpenses } from "@/lib/hooks/use-daily-close-profit-after-expenses";
 import type { PaymentAccount } from "@/lib/types/payment-account";
 
@@ -42,7 +43,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
 
   const paymentAccounts = useMemo(() => paymentAccountsData || [], [paymentAccountsData]);
 
-  const { aggregatedTotals, profitBreakdown, cashSales, cashRefunds, topSellingMeds } = useMemo(() => {
+  const { aggregatedTotals, profitBreakdown, uncostedRevenue, profitKnown, cashSales, cashRefunds, topSellingMeds } = useMemo(() => {
     const totals = {
       cash: 0,
       card: 0,
@@ -180,14 +181,16 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
 
     // Calculate top sellers & profit
     let totalCostPrice = 0;
+    let uncostedSales = 0;
     const itemMap: Record<
       string,
       { name: string; quantity: number; revenue: number }
     > = {};
 
     itemsToday.forEach((item) => {
-      const cost = item.cost_price || item.med_cost_price || 0;
-      totalCostPrice += cost * item.quantity;
+      const cost = item.cost_price ?? item.med_cost_price;
+      if (cost == null) uncostedSales += item.total_price;
+      else totalCostPrice += cost * item.quantity;
 
       if (!itemMap[item.product_id]) {
         itemMap[item.product_id] = {
@@ -234,7 +237,10 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
         tax: totalTaxToday,
         costOfGoods: totalCostPrice,
         resellerPayouts: redeemedResellerPayouts,
+        uncostedSales,
       }),
+      uncostedRevenue: uncostedSales,
+      profitKnown: profitIsKnown(grossSales - totals.refunds - totalTaxToday, uncostedSales),
       cashSales: cashSalesBeforeRefunds,
       cashRefunds: cashSalesBeforeRefunds - totals.cash,
       topSellingMeds: topMeds,
@@ -278,8 +284,8 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
     [cashSales, cashRefunds, cashExpenses, spotSourcingCashPayouts, reportDate],
   );
   const profitAfterExpensesBreakdown = useDailyCloseProfitAfterExpenses(reportDate, profitBreakdown, showProfit);
-  const totalProfit = profitBreakdown.total;
-  const profitAfterExpenses = profitAfterExpensesBreakdown.total;
+  const totalProfit = profitKnown ? profitBreakdown.total : null;
+  const profitAfterExpenses = profitKnown ? profitAfterExpensesBreakdown.total : null;
   const netCashExpected = netCashBreakdown.total;
 
   const exportToCSV = () => {
@@ -307,6 +313,8 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
     profitAfterExpensesBreakdown,
     netCashBreakdown,
     topSellingMeds,
+    uncostedRevenue,
+    profitKnown,
     exportToCSV,
   };
 }

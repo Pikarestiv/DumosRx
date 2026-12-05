@@ -189,4 +189,47 @@ describe("POS cart re-prices persisted lines from the current catalog", () => {
     expect(result.current.cart[0]).toBe(before);
     expect(warnings).toHaveLength(0);
   });
+
+  it("reprices by product_id for cart-line-id items while preserving child price_override", () => {
+    const pizza = product({ id: "pizza-1", name: "Pizza", unit_price: 7000, cost_price: 3000 });
+    const cheese = product({ id: "addon-cheese", name: "Extra Cheese", unit_price: 500, cost_price: 200 });
+    const sauce = product({ id: "addon-sauce", name: "Garlic Sauce", unit_price: 300, cost_price: 100 });
+
+    const { result, rerender } = renderHook(
+      ({ products }: { products: Product[] }) => usePOSCart(products),
+      { initialProps: { products: [pizza, cheese, sauce] } },
+    );
+
+    act(() => {
+      result.current.addToCart(pizza, {
+        addons: [
+          { product: cheese, per_unit_qty: 1, price_override: 350 },
+          { product: sauce, per_unit_qty: 2, price_override: null },
+        ],
+      });
+    });
+
+    warnings.length = 0;
+    rerender({
+      products: [
+        product({ id: "pizza-1", name: "Pizza", unit_price: 7500, cost_price: 3000 }),
+        product({ id: "addon-cheese", name: "Extra Cheese", unit_price: 700, cost_price: 250 }),
+        product({ id: "addon-sauce", name: "Garlic Sauce", unit_price: 400, cost_price: 100 }),
+      ],
+    });
+
+    const parent = result.current.cart.find((i) => i.product_id === "pizza-1");
+    const cheeseLine = result.current.cart.find((i) => i.product_id === "addon-cheese");
+    const sauceLine = result.current.cart.find((i) => i.product_id === "addon-sauce");
+
+    expect(parent?.unit_price).toBe(7500);
+    expect(cheeseLine?.price_override).toBe(350);
+    expect(cheeseLine?.unit_price).toBe(350);
+    expect(cheeseLine?.cost_price).toBe(250);
+    expect(sauceLine?.unit_price).toBe(400);
+    expect(sauceLine?.subtotal).toBe(800);
+    expect(warnings.some((msg) => msg.includes("Extra Cheese"))).toBe(false);
+    expect(warnings[0]).toContain("Pizza");
+    expect(warnings[0]).toContain("Garlic Sauce");
+  });
 });

@@ -45,6 +45,16 @@ interface POSProductListProps {
   scrollElementRef: React.RefObject<HTMLDivElement | null>;
 }
 
+export function buildCartQuantityMap(cart: CartItem[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const item of cart) {
+    if (item.item_type === "service") continue;
+    const key = item.product_id || item.id;
+    map.set(key, (map.get(key) ?? 0) + item.quantity);
+  }
+  return map;
+}
+
 export function POSProductList({
   loadingProducts,
   filteredProducts,
@@ -67,10 +77,7 @@ export function POSProductList({
   const [showRequestDialog, setShowRequestDialog] = useState(false);
 
   // O(1) lookups; memoized for a stable reference (see POSProductCard's memo() below).
-  const cartQuantityMap = useMemo(
-    () => new Map(cart.map((item) => [item.id, item.quantity])),
-    [cart],
-  );
+  const cartQuantityMap = useMemo(() => buildCartQuantityMap(cart), [cart]);
 
   // Segment/sort for prioritization - the O(catalog size) part; memoized.
   const {

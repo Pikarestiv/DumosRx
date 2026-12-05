@@ -113,8 +113,10 @@ describe("POS Spot Sourcing Split Allocation", () => {
     expect(shelfLine?.subtotal).toBe(6000);
     expect(shelfLine?.is_spot_sourced).toBeUndefined();
 
-    const spotLine = splitCart.find((i) => i.id === "p2:spot_sourced");
+    const spotLine = splitCart.find((i) => i.product_id === "p2" && i.is_spot_sourced === true);
     expect(spotLine).toBeDefined();
+    expect(spotLine?.id).not.toBe("p2:spot_sourced");
+    expect(spotLine?.id).not.toBe(shelfLine?.id);
     expect(spotLine?.product_id).toBe("p2");
     expect(spotLine?.quantity).toBe(3);
     expect(spotLine?.subtotal).toBe(9000);

@@ -32,6 +32,15 @@ import {
   type SpotSourcingConfig,
   type SpotSourcingSplitOptions,
 } from "./use-pos-cart-store";
+import {
+  applyCartQuantityUpdate,
+  buildConfiguredCartLines,
+  buildQuantityOverrides,
+  findMatchingCartParent,
+  getCartLineProductId,
+  sumTrackedDemandByProduct,
+  validateDemandIncrease,
+} from "./pos-cart-helpers";
 import type { Service } from "@/lib/types/service";
 export {
   clearPOSCartStorage,
@@ -123,12 +132,19 @@ export function usePOSCart(products: Product[]) {
   const removeFromCart = useCallback(
     (id: string) => {
       const removed = cart.find((item) => item.id === id);
-      setCart((prev) => prev.filter((item) => item.id !== id));
       if (!removed) return;
+      const children = cart.filter((item) => item.parent_cart_line_id === id);
+      const removedBatch = [removed, ...children];
+      const removedIds = new Set(removedBatch.map((item) => item.id));
+      setCart((prev) => prev.filter((item) => !removedIds.has(item.id)));
       toast(`${displayName(removed.name)} removed from cart`, {
         action: {
           label: "Undo",
-          onClick: () => setCart((prev) => prev.some((i) => i.id === removed.id) ? prev : [...prev, removed]),
+          onClick: () =>
+            setCart((prev) => [
+              ...prev,
+              ...removedBatch.filter((entry) => !prev.some((existing) => existing.id === entry.id)),
+            ]),
         },
       });
     },
@@ -143,48 +159,36 @@ export function usePOSCart(products: Product[]) {
       }
 
       const currentItem = cart.find((item) => item.id === id);
-      if (currentItem?.item_type === "service") {
-        setCart((prev) =>
-          prev.map((item) =>
-            item.id === id
-              ? {
-                  ...item,
-                  quantity: newQuantity,
-                  subtotal: roundMoney(item.unit_price * newQuantity),
-                }
-              : item,
-          ),
-        );
+      if (!currentItem) return;
+      if (currentItem.item_type === "service") {
+        setCart((prev) => applyCartQuantityUpdate(prev, id, newQuantity));
         return;
       }
 
-      const product = products.find((m) => m.id === id);
-      if (product?.is_available === false && newQuantity > (currentItem?.quantity ?? 0)) {
-        refuseUnavailable(product.name);
-        return;
-      }
-      if (product && product.track_stock !== false && newQuantity > product.stock && !currentItem?.is_spot_sourced) {
-        if (!canSellWithoutStock) {
-          toast.warning(formatInsufficientStock(product.stock, canSeeQuantities));
+      const productMap = new Map(products.map((m) => [m.id, m]));
+      if (newQuantity > currentItem.quantity && !currentItem.is_spot_sourced) {
+        const validation = validateDemandIncrease(
+          sumTrackedDemandByProduct(cart),
+          sumTrackedDemandByProduct(cart, buildQuantityOverrides(cart, id, newQuantity)),
+          (pid) => productMap.get(pid),
+          canSellWithoutStock,
+        );
+        if (validation.blocked) {
+          if (validation.unavailableName) refuseUnavailable(validation.unavailableName);
+          else if (validation.insufficientStock !== undefined) {
+            toast.warning(formatInsufficientStock(validation.insufficientStock, canSeeQuantities));
+          }
           return;
         }
-        const previous = currentItem?.quantity ?? 0;
-        if (previous <= product.stock) {
-          toast.warning(formatBackorderWarning(product.stock, newQuantity, canSeeQuantities));
+        for (const warn of validation.backorderWarnings) {
+          toast.warning(formatBackorderWarning(warn.stock, warn.projected, canSeeQuantities));
         }
       }
 
-      setCart((prev) =>
-        prev.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                quantity: newQuantity,
-                subtotal: roundMoney(item.unit_price * newQuantity),
-              }
-            : item,
-        ),
-      );
+      const parentLine = currentItem.parent_cart_line_id
+        ? cart.find((item) => item.id === currentItem.parent_cart_line_id)
+        : undefined;
+      setCart((prev) => applyCartQuantityUpdate(prev, id, newQuantity, parentLine));
     },
     [products, cart, setCart, removeFromCart, canSeeQuantities, canSellWithoutStock, refuseUnavailable],
   );
@@ -195,14 +199,25 @@ export function usePOSCart(products: Product[]) {
         refuseUnavailable(product.name);
         return;
       }
-      const untracked = product.track_stock === false;
-      const existingItem = cart.find((item) => item.id === product.id);
+
+      const addons = options?.addons ?? [];
+      for (const addon of addons) {
+        if (addon.product.is_available === false) {
+          refuseUnavailable(addon.product.name);
+          return;
+        }
+      }
+
+      const existingItem =
+        !options?.forceNewInstance && !options?.isSpotSourced
+          ? findMatchingCartParent(cart, product.id, addons)
+          : undefined;
 
       if (existingItem) {
         if (options?.isSpotSourced) {
           setCart((prev) =>
             prev.map((item) =>
-              item.id === product.id
+              item.id === existingItem.id
                 ? applySpotSourcingConfig(item, {
                     isSpotSourced: true,
                     sourcingCost: options.sourcingCost,
@@ -217,35 +232,51 @@ export function usePOSCart(products: Product[]) {
           toast.success(`${displayName(product.name)} added as spot-sourced`);
           return;
         }
-        if (canSellWithoutStock || untracked || existingItem.is_spot_sourced || existingItem.quantity < product.stock) {
-          updateQuantity(product.id, existingItem.quantity + 1);
-        } else {
-          toast.warning(formatInsufficientStock(product.stock, canSeeQuantities));
-        }
+        updateQuantity(existingItem.id, existingItem.quantity + (options?.quantity ?? 1));
         return;
       }
 
-      if (product.stock > 0 || untracked || canSellWithoutStock || options?.isSpotSourced) {
-        const cartItem = buildNewCartItem(product, options);
-        setCart((prev) => [...prev, cartItem]);
-        if (options?.isSpotSourced) {
-          toast.success(`${displayName(product.name)} added as spot-sourced`);
-        } else if (product.stock > 0 || untracked) {
-          toast.success(`${displayName(product.name)} added to cart`);
-        } else {
-          toast.warning(formatBackorderWarning(product.stock, cartItem.quantity, canSeeQuantities));
+      const untracked = product.track_stock === false;
+      const newLines = buildConfiguredCartLines(product, options, buildNewCartItem);
+
+      if (!options?.isSpotSourced) {
+        const currentDemand = sumTrackedDemandByProduct(cart);
+        const projectedDemand = sumTrackedDemandByProduct([...cart, ...newLines]);
+        const involvedProducts = new Map<string, Product>([[product.id, product]]);
+        for (const addon of addons) involvedProducts.set(addon.product.id, addon.product);
+        const validation = validateDemandIncrease(
+          currentDemand,
+          projectedDemand,
+          (pid) => products.find((p) => p.id === pid) ?? involvedProducts.get(pid),
+          canSellWithoutStock,
+          product.id,
+        );
+        if (validation.blocked) {
+          if (validation.outOfStock) toast.error("This item is out of stock");
+          else if (validation.insufficientStock !== undefined) {
+            toast.warning(formatInsufficientStock(validation.insufficientStock, canSeeQuantities));
+          }
+          return;
         }
-      } else {
-        toast.error("This item is out of stock");
+        for (const warn of validation.backorderWarnings) {
+          toast.warning(formatBackorderWarning(warn.stock, warn.projected, canSeeQuantities));
+        }
+      }
+
+      setCart((prev) => [...prev, ...newLines]);
+      if (options?.isSpotSourced) {
+        toast.success(`${displayName(product.name)} added as spot-sourced`);
+      } else if (product.stock > 0 || untracked) {
+        toast.success(`${displayName(product.name)} added to cart`);
       }
     },
-    [cart, setCart, updateQuantity, displayName, canSeeQuantities, canSellWithoutStock, refuseUnavailable],
+    [products, cart, setCart, updateQuantity, displayName, canSeeQuantities, canSellWithoutStock, refuseUnavailable],
   );
 
   const updateSpotSourcing = useCallback(
     (id: string, config: SpotSourcingConfig | null, splitOptions?: SpotSourcingSplitOptions) => {
       const currentItem = cart.find((item) => item.id === id);
-      const baseProductId = currentItem?.product_id || id.replace(/:spot_sourced$/, "");
+      const baseProductId = currentItem ? getCartLineProductId(currentItem) : id;
       const product = products.find((p) => p.id === baseProductId);
       const availableStock = product?.stock ?? currentItem?.stock ?? 0;
       const result = updateCartSpotSourcing(

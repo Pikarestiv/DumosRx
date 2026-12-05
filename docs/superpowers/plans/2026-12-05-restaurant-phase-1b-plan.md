@@ -176,7 +176,7 @@
 
 ### Client POS, Receipts & Online Fulfilment Track (`client/`)
 
-- [ ] **Task 10: POS Cart instance identity, proportional scaling, aggregated stock & repricing**
+- [x] **Task 10: POS Cart instance identity, proportional scaling, aggregated stock & repricing**
   - **Files:** Modify `lib/hooks/use-pos-cart-store.ts`, `lib/hooks/use-pos-cart.ts`, `components/pos/pos-product-list.tsx`; create `__tests__/pos-cart-addon-instances.test.ts`, update `__tests__/pos-cart-reprices-from-catalog.test.ts`, `__tests__/pos-spot-sourcing*.test.ts`.
   - **Behaviour:** unique `id` (`cartLineId`), `product_id`, `parent_cart_line_id`, `per_unit_qty`, `price_override`; scaling parent scales child quantities (`per_unit_qty * parent_qty`); removing parent removes children with atomic Undo; `repriceCartFromCatalog` keeps `price_override`; `updateQuantity` looks up product by `currentItem.product_id || id` and validates tracked stock using summed demand per `product_id`; `cartQuantityMap` sums by `product_id`; refactor `updateCartSpotSourcing` off `:spot_sourced` suffix mutation.
   - **Verify:** `cd client && npx vitest run __tests__/pos-cart-addon-instances.test.ts __tests__/pos-cart-reprices-from-catalog.test.ts __tests__/pos-spot-sourcing*.test.ts`.

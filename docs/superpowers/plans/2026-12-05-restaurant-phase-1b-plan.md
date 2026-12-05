@@ -47,9 +47,10 @@
 ### 3. Partial Return Calculation & Legacy Attribution Rules
 - **Sale-time data is authoritative:** Partial return calculations use **only** values persisted on the original `sales` and `sale_items` rows (`sale.subtotal`, `sale.tax_amount`, `sale.discount_amount` / `discount_total`, `sale.points_earned`, `sale.points_redeemed`, `sale_items.unit_price`, `sale_items.total_price`, `sale_items.discount_amount`), never current catalog prices or current store tax rates.
 - **Line subtotal for return calculation:**
-  - Use the sale-time effective per-unit net price for each returned `sale_items` line: `lineReturnSubtotal = roundMoney((saleItem.total_price / saleItem.quantity) * returnQuantity)` when `saleItem.discount_amount > 0` (matching `sale_items.total_price`), else `saleItem.unit_price * returnQuantity` (for menu items/add-ons `unit_price` already reflects `price_override`, and `$0` add-ons contribute `0`).
+  - `pos-sale-writer.ts` and `inventory-sale-stock.ts` never populate `sale_items.discount_amount` (it stays `0`); all discounts (fixed, percentage, and loyalty redemption) are stored on the sale header (`sales.discount_total`, `sales.tax_amount`, `sales.subtotal`).
+  - Matching `return-dialog.tsx` and `use-process-return-mutation.ts`, each returned line's subtotal is `roundMoney((saleItem.unit_price || 0) * returnQuantity)` (for menu items/add-ons, `unit_price` already stores `price_override ?? selling_price`, and `$0` add-ons contribute `0`).
 - **Sale-level discount & tax proration (`calculateProportionalRefund`):**
-  - `selectedSubtotal = SUM(lineReturnSubtotal for returned items) + SUM(returned services)`
+  - `selectedSubtotal = SUM((saleItem.unit_price || 0) * returnQuantity) + SUM(returned services)`
   - `returnShare = sale.subtotal > 0 ? selectedSubtotal / sale.subtotal : 0`
   - `taxShare = returnShare * (sale.tax_amount || 0)`
   - `discountShare = returnShare * (sale.discount_total ?? sale.discount_amount ?? 0)`
@@ -66,7 +67,7 @@
 
 ### 4. Sync Scoping, Idempotency & `deleted_at` Convention
 - **Restaurant-only sync pull for `product_addons` (no version framework):** `SyncController::pull()` (and `CountsSyncedTableRows`) includes `'product_addons'` **only when at least one store in the caller's scoped store list has `StoreTypes::normalize(store_type) === 'restaurant'`** (or for `super_admin`). Existing pharmacy, supermarket, and hardware tills never receive `product_addons` and never log unknown-table crashes.
-- **Idempotent `product_addons` link creation & reactivation:** Only one active link per `(parent_product_id, addon_product_id)` pair may exist. Saving, `"Apply to menu section"`, and sync pushes must check for an existing row matching `(parent_product_id, addon_product_id)` (including soft-deleted rows) and reactivate/update it in place (`_deleted = 0`, `deleted_at = null`, updated `price_override`/`sort_order`, bumped `_version`) rather than inserting duplicates.
+- **Idempotent `product_addons` link creation & reactivation:** Only one row per `(parent_product_id, addon_product_id)` pair may exist, enforced at the database level (`unique(['parent_product_id', 'addon_product_id'])` in MySQL and `UNIQUE(parent_product_id, addon_product_id)` in SQLite) as well as in application logic (`ProductAddonLinkService` and client `saveProductAddonsForParent`). Saving, `"Apply to menu section"`, and sync pushes look up existing rows including trashed/`_deleted = 1` rows and reactivate/update in place (`_deleted = 0`, `deleted_at = null`, bumped `_version`) rather than inserting duplicates under concurrent writes or sync retries.
 - **`deleted_at` vs `_deleted` parity (`SyncSchemaParityTest` clarity):** Verified in `SyncSchemaParityTest.php` and `verify-schema-sync.ts`: every synced Laravel table uses MySQL `softDeletes()` (`deleted_at`) alongside `_deleted` / `_version` / `_synced` / `_synced_at`, whereas **SQLite (`client/lib/db/schema.ts`) never stores `deleted_at`** on any synced table (using `_deleted INTEGER DEFAULT 0` instead). `product_addons` follows this exact repo convention (`softDeletes()` + `_deleted` in MySQL; `_deleted` only in SQLite).
 - `.agents/AGENTS.md` compliance: files < 350 lines, no explanatory comments, `DD/MM/YYYY`, no `window.confirm`, single-sentence Conventional Commits, **no `Co-Authored-By` trailer**.
 - **Never run `php artisan migrate` or `npm run test:schema` against local MySQL without explicit owner approval (`.agents/AGENTS.md` §12).**
@@ -106,10 +107,10 @@
 
 ### Server Track (`laravel-server/`)
 
-- [ ] **Task 1: Migration, `ProductAddon` model, fillable fields & idempotent link helper**
+- [x] **Task 1: Migration, `ProductAddon` model, fillable fields & idempotent link helper**
   - **Files:** Create `database/migrations/2026_12_06_000001_add_product_addons_and_line_parent_columns.php`, `app/Models/ProductAddon.php`, `app/Services/Sync/ProductAddonLinkService.php`; modify `app/Models/Product.php`, `SaleItem.php`, `OnlineOrderItem.php`, `SaleReturnItem.php`; create `tests/Feature/ProductAddonModelTest.php`.
   - **Behaviour:**
-    - `product_addons` columns: `id` (`uuid()->primary()`), `store_id` (`uuid()->nullable()->index()`), `parent_product_id` (`uuid()->index()`), `addon_product_id` (`uuid()->index()`), `price_override` (`decimal(10, 2)->nullable()`), `sort_order` (`integer()->default(0)`), `timestamps()`, `softDeletes()`, `_version` (`default 1`), `_synced` (`default 0`), `_synced_at` (`nullable()`), `_deleted` (`default 0`), composite index `['parent_product_id', 'addon_product_id']`.
+    - `product_addons` columns: `id` (`uuid()->primary()`), `store_id` (`uuid()->nullable()->index()`), `parent_product_id` (`uuid()->index()`), `addon_product_id` (`uuid()->index()`), `price_override` (`decimal(10, 2)->nullable()`), `sort_order` (`integer()->default(0)`), `timestamps()`, `softDeletes()`, `_version` (`default 1`), `_synced` (`default 0`), `_synced_at` (`nullable()`), `_deleted` (`default 0`), plus DB unique constraint `$table->unique(['parent_product_id', 'addon_product_id'])`.
     - Nullable UUID indexed columns: `sale_items.parent_line_id`, `online_order_items.parent_line_id`, `return_items.sale_item_id`.
     - `ProductAddonLinkService`: idempotently resolves existing `(parent_product_id, addon_product_id)` row (including trashed/`_deleted = true`), preventing duplicate active links and reactivating soft-deleted links when re-added.
     - `ProductAddon::booted()` dirties `parentProduct?->store?->markStorefrontDirty()` on save/delete; `Product::STOREFRONT_PUBLISHED_FIELDS` adds `'is_addon'`. `SaleItem::$fillable` adds `'product_name'`, `'parent_line_id'`; `OnlineOrderItem::$fillable` adds `'parent_line_id'`; `SaleReturnItem::$fillable` adds `'sale_item_id'`.
@@ -151,7 +152,7 @@
 
 - [ ] **Task 6: SQLite schema, migrations, wipe/force-sync & push queue ordering**
   - **Files:** Modify `lib/db/schema.ts`, `lib/db/schema-migrations.ts`, `lib/db/core.ts`, `lib/db/force-sync.ts`, `lib/db/sync-engine/push-queue-prep.ts`; update `client/__tests__/menu-item-schema-migration.test.ts`, create `client/__tests__/push-queue-parent-order.test.ts`.
-  - **Behaviour:** add `product_addons` table (without `deleted_at`, using `_deleted` per SQLite convention), `sale_items.parent_line_id`, `return_items.sale_item_id`, `READ_PATH_INDEXES`, `STORE_SCOPED_TABLES`, `LOCAL_WIPE_TABLES`, `FORCE_SYNC_TABLES`, and deterministic push ordering (`products < product_addons`, `sales < parent sale_items < child sale_items < sale_item_batches < returns < return_items`) without splitting newly queued parent-child pairs across 50-row chunk boundaries.
+  - **Behaviour:** add `product_addons` table (without `deleted_at`, using `_deleted` per SQLite convention, with `UNIQUE(parent_product_id, addon_product_id)`), `sale_items.parent_line_id`, `return_items.sale_item_id`, `READ_PATH_INDEXES`, `STORE_SCOPED_TABLES`, `LOCAL_WIPE_TABLES`, `FORCE_SYNC_TABLES`, and deterministic push ordering (`products < product_addons`, `sales < parent sale_items < child sale_items < sale_item_batches < returns < return_items`) without splitting newly queued parent-child pairs across 50-row chunk boundaries.
   - **Verify:** `cd client && npx vitest run __tests__/menu-item-schema-migration.test.ts __tests__/push-queue-parent-order.test.ts` + `cd ../laravel-server && php artisan test --filter=SyncSchemaParityTest`.
 
 - [ ] **Task 7: Idempotent `product-addons` queries, cap exclusion & POS grid hiding**

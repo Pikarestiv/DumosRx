@@ -47,8 +47,8 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Items:**
   1. Confirm via `user_devices` that every restaurant store's tills run a build carrying Phase 1A before enabling `track_stock = 0` or `is_available = 0`.
   2. Confirm PWA reload behaviour (`Update now` banner) on target browser tills after deployment.
-  3. Approve and run `php artisan migrate` and `cd client && npm run test:schema` against local MySQL (and production `php artisan migrate` during deploy) for the `products` (`track_stock`, `is_available`, `variant_group`, `is_addon`) and `sale_items.product_name` columns.
-  4. Verify permission-gated Phase 1A UI (`ProductMenuItemFields`, `PosAvailabilityToggle`, unknown-profit reports, and `restaurant` storefront ordering) in a real logged-in browser.
+  3. Run production `php artisan migrate` during deploy (`2026_12_05_000001_add_menu_item_columns_to_products_and_sale_items` + `cd client && npm run test:schema` already passed on local MySQL `2026-12-05`).
+  4. Verify live `restaurant` storefront ordering in a real browser (`client` permission-gated POS/Catalog/Unknown-profit role flows passed via Playwright Chromium `e2e/restaurant-menu-items.spec.ts` `2026-12-05`).
 
 ### ACT-004 — Targeted Refresh of Stale Documentation
 - **Source:** Documentation audit (2026-12-01)

@@ -31,6 +31,9 @@ class Product extends Model
         'is_controlled' => 'boolean',
         'is_active' => 'boolean',
         'show_online' => 'boolean',
+        'track_stock' => 'boolean',
+        'is_available' => 'boolean',
+        'is_addon' => 'boolean',
         'selling_price' => 'decimal:2',
         'markup_percentage' => 'decimal:2',
     ];
@@ -45,6 +48,9 @@ class Product extends Model
         'show_online',
         'is_controlled',
         'image_key',
+        'strength',
+        'is_available',
+        'track_stock',
     ];
 
     /** Rationale: laravel-server/AGENTS.md, "What dirties a storefront" and "The stamp is always refreshed". */

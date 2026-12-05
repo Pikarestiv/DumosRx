@@ -17,12 +17,12 @@ interface PaymentSplitEntry {
 }
 
 export function useDailyCloseData(reportDate: string, showProfit = true) {
-  const { storeProfile } = useStore();
+  const { storeProfile, storeType } = useStore();
   const currencyCode = storeProfile?.currency;
 
   const { data: dailyCloseData } = useQuery({
     ...queryKeys.dailyClose.data(reportDate),
-    queryFn: () => getDailyCloseData(reportDate)
+    queryFn: () => getDailyCloseData(reportDate, storeType)
   });
 
   const salesToday = useMemo(() => dailyCloseData?.salesToday || [], [dailyCloseData?.salesToday]);

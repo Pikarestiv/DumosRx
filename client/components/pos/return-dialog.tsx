@@ -23,6 +23,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { useProcessReturnMutation } from "@/lib/hooks/use-process-return-mutation";
 import { Loader2, RotateCcw } from "lucide-react";
 import { useAuth } from "@/lib/context/auth-context";
+import { useStore } from "@/lib/context/store-context";
 import { ReturnItemRow } from "./return-item-row";
 import { ReturnServiceRow } from "./return-service-row";
 import { ReturnConfirmDialog } from "./return-confirm-dialog";
@@ -47,13 +48,14 @@ export function ReturnDialog({
   currencyCode,
 }: ReturnDialogProps) {
   const { user } = useAuth();
+  const { storeType } = useStore();
   const [reason, setReason] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
   const [freshSale, setFreshSale] = useState<SaleWithDetails | null>(null);
 
   const { data: detailsData, isLoading: loadingSaleItems } = useQuery({
     ...queryKeys.sales.transactionDetails(sale?.id),
-    queryFn: () => (sale ? getTransactionDetails(sale.id) : Promise.resolve(null)),
+    queryFn: () => (sale ? getTransactionDetails(sale.id, storeType) : Promise.resolve(null)),
     enabled: !!sale,
   });
   const saleItems = detailsData?.items || [];

@@ -7,6 +7,8 @@ import { applyLoyaltyPointsForSale, type PaymentMethod, type PaymentSplit } from
 import { calculateTaxPercentage, calculateMixedAmountPaid, calculateMixedChangeDue, calculateSalePaymentStatus, calculateMaxAllowedCreditSplit, roundMoney } from "@/lib/utils/pos-calculations";
 import type { CartItem, RedeemedOption } from "./use-pos-cart-store";
 import type { Customer } from "@/lib/types/customer";
+import type { StoreType } from "@/lib/constants/store-types";
+import { saleLineLabel } from "@/lib/utils/sale-line-label";
 
 export interface SaleWriteInput {
   cart: CartItem[];
@@ -35,6 +37,7 @@ export interface SaleWriteInput {
   transactionNumber: string;
   earnedPoints: number;
   recordShortfallAsOwed?: boolean;
+  storeType: StoreType;
 }
 
 export async function writeSaleTransaction({
@@ -64,6 +67,7 @@ export async function writeSaleTransaction({
   transactionNumber,
   earnedPoints,
   recordShortfallAsOwed = false,
+  storeType,
 }: SaleWriteInput): Promise<string> {
   // A store-markup sale has no reseller to pay, so there's nothing to redeem later - settle it right here, at checkout, instead of leaving it si…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-payment-ts-L174
@@ -186,6 +190,7 @@ export async function writeSaleTransaction({
           correlationId: newSaleId,
           recordShortfallAsOwed: false,
           isSpotSourced: true,
+          productName: saleLineLabel(item.name, item.strength, storeType),
         });
       } else {
         await recordSaleItemStock({
@@ -199,6 +204,7 @@ export async function writeSaleTransaction({
           cashierId,
           correlationId: newSaleId,
           recordShortfallAsOwed,
+          productName: saleLineLabel(item.name, item.strength, storeType),
         });
       }
     }

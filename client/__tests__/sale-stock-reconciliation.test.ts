@@ -92,7 +92,7 @@ describe("Sale stock reconciliation & getRecentSales tell-tales", () => {
     expect(reconPartial.settlements[0]?.quantity).toBe(1);
 
     // getTransactionDetails annotates line item
-    const details = await getTransactionDetails("sale-1");
+    const details = await getTransactionDetails("sale-1", "pharmacy");
     expect(details.stockReconciliation?.status).toBe("partial");
     expect(details.items[0]?.originally_owed).toBe(3);
     expect(details.items[0]?.settled_units).toBe(1);

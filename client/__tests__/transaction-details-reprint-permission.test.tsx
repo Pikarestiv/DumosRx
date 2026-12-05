@@ -33,6 +33,10 @@ vi.mock("@/lib/hooks/use-permissions", () => ({
   useHasPermission: (key: string) => hasPermission(key),
 }));
 
+vi.mock("@/lib/context/store-context", () => ({
+  useStore: () => ({ storeType: "pharmacy" }),
+}));
+
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({ isAdmin: false, user: { id: "u1", role: "sales_staff" } }),
 }));

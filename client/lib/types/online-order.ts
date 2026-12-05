@@ -4,7 +4,7 @@ export interface OnlineOrderItem {
   quantity: number;
   unit_price: number;
   subtotal: number;
-  product?: { name: string };
+  product?: { name: string; strength?: string | null };
 }
 
 export interface OnlineOrderServiceItem {

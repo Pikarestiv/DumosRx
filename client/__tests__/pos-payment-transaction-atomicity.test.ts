@@ -96,6 +96,7 @@ describe("usePOSPayment transaction atomicity", () => {
       selectedCustomer: null,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
     });
 
     act(() => handle.get().setAmountPaid("2000"));
@@ -126,6 +127,7 @@ describe("usePOSPayment transaction atomicity", () => {
       selectedCustomer: null,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
     });
 
     act(() => handle.get().setAmountPaid("2000"));

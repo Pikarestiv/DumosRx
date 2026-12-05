@@ -36,6 +36,7 @@ describe("A-270: Receipt number uses searchable transaction_number and encodes i
   it("buildReceiptTransaction populates transactionNumber from checkout params", () => {
     const txn = buildReceiptTransaction({
       saleId: "sale-uuid-1234",
+      storeType: "pharmacy",
       transactionNumber: "TXN-20261117-ABCD",
       selectedCustomer: null,
       cashierUser: { username: "cashier1" },

@@ -28,6 +28,7 @@ const baseSale = {
   isRefillDispense: false,
   cashierId: "cashier-1",
   earnedPoints: 0,
+  storeType: "pharmacy" as const,
 };
 
 describe("POS Spot Sourcing Split Allocation", () => {
@@ -218,7 +219,7 @@ describe("POS Spot Sourcing Split Allocation", () => {
     const { getTransactionDetails } = await import("@/lib/db/queries/sales");
     const { extractSpotSourcedProductIds, isSpotSourcedSaleLine } = await import("@/lib/utils/spot-sourcing");
     const spotIds = extractSpotSourcedProductIds(saleRow[0]);
-    const lines = (await getTransactionDetails(saleId)).items;
+    const lines = (await getTransactionDetails(saleId, "pharmacy")).items;
     const flagged = lines.filter((line) => isSpotSourcedSaleLine(line, spotIds)).map((line) => line.quantity);
     expect(flagged).toEqual([3]);
   });

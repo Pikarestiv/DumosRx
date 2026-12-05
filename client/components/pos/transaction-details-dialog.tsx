@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/context/auth-context";
+import { useStore } from "@/lib/context/store-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { ScrollFade } from "@/components/ui/scroll-fade";
@@ -54,6 +55,7 @@ export function TransactionDetailsDialog({
 }: TransactionDetailsDialogProps) {
   const router = useRouter();
   const { isAdmin, user } = useAuth();
+  const { storeType } = useStore();
   const showProfit = user?.role !== "sales_staff";
   // Unconditional top-level const (see pos-cart.tsx's canApplyDiscounts).
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-transaction-details-dialog-tsx-L48
@@ -66,7 +68,7 @@ export function TransactionDetailsDialog({
   const { data: detailsData } = useQuery({
     ...queryKeys.sales.transactionDetails(sale?.id),
     queryFn: () =>
-      open && sale?.id ? getTransactionDetails(sale.id) : Promise.resolve(null),
+      open && sale?.id ? getTransactionDetails(sale.id, storeType) : Promise.resolve(null),
     enabled: !!(open && sale?.id),
   });
   const { data: paymentCustomer } = useQuery({

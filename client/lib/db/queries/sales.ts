@@ -6,22 +6,25 @@ import { getSaleStockReconciliation } from "@/lib/db/queries/backorders";
 import { getSaleServices } from "@/lib/db/queries/services";
 import type { Sale, SaleWithDetails, SaleItemDetail, ReturnRecord, ReturnItemDetail, SaleServiceDetail } from "@/lib/types/sale";
 import type { StockBatch } from "@/lib/types/stock-batch";
+import type { StoreType } from "@/lib/constants/store-types";
+import { withResolvedSaleLineNames, type SaleLineNameSource } from "@/lib/utils/sale-line-label";
 
-export async function getSaleItems(saleId: string) {
+export async function getSaleItems(saleId: string, storeType: StoreType) {
   // Products joined unfiltered on purpose, so a deleted product still names the
   // line: client/AGENTS.md, pinned by deleted-product-sales-history.test.ts.
-  return query<SaleItemDetail>(
-    "SELECT si.*, m.name as product_name FROM sale_items si JOIN products m ON si.product_id = m.id WHERE si.sale_id = ?",
+  const rows = await query<SaleItemDetail & SaleLineNameSource>(
+    "SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength FROM sale_items si JOIN products m ON si.product_id = m.id WHERE si.sale_id = ?",
     [saleId]
   );
+  return withResolvedSaleLineNames(rows, storeType);
 }
 
-export async function getTransactionDetails(saleId: string) {
+export async function getTransactionDetails(saleId: string, storeType: StoreType) {
   try {
-    const items = await query<SaleItemDetail & { created_at?: string }>(
+    const items = await query<SaleItemDetail & SaleLineNameSource & { created_at?: string }>(
       `SELECT
         si.*,
-        m.name as product_name,
+        si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength,
         si.cost_price as med_cost_price,
         COALESCE((
           SELECT SUM(ri.quantity)
@@ -40,6 +43,7 @@ export async function getTransactionDetails(saleId: string) {
 
     // The query above has no sale_item_id to join return_items against (that column doesn't exist), so it gives every sale_item row for a given pr…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-sales-ts-L37
+    withResolvedSaleLineNames(items, storeType);
     const returnedByProduct = new Map<string, number>();
     for (const item of items) {
       const remaining = returnedByProduct.get(item.product_id) ?? (item.returned_quantity || 0);
@@ -72,14 +76,14 @@ export async function getTransactionDetails(saleId: string) {
     
     // Fallback simple query just in case the complex one fails due to schema issues
     try {
-      const fallbackItems = await query<SaleItemDetail>(
-        `SELECT si.*, m.name as product_name, si.cost_price as med_cost_price, 0 as returned_quantity
+      const fallbackItems = await query<SaleItemDetail & SaleLineNameSource>(
+        `SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength, si.cost_price as med_cost_price, 0 as returned_quantity
          FROM sale_items si 
          LEFT JOIN products m ON si.product_id = m.id 
          WHERE si.sale_id = ? AND (si._deleted = 0 OR si._deleted IS NULL)`,
         [saleId]
       );
-      return { items: fallbackItems, returnsData: [], services: [] };
+      return { items: withResolvedSaleLineNames(fallbackItems, storeType), returnsData: [], services: [] };
     } catch (innerError) {
       console.error("Fallback query also failed:", innerError);
       return { items: [], returnsData: [], services: [] };
@@ -261,7 +265,7 @@ export async function getCommonlySoldProductIds() {
   return data.map((d) => d.product_id);
 }
 
-export async function getDailyCloseData(reportDate: string) {
+export async function getDailyCloseData(reportDate: string, storeType: StoreType) {
   const [year, month, day] = reportDate.split('-').map(Number);
   const startIso = new Date(year, month - 1, day, 0, 0, 0, 0).toISOString();
   const endIso = new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
@@ -277,8 +281,8 @@ export async function getDailyCloseData(reportDate: string) {
 
     // Products joined unfiltered on purpose, so a deleted product still names the
     // line: client/AGENTS.md, pinned by deleted-product-sales-history.test.ts.
-    query<SaleItemDetail>(
-      `SELECT si.*, m.name as product_name, si.cost_price as med_cost_price FROM sale_items si JOIN sales s ON si.sale_id = s.id LEFT JOIN products m ON si.product_id = m.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (si._deleted = 0 OR si._deleted IS NULL) AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}`,
+    query<SaleItemDetail & SaleLineNameSource>(
+      `SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength, si.cost_price as med_cost_price FROM sale_items si JOIN sales s ON si.sale_id = s.id LEFT JOIN products m ON si.product_id = m.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (si._deleted = 0 OR si._deleted IS NULL) AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}`,
       storeId ? [startIso, endIso, storeId] : [startIso, endIso],
     ),
 
@@ -301,5 +305,5 @@ export async function getDailyCloseData(reportDate: string) {
     ),
   ]);
 
-  return { salesToday, itemsToday, returnsToday, returnItemsToday };
+  return { salesToday, itemsToday: withResolvedSaleLineNames(itemsToday, storeType), returnsToday, returnItemsToday };
 }

@@ -18,6 +18,7 @@ import {
 } from "@/lib/utils/pos-calculations";
 import { CartItem, RedeemedOption } from "./use-pos-cart";
 import type { Customer } from "@/lib/types/customer";
+import type { StoreType } from "@/lib/constants/store-types";
 import type { ReceiptTransaction } from "@/components/pos/receipt-view";
 import { cartToReceiptTransaction } from "@/components/pos/cart-to-receipt-transaction";
 import { roundMoney } from "@/lib/utils/pos-calculations";
@@ -273,6 +274,7 @@ export function buildReceiptTransaction(params: {
   paymentMethod: PaymentMethod;
   paymentSplits: PaymentSplit[];
   amountPaid: string;
+  storeType: StoreType;
 }): ReceiptTransaction {
   const {
     saleId,
@@ -287,6 +289,7 @@ export function buildReceiptTransaction(params: {
     paymentMethod,
     paymentSplits,
     amountPaid,
+    storeType,
   } = params;
 
   const cashier = cashierUser?.first_name
@@ -294,7 +297,7 @@ export function buildReceiptTransaction(params: {
     : cashierUser?.username || "Cashier";
 
   return {
-    ...cartToReceiptTransaction(cart, subtotal, tax, discount, total, selectedCustomer, cashier),
+    ...cartToReceiptTransaction(cart, subtotal, tax, discount, total, selectedCustomer, cashier, storeType),
     id: saleId,
     transactionNumber,
     transaction_number: transactionNumber,

@@ -5,12 +5,15 @@ import { insert } from "@/lib/db/base-helpers";
 import { getBatchesForProduct, recordSaleItemStock } from "@/lib/db/queries/inventory";
 import { getLastPurchaseCost } from "@/lib/db/queries/products";
 import type { OnlineOrder } from "@/lib/types/online-order";
+import type { StoreType } from "@/lib/constants/store-types";
+import { saleLineLabel } from "@/lib/utils/sale-line-label";
 
 interface FulfillOnlineOrderParams {
   order: OnlineOrder;
   storeId?: string;
   cashierId?: string;
   recordShortfallAsOwed?: boolean;
+  storeType: StoreType;
 }
 
 // Deterministic from order.id (not generateShortId()'s randomness) so a retry after the server leg below fails can recognize its own prior loc…
@@ -54,7 +57,7 @@ export async function findOnlineOrderStockGaps(order: OnlineOrder): Promise<Onli
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-fulfill-online-order-mutation-L53
 export function useFulfillOnlineOrderMutation() {
   return useMutation({
-    mutationFn: async ({ order, storeId, cashierId, recordShortfallAsOwed }: FulfillOnlineOrderParams) => {
+    mutationFn: async ({ order, storeId, cashierId, recordShortfallAsOwed, storeType }: FulfillOnlineOrderParams) => {
       const existing = await query<{ id: string }>(
         "SELECT id FROM sales WHERE transaction_number = ?",
         [transactionNumberFor(order)],
@@ -63,7 +66,7 @@ export function useFulfillOnlineOrderMutation() {
       if (existing.length === 0) {
         const saleId = generateId();
         await transaction(() =>
-          recordLocalOnlineSale({ order, storeId, cashierId, saleId, recordShortfallAsOwed }),
+          recordLocalOnlineSale({ order, storeId, cashierId, saleId, recordShortfallAsOwed, storeType }),
         );
       }
 
@@ -78,6 +81,7 @@ async function recordLocalOnlineSale({
   cashierId,
   saleId,
   recordShortfallAsOwed,
+  storeType,
 }: FulfillOnlineOrderParams & { saleId: string }): Promise<void> {
   // Written via the standard insert()/update() helpers, not raw execute(), so this gets audit logging and cache invalidation like every other mu…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-fulfill-online-order-mutation-ts-L76
@@ -118,6 +122,7 @@ async function recordLocalOnlineSale({
       subtotal: item.subtotal,
       cashierId: cashierId ?? null,
       recordShortfallAsOwed,
+      productName: item.product ? saleLineLabel(item.product.name, item.product.strength, storeType) : null,
     });
   }
 

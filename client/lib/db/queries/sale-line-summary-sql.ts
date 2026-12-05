@@ -4,7 +4,7 @@ const LIVE_SERVICE = "ss.sale_id = s.id AND (ss._deleted = 0 OR ss._deleted IS N
 /** Names of every live product and service line on sale `s`, joined by `||`. */
 // products joined unfiltered on purpose: client/AGENTS.md, deleted-product-sales-history.test.ts.
 export const SALE_LINE_NAMES_SQL = `(SELECT GROUP_CONCAT(line_name, '||') FROM (
-        SELECT pr.name AS line_name FROM sale_items si JOIN products pr ON si.product_id = pr.id WHERE ${LIVE_ITEM}
+        SELECT COALESCE(si.product_name, pr.name) AS line_name FROM sale_items si JOIN products pr ON si.product_id = pr.id WHERE ${LIVE_ITEM}
         UNION ALL
         SELECT ss.service_name FROM sale_services ss WHERE ${LIVE_SERVICE}
       ))`;

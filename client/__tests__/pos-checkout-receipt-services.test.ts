@@ -32,6 +32,7 @@ const serviceLine = {
 function receiptFor(cart: CartItem[], overrides: Partial<Parameters<typeof buildReceiptTransaction>[0]> = {}) {
   return buildReceiptTransaction({
     saleId: "sale-1",
+    storeType: "pharmacy",
     selectedCustomer: null,
     cashierUser: { first_name: "Ada", last_name: "Obi" },
     cart,

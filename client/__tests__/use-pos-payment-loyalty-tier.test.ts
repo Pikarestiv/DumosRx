@@ -88,6 +88,7 @@ describe("usePOSPayment loyalty tier multiplier", () => {
       selectedCustomer: { id: "c1", first_name: "Jane", loyalty_points: 0 } as unknown as Customer,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       canUseLoyaltyProgram: true,
       loyaltyPointsPerCurrency: 0.01,
     });
@@ -127,6 +128,7 @@ describe("usePOSPayment loyalty tier multiplier", () => {
       selectedCustomer: { id: "c1", first_name: "Jane", loyalty_points: 0 } as unknown as Customer,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       canUseLoyaltyProgram: true,
       loyaltyPointsPerCurrency: 0.01,
     });
@@ -158,6 +160,7 @@ describe("usePOSPayment loyalty tier multiplier", () => {
       selectedCustomer: { id: "c1", first_name: "Jane", loyalty_points: 0 } as unknown as Customer,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       canUseLoyaltyProgram: true,
       loyaltyPointsPerCurrency: 0.05,
     });

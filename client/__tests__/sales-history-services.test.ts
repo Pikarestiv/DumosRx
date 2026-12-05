@@ -134,7 +134,7 @@ describe("sales history counts and names service lines (A-365)", () => {
     seedItem("si7", "s7", 1);
     seedService("ss8", "s7", "Fitting", 1);
 
-    const { salesToday } = await sales.getDailyCloseData("2026-09-01");
+    const { salesToday } = await sales.getDailyCloseData("2026-09-01", "pharmacy");
     const byId = new Map(salesToday.map((s) => [s.id, s]));
 
     expect(names(byId.get("s6")?.item_names)).toEqual(["Consultation"]);

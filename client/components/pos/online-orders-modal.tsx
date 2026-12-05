@@ -43,7 +43,7 @@ function NoOnlineOrdersFound() {
 export function OnlineOrdersModal() {
   const { isOpen, onClose } = useOnlineOrdersModal();
   const { user } = useAuth();
-  const { storeProfile } = useStore();
+  const { storeProfile, storeType } = useStore();
   const currencyCode = storeProfile?.currency;
   const capsClass = useUppercaseDisplayClass();
   const { canSeeQuantities } = useStockVisibility();
@@ -90,7 +90,7 @@ export function OnlineOrdersModal() {
     fulfillOrderMutation.mutate(
       // A store OWNER's own users.store_id is always null by design (they "have" a store via stores.user_id), so passing it stra…
       // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-online-orders-modal-tsx-L72
-      { order, storeId: user?.store_id ?? storeProfile?.id, cashierId: user?.id, recordShortfallAsOwed: canSellWithoutStock },
+      { order, storeId: user?.store_id ?? storeProfile?.id, cashierId: user?.id, recordShortfallAsOwed: canSellWithoutStock, storeType },
       {
         onSuccess: () => {
           toast.success("Order fulfilled and recorded locally");

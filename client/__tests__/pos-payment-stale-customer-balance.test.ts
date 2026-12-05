@@ -106,6 +106,7 @@ describe("usePOSPayment does not clobber a stale customer balance/loyalty snapsh
       selectedCustomer: staleCustomer,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
     });
 
     await act(() => {
@@ -148,6 +149,7 @@ describe("usePOSPayment does not clobber a stale customer balance/loyalty snapsh
       selectedCustomer: staleCustomer,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
     });
 
     await act(() => {
@@ -194,6 +196,7 @@ describe("usePOSPayment does not clobber a stale customer balance/loyalty snapsh
       },
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
     });
 
     await act(() => {

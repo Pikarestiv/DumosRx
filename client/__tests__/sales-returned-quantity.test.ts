@@ -24,11 +24,11 @@ describe("getTransactionDetails returned_quantity", () => {
     db = new SQL.Database();
     db.run(`
       CREATE TABLE sale_items (
-        id TEXT PRIMARY KEY, sale_id TEXT, product_id TEXT, quantity INTEGER,
+        id TEXT PRIMARY KEY, sale_id TEXT, product_id TEXT, product_name TEXT, quantity INTEGER,
         unit_price REAL, cost_price REAL, created_at TEXT, _deleted INTEGER DEFAULT 0
       );
       CREATE TABLE products (
-        id TEXT PRIMARY KEY, name TEXT
+        id TEXT PRIMARY KEY, name TEXT, strength TEXT
       );
       CREATE TABLE returns (
         id TEXT PRIMARY KEY, sale_id TEXT, total_refunded REAL, created_at TEXT,
@@ -50,7 +50,7 @@ describe("getTransactionDetails returned_quantity", () => {
     db.run(`INSERT INTO products (id, name) VALUES ('p1', 'Panadol')`);
     db.run(`INSERT INTO sale_items (id, sale_id, product_id, quantity, unit_price) VALUES ('si1', 'sale1', 'p1', 5, 100)`);
 
-    const { items } = await getTransactionDetails("sale1");
+    const { items } = await getTransactionDetails("sale1", "pharmacy");
 
     expect(items[0].returned_quantity).toBe(0);
   });
@@ -61,7 +61,7 @@ describe("getTransactionDetails returned_quantity", () => {
     db.run(`INSERT INTO returns (id, sale_id, total_refunded, created_at) VALUES ('r1', 'sale1', 300, '2026-01-01')`);
     db.run(`INSERT INTO return_items (id, return_id, product_id, quantity) VALUES ('ri1', 'r1', 'p1', 3)`);
 
-    const { items } = await getTransactionDetails("sale1");
+    const { items } = await getTransactionDetails("sale1", "pharmacy");
 
     expect(items[0].returned_quantity).toBe(3);
   });
@@ -76,7 +76,7 @@ describe("getTransactionDetails returned_quantity", () => {
     db.run(`INSERT INTO return_items (id, return_id, product_id, quantity) VALUES
       ('ri1', 'r1', 'p1', 3), ('ri2', 'r2', 'p1', 2)`);
 
-    const { items } = await getTransactionDetails("sale1");
+    const { items } = await getTransactionDetails("sale1", "pharmacy");
 
     expect(items[0].returned_quantity).toBe(5);
   });
@@ -87,7 +87,7 @@ describe("getTransactionDetails returned_quantity", () => {
     db.run(`INSERT INTO returns (id, sale_id, total_refunded, created_at) VALUES ('r1', 'sale1', 300, '2026-01-01')`);
     db.run(`INSERT INTO return_items (id, return_id, product_id, quantity, _deleted) VALUES ('ri1', 'r1', 'p1', 3, 1)`);
 
-    const { items } = await getTransactionDetails("sale1");
+    const { items } = await getTransactionDetails("sale1", "pharmacy");
 
     expect(items[0].returned_quantity).toBe(0);
   });
@@ -102,7 +102,7 @@ describe("getTransactionDetails returned_quantity", () => {
     db.run(`INSERT INTO returns (id, sale_id, total_refunded, created_at) VALUES ('r1', 'sale1', 400, '2026-01-02')`);
     db.run(`INSERT INTO return_items (id, return_id, product_id, quantity) VALUES ('ri1', 'r1', 'p1', 4)`);
 
-    const { items } = await getTransactionDetails("sale1");
+    const { items } = await getTransactionDetails("sale1", "pharmacy");
 
     const bySaleItem = Object.fromEntries(items.map((i) => [i.id, i.returned_quantity]));
     expect(bySaleItem.si1).toBe(4);
@@ -124,7 +124,7 @@ describe("getTransactionDetails returned_quantity", () => {
     db.run(`INSERT INTO returns (id, sale_id, total_refunded, created_at) VALUES ('r1', 'sale1', 300, '2026-01-02')`);
     db.run(`INSERT INTO return_items (id, return_id, product_id, quantity) VALUES ('ri1', 'r1', 'p1', 3)`);
 
-    const { items } = await getTransactionDetails("sale1");
+    const { items } = await getTransactionDetails("sale1", "pharmacy");
     const bySaleItem = Object.fromEntries(items.map((i) => [i.id, i.returned_quantity]));
     expect(bySaleItem.si1).toBe(3);
     expect(bySaleItem.si2).toBe(0);

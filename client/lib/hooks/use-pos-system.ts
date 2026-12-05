@@ -23,7 +23,7 @@ import type { SaleWithDetails } from "@/lib/types/sale";
 // Orchestrates every POS business-logic hook (cart, payment, prescriptions, held sales, scanning, keyboard shortcuts, pull-to-refresh) plus th…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-pos-system-ts-L23
 export function usePOSSystem() {
-  const { t, storeProfile, vatPercentage } = useStore();
+  const { t, storeProfile, vatPercentage, storeType } = useStore();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Focuses the header search on arrival at POS — it's easy to miss at a glance since it sits in the header rather than the product grid, and th…
@@ -169,6 +169,7 @@ export function usePOSSystem() {
     loyaltyPointsPerCurrency: storeProfile?.loyalty_points_per_currency ?? 0.01,
     onInsufficientLoyaltyPoints: clearRedemption,
     recordShortfallAsOwed: canSellWithoutStock,
+    storeType,
   });
   usePOSKeyboardShortcuts({
     searchInputRef,

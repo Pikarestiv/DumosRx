@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
 import { useAuth } from "@/lib/context/auth-context";
+import { useStore } from "@/lib/context/store-context";
 import type { CartItem } from "@/lib/hooks/use-pos-cart";
 import type { Customer } from "@/lib/types/customer";
 import { ReceiptView } from "./receipt-view";
@@ -46,6 +47,7 @@ export function ProformaPreviewDialog({
   selectedCustomer = null,
 }: ProformaPreviewDialogProps) {
   const { user } = useAuth();
+  const { storeType } = useStore();
   const { print, portal, paperSize } = usePrintReceipt();
   const altPaperSize: ReceiptPaperSize = paperSize === "a4" ? "thermal" : "a4";
   const altPaperLabel = altPaperSize === "a4" ? "A4" : "Thermal (80mm)";
@@ -66,6 +68,7 @@ export function ProformaPreviewDialog({
       total,
       selectedCustomer,
       cashier,
+      storeType,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

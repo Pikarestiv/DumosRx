@@ -74,7 +74,7 @@ describe("useFulfillOnlineOrderMutation", () => {
     const { result } = renderHook(() => useFulfillOnlineOrderMutation(), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1" });
+      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
     });
 
     expect(result.current.isError).toBe(false);
@@ -98,7 +98,7 @@ describe("useFulfillOnlineOrderMutation", () => {
     const { result } = renderHook(() => useFulfillOnlineOrderMutation(), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1" });
+      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
     });
 
     const itemRows = db.exec(`SELECT product_id, quantity, cost_price FROM sale_items`);
@@ -124,7 +124,7 @@ describe("useFulfillOnlineOrderMutation", () => {
     };
 
     await act(async () => {
-      await result.current.mutateAsync({ order: booking, storeId: "store1", cashierId: "cashier1" });
+      await result.current.mutateAsync({ order: booking, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
     });
 
     const serviceRows = db.exec(
@@ -146,10 +146,10 @@ describe("useFulfillOnlineOrderMutation", () => {
     const { result: r1 } = renderHook(() => useFulfillOnlineOrderMutation(), { wrapper });
 
     await act(async () => {
-      await r1.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1" });
+      await r1.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
     });
     await act(async () => {
-      await r1.current.mutateAsync({ order: { ...order, id: "order-2" }, storeId: "store1", cashierId: "cashier1" });
+      await r1.current.mutateAsync({ order: { ...order, id: "order-2" }, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
     });
 
     const rows = db.exec(`SELECT transaction_number FROM sales ORDER BY created_at`);
@@ -169,7 +169,7 @@ describe("useFulfillOnlineOrderMutation", () => {
 
     await act(async () => {
       await result.current
-        .mutateAsync({ order, storeId: "store1", cashierId: "cashier1" })
+        .mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" })
         .catch(() => undefined);
     });
 
@@ -205,7 +205,7 @@ describe("useFulfillOnlineOrderMutation", () => {
 
     await act(async () => {
       await result.current
-        .mutateAsync({ order: twoItemOrder, storeId: "store1", cashierId: "cashier1" })
+        .mutateAsync({ order: twoItemOrder, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" })
         .catch(() => undefined);
     });
 
@@ -227,7 +227,7 @@ describe("useFulfillOnlineOrderMutation", () => {
     // "pending" server-side, so the modal still offers "Fulfill" on it.
     await act(async () => {
       await result.current
-        .mutateAsync({ order, storeId: "store1", cashierId: "cashier1" })
+        .mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" })
         .catch(() => undefined);
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
@@ -235,7 +235,7 @@ describe("useFulfillOnlineOrderMutation", () => {
     // Second attempt (the user pressing Fulfill again): the server call now succeeds. Without recognizing the first attempt's …
     // Rationale: docs/CLIENT_COMMENTS.md#block-__tests__-use-fulfill-online-order-mutation-test-ts-L207
     await act(async () => {
-      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1" });
+      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
     });
     await waitFor(() => expect(result.current.isError).toBe(false));
 
@@ -252,7 +252,7 @@ describe("useFulfillOnlineOrderMutation", () => {
     const { result } = renderHook(() => useFulfillOnlineOrderMutation(), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1" });
+      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
     });
 
     expect(result.current.isError).toBe(false);
@@ -270,7 +270,7 @@ describe("useFulfillOnlineOrderMutation", () => {
     const { result } = renderHook(() => useFulfillOnlineOrderMutation(), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1" });
+      await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
     });
 
     const mine = await getRecentSales("cashier1");
@@ -298,7 +298,7 @@ describe("useFulfillOnlineOrderMutation", () => {
       const { result } = renderHook(() => useFulfillOnlineOrderMutation(), { wrapper });
 
       await act(async () => {
-        await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1" });
+        await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy" });
       });
 
       const movements = db.exec(
@@ -344,7 +344,7 @@ describe("useFulfillOnlineOrderMutation", () => {
       const { useFulfillOnlineOrderMutation } = await import("@/lib/hooks/use-fulfill-online-order-mutation");
       const { result } = renderHook(() => useFulfillOnlineOrderMutation(), { wrapper });
       await act(async () => {
-        await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", recordShortfallAsOwed });
+        await result.current.mutateAsync({ order, storeId: "store1", cashierId: "cashier1", storeType: "pharmacy", recordShortfallAsOwed });
       });
     }
 

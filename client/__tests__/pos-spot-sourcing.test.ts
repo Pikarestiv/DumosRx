@@ -28,6 +28,7 @@ const baseSale = {
   isRefillDispense: false,
   cashierId: "cashier-1",
   earnedPoints: 0,
+  storeType: "pharmacy" as const,
 };
 
 const spotPipeLine = (overrides: Record<string, unknown> = {}) => ({

@@ -73,6 +73,7 @@ describe("usePOSPayment reseller commission", () => {
       selectedCustomer: null,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       isResellerSale: true,
       markupType: "reseller",
       resellerCommissionPercentage: 20,
@@ -105,6 +106,7 @@ describe("usePOSPayment reseller commission", () => {
       selectedCustomer: null,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       isResellerSale: true,
       markupType: "store",
       resellerCommissionPercentage: 20,
@@ -138,6 +140,7 @@ describe("usePOSPayment reseller commission", () => {
       selectedCustomer: null,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       isResellerSale: true,
       resellerCommissionPercentage: 20,
     });
@@ -166,6 +169,7 @@ describe("usePOSPayment reseller commission", () => {
       selectedCustomer: null,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       isResellerSale: false,
       resellerCommissionPercentage: 20,
     });

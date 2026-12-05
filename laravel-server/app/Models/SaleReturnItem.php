@@ -18,7 +18,7 @@ class SaleReturnItem extends Model
     protected $table = 'return_items';
 
     protected $fillable = [
-        'return_id', 'product_id', 'quantity', 'unit_price', 'subtotal',
+        'return_id', 'sale_item_id', 'product_id', 'quantity', 'unit_price', 'subtotal',
         '_version', '_synced', '_synced_at', '_deleted',
     ];
 
@@ -36,6 +36,14 @@ class SaleReturnItem extends Model
     public function saleReturn(): BelongsTo
     {
         return $this->belongsTo(SaleReturn::class, 'return_id');
+    }
+
+    /**
+     * @return BelongsTo<SaleItem, $this>
+     */
+    public function saleItem(): BelongsTo
+    {
+        return $this->belongsTo(SaleItem::class, 'sale_item_id');
     }
 
     /**

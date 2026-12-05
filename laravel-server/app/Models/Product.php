@@ -51,6 +51,7 @@ class Product extends Model
         'strength',
         'is_available',
         'track_stock',
+        'is_addon',
     ];
 
     /** Rationale: laravel-server/AGENTS.md, "What dirties a storefront" and "The stamp is always refreshed". */
@@ -117,6 +118,22 @@ class Product extends Model
     public function stockBatches(): HasMany
     {
         return $this->hasMany(StockBatch::class);
+    }
+
+    /**
+     * @return HasMany<ProductAddon, $this>
+     */
+    public function addonLinks(): HasMany
+    {
+        return $this->hasMany(ProductAddon::class, 'parent_product_id')->orderBy('sort_order');
+    }
+
+    /**
+     * @return HasMany<ProductAddon, $this>
+     */
+    public function parentAddonLinks(): HasMany
+    {
+        return $this->hasMany(ProductAddon::class, 'addon_product_id');
     }
 
     /**

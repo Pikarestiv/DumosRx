@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { generateId, query, transaction } from "@/lib/db/core";
 import { insert } from "@/lib/db/base-helpers";
-import { getBatchesForProduct, recordSaleItemStock } from "@/lib/db/queries/inventory";
+import { getBatchesForProduct, productTracksStock, recordSaleItemStock } from "@/lib/db/queries/inventory";
 import { getLastPurchaseCost } from "@/lib/db/queries/products";
 import type { OnlineOrder } from "@/lib/types/online-order";
 import type { StoreType } from "@/lib/constants/store-types";
@@ -39,6 +39,7 @@ export function describeStockGap(gap: OnlineOrderStockGap, canSeeQuantities: boo
 export async function findOnlineOrderStockGaps(order: OnlineOrder): Promise<OnlineOrderStockGap[]> {
   const gaps: OnlineOrderStockGap[] = [];
   for (const item of order.items) {
+    if (!(await productTracksStock(item.product_id))) continue;
     const batches = await getBatchesForProduct(item.product_id);
     const available = batches.reduce((sum, b) => sum + Math.max(0, b.quantity), 0);
     if (available < item.quantity) {

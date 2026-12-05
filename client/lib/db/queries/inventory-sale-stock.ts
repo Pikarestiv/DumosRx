@@ -1,4 +1,4 @@
-import { insert, transaction, isInTransaction } from "@/lib/db/local-database";
+import { insert, query, transaction, isInTransaction } from "@/lib/db/local-database";
 import type { StockBatch } from "@/lib/types/stock-batch";
 import { roundMoney } from "@/lib/utils/pos-calculations";
 import { BACKORDER_REASON, BACKORDER_REFERENCE_TYPE, OVERSELL_COMPENSATION_REASON, OVERSELL_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
@@ -64,6 +64,11 @@ const heldUnitCost = (batch: StockBatch | undefined, fallbackCost: number) => {
   return Number.isFinite(cost) && cost > 0 ? cost : fallbackCost;
 };
 
+export async function productTracksStock(productId: string): Promise<boolean> {
+  const rows = await query<{ track_stock: number | null }>("SELECT track_stock FROM products WHERE id = ?", [productId]);
+  return rows[0]?.track_stock !== 0;
+}
+
 // Inserts the sale_items row for one cart line and deducts/logs the stock it consumed.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-inventory-ts-L152
 export async function recordSaleItemStock(params: RecordSaleItemStockParams) {
@@ -87,7 +92,8 @@ async function writeSaleItemStock({
   isSpotSourced = false,
   productName = null,
 }: RecordSaleItemStockParams) {
-  if (isSpotSourced) {
+  const untracked = !isSpotSourced && !(await productTracksStock(productId));
+  if (isSpotSourced || untracked) {
     return insert("sale_items", {
       sale_id: saleId,
       product_id: productId,
@@ -96,7 +102,7 @@ async function writeSaleItemStock({
       quantity,
       unit_price: unitPrice,
       list_price: listPrice ?? null,
-      cost_price: costPrice || 0,
+      cost_price: untracked ? (costPrice > 0 ? costPrice : null) : costPrice || 0,
       total_price: subtotal,
     }, { correlationId });
   }

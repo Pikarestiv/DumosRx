@@ -1,6 +1,6 @@
 import { insert, query } from "@/lib/db/local-database";
 import { getSaleItemBatches } from "@/lib/db/queries/sales";
-import { getOrCreateTargetBatchForProduct } from "@/lib/db/queries/inventory";
+import { getOrCreateTargetBatchForProduct, productTracksStock } from "@/lib/db/queries/inventory";
 import { roundMoney } from "@/lib/utils/pos-calculations";
 import { ADJUSTMENT_REASON_NOTE_SEPARATOR } from "@/lib/constants/stock-adjustments";
 
@@ -90,7 +90,7 @@ export async function recordReturnDisposition(params: ReturnDispositionParams) {
     performedBy,
   } = params;
 
-  if (returnQuantity <= 0) return;
+  if (returnQuantity <= 0 || !(await productTracksStock(productId))) return;
 
   const discardQty = Math.max(0, Math.min(discardQuantity, returnQuantity));
   let remainingRestock = returnQuantity - discardQty;

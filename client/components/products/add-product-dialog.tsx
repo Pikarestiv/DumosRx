@@ -181,6 +181,8 @@ export function AddProductDialog({
       show_online: formData.showOnline ? 1 : 0,
       requires_prescription: formData.requiresPrescription ? 1 : 0,
       is_controlled: formData.isControlled ? 1 : 0,
+      track_stock: formData.trackStock === false ? 0 : null,
+      variant_group: formData.variantGroup || null,
     };
 
     // Only clear the form once the caller reports the save succeeded — otherwise a failed save would wipe everything the user…

@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useStore } from "@/lib/context/store-context";
-import { useSaveProductMutation } from "@/lib/hooks/use-save-product-mutation";
+import { useSaveProductMutation, StockTrackingBlockedError } from "@/lib/hooks/use-save-product-mutation";
 import type { NewProductPayload } from "@/lib/types/product";
 
 interface UseAddProductProps {
@@ -39,7 +39,7 @@ export function useAddProduct({
         },
         onError: (error) => {
           console.error(`Failed to save ${t("product")}:`, error);
-          toast.error(`Failed to save ${t("product")}.`);
+          toast.error(error instanceof StockTrackingBlockedError ? error.message : `Failed to save ${t("product")}.`);
         },
       },
     );

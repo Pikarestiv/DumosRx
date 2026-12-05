@@ -6,6 +6,8 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { toast } from "sonner";
+import { useStore } from "@/lib/context/store-context";
+import { MenuItemFields } from "./product-menu-item-fields";
 import type { Product } from "./types";
 import type { ProductSuggestions } from "./product-form-fields";
 
@@ -29,6 +31,7 @@ export function ProductAdditionalDetailsFields({
   onToggle,
 }: Props) {
   const { canUseEcommerce, getUpgradeMessage } = useFeatureGate();
+  const { storeType } = useStore();
 
   return (
     <div className="space-y-4">
@@ -56,7 +59,7 @@ export function ProductAdditionalDetailsFields({
             htmlFor="strength"
             hint="Optional size or strength, e.g. 500mg or 1L. Shown on the product card. You can also put it in the name."
           >
-            Strength / Size
+            {storeType === "restaurant" ? "Size" : "Strength / Size"}
           </FieldLabel>
           <SearchableInput
             id="strength"
@@ -106,6 +109,8 @@ export function ProductAdditionalDetailsFields({
             />
           </div>
         )}
+
+        <MenuItemFields formData={formData} onInputChange={onInputChange} storeType={storeType} />
 
         <div className="space-y-2">
           <FieldLabel htmlFor="manufacturer" hint="The company that makes the product.">

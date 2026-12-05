@@ -130,4 +130,6 @@ export interface ProductViewModel {
   imageKey?: string | null;
   location?: string;
   missingExpiryBatches?: number;
+  trackStock?: boolean;
+  variantGroup?: string;
 }

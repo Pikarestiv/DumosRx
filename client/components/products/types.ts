@@ -39,6 +39,8 @@ export const transformProduct = (apiData: ProductWithDetails): Product => ({
   imageKey: apiData.image_key ?? null,
   requiresPrescription: apiData.requires_prescription === 1,
   isControlled: apiData.is_controlled === 1,
+  trackStock: apiData.track_stock !== 0,
+  variantGroup: apiData.variant_group || "",
   status: (() => {
     const stock = Number(apiData.stock_quantity) || 0;
     const reorder = Number(apiData.reorder_level) || 0;

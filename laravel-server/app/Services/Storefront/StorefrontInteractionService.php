@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\StorefrontPrescription;
 use App\Models\User;
+use App\Support\LineNesting;
 use App\Support\StoreTypes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -68,11 +69,15 @@ class StorefrontInteractionService
                 'branch_name' => $order->store->name ?? 'Pharmacy Branch',
                 'customer_name' => $maskedName,
                 'created_at' => $order->created_at?->toIso8601String(),
-                'items' => $order->items->map(fn ($item) => [
+                'items' => LineNesting::parentsBeforeChildren($order->items)->map(fn ($item) => [
+                    'id' => $item->id,
+                    'parent_line_id' => $item->parent_line_id,
                     'product_name' => $this->lineName($item->product, $order->store),
                     'quantity' => $item->quantity,
                     'is_service' => false,
                 ])->concat($order->serviceItems->map(fn ($item) => [
+                    'id' => $item->id,
+                    'parent_line_id' => null,
                     'product_name' => $item->service->name ?? 'Service',
                     'quantity' => $item->quantity,
                     'is_service' => true,

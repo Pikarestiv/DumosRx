@@ -143,7 +143,7 @@
     - `StorefrontPaymentIntent::cartFingerprint()`: canonicalize both nested `{ product_id, quantity, addons: [{ product_id, per_unit_quantity }] }` and priced flat `$orderItems` identically so `verifyPaystackPayment()` and `refundUnfulfillableCheckout()` match even across multiple instances of the same dish with different extras.
   - **Verify:** `php artisan test --filter=StorefrontAddonCheckoutTest`.
 
-- [ ] **Task 5: Online order tracking, confirmation email & recent transaction lines nesting**
+- [x] **Task 5: Online order tracking, confirmation email & recent transaction lines nesting**
   - **Files:** Modify `app/Services/Storefront/StorefrontInteractionService.php`, `resources/views/emails/storefront/_order_summary.blade.php`, `app/Services/Web/RecentTransactionLines.php`; create `tests/Feature/OnlineOrderAddonsTest.php`.
   - **Behaviour:** expose `id` and `parent_line_id` in `trackOrder()`, render indented add-on sub-lines in confirmation emails, and order `RecentTransactionLines::forSale()` parents before children with `COALESCE(sale_items.product_name, products.name)`.
   - **Verify:** `php artisan test --filter=OnlineOrderAddonsTest`.

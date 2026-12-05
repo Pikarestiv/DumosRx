@@ -27,8 +27,9 @@ Key entities:
 - `sales.payment_method`: `'cash'` | `'card'` | `'transfer'` | `'credit'` | `'split'`.
 - `sales.payment_details`: JSON string storing tender splits, spot-sourcing metadata, customer balance updates.
 - `sales.reseller_commission_amount`, `sales.reseller_commission_owed_back`: Commission state.
-- `products.track_stock`, `products.is_available`, `products.variant_group`: Nullable booleans / size-group label controlling untracked menu items (`0` = skip stock deduction) and temporary POS/online availability (`0` = refused on add-to-cart and checkout).
+- `products.track_stock`, `products.is_available`, `products.variant_group`, `products.is_addon`: Nullable booleans / size-group label controlling untracked menu items (`0` = skip stock deduction), temporary POS/online availability (`0` = refused on add-to-cart and checkout), and add-on-only menu extras (`1` = excluded from standalone sale and linked via `product_addons`).
 - `sale_items.product_name`: Sale-time snapshot of formatted item + size description (read via `resolveSaleLineName()`).
+- `sale_items.parent_line_id`, `return_items.sale_item_id`: Nullable parent/child line pairing across POS cart instances (`use-pos-cart`), receipts, and exact partial returns (`returns-attribution.ts`).
 
 ---
 
@@ -80,7 +81,8 @@ stateDiagram-v2
 - **Invariant 3: Receipt Name Snapshot & Unknown Profit**: `pos-sale-writer` stamps `sale_items.product_name` via `formatSaleLineLabel()`, and uncosted lines (`cost_price IS NULL`) report unknown profit rather than 100%.
 - **Invariant 4: P&L Operating Expense Isolation**: Spot-sourcing expenses must deduct from cash drawer balances during evening till counts, but must NEVER be categorized as business operating expenses in P&L reports (cost is already captured in COGS).
 - **Invariant 5: Single Active Prescription Lock**: A cart cannot mix items from two different prescriptions, nor can a dispensed prescription cart have items added/removed after dispense lock.
-- **Invariant 6: Return Restore Cap**: Total units restored across multiple partial returns cannot exceed `sale_items.quantity`.
+- **Invariant 6: Return Restore & Refund Caps**: Total units restored across multiple partial returns cannot exceed `sale_items.quantity` (paired via `return_items.sale_item_id` with deterministic FIFO fallback for legacy rows in `returns-attribution.ts`), and cumulative refund amounts across partial returns cannot exceed `sale.total_amount - alreadyRefundedAmount` (`calculateProportionalRefund`).
+- **Invariant 7: Standalone Add-On Exclusion & Linked Pairing**: Products with `products.is_addon = 1` cannot be added or checked out standalone on POS (enforced across cart add, barcode scan, held-transaction recall, and `pos-sale-writer` `StandaloneAddonError`); every child `sale_items` row references an existing parent `sale_items.id` via `parent_line_id`.
 - **Impossible State**: `sales.payment_status = 'refunded'` while `SUM(return_items.quantity) == 0`.
 
 ---

@@ -322,22 +322,21 @@ export const INVENTORY_GUIDES: GuideItem[] = [
   },
   {
     id: "restaurant-menu-items",
-    title: "Restaurant Menu Items: Made-to-Order Dishes, Sizes & Sold-Out Toggles",
+    title: "Restaurant Menu Items: Dishes, Sizes, Add-Ons & Sold-Out Toggles",
     category: "Inventory",
     badge: "New",
-    readTime: "2 min read",
-    videoDuration: "1:45",
+    readTime: "3 min read",
+    videoDuration: "2:15",
     summary:
-      "In restaurant stores, turn Track stock off on made-to-order menu items so you can ring up freshly prepared dishes without batch counts, group sizes under one online listing slot, and toggle items Sold out in a single tap.",
+      "In restaurant stores, turn Track stock off on made-to-order menu items, group sizes under one online listing slot, link optional add-ons with per-dish pricing, and toggle items Sold out in one tap.",
     steps: [
-      "Create or edit a product in a Restaurant store and open Additional Details. Turn 'Track stock' off for dishes prepared to order with no shelf batch count (if an item still holds stock batches, reduce stock to zero before switching Track stock off).",
-      "Enter the portion or size (for example 'Medium', 'Large', or '1L') in the Size field so it appears beside the dish name on POS tiles, receipts, and your online menu.",
-      "To count multiple sizes of the same dish as one online store slot, type the same Size group name (for example 'Margherita Pizza') on each size variant under Additional Details.",
-      "Tap 'Mark sold out' on a POS card when an item runs out during service, and tap 'Mark available' when the kitchen can serve it again. Sold-out items remain visible on your online menu labelled 'Temporarily unavailable' without losing their slot.",
-      "When a menu item has no batch cost recorded, sales receipts keep its snapshot description and reports show its profit as Unknown rather than inflating profit to 100%.",
+      "Create or edit a product in a Restaurant store and open Additional Details. Turn 'Track stock' off for dishes prepared to order with zero batch stock.",
+      "Enter the portion or size (for example 'Medium' or 'Large') in Size, and enter the same Size group across variants so multiple sizes count as one online listing slot.",
+      "To create extras like extra cheese or sauces, turn on 'Serve as add-on (not sold alone)' in the product form, then link those add-ons under 'Linked add-ons' on main menu items (optionally overriding each add-on's price per dish, copying from another dish, or applying across a menu section).",
+      "Tap 'Mark sold out' on a POS card when an item runs out during service; sold-out items stay visible online as 'Temporarily unavailable' without losing their slot, and receipts keep the dish + size snapshot.",
     ],
     proTip:
-      "Use Size group consistently across Small, Medium, and Large versions of a dish so all three share one slot toward your Starter (50) or Pro (300) online storefront cap.",
-    videoPlaceholderText: "Video Walkthrough: Configuring untracked restaurant menu items, size groups, and Sold out toggles",
+      "Use 'Apply to menu section' after setting up add-ons on one burger or pizza to copy those extras across the whole menu category at once.",
+    videoPlaceholderText: "Video Walkthrough: Configuring restaurant dishes, size groups, linked add-ons, and Sold out toggles",
   },
 ];

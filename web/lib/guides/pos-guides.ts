@@ -164,7 +164,7 @@ export const POS_GUIDES: GuideItem[] = [
       "Handle partial or full customer returns with granular disposition control. Return sound products back to inventory while writing off broken, unsealed, or compromised medicines as damage loss in a single transaction.",
     steps: [
       "Find the transaction in Sales History and tap 'Return / Refund'.",
-      "Select the items being returned and set the 'Qty to Return' (the customer receives a full refund for all returned units).",
+      "Select the items being returned and set the 'Qty to Return' (the customer receives a full refund for all returned units). For dishes sold with linked extras, optionally turn on 'Include linked extras when selecting a main item' to select the dish and its attached extras together, or pick specific extras individually.",
       "If any units are broken, expired, or unsealed, enter the count under 'Damaged / Discard' and pick the reason.",
       "Review the breakdown: sound units return to stock batches, while damaged units are written off directly as inventory loss without touching shelf stock.",
       "Confirm to process the refund and update inventory and accounting automatically.",
@@ -249,6 +249,25 @@ export const POS_GUIDES: GuideItem[] = [
     proTip:
       "Using the availability switch keeps the product's price, category, size group, and online storefront listing intact—customers can see you carry it while ordering is paused.",
     videoPlaceholderText: "Video Walkthrough: Toggling an item Sold out and back available from the POS card",
+  },
+  {
+    id: "pos-menu-addons",
+    title: "Selling & Returning Restaurant Dishes With Linked Add-Ons",
+    category: "Point of Sale",
+    badge: "New",
+    readTime: "2 min read",
+    videoDuration: "1:30",
+    summary:
+      "Attach extras like toppings or sides when ringing up a menu item on the till, keep standalone add-on-only items out of orphan sales, and handle paired partial returns cleanly.",
+    steps: [
+      "Click a menu item on the POS grid that has linked add-ons to open the add-on picker, set how many of each extra go on every unit of the dish, and tap 'Add to cart'.",
+      "Same dish with different extras stays on separate cart lines, and increasing or decreasing the dish quantity scales attached add-ons proportionally.",
+      "Items marked 'Serve as add-on' stay hidden from direct standalone sale and are refused on barcode scan or held-cart recall without a parent dish.",
+      "During a return, child extras indent beneath their parent dish line so you can refund either the main dish alone or individual extras up to what remains unreturned.",
+    ],
+    proTip:
+      "Add-on-only items do not take up a catalog slot on your public storefront—customers customize them inside each dish's add-on picker instead.",
+    videoPlaceholderText: "Video Walkthrough: Picking add-ons at the till, scaling cart lines, and processing partial returns",
   },
 ];
 

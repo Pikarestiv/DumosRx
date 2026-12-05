@@ -133,4 +133,124 @@ test.describe('Restaurant menu items Phase 1A', () => {
     await expect(page.getByRole('button', { name: /Mark sold out/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Mark available/i })).toHaveCount(0);
   });
+
+  test('Phase 1B: owner creates add-on and links it to a dish with price_override in Catalog', async ({ page, browser, baseURL }) => {
+    await seedAndLogin(page, browser, baseURL, (storeId) => [
+      ["UPDATE stores SET store_type = 'restaurant' WHERE id = ?", [storeId]],
+    ]);
+
+    await page.goto('/inventory/catalog');
+    await page.getByRole('button', { name: /Add Product/i }).click();
+    let dialog = page.getByRole('dialog');
+    await dialog.locator('#name').fill('Extra Cheese');
+    await dialog.locator('#sellingPrice').fill('500');
+    await dialog.getByRole('button', { name: /Additional Details/i }).click();
+    await dialog.locator('#trackStock').click();
+    await dialog.locator('#isAddon').click();
+    await expect(dialog.locator('#isAddon')).toHaveAttribute('aria-checked', 'true');
+    await dialog.getByRole('button', { name: /^Add Menu item$/i }).last().click();
+    await page.getByRole('button', { name: 'Continue Anyway' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('button', { name: /Add Product/i }).click();
+    dialog = page.getByRole('dialog');
+    await dialog.locator('#name').fill('Pepperoni Pizza');
+    await dialog.locator('#sellingPrice').fill('4500');
+    await dialog.getByRole('button', { name: /Additional Details/i }).click();
+    await dialog.locator('#trackStock').click();
+    await dialog.locator('#addonPicker').click();
+    await page.getByRole('option', { name: /Extra Cheese/i }).click();
+    await dialog.getByLabel(/Price override for extra cheese/i).fill('400');
+    await dialog.getByRole('button', { name: /^Add Menu item$/i }).last().click();
+    await page.getByRole('button', { name: 'Continue Anyway' }).click();
+    await expect(dialog).toBeHidden();
+
+    const addonProd = await queryLocalDb<{ is_addon: number | null }>(
+      page,
+      "SELECT is_addon FROM products WHERE LOWER(name) = 'extra cheese'",
+    );
+    expect(addonProd).toEqual([{ is_addon: 1 }]);
+    const links = await queryLocalDb<{ price_override: number | null }>(
+      page,
+      "SELECT price_override FROM product_addons WHERE deleted_at IS NULL",
+    );
+    expect(links).toEqual([{ price_override: 400 }]);
+  });
+
+  test('Phase 1B: POS picker, standalone scan refusal, receipt nesting, and pizza-only then 1-of-2 extras partial return', async ({ page, browser, baseURL }) => {
+    await seedAndLogin(page, browser, baseURL, (storeId) => [
+      ["UPDATE stores SET store_type = 'restaurant' WHERE id = ?", [storeId]],
+      [
+        `INSERT INTO products (id, name, strength, selling_price, reorder_level, is_active, track_stock, is_available, is_addon, store_id, created_at, updated_at)
+         VALUES ('prd-pizza', 'chicken pizza', 'Large', 4500, 1, 1, 0, 1, 0, ?, datetime('now'), datetime('now'))`,
+        [storeId],
+      ],
+      [
+        `INSERT INTO products (id, name, selling_price, barcode, reorder_level, is_active, track_stock, is_available, is_addon, store_id, created_at, updated_at)
+         VALUES ('prd-cheese', 'extra cheese', 500, '888001', 1, 1, 0, 1, 1, ?, datetime('now'), datetime('now'))`,
+        [storeId],
+      ],
+      [
+        `INSERT INTO product_addons (id, store_id, parent_product_id, addon_product_id, price_override, sort_order, created_at, updated_at)
+         VALUES ('pa-1', ?, 'prd-pizza', 'prd-cheese', 400, 0, datetime('now'), datetime('now'))`,
+        [storeId],
+      ],
+    ]);
+
+    await page.goto('/pos');
+    await expect(page.getByRole('button', { name: /Chicken Pizza/i }).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: /Extra Cheese/i })).toHaveCount(0);
+
+    const search = page.getByPlaceholder(/Search products/i).filter({ visible: true }).first();
+    await search.fill('888001');
+    await search.press('Enter');
+    await expect(page.locator('[data-cart-item-id]')).toHaveCount(0);
+    await search.fill('');
+
+    await page.getByRole('button', { name: /Chicken Pizza/i }).first().click();
+    const picker = page.getByRole('dialog');
+    await picker.getByRole('button', { name: /Increase extra cheese quantity/i }).click();
+    await picker.getByRole('button', { name: /Increase extra cheese quantity/i }).click();
+    await picker.getByRole('button', { name: /^Add to cart$/i }).click();
+
+    await expect(page.locator('[data-cart-item-id]')).toHaveCount(1);
+    const receipt = await payCash(page);
+    await expect(receipt.getByText(/Extra Cheese/i).first()).toBeVisible();
+    await closeReceipt(page);
+
+    let details = await openLatestSaleDetails(page);
+    await details.getByRole('button', { name: /Recall \/ Return/i }).click();
+    let returnDialog = page.getByRole('dialog').filter({ hasText: 'Process Return & Refund' });
+    await returnDialog.locator('[data-parent-line-id] input[type="checkbox"]').waitFor({ state: 'attached' });
+    await expect(returnDialog.getByLabel(/Include linked extras/i)).not.toBeChecked();
+
+    const pizzaRow = returnDialog.getByRole('row').filter({ hasText: /chicken pizza/i });
+    await pizzaRow.getByRole('checkbox').check();
+    await returnDialog.getByLabel('Reason for Return').fill('Pizza only return');
+    await returnDialog.getByRole('button', { name: /Confirm Return & Refund/i }).click();
+    await page.getByRole('button', { name: /Yes, Process Return/i }).click();
+    await expect(returnDialog).toBeHidden({ timeout: 10000 });
+
+    details = await openLatestSaleDetails(page);
+    await details.getByRole('button', { name: /Recall \/ Return/i }).click();
+    returnDialog = page.getByRole('dialog').filter({ hasText: 'Process Return & Refund' });
+    const cheeseRow = returnDialog.locator('[data-parent-line-id]');
+    await cheeseRow.getByRole('checkbox').check();
+    const qtyCell = cheeseRow.getByRole('cell').nth(3);
+    await cheeseRow.getByRole('button').first().click();
+    await expect(qtyCell).toHaveText('1');
+    await returnDialog.getByLabel('Reason for Return').fill('One extra returned');
+    await returnDialog.getByRole('button', { name: /Confirm Return & Refund/i }).click();
+    await page.getByRole('button', { name: /Yes, Process Return/i }).click();
+    await expect(returnDialog).toBeHidden({ timeout: 10000 });
+
+    const returnsRows = await queryLocalDb<{ product_id: string; quantity: number }>(
+      page,
+      'SELECT product_id, quantity FROM return_items ORDER BY created_at ASC',
+    );
+    expect(returnsRows).toEqual([
+      { product_id: 'prd-pizza', quantity: 1 },
+      { product_id: 'prd-cheese', quantity: 1 },
+    ]);
+  });
 });

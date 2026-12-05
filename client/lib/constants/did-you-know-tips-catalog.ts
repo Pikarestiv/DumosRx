@@ -320,4 +320,13 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
   },
+  {
+    id: "restaurant-linked-addons",
+    title: "Attach extras & toppings to menu dishes with Linked add-ons",
+    description:
+      "Mark extras with Serve as add-on, link them to dishes with optional custom prices, or apply one setup across an entire menu section from the Catalog editor.",
+    permission: "manage_products",
+    href: "/inventory/catalog",
+    actionLabel: "Open Catalog",
+  },
 ];

@@ -2178,7 +2178,16 @@ value back:
 
 - `variant_group` is trimmed, lowercased and cut to 100 characters (MySQL
   compares it case-insensitively, SQLite does not); blank becomes NULL.
-- `is_addon` is forced to NULL for every store until phase 1B.
+- `is_addon` is active in Phase 1B (`restaurant` stores only; forced to NULL
+  for non-restaurant stores, and cannot become true while the product already
+  has active `product_addons` children).
+- `product_addons` enforces a DB unique constraint on `(parent_product_id, addon_product_id)`
+  and reuses/reactivates soft-deleted rows idempotently (`ProductAddon`), validates
+  same-store ownership on sync push, pulls ONLY for `restaurant` stores and
+  `super_admin` (`SyncPullQuery` / `CountsSyncedTableRows`), and dirties parent
+  storefronts even on soft-delete restore. `StorefrontAddonPricer` validates
+  linked `addons[].per_unit_quantity`, rejects standalone `is_addon` orders,
+  and persists `online_order_items.parent_line_id` + `sale_items.parent_line_id`.
 - `track_stock = false` reverts to `true` when the row's `store_id` names a
   known store whose normalised type is not `restaurant` (a store-less row is
   left alone), or when a tracked or NULL row switches off while its active,

@@ -1,6 +1,6 @@
 # Restaurant and made-to-order menu items (Design)
 
-Status: approved 2026-12-05; revised the same day with the owner's decisions after the 1A plan review (section 5, items 13-19). Plan: `docs/superpowers/plans/2026-12-05-restaurant-phase-1a-plan.md`. Nothing implemented. Phase 1A and Phase 1B are separate plans with separate review gates.
+Status: Phase 1A (`DEC-010`) and Phase 1B (`DEC-011`) implemented on branch `dev` (Plans: `docs/superpowers/plans/2026-12-05-restaurant-phase-1a-plan.md`, `docs/superpowers/plans/2026-12-05-restaurant-phase-1b-plan.md`); awaiting production deploy/migrations (`ACT-006`, `ACT-007`). Phase 2 (size-group picker) remains a separate future plan.
 
 ## 1. Intent and why
 

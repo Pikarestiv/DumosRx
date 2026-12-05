@@ -39,6 +39,16 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Recommendation (not applied):** a 30-60 minute debounce. A longer debounce also delays when a brand-new store's storefront and its `{label}.dumosrx.com` subdomain first go live, because both are prebuilt pages that only exist after a rebuild. Change the schedule only once the owner names the number.
 - **Still to do:** pick the cadence; check read-only in production which store is dirtying the rebuild (needs clearance).
 
+### ACT-007 — Pre-Launch Checks for Restaurant Menu Items Phase 1B
+- **Source:** `docs/superpowers/plans/2026-12-05-restaurant-phase-1b-plan.md` Task 18/19 (2026-12-05)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** High (before enabling `is_addon = true` or `product_addons` links on live restaurant stores)
+- **Items:**
+  1. Run production `php artisan migrate` during deploy (`product_addons`, `sale_items.parent_line_id`, `online_order_items.parent_line_id`, `return_items.sale_item_id`) and run `cd client && npm run test:schema` against local MySQL with owner confirmation.
+  2. Confirm every till of target restaurant stores runs the Phase 1B build before linking add-ons (so stale clients do not fail pulling `product_addons` or sell `is_addon` items standalone).
+  3. Verify storefront add-on picker checkout + nested order confirmation + WhatsApp summary on a real browser after deployment.
+
 ### ACT-006 — Pre-Launch Checks for Restaurant Menu Items Phase 1A
 - **Source:** `docs/superpowers/plans/2026-12-05-restaurant-phase-1a-plan.md` Task 19 (2026-12-05)
 - **Owner:** Founder

@@ -230,7 +230,7 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
     request" with an "Ask" WhatsApp link, never a zero. Stock comes from
     `stock_quantity`/`in_stock` on the product payload (units on hand at the
     branch, before pending online orders); an older API without them shows no
-    hint. For `restaurant` stores, copy uses `"Menu"` wording (`storefront-copy.ts`); add-ons are deferred to phase 1B and are not rendered in phase 1A. Known category typos are corrected by `correctCategoryName()`.
+    hint. For `restaurant` stores, copy uses `"Menu"` wording (`storefront-copy.ts`), and dishes with linked extras (`product.addons[]`) open `AddonPickerDialog` (`per_unit_quantity`); `use-cart-store` (v3) assigns distinct `lineId` keys while `useCartRepricing` queries root `productId`s and keeps pure line helpers in `lib/storefront-cart-lines.ts`, and `OrderConfirmation` indents child add-ons in both the web summary and bilingual WhatsApp messages. Known category typos are corrected by `correctCategoryName()`.
   - **Mobile:** 2-column grid, a compact header (name with the open status
     beneath it, a search icon linking to the shop) and `MobileCartBar`, a fixed
     "View cart · count · total" bar rendered by the layout once the cart has

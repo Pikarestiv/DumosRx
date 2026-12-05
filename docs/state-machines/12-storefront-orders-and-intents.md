@@ -1,6 +1,6 @@
 # State Machine 12: Storefront Entitlements, Orders & Payment Intents
 
-> Verified against code: `2026-12-01`
+> Verified against code: `2026-12-05`
 
 ## 1. Domain Context & Entities
 Public storefronts (`web/app/s/[store_slug]`) let customers browse catalogs, view branches, upload prescriptions, book services (Enterprise), and place orders via WhatsApp, pickup/pay-on-delivery, bank transfer, or Paystack/Flutterwave. Capabilities are computed dynamically from the store owner's subscription plan at read time (`StorefrontEntitlements`).
@@ -8,7 +8,7 @@ Public storefronts (`web/app/s/[store_slug]`) let customers browse catalogs, vie
 Key entities:
 - **Storefront Config & Trimmed Cache**: `storefronts` (`applied_plan`, `owner_opted_in_at`, `opted_in_by`), `storefront_trimmed_listings` ([`Storefront.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Models/Storefront.php))
 - **Entitlements & Trimming**: [`storefront_entitlements.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/config/storefront_entitlements.php), [`StorefrontEntitlements.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontEntitlements.php), [`StorefrontListingCap.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontListingCap.php), [`StorefrontListingTrimmer.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontListingTrimmer.php), [`StorefrontPlanWatcher.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontPlanWatcher.php)
-- **Payment Intents & Orders**: `storefront_payment_intents`, `online_orders`, `online_order_items` ([`StorefrontController.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Http/Controllers/Api/Public/StorefrontController.php), [`StorefrontCheckoutService.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontCheckoutService.php), [`StorefrontPaymentService.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontPaymentService.php))
+- **Payment Intents & Orders**: `storefront_payment_intents`, `online_orders`, `online_order_items` (`parent_line_id` links child add-on order lines to parent dish lines; `StorefrontAddonPricer` validates `product_addons` links and prices `addons[].per_unit_quantity` server-side) ([`StorefrontController.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Http/Controllers/Api/Public/StorefrontController.php), [`StorefrontCheckoutService.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontCheckoutService.php), [`StorefrontPaymentService.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/app/Services/Storefront/StorefrontPaymentService.php))
 
 ---
 
@@ -64,10 +64,10 @@ stateDiagram-v2
    - Public reads go through `StorefrontController::publishedBranch()`, enforcing `online_store_enabled`, not suspended, and `$entitlements['storefront_enabled']` (including `hasOwnerOptedIn()` on opt-in plans).
    - `StorefrontPlanWatcher::reconcile()` (on `storefront:rebuild-if-dirty`, every 15 min) detects `storefronts.applied_plan !== effectivePlan`, trims excess `show_online` rows via `StorefrontListingTrimmer::trimToCap()` (keeping top best sellers from the last window and bumping `SyncRowStamp`), and relists `storefront_trimmed_listings` on upgrade when allowed (`starter`).
    - `SyncController::push` checks `StorefrontListingCap::withholdsListing()` so tills cannot turn `show_online` on past a store's cap.
-2. **Cart Pricing & Service Booking (`StorefrontCheckoutService::priceCart`)**:
-   - Validates all `product_id` items against `catalogService->storeProducts($store)`, and validates `service_id` items via `bookableServices()` (requires `storefront.show_services` + active service with `price > 0`).
-   - Runs check #1 of `is_available`: products with `is_available === false` fail availability (`Temporarily unavailable`), while untracked items (`track_stock === false`) bypass stock-quantity limits as long as they remain available.
-   - `availableQuantity()` subtracts `pending` `online_order_items` quantities from `stock_batches.quantity` for tracked items.
+2. **Cart Pricing, Linked Add-Ons & Service Booking (`StorefrontCheckoutService::priceCart` + `StorefrontAddonPricer`)**:
+   - Validates all root `product_id` items against `catalogService->storeProducts($store)` (rejecting standalone `is_addon = true` products via `AddonNotAllowedException`), validates linked `addons[].product_id` entries via `product_addons` (allowing `show_online = false` add-ons when linked, computing absolute qty as `per_unit_quantity * parent_quantity`, pricing from `price_override ?? addon.selling_price`), and validates `service_id` items via `bookableServices()`.
+   - Runs check #1 of `is_available` for both parent dishes and chosen add-ons: `is_available === false` fails availability (`Temporarily unavailable`), while untracked items (`track_stock === false`) bypass stock-quantity limits as long as they remain available.
+   - `availableQuantity()` subtracts `pending` `online_order_items` quantities (including child add-on rows) from `stock_batches.quantity` for tracked items, and aggregates demanded units across repeated parent/add-on appearances in the same cart.
 3. **Paystack Verification & Auto-Refund (`placeOrder` + `StorefrontPaymentService`)**:
    - Inside `DB::transaction`, `placeOrder()` locks `Store` (`lockForUpdate`), re-runs `checkAvailability()` (check #2 of both `is_available` and tracked stock), locks `StorefrontPaymentIntent`, marks intent `'consumed'` with `online_order_id` and `consumed_at`, creates `online_orders` + `items`, notifies store staff, and dispatches `StorefrontOrderNotifier`.
    - If stock runs out, a product is marked unavailable (`is_available = false`), or a product disappears between payment and `placeOrder()`, `refundUnfulfillableCheckout()` verifies transaction ownership + cart fingerprint and automatically issues a gateway refund, marking intent `'refunded'`.

@@ -3,7 +3,7 @@ import { GUIDES, GUIDE_CATEGORIES, getGuideBySlug } from "../lib/guides-data";
 
 describe("Guides & Video Tutorials Hub", () => {
   it("contains all core feature guides", () => {
-    expect(GUIDES.length).toBe(48);
+    expect(GUIDES.length).toBe(49);
   });
 
   it("has valid categories for all guides", () => {
@@ -65,6 +65,7 @@ describe("Guides & Video Tutorials Hub", () => {
     expect(getGuideBySlug("product-images")?.title).toContain("Product Images");
     expect(getGuideBySlug("restaurant-menu-items")?.category).toBe("Inventory");
     expect(getGuideBySlug("pos-item-availability")?.category).toBe("Point of Sale");
+    expect(getGuideBySlug("pos-menu-addons")?.category).toBe("Point of Sale");
 
     const nonExistent = getGuideBySlug("non-existent-feature-xyz");
     expect(nonExistent).toBeUndefined();

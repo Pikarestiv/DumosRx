@@ -229,7 +229,7 @@
 
 ### Docs, Tips, Guides & Final Verification Track
 
-- [ ] **Task 18: Guides, `"Did you know?"` tips, `AGENTS.md`, state machines, decision log & Playwright E2E**
+- [x] **Task 18: Guides, `"Did you know?"` tips, `AGENTS.md`, state machines, decision log & Playwright E2E**
   - Update `web/lib/guides/{inventory-guides,pos-guides,storefront-guides}.ts` & `__tests__/guides.test.ts`; add restaurant add-on tip in `client/lib/constants/did-you-know-tips-catalog.ts`; update `docs/FEATURE_LIST.md`, `SYSTEM_FEATURES_DOCUMENTATION.md`, `FEATURE_ROADMAP_SPEC.md`, state machines `01` & `12`, `{laravel-server,client,web}/AGENTS.md`, `decision-log.md` (`DEC-011`), `action-register.md`.
   - Extend `client/e2e/restaurant-menu-items.spec.ts` to cover creating add-ons, linking with `price_override`, POS picker + standalone refusal on scan/recall, receipt nesting, and partial return (`pizza only` vs `1 of 2 extras`).
   - **Verify:** `cd web && npx vitest run __tests__/guides.test.ts` and `cd client && npx vitest run __tests__/did-you-know-*`.

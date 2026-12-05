@@ -88,3 +88,13 @@ Significant product, business, operational, and architectural decisions. Link to
   5. `PosAvailabilityToggle` toggles `is_available`, blocking POS add/checkout and showing `"Temporarily unavailable"` on the storefront while retaining the item's online slot; `variant_group` items share one atomic online listing-cap slot across POS and server trimming/relist (including A-441 counting fixes).
 - **Explicitly Deferred (Not Built in Phase 1A):** Phase 1B (`product_addons`, add-on pickers on POS & storefront, add-ons-not-sold-alone enforcement, `parent_line_id` cart line instances, paired partial returns), Phase 2 (size-group picker), kitchen tickets, recipes/BOM, SyncGate minimum-version blocks, and Tauri updater changes.
 - **Canonical Docs:** `docs/superpowers/specs/2026-12-05-restaurant-menu-items-design.md`, `laravel-server/AGENTS.md` ("Menu-item product flags"), `client/AGENTS.md` ("Menu-item sales, availability toggle & snapshots"), `web/AGENTS.md` ("Storefront chrome and display conventions").
+
+### DEC-011 — Restaurant Linked Add-Ons Phase 1B (`per_unit_quantity`, `parent_line_id`, `sale_item_id`)
+- **Date:** 2026-12-05
+- **Status:** Accepted (Phase 1B implemented on branch `dev`)
+- **Decision:** Implement linked optional add-ons across Laravel, SQLite POS, and public storefront:
+  1. `product_addons` table with DB unique constraint on `(parent_product_id, addon_product_id)` and idempotent reactivation of soft-deleted links; pulled to tills only for `restaurant` stores and `super_admin`.
+  2. `products.is_addon` activated for `restaurant` stores, hidden from public storefront catalog slots and refused on standalone POS/storefront checkout.
+  3. Storefront & API contract standardized on `items[].addons[] = { product_id, per_unit_quantity }` (server computes `per_unit_quantity * parent_quantity` and prices via `price_override ?? selling_price`), while `sale_items.parent_line_id` and `online_order_items.parent_line_id` preserve parent/child pairing on receipts, POS cart instances (`lineId`), and order confirmation/WhatsApp summaries.
+  4. `return_items.sale_item_id` enables two-pass exact + deterministic FIFO return attribution (`returns-attribution.ts`) and enforces a cumulative refund cap (`sale.total_amount - alreadyRefundedAmount`) across partial returns.
+- **Canonical Docs:** `docs/superpowers/plans/2026-12-05-restaurant-phase-1b-plan.md`, `docs/state-machines/01-pos-cart-and-sales.md`, `docs/state-machines/12-storefront-orders-and-intents.md`.

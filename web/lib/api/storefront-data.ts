@@ -49,6 +49,7 @@ export interface StorefrontProfile {
   show_powered_by?: boolean;
   opening_hours?: Record<string, { open: string; close: string } | null> | null;
   logo_url?: string | null;
+  logo_image_url?: string | null;
   banner_url?: string | null;
 }
 

@@ -4266,6 +4266,18 @@ Public endpoints:
 - `GET /storefront/{store_slug}/products`: paginated catalog endpoint supporting
   search (`?q=`), category filtering (`?category=`), branch scoping (`?branch=`),
   page numbers (`?page=`), and facet counts (`categories`). Throttled under `storefront-read`.
+- `GET /storefront/{store_slug}/logo` (A-456, 2026-12-05): the store logo as image bytes, for the
+  storefront's tab icon and `og:image`. Logos are stored as base64 data URIs (`stores.logo_url`,
+  `storefronts.logo_url`), which a crawler cannot fetch. `StorefrontLogo` takes the same source as the
+  payload's `logo_url` (`storefront ?? branch`) and serves it only when it is a base64
+  `data:image/(png|jpeg|webp|gif)` URI of at most `SyncPayloadMapper::MAX_LOGO_BYTES` whose bytes
+  `getimagesizefromstring` reads as that same type; SVG, other types, mislabelled bytes, https logos and
+  unpublished stores (`publishedBranch()`) are 404. `cache.headers:public;max_age=86400;etag` adds the
+  `Cache-Control`, ETag and 304; `SecurityHeaders` adds `nosniff`. No CORS is needed (`<img>`/`<link>`).
+  The profile payload carries `logo_image_url`, the absolute URL (from the request host the web build
+  fetched) with `?v=` the first 12 hex of the logo's sha1, so a changed logo is a new URL for browsers and
+  WhatsApp; null when nothing would be served. Additive, old clients ignore it. Throttled under
+  `storefront-read`.
 - `GET /storefront/{store_slug}/orders/{identifier}`: public order tracking endpoint returning
   fulfillment status and order summary with masked customer name. Throttled under `storefront-read`.
 - `POST /storefront/{store_slug}/prescriptions`: public prescription upload endpoint storing

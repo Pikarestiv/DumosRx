@@ -2128,8 +2128,8 @@ config list rather than by plan name in code:
 - **One preset (`allowed_presets: 'store_type_default'`).**
   `StorefrontThemes::defaultPresetFor()` mirrors web's
   `resolveStorefrontPreset()` over the payload's `StoreTypes::normalize()`d
-  type, and the till's `presetFor()`: only `pharmacy` gets `clinic`; an empty
-  or unknown type reads as `general`, so `workshop`. `forStore()` passes the
+  type, and the till's `presetFor()`: `pharmacy` gets `clinic`, `restaurant`
+  gets `market`; an empty or unknown type reads as `general`, so `workshop`. `forStore()` passes the
   branch's type; `forOwner()` without one reads the storefront's primary
   store. The plan map has no store, so its Starter entry shows `workshop`;
   the per-owner `entitlements` from
@@ -2162,6 +2162,32 @@ Coverage: `StorefrontStarterTierTest` (Starter: opt-in, cap, trim and relist, ch
 `SystemConfigSeederPlansTest`. Storefront tests about isolation or payments
 rather than plans use `Tests\Concerns\BuildsStorefrontPlans::grantEveryStorefrontEntitlementToEveryPlan()`
 so a planless owner keeps a full storefront.
+
+## Menu-item product flags (restaurant phase 1A, 2026-12-05)
+
+`products.track_stock`, `is_available` and `is_addon` are nullable booleans with
+no default; NULL means the old behaviour (tracked, available, a normal item).
+Never test them with `empty()`. `ProductBehaviourGuard::corrects()` runs beside
+`withholdsListing()` before `save()` on sync push INSERT and UPDATE; when it
+changes the row, `stampWithheld()` re-versions it so the till pulls the server
+value back:
+
+- `variant_group` is trimmed, lowercased and cut to 100 characters (MySQL
+  compares it case-insensitively, SQLite does not); blank becomes NULL.
+- `is_addon` is forced to NULL for every store until phase 1B.
+- `track_stock = false` reverts to `true` when the row's `store_id` names a
+  known store whose normalised type is not `restaurant` (a store-less row is
+  left alone), or when a tracked or NULL row switches off while its active,
+  non-deleted batches hold stock. This runs on every write, so an untracked
+  item of a store that stopped being a restaurant reverts on its next write.
+  If one push carries the switch before the sale that drains the stock, the
+  switch is reverted (the batch still held stock); the till re-pulls the
+  tracked value and the owner switches again.
+
+Push never refuses a sale row because of these flags. No server endpoint
+outside sync push writes `is_available`; any future one must stamp
+`SyncRowStamp::for('products')`. Coverage: `ProductBehaviourGuardTest`,
+`MenuItemColumnsSyncTest`, `ProductPartialUpdateDefaultsTest`.
 
 ## Sync push refusals are recorded once, from `$failed`, after the outer commit
 

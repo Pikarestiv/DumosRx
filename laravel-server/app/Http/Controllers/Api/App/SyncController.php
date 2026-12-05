@@ -122,6 +122,7 @@ class SyncController extends Controller
         $restamper = new \App\Services\Sync\PushedRowRestamper;
         $storelessProducts = new \App\Services\Sync\StorelessProductAttributor;
         $listingCap = app(\App\Services\Storefront\StorefrontListingCap::class);
+        $behaviourGuard = app(\App\Services\Sync\ProductBehaviourGuard::class);
         $conflicts = app(PushConflictResolver::class);
         $rowWriter = app(PushRowWriter::class);
         $normalizer = app(PushPayloadNormalizer::class);
@@ -318,8 +319,9 @@ class SyncController extends Controller
                             }
 
                             $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
+                            $guardCorrected = $behaviourGuard->corrects($change['table_name'], $model);
                             $model->save();
-                            if ($listingWithheld) {
+                            if ($listingWithheld || $guardCorrected) {
                                 $listingCap->stampWithheld($model);
                             }
                             $restamper->remember($model);
@@ -499,8 +501,9 @@ class SyncController extends Controller
                             $rowWriter->applyNotNullColumnDefaults($request, $change['table_name'], $model);
 
                             $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
+                            $guardCorrected = $behaviourGuard->corrects($change['table_name'], $model);
                             $model->save();
-                            if ($listingWithheld) {
+                            if ($listingWithheld || $guardCorrected) {
                                 $listingCap->stampWithheld($model);
                             }
                             $restamper->remember($model);

@@ -23,7 +23,8 @@ class ProductBehaviourGuard
 
         $corrected = $this->normalizesVariantGroup($model);
 
-        if ($model->getAttribute('is_addon')) {
+        if ($model->getAttribute('is_addon')
+            && ($this->belongsToKnownNonRestaurant($model) || $this->hasActiveChildAddons($model))) {
             $model->setAttribute('is_addon', null);
             $corrected = true;
         }
@@ -82,5 +83,19 @@ class ProductBehaviourGuard
             ->where('is_active', true)
             ->whereNull('deleted_at')
             ->sum('quantity') > 0;
+    }
+
+    private function hasActiveChildAddons(Model $model): bool
+    {
+        $productId = $model->getKey();
+        if (! $productId) {
+            return false;
+        }
+
+        return DB::table('product_addons')
+            ->where('parent_product_id', $productId)
+            ->whereNull('deleted_at')
+            ->where('_deleted', false)
+            ->exists();
     }
 }

@@ -133,14 +133,78 @@ class ProductBehaviourGuardTest extends TestCase
         $this->assertSame((int) $response->json('versions.products.pizza'), (int) $product->fresh()->_version);
     }
 
-    public function test_add_on_flag_is_refused_for_every_store_until_phase_1b(): void
+    public function test_a_restaurant_can_mark_a_product_as_an_addon(): void
     {
         $this->storeType('restaurant');
 
-        $product = $this->insert(['is_addon' => 1]);
+        $inserted = $this->insert(['is_addon' => 1]);
+        $this->assertTrue($inserted->is_addon);
 
-        $this->assertNull($product->is_addon);
-        $this->assertNull(DB::table('products')->where('id', $product->id)->value('is_addon'));
+        $product = $this->seedProduct();
+        $response = $this->push('UPDATE', 'pizza', ['is_addon' => 1, '_version' => 3]);
+
+        $fresh = $product->fresh();
+        $this->assertTrue($fresh->is_addon);
+        $this->assertSame((int) $response->json('versions.products.pizza'), (int) $fresh->_version);
+    }
+
+    #[DataProvider('nonRestaurantTypes')]
+    public function test_a_non_restaurant_store_reverts_addon_flag_to_null(string $type): void
+    {
+        $this->storeType($type);
+
+        $inserted = $this->insert(['is_addon' => 1]);
+        $this->assertNull($inserted->is_addon);
+        $this->assertGreaterThan(1, $inserted->_version);
+
+        $product = $this->seedProduct();
+        $response = $this->push('UPDATE', 'pizza', ['is_addon' => 1, '_version' => 3]);
+
+        $this->assertNull($product->fresh()->is_addon);
+        $this->assertPulledBack($product, $response);
+    }
+
+    public function test_addon_flag_reverts_to_null_when_product_has_active_child_addons(): void
+    {
+        $this->storeType('restaurant');
+        $pizza = $this->seedProduct();
+        $cheese = $this->insert(['is_addon' => 1, 'name' => 'Extra Cheese']);
+
+        $linkId = (string) Str::uuid();
+        DB::table('product_addons')->insert([
+            'id' => $linkId,
+            'store_id' => $this->store->id,
+            'parent_product_id' => $pizza->id,
+            'addon_product_id' => $cheese->id,
+            'sort_order' => 0,
+            '_version' => 1,
+            '_synced' => 0,
+            '_deleted' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $blockedResponse = $this->push('UPDATE', 'pizza', ['is_addon' => 1, '_version' => 3]);
+        $this->assertNull($pizza->fresh()->is_addon);
+        $this->assertPulledBack($pizza, $blockedResponse);
+
+        // Once the child link is soft-deleted, marking the product as an add-on succeeds.
+        DB::table('product_addons')->where('id', $linkId)->update(['deleted_at' => now(), '_deleted' => 1]);
+
+        $allowedResponse = $this->push('UPDATE', 'pizza', ['is_addon' => 1, '_version' => (int) $pizza->fresh()->_version]);
+        $this->assertTrue($pizza->fresh()->is_addon);
+        $this->assertSame((int) $allowedResponse->json('versions.products.pizza'), (int) $pizza->fresh()->_version);
+    }
+
+    public function test_addon_flag_reverts_after_store_stops_being_a_restaurant(): void
+    {
+        $product = $this->seedProduct(['is_addon' => true]);
+        $this->storeType('pharmacy');
+
+        $response = $this->push('UPDATE', 'pizza', ['selling_price' => 5000, '_version' => 3]);
+
+        $this->assertNull($product->fresh()->is_addon);
+        $this->assertPulledBack($product, $response);
     }
 
     public function test_a_size_group_key_is_trimmed_and_lowercased_and_restamped(): void

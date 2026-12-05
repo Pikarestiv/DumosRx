@@ -139,7 +139,8 @@ class StorefrontCatalogService
         return Product::where('user_id', $store->user_id)
             ->where(fn ($q) => $q->where('store_id', $store->id)->orWhereNull('store_id'))
             ->where('show_online', true)
-            ->where('is_controlled', false);
+            ->where('is_controlled', false)
+            ->where(fn ($q) => $q->where('is_addon', false)->orWhereNull('is_addon'));
     }
 
     /**

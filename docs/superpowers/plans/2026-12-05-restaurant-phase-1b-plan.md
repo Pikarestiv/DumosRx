@@ -126,7 +126,7 @@
     - `PurgedUserRowSweeper`: sweep `product_addons` by **both** `parent_product_id` and `addon_product_id`.
   - **Verify:** `php artisan test --filter=ProductAddonsSyncTest`.
 
-- [ ] **Task 3: Activate `is_addon` in `ProductBehaviourGuard` & exclude add-ons from caps, trim & catalog**
+- [x] **Task 3: Activate `is_addon` in `ProductBehaviourGuard` & exclude add-ons from caps, trim & catalog**
   - **Files:** Modify `app/Services/Sync/ProductBehaviourGuard.php`, `StorefrontListingCap.php`, `StorefrontListingTrimmer.php`, `StorefrontCatalogService.php`; modify `tests/Feature/ProductBehaviourGuardTest.php`, create `tests/Feature/StorefrontAddonsCapAndCatalogTest.php`.
   - **Behaviour:**
     - `ProductBehaviourGuard`: allow `is_addon = true` on `restaurant` stores; revert to `null` on known non-restaurant stores; revert `is_addon = true` to `null` if product already has active child `product_addons`.

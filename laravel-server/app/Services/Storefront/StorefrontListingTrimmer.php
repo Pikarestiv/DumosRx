@@ -128,6 +128,7 @@ class StorefrontListingTrimmer
         return Product::where('products.store_id', $store->id)
             ->where('products.show_online', $listed)
             ->where('products.is_controlled', false)
+            ->where(fn ($query) => $query->where('products.is_addon', false)->orWhereNull('products.is_addon'))
             ->when($onlyRemembered, fn ($query) => $query->where(fn ($query) => $query
                 ->whereIn('products.id', $remembered)
                 ->orWhereIn('products.variant_group', $rememberedGroups)))

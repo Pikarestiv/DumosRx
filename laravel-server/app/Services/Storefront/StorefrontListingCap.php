@@ -40,7 +40,10 @@ class StorefrontListingCap
     /** @return Builder<Product> */
     private function listedSellable(string $storeId): Builder
     {
-        return Product::where('store_id', $storeId)->where('show_online', true)->where('is_controlled', false);
+        return Product::where('store_id', $storeId)
+            ->where('show_online', true)
+            ->where('is_controlled', false)
+            ->where(fn (Builder $q) => $q->where('is_addon', false)->orWhereNull('is_addon'));
     }
 
     /** Forces show_online off on a product that would not display (a controlled drug, or past its store's cap); true when it did. */
@@ -54,6 +57,10 @@ class StorefrontListingCap
             $model->setAttribute('show_online', false);
 
             return true;
+        }
+
+        if ($model->getAttribute('is_addon')) {
+            return false;
         }
 
         if (! $model->getAttribute('store_id')) {

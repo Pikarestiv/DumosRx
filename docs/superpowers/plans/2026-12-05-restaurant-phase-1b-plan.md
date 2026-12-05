@@ -222,7 +222,7 @@
   - **Behaviour:** products with `addons` open `AddonPickerDialog` (`per_unit_quantity`), cart/checkout display chosen add-ons under parent with computed totals, and `checkoutLine()` submits `addons: [{ product_id, per_unit_quantity }]`.
   - **Verify:** `cd web && npx vitest run __tests__/storefront-addon-picker.test.tsx __tests__/checkout-form.test.tsx`.
 
-- [ ] **Task 17: Order confirmation UI & bilingual WhatsApp message nesting**
+- [x] **Task 17: Order confirmation UI & bilingual WhatsApp message nesting**
   - **Files:** Modify `web/components/storefront/order-confirmation.tsx`, `web/lib/storefront-messages-en.ts`, `web/lib/storefront-messages-fr.ts`; update `__tests__/order-confirmation.test.tsx`.
   - **Behaviour:** display add-ons indented under their parent item and nest add-ons in the formatted WhatsApp summary (`"2 x Chicken Pizza (Medium) (+ 4 x Extra Cheese)"`).
   - **Verify:** `cd web && npx vitest run __tests__/order-confirmation.test.tsx`.

@@ -51,6 +51,34 @@ describe("order confirmation", () => {
     expect(getMock).toHaveBeenCalledWith("/storefront/divamax/orders/0f3a9c1e-1111-2222-3333-444455556666");
   });
 
+  it("nests add-ons under their parent in the order summary and WhatsApp message (EN and FR)", async () => {
+    const nestedItems = [
+      { id: "line-1", parent_line_id: null, product_name: "Chicken Pizza (Medium)", quantity: 2, is_service: false },
+      { id: "line-2", parent_line_id: "line-1", product_name: "extra cheese", quantity: 4, is_service: false },
+      { id: "line-3", parent_line_id: null, product_name: "Malt Drink", quantity: 1, is_service: false },
+    ];
+    getMock.mockResolvedValue({ data: { order: order({ items: nestedItems }) } });
+
+    const first = render(<OrderConfirmation storeSlug="divamax" />);
+    expect(await screen.findByText(/2 × Chicken Pizza \(Medium\)/)).toBeTruthy();
+    const nestedAddon = screen.getByText(/\+ 4 × Extra Cheese/);
+    expect(nestedAddon.closest("ul")?.className).toContain("pl-4");
+
+    const enLink = screen.getByRole("link", { name: "Send my order on WhatsApp" });
+    const enText = new URL(enLink.getAttribute("href") ?? "").searchParams.get("text") ?? "";
+    expect(enText).toContain("2 x Chicken Pizza (Medium) (+ 4 x Extra Cheese), 1 x Malt Drink");
+    first.unmount();
+
+    render(
+      <StorefrontI18nProvider defaultLocale="fr" enabledLocales={["fr"]}>
+        <OrderConfirmation storeSlug="divamax" />
+      </StorefrontI18nProvider>,
+    );
+    const frLink = await screen.findByRole("link", { name: "Envoyer ma commande sur WhatsApp" });
+    const frText = new URL(frLink.getAttribute("href") ?? "").searchParams.get("text") ?? "";
+    expect(frText).toContain("Bonjour Divamax, j'ai passé la commande 0F3A9C1E : 2 x Chicken Pizza (Medium) (+ 4 x Extra Cheese), 1 x Malt Drink.");
+  });
+
   it("marks booked services, explains the booking, shows when it was placed, and prints", async () => {
     const print = vi.spyOn(window, "print").mockImplementation(() => {});
     getMock.mockResolvedValue({

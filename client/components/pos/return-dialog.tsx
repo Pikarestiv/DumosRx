@@ -30,7 +30,7 @@ import { ReturnItemRow } from "./return-item-row";
 import { ReturnServiceRow } from "./return-service-row";
 import { ReturnConfirmDialog } from "./return-confirm-dialog";
 import { useReturnSelection } from "./use-return-selection";
-import type { SaleWithDetails } from "@/lib/types/sale";
+import type { SaleItemDetail, SaleWithDetails } from "@/lib/types/sale";
 import { resellerPatchAfterReturn } from "@/lib/utils/reseller-return-adjustment";
 import { extractSpotSourcedProductIds, isSpotSourcedSaleLine } from "@/lib/utils/spot-sourcing";
 
@@ -68,7 +68,7 @@ function ReturnDialogContent({
   });
   const saleItems = useMemo(
     () =>
-      groupParentAndChildLines(
+      groupParentAndChildLines<SaleItemDetail>(
         detailsData?.items || [],
         (item) => item.id,
         (item) => item.parent_line_id,

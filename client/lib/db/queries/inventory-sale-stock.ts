@@ -17,7 +17,7 @@ interface RecordSaleItemStockParams {
   unitPrice: number;
   /** Catalog price when the line was rung up; null when unknown. */
   listPrice?: number | null;
-  costPrice: number;
+  costPrice: number | null;
   subtotal: number;
   cashierId: string | null;
   /** Ties this line item's audit_logs rows to the rest of the sale's, so
@@ -105,13 +105,13 @@ async function writeSaleItemStock({
       quantity,
       unit_price: unitPrice,
       list_price: listPrice ?? null,
-      cost_price: untracked ? (costPrice > 0 ? costPrice : null) : costPrice || 0,
+      cost_price: untracked ? (costPrice != null ? costPrice : null) : costPrice ?? 0,
       total_price: subtotal,
     }, { correlationId });
   }
   // Prefer FEFO picking among batches that still show positive stock; if the product's true stock is already fully depleted, fall back to whatev…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-inventory-ts-L171
-  const averageCost = costPrice || 0;
+  const averageCost = costPrice ?? 0;
   const lastBoughtCost = await getLastPurchaseCost(productId);
   const fallbackCost = lastBoughtCost > 0 ? lastBoughtCost : averageCost;
   let batches = await getBatchesForProduct(productId);

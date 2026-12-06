@@ -2203,14 +2203,7 @@ value back:
   storefronts even on soft-delete restore. `StorefrontAddonPricer` validates
   linked `addons[].per_unit_quantity`, rejects standalone `is_addon` orders,
   and persists `online_order_items.parent_line_id` + `sale_items.parent_line_id`.
-- `track_stock = false` reverts to `true` when the row's `store_id` names a
-  known store whose normalised type is not `restaurant` (a store-less row is
-  left alone), or when a tracked or NULL row switches off while its active,
-  non-deleted batches hold stock. This runs on every write, so an untracked
-  item of a store that stopped being a restaurant reverts on its next write.
-  If one push carries the switch before the sale that drains the stock, the
-  switch is reverted (the batch still held stock); the till re-pulls the
-  tracked value and the owner switches again.
+- `track_stock = false` is allowed across all 12 non-pharmacy verticals (`DEC-012`) and reverts to `true` only when the row's `store_id` names a known `pharmacy` store (a store-less row is left alone), or when a tracked or NULL row switches off while its active, non-deleted batches hold stock. This runs on every write, so switching a store's category among non-pharmacy verticals preserves existing untracked items, whereas switching to `pharmacy` reverts untracked items on their next write. If one push carries the switch before the sale that drains the stock, the switch is reverted (the batch still held stock); the till re-pulls the tracked value and the owner switches again. `default_cost_price` (nullable decimal, negative/blank normalised to `NULL`, `0` preserved distinctly) holds an optional Estimated Unit Cost used only when `track_stock = false`; tracked products always use batch costing.
 
 Push never refuses a sale row because of these flags. No server endpoint
 outside sync push writes `is_available`; any future one must stamp

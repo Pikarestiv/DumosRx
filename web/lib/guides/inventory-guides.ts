@@ -322,21 +322,21 @@ export const INVENTORY_GUIDES: GuideItem[] = [
   },
   {
     id: "restaurant-menu-items",
-    title: "Restaurant Menu Items: Dishes, Sizes, Add-Ons & Sold-Out Toggles",
+    title: "Made-to-Order Items, Sizes, Add-Ons & Sold-Out Toggles",
     category: "Inventory",
-    badge: "New",
+    badge: "Updated",
     readTime: "3 min read",
     videoDuration: "2:15",
     summary:
-      "In restaurant stores, turn Track stock off on made-to-order menu items, group sizes under one online listing slot, link optional add-ons with per-dish pricing, and toggle items Sold out in one tap.",
+      "Turn Track stock off on made-to-order items in any non-pharmacy store, set an optional Estimated Unit Cost for gross profit tracking, group sizes under one online slot, link restaurant add-ons, and toggle Sold out in one tap.",
     steps: [
-      "Create or edit a product in a Restaurant store and open Additional Details. Turn 'Track stock' off for dishes prepared to order with zero batch stock.",
-      "Enter the portion or size (for example 'Medium' or 'Large') in Size, and enter the same Size group across variants so multiple sizes count as one online listing slot.",
-      "To create extras like extra cheese or sauces, turn on 'Serve as add-on (not sold alone)' in the product form, then link those add-ons under 'Linked add-ons' on main menu items (optionally overriding each add-on's price per dish, copying from another dish, or applying across a menu section).",
-      "Tap 'Mark sold out' on a POS card when an item runs out during service; sold-out items stay visible online as 'Temporarily unavailable' without losing their slot, and receipts keep the dish + size snapshot.",
+      "In Restaurant stores, new items start with Track stock off automatically (turn it on for stocked drinks or packaged goods). In Fashion, Beauty, Grocery, Hardware, General, and other non-pharmacy stores, open Additional Details and switch Track stock off once active batch stock is zero. Pharmacies always track stock.",
+      "With Track stock off, optionally enter an Estimated Unit Cost (or leave blank if unknown, or enter 0) so sales record estimated gross profit without inventory batches. Avoid logging the same direct materials under Expenses too, or Net Profit will deduct them twice.",
+      "Enter the portion or size (for example 'Medium' or 'Large') in Strength / Size, and give variants the same Size group so they count as one online listing slot.",
+      "In Restaurant stores, use 'Serve as add-on (not sold alone)' and 'Linked add-ons' on dishes for optional extras, and tap 'Mark sold out' (or 'Mark unavailable') on POS cards whenever availability changes.",
     ],
     proTip:
       "Use 'Apply to menu section' after setting up add-ons on one burger or pizza to copy those extras across the whole menu category at once.",
-    videoPlaceholderText: "Video Walkthrough: Configuring restaurant dishes, size groups, linked add-ons, and Sold out toggles",
+    videoPlaceholderText: "Video Walkthrough: Configuring made-to-order items, estimated unit cost, size groups, linked add-ons, and Sold out toggles",
   },
 ];

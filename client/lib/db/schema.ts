@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS products (
   side_effects TEXT,
   storage_conditions TEXT,
   selling_price REAL DEFAULT 0,
+  default_cost_price REAL,
   markup_percentage REAL DEFAULT 0,
   reorder_level INTEGER DEFAULT 10,
   requires_prescription INTEGER DEFAULT 0,

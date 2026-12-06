@@ -65,6 +65,14 @@ export function ProductFormFields({
     } catch {}
   };
 
+  const openDetails = () => {
+    if (isDetailsOpen) return;
+    setIsDetailsOpen(true);
+    try {
+      localStorage.setItem(STORAGE_KEYS.productFormDetailsOpen, "1");
+    } catch {}
+  };
+
   const applyBarcodeOrGs1 = (raw: string): string => {
     const gs1 = parseGs1Barcode(raw);
     const normalized = gs1?.ean13 ?? gs1?.gtin ?? raw;
@@ -161,6 +169,8 @@ export function ProductFormFields({
           void runOptionalPrefill(formData.barcode, true);
         }}
         isLookingUpBarcode={isLookingUpBarcode}
+        isDetailsOpen={isDetailsOpen}
+        onOpenAdditionalDetails={openDetails}
       />
 
       <ProductAdditionalDetailsFields

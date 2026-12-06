@@ -112,6 +112,7 @@ const SYNC_COLUMN_MIGRATIONS: { table: string; columns: string[] }[] = [
       "is_available INTEGER",
       "variant_group TEXT",
       "is_addon INTEGER",
+      "default_cost_price REAL",
     ],
   },
   {

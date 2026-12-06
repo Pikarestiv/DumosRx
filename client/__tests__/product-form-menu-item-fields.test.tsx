@@ -93,11 +93,14 @@ describe("product form menu-item fields", () => {
   const trackStock = () => screen.queryByRole("switch", { name: /track stock/i });
   const sizeGroup = () => screen.queryByLabelText(/part of a size group/i);
 
-  it("a restaurant shows Size, Track stock and the size group", async () => {
+  it("a restaurant shows Size, Track stock (defaulting OFF), Estimated Unit Cost with double-counting warning, and the size group", async () => {
     await open();
 
     expect(screen.getByLabelText(/^size$/i)).toBeTruthy();
-    expect(trackStock()?.getAttribute("aria-checked")).toBe("true");
+    expect(trackStock()?.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("spinbutton", { name: /estimated unit cost/i })).toBeTruthy();
+    expect(screen.getByText(/double-count costs when calculating Net Profit/i)).toBeTruthy();
+    expect(screen.queryByRole("spinbutton", { name: /reorder level/i })).toBeNull();
     expect(sizeGroup()).toBeTruthy();
   });
 
@@ -109,21 +112,28 @@ describe("product form menu-item fields", () => {
     expect(screen.getByText("Menu item Name *")).toBeTruthy();
   });
 
-  it("a pharmacy shows Strength / Size and neither the switch nor the group", async () => {
+  it("a pharmacy shows Strength / Size and enforces tracking without Track stock or size group", async () => {
     env.storeType = "pharmacy";
     await open();
 
     expect(screen.getByLabelText(/strength \/ size/i)).toBeTruthy();
     expect(trackStock()).toBeNull();
+    expect(screen.queryByLabelText(/estimated unit cost/i)).toBeNull();
     expect(sizeGroup()).toBeNull();
   });
 
-  it("a fashion store shows the size group but not Track stock", async () => {
+  it("a fashion store defaults tracking ON, allows turning it OFF with Estimated Unit Cost, and preserves existing products", async () => {
     env.storeType = "fashion";
     await open();
 
     expect(sizeGroup()).toBeTruthy();
-    expect(trackStock()).toBeNull();
+    expect(trackStock()?.getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByRole("spinbutton", { name: /estimated unit cost/i })).toBeNull();
+
+    fireEvent.click(trackStock() as HTMLElement);
+    expect(trackStock()?.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("spinbutton", { name: /estimated unit cost/i })).toBeTruthy();
+    expect(screen.queryByRole("spinbutton", { name: /reorder level/i })).toBeNull();
   });
 
   it("shows Track stock in any store type while the product is untracked, so it can be turned back on", async () => {
@@ -131,6 +141,26 @@ describe("product form menu-item fields", () => {
     await open(pizza({ trackStock: false }));
 
     expect(trackStock()?.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("spinbutton", { name: /estimated unit cost/i })).toBeTruthy();
+  });
+
+  it("distinguishes blank (null), explicit zero, and positive Estimated Unit Cost on save", async () => {
+    const onAddProduct = await open(pizza({ trackStock: false }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalledTimes(1));
+    expect(onAddProduct.mock.calls[0][0].default_cost_price).toBeNull();
+
+    const costInput = screen.getByRole("spinbutton", { name: /estimated unit cost/i });
+    fireEvent.change(costInput, { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalledTimes(2));
+    expect(onAddProduct.mock.calls[1][0].default_cost_price).toBe(0);
+
+    fireEvent.change(costInput, { target: { value: "2800" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalledTimes(3));
+    expect(onAddProduct.mock.calls[2][0].default_cost_price).toBe(2800);
   });
 
   it("disables turning tracking off while the product has stock on hand", async () => {
@@ -183,7 +213,6 @@ describe("product form menu-item fields", () => {
 
     fireEvent.change(screen.getByLabelText(/menu item name/i), { target: { value: "Extra Cheese" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), { target: { value: "500" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: /reorder level/i }), { target: { value: "5" } });
 
     const addonSwitch = screen.getByRole("switch", { name: /serve as add-on/i });
     fireEvent.click(addonSwitch);
@@ -211,7 +240,6 @@ describe("product form menu-item fields", () => {
     const onAddProduct = await open();
     fireEvent.change(screen.getByLabelText(/menu item name/i), { target: { value: "Loaded Pizza" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), { target: { value: "5000" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: /reorder level/i }), { target: { value: "5" } });
 
     const picker = await screen.findByLabelText(/add an add-on/i);
     fireEvent.click(picker);

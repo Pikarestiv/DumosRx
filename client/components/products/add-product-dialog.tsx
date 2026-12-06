@@ -81,7 +81,7 @@ export function AddProductDialog({
   const [formData, setFormData] = useState<Product>(() =>
     editingProduct && open
       ? productFormFromEditing(editingProduct)
-      : emptyProductForm(initialData),
+      : emptyProductForm(initialData, storeType),
   );
   const addonsState = useProductAddonsState(open, editingProduct?.id, storeType);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
@@ -90,18 +90,19 @@ export function AddProductDialog({
     fields: string[];
   } | null>(null);
 
-  const [formSource, setFormSource] = useState({ open, editingProduct, initialData });
+  const [formSource, setFormSource] = useState({ open, editingProduct, initialData, storeType });
   if (
     formSource.open !== open ||
     formSource.editingProduct !== editingProduct ||
-    formSource.initialData !== initialData
+    formSource.initialData !== initialData ||
+    formSource.storeType !== storeType
   ) {
-    setFormSource({ open, editingProduct, initialData });
+    setFormSource({ open, editingProduct, initialData, storeType });
     if (open) {
       setFormData(
         editingProduct
           ? productFormFromEditing(editingProduct)
-          : emptyProductForm(initialData),
+          : emptyProductForm(initialData, storeType),
       );
     }
   }
@@ -155,7 +156,7 @@ export function AddProductDialog({
 
     const missingFields: string[] = [];
     if (!formData.sellingPrice) missingFields.push("Selling Price");
-    if (!formData.reorderLevel) missingFields.push("Reorder Level");
+    if (formData.trackStock !== false && !formData.reorderLevel) missingFields.push("Reorder Level");
     if (missingFields.length > 0) {
       setMissingFieldsWarning({ keepOpen, fields: missingFields });
       return;
@@ -180,6 +181,7 @@ export function AddProductDialog({
       manufacturer: formData.manufacturer,
       location: formData.location?.trim() || null,
       selling_price: formData.sellingPrice,
+      default_cost_price: formData.defaultCostPrice ?? null,
       reorder_level: formData.reorderLevel,
       barcode: formData.barcode,
       base_unit: formData.baseUnit,
@@ -203,7 +205,7 @@ export function AddProductDialog({
         rememberLastCategory(formData.category);
         addonsState.resetForNextCreate();
       }
-      setFormData(emptyProductForm({ category: keepOpen ? formData.category : "" }));
+      setFormData(emptyProductForm({ category: keepOpen ? formData.category : "" }, storeType));
     });
   };
 

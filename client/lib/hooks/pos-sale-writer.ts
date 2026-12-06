@@ -253,7 +253,7 @@ export async function writeSaleTransaction({
           quantity: item.quantity,
           unitPrice: item.unit_price,
           listPrice: item.original_unit_price,
-          costPrice: item.cost_price || 0,
+          costPrice: item.cost_price ?? null,
           subtotal: item.subtotal,
           cashierId,
           correlationId: newSaleId,

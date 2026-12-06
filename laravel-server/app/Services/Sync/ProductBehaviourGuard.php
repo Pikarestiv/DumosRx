@@ -30,8 +30,12 @@ class ProductBehaviourGuard
         }
 
         if ($model->getAttribute('track_stock') === false
-            && ($this->belongsToKnownNonRestaurant($model) || $this->switchesOffWithStockOnHand($model))) {
+            && ($this->belongsToKnownPharmacy($model) || $this->switchesOffWithStockOnHand($model))) {
             $model->setAttribute('track_stock', true);
+            $corrected = true;
+        }
+
+        if ($this->normalizesDefaultCostPrice($model)) {
             $corrected = true;
         }
 
@@ -56,11 +60,26 @@ class ProductBehaviourGuard
         return true;
     }
 
-    private function belongsToKnownNonRestaurant(Model $model): bool
+    private function normalizesDefaultCostPrice(Model $model): bool
+    {
+        $raw = $model->getAttribute('default_cost_price');
+        if ($raw === null) {
+            return false;
+        }
+        if ($raw === '' || ! is_numeric($raw) || (float) $raw < 0) {
+            $model->setAttribute('default_cost_price', null);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function resolvedStoreType(Model $model): ?string
     {
         $storeId = $model->getAttribute('store_id');
         if (! $storeId) {
-            return false;
+            return null;
         }
 
         $storeId = (string) $storeId;
@@ -69,7 +88,19 @@ class ProductBehaviourGuard
             $this->storeTypes[$storeId] = $store ? StoreTypes::normalize($store->store_type) : null;
         }
 
-        return $this->storeTypes[$storeId] !== null && $this->storeTypes[$storeId] !== 'restaurant';
+        return $this->storeTypes[$storeId];
+    }
+
+    private function belongsToKnownPharmacy(Model $model): bool
+    {
+        return $this->resolvedStoreType($model) === 'pharmacy';
+    }
+
+    private function belongsToKnownNonRestaurant(Model $model): bool
+    {
+        $type = $this->resolvedStoreType($model);
+
+        return $type !== null && $type !== 'restaurant';
     }
 
     private function switchesOffWithStockOnHand(Model $model): bool

@@ -64,7 +64,11 @@ export function useProductAddonsState(
   };
 }
 
-export function emptyProductForm(initialData?: Partial<Product>): Product {
+export function emptyProductForm(initialData?: Partial<Product>, storeType?: string): Product {
+  const defaultTrackStock =
+    initialData?.trackStock !== undefined
+      ? initialData.trackStock
+      : storeType !== "restaurant";
   return {
     id: "",
     name: initialData?.name || "",
@@ -85,7 +89,8 @@ export function emptyProductForm(initialData?: Partial<Product>): Product {
     showOnline: true,
     requiresPrescription: false,
     isControlled: false,
-    trackStock: true,
+    trackStock: defaultTrackStock,
+    defaultCostPrice: initialData?.defaultCostPrice ?? null,
     variantGroup: initialData?.variantGroup || "",
     isAddon: initialData?.isAddon ?? false,
     costPrice: 0,
@@ -127,6 +132,7 @@ export function productFormFromEditing(editingProduct: Product): Product {
     requiresPrescription: editingProduct.requiresPrescription || false,
     isControlled: editingProduct.isControlled || false,
     trackStock: editingProduct.trackStock !== false,
+    defaultCostPrice: editingProduct.defaultCostPrice ?? null,
     variantGroup: editingProduct.variantGroup || "",
     isAddon: editingProduct.isAddon === true,
     costPrice: editingProduct.costPrice || 0,

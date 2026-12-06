@@ -35,8 +35,11 @@ export function ProductOverviewCards({
 }: ProductOverviewCardsProps) {
   const router = useRouter();
 
+  const isUntracked = product.trackStock === false;
   const { average } = averageCostTerms(batches);
-  const avgCost = canViewCost ? (average ?? product.costPrice ?? 0) : 0;
+  const trackedAvgCost = canViewCost ? (average ?? product.costPrice ?? 0) : 0;
+  const avgCost = isUntracked ? (canViewCost ? (product.defaultCostPrice ?? 0) : 0) : trackedAvgCost;
+  const hasKnownCost = !isUntracked || product.defaultCostPrice != null;
   const last = lastReceivedBatch(batches);
   const lastCost = canViewCost ? (last?.cost_price ?? product.costPrice ?? 0) : 0;
   const sellingPrice = product.sellingPrice ?? 0;
@@ -61,12 +64,16 @@ export function ProductOverviewCards({
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3">
         <div className={CARD}>
-          <div className="text-xs text-muted-foreground font-medium">In stock</div>
+          <div className="text-xs text-muted-foreground font-medium">
+            {isUntracked ? "Inventory" : "In stock"}
+          </div>
           <div className="text-xl font-bold text-foreground mt-1 tracking-tight">
-            {product.stockQuantity} {product.stockQuantity === 1 ? "unit" : "units"}
+            {isUntracked
+              ? "Made to order"
+              : `${product.stockQuantity} ${product.stockQuantity === 1 ? "unit" : "units"}`}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">
-            Reorder at {product.reorderLevel}
+            {isUntracked ? "Stock tracking off" : `Reorder at ${product.reorderLevel}`}
           </div>
         </div>
 
@@ -79,29 +86,45 @@ export function ProductOverviewCards({
         </div>
 
         <div className={CARD}>
-          <div className="text-xs text-muted-foreground font-medium">Avg cost</div>
+          <div className="text-xs text-muted-foreground font-medium">
+            {isUntracked ? "Estimated cost" : "Avg cost"}
+          </div>
           <div className="text-xl font-bold text-foreground mt-1 tracking-tight">
-            {canViewCost ? formatPrice(avgCost) : "—"}
+            {!canViewCost
+              ? "—"
+              : isUntracked && !hasKnownCost
+                ? "Not set"
+                : formatPrice(avgCost)}
           </div>
           {canViewCost && (
-            <button
-              type="button"
-              onClick={onOpenCostBreakdown}
-              className="text-[11px] text-primary font-medium mt-1 flex items-center hover:underline group"
-            >
-              <span>From {activeBatches.length} {activeBatches.length === 1 ? "batch" : "batches"}</span>
-              <ChevronRight className="w-3 h-3 ml-0.5 transition-transform group-hover:translate-x-0.5" />
-            </button>
+            isUntracked ? (
+              <div className="text-[11px] text-muted-foreground mt-1">
+                Manual unit cost · no batches
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenCostBreakdown}
+                className="text-[11px] text-primary font-medium mt-1 flex items-center hover:underline group"
+              >
+                <span>From {activeBatches.length} {activeBatches.length === 1 ? "batch" : "batches"}</span>
+                <ChevronRight className="w-3 h-3 ml-0.5 transition-transform group-hover:translate-x-0.5" />
+              </button>
+            )
           )}
         </div>
 
         <div className={CARD}>
           <div className="text-xs text-muted-foreground font-medium">Margin</div>
           <div className="text-xl font-bold text-foreground mt-1 tracking-tight">
-            {canViewCost ? `${marginAtAvg}%` : "—"}
+            {canViewCost && hasKnownCost ? `${marginAtAvg}%` : "—"}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
-            {canViewCost ? `${formatPrice(profitAtAvg)} profit per unit` : "—"}
+            {!canViewCost
+              ? "—"
+              : !hasKnownCost
+                ? "Unknown · no cost set"
+                : `${formatPrice(profitAtAvg)} profit per unit`}
           </div>
         </div>
       </div>
@@ -118,25 +141,40 @@ export function ProductOverviewCards({
               Change selling price
             </button>
           }
-          footer={`Markup on avg cost: ${markupAtAvg}%`}
+          footer={
+            hasKnownCost
+              ? `Markup on ${isUntracked ? "estimated" : "avg"} cost: ${markupAtAvg}%`
+              : "Set an estimated unit cost in Edit Product to track gross profit."
+          }
         >
           <div className={`${PRICING_GRID} px-4 py-2.5 text-[11px] font-medium text-muted-foreground`}>
             <span>Based on</span>
             <span className="text-right">Profit/unit</span>
             <span className="text-right">Margin</span>
           </div>
-          <PricingRow
-            label={`Avg cost ${formatPrice(avgCost)}`}
-            hint="Stock on the shelf"
-            profit={formatPrice(profitAtAvg)}
-            margin={marginAtAvg}
-          />
-          <PricingRow
-            label={`Last cost ${formatPrice(lastCost)}`}
-            hint="What restocking costs"
-            profit={formatPrice(profitAtLast)}
-            margin={marginAtLast}
-          />
+          {isUntracked ? (
+            <PricingRow
+              label={hasKnownCost ? `Estimated cost ${formatPrice(avgCost)}` : "Estimated cost Not set"}
+              hint="Manual unit cost · no batches"
+              profit={hasKnownCost ? formatPrice(profitAtAvg) : "—"}
+              margin={hasKnownCost ? marginAtAvg : "—"}
+            />
+          ) : (
+            <>
+              <PricingRow
+                label={`Avg cost ${formatPrice(avgCost)}`}
+                hint="Stock on the shelf"
+                profit={formatPrice(profitAtAvg)}
+                margin={marginAtAvg}
+              />
+              <PricingRow
+                label={`Last cost ${formatPrice(lastCost)}`}
+                hint="What restocking costs"
+                profit={formatPrice(profitAtLast)}
+                margin={marginAtLast}
+              />
+            </>
+          )}
         </Section>
       )}
 
@@ -255,7 +293,7 @@ function PricingRow({
         <div className="text-[11px] text-muted-foreground">{hint}</div>
       </div>
       <div className="text-right font-semibold text-foreground">{profit}</div>
-      <div className="text-right font-semibold text-foreground">{margin}%</div>
+      <div className="text-right font-semibold text-foreground">{margin === "—" ? "—" : `${margin}%`}</div>
     </div>
   );
 }

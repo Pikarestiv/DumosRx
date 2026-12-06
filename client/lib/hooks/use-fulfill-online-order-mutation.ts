@@ -90,6 +90,22 @@ export function useFulfillOnlineOrderMutation() {
   });
 }
 
+async function getUntrackedDefaultCost(
+  productId: string,
+  orderProductCost?: number | string | null,
+): Promise<number | null> {
+  const rows = await query<{ default_cost_price: number | null }>(
+    "SELECT default_cost_price FROM products WHERE id = ? LIMIT 1",
+    [productId],
+  );
+  if (rows.length > 0) {
+    return rows[0].default_cost_price != null ? Number(rows[0].default_cost_price) : null;
+  }
+  return orderProductCost != null && orderProductCost !== ""
+    ? Number(orderProductCost)
+    : null;
+}
+
 async function recordLocalOnlineSale({
   order,
   storeId,
@@ -122,12 +138,18 @@ async function recordLocalOnlineSale({
   const orderedItems = orderParentLinesFirst(order.items, (item) => item.parent_line_id);
 
   for (const item of orderedItems) {
-    const batches = await getBatchesForProduct(item.product_id);
-    const totalQty = batches.reduce((sum, b) => sum + b.quantity, 0);
-    const costPrice =
-      totalQty > 0
-        ? batches.reduce((sum, b) => sum + (b.cost_price || 0) * b.quantity, 0) / totalQty
-        : await getLastPurchaseCost(item.product_id);
+    const tracksStock = await productTracksStock(item.product_id);
+    let costPrice: number | null;
+    if (tracksStock) {
+      const batches = await getBatchesForProduct(item.product_id);
+      const totalQty = batches.reduce((sum, b) => sum + b.quantity, 0);
+      costPrice =
+        totalQty > 0
+          ? batches.reduce((sum, b) => sum + (b.cost_price || 0) * b.quantity, 0) / totalQty
+          : await getLastPurchaseCost(item.product_id);
+    } else {
+      costPrice = await getUntrackedDefaultCost(item.product_id, item.product?.default_cost_price);
+    }
 
     const parentSaleItemId = item.parent_line_id
       ? onlineToSaleItemId.get(item.parent_line_id) ?? null

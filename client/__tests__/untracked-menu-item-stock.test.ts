@@ -52,7 +52,7 @@ describe("untracked menu items and stock", () => {
       productId,
       quantity: 3,
       unitPrice: 4500,
-      costPrice: 0,
+      costPrice: null,
       subtotal: 13500,
       cashierId: "cashier1",
       ...overrides,
@@ -67,10 +67,28 @@ describe("untracked menu items and stock", () => {
     expect(count("sale_item_batches")).toBe(0);
   });
 
-  it("keeps a known cost on an untracked line", async () => {
-    await sell("pizza", { costPrice: 1500 });
+  it("keeps explicit zero cost distinct from null and preserves positive estimated cost on untracked lines", async () => {
+    await sell("pizza", { saleId: "sale-zero", costPrice: 0 });
+    await sell("pizza", { saleId: "sale-est", costPrice: 1500 });
+    await sell("pizza", { saleId: "sale-null", costPrice: null });
 
-    expect(db.exec("SELECT cost_price FROM sale_items")[0].values).toEqual([[1500]]);
+    expect(
+      db.exec("SELECT sale_id, cost_price FROM sale_items ORDER BY sale_id ASC")[0].values,
+    ).toEqual([
+      ["sale-est", 1500],
+      ["sale-null", null],
+      ["sale-zero", 0],
+    ]);
+  });
+
+  it("tracked item ignores dormant default_cost_price and keeps batch costing authoritative", async () => {
+    db.run("UPDATE products SET default_cost_price = 9999 WHERE id = 'para'");
+    db.run(`INSERT INTO stock_batches (id, product_id, quantity, cost_price, is_active, _deleted) VALUES ('b1', 'para', 10, 60, 1, 0)`);
+
+    await sell("para", { costPrice: 60 });
+
+    expect(db.exec("SELECT cost_price FROM sale_items")[0].values).toEqual([[60]]);
+    expect(db.exec("SELECT quantity FROM stock_batches WHERE id = 'b1'")[0].values[0][0]).toBe(7);
   });
 
   it("a tracked item still deducts", async () => {
@@ -152,18 +170,60 @@ describe("untracked menu items and stock", () => {
     expect(db.exec("SELECT quantity FROM stock_batches WHERE id = 'b1'")[0].values[0][0]).toBe(3);
   });
 
-  it("fulfils an untracked online order line without touching stock", async () => {
+  it("fulfils an untracked online order line without touching stock and snapshots default_cost_price idempotently", async () => {
+    db.run("UPDATE products SET default_cost_price = 1400 WHERE id = 'pizza'");
+    db.run(`INSERT INTO products (id, name, selling_price, track_stock, default_cost_price) VALUES ('freebie', 'Complimentary Dish', 1000, 0, 0)`);
+    db.run(`INSERT INTO products (id, name, selling_price, track_stock, default_cost_price) VALUES ('unknown-cost', 'Custom Cake', 10000, 0, NULL)`);
+    db.run(`INSERT INTO stock_batches (id, product_id, quantity, cost_price, is_active, _deleted) VALUES ('b-para', 'para', 5, 60, 1, 0)`);
+    db.run("UPDATE products SET default_cost_price = 9999 WHERE id = 'para'");
+
     const wrapper = ({ children }: { children: ReactNode }) =>
       React.createElement(QueryClientProvider, { client: new QueryClient() }, children);
     const { result } = renderHook(() => fulfilment.useFulfillOnlineOrderMutation(), { wrapper });
 
+    const multiOrder: OnlineOrder = {
+      id: "order-costs",
+      customer_name: "Jane Doe",
+      total_amount: 19500,
+      payment_method: "cash",
+      order_status: "pending",
+      created_at: new Date().toISOString(),
+      items: [
+        { id: "oi1", product_id: "pizza", quantity: 1, unit_price: 4500, subtotal: 4500, product: { name: "chicken pizza", default_cost_price: 1400 } },
+        { id: "oi2", product_id: "freebie", quantity: 1, unit_price: 1000, subtotal: 1000, product: { name: "Complimentary Dish", default_cost_price: 0 } },
+        { id: "oi3", product_id: "unknown-cost", quantity: 1, unit_price: 10000, subtotal: 10000, product: { name: "Custom Cake", default_cost_price: null } },
+        { id: "oi4", product_id: "para", quantity: 1, unit_price: 4000, subtotal: 4000, product: { name: "paracetamol", default_cost_price: 9999 } },
+      ],
+    };
+
     await act(async () => {
-      await result.current.mutateAsync({ order: orderOf("pizza", 2), storeId: "store1", cashierId: "c1", storeType: "restaurant" });
+      await result.current.mutateAsync({ order: multiOrder, storeId: "store1", cashierId: "c1", storeType: "fashion" });
     });
 
-    expect(db.exec("SELECT stock_batch_id, cost_price FROM sale_items")[0].values).toEqual([[null, null]]);
-    expect(count("stock_batches")).toBe(0);
-    expect(count("stock_movements")).toBe(0);
+    const snapshots = () =>
+      db.exec("SELECT product_id, stock_batch_id, cost_price FROM sale_items ORDER BY product_id ASC")[0].values;
+
+    expect(snapshots()).toEqual([
+      ["freebie", null, 0],
+      ["para", "b-para", 60],
+      ["pizza", null, 1400],
+      ["unknown-cost", null, null],
+    ]);
+
+    // Later edits + repeated fulfilment attempt must NOT overwrite the historical snapshot.
+    db.run("UPDATE products SET default_cost_price = 2900 WHERE id = 'pizza'");
+    await act(async () => {
+      await result.current.mutateAsync({ order: multiOrder, storeId: "store1", cashierId: "c1", storeType: "fashion" });
+    });
+
+    expect(snapshots()).toEqual([
+      ["freebie", null, 0],
+      ["para", "b-para", 60],
+      ["pizza", null, 1400],
+      ["unknown-cost", null, null],
+    ]);
+    expect(count("sales")).toBe(1);
+    expect(count("stock_movements")).toBe(1);
   });
 
   it("productTracksStock reads NULL and 1 as tracked and 0 as untracked", async () => {

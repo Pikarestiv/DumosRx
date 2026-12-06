@@ -51,11 +51,21 @@ export async function saveProductToLocalDb(payload: NewProductPayload) {
     storeType = storeRows[0]?.store_type ?? null;
   }
   const allowsAddons = storeType === null || storeType === "restaurant";
+  const isPharmacy = storeType === "pharmacy";
 
   const localPayload: NewProductPayload = { ...payload };
   const addonsPayload = localPayload.addons;
   delete localPayload.addons;
   localPayload.is_addon = allowsAddons && localPayload.is_addon === 1 ? 1 : null;
+  if (isPharmacy && localPayload.track_stock === 0) {
+    localPayload.track_stock = null;
+  }
+  if ("default_cost_price" in localPayload) {
+    const rawCost = localPayload.default_cost_price;
+    const numericCost = rawCost === null || rawCost === undefined ? NaN : Number(rawCost);
+    localPayload.default_cost_price =
+      Number.isFinite(numericCost) && numericCost >= 0 ? numericCost : null;
+  }
 
   if ("variant_group" in localPayload) {
     localPayload.variant_group = localPayload.variant_group?.trim().toLowerCase() || null;

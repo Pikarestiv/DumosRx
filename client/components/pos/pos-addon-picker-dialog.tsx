@@ -93,7 +93,7 @@ export function PosAddonPickerDialog({
         unit_price: link.addon_selling_price,
         stock: link.addon_stock,
         reorder_level: 0,
-        cost_price: 0,
+        cost_price: link.addon_track_stock ? 0 : (link.addon_default_cost_price ?? null),
         barcode: "",
         batch_number: "",
         track_stock: link.addon_track_stock,

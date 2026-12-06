@@ -108,10 +108,18 @@ class ProductBehaviourGuardTest extends TestCase
         return [['pharmacy'], ['general'], ['supermarket'], ['hardware']];
     }
 
-    #[DataProvider('nonRestaurantTypes')]
-    public function test_a_non_restaurant_update_turning_stock_tracking_off_is_reverted_and_pulled_back(string $type): void
+    public static function nonPharmacyTypes(): array
     {
-        $this->storeType($type);
+        return [
+            ['restaurant'], ['supermarket'], ['grocery'], ['general'], ['beauty'],
+            ['hardware'], ['fashion'], ['electronics'], ['auto_parts'], ['stationery'],
+            ['agro'], ['other'],
+        ];
+    }
+
+    public function test_a_pharmacy_update_turning_stock_tracking_off_is_reverted_and_pulled_back(): void
+    {
+        $this->storeType('pharmacy');
         $product = $this->seedProduct();
 
         $response = $this->push('UPDATE', 'pizza', ['track_stock' => 0, 'name' => 'Renamed', '_version' => 3]);
@@ -122,9 +130,14 @@ class ProductBehaviourGuardTest extends TestCase
         $this->assertPulledBack($product, $response);
     }
 
-    public function test_a_restaurant_can_turn_stock_tracking_off(): void
+    #[DataProvider('nonPharmacyTypes')]
+    public function test_every_non_pharmacy_vertical_can_turn_stock_tracking_off(string $type): void
     {
-        $this->storeType('restaurant');
+        $this->storeType($type);
+        $inserted = $this->insert(['track_stock' => 0, 'default_cost_price' => 1400]);
+        $this->assertFalse($inserted->track_stock);
+        $this->assertSame('1400.00', $inserted->default_cost_price);
+
         $product = $this->seedProduct();
 
         $response = $this->push('UPDATE', 'pizza', ['track_stock' => 0, '_version' => 3]);
@@ -241,38 +254,49 @@ class ProductBehaviourGuardTest extends TestCase
         $this->assertFalse($product->track_stock);
     }
 
-    public function test_a_known_non_restaurant_store_gets_it_corrected(): void
+    public function test_a_known_pharmacy_store_gets_it_corrected_while_non_pharmacy_stores_keep_it(): void
     {
-        $second = Store::create(['user_id' => $this->owner->id, 'name' => 'Second', 'device_id' => 'WEB-GUARD-2']);
-        $this->storeType('restaurant', $second);
+        $fashion = Store::create(['user_id' => $this->owner->id, 'name' => 'Fashion', 'device_id' => 'WEB-GUARD-2']);
+        $this->storeType('fashion', $fashion);
+        $this->storeType('pharmacy');
 
-        $product = $this->insert(['track_stock' => 0]);
+        $pharmProduct = $this->insert(['track_stock' => 0]);
+        $this->assertSame($this->store->id, $pharmProduct->store_id);
+        $this->assertTrue($pharmProduct->track_stock);
 
-        $this->assertSame($this->store->id, $product->store_id);
-        $this->assertTrue($product->track_stock);
+        $fashionProduct = $this->insert(['track_stock' => 0, 'store_id' => $fashion->id], $fashion);
+        $this->assertFalse($fashionProduct->track_stock);
     }
 
-    public function test_an_untracked_item_reverts_on_its_next_write_after_the_store_stops_being_a_restaurant(): void
+    public function test_an_untracked_item_stays_untracked_on_category_change_to_fashion_and_reverts_only_for_pharmacy(): void
     {
         $product = $this->seedProduct(['track_stock' => false]);
-        $this->storeType('general');
+        $this->storeType('fashion');
 
         $response = $this->push('UPDATE', 'pizza', ['selling_price' => 5000, '_version' => 3]);
+        $this->assertFalse($product->fresh()->track_stock);
+        $this->assertSame((int) $response->json('versions.products.pizza'), (int) $product->fresh()->_version);
 
+        $this->storeType('pharmacy');
+        $pharmResponse = $this->push('UPDATE', 'pizza', ['selling_price' => 5500, '_version' => (int) $product->fresh()->_version]);
         $this->assertTrue($product->fresh()->track_stock);
-        $this->assertPulledBack($product, $response);
+        $this->assertPulledBack($product, $pharmResponse);
     }
 
-    public function test_stock_tracking_cannot_be_turned_off_while_stock_is_on_hand(): void
+    public function test_stock_tracking_cannot_be_turned_off_in_fashion_or_restaurant_while_stock_is_on_hand(): void
     {
-        $this->storeType('restaurant');
-        $product = $this->seedProduct();
-        $this->batch('on-hand', 5);
+        foreach (['restaurant', 'fashion'] as $type) {
+            DB::table('stock_batches')->delete();
+            DB::table('products')->where('id', 'pizza')->delete();
+            $this->storeType($type);
+            $product = $this->seedProduct();
+            $this->batch('on-hand', 5);
 
-        $response = $this->push('UPDATE', 'pizza', ['track_stock' => 0, '_version' => 3]);
+            $response = $this->push('UPDATE', 'pizza', ['track_stock' => 0, '_version' => 3]);
 
-        $this->assertTrue($product->fresh()->track_stock);
-        $this->assertPulledBack($product, $response);
+            $this->assertTrue($product->fresh()->track_stock);
+            $this->assertPulledBack($product, $response);
+        }
     }
 
     public function test_stock_tracking_can_be_turned_off_when_only_empty_inactive_or_deleted_batches_hold_stock(): void

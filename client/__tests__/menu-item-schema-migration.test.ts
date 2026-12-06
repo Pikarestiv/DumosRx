@@ -36,7 +36,7 @@ describe("menu-item columns migration", () => {
 
     expect(STORE_SCOPED_TABLES).toContain("product_addons");
     expect(columnsOf(db, "products")).toEqual(
-      expect.arrayContaining(["track_stock", "is_available", "variant_group", "is_addon"]),
+      expect.arrayContaining(["track_stock", "is_available", "variant_group", "is_addon", "default_cost_price"]),
     );
     expect(columnsOf(db, "sale_items")).toEqual(
       expect.arrayContaining(["product_name", "parent_line_id"]),
@@ -47,8 +47,8 @@ describe("menu-item columns migration", () => {
     );
     expect(columnsOf(db, "product_addons")).not.toContain("deleted_at");
 
-    expect(db.exec("SELECT track_stock, is_available, variant_group, is_addon FROM products WHERE id = 'p1'")[0].values)
-      .toEqual([[null, null, null, null]]);
+    expect(db.exec("SELECT track_stock, is_available, variant_group, is_addon, default_cost_price FROM products WHERE id = 'p1'")[0].values)
+      .toEqual([[null, null, null, null, null]]);
     expect(db.exec("SELECT product_name, parent_line_id FROM sale_items WHERE id = 'si1'")[0].values).toEqual([[null, null]]);
     expect(db.exec("SELECT sale_item_id FROM return_items WHERE id = 'ri1'")[0].values).toEqual([[null]]);
 
@@ -77,8 +77,8 @@ describe("menu-item columns migration", () => {
     db.run(SCHEMA_SQL);
     db.run("INSERT INTO products (id, name) VALUES ('p1', 'chicken pizza')");
 
-    expect(db.exec("SELECT track_stock, is_available, variant_group, is_addon FROM products")[0].values)
-      .toEqual([[null, null, null, null]]);
+    expect(db.exec("SELECT track_stock, is_available, variant_group, is_addon, default_cost_price FROM products")[0].values)
+      .toEqual([[null, null, null, null, null]]);
     expect(columnsOf(db, "sale_items")).toEqual(
       expect.arrayContaining(["product_name", "parent_line_id"]),
     );

@@ -148,6 +148,9 @@ class PushPayloadNormalizer
             foreach (self::PRODUCT_SYNC_FORBIDDEN_FIELDS as $field) {
                 unset($payload[$field]);
             }
+            if (array_key_exists('default_cost_price', $payload) && $payload['default_cost_price'] === '') {
+                $payload['default_cost_price'] = null;
+            }
         }
 
         if ($change['table_name'] === 'suppliers') {

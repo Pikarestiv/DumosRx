@@ -15,6 +15,7 @@ export interface Product {
   bulk_unit?: string;
   units_per_bulk?: number;
   cost_price?: number;
+  default_cost_price?: number | null;
   selling_price?: number;
   reorder_level?: number;
   show_online?: number;
@@ -61,7 +62,8 @@ export interface POSProduct {
   strength: string;
   unit_price: number;
   stock: number;
-  cost_price?: number;
+  cost_price?: number | null;
+  default_cost_price?: number | null;
   barcode?: string;
   batch_number?: string;
   category_id?: string;
@@ -87,6 +89,7 @@ export interface NewProductPayload {
   dosage_form?: string;
   manufacturer?: string;
   selling_price?: number;
+  default_cost_price?: number | null;
   reorder_level?: number;
   barcode?: string;
   base_unit?: string;
@@ -116,6 +119,7 @@ export interface ProductViewModel {
   dosageForm: string;
   manufacturer: string;
   costPrice: number;
+  defaultCostPrice?: number | null;
   sellingPrice: number;
   stockQuantity: number;
   reorderLevel: number;

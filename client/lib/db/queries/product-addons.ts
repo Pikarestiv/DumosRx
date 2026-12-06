@@ -24,6 +24,7 @@ export interface ResolvedProductAddon extends ProductAddonLink {
   addon_selling_price: number;
   effective_price: number;
   addon_track_stock: boolean;
+  addon_default_cost_price?: number | null;
   addon_is_available: boolean;
   addon_stock: number;
 }
@@ -39,6 +40,7 @@ type RawJoinedAddonRow = ProductAddonLink & {
   addon_strength: string | null;
   addon_selling_price: number | null;
   addon_track_stock: number | null;
+  addon_default_cost_price: number | null;
   addon_is_available: number | null;
   addon_stock: number | null;
 };
@@ -70,6 +72,10 @@ function mapResolvedAddon(row: RawJoinedAddonRow): ResolvedProductAddon {
     addon_selling_price: sellingPrice,
     effective_price: priceOverride ?? sellingPrice,
     addon_track_stock: row.addon_track_stock !== 0,
+    addon_default_cost_price:
+      row.addon_default_cost_price !== null && row.addon_default_cost_price !== undefined
+        ? Number(row.addon_default_cost_price)
+        : null,
     addon_is_available: row.addon_is_available !== 0,
     addon_stock: Number(row.addon_stock ?? 0),
   };
@@ -82,7 +88,7 @@ export async function getAddonsForParent(
   const rows = await query<RawJoinedAddonRow>(
     `SELECT pa.id, pa.store_id, pa.parent_product_id, pa.addon_product_id, pa.price_override, pa.sort_order,
             p.name as addon_name, p.strength as addon_strength, p.selling_price as addon_selling_price,
-            p.track_stock as addon_track_stock, p.is_available as addon_is_available,
+            p.track_stock as addon_track_stock, p.default_cost_price as addon_default_cost_price, p.is_available as addon_is_available,
             (SELECT COALESCE(SUM(sb.quantity), 0)
              FROM stock_batches sb
              WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1
@@ -108,7 +114,7 @@ export async function getAllActiveAddonLinksForStore(): Promise<
   const rows = await query<RawJoinedAddonRow>(
     `SELECT pa.id, pa.store_id, pa.parent_product_id, pa.addon_product_id, pa.price_override, pa.sort_order,
             p.name as addon_name, p.strength as addon_strength, p.selling_price as addon_selling_price,
-            p.track_stock as addon_track_stock, p.is_available as addon_is_available,
+            p.track_stock as addon_track_stock, p.default_cost_price as addon_default_cost_price, p.is_available as addon_is_available,
             (SELECT COALESCE(SUM(sb.quantity), 0)
              FROM stock_batches sb
              WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1

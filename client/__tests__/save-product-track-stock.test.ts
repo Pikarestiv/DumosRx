@@ -169,6 +169,44 @@ describe("saving a product's stock tracking and size group", () => {
     expect(db.exec("SELECT COUNT(*) FROM _sync_queue")[0].values[0][0]).toBe(0);
   });
 
+  it("allows fashion and other non-pharmacy stores to save track_stock = 0 and default_cost_price (null, 0, positive)", async () => {
+    const core = await import("@/lib/db/core");
+    db.run("INSERT INTO stores (id, name, store_type) VALUES ('store-fashion', 'Atelier', 'fashion')");
+    core.setActiveStoreId("store-fashion");
+    db.run("INSERT INTO products (id, name, selling_price, store_id) VALUES ('senator', 'Senator Outfit', 45000, 'store-fashion')");
+
+    await save.saveProductToLocalDb({ id: "senator", name: "Senator Outfit", track_stock: 0, default_cost_price: 28000 });
+    expect(db.exec("SELECT track_stock, default_cost_price FROM products WHERE id = 'senator'")[0].values).toEqual([[0, 28000]]);
+
+    await save.saveProductToLocalDb({ id: "senator", name: "Senator Outfit", track_stock: 0, default_cost_price: 0 });
+    expect(db.exec("SELECT track_stock, default_cost_price FROM products WHERE id = 'senator'")[0].values).toEqual([[0, 0]]);
+
+    await save.saveProductToLocalDb({ id: "senator", name: "Senator Outfit", track_stock: 0, default_cost_price: null });
+    expect(db.exec("SELECT track_stock, default_cost_price FROM products WHERE id = 'senator'")[0].values).toEqual([[0, null]]);
+  });
+
+  it("refuses disabling stock tracking when positive active stock exists in fashion stores", async () => {
+    const core = await import("@/lib/db/core");
+    db.run("INSERT INTO stores (id, name, store_type) VALUES ('store-fashion', 'Atelier', 'fashion')");
+    core.setActiveStoreId("store-fashion");
+    db.run("INSERT INTO products (id, name, selling_price, store_id) VALUES ('dress', 'Silk Dress', 30000, 'store-fashion')");
+    db.run("INSERT INTO stock_batches (id, product_id, quantity, cost_price, is_active, _deleted) VALUES ('bd1', 'dress', 3, 15000, 1, 0)");
+
+    await expect(
+      save.saveProductToLocalDb({ id: "dress", name: "Silk Dress", track_stock: 0 }),
+    ).rejects.toThrow("Stock tracking can only be turned off when no stock is on hand.");
+    expect(db.exec("SELECT track_stock FROM products WHERE id = 'dress'")[0].values).toEqual([[null]]);
+  });
+
+  it("coerces track_stock = 0 to NULL when saving inside a pharmacy store", async () => {
+    const core = await import("@/lib/db/core");
+    core.setActiveStoreId("store-pharm");
+    db.run("INSERT INTO products (id, name, selling_price, store_id) VALUES ('p2', 'paracetamol', 500, 'store-pharm')");
+
+    await save.saveProductToLocalDb({ id: "p2", name: "paracetamol", track_stock: 0 });
+    expect(db.exec("SELECT track_stock FROM products WHERE id = 'p2'")[0].values).toEqual([[null]]);
+  });
+
   it("allows marking a product as is_addon = 1 when linked add-ons are explicitly cleared in the same save", async () => {
     const core = await import("@/lib/db/core");
     core.setActiveStoreId("store-rest");

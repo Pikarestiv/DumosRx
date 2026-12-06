@@ -1,5 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useStore } from "@/lib/context/store-context";
+import { getCurrencySymbol } from "@/lib/utils";
 import type { EditableAddonRow } from "./add-product-form-state";
 import { FieldLabel } from "./field-label";
 import { MenuItemAddonsEditor } from "./menu-item-addons-editor";
@@ -22,14 +24,26 @@ export function MenuItemFields({
   addons = [],
   onAddonsChange,
 }: Props) {
+  const { storeProfile } = useStore();
+  const currencySymbol = getCurrencySymbol(storeProfile?.currency);
   const showSizeGroup = SIZE_GROUP_STORE_TYPES.has(storeType ?? "");
   const tracksStock = formData.trackStock !== false;
-  const showTrackStock = storeType === "restaurant" || !tracksStock;
+  const showTrackStock = storeType !== "pharmacy" || !tracksStock;
   const lockedByStock = tracksStock && formData.stockQuantity > 0;
   const isAddon = formData.isAddon === true;
   const showAddonToggle = storeType === "restaurant" || isAddon;
   const isAddonLocked = addons.length > 0;
   const showAddonsEditor = storeType === "restaurant" && !isAddon && Boolean(onAddonsChange);
+
+  const handleDefaultCostChange = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+      onInputChange("defaultCostPrice", null);
+      return;
+    }
+    const parsed = Number(trimmed);
+    onInputChange("defaultCostPrice", Number.isFinite(parsed) && parsed >= 0 ? parsed : null);
+  };
 
   return (
     <>
@@ -56,7 +70,7 @@ export function MenuItemFields({
             <FieldLabel
               htmlFor="trackStock"
               className="cursor-pointer whitespace-nowrap"
-              hint="Turn off for items made to order. Sales then skip stock counts, low-stock alerts and purchase orders."
+              hint="Disable stock tracking for physical products made to order or products that don't require quantity management. These products won't have stock quantities, inventory valuation or automatic profit calculations unless an estimated cost is set."
             >
               Track stock
             </FieldLabel>
@@ -70,6 +84,30 @@ export function MenuItemFields({
           {lockedByStock && (
             <p className="text-xs text-muted-foreground">Sell or adjust the remaining stock to zero first.</p>
           )}
+        </div>
+      )}
+
+      {!tracksStock && (
+        <div className="space-y-2 md:col-span-2">
+          <FieldLabel
+            htmlFor="defaultCostPrice"
+            hint="Optional estimated unit cost snapshotted onto sales when stock tracking is off. Leave blank if cost varies or profit is unknown."
+          >
+            Estimated Unit Cost ({currencySymbol}, Optional)
+          </FieldLabel>
+          <Input
+            id="defaultCostPrice"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            value={formData.defaultCostPrice ?? ""}
+            onChange={(e) => handleDefaultCostChange(e.target.value)}
+            placeholder="Leave blank if cost is unknown"
+          />
+          <p className="text-xs text-muted-foreground">
+            Estimated unit cost is used to calculate gross profit. Avoid also recording the same direct material costs under Expenses, as this may double-count costs when calculating Net Profit.
+          </p>
         </div>
       )}
 

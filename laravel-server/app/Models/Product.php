@@ -35,6 +35,7 @@ class Product extends Model
         'is_available' => 'boolean',
         'is_addon' => 'boolean',
         'selling_price' => 'decimal:2',
+        'default_cost_price' => 'decimal:2',
         'markup_percentage' => 'decimal:2',
     ];
 

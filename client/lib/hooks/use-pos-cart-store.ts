@@ -159,9 +159,15 @@ export function repriceCartFromCatalog(
     const product = products.find((p) => p.id === (item.product_id || item.id));
     if (!product) return item;
 
-    const costPrice = product.cost_price ?? item.cost_price;
+    const costPrice =
+      product.track_stock === false
+        ? product.cost_price ?? null
+        : product.cost_price ?? item.cost_price;
     const costMoved =
-      Math.abs((costPrice ?? 0) - (item.cost_price ?? 0)) > PRICE_EPSILON;
+      (costPrice == null) !== (item.cost_price == null) ||
+      (costPrice != null &&
+        item.cost_price != null &&
+        Math.abs(costPrice - item.cost_price) > PRICE_EPSILON);
 
     if (item.price_override !== undefined && item.price_override !== null) {
       if (!costMoved) return item;

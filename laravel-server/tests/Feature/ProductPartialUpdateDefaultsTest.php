@@ -50,7 +50,12 @@ class ProductPartialUpdateDefaultsTest extends TestCase
 
     private function seedMenuItem(): string
     {
-        return $this->seedProduct(['track_stock' => false, 'is_available' => false, 'variant_group' => 'margherita']);
+        return $this->seedProduct([
+            'track_stock' => false,
+            'is_available' => false,
+            'variant_group' => 'margherita',
+            'default_cost_price' => 1400,
+        ]);
     }
 
     private function push(string $operation, string $id, array $payload)
@@ -73,6 +78,7 @@ class ProductPartialUpdateDefaultsTest extends TestCase
         $this->assertFalse($product->track_stock);
         $this->assertFalse($product->is_available);
         $this->assertSame('margherita', $product->variant_group);
+        $this->assertSame('1400.00', $product->default_cost_price);
     }
 
     public function test_a_partial_update_leaves_pack_size_and_unit_of_measure_alone(): void

@@ -59,13 +59,20 @@ class MenuItemColumnsSyncTest extends TestCase
 
     public function test_a_pushed_product_insert_keeps_the_menu_item_columns(): void
     {
-        $id = $this->insertProduct(['track_stock' => 0, 'is_available' => 0, 'variant_group' => 'margherita', 'is_addon' => null]);
+        $id = $this->insertProduct(['track_stock' => 0, 'is_available' => 0, 'variant_group' => 'margherita', 'is_addon' => null, 'default_cost_price' => 1400]);
 
         $product = Product::findOrFail($id);
         $this->assertFalse($product->track_stock);
         $this->assertFalse($product->is_available);
         $this->assertSame('margherita', $product->variant_group);
         $this->assertNull($product->is_addon);
+        $this->assertSame('1400.00', $product->default_cost_price);
+
+        $zeroCostId = $this->insertProduct(['track_stock' => 0, 'default_cost_price' => 0]);
+        $this->assertSame('0.00', Product::findOrFail($zeroCostId)->default_cost_price);
+
+        $negativeCostId = $this->insertProduct(['track_stock' => 0, 'default_cost_price' => -25]);
+        $this->assertNull(Product::findOrFail($negativeCostId)->default_cost_price);
     }
 
     public function test_a_product_pushed_without_the_new_columns_stores_null_for_each(): void
@@ -88,7 +95,7 @@ class MenuItemColumnsSyncTest extends TestCase
             ->json('changes.products'))->firstWhere('id', $id);
 
         $this->assertNotNull($pulled);
-        foreach (['track_stock', 'is_available', 'variant_group', 'is_addon'] as $column) {
+        foreach (['track_stock', 'is_available', 'variant_group', 'is_addon', 'default_cost_price'] as $column) {
             $this->assertArrayHasKey($column, $pulled);
         }
         $this->assertSame('margherita', $pulled['variant_group']);

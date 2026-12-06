@@ -5,7 +5,12 @@ export interface OnlineOrderItem {
   quantity: number;
   unit_price: number;
   subtotal: number;
-  product?: { name: string; strength?: string | null };
+  product?: {
+    name: string;
+    strength?: string | null;
+    track_stock?: boolean | number | null;
+    default_cost_price?: number | string | null;
+  };
 }
 
 export interface OnlineOrderServiceItem {

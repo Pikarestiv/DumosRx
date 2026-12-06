@@ -45,7 +45,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Status:** Open
 - **Priority:** High (before enabling `is_addon = true` or `product_addons` links on live restaurant stores)
 - **Items:**
-  1. Run production `php artisan migrate` during deploy (`product_addons`, `sale_items.parent_line_id`, `online_order_items.parent_line_id`, `return_items.sale_item_id`) and run `cd client && npm run test:schema` against local MySQL with owner confirmation.
+  1. Run production `php artisan migrate` during deploy (`2026_12_06_000001_add_product_addons_and_line_parent_columns` + `cd client && npm run test:schema` already passed against local MySQL `2026-12-06`).
   2. Confirm every till of target restaurant stores runs the Phase 1B build before linking add-ons (so stale clients do not fail pulling `product_addons` or sell `is_addon` items standalone).
   3. Verify storefront add-on picker checkout + nested order confirmation + WhatsApp summary on a real browser after deployment.
 

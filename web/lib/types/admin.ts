@@ -160,6 +160,7 @@ export type {
   AdminStoreDetailActivity,
   AdminStoreDetailOwner,
   AdminStoreDetailSubscription,
+  AdminStoreProfileUpdate,
 } from "./admin-store-detail";
 
 export interface GlobalProductSummary {

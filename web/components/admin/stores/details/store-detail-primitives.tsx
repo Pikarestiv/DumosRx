@@ -6,21 +6,25 @@ import { Card, CardContent } from "@/components/ui/card";
 interface DetailCardProps {
   title: string;
   icon: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
   className?: string;
 }
 
-export function DetailCard({ title, icon, children, className }: DetailCardProps) {
+export function DetailCard({ title, icon, action, children, className }: DetailCardProps) {
   return (
     <Card className={`border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 ${className ?? ""}`}>
       <CardContent className="p-6 space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-            {icon}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+              {icon}
+            </div>
+            <h2 className="text-sm font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+              {title}
+            </h2>
           </div>
-          <h2 className="text-sm font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
-            {title}
-          </h2>
+          {action}
         </div>
         {children}
       </CardContent>

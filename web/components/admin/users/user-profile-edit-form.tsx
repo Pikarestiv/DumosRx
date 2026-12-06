@@ -10,20 +10,22 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePlatformRoleOptions } from "@/hooks/use-platform-role-options";
-import type { AdminUser, AdminUserProfileUpdate } from "@/lib/types/admin";
+import type { AdminUserProfileUpdate } from "@/lib/types/admin";
 import {
   buildUserProfileUpdate,
   toEditValues,
   validateUserProfileEdit,
+  type EditableUserShape,
   type UserProfileEditErrors,
   type UserProfileEditValues,
 } from "./user-profile-edit-validation";
 
 interface UserProfileEditFormProps {
-  user: AdminUser;
+  user: EditableUserShape;
   onCancel: () => void;
   onSave: (payload: AdminUserProfileUpdate) => void;
   isPending: boolean;
+  showRoleField?: boolean;
 }
 
 const FIELD_CLASS =
@@ -43,8 +45,9 @@ export function UserProfileEditForm({
   onCancel,
   onSave,
   isPending,
+  showRoleField = true,
 }: UserProfileEditFormProps) {
-  const roleOptions = usePlatformRoleOptions();
+  const roleOptions = usePlatformRoleOptions(showRoleField);
   const allowedRoleSlugs = useMemo(
     () => roleOptions.map((option) => option.value),
     [roleOptions],
@@ -65,10 +68,10 @@ export function UserProfileEditForm({
   };
 
   const handleSubmit = () => {
-    const found = validateUserProfileEdit(resolvedValues, allowedRoleSlugs);
+    const found = validateUserProfileEdit(resolvedValues, allowedRoleSlugs, showRoleField);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    onSave(buildUserProfileUpdate(user, resolvedValues, allowedRoleSlugs));
+    onSave(buildUserProfileUpdate(user, resolvedValues, allowedRoleSlugs, showRoleField));
   };
 
   return (
@@ -91,32 +94,34 @@ export function UserProfileEditForm({
             ) : null}
           </div>
         ))}
-        <div className="space-y-2 col-span-2">
-          <Label htmlFor="profile-role" className={LABEL_CLASS}>
-            Role
-          </Label>
-          <Select
-            value={resolvedValues.role}
-            onValueChange={(value) => setField("role", value)}
-          >
-            <SelectTrigger id="profile-role" className={`${FIELD_CLASS} w-full`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {roleOptions.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  <div>
-                    <div className="font-semibold">{opt.label}</div>
-                    <div className="text-xs text-muted-foreground">{opt.description}</div>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.role ? (
-            <p className="text-xs font-semibold text-rose-500">{errors.role}</p>
-          ) : null}
-        </div>
+        {showRoleField ? (
+          <div className="space-y-2 col-span-2">
+            <Label htmlFor="profile-role" className={LABEL_CLASS}>
+              Role
+            </Label>
+            <Select
+              value={resolvedValues.role}
+              onValueChange={(value) => setField("role", value)}
+            >
+              <SelectTrigger id="profile-role" className={`${FIELD_CLASS} w-full`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {roleOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    <div>
+                      <div className="font-semibold">{opt.label}</div>
+                      <div className="text-xs text-muted-foreground">{opt.description}</div>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errors.role ? (
+              <p className="text-xs font-semibold text-rose-500">{errors.role}</p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         Password, account status and subscription plan are changed from their own actions in the

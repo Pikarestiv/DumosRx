@@ -2753,6 +2753,7 @@ class SyncEndpointTest extends TestCase
         $pulledLogs = collect($pull->json('changes.audit_logs'));
         $clientRow = $pulledLogs->firstWhere('record_id', $productId);
         $this->assertNotNull($clientRow);
+        $this->assertSame($auditId, $clientRow['id']);
         $this->assertSame('products', $clientRow['table_name']);
         $this->assertSame($productId, $clientRow['record_id']);
         $this->assertSame($detailsJson, $clientRow['details']);

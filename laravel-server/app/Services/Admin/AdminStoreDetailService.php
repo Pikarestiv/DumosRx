@@ -152,6 +152,8 @@ class AdminStoreDetailService
         return [
             'id' => $owner->id,
             'name' => trim("{$owner->first_name} {$owner->last_name}"),
+            'first_name' => $owner->first_name,
+            'last_name' => $owner->last_name,
             'email' => $owner->email,
             'phone' => $owner->phone,
             'role' => $owner->role,

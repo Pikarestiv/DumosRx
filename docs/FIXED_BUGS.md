@@ -1,3 +1,9 @@
+### A-458 — client-pushed Activity Log entries duplicated on next sync pull (`PullRowMapper`)
+- **Fixed:** 2026-12-06, server (`PullRowMapper`), TDD (`SyncEndpointTest::test_pull_sync_unpacks_audit_log_table_name_record_id_and_details`).
+- **Was:** `PushPayloadNormalizer` saves a client's UUID `audit_logs.id` inside `activity_logs.properties['client_id']` and unsets `id` so MySQL assigns an auto-increment bigint primary key, while `PullRowMapper::mapPullRowForClient($item, 'audit_logs')` returned that numeric server `id` back to the client instead of restoring `$props['client_id']`. Every client-pushed audit log (e.g. `MARK_UNAVAILABLE` / `MARK_AVAILABLE`) therefore inserted a second SQLite row beside the local UUID after sync.
+- **Now:** when `properties['client_id']` is a non-empty string on an `audit_logs` pull row, `PullRowMapper` restores `$array['id'] = $props['client_id']`, so originating tills upsert the same UUID cleanly and peer tills pull the canonical UUID.
+- **Coverage:** `SyncEndpointTest::test_pull_sync_unpacks_audit_log_table_name_record_id_and_details` (`$this->assertSame($auditId, $clientRow['id'])`).
+
 ### A-454 — WhatsApp social previews missed storefront `og:*` tags behind 167 KB of inlined CSS
 - **Fixed:** 2026-12-06, web only, TDD + built static export check.
 - **Was:** `experimental: { inlineCss: true }` in `web/next.config.ts` inlined ~167 KB of `<style>` before `<title>` and `og:*` tags (`cutis-aesthetics.dumosrx.com` served `<title>` at byte 169,091 and `og:title` at byte 169,808 to `WhatsApp/2.23.20.0 A`), so browsers showed the favicon and page title while WhatsApp's byte-limited parser never saw the share tags. Store locations ending in a period also produced `..` in `meta.description`.

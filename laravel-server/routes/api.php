@@ -230,6 +230,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/stores/registered-by-me', [AdminStoreController::class, 'storesRegisteredByMe'])
                     ->middleware('permission:create_accounts');
                 Route::get('/stores/{id}', [AdminStoreController::class, 'storeDetail'])->middleware('permission:view_platform_data');
+                Route::put('/stores/{id}', [\App\Http\Controllers\Api\Admin\AdminStoreProfileController::class, 'update'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/suspend', [AdminStoreController::class, 'suspendStore'])->middleware('permission:manage_account_status');
                 Route::post('/stores/{id}/unsuspend', [AdminStoreController::class, 'unsuspendStore'])->middleware('permission:manage_account_status');
                 Route::post('/stores/{id}/mark-demo', [AdminStoreController::class, 'markStoreDemo'])->middleware('role:super_admin');

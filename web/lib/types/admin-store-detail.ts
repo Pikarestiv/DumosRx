@@ -5,6 +5,8 @@ import type { AdminBillingTransaction } from "./admin";
 export interface AdminStoreDetailOwner {
   id: string;
   name: string;
+  first_name?: string | null;
+  last_name?: string | null;
   email: string;
   phone: string | null;
   role: string;
@@ -12,6 +14,20 @@ export interface AdminStoreDetailOwner {
   last_login_human: string;
   joined_at: string | null;
   deletion_requested: boolean;
+}
+
+export interface AdminStoreProfileUpdate {
+  name?: string;
+  store_type?: string | null;
+  address?: string | null;
+  location?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  currency?: string;
+  timezone?: string;
+  vat_percentage?: number | null;
+  pcn_license?: string | null;
+  registration_number?: string | null;
 }
 
 export interface AdminStoreDetailSubscription {

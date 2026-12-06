@@ -624,6 +624,21 @@ passes is not a real column and is silently dropped, so never assert on it.
 
 Covered by `tests/Feature/Admin/AdminUserProfileUpdateTest.php`.
 
+## Editing a store's profile (`PUT /admin/stores/{id}`, super_admin only)
+
+`AdminStoreProfileController::update` → `AdminStoreProfileService::updateStoreProfile()`
+lets a `super_admin` update editable profile columns (`name`, `store_type`,
+`address`, `location`, `phone`, `email`, `currency`, `timezone`,
+`vat_percentage`, `pcn_license`, `registration_number`) and `prohibited`s
+`status`, `user_id`, `store_slug`, `is_demo`, `subscription_tier`, and Paystack
+account columns. Only actual changed fields save and write a
+`STORE_PROFILE_UPDATED` `ActivityLog` diff; any save calls `SyncRowStamp::bump()`
+so tills pull the change and stamps `storefront_dirty_at` when published fields
+(`store_type`/`currency` included) change. `AdminStoreDetailService::ownerPayload`
+also exposes `first_name` and `last_name` so `StoreOwnerCard` can edit the owner
+via `PUT /admin/users/{id}` without sending `role`. Covered by
+`tests/Feature/Admin/AdminStoreProfileUpdateTest.php`.
+
 ## Deleting a platform user: the guard sits on the service, not the dialog
 
 `DELETE /admin/users/{id}` (`AdminUserController::deleteUser` →

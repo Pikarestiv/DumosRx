@@ -2184,7 +2184,8 @@ stat tiles — fixed chrome — and renders `StoreDetailTabs`. The body is four
 tabs (Overview, Storefront, Sync, Activity), one grid each, in `components/admin/stores/details/`:
 
 - **`overview`** (`store-overview-tab.tsx`) — business and operational metrics,
-  profile, the owner/subscription stack, staff, account manager, storefront,
+  profile (`StoreProfileCard` + `StoreProfileEditDialog` for `super_admin` via `PUT /admin/stores/{id}`),
+  the owner/subscription stack (`StoreOwnerCard` + `StoreOwnerEditDialog` reusing `UserProfileEditForm` with `showRoleField={false}` via `PUT /admin/users/{id}`), staff, account manager, storefront,
   payments.
 - **`sync`** (`store-sync-tab.tsx`) — Device Table Agreement **first**, because
   it is why the tab exists and where the badge lands you, then Device Stock

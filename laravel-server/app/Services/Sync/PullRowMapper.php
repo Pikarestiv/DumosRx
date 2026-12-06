@@ -81,6 +81,9 @@ class PullRowMapper
 
         if ($table === 'audit_logs') {
             $props = is_array($array['properties'] ?? null) ? $array['properties'] : [];
+            if (! empty($props['client_id']) && is_string($props['client_id'])) {
+                $array['id'] = $props['client_id'];
+            }
             $array['table_name'] = $array['table_name'] ?? ($props['table_name'] ?? null);
             $array['record_id'] = $array['record_id'] ?? ($props['record_id'] ?? null);
             $rawDetails = $array['details'] ?? ($props['details'] ?? null);

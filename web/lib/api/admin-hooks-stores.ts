@@ -12,6 +12,7 @@ import type {
   RegisteredStoreSummary,
   AdminStoreBillingHistory,
   AdminStoreDetail,
+  AdminStoreProfileUpdate,
   RestoreStoreResult,
 } from "@/lib/types/admin";
 
@@ -137,6 +138,23 @@ export const useUpdateAccountManagerMutation = () => {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
+    },
+  });
+};
+
+export const useUpdateAdminStoreProfileMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ storeId, payload }: { storeId: string; payload: AdminStoreProfileUpdate }) =>
+      webApiClient.request<unknown>(`admin/stores/${storeId}`, {
+        method: "PUT",
+        body: payload,
+      }),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ["admin-store-detail", variables.storeId] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-store-detail"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-my-registered-stores"] });
     },
   });
 };

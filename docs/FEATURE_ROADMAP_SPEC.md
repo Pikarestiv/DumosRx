@@ -93,9 +93,12 @@ The review concluded the sync engine should **not** be rewritten: every defect t
 
 ### AI Assistant: LLM phase (Phase 2+)
 
-Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Assistant"). The LLM approach below is the remaining phase: the only path to open-ended questions and to **AI Reorder Forecasting**, which the intent router deliberately does not attempt. It must be a second `AssistantBrain` implementation behind the existing interface, reusing the `AssistantTool` definitions in `client/lib/assistant/tools/` rather than redefining them server-side, and it must fall back to the offline router when there is no connection (the assistant works offline today and must not regress to online-only).
+Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Assistant"). Always run `intentRouterBrain` locally first (~1 ms, offline-safe, zero quota).
 
-> **Architecture Decision (for the LLM phase): Use third-party LLM APIs, server-proxied.**
+- **Phase 2A — Online Function-Calling Fallback (`PO-010`, added 2026-12-06):** When `intentRouterBrain` returns `none` or `ambiguous` and the device is online, proxy `{ utterance, tool_schema }` through `laravel-server/` to a **Hugging Face function-calling model** (strictly returning `{ tool, args }` in `TOOL_REGISTRY`—no raw inventory, sales, customer names, or prescriptions sent), then execute locally through `authorizeToolCall()` against SQLite. Give the remote call a short timeout (~2–3s) so cold starts or 429s cleanly fall back to the local reply, and keep the server-side provider behind one adapter so Gemini/other providers can be swapped in without touching the client.
+- **Phase 2B — Full LLM & AI Reorder Forecasting:** For open-ended questions and **AI Reorder Forecasting**, implement a second `AssistantBrain` behind the existing interface, reusing `AssistantTool` definitions in `client/lib/assistant/tools/` and falling back to the offline router when offline.
+
+> **Architecture Decision (for the LLM phase): Use third-party LLM APIs, server-proxied (Hugging Face for function-calling fallback; Gemini/swappable adapter for full LLM phase).**
 
 **Why NOT embed a local model:**
 
@@ -178,6 +181,14 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Why it is deferred:** the bulk online-store action applying to all products covers the main need for now.
 - **Open questions:** selection across pages; delete safeguards for products with stock or sales history; the online listing cap and `show_online` rules; Enterprise-only services listing; mobile long-press and a bottom action bar.
 - **Effort:** ~1 week with a design pass first. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-009.
+
+### Product images: on-demand lookup/generation & R2-linked catalog suggestions (logged 2026-12-06)
+
+- **Current state:** stores upload or capture product photos manually; `client/lib/constants/suggestions.ts` initializes product metadata with no image.
+- **What to build:**
+  - Link suggested products in `suggestions.ts` (names/metadata only in the client bundle) to shared curated images hosted on Cloudflare R2 (`ProductImageService`) so picking a suggestion initializes a photo automatically.
+  - Add a per-product on-demand image action: real candidate lookup (Open Food/Beauty Facts, stock APIs, or image search APIs—not raw HF text-to-image for regulated pharmacy packs) with owner preview-before-save, plus optional HF image generation for unbranded restaurant/custom items. Hold off on catalog-wide batch auto-fill for now.
+- **Effort:** ~3–5 days (excluding R2 image curation). Idea only, see `docs/project-knowledge/product-opportunities.md` PO-011.
 
 ### Restaurant Menu Items — Phase 2 (Size Picker) (updated 2026-12-05)
 

@@ -78,3 +78,24 @@ Allowed statuses: `Idea` | `To Investigate` | `Under Evaluation` | `Approved` | 
 - **Recommendation:** run a read-only design pass with mockups first, then build products, then services.
 - **Dependencies:** `client/components/products/product-actions-menu.tsx`, `bulk-show-online-actions.tsx`, `use-bulk-show-online-mutation.ts`, `lib/db/queries/product-visibility.ts`; roadmap pointer: `FEATURE_ROADMAP_SPEC.md`, "Select mode with batch actions".
 
+### PO-010 — Online LLM Function-Calling Router for DumosAI (Hugging Face Primary + Offline Fallback)
+- **Status:** `Idea` (raised 2026-12-06)
+- **Problem:** DumosAI (`client/lib/assistant/router.ts`) is an offline deterministic intent router (`intentRouterBrain` -> `TOOL_REGISTRY`), which guarantees offline availability, zero latency, RBAC checks (`authorizeToolCall`), and truthful local SQLite numbers, but returns a no-match/ambiguous reply when users phrase questions outside hardcoded patterns.
+- **Idea:** Run `intentRouterBrain` locally first (~1 ms, zero quota). Only when it returns `none` or `ambiguous` and the device is online, send the user's question + allowed `TOOL_REGISTRY` schema to a **Laravel-proxied Hugging Face function-calling endpoint** (strictly returning `{ tool, args }`, never generating answers), then execute locally through `authorizeToolCall()` against SQLite.
+- **Trade-offs & Guardrails:**
+  - **Single provider to start:** No need to wire Gemini/Groq initially—just wrap the HF call behind one small server-side adapter so switching providers later is a 1-file change if free-tier limits/cold starts bite.
+  - **Privacy:** Send only the user prompt and tool/argument schema—never inventory counts, sales figures, customer names, or prescriptions.
+  - **Timeouts:** Give the remote HF call a short timeout (~2–3s) so cold starts or 429s cleanly fall back to the local no-match/ambiguous reply without blocking the till.
+
+### PO-011 — On-Demand Product Images & R2-Linked Catalog Suggestions
+- **Status:** `Idea` (raised 2026-12-06)
+- **Problem:** Stores onboarding onto the online storefront often lack product photos, and `client/lib/constants/suggestions.ts` initializes product metadata without an image.
+- **Idea (Batch-fill on hold):**
+  1. **Name-linked R2 CDN images for `suggestions.ts`:** Keep `suggestions.ts` lightweight (product names/metadata only, no image files in the client bundle) and resolve shared curated images on Cloudflare R2 (`ProductImageService`) by product name/key when a suggested product is created.
+  2. **Per-product on-demand image lookup / generation:**
+     - **Real retail/pharmacy SKUs:** Hugging Face hosts generative/vision models (e.g. CLIP ranking, FLUX/SDXL), **not** a web image search engine. For real branded products, fetch real candidate photos via Open Food/Beauty Facts, stock photo APIs (Unsplash/Pexels for generic food/fashion), or web image search APIs—letting the owner pick from top results before saving to R2.
+     - **Unbranded food / made-to-order items:** Optional `"Generate image"` preview via HF text-to-image for dishes/custom crafts (never for regulated pharmacy packaging).
+- **Decision Note:** Hold off on catalog-wide batch auto-fill for now; focus on per-product on-demand + shared curated R2 assets for `suggestions.ts`.
+- **Dependencies:** `laravel-server/app/Services/ProductImages/ProductImageService.php`, `client/lib/constants/suggestions.ts`, `client/components/products/product-details/product-image-section.tsx`.
+
+

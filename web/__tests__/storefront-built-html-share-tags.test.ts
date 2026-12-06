@@ -21,6 +21,7 @@ describe.skipIf(!built)("share tags in the built demo storefront HTML (run after
       const url = `https://dumosrx.com/s/demo/${page ? `${page}/` : ""}`;
 
       expect(meta(head, "og:title")).toContain("Demo Pharmacy");
+      expect(head.indexOf('property="og:title"')).toBeLessThan(10_000);
       expect(meta(head, "og:site_name")).toBe("Demo Pharmacy");
       expect(meta(head, "og:url")).toBe(url);
       expect(head).toContain(`<link rel="canonical" href="${url}"/>`);

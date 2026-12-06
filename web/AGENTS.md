@@ -508,8 +508,7 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   12 sample products, so the home page and shop render something to look at) and
   static export prerendering (`/s/demo`, `/about`, `/locations`, `/faq`,
   `/catalog`, `/track`, `/prescription`, `/checkout`) succeeds without a mock
-  server. `next.config.ts` (which also sets `experimental.inlineCss`, so the CSS ships
-  inside each page's HTML instead of as render-blocking stylesheets) republishes the flag to the browser as
+  server. `next.config.ts` republishes the flag to the browser as
   `NEXT_PUBLIC_STOREFRONT_SANDBOX`, because the shop refetches its products at
   runtime and would otherwise call a real API; `demoCatalog()` answers search and
   category filters from the demo products. `STOREFRONT_DEMO_THEME=<id>` previews the demo store in a theme, and
@@ -643,7 +642,7 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
      front, Cloudflare (Bot Fight Mode, WAF custom rules, Browser Integrity Check, "Under Attack" mode) blocks the
      crawler; allow both user agents (Cloudflare: skip rule for verified bots).
   2. `curl -s -A "WhatsApp/2.23.20.0" https://dumosrx.com/s/{slug}/ | grep -o '<meta property="og:[^>]*>'` must
-     list the tags; note the byte offset of `og:title` (about 160 KB today, behind the inlined CSS, A-454).
+     list the tags; `og:title` must sit near the top of `<head>` (at ~3.5 KB after dropping `experimental.inlineCss` for A-454; do not re-enable `inlineCss` without ensuring share tags stay ahead of CSS).
   3. `curl -sI https://dumosrx.com/storefront-og.png` must be `200` `image/png` over a valid certificate.
   4. Paste the URL into the Facebook Sharing Debugger (developers.facebook.com/tools/debug), press Scrape Again,
      and read its warnings.

@@ -491,11 +491,6 @@ suggested tackle order rather than a strict ranking.
 - **What's still wrong:** `stores.logo_url` / `storefronts.logo_url` hold an inline `data:` URI of up to 1 MB (`SyncPayloadMapper::MAX_LOGO_BYTES`). The header and footer `<img>` and the RSC payload (`storefront.logo_url`) still carry it, so a store with a large logo ships about three copies of it in every static page (local demo build with a logo: 3 per page). An SVG logo (allowed by the till's `image/*` picker) is never served by the endpoint, so such a store keeps the neutral icon and share image.
 - **Fix, if wanted:** point the header/footer `<img>` at `logo_image_url` and drop `logo_url` from the public payload when `logo_image_url` is set (that puts the header on the API and its 120/min/IP `storefront-read` limit, which shared carrier IPs could reach), or upload logos to R2 like product images (`config/product_images.php`) and backfill.
 
-#### A-454. `web/` — storefront share tags sit about 160 KB into the HTML, behind the inlined CSS
-- **Found:** 2026-12-04, local demo build: `<title>` at byte 161,516 and `og:title` at 162,195 of `out/s/demo/index.html`, after a 158 KB `<style>` from `experimental.inlineCss`.
-- **Why it may matter:** link-preview crawlers read a limited number of bytes; if WhatsApp's limit is below that offset it never sees the tags. Not confirmed: needs the `curl` and Sharing Debugger checks in `web/AGENTS.md` on production.
-- **Fix, if confirmed:** drop `experimental.inlineCss` (CSS ships as a cached `<link>` file; re-check the storefront Lighthouse score, which is why it was turned on) or trim the global CSS.
-
 
 #### A-449. `client/` — confirming the setup tab's store switch also runs its cancel handler, which logs out
 - **Found:** 2026-12-04, while reusing the dialog for `/start`. Read from source only, not seen in a browser.

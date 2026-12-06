@@ -31,7 +31,7 @@ describe.skipIf(!built)("share tags in the built demo storefront HTML (run after
       expect(head).toContain(`<link rel="icon" href="${LOGO_IMAGE ?? "/storefront-icon.svg"}"/>`);
       expect(head).toContain(`<link rel="apple-touch-icon" href="${LOGO_IMAGE ?? "/storefront-icon.svg"}"/>`);
       expect(meta(head, "description")).toContain("Demo Pharmacy");
-      expect(head).not.toMatch(/rel="manifest"|og-image\.jpg|content="DumosRx|@dumosrx/);
+      expect(head).not.toMatch(/rel="manifest"|og-image\.jpg|web-app-manifest-512x512\.png|content="DumosRx|@dumosrx/);
     },
   );
 });

@@ -212,7 +212,7 @@ class StorefrontPaymentService
 
         if (! ($verification['success'] ?? false)
             || $verifiedCurrency !== $expectedCurrency
-            || (float) ($verification['amount'] ?? 0) < $totalAmount
+            || round((float) ($verification['amount'] ?? 0), 2) < round((float) $totalAmount, 2)
         ) {
             return [response()->json(['message' => 'Payment could not be verified for this order.'], 422), null];
         }

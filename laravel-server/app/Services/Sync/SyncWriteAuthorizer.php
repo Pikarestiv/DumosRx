@@ -134,12 +134,12 @@ class SyncWriteAuthorizer
             return in_array($model->id, $allowedUserIds, true);
         }
         if ($tableName === 'product_addons') {
+            $parentStoreId = isset($model->parent_product_id)
+                ? Product::withTrashed()->where('id', $model->parent_product_id)->value('store_id')
+                : null;
+
             return ($model->store_id === null || in_array($model->store_id, $allowedStoreIds, true))
-                && $this->validProductAddonEndpoints(
-                    is_string($model->parent_product_id ?? null) ? $model->parent_product_id : null,
-                    is_string($model->addon_product_id ?? null) ? $model->addon_product_id : null,
-                    $allowedStoreIds,
-                );
+                && ($parentStoreId === null || in_array($parentStoreId, $allowedStoreIds, true));
         }
 
         $resolvedStoreId = $this->resolveChangeStoreId($tableName, $model);
@@ -170,15 +170,10 @@ class SyncWriteAuthorizer
         }
 
         if ($tableName === 'product_addons') {
-            if (! empty($payload['store_id']) && ! in_array($payload['store_id'], $allowedStoreIds, true)) {
-                return false;
-            }
+            $parentId = is_string($payload['parent_product_id'] ?? null) ? $payload['parent_product_id'] : null;
+            $addonId = is_string($payload['addon_product_id'] ?? null) ? $payload['addon_product_id'] : null;
 
-            return $this->validProductAddonEndpoints(
-                is_string($payload['parent_product_id'] ?? null) ? $payload['parent_product_id'] : null,
-                is_string($payload['addon_product_id'] ?? null) ? $payload['addon_product_id'] : null,
-                $allowedStoreIds,
-            );
+            return $this->validProductAddonEndpoints($parentId, $addonId, $allowedStoreIds, $payload['store_id'] ?? null);
         }
 
         if ($this->namesForeignBatch($tableName, $payload, $allowedStoreIds)) {
@@ -258,7 +253,7 @@ class SyncWriteAuthorizer
     }
 
     /** @param array<int, string> $allowedStoreIds */
-    private function validProductAddonEndpoints(?string $parentProductId, ?string $addonProductId, array $allowedStoreIds): bool
+    private function validProductAddonEndpoints(?string $parentProductId, ?string $addonProductId, array $allowedStoreIds, mixed $explicitStoreId = null): bool
     {
         if (! $parentProductId || ! $addonProductId || $parentProductId === $addonProductId) {
             return false;
@@ -273,6 +268,10 @@ class SyncWriteAuthorizer
         $addon = $products->get($addonProductId);
 
         if (! $parent || ! $addon || ! $parent->store_id || ! $addon->store_id) {
+            return false;
+        }
+
+        if ($explicitStoreId !== null && $explicitStoreId !== '' && $explicitStoreId !== $parent->store_id) {
             return false;
         }
 

@@ -4,7 +4,12 @@ import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provi
 import { apiClient } from "@/lib/api/base-client";
 import { parseStorefrontScope } from "@/lib/storefront-scope";
 import { useCartStore, type CartItem } from "@/lib/store/use-cart-store";
-import { getCartLineId, getCartProductId, isServiceLine } from "@/lib/storefront-cart-lines";
+import {
+  buildCartLineKey,
+  getCartLineId,
+  getCartProductId,
+  isServiceLine,
+} from "@/lib/storefront-cart-lines";
 import type { StorefrontService } from "@/lib/api/storefront-services";
 import type { StorefrontProduct } from "@/lib/types/storefront";
 
@@ -117,6 +122,7 @@ export function useCartRepricing(storeSlug: string) {
               .map((addon) => {
                 const live = liveAddons.get(addon.productId);
                 if (!live || live.is_available === false || live.in_stock === false) {
+                  lineMoved = true;
                   return null;
                 }
                 const nextAddonPrice = parseFloat(String(live.effective_price));
@@ -129,9 +135,12 @@ export function useCartRepricing(storeSlug: string) {
               })
               .filter((addon): addon is NonNullable<typeof addon> => addon !== null);
 
+            const nextLineId = buildCartLineKey(getCartProductId(item), keptAddons);
+            flatPrices[nextLineId] = nextPrice;
             if (lineMoved) repricedNames.push(item.name);
             nextLines.push({
               ...item,
+              lineId: nextLineId,
               price: nextPrice,
               addons: keptAddons,
             });

@@ -22,7 +22,6 @@ class StorefrontAddonPricer
         $standaloneAddon = Product::where('user_id', $store->user_id)
             ->where(fn ($q) => $q->where('store_id', $store->id)->orWhereNull('store_id'))
             ->whereIn('id', $missingIds)
-            ->where('is_active', true)
             ->where('is_addon', true)
             ->first();
 
@@ -80,8 +79,8 @@ class StorefrontAddonPricer
 
             $addonUnitPrice = $link->price_override !== null ? (float) $link->price_override : (float) $addonProduct->selling_price;
             $addonQty = (int) $addonEntry['per_unit_quantity'] * $parentQuantity;
-            $addonSubtotal = $addonUnitPrice * $addonQty;
-            $subtotalSum += $addonSubtotal;
+            $addonSubtotal = round($addonUnitPrice * $addonQty, 2);
+            $subtotalSum = round($subtotalSum + $addonSubtotal, 2);
 
             $availabilityProducts[$addonProduct->id] = $addonProduct;
             $productNames[$addonProduct->id] = $addonProduct->name;

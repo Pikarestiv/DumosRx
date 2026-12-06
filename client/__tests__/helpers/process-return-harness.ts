@@ -130,9 +130,11 @@ export function setupProcessReturnHarness() {
 
   async function processReturn(params: Record<string, unknown>) {
     const { result } = renderHook(() => useProcessReturnMutation(), { wrapper });
+    let outcome: unknown;
     await act(async () => {
-      await result.current.mutateAsync(params as never);
+      outcome = await result.current.mutateAsync(params as never);
     });
+    return outcome as number;
   }
 
   function scalar(sql: string): unknown {

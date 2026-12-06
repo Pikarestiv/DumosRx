@@ -197,4 +197,28 @@ class StorefrontAddonsCapAndCatalogTest extends TestCase
         $idsRes->assertJsonCount(1, 'data');
         $idsRes->assertJsonPath('data.0.id', $pizza->id);
     }
+
+    public function test_unmarking_is_addon_enforces_listing_cap_on_existing_listed_product(): void
+    {
+        $this->product('Burger', false, true);
+        $this->product('Fries', false, true);
+        $cheese = $this->product('Cheddar', true, true);
+
+        $this->actingAs($this->owner)->postJson('/api/v1/app/sync/push', [
+            'changes' => [[
+                'table_name' => 'products',
+                'operation' => 'UPDATE',
+                'record_id' => $cheese->id,
+                'payload' => [
+                    'id' => $cheese->id,
+                    'is_addon' => false,
+                    'show_online' => 1,
+                    '_version' => $cheese->_version,
+                ],
+            ]],
+        ], ['X-Store-Id' => $this->store->id])->assertOk()->assertJsonCount(0, 'failed');
+
+        $this->assertFalse($cheese->fresh()->is_addon);
+        $this->assertFalse($cheese->fresh()->show_online);
+    }
 }

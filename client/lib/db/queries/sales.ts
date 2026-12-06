@@ -303,11 +303,14 @@ export async function getDailyCloseData(reportDate: string, storeType: StoreType
     // Uses the sale-time cost_price (pre-aggregated per (sale_id, product_id) to stay correct when a sale has >1 sale_items row for the same produ…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-sales-ts-L354
     query<ReturnItemDetail & { med_cost_price?: number }>(
-      `SELECT ri.*, IFNULL(si.avg_cost_price, 0) as med_cost_price
+      `SELECT ri.*,
+              CASE WHEN si_exact.id IS NOT NULL THEN si_exact.cost_price ELSE si.avg_cost_price END as exact_cost_price,
+              IFNULL(CASE WHEN si_exact.id IS NOT NULL THEN si_exact.cost_price ELSE si.avg_cost_price END, 0) as med_cost_price
        FROM return_items ri
        JOIN returns r ON ri.return_id = r.id
        LEFT JOIN products m ON ri.product_id = m.id
-       LEFT JOIN (SELECT sale_id, product_id, SUM(cost_price * quantity) * 1.0 / NULLIF(SUM(quantity), 0) as avg_cost_price FROM sale_items GROUP BY sale_id, product_id) si
+       LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL)
+       LEFT JOIN (SELECT sale_id, product_id, SUM(cost_price * quantity) * 1.0 / NULLIF(SUM(quantity), 0) as avg_cost_price FROM sale_items WHERE (_deleted = 0 OR _deleted IS NULL) GROUP BY sale_id, product_id) si
          ON si.sale_id = r.sale_id AND si.product_id = ri.product_id
        WHERE r.created_at >= ? AND r.created_at <= ? AND (ri._deleted = 0 OR ri._deleted IS NULL) AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND ri.store_id = ?" : ""}`,
       storeId ? [startIso, endIso, storeId] : [startIso, endIso],

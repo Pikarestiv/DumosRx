@@ -541,6 +541,13 @@ class SyncController extends Controller
                                         $model->restore();
                                     }
                                 }
+                            } elseif ($change['table_name'] === 'product_addons' && $model instanceof Model && \method_exists($model, 'trashed') && \method_exists($model, 'restore') && ($model->trashed() || $model->getAttribute('_deleted'))) {
+                                $model->setAttribute('_deleted', false);
+                                if ($model->trashed()) {
+                                    $model->restore();
+                                } else {
+                                    $model->save();
+                                }
                             }
                         }
                     } elseif ($change['operation'] === 'DELETE') {

@@ -56,7 +56,10 @@ export function useMonthlySalesData(dateFilter: string, toFilter?: string, filte
       const rawRevenue = salesItem?.revenue || 0;
       const rawTax = salesItem?.tax || 0;
       const rawCogs = salesItem?.cogs || 0;
-      const uncostedRevenue = salesItem?.uncosted || 0;
+      const uncostedRevenue = Math.max(
+        0,
+        (salesItem?.uncosted || 0) - (returnsItem?.returned_uncosted || 0),
+      );
 
       // Already ex-VAT (see getAdvancedMonthlySalesData's rawMonthlyRefunds) -
       // do not subtract rawTax's share of it again.

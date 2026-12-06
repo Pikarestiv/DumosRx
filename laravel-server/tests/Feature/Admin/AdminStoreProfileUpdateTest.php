@@ -153,4 +153,20 @@ class AdminStoreProfileUpdateTest extends TestCase
             'store_slug',
         ]);
     }
+
+    public function test_super_admin_can_clear_vat_percentage_and_missing_store_returns_404(): void
+    {
+        $admin = $this->createSuperAdmin();
+        [, $store] = $this->createTargetStore();
+
+        $this->actingAs($admin)
+            ->putJson('/api/v1/admin/stores/00000000-0000-0000-0000-000000000000', ['name' => 'Ghost Store'])
+            ->assertStatus(404);
+
+        $this->actingAs($admin)
+            ->putJson("/api/v1/admin/stores/{$store->id}", ['vat_percentage' => null])
+            ->assertStatus(200);
+
+        $this->assertSame(0.0, (float) $store->fresh()->vat_percentage);
+    }
 }

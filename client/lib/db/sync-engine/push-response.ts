@@ -127,7 +127,16 @@ export async function applyDuplicateNameIdMap(idMap: NonNullable<PushResponse["i
           )
         : [];
       await remapForeignKey(oldId, newId, refs, losing[0]?.store_id ?? null);
-      await execute(`DELETE FROM ${table} WHERE id = ?`, [oldId]);
+      if (table === "product_addons") {
+        const winner = await query<{ id: string }>(`SELECT id FROM ${table} WHERE id = ?`, [newId]);
+        if (winner.length === 0) {
+          await execute(`UPDATE ${table} SET id = ? WHERE id = ?`, [newId, oldId]);
+        } else {
+          await execute(`DELETE FROM ${table} WHERE id = ?`, [oldId]);
+        }
+      } else {
+        await execute(`DELETE FROM ${table} WHERE id = ?`, [oldId]);
+      }
       // remapForeignKey() rewrites payload content only, never the
       // queue row's own record_id, which the server looks up by.
       await execute(

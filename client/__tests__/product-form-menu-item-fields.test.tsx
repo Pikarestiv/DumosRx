@@ -19,7 +19,7 @@ if (!window.matchMedia) {
   })) as unknown as typeof window.matchMedia;
 }
 
-const env = vi.hoisted(() => ({ storeType: "restaurant" }));
+const env = vi.hoisted(() => ({ storeType: "restaurant", maxOnlineProducts: null as number | null }));
 
 vi.mock("idb-keyval", () => ({ get: vi.fn(() => Promise.resolve(undefined)), set: vi.fn(() => Promise.resolve(undefined)) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -38,7 +38,7 @@ vi.mock("@/lib/context/store-context", async () => {
 vi.mock("@/lib/hooks/use-feature-gate", () => ({
   useFeatureGate: () => ({
     canUseEcommerce: true,
-    storefrontEntitlements: { storefront_enabled: true, max_online_products: null },
+    storefrontEntitlements: { storefront_enabled: true, max_online_products: env.maxOnlineProducts },
     getUpgradeMessage: () => "",
     withRestriction: (fn: unknown) => fn,
   }),
@@ -289,5 +289,77 @@ describe("product form menu-item fields", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /remove extra cheese/i }));
     expect(addonSwitch.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("resets unsaved add-on edits when dialog closes and reopens on the same product", async () => {
+    db.run(
+      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('p1', 'margherita', 4500, NULL, 1, 'store-1', 0)",
+    );
+    db.run(
+      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-1', 0)",
+    );
+    db.run(
+      "INSERT INTO product_addons (id, store_id, parent_product_id, addon_product_id, price_override, sort_order, _deleted) VALUES ('pa-1', 'store-1', 'p1', 'a1', 350, 0, 0)",
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const product = pizza({ id: "p1" });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <AddProductDialog open onOpenChange={() => {}} onAddProduct={vi.fn()} editingProduct={product} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
+    expect(((await screen.findByLabelText(/price override for extra cheese/i)) as HTMLInputElement).value).toBe("350");
+
+    fireEvent.change(screen.getByLabelText(/price override for extra cheese/i), { target: { value: "999" } });
+    fireEvent.click(screen.getByRole("button", { name: /remove extra cheese/i }));
+    expect(screen.queryByLabelText(/price override for extra cheese/i)).toBeNull();
+
+    view.rerender(
+      <QueryClientProvider client={qc}>
+        <AddProductDialog open={false} onOpenChange={() => {}} onAddProduct={vi.fn()} editingProduct={product} />
+      </QueryClientProvider>,
+    );
+    view.rerender(
+      <QueryClientProvider client={qc}>
+        <AddProductDialog open onOpenChange={() => {}} onAddProduct={vi.fn()} editingProduct={product} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
+    expect(((await screen.findByLabelText(/price override for extra cheese/i)) as HTMLInputElement).value).toBe("350");
+    env.maxOnlineProducts = null;
+  });
+
+  it("allows listing a sibling item in an already-listed size group at the Starter/Pro cap", async () => {
+    env.maxOnlineProducts = 1;
+    db.run(
+      "INSERT INTO products (id, name, selling_price, show_online, variant_group, is_addon, is_active, store_id, _deleted) VALUES ('p-small', 'margherita small', 3500, 1, 'margherita', 0, 1, 'store-1', 0)",
+    );
+
+    const onAddProduct = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <AddProductDialog open onOpenChange={() => {}} onAddProduct={onAddProduct} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
+    fireEvent.change(screen.getByLabelText(/menu item name/i), { target: { value: "Margherita Large" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), { target: { value: "5500" } });
+    fireEvent.change(sizeGroup() as HTMLElement, { target: { value: "Margherita" } });
+
+    const showOnlineSwitch = screen.getByRole("switch", { name: /list on online store/i });
+    await waitFor(() => {
+      fireEvent.click(showOnlineSwitch);
+      expect(showOnlineSwitch.getAttribute("aria-checked")).toBe("true");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Menu item" }));
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
+    expect(onAddProduct.mock.calls[0][0]).toMatchObject({ show_online: 1, variant_group: "Margherita" });
+    env.maxOnlineProducts = null;
   });
 });

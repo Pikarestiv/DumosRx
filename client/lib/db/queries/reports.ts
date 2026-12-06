@@ -1,6 +1,10 @@
 import { query } from "@/lib/db";
 import { getActiveStoreId } from "@/lib/db/core";
-import { UNCOSTED_REVENUE_SQL } from "@/lib/db/queries/uncosted-sql";
+import {
+  RETURNED_COST_ROLLUP_SQL,
+  RETURNED_UNCOSTED_REVENUE_SQL,
+  UNCOSTED_REVENUE_SQL,
+} from "@/lib/db/queries/uncosted-sql";
 import { profitIsKnown, UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import {
   salesFilterClause,
@@ -172,7 +176,7 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
   );
   // See returnedCogsData in getBIMetrics:
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L857
-  const returnedCogsRows = await query<{ Month: string; returned_cogs: number }>(
+  const returnedCogsRows = await query<{ Month: string; returned_cogs: number; returned_uncosted: number }>(
     `SELECT strftime('%Y-%m', r.created_at, 'localtime') as "Month",
        SUM(
          COALESCE(
@@ -180,12 +184,13 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
            (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)),
            0
          )
-       ) as returned_cogs
+       ) as returned_cogs,
+       ${RETURNED_UNCOSTED_REVENUE_SQL("si_exact", "sic")} as returned_uncosted
      FROM return_items ri
      JOIN returns r ON ri.return_id = r.id
      LEFT JOIN sales s ON s.id = r.sale_id
      LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL)
-     LEFT JOIN (SELECT sale_id, product_id, SUM(cost_price * quantity) * 1.0 / NULLIF(SUM(quantity), 0) as avg_cost_price FROM sale_items GROUP BY sale_id, product_id) sic
+     ${RETURNED_COST_ROLLUP_SQL("sic")}
        ON sic.sale_id = r.sale_id AND sic.product_id = ri.product_id
      WHERE ${retWhere}
      GROUP BY strftime('%Y-%m', r.created_at, 'localtime')`,
@@ -218,9 +223,11 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
     const refunds = Number(refundRows.find((r) => r.Month === month)?.refunds || 0);
     const cogsRow = cogsRows.find((c) => c.Month === month);
     const grossCogs = Number(cogsRow?.COGS || 0);
-    const uncosted = Number(cogsRow?.uncosted || 0);
-    const returnedCogs = Number(
-      returnedCogsRows.find((c) => c.Month === month)?.returned_cogs || 0,
+    const retCogsRow = returnedCogsRows.find((c) => c.Month === month);
+    const returnedCogs = Number(retCogsRow?.returned_cogs || 0);
+    const uncosted = Math.max(
+      0,
+      Number(cogsRow?.uncosted || 0) - Number(retCogsRow?.returned_uncosted || 0),
     );
     const exp = expensesByMonth.get(month) || 0;
 

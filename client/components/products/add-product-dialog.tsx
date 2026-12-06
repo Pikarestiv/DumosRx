@@ -83,14 +83,14 @@ export function AddProductDialog({
       ? productFormFromEditing(editingProduct)
       : emptyProductForm(initialData, storeType),
   );
-  const addonsState = useProductAddonsState(open, editingProduct?.id, storeType);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [missingFieldsWarning, setMissingFieldsWarning] = useState<{
     keepOpen: boolean;
     fields: string[];
   } | null>(null);
-
   const [formSource, setFormSource] = useState({ open, editingProduct, initialData, storeType });
+  const [addonSessionSeq, setAddonSessionSeq] = useState(0);
+  const addonsState = useProductAddonsState(open, editingProduct?.id, storeType, addonSessionSeq);
   if (
     formSource.open !== open ||
     formSource.editingProduct !== editingProduct ||
@@ -99,6 +99,7 @@ export function AddProductDialog({
   ) {
     setFormSource({ open, editingProduct, initialData, storeType });
     if (open) {
+      setAddonSessionSeq((n) => n + 1);
       setFormData(
         editingProduct
           ? productFormFromEditing(editingProduct)
@@ -110,7 +111,11 @@ export function AddProductDialog({
   useUnsavedWork(open);
 
   const listingCap = useOnlineListingCap();
-  const alreadyListed = Boolean(editingProduct?.showOnline);
+  const normalizedVariantGroup = formData.variantGroup?.trim().toLowerCase() || "";
+  const alreadyListed =
+    Boolean(editingProduct?.showOnline) ||
+    Boolean(formData.isAddon) ||
+    Boolean(normalizedVariantGroup && listingCap.listedVariantGroups?.includes(normalizedVariantGroup));
   if (formData.showOnline && refusesNewListing(listingCap, { turningOn: true, alreadyListed })) {
     setFormData((prev) => ({ ...prev, showOnline: false }));
   }

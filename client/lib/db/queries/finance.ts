@@ -1,7 +1,11 @@
 import { addMonths, startOfMonth, endOfMonth, getDaysInMonth } from "date-fns";
 import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
-import { UNCOSTED_REVENUE_SQL } from "@/lib/db/queries/uncosted-sql";
+import {
+  RETURNED_COST_ROLLUP_SQL,
+  RETURNED_UNCOSTED_REVENUE_SQL,
+  UNCOSTED_REVENUE_SQL,
+} from "@/lib/db/queries/uncosted-sql";
 import { parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { roundMoney } from "@/lib/utils/pos-calculations";
 import {
@@ -52,11 +56,29 @@ export async function getCurrentMonthRevenue({ from, to }: { from: string; to: s
 export async function getCurrentMonthCOGS({ from, to }: { from: string; to: string }) {
   const storeId = getActiveStoreId();
   const params = storeId ? [from, to, storeId] : [from, to];
-  const res = await query<{ total: number; uncosted: number }>(
-    `SELECT SUM(si.quantity * si.cost_price) as total, ${UNCOSTED_REVENUE_SQL("si")} as uncosted FROM sale_items si JOIN sales s ON si.sale_id = s.id WHERE s._deleted = 0 AND s.transaction_date >= ? AND s.transaction_date < ?${storeId ? " AND s.store_id = ?" : ""}`,
-    params,
-  );
-  return { cogs: res[0]?.total || 0, uncostedRevenue: res[0]?.uncosted || 0 };
+  const [res, retRes] = await Promise.all([
+    query<{ total: number; uncosted: number }>(
+      `SELECT SUM(si.quantity * si.cost_price) as total, ${UNCOSTED_REVENUE_SQL("si")} as uncosted FROM sale_items si JOIN sales s ON si.sale_id = s.id WHERE s._deleted = 0 AND s.transaction_date >= ? AND s.transaction_date < ?${storeId ? " AND s.store_id = ?" : ""}`,
+      params,
+    ),
+    query<{ returned_cogs: number; returned_uncosted: number }>(
+      `SELECT SUM(COALESCE(ri.quantity * COALESCE(si_exact.cost_price, si.avg_cost_price), (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)), 0)) as returned_cogs, ${RETURNED_UNCOSTED_REVENUE_SQL("si_exact", "si")} as returned_uncosted
+       FROM return_items ri
+       JOIN returns r ON ri.return_id = r.id
+       LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL)
+       ${RETURNED_COST_ROLLUP_SQL("si")} ON si.sale_id = r.sale_id AND si.product_id = ri.product_id
+       WHERE (ri._deleted = 0 OR ri._deleted IS NULL) AND (r._deleted = 0 OR r._deleted IS NULL) AND r.created_at >= ? AND r.created_at < ?${storeId ? " AND r.store_id = ?" : ""}`,
+      params,
+    ),
+  ]);
+  const grossCogs = res[0]?.total || 0;
+  const returnedCogs = retRes[0]?.returned_cogs || 0;
+  const grossUncosted = res[0]?.uncosted || 0;
+  const returnedUncosted = retRes[0]?.returned_uncosted || 0;
+  return {
+    cogs: grossCogs - returnedCogs,
+    uncostedRevenue: Math.max(0, grossUncosted - returnedUncosted),
+  };
 }
 
 // Cost value of the stock written off as damaged or lost in a [from, to] window:

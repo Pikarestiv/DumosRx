@@ -197,4 +197,21 @@ describe("Admin Store Details Profile & Owner Editing", () => {
       }),
     );
   });
+
+  it("allows editing other profile fields when legacy store_type is retail", async () => {
+    renderCards(makeStore({ store_type: "retail" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+    fireEvent.change(screen.getByLabelText(/store name/i), { target: { value: "Updated Retail Store" } });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() =>
+      expect(requestMock).toHaveBeenCalledWith("admin/stores/store-1", {
+        method: "PUT",
+        body: {
+          name: "Updated Retail Store",
+        },
+      }),
+    );
+  });
 });

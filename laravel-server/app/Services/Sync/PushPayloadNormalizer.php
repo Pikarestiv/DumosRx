@@ -126,7 +126,12 @@ class PushPayloadNormalizer
         if (in_array($change['table_name'], self::STORE_ID_BACKFILL_TABLES, true)) {
             if (empty($payload['store_id'])) {
                 if ($change['operation'] === 'INSERT') {
-                    if ($currentStoreId && ! ($change['table_name'] === 'products' && ($isSuperAdmin || count($allowedStoreIds) > 1))) {
+                    if ($change['table_name'] === 'product_addons' && ! empty($payload['parent_product_id'])) {
+                        $parentStoreId = \App\Models\Product::withTrashed()->whereKey($payload['parent_product_id'])->value('store_id');
+                        if ($parentStoreId) {
+                            $payload['store_id'] = $parentStoreId;
+                        }
+                    } elseif ($currentStoreId && ! (in_array($change['table_name'], ['products', 'product_addons'], true) && ($isSuperAdmin || count($allowedStoreIds) > 1))) {
                         $payload['store_id'] = $currentStoreId;
                     }
                 } else {
@@ -150,6 +155,18 @@ class PushPayloadNormalizer
             }
             if (array_key_exists('default_cost_price', $payload) && $payload['default_cost_price'] === '') {
                 $payload['default_cost_price'] = null;
+            }
+        }
+
+        if ($change['table_name'] === 'product_addons') {
+            if (array_key_exists('price_override', $payload)) {
+                $rawPrice = $payload['price_override'];
+                $payload['price_override'] = ($rawPrice === '' || $rawPrice === null || ! is_numeric($rawPrice) || (float) $rawPrice < 0)
+                    ? null
+                    : round((float) $rawPrice, 2);
+            }
+            if (array_key_exists('sort_order', $payload) && ($payload['sort_order'] === null || $payload['sort_order'] === '')) {
+                $payload['sort_order'] = 0;
             }
         }
 

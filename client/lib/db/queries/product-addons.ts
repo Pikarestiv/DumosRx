@@ -98,7 +98,6 @@ export async function getAddonsForParent(
      WHERE pa.parent_product_id = ?
        AND pa._deleted = 0
        AND p._deleted = 0
-       AND p.is_active = 1
        AND COALESCE(p.is_addon, 0) = 1${storeId ? " AND (p.store_id = ? OR p.store_id IS NULL)" : ""}
      ORDER BY pa.sort_order ASC, p.name ASC`,
     storeId ? [parentProductId, storeId] : [parentProductId],
@@ -125,7 +124,6 @@ export async function getAllActiveAddonLinksForStore(): Promise<
      WHERE pa._deleted = 0
        AND parent._deleted = 0
        AND p._deleted = 0
-       AND p.is_active = 1
        AND COALESCE(p.is_addon, 0) = 1${storeId ? " AND (parent.store_id = ? OR parent.store_id IS NULL)" : ""}
      ORDER BY pa.sort_order ASC, p.name ASC`,
     storeId ? [storeId] : [],
@@ -153,7 +151,7 @@ export async function getAvailableAddonProducts(
         WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1) as stock_quantity
      FROM products p
      LEFT JOIN categories c ON c.id = p.category_id AND c._deleted = 0
-     WHERE p._deleted = 0 AND p.is_active = 1 AND COALESCE(p.is_addon, 0) = 1`;
+     WHERE p._deleted = 0 AND COALESCE(p.is_addon, 0) = 1`;
   if (storeId) {
     sql += " AND (p.store_id = ? OR p.store_id IS NULL)";
     params.push(storeId);

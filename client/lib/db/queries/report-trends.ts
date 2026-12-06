@@ -5,7 +5,11 @@ import {
   getSmoothedExpensesByMonth,
   type SalesFilters,
 } from "./report-helpers";
-import { UNCOSTED_REVENUE_SQL } from "./uncosted-sql";
+import {
+  RETURNED_COST_ROLLUP_SQL,
+  RETURNED_UNCOSTED_REVENUE_SQL,
+  UNCOSTED_REVENUE_SQL,
+} from "./uncosted-sql";
 
 export async function getAdvancedMonthlySalesData(dateFilter: string, toFilter?: string, filters?: SalesFilters) {
   const storeId = getActiveStoreId();
@@ -37,8 +41,8 @@ export async function getAdvancedMonthlySalesData(dateFilter: string, toFilter?:
   );
   // See the matching comment on returnedCogsData in getBIMetrics above:
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L700
-  const rawMonthlyReturnedCogs = await query<{ month: string; returned_cogs: number; }>(
-    `SELECT strftime('%Y-%m', r.created_at, 'localtime') as month, SUM(COALESCE(ri.quantity * COALESCE(si_exact.cost_price, si.avg_cost_price), (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)), 0)) as returned_cogs FROM return_items ri JOIN returns r ON ri.return_id = r.id LEFT JOIN sales s ON s.id = r.sale_id LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL) LEFT JOIN (SELECT sale_id, product_id, SUM(cost_price * quantity) * 1.0 / NULLIF(SUM(quantity), 0) as avg_cost_price FROM sale_items GROUP BY sale_id, product_id) si ON si.sale_id = r.sale_id AND si.product_id = ri.product_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause} GROUP BY strftime('%Y-%m', r.created_at, 'localtime')`, p1Joined
+  const rawMonthlyReturnedCogs = await query<{ month: string; returned_cogs: number; returned_uncosted: number; }>(
+    `SELECT strftime('%Y-%m', r.created_at, 'localtime') as month, SUM(COALESCE(ri.quantity * COALESCE(si_exact.cost_price, si.avg_cost_price), (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)), 0)) as returned_cogs, ${RETURNED_UNCOSTED_REVENUE_SQL("si_exact", "si")} as returned_uncosted FROM return_items ri JOIN returns r ON ri.return_id = r.id LEFT JOIN sales s ON s.id = r.sale_id LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL) ${RETURNED_COST_ROLLUP_SQL("si")} ON si.sale_id = r.sale_id AND si.product_id = ri.product_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause} GROUP BY strftime('%Y-%m', r.created_at, 'localtime')`, p1Joined
   );
   // Merged by month in JS, the same way rawMonthlyData merges its two halves.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L707
@@ -48,11 +52,15 @@ export async function getAdvancedMonthlySalesData(dateFilter: string, toFilter?:
       ...rawMonthlyReturnedCogs.map((r) => r.month),
     ]),
   ).sort();
-  const rawMonthlyReturns = returnMonths.map((month) => ({
-    month,
-    refunds: rawMonthlyRefunds.find((r) => r.month === month)?.refunds || 0,
-    returned_cogs: rawMonthlyReturnedCogs.find((r) => r.month === month)?.returned_cogs || 0,
-  }));
+  const rawMonthlyReturns = returnMonths.map((month) => {
+    const retRow = rawMonthlyReturnedCogs.find((r) => r.month === month);
+    return {
+      month,
+      refunds: rawMonthlyRefunds.find((r) => r.month === month)?.refunds || 0,
+      returned_cogs: retRow?.returned_cogs || 0,
+      returned_uncosted: retRow?.returned_uncosted || 0,
+    };
+  });
 
   // Smoothed, not a raw SUM(amount) per month - see getSmoothedExpensesByMonth.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L722

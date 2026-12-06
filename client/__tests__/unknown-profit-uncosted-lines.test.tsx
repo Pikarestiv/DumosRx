@@ -230,4 +230,52 @@ describe("profit on sale lines without a cost", () => {
       expect(formatKnownMoney(0, (n) => `N${n}`)).toBe("N0");
     });
   });
+
+  describe("returns of uncosted lines and exact sale_item cost", () => {
+    it("nets returned uncosted lines across BI, P&L export, Finance, and Daily Close, and uses exact sale_item_id cost", async () => {
+      insertSale(db, "mixed-ret", MIXED_DAY, [
+        ["tracked", 6000, 4000],
+        ["tracked", 6000, 2500],
+        ["pizza", 4000, null],
+      ]);
+      const retTime = `${MIXED_DAY} 12:00:00`;
+      db.run(
+        `INSERT INTO returns (id, sale_id, user_id, total_refunded, created_at, _deleted) VALUES ('ret-1', 'mixed-ret', 'u1', 10000, '${retTime}', 0)`,
+      );
+      db.run(
+        `INSERT INTO return_items (id, return_id, sale_item_id, product_id, quantity, unit_price, subtotal, _deleted)
+         VALUES
+           ('ri-u', 'ret-1', 'mixed-ret-2', 'pizza', 1, 4000, 4000, 0),
+           ('ri-c', 'ret-1', 'mixed-ret-1', 'tracked', 1, 6000, 6000, 0)`,
+      );
+
+      const { fetchProfitLossReportData } = await import("@/lib/db/queries/reports");
+      const [plRow] = await fetchProfitLossReportData(monthBounds(MIXED_DAY).from, monthBounds(MIXED_DAY).to);
+      expect(plRow).toMatchObject({
+        Revenue: "6000.00",
+        COGS: "4000.00",
+        "Revenue Without Cost": "0.00",
+        "Gross Profit": "2000.00",
+      });
+
+      const { getCurrentMonthCOGS } = await import("@/lib/db/queries/finance");
+      expect(await getCurrentMonthCOGS(monthBounds(MIXED_DAY))).toEqual({ cogs: 4000, uncostedRevenue: 0 });
+
+      const { useBIData } = await import("@/lib/hooks/use-bi-data");
+      const bi = renderHook(() => useBIData({ from: MIXED_DAY, to: MIXED_DAY }, undefined, "overview"), { wrapper });
+      await waitFor(() => expect(bi.result.current.netSales).toBe(6000));
+      expect(bi.result.current.grossProfit).toBe(2000);
+      expect(bi.result.current.uncostedRevenue).toBe(0);
+
+      const { useDailyCloseData } = await import("@/lib/hooks/use-daily-close-data");
+      const close = renderHook(() => useDailyCloseData(MIXED_DAY, true), { wrapper });
+      await waitFor(() => expect(close.result.current.totalProfit).toBe(2000));
+      expect(close.result.current.uncostedRevenue).toBe(0);
+
+      const { getDailyCloseData } = await import("@/lib/db/queries/sales");
+      const dailyClose = await getDailyCloseData(MIXED_DAY, "restaurant");
+      const trackedReturn = dailyClose.returnItemsToday.find((ri) => ri.id === "ri-c");
+      expect(trackedReturn?.med_cost_price).toBe(2500);
+    });
+  });
 });

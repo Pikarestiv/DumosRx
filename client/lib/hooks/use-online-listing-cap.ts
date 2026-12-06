@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useStore } from "@/lib/context/store-context";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { useStorefrontSettings } from "@/lib/hooks/use-storefront-settings";
-import { countListedProducts } from "@/lib/db/queries/product-visibility";
+import { countListedProducts, getListedVariantGroups } from "@/lib/db/queries/product-visibility";
 import { queryKeys } from "@/lib/query-keys";
 import { listingCapState, type ListingCapState } from "@/lib/utils/storefront-entitlements";
 
@@ -21,5 +21,11 @@ export function useOnlineListingCap(): ListingCapState {
     enabled: cap !== null && storefrontOn,
   });
 
-  return { ...listingCapState(cap ?? null, storefrontOn, listed), tier: currentTier };
+  const { data: listedVariantGroups = [] } = useQuery({
+    ...queryKeys.products.onlineListedGroups(),
+    queryFn: getListedVariantGroups,
+    enabled: cap !== null && storefrontOn,
+  });
+
+  return { ...listingCapState(cap ?? null, storefrontOn, listed), listedVariantGroups, tier: currentTier };
 }

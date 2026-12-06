@@ -33,6 +33,10 @@ class PushRowWriter
 
         $conflict->forceFill(array_intersect_key($payload, array_flip($authoredColumns)));
         if ($tableName === 'product_addons') {
+            if (! array_key_exists('price_override', $payload)) {
+                $conflict->price_override = null;
+            }
+            $conflict->sort_order = (int) ($conflict->sort_order ?? 0);
             $conflict->_deleted = false;
         }
         $conflict->_version = (int) ($conflict->_version ?? 1) + 1;

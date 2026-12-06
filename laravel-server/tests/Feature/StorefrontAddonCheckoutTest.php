@@ -401,4 +401,70 @@ class StorefrontAddonCheckoutTest extends TestCase
         $this->assertSame('paid', $okRes->json('order.payment_status'));
         $this->assertCount(4, OnlineOrderItem::where('online_order_id', $okRes->json('order.id'))->get());
     }
+
+    public function test_inactive_is_active_flag_does_not_hide_restaurant_addons_from_catalog_or_checkout(): void
+    {
+        $garlic = $this->product('Garlic Dip', ['is_addon' => true, 'is_active' => false, 'is_available' => true, 'show_online' => false, 'selling_price' => 300]);
+        $this->linkAddon($this->pizza, $garlic, null, 0);
+
+        $products = $this->getJson('/api/v1/storefront/pizzeria-addons/products')->assertOk()->json('data');
+        $pizzaPayload = collect($products)->firstWhere('id', $this->pizza->id);
+        $this->assertSame([$garlic->id], array_column($pizzaPayload['addons'] ?? [], 'id'));
+
+        $this->postJson('/api/v1/storefront/pizzeria-addons/checkout', [
+            'customer_name' => 'Ada',
+            'customer_phone' => '08000000000',
+            'customer_email' => 'ada@example.com',
+            'payment_method' => 'in_store',
+            'items' => [
+                ['product_id' => $this->pizza->id, 'quantity' => 1, 'addons' => [['product_id' => $garlic->id, 'per_unit_quantity' => 1]]],
+            ],
+        ])->assertCreated();
+    }
+
+    public function test_paystack_checkout_accepts_binary_float_decimal_addon_totals(): void
+    {
+        $this->pizza->update(['selling_price' => 1.10]);
+        $sauce = $this->product('Herb Drizzle', ['is_addon' => true, 'show_online' => false, 'selling_price' => 2.20, 'strength' => '30ml']);
+        $this->linkAddon($this->pizza, $sauce, null, 0);
+
+        Http::fake([
+            'https://api.paystack.co/transaction/initialize' => Http::response([
+                'status' => true,
+                'data' => ['authorization_url' => 'https://paystack.test/pay', 'reference' => 'SF-FLOAT-1'],
+            ], 200),
+            'https://api.paystack.co/transaction/verify/SF-FLOAT-1' => Http::response([
+                'status' => true,
+                'data' => ['status' => 'success', 'amount' => 330, 'currency' => 'NGN'],
+            ], 200),
+        ]);
+
+        $rawItems = [
+            ['product_id' => $this->pizza->id, 'quantity' => 1, 'addons' => [['product_id' => $sauce->id, 'per_unit_quantity' => 1]]],
+        ];
+
+        $initRes = $this->postJson('/api/v1/storefront/pizzeria-addons/checkout/initialize', [
+            'customer_email' => 'buyer@example.com',
+            'items' => $rawItems,
+        ])->assertOk();
+        $this->assertEquals(3.3, (float) $initRes->json('amount'));
+
+        $okRes = $this->postJson('/api/v1/storefront/pizzeria-addons/checkout', [
+            'customer_name' => 'Ada',
+            'customer_phone' => '08000000000',
+            'customer_email' => 'buyer@example.com',
+            'payment_method' => 'paystack',
+            'paystack_reference' => 'SF-FLOAT-1',
+            'items' => $rawItems,
+        ])->assertCreated();
+
+        $order = \App\Models\OnlineOrder::with('items.product')->findOrFail($okRes->json('order.id'));
+        $html = view('emails.storefront._order_summary', [
+            'order' => $order,
+            'store' => $this->store,
+            'currency' => $order->currency ?: ($this->store->currency ?? 'USD'),
+        ])->render();
+        $this->assertStringContainsString('Large', $html);
+        $this->assertStringContainsString('30ml', $html);
+    }
 }

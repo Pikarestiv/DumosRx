@@ -361,4 +361,65 @@ describe("POS add-on picker, standalone guards & held-cart recall", () => {
     const childRow = document.querySelector("[data-parent-cart-line-id='line-p1']");
     expect(childRow).toBeTruthy();
   });
+
+  it("increments an already spot-sourced line on quick re-tap or scan and suppresses scan toast when rejected", () => {
+    const outOfStock = makeProduct({
+      id: "spot-1",
+      name: "Bespoke Gown",
+      unit_price: 25000,
+      barcode: "BESPOKE-1",
+      track_stock: true,
+      stock: 0,
+    });
+    const unavailable = makeProduct({
+      id: "unavail-1",
+      name: "Unavailable Dish",
+      unit_price: 4000,
+      barcode: "UNAVAIL-1",
+      track_stock: false,
+      is_available: false,
+    });
+
+    const { result: cartHook } = renderHook(() => usePOSCart([outOfStock, unavailable]));
+    act(() => {
+      cartHook.current.addToCart(outOfStock, {
+        isSpotSourced: true,
+        sourcingCost: 15000,
+        paymentSource: "cash_drawer",
+        partner: "Partner",
+      });
+    });
+
+    const { result: addHook } = renderHook(() =>
+      usePOSAddToCart({
+        cart: cartHook.current.cart,
+        addToCart: cartHook.current.addToCart,
+        isPrescriptionLocked: false,
+        canSellWithoutStock: false,
+        setSearchTerm: vi.fn(),
+        addonLinksByParent: {},
+      }),
+    );
+
+    let addedSpot = false;
+    act(() => {
+      addedSpot = addHook.current.handleAddToCart(outOfStock);
+    });
+    expect(addedSpot).toBe(true);
+    expect(cartHook.current.cart.find((i) => i.product_id === "spot-1")?.quantity).toBe(2);
+
+    const { result: scanHook } = renderHook(() =>
+      usePOSScan({
+        products: [outOfStock, unavailable],
+        searchTerm: "",
+        setSearchTerm: vi.fn(),
+        addToCart: addHook.current.handleAddToCart,
+      }),
+    );
+
+    successToasts.length = 0;
+    act(() => scanHook.current.handleScanSuccess("UNAVAIL-1"));
+    expect(successToasts).toHaveLength(0);
+    expect(cartHook.current.cart.find((i) => i.product_id === "unavail-1")).toBeUndefined();
+  });
 });

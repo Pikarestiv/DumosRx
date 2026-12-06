@@ -18,7 +18,7 @@ export function matchesCatalogStatus(product: Product, status: string, { owedByP
   if (status === "all" || product.status === status) return true;
   switch (status) {
     case "low_stock":
-      return product.stockQuantity <= product.reorderLevel;
+      return product.trackStock !== false && product.stockQuantity <= product.reorderLevel;
     case "expired":
       return !!product.expiryDate && new Date(product.expiryDate) < new Date();
     case "expiring_soon":

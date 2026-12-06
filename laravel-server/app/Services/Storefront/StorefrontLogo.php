@@ -31,7 +31,15 @@ class StorefrontLogo
     public static function url(Storefront $storefront, Store $branch): ?string
     {
         $logo = self::source($storefront, $branch);
+        if (! self::decode($logo)) {
+            return null;
+        }
 
-        return self::decode($logo) ? url("/api/v1/storefront/{$storefront->slug}/logo").'?v='.substr(sha1((string) $logo), 0, 12) : null;
+        $query = '?v='.substr(sha1((string) $logo), 0, 12);
+        if ($storefront->logo_url === null && $branch->logo_url !== null && $branch->store_slug !== $storefront->slug) {
+            $query .= '&branch='.urlencode((string) $branch->id);
+        }
+
+        return url("/api/v1/storefront/{$storefront->slug}/logo").$query;
     }
 }

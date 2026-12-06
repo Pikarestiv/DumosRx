@@ -7,7 +7,7 @@ interface Params {
   products: POSProduct[];
   searchTerm: string;
   setSearchTerm: (term: string) => void;
-  addToCart: (product: POSProduct) => void;
+  addToCart: (product: POSProduct) => boolean | void;
   onMultipleMatches?: (matches: POSProduct[], scannedBarcode: string) => void;
 }
 
@@ -38,9 +38,11 @@ export function usePOSScan({
         setSearchTerm("");
         return;
       }
-      addToCart(matches[0]);
+      const added = addToCart(matches[0]) !== false;
       setSearchTerm("");
-      toast.success(`Scanned: ${displayName(matches[0].name)}`);
+      if (added) {
+        toast.success(`Scanned: ${displayName(matches[0].name)}`);
+      }
     } else if (matches.length > 1) {
       if (onMultipleMatches) {
         onMultipleMatches(matches, scannedBarcode);

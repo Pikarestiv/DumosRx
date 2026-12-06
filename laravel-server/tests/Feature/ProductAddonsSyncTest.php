@@ -570,4 +570,113 @@ class ProductAddonsSyncTest extends TestCase
             Schema::enableForeignKeyConstraints();
         }
     }
+
+    public function test_store_can_delete_product_addon_link_after_unmarking_is_addon_or_leaving_restaurant(): void
+    {
+        $pizza = $this->makeProduct($this->restaurantStore, 'Margherita');
+        $cheese = $this->makeProduct($this->restaurantStore, 'Extra Cheese', true);
+        $link = $this->makeAddonLink($pizza, $cheese);
+
+        $cheese->update(['is_addon' => false]);
+        $this->restaurantStore->update(['store_type' => 'fashion']);
+
+        $response = $this->actingAs($this->restaurantOwner)
+            ->withHeader('X-Store-Id', $this->restaurantStore->id)
+            ->postJson('/api/v1/app/sync/push', [
+                'changes' => [[
+                    'table_name' => 'product_addons',
+                    'operation' => 'DELETE',
+                    'record_id' => $link->id,
+                    'payload' => ['_version' => 1],
+                ]],
+            ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('processed', 1);
+        $response->assertJsonCount(0, 'failed');
+        $this->assertTrue(ProductAddon::withTrashed()->findOrFail($link->id)->trashed());
+    }
+
+    public function test_multi_store_product_addons_insert_derives_parent_store_id_and_rejects_mismatched_store_id(): void
+    {
+        $secondStore = $this->makeStore($this->restaurantOwner, 'restaurant', 'Second Kitchen');
+        $pizza = $this->makeProduct($this->restaurantStore, 'Margherita');
+        $cheese = $this->makeProduct($this->restaurantStore, 'Extra Cheese', true);
+
+        $derivedId = (string) Str::uuid();
+        $okRes = $this->actingAs($this->restaurantOwner)
+            ->withHeader('X-Store-Id', $secondStore->id)
+            ->postJson('/api/v1/app/sync/push', [
+                'changes' => [[
+                    'table_name' => 'product_addons',
+                    'operation' => 'INSERT',
+                    'record_id' => $derivedId,
+                    'payload' => [
+                        'id' => $derivedId,
+                        'parent_product_id' => $pizza->id,
+                        'addon_product_id' => $cheese->id,
+                        'sort_order' => 1,
+                        '_version' => 1,
+                    ],
+                ]],
+            ]);
+
+        $okRes->assertStatus(200);
+        $okRes->assertJsonPath('processed', 1);
+        $this->assertSame($this->restaurantStore->id, ProductAddon::findOrFail($derivedId)->store_id);
+
+        $badId = (string) Str::uuid();
+        $badRes = $this->actingAs($this->restaurantOwner)
+            ->withHeader('X-Store-Id', $secondStore->id)
+            ->postJson('/api/v1/app/sync/push', [
+                'changes' => [[
+                    'table_name' => 'product_addons',
+                    'operation' => 'INSERT',
+                    'record_id' => $badId,
+                    'payload' => [
+                        'id' => $badId,
+                        'store_id' => $secondStore->id,
+                        'parent_product_id' => $pizza->id,
+                        'addon_product_id' => $cheese->id,
+                        '_version' => 1,
+                    ],
+                ]],
+            ]);
+
+        $badRes->assertStatus(200);
+        $badRes->assertJsonPath('processed', 0);
+        $badRes->assertJsonCount(1, 'failed');
+        $this->assertNull(ProductAddon::withTrashed()->find($badId));
+    }
+
+    public function test_update_revives_soft_deleted_product_addon_even_when_payload_omits_deleted_flag(): void
+    {
+        $pizza = $this->makeProduct($this->restaurantStore, 'Margherita');
+        $cheese = $this->makeProduct($this->restaurantStore, 'Extra Cheese', true);
+        $link = $this->makeAddonLink($pizza, $cheese, 500.0, 0, 1);
+        $link->forceFill(['_deleted' => true])->save();
+        $link->delete();
+
+        $res = $this->actingAs($this->restaurantOwner)
+            ->withHeader('X-Store-Id', $this->restaurantStore->id)
+            ->postJson('/api/v1/app/sync/push', [
+                'changes' => [[
+                    'table_name' => 'product_addons',
+                    'operation' => 'UPDATE',
+                    'record_id' => $link->id,
+                    'payload' => [
+                        'price_override' => 700,
+                        'sort_order' => 2,
+                        '_version' => 1,
+                    ],
+                ]],
+            ]);
+
+        $res->assertStatus(200);
+        $res->assertJsonPath('processed', 1);
+        $revived = ProductAddon::withTrashed()->findOrFail($link->id);
+        $this->assertFalse($revived->trashed());
+        $this->assertFalse((bool) $revived->_deleted);
+        $this->assertSame('700.00', $revived->price_override);
+    }
 }

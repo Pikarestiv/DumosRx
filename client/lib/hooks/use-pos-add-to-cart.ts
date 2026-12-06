@@ -11,7 +11,7 @@ import type {
 
 interface Params {
   cart: CartItem[];
-  addToCart: (product: Product, options?: AddToCartOptions) => void;
+  addToCart: (product: Product, options?: AddToCartOptions) => boolean | void;
   isPrescriptionLocked: boolean;
   canSellWithoutStock: boolean;
   setSearchTerm: (update: (term: string) => string) => void;
@@ -63,37 +63,46 @@ export function usePOSAddToCart({
   );
 
   const handleAddToCart = useCallback(
-    (product: Product) => {
+    (product: Product): boolean => {
       if (isPrescriptionLocked) {
         toast.info(
           "Cart is locked to this prescription. Edit the prescription to change medications.",
         );
-        return;
+        return false;
       }
       if (product.is_addon) {
-        addToCart(product);
-        setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-        return;
+        const added = addToCart(product) !== false;
+        if (added) setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
+        return added;
       }
       const needsShelfStock = product.track_stock !== false && product.is_available !== false;
       if (needsShelfStock && product.stock <= 0 && !canSellWithoutStock) {
-        const existingInCart = cart.find((item) => (item.product_id || item.id) === product.id);
-        if (existingInCart?.is_spot_sourced) {
-          addToCart(product);
-          setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-          return;
+        const existingInCart = cart.find(
+          (item) => (item.product_id || item.id) === product.id && item.is_spot_sourced,
+        );
+        if (existingInCart) {
+          const incremented =
+            addToCart(product, {
+              isSpotSourced: true,
+              sourcingCost: existingInCart.sourcing_cost,
+              paymentSource: existingInCart.sourcing_payment_source,
+              partner: existingInCart.sourcing_partner,
+            }) !== false;
+          if (incremented) setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
+          return incremented;
         }
         setSpotSourceProduct(product);
-        return;
+        return false;
       }
       const linkedAddons = addonLinksByParent[product.id] ?? [];
       if (linkedAddons.length > 0 && product.is_available !== false) {
         setAddonPickerTarget({ product, addons: linkedAddons });
         setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-        return;
+        return false;
       }
-      addToCart(product);
+      const added = addToCart(product) !== false;
       setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
+      return added;
     },
     [isPrescriptionLocked, canSellWithoutStock, cart, addToCart, setSearchTerm, addonLinksByParent],
   );

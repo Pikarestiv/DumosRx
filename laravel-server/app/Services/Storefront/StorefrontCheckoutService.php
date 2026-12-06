@@ -114,8 +114,8 @@ class StorefrontCheckoutService
         foreach ($items as $index => $item) {
             if (! empty($item['service_id'])) {
                 $unitPrice = (float) $services[$item['service_id']]->price;
-                $subtotal = $unitPrice * $item['quantity'];
-                $totalAmount += $subtotal;
+                $subtotal = round($unitPrice * $item['quantity'], 2);
+                $totalAmount = round($totalAmount + $subtotal, 2);
 
                 $orderItems[] = [
                     'service_id' => $item['service_id'],
@@ -130,8 +130,8 @@ class StorefrontCheckoutService
             $parentId = (string) $item['product_id'];
             $lineKey = 'line-'.$index;
             $parentUnitPrice = (float) $products[$parentId]->selling_price;
-            $parentSubtotal = $parentUnitPrice * $item['quantity'];
-            $totalAmount += $parentSubtotal;
+            $parentSubtotal = round($parentUnitPrice * $item['quantity'], 2);
+            $totalAmount = round($totalAmount + $parentSubtotal, 2);
 
             $orderItems[] = [
                 'line_key' => $lineKey,
@@ -154,7 +154,7 @@ class StorefrontCheckoutService
                 if ($addonError) {
                     return [0.0, [], $addonError, $productNames];
                 }
-                $totalAmount += $addonsSubtotal;
+                $totalAmount = round($totalAmount + $addonsSubtotal, 2);
                 array_push($orderItems, ...$addonLines);
             }
         }
@@ -164,7 +164,7 @@ class StorefrontCheckoutService
             return [0.0, [], $stockError, $productNames];
         }
 
-        return [(float) $totalAmount, $orderItems, null, $productNames];
+        return [round((float) $totalAmount, 2), $orderItems, null, $productNames];
     }
 
     /**

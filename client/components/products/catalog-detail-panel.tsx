@@ -187,33 +187,37 @@ export function CatalogDetailPanel({
         </div>
 
         {/* Action Buttons Row */}
-        <div className="grid grid-cols-3 gap-2 pt-1">
+        <div className={`grid gap-2 pt-1 ${product.trackStock === false ? "grid-cols-1" : "grid-cols-3"}`}>
           <Button
             onClick={() => onEditProduct(product)}
             className="bg-primary text-primary-foreground font-semibold rounded-xl text-xs h-9 hover:bg-primary/90"
           >
             Edit
           </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              router.push(
-                `/inventory/batches?action=adjust&productId=${product.id}`,
-              )
-            }
-            className="rounded-xl text-xs h-9 font-medium border-border"
-          >
-            Adjust stock
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              router.push(`/procurement/new?productId=${product.id}`)
-            }
-            className="rounded-xl text-xs h-9 font-medium border-border"
-          >
-            Add to order
-          </Button>
+          {product.trackStock !== false && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push(
+                    `/inventory/batches?action=adjust&productId=${product.id}`,
+                  )
+                }
+                className="rounded-xl text-xs h-9 font-medium border-border"
+              >
+                Adjust stock
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push(`/procurement/new?productId=${product.id}`)
+                }
+                className="rounded-xl text-xs h-9 font-medium border-border"
+              >
+                Add to order
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

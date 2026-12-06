@@ -101,7 +101,12 @@ function CatalogRowInner({
         iconClassName="h-4 w-4"
       />
     );
-  const stockColour = product.stockQuantity <= product.reorderLevel ? "text-destructive" : "text-primary";
+  const isUntracked = product.trackStock === false;
+  const stockColour = isUntracked
+    ? "text-muted-foreground"
+    : product.stockQuantity <= product.reorderLevel
+      ? "text-destructive"
+      : "text-primary";
   const row = (
     <div
       role="button"
@@ -144,11 +149,19 @@ function CatalogRowInner({
           <div className="pt-2.5 border-t border-border/50 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap min-w-0">
               <span
-                className={`text-[13px] font-semibold ${product.stockQuantity <= product.reorderLevel ? "text-orange-600 dark:text-orange-400" : "text-emerald-600 dark:text-emerald-400"}`}
+                className={`text-[13px] font-semibold ${
+                  isUntracked
+                    ? "text-muted-foreground"
+                    : product.stockQuantity <= product.reorderLevel
+                      ? "text-orange-600 dark:text-orange-400"
+                      : "text-emerald-600 dark:text-emerald-400"
+                }`}
               >
-                {showStockQuantity
-                  ? `${product.stockQuantity} ${product.baseUnit || "unit"}${product.stockQuantity === 1 ? "" : "s"}`
-                  : describeStock(product.stockQuantity, product.reorderLevel, false)}
+                {isUntracked
+                  ? "Made to order"
+                  : showStockQuantity
+                    ? `${product.stockQuantity} ${product.baseUnit || "unit"}${product.stockQuantity === 1 ? "" : "s"}`
+                    : describeStock(product.stockQuantity, product.reorderLevel, false)}
               </span>
               {owedQuantity > 0 && (
                 <span className="text-[10.5px] font-semibold text-amber-700 bg-amber-100 dark:bg-amber-500/20 dark:text-amber-400 px-1.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-500/30 whitespace-nowrap">
@@ -223,7 +236,9 @@ function CatalogRowInner({
             onSave={(val) => onSaveSellingPrice(product, val)}
           />
           <div className="flex flex-col items-start gap-0.5 min-w-0">
-            {showStockQuantity ? (
+            {isUntracked ? (
+              <div className="text-[13px] font-medium text-muted-foreground">Made to order</div>
+            ) : showStockQuantity ? (
               <EditableQuickNumberCell
                 displayValue={`${product.stockQuantity} ${product.baseUnit || "unit"}${product.stockQuantity === 1 ? "" : "s"}`}
                 displayClassName={`text-[13px] font-semibold ${stockColour}`}
@@ -245,16 +260,20 @@ function CatalogRowInner({
               </span>
             )}
           </div>
-          <EditableQuickNumberCell
-            displayValue={String(product.reorderLevel)}
-            displayClassName="text-[13px] text-muted-foreground"
-            value={product.reorderLevel}
-            parse={(raw) => parseInt(raw, 10)}
-            canEdit={canEdit}
-            hasTouchCapability={hasTouchCapability}
-            ariaLabel={`Edit reorder level for ${product.name} (${product.reorderLevel})`}
-            onSave={(val) => onSaveReorderLevel(product, val)}
-          />
+          {isUntracked ? (
+            <div className="text-[13px] text-muted-foreground">-</div>
+          ) : (
+            <EditableQuickNumberCell
+              displayValue={String(product.reorderLevel)}
+              displayClassName="text-[13px] text-muted-foreground"
+              value={product.reorderLevel}
+              parse={(raw) => parseInt(raw, 10)}
+              canEdit={canEdit}
+              hasTouchCapability={hasTouchCapability}
+              ariaLabel={`Edit reorder level for ${product.name} (${product.reorderLevel})`}
+              onSave={(val) => onSaveReorderLevel(product, val)}
+            />
+          )}
         </div>
       )}
     </div>

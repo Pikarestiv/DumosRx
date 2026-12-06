@@ -67,7 +67,7 @@ export function buildChildAddonCartItem(
     per_unit_qty: perUnitQty,
     price_override: addon.price_override,
     unit_price: effectivePrice,
-    original_unit_price: addon.product.unit_price,
+    original_unit_price: effectivePrice,
     quantity,
     subtotal: roundMoney(effectivePrice * quantity),
   };
@@ -168,13 +168,13 @@ export function updateCartSpotSourcing(
     );
     if (target?.is_spot_sourced && (hasShelfSibling || id.endsWith(":spot_sourced"))) {
       return {
-        cart: cart.filter((item) => item.id !== id),
+        cart: cart.filter((item) => item.id !== id && item.parent_cart_line_id !== id),
         removedName: target.name || "Spot-sourced item",
       };
     }
     if (!canSellWithoutStock && availableStock <= 0) {
       return {
-        cart: cart.filter((item) => item.id !== id),
+        cart: cart.filter((item) => item.id !== id && item.parent_cart_line_id !== id),
         removedName: target?.name || "Item",
       };
     }
@@ -232,9 +232,19 @@ export function updateCartSpotSourcing(
       sourcing_partner: config.partner ?? existing.sourcing_partner ?? "",
     };
 
-    const remainingCart = cart.filter(
-      (item) => item.id !== id && item.id !== spotLineId && item.id !== shelfLine.id,
-    );
+    const remainingCart = cart
+      .filter((item) => item.id !== id && item.id !== spotLineId && item.id !== shelfLine.id)
+      .map((item) => {
+        if (item.parent_cart_line_id !== id) return item;
+        const perUnit = Math.max(1, Math.round(item.per_unit_qty ?? 1));
+        const nextQty = perUnit * shelfQty;
+        return {
+          ...item,
+          parent_cart_line_id: shelfLine.id,
+          quantity: nextQty,
+          subtotal: roundMoney(item.unit_price * nextQty),
+        };
+      });
     return {
       cart: [...remainingCart, shelfLine, spotLine],
     };
@@ -295,7 +305,8 @@ export function buildQuantityOverrides(
   const overrides = new Map<string, number>([[id, newQuantity]]);
   for (const child of cart) {
     if (child.parent_cart_line_id === id) {
-      overrides.set(child.id, (child.per_unit_qty ?? 1) * newQuantity);
+      const perUnit = Math.max(1, Math.round(child.per_unit_qty ?? 1));
+      overrides.set(child.id, perUnit * newQuantity);
     }
   }
   return overrides;
@@ -307,19 +318,25 @@ export function applyCartQuantityUpdate(
   newQuantity: number,
   parentLine?: CartItem,
 ): CartItem[] {
+  const nextPerUnit =
+    parentLine && parentLine.quantity > 0
+      ? Math.max(1, Math.round(newQuantity / parentLine.quantity))
+      : null;
+  const resolvedQuantity =
+    nextPerUnit !== null && parentLine ? nextPerUnit * parentLine.quantity : Math.max(1, Math.round(newQuantity));
+
   return cart.map((item) => {
     if (item.id === id) {
       return {
         ...item,
-        quantity: newQuantity,
-        subtotal: roundMoney(item.unit_price * newQuantity),
-        ...(parentLine && parentLine.quantity > 0
-          ? { per_unit_qty: Number((newQuantity / parentLine.quantity).toFixed(4)) }
-          : {}),
+        quantity: resolvedQuantity,
+        subtotal: roundMoney(item.unit_price * resolvedQuantity),
+        ...(nextPerUnit !== null ? { per_unit_qty: nextPerUnit } : {}),
       };
     }
     if (item.parent_cart_line_id === id) {
-      const childQty = (item.per_unit_qty ?? 1) * newQuantity;
+      const perUnit = Math.max(1, Math.round(item.per_unit_qty ?? 1));
+      const childQty = perUnit * resolvedQuantity;
       return {
         ...item,
         quantity: childQty,

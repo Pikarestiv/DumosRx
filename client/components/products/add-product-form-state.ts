@@ -28,9 +28,10 @@ export function useProductAddonsState(
   open: boolean,
   editingProductId: string | undefined,
   storeType: string | undefined,
+  sessionSeq = 0,
 ) {
   const [draftProductId, setDraftProductId] = useState(() => crypto.randomUUID());
-  const sourceKey = `${open}:${editingProductId ?? "new"}`;
+  const sourceKey = `${open}:${editingProductId ?? "new"}:${sessionSeq}`;
   const [edits, setEdits] = useState<{ key: string; rows: EditableAddonRow[] } | null>(null);
 
   const addonsQuery = useQuery({
@@ -39,7 +40,7 @@ export function useProductAddonsState(
     enabled: open && Boolean(editingProductId) && storeType === "restaurant",
   });
 
-  const isDirty = edits?.key === sourceKey;
+  const isDirty = open && edits?.key === sourceKey;
   const loadedRows: EditableAddonRow[] = (addonsQuery.data ?? []).map((row) => ({
     addon_product_id: row.addon_product_id,
     name: row.addon_name,

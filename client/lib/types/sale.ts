@@ -131,6 +131,7 @@ export interface ReturnItemDetail {
   subtotal: number;
   cost_price?: number;
   med_cost_price?: number;
+  exact_cost_price?: number | null;
 }
 
 export interface StockSettlementRecord {

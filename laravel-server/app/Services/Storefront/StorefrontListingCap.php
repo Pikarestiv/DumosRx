@@ -67,7 +67,7 @@ class StorefrontListingCap
             return false;
         }
 
-        if ($model->exists && $model->getOriginal('show_online')) {
+        if ($model->exists && $model->getOriginal('show_online') && ! $model->getOriginal('is_addon')) {
             return false;
         }
 

@@ -96,3 +96,7 @@ export async function countListedProducts(): Promise<number> {
   );
   return Number(rows[0]?.listed ?? 0);
 }
+
+export async function getListedVariantGroups(): Promise<string[]> {
+  return Array.from(await listedGroups(storeScope()));
+}

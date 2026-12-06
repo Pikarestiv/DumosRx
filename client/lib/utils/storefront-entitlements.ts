@@ -49,6 +49,7 @@ export interface ListingCapState {
   applies: boolean;
   cap: number | null;
   listed: number;
+  listedVariantGroups?: string[];
   atCap: boolean;
   overCap: boolean;
   remaining: number | null;

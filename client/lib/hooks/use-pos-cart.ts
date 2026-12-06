@@ -167,27 +167,65 @@ export function usePOSCart(products: Product[]) {
       const parentLine = currentItem.parent_cart_line_id
         ? cart.find((item) => item.id === currentItem.parent_cart_line_id)
         : undefined;
+      if (parentLine && parentLine.quantity > 0) {
+        const perUnit = Math.max(1, Math.round(newQuantity / parentLine.quantity));
+        const snappedQty = perUnit * parentLine.quantity;
+        if (snappedQty > currentItem.quantity && !currentItem.is_spot_sourced) {
+          const validation = validateDemandIncrease(
+            sumTrackedDemandByProduct(cart),
+            sumTrackedDemandByProduct(cart, new Map([[id, snappedQty]])),
+            (pid) => productMap.get(pid),
+            canSellWithoutStock,
+          );
+          if (validation.blocked) {
+            if (validation.unavailableName) refuseUnavailable(validation.unavailableName);
+            else if (validation.insufficientStock !== undefined) {
+              toast.warning(formatInsufficientStock(validation.insufficientStock, canSeeQuantities));
+            }
+            return;
+          }
+        }
+      }
       setCart((prev) => applyCartQuantityUpdate(prev, id, newQuantity, parentLine));
     },
     [products, cart, setCart, removeFromCart, canSeeQuantities, canSellWithoutStock, refuseUnavailable],
   );
 
   const addToCart = useCallback(
-    (product: Product, options?: AddToCartOptions) => {
+    (product: Product, options?: AddToCartOptions): boolean => {
       if (product.is_addon) {
         toast.error("Add-on items cannot be sold on their own. Select a main menu item first.");
-        return;
+        return false;
       }
       if (product.is_available === false) {
         refuseUnavailable(product.name);
-        return;
+        return false;
       }
 
       const addons = options?.addons ?? [];
       for (const addon of addons) {
         if (addon.product.is_available === false) {
           refuseUnavailable(addon.product.name);
-          return;
+          return false;
+        }
+      }
+
+      if (
+        options?.isSpotSourced &&
+        !options.forceNewInstance &&
+        options.quantity === undefined &&
+        options.sellingPrice === undefined &&
+        addons.length === 0
+      ) {
+        const existingSpot = cart.find(
+          (item) =>
+            !item.parent_cart_line_id &&
+            item.is_spot_sourced &&
+            getCartLineProductId(item) === product.id,
+        );
+        if (existingSpot) {
+          updateQuantity(existingSpot.id, existingSpot.quantity + 1);
+          return true;
         }
       }
 
@@ -213,10 +251,10 @@ export function usePOSCart(products: Product[]) {
             ),
           );
           toast.success(`${displayName(product.name)} added as spot-sourced`);
-          return;
+          return true;
         }
         updateQuantity(existingItem.id, existingItem.quantity + (options?.quantity ?? 1));
-        return;
+        return true;
       }
 
       const untracked = product.track_stock === false;
@@ -239,7 +277,7 @@ export function usePOSCart(products: Product[]) {
           else if (validation.insufficientStock !== undefined) {
             toast.warning(formatInsufficientStock(validation.insufficientStock, canSeeQuantities));
           }
-          return;
+          return false;
         }
         for (const warn of validation.backorderWarnings) {
           toast.warning(formatBackorderWarning(warn.stock, warn.projected, canSeeQuantities));
@@ -252,6 +290,7 @@ export function usePOSCart(products: Product[]) {
       } else if (product.stock > 0 || untracked) {
         toast.success(`${displayName(product.name)} added to cart`);
       }
+      return true;
     },
     [products, cart, setCart, updateQuantity, displayName, canSeeQuantities, canSellWithoutStock, refuseUnavailable],
   );
@@ -305,11 +344,14 @@ export function usePOSCart(products: Product[]) {
       setStoreIsResellerSale(value);
       if (!value) {
         setCart((prev) =>
-          prev.map((item) => ({
-            ...item,
-            unit_price: item.original_unit_price,
-            subtotal: roundMoney(item.original_unit_price * item.quantity),
-          })),
+          prev.map((item) => {
+            const restoredPrice = item.price_override ?? item.original_unit_price;
+            return {
+              ...item,
+              unit_price: restoredPrice,
+              subtotal: roundMoney(restoredPrice * item.quantity),
+            };
+          }),
         );
         setMarkupType(null);
       }

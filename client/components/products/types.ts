@@ -50,6 +50,7 @@ export const transformProduct = (apiData: ProductWithDetails): Product => {
     variantGroup: apiData.variant_group || "",
     isAddon: apiData.is_addon === 1,
     status: (() => {
+      if (!tracksStock) return "active";
       const stock = Number(apiData.stock_quantity) || 0;
       const reorder = Number(apiData.reorder_level) || 0;
       // Fix: If expiry_date is explicitly literal string "null" or JS null, handle it.

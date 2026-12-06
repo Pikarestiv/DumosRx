@@ -132,6 +132,9 @@ export function StoreProfileEditDialog({
                     {opt.label}
                   </SelectItem>
                 ))}
+                {active.values.store_type === "retail" && (
+                  <SelectItem value="retail">Retail (Legacy)</SelectItem>
+                )}
               </SelectContent>
             </Select>
             {active.errors.store_type ? (

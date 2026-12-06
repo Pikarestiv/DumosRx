@@ -72,9 +72,7 @@ class AdminStoreProfileService
             $current = $store->{$field};
 
             if ($field === 'vat_percentage') {
-                $sameVat = ($incoming === null && $current === null)
-                    || ($incoming !== null && $current !== null && (float) $incoming === (float) $current);
-                if ($sameVat) {
+                if ((float) $incoming === (float) ($current ?? 0)) {
                     continue;
                 }
             } elseif ($incoming === $current) {
@@ -90,7 +88,7 @@ class AdminStoreProfileService
     private function normalizeField(string $field, mixed $value): mixed
     {
         if ($field === 'vat_percentage') {
-            return $value === null || $value === '' ? null : round((float) $value, 2);
+            return $value === null || $value === '' ? 0.0 : round((float) $value, 2);
         }
 
         $trimmed = is_string($value) ? trim($value) : $value;

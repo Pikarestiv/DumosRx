@@ -247,4 +247,92 @@ describe("POS cart add-on instances, proportional scaling & aggregated stock", (
     expect(qtyMap.get("pizza-1")).toBe(3);
     expect(qtyMap.get("addon-cheese")).toBe(2);
   });
+
+  it("steps child add-ons in integer parent multiples, preserves price_override when toggling reseller off, and cascades spot-sourcing split/removal", () => {
+    const pizza = menuProduct();
+    const cheese = menuProduct({ id: "addon-cheese", name: "Extra Cheese", unit_price: 500, is_addon: true });
+
+    const { result } = renderHook(() => usePOSCart([pizza, cheese]));
+
+    act(() => {
+      result.current.addToCart(pizza, {
+        quantity: 2,
+        addons: [{ product: cheese, per_unit_qty: 2, price_override: 450 }],
+      });
+    });
+
+    const parent = result.current.cart.find((i) => !i.parent_cart_line_id);
+    expect(parent).toBeDefined();
+    if (!parent) return;
+    const child = result.current.cart.find((i) => i.parent_cart_line_id === parent.id);
+    expect(child).toBeDefined();
+    if (!child) return;
+    expect(child.quantity).toBe(4);
+    expect(child.original_unit_price).toBe(450);
+
+    // Snaps non-multiple manual edit to integer multiple of parent quantity (2).
+    act(() => {
+      result.current.updateQuantity(child.id, 5);
+    });
+    expect(result.current.cart.find((i) => i.id === child.id)?.quantity).toBe(6);
+
+    // Toggling reseller mode on then off restores price_override (450) rather than catalog 500 or clobbering it.
+    act(() => {
+      result.current.setIsResellerSale(true);
+    });
+    act(() => {
+      result.current.setIsResellerSale(false);
+    });
+    const afterReseller = result.current.cart.find((i) => i.id === child.id);
+    expect(afterReseller?.unit_price).toBe(450);
+    expect(afterReseller?.original_unit_price).toBe(450);
+
+    // Splitting parent across on-hand (1) + spot-sourced (1) rebinds & rescales child cleanly to shelfLine (perUnit 3 * shelfQty 1 = 3).
+    act(() => {
+      result.current.updateSpotSourcing(
+        parent.id,
+        { isSpotSourced: true, sourcingCost: 3000, paymentSource: "cash_drawer", partner: "Partner", quantity: 1 },
+        { isSplit: true, shelfQuantity: 1, spotQuantity: 1 },
+      );
+    });
+    const parentsAfterSplit = result.current.cart.filter((i) => !i.parent_cart_line_id);
+    const childrenAfterSplit = result.current.cart.filter((i) => i.parent_cart_line_id);
+    expect(parentsAfterSplit).toHaveLength(2);
+    expect(childrenAfterSplit).toHaveLength(1);
+    const shelfParent = parentsAfterSplit.find((i) => !i.is_spot_sourced);
+    const spotParent = parentsAfterSplit.find((i) => i.is_spot_sourced);
+    expect(shelfParent).toBeDefined();
+    expect(spotParent).toBeDefined();
+    if (!shelfParent || !spotParent) return;
+    expect(childrenAfterSplit[0].parent_cart_line_id).toBe(shelfParent.id);
+    expect(childrenAfterSplit[0].quantity).toBe(3);
+
+    // Removing the spot-sourced split line leaves shelf parent + its child untouched.
+    act(() => {
+      result.current.updateSpotSourcing(spotParent.id, null);
+    });
+    expect(result.current.cart.filter((i) => !i.parent_cart_line_id)).toHaveLength(1);
+    expect(result.current.cart.filter((i) => i.parent_cart_line_id === shelfParent.id)).toHaveLength(1);
+
+    // Stripping spot-sourcing on a spot-sourced parent with its own child add-on cascades removal to that child.
+    act(() => {
+      result.current.addToCart(pizza, {
+        quantity: 1,
+        forceNewInstance: true,
+        isSpotSourced: true,
+        sourcingCost: 3000,
+        paymentSource: "cash_drawer",
+        partner: "Partner",
+        addons: [{ product: cheese, per_unit_qty: 1, price_override: 450 }],
+      });
+    });
+    const dedicatedSpot = result.current.cart.find((i) => i.is_spot_sourced && !i.parent_cart_line_id);
+    expect(dedicatedSpot).toBeDefined();
+    if (!dedicatedSpot) return;
+    expect(result.current.cart.filter((i) => i.parent_cart_line_id === dedicatedSpot.id)).toHaveLength(1);
+    act(() => {
+      result.current.updateSpotSourcing(dedicatedSpot.id, null);
+    });
+    expect(result.current.cart.filter((i) => i.parent_cart_line_id === dedicatedSpot.id)).toHaveLength(0);
+  });
 });

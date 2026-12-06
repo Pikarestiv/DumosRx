@@ -120,4 +120,63 @@ describe("product-addons queries and POS grid filtering", () => {
     const { result: allResult } = renderHook(() => usePOSProductFilter(posProducts, "", "all"));
     expect(allResult.current.filteredProducts.map((p) => p.id)).toEqual(["p1"]);
   });
+
+  it("exposes is_addon = 1 rows in add-on queries even when is_active = 0 (A-440)", async () => {
+    insertProduct("pizza", "Chicken Pizza", 4500, 0);
+    db.run(
+      `INSERT INTO products (id, name, selling_price, is_addon, category_id, store_id, track_stock, is_available, is_active, _deleted)
+       VALUES ('legacy-cheese', 'Extra Cheese', 500, 1, 'cat-addons', 'store-1', 0, 1, 0, 0)`,
+    );
+    await queries.saveProductAddonsForParent("pizza", [
+      { addon_product_id: "legacy-cheese", price_override: 450, sort_order: 0 },
+    ]);
+
+    expect((await queries.getAddonsForParent("pizza")).map((a) => a.addon_product_id)).toEqual(["legacy-cheese"]);
+    expect((await queries.getAllActiveAddonLinksForStore())["pizza"]?.map((a) => a.addon_product_id)).toEqual(["legacy-cheese"]);
+    expect((await queries.getAvailableAddonProducts()).map((a) => a.id)).toEqual(["legacy-cheese"]);
+  });
+
+  it("preserves _deleted: 0 for product_addons revivals in push-request and remaps id_map.product_addons in push-response", async () => {
+    const { mapBatchPayloads } = await import("@/lib/db/sync-engine/push-request");
+    const { applyDuplicateNameIdMap } = await import("@/lib/db/sync-engine/push-response");
+
+    const mapped = await mapBatchPayloads([
+      {
+        id: 1,
+        table_name: "product_addons",
+        operation: "UPDATE",
+        record_id: "pa-1",
+        payload: JSON.stringify({ id: "pa-1", price_override: 400, _deleted: 0, _version: 1 }),
+        created_at: new Date().toISOString(),
+        retry_count: 0,
+      },
+      {
+        id: 2,
+        table_name: "products",
+        operation: "UPDATE",
+        record_id: "p-1",
+        payload: JSON.stringify({ id: "p-1", name: "Burger", _deleted: 0, _version: 1 }),
+        created_at: new Date().toISOString(),
+        retry_count: 0,
+      },
+    ]);
+
+    expect((mapped[0].payload as Record<string, unknown>)._deleted).toBe(0);
+    expect(" _deleted" in mapped[1].payload || "_deleted" in (mapped[1].payload as Record<string, unknown>)).toBe(false);
+
+    db.run(
+      `INSERT INTO products (id, name, selling_price, is_addon, store_id, _deleted) VALUES ('p1', 'Pizza', 4500, 0, 'store-1', 0), ('a1', 'Cheese', 500, 1, 'store-1', 0)`,
+    );
+    db.run(
+      `INSERT INTO product_addons (id, store_id, parent_product_id, addon_product_id, _deleted) VALUES ('local-pa', 'store-1', 'p1', 'a1', 0)`,
+    );
+    db.run(
+      `INSERT INTO _sync_queue (table_name, operation, record_id, payload, created_at) VALUES ('product_addons', 'UPDATE', 'local-pa', '{"id":"local-pa"}', datetime('now'))`,
+    );
+
+    await applyDuplicateNameIdMap({ product_addons: { "local-pa": "server-pa" } });
+
+    expect(db.exec("SELECT id FROM product_addons")[0].values).toEqual([["server-pa"]]);
+    expect(db.exec("SELECT record_id FROM _sync_queue WHERE table_name = 'product_addons'")[0].values).toEqual([["server-pa"]]);
+  });
 });

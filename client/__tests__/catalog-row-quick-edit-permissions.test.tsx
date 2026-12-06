@@ -103,4 +103,13 @@ describe("CatalogRow inventory permission props", () => {
     expect(screen.queryByText("Low stock")).not.toBeNull();
     expect(container.textContent).not.toContain("4 units");
   });
+
+  it("shows non-editable Made to order label and hides quick stock controls for untracked items", () => {
+    renderRow({
+      product: { ...product, name: "Custom Pizza", trackStock: false, stockQuantity: 0 },
+    });
+    expect(screen.queryByText("Made to order")).not.toBeNull();
+    expect(screen.queryByLabelText(/Edit stock quantity/)).toBeNull();
+    expect(screen.queryByLabelText(/Edit reorder level/)).toBeNull();
+  });
 });

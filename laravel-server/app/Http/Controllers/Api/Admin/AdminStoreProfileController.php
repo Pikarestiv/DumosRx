@@ -52,6 +52,11 @@ class AdminStoreProfileController extends AdminBaseController
             'paystack_account_number_last4' => 'prohibited',
         ]);
 
+        $store = \App\Models\Store::withTrashed()->find($id);
+        if (! $store) {
+            return response()->json(['error' => 'Store not found'], 404);
+        }
+
         return $this->withErrorResponse('Update Store Profile', 'Failed to update store profile', function () use ($request, $validated, $id) {
             $store = $this->storeProfileService->updateStoreProfile($id, $validated, (string) $request->user()->id);
 

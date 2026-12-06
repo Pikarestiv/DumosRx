@@ -315,7 +315,6 @@ class StorefrontCatalogService
             ->whereNull('products.deleted_at')
             ->where('products.user_id', $store->user_id)
             ->where(fn ($sq) => $sq->where('products.store_id', $store->id)->orWhereNull('products.store_id'))
-            ->where('products.is_active', true)
             ->where('products.is_addon', true)
             ->where('products.is_controlled', false);
     }

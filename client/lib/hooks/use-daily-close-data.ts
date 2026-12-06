@@ -204,7 +204,11 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
     });
 
     returnItemsToday.forEach((item) => {
-      const cost = item.cost_price || item.med_cost_price || 0;
+      if (item.exact_cost_price === null) {
+        uncostedSales = Math.max(0, uncostedSales - item.subtotal);
+        return;
+      }
+      const cost = item.cost_price ?? item.exact_cost_price ?? item.med_cost_price ?? 0;
       totalCostPrice -= cost * item.quantity;
     });
 

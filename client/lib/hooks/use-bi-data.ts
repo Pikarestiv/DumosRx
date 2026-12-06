@@ -83,7 +83,11 @@ export function useBIData(
   // rather than subtracted into netProfit - see docs/STOCK_LOSS_METRIC.md.
   const stockLoss = metrics?.stockLossData[0]?.total || 0;
 
-  const uncostedRevenue = metrics?.cogsData[0]?.uncosted || 0;
+  const uncostedRevenue = Math.max(
+    0,
+    (metrics?.cogsData[0]?.uncosted || 0) -
+      (metrics?.returnedCogsData[0]?.returned_uncosted || 0),
+  );
   const grossMarginKnown = profitIsKnown(netSales, uncostedRevenue);
   const grossProfit = netSales - uncostedRevenue - totalCogs;
   const netProfit = grossProfit - totalExpenses;

@@ -41,7 +41,10 @@ export function validateStoreProfileEdit(values: StoreProfileEditValues): StoreP
   if (values.name.trim().length < 2) {
     errors.name = "Store name must be at least 2 characters.";
   }
-  if (!STORE_TYPE_VALUES.includes(values.store_type as (typeof STORE_TYPE_VALUES)[number])) {
+  if (
+    !STORE_TYPE_VALUES.includes(values.store_type as (typeof STORE_TYPE_VALUES)[number]) &&
+    values.store_type !== "retail"
+  ) {
     errors.store_type = "Select a valid store type.";
   }
   if (values.email.trim() !== "" && !EMAIL_PATTERN.test(values.email.trim())) {

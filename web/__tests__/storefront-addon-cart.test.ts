@@ -144,12 +144,35 @@ describe("web cart store v3 & add-on repricing", () => {
     const updated = useCartStore.getState().carts.bistro;
     expect(updated).toHaveLength(2);
     expect(updated[0].price).toBe(7500);
+    expect(updated[0].lineId).toBe("pizza-1::cheese:2");
     expect(updated[0].addons).toEqual([
       { productId: "cheese", name: "Extra Cheese", price: 450, perUnitQuantity: 2 },
     ]);
     expect(updated[1].addons).toEqual([
       { productId: "cheese", name: "Extra Cheese", price: 450, perUnitQuantity: 1 },
     ]);
-    expect(toastInfoMock).toHaveBeenCalled();
+    expect(toastInfoMock).toHaveBeenCalledWith("cart.repriced:Chicken Pizza, Chicken Pizza");
+
+    // Dropping an add-on even when parent & remaining add-on prices didn't change still sets lineMoved and rebuilds lineId.
+    toastInfoMock.mockClear();
+    useCartStore.setState({
+      carts: {
+        bistro: [
+          {
+            id: "stale-key",
+            lineId: "stale-key",
+            productId: "pizza-1",
+            name: "Chicken Pizza",
+            price: 7500,
+            quantity: 1,
+            addons: [{ productId: "unlinked-dip", name: "Old Dip", price: 300, perUnitQuantity: 1 }],
+          },
+        ],
+      },
+    });
+    const r2 = renderHook(() => useCartRepricing("bistro"));
+    await waitFor(() => expect(r2.result.current.pricesLoading).toBe(false));
+    expect(useCartStore.getState().carts.bistro[0].lineId).toBe("pizza-1");
+    expect(toastInfoMock).toHaveBeenCalledWith("cart.repriced:Chicken Pizza");
   });
 });

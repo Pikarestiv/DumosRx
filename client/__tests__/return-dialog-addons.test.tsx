@@ -157,4 +157,66 @@ describe("ReturnDialog parent/child selection UI", () => {
     // Remaining refundable out of 8000 after 7900 already refunded is capped at 100.
     expect(screen.getByTestId("return-refund-preview").textContent).toContain("100");
   });
+
+  it("resets selection when closed and excludes already-fully-returned lines upon reopening", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const sale: SaleWithDetails = {
+      id: "sale-ui-1",
+      transaction_number: "DRX-UI-1",
+      subtotal: 8500,
+      discount_total: 500,
+      tax_amount: 0,
+      total_amount: 8000,
+      payment_method: "cash",
+    };
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <ReturnDialog open onOpenChange={vi.fn()} sale={sale} onSuccess={vi.fn()} currencyCode="NGN" />
+      </QueryClientProvider>,
+    );
+
+    const parentRow = (await waitFor(() => {
+      const el = document.querySelector("tr[data-sale-item-id='si-p1']");
+      if (!el) throw new Error("not rendered");
+      return el;
+    })) as HTMLElement;
+    const parentCheckbox = parentRow.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    fireEvent.click(parentCheckbox);
+    expect(parentCheckbox.checked).toBe(true);
+
+    // Record return of si-p1 and simulate dialog closing then reopening on the same sale.
+    db.run(
+      `INSERT INTO returns (id, sale_id, user_id, total_refunded, created_at, _deleted)
+       VALUES ('ret-p1', 'sale-ui-1', 'cashier-1', 6588, '2026-01-01', 0)`,
+    );
+    db.run(
+      `INSERT INTO return_items (id, return_id, sale_item_id, product_id, quantity, unit_price, subtotal, _deleted)
+       VALUES ('ri-p1', 'ret-p1', 'si-p1', 'pizza', 1, 7000, 7000, 0)`,
+    );
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ReturnDialog open={false} onOpenChange={vi.fn()} sale={sale} onSuccess={vi.fn()} currencyCode="NGN" />
+      </QueryClientProvider>,
+    );
+    await queryClient.invalidateQueries();
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ReturnDialog open onOpenChange={vi.fn()} sale={sale} onSuccess={vi.fn()} currencyCode="NGN" />
+      </QueryClientProvider>,
+    );
+
+    const reopenedParentCheckbox = (await waitFor(() => {
+      const cb = document.querySelector("tr[data-sale-item-id='si-p1'] input[type='checkbox']") as HTMLInputElement | null;
+      if (!cb || !cb.disabled) throw new Error("not updated");
+      return cb;
+    }));
+    expect(reopenedParentCheckbox.checked).toBe(false);
+
+    const cheeseCheckbox = document.querySelector("tr[data-sale-item-id='si-c1'] input[type='checkbox']") as HTMLInputElement;
+    fireEvent.click(cheeseCheckbox);
+    expect(screen.getByTestId("return-refund-preview").textContent).toContain("470");
+    expect(screen.getByTestId("return-refund-preview").textContent).not.toContain("7,");
+  });
 });

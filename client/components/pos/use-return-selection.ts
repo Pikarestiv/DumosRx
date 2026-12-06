@@ -20,9 +20,60 @@ export interface ServiceSelection {
 export function useReturnSelection(
   saleItems: SaleItemDetail[],
   saleServices: SaleServiceDetail[],
+  sessionKey = "",
 ) {
-  const [selectedItems, setSelectedItems] = useState<Map<string, ItemSelection>>(new Map());
-  const [selectedServices, setSelectedServices] = useState<Map<string, ServiceSelection>>(new Map());
+  const [selectionState, setSelectionState] = useState<{
+    key: string;
+    items: Map<string, ItemSelection>;
+    services: Map<string, ServiceSelection>;
+  }>({
+    key: sessionKey,
+    items: new Map(),
+    services: new Map(),
+  });
+
+  const selectedItems =
+    selectionState.key === sessionKey ? selectionState.items : new Map<string, ItemSelection>();
+  const selectedServices =
+    selectionState.key === sessionKey ? selectionState.services : new Map<string, ServiceSelection>();
+
+  const setSelectedItems = (
+    updater: (prev: Map<string, ItemSelection>) => Map<string, ItemSelection>,
+  ) => {
+    setSelectionState((prev) => {
+      const baseItems = prev.key === sessionKey ? prev.items : new Map<string, ItemSelection>();
+      const baseServices =
+        prev.key === sessionKey ? prev.services : new Map<string, ServiceSelection>();
+      return {
+        key: sessionKey,
+        items: updater(baseItems),
+        services: baseServices,
+      };
+    });
+  };
+
+  const setSelectedServices = (
+    updater: (prev: Map<string, ServiceSelection>) => Map<string, ServiceSelection>,
+  ) => {
+    setSelectionState((prev) => {
+      const baseItems = prev.key === sessionKey ? prev.items : new Map<string, ItemSelection>();
+      const baseServices =
+        prev.key === sessionKey ? prev.services : new Map<string, ServiceSelection>();
+      return {
+        key: sessionKey,
+        items: baseItems,
+        services: updater(baseServices),
+      };
+    });
+  };
+
+  const resetSelection = () => {
+    setSelectionState({
+      key: sessionKey,
+      items: new Map(),
+      services: new Map(),
+    });
+  };
 
   const handleToggleItem = (itemId: string, maxQty: number, includeChildren = false) => {
     setSelectedItems((prev) => {
@@ -111,29 +162,44 @@ export function useReturnSelection(
     });
   };
 
-  const itemsToReturn: ReturnableItem[] = Array.from(selectedItems.entries())
-    .filter(([_, val]) => val.selected)
-    .map(([id, val]) => ({
-      ...(saleItems?.find((si) => si.id === id) as SaleItemDetail),
-      returnQuantity: val.quantity,
-      discardQuantity: val.discardQuantity,
-      discardReason: val.discardReason,
-    }));
+  const itemsToReturn: ReturnableItem[] = Array.from(selectedItems.entries()).flatMap(
+    ([id, val]): ReturnableItem[] => {
+      if (!val.selected) return [];
+      const match = saleItems?.find((si) => si.id === id);
+      if (!match) return [];
+      const maxReturnable = getMaxReturnable(match);
+      if (maxReturnable <= 0) return [];
+      const returnQuantity = Math.min(val.quantity, maxReturnable);
+      return [
+        {
+          ...match,
+          returnQuantity,
+          discardQuantity: Math.min(val.discardQuantity, returnQuantity),
+          discardReason: val.discardReason,
+        },
+      ];
+    },
+  );
 
-  const servicesToReturn: ReturnableService[] = Array.from(selectedServices.entries())
-    .filter(([_, val]) => val.selected)
-    .map(([id, val]) => {
+  const servicesToReturn: ReturnableService[] = Array.from(selectedServices.entries()).flatMap(
+    ([id, val]): ReturnableService[] => {
+      if (!val.selected) return [];
       const s = saleServices.find((ss) => ss.id === id);
-      return {
-        id,
-        saleServiceId: id,
-        serviceId: s?.service_id || null,
-        serviceName: s?.service_name || s?.name || "Service",
-        quantity: s?.quantity || 1,
-        returnQuantity: val.quantity,
-        unitPrice: s?.unit_price || 0,
-      };
-    });
+      const maxReturnable = s ? Math.max(0, (s.quantity || 1) - (s.returned_quantity || 0)) : 0;
+      if (!s || maxReturnable <= 0) return [];
+      return [
+        {
+          id,
+          saleServiceId: id,
+          serviceId: s.service_id || null,
+          serviceName: s.service_name || s.name || "Service",
+          quantity: s.quantity || 1,
+          returnQuantity: Math.min(val.quantity, maxReturnable),
+          unitPrice: s.unit_price || 0,
+        },
+      ];
+    },
+  );
 
   return {
     selectedItems,
@@ -144,6 +210,7 @@ export function useReturnSelection(
     handleDiscardReasonChange,
     handleToggleService,
     handleServiceQtyChange,
+    resetSelection,
     itemsToReturn,
     servicesToReturn,
   };

@@ -150,20 +150,26 @@ test.describe('Restaurant menu items Phase 1A', () => {
     await expect(dialog.locator('#isAddon')).toHaveAttribute('aria-checked', 'true');
     await dialog.getByRole('button', { name: /^Add Menu item$/i }).last().click();
     await page.getByRole('button', { name: 'Continue Anyway' }).click();
-    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Add Product/i }).click();
     dialog = page.getByRole('dialog');
     await dialog.locator('#name').fill('Pepperoni Pizza');
     await dialog.locator('#sellingPrice').fill('4500');
     await dialog.getByRole('button', { name: /Additional Details/i }).click();
-    await dialog.locator('#trackStock').click();
-    await dialog.locator('#addonPicker').click();
+    const trackStock = dialog.locator('#trackStock');
+    await expect(trackStock).toBeVisible();
+    await trackStock.focus();
+    await trackStock.press('Space');
+    await expect(trackStock).toHaveAttribute('aria-checked', 'false');
+    const addonPicker = dialog.locator('#addonPicker');
+    await addonPicker.focus();
+    await addonPicker.press('Enter');
     await page.getByRole('option', { name: /Extra Cheese/i }).click();
     await dialog.getByLabel(/Price override for extra cheese/i).fill('400');
     await dialog.getByRole('button', { name: /^Add Menu item$/i }).last().click();
     await page.getByRole('button', { name: 'Continue Anyway' }).click();
-    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     const addonProd = await queryLocalDb<{ is_addon: number | null }>(
       page,
@@ -172,7 +178,7 @@ test.describe('Restaurant menu items Phase 1A', () => {
     expect(addonProd).toEqual([{ is_addon: 1 }]);
     const links = await queryLocalDb<{ price_override: number | null }>(
       page,
-      "SELECT price_override FROM product_addons WHERE deleted_at IS NULL",
+      "SELECT price_override FROM product_addons WHERE _deleted = 0",
     );
     expect(links).toEqual([{ price_override: 400 }]);
   });
@@ -204,7 +210,7 @@ test.describe('Restaurant menu items Phase 1A', () => {
     const search = page.getByPlaceholder(/Search products/i).filter({ visible: true }).first();
     await search.fill('888001');
     await search.press('Enter');
-    await expect(page.locator('[data-cart-item-id]')).toHaveCount(0);
+    await expect(page.locator('[data-cart-item-id]').filter({ visible: true })).toHaveCount(0);
     await search.fill('');
 
     await page.getByRole('button', { name: /Chicken Pizza/i }).first().click();
@@ -213,7 +219,8 @@ test.describe('Restaurant menu items Phase 1A', () => {
     await picker.getByRole('button', { name: /Increase extra cheese quantity/i }).click();
     await picker.getByRole('button', { name: /^Add to cart$/i }).click();
 
-    await expect(page.locator('[data-cart-item-id]')).toHaveCount(1);
+    await expect(page.locator('[data-cart-item-id]:not([data-parent-cart-line-id])').filter({ visible: true })).toHaveCount(1);
+    await expect(page.locator('[data-parent-cart-line-id]').filter({ visible: true })).toHaveCount(1);
     const receipt = await payCash(page);
     await expect(receipt.getByText(/Extra Cheese/i).first()).toBeVisible();
     await closeReceipt(page);
@@ -236,9 +243,9 @@ test.describe('Restaurant menu items Phase 1A', () => {
     returnDialog = page.getByRole('dialog').filter({ hasText: 'Process Return & Refund' });
     const cheeseRow = returnDialog.locator('[data-parent-line-id]');
     await cheeseRow.getByRole('checkbox').check();
-    const qtyCell = cheeseRow.getByRole('cell').nth(3);
-    await cheeseRow.getByRole('button').first().click();
-    await expect(qtyCell).toHaveText('1');
+    const cheeseQtyInput = cheeseRow.getByRole('cell').nth(3).getByRole('spinbutton');
+    await cheeseRow.getByRole('button', { name: 'Decrease return quantity' }).click();
+    await expect(cheeseQtyInput).toHaveValue('1');
     await returnDialog.getByLabel('Reason for Return').fill('One extra returned');
     await returnDialog.getByRole('button', { name: /Confirm Return & Refund/i }).click();
     await page.getByRole('button', { name: /Yes, Process Return/i }).click();

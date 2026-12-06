@@ -42,13 +42,18 @@ interface ReturnDialogProps {
   currencyCode?: string;
 }
 
-export function ReturnDialog({
+export function ReturnDialog(props: ReturnDialogProps) {
+  if (!props.open || !props.sale) return null;
+  return <ReturnDialogContent {...props} sale={props.sale} />;
+}
+
+function ReturnDialogContent({
   open,
   onOpenChange,
   sale,
   onSuccess,
   currencyCode,
-}: ReturnDialogProps) {
+}: Omit<ReturnDialogProps, "sale"> & { sale: SaleWithDetails }) {
   const { user } = useAuth();
   const { storeType } = useStore();
   const [reason, setReason] = useState("");
@@ -83,16 +88,15 @@ export function ReturnDialog({
     handleDiscardReasonChange,
     handleToggleService,
     handleServiceQtyChange,
+    resetSelection,
     itemsToReturn,
     servicesToReturn,
   } = useReturnSelection(saleItems, saleServices);
 
   const spotSourcedProductIds = useMemo(
-    () => extractSpotSourcedProductIds(sale?.payment_details),
-    [sale?.payment_details],
+    () => extractSpotSourcedProductIds(sale.payment_details),
+    [sale.payment_details],
   );
-
-  if (!sale) return null;
 
   const itemsSubtotal = itemsToReturn.reduce(
     (sum, item) => sum + (item.unit_price || 0) * item.returnQuantity,
@@ -139,6 +143,21 @@ export function ReturnDialog({
     setShowConfirm(true);
   };
 
+  const resetFormState = () => {
+    resetSelection();
+    setReason("");
+    setShowConfirm(false);
+    setFreshSale(null);
+    setIncludeLinkedExtras(false);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      resetFormState();
+    }
+    onOpenChange(nextOpen);
+  };
+
   const handleSubmit = async () => {
     if (returnMutation.isPending) return;
     try {
@@ -152,6 +171,7 @@ export function ReturnDialog({
         servicesToReturn,
         currencyCode,
       });
+      resetFormState();
       onSuccess();
       onOpenChange(false);
     } catch {
@@ -163,7 +183,7 @@ export function ReturnDialog({
     <>
       <ResponsiveModal
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={handleOpenChange}
         title={
           <span className="flex items-center gap-2">
             <RotateCcw className="h-5 w-5 text-accent" />
@@ -176,7 +196,7 @@ export function ReturnDialog({
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
               disabled={returnMutation.isPending}
             >
               Cancel

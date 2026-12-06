@@ -234,7 +234,7 @@
   - Extend `client/e2e/restaurant-menu-items.spec.ts` to cover creating add-ons, linking with `price_override`, POS picker + standalone refusal on scan/recall, receipt nesting, and partial return (`pizza only` vs `1 of 2 extras`).
   - **Verify:** `cd web && npx vitest run __tests__/guides.test.ts` and `cd client && npx vitest run __tests__/did-you-know-*`.
 
-- [ ] **Task 19: Full verification & logged-in browser checks**
+- [x] **Task 19: Full verification & logged-in browser checks** (owner-approved local MySQL `php artisan migrate` + `npm run test:schema` tracked in `ACT-007`)
   - `laravel-server`: `php artisan test`, `composer run analyse`, `./vendor/bin/pint --test` (plus owner-approved `php artisan migrate`).
   - `client`: `npx tsc --noEmit`, `npx vitest run`, `eslint`, Playwright E2E (`restaurant-menu-items.spec.ts` across viewports and roles), plus owner-approved `npm run test:schema`.
   - `web`: `npx tsc --noEmit`, `npx vitest run`, `eslint`.

@@ -3,6 +3,9 @@
 namespace App\Services\Sync;
 
 use App\Models\ProductAddon;
+use App\Models\Store;
+use App\Support\StoreTypes;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class ProductAddonLinkService
 {
@@ -50,5 +53,62 @@ class ProductAddonLinkService
         }
 
         return ProductAddon::create($attributes);
+    }
+
+    public function includeInPull(bool $isSuperAdmin, ?array $tenantScope): bool
+    {
+        if ($isSuperAdmin) {
+            return true;
+        }
+
+        if ($tenantScope === null || $tenantScope['storeIds'] === []) {
+            return false;
+        }
+
+        return Store::withTrashed()
+            ->whereIn('id', $tenantScope['storeIds'])
+            ->pluck('store_type')
+            ->contains(fn ($type) => StoreTypes::normalize($type) === 'restaurant');
+    }
+
+    public function saveOrRecoverConflict(
+        ProductAddon $model,
+        PushRowWriter $rowWriter,
+        array $payload,
+        array &$hasSyncedAtCache,
+        $now,
+    ): ?ProductAddon {
+        try {
+            $model->save();
+
+            return null;
+        } catch (UniqueConstraintViolationException $e) {
+            $winner = ProductAddon::withTrashed()
+                ->where('parent_product_id', $model->parent_product_id)
+                ->where('addon_product_id', $model->addon_product_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $winner) {
+                throw $e;
+            }
+
+            $rowWriter->reviveConflictTarget($winner, 'product_addons', $payload, $hasSyncedAtCache, $now);
+
+            return $winner;
+        }
+    }
+
+    public function reviveIfDeleted(ProductAddon $model): void
+    {
+        if (! $model->trashed() && ! $model->getAttribute('_deleted')) {
+            return;
+        }
+        $model->setAttribute('_deleted', false);
+        if ($model->trashed()) {
+            $model->restore();
+        } else {
+            $model->save();
+        }
     }
 }

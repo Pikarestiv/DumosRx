@@ -2197,9 +2197,10 @@ value back:
   for non-restaurant stores, and cannot become true while the product already
   has active `product_addons` children).
 - `product_addons` enforces a DB unique constraint on `(parent_product_id, addon_product_id)`
-  and reuses/reactivates soft-deleted rows idempotently (`ProductAddon`), validates
+  and reuses/reactivates soft-deleted rows idempotently (`ProductAddon`; on sync push
+  `ProductAddonLinkService::saveOrRecoverConflict()` / `reviveIfDeleted()`), validates
   same-store ownership on sync push, pulls ONLY for `restaurant` stores and
-  `super_admin` (`SyncPullQuery` / `CountsSyncedTableRows`), and dirties parent
+  `super_admin` (`ProductAddonLinkService::includeInPull()`, `CountsSyncedTableRows`), and dirties parent
   storefronts even on soft-delete restore. `StorefrontAddonPricer` validates
   linked `addons[].per_unit_quantity`, rejects standalone `is_addon` orders,
   and persists `online_order_items.parent_line_id` + `sale_items.parent_line_id`.

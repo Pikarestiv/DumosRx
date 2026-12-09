@@ -20,6 +20,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Sync\LegacyServicesPullGate;
 use App\Services\Sync\PeerSyncFreshnessService;
+use App\Services\Sync\ProductAddonLinkService;
 use App\Services\Sync\PullPager;
 use App\Services\Sync\PullRowMapper;
 use App\Services\Sync\PullTenantScope;
@@ -34,9 +35,7 @@ use App\Services\Sync\SyncOwnershipResolver;
 use App\Services\Sync\SyncWriteAuthorizer;
 use App\Services\Web\SyncPayloadMapper;
 use App\Services\Web\UserDeviceTracker;
-use App\Support\StoreTypes;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -328,7 +327,7 @@ class SyncController extends Controller
                             $guardCorrected = $behaviourGuard->corrects($change['table_name'], $model);
                             $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
                             if ($model instanceof ProductAddon) {
-                                $resolvedWinner = $this->saveProductAddonOrRecoverConflict($model, $rowWriter, $payload, $hasSyncedAtCache, $now);
+                                $resolvedWinner = app(ProductAddonLinkService::class)->saveOrRecoverConflict($model, $rowWriter, $payload, $hasSyncedAtCache, $now);
                                 if ($resolvedWinner !== null) {
                                     $model = $resolvedWinner;
                                     $idMap[$recordId] = $resolvedWinner->id;
@@ -541,13 +540,8 @@ class SyncController extends Controller
                                         $model->restore();
                                     }
                                 }
-                            } elseif ($change['table_name'] === 'product_addons' && $model instanceof Model && \method_exists($model, 'trashed') && \method_exists($model, 'restore') && ($model->trashed() || $model->getAttribute('_deleted'))) {
-                                $model->setAttribute('_deleted', false);
-                                if ($model->trashed()) {
-                                    $model->restore();
-                                } else {
-                                    $model->save();
-                                }
+                            } elseif ($model instanceof ProductAddon) {
+                                app(ProductAddonLinkService::class)->reviveIfDeleted($model);
                             }
                         }
                     } elseif ($change['operation'] === 'DELETE') {
@@ -741,7 +735,7 @@ class SyncController extends Controller
             ? null
             : $scoper->resolvePullTenantScope($user, $request);
 
-        if (! $isStoresOnlyOverride && $this->shouldIncludeProductAddonsInPull($isSuperAdmin, $tenantScope)) {
+        if (! $isStoresOnlyOverride && app(ProductAddonLinkService::class)->includeInPull($isSuperAdmin, $tenantScope)) {
             $tables[] = 'product_addons';
         }
 
@@ -937,49 +931,5 @@ class SyncController extends Controller
         ];
 
         return $map[$tableName] ?? null;
-    }
-
-    private function shouldIncludeProductAddonsInPull(bool $isSuperAdmin, ?array $tenantScope): bool
-    {
-        if ($isSuperAdmin) {
-            return true;
-        }
-
-        if ($tenantScope === null || $tenantScope['storeIds'] === []) {
-            return false;
-        }
-
-        return Store::withTrashed()
-            ->whereIn('id', $tenantScope['storeIds'])
-            ->pluck('store_type')
-            ->contains(fn ($type) => StoreTypes::normalize($type) === 'restaurant');
-    }
-
-    private function saveProductAddonOrRecoverConflict(
-        ProductAddon $model,
-        PushRowWriter $rowWriter,
-        array $payload,
-        array &$hasSyncedAtCache,
-        $now,
-    ): ?ProductAddon {
-        try {
-            $model->save();
-
-            return null;
-        } catch (UniqueConstraintViolationException $e) {
-            $winner = ProductAddon::withTrashed()
-                ->where('parent_product_id', $model->parent_product_id)
-                ->where('addon_product_id', $model->addon_product_id)
-                ->lockForUpdate()
-                ->first();
-
-            if (! $winner) {
-                throw $e;
-            }
-
-            $rowWriter->reviveConflictTarget($winner, 'product_addons', $payload, $hasSyncedAtCache, $now);
-
-            return $winner;
-        }
     }
 }

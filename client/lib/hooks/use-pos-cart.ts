@@ -12,11 +12,11 @@ import {
   calculateTax,
   calculateDiscountAmount,
   calculateTotal,
-  roundMoney,
 } from "@/lib/utils/pos-calculations";
 import type { POSProduct as Product } from "@/lib/types/product";
 export type { POSProduct as Product } from "@/lib/types/product";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { usePOSCartDiscount, usePOSCartReseller } from "./use-pos-cart-pricing";
 import {
   usePOSCartStore, clearPOSCartContents, restorePOSCart, repriceCartFromCatalog,
   buildNewCartItem, buildNewServiceCartItem, applySpotSourcingConfig, updateCartSpotSourcing,
@@ -39,46 +39,12 @@ export function usePOSCart(products: Product[]) {
   const { canSeeQuantities } = useStockVisibility();
   const cart = usePOSCartStore((state) => state.cart);
   const setCart = usePOSCartStore((state) => state.setCart);
-  const discount = usePOSCartStore((state) => state.discount);
-  const setStoreDiscount = usePOSCartStore((state) => state.setDiscount);
-  const discountType = usePOSCartStore((state) => state.discountType);
-  const setStoreDiscountType = usePOSCartStore((state) => state.setDiscountType);
-  const redeemedOption = usePOSCartStore((state) => state.redeemedOption);
-  const setRedeemedOption = usePOSCartStore((state) => state.setRedeemedOption);
-  const isResellerSale = usePOSCartStore((state) => state.isResellerSale);
-  const setStoreIsResellerSale = usePOSCartStore((state) => state.setIsResellerSale);
-  const markupType = usePOSCartStore((state) => state.markupType);
-  const setMarkupType = usePOSCartStore((state) => state.setMarkupType);
   const isHydrated = useHydrated();
 
-  const setDiscount = useCallback((value: number) => {
-    setStoreDiscount(value);
-    setRedeemedOption(null);
-  }, [setStoreDiscount, setRedeemedOption]);
-
-  const setDiscountType = useCallback((type: "fixed" | "percentage") => {
-    setStoreDiscountType(type);
-    setRedeemedOption(null);
-  }, [setStoreDiscountType, setRedeemedOption]);
-
-  const redeemReward = useCallback(
-    (option: { id: string; label: string; points_cost: number; discount_value: number }) => {
-      setStoreDiscount(option.discount_value);
-      setStoreDiscountType("fixed");
-      setRedeemedOption({
-        id: option.id,
-        label: option.label,
-        pointsCost: option.points_cost,
-        discountValue: option.discount_value,
-      });
-    },
-    [setStoreDiscount, setStoreDiscountType, setRedeemedOption],
-  );
-
-  const clearRedemption = useCallback(() => {
-    setStoreDiscount(0);
-    setRedeemedOption(null);
-  }, [setStoreDiscount, setRedeemedOption]);
+  const {
+    discount, setDiscount, discountType, setDiscountType, redeemedOption, redeemReward, clearRedemption,
+  } = usePOSCartDiscount(canUseLoyaltyProgram);
+  const { isResellerSale, setIsResellerSale, markupType, setMarkupType, updateUnitPrice } = usePOSCartReseller();
 
   useEffect(() => {
     if (products.length === 0) return;
@@ -91,11 +57,6 @@ export function usePOSCart(products: Product[]) {
       );
     }
   }, [products, cart, setCart]);
-
-  useEffect(() => {
-    if (!canUseLoyaltyProgram && redeemedOption) clearRedemption();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canUseLoyaltyProgram, redeemedOption]);
 
   const subtotal = useMemo(() => calculateSubtotal(cart), [cart]);
   const calculatedDiscount = useMemo(() => calculateDiscountAmount(subtotal, discount, discountType), [subtotal, discount, discountType]);
@@ -324,39 +285,6 @@ export function usePOSCart(products: Product[]) {
       }
     },
     [cart, updateQuantity, setCart, displayName],
-  );
-
-  const updateUnitPrice = useCallback(
-    (id: string, newPrice: number) => {
-      setCart((prev) =>
-        prev.map((item) => {
-          if (item.id !== id) return item;
-          const clamped = Math.max(newPrice, 0);
-          return { ...item, unit_price: clamped, subtotal: roundMoney(clamped * item.quantity) };
-        }),
-      );
-    },
-    [setCart],
-  );
-
-  const setIsResellerSale = useCallback(
-    (value: boolean) => {
-      setStoreIsResellerSale(value);
-      if (!value) {
-        setCart((prev) =>
-          prev.map((item) => {
-            const restoredPrice = item.price_override ?? item.original_unit_price;
-            return {
-              ...item,
-              unit_price: restoredPrice,
-              subtotal: roundMoney(restoredPrice * item.quantity),
-            };
-          }),
-        );
-        setMarkupType(null);
-      }
-    },
-    [setStoreIsResellerSale, setCart, setMarkupType],
   );
 
   const clearCart = useCallback(() => {

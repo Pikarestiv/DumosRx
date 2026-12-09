@@ -82,7 +82,7 @@ stateDiagram-v2
    - Revokes all `personal_access_tokens` linked to that store to prevent stale headless clients from hitting APIs.
 5. **`Expiry Reminders & Lapse`** (server, daily):
    - `subscriptions:remind` (10:00 Africa/Lagos) emails the owner at fixed days before `end_date` (yearly 30/14/7/3/2/1, monthly 7/3/2/1, trials 7/3/2/1 or 3/2/1 for trials of 14 days or less) and once after `end_date` while still inside the grace window. Logged per `subscription_id + milestone + end_date` in `subscription_reminders`. See `laravel-server/AGENTS.md` "Subscription expiry reminder emails".
-   - `subscriptions:expire` (02:00 UTC) sets `status = 'expired'` only after `end_date + grace_period_days`. In practice the stored statuses are `active`, `expired` and `cancelled`; "trial" is `is_trial = 1` and "grace" is derived from `end_date`, not stored.
+   - `subscriptions:expire` (02:00 UTC) sets `status = 'expired'` only after `end_date + grace_period_days`. In practice the stored statuses are `active`, `expired` and `cancelled`; "trial" is `is_trial = 1` and "grace" is derived from `end_date`, not stored. Once grace ends, `SubscriptionService::resolveEffectivePlan()` returns `free` (status flip or not); the till keeps working on the Free plan rather than locking. The reminder emails show dates only (DD/MM/YYYY, the UTC calendar day) and list what stops on Free per plan.
 
 ---
 

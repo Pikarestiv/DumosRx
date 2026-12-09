@@ -239,7 +239,8 @@ class SendSubscriptionRemindersCommandTest extends TestCase
         $mail = new SubscriptionExpiryReminderMail($this->subscribe($owner, 30), $owner, 1);
 
         $mail->assertHasSubject('Your DumosRx Pro subscription expires tomorrow');
-        $mail->assertSeeInHtml('20/01/2027 14:30');
+        $mail->assertSeeInHtml('20/01/2027');
+        $mail->assertDontSeeInHtml('14:30');
         $mail->assertSeeInHtml('https://client.example.test/settings/billing', false);
         $mail->assertSeeInHtml('https://www.example.test/#pricing', false);
         $mail->assertSeeInHtml('https://wa.me/2348031234567', false);
@@ -268,6 +269,7 @@ class SendSubscriptionRemindersCommandTest extends TestCase
         $mail = new SubscriptionExpiryReminderMail($this->subscribe($owner, 30), $owner, -1);
 
         $mail->assertHasSubject('Your DumosRx Pro subscription has expired');
-        $mail->assertSeeInHtml('23/01/2027 14:30');
+        $mail->assertSeeInHtml('23/01/2027');
+        $mail->assertDontSeeInHtml('UTC');
     }
 }

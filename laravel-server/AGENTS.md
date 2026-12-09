@@ -3702,6 +3702,29 @@ sent synchronously like `funnel:remind`).
   and `end_date + grace_period_days`; nothing is sent after grace.
 - **Days left are UTC calendar days** (`startOfDay` diff in Carbon), so the
   1-day email truthfully says "tomorrow". Never compute this with MySQL `NOW()`.
+- **Dates are date-only (`DD/MM/YYYY`), the UTC calendar day of `end_date`**
+  (grace end = that day + `grace_period_days`), never a time or "UTC". This is
+  the same calendar the days-left count uses, so the date can never contradict
+  the subject ("tomorrow" always names tomorrow's date). An `end_date` late in
+  the UTC evening falls on the next day in Lagos, so the shown date is at most
+  one day early, never late.
+- **What stops on Free is one map:** `SubscriptionExpiryReminderMail::LOST_ON_FREE`,
+  keyed by lowercased `plan_name` (trials use their tier's list). Each line is
+  backed by enforcement: cloud sync (`SyncGate::validateSync`), staff cap 1
+  (`SubscriptionService::enforceStaffLimits`, oldest kept), storefront
+  (`StorefrontEntitlements`, Pro/Enterprise only; Starter's seed has
+  `store_url` off), Procurement/Expenses/advanced reports/loyalty/AI assistant
+  (client `useFeatureGate`), end-of-day email (`SendEndOfDaySummaries`). Update
+  it when the seed tiers in `database/seeders/data/subscription_plans.json`
+  change. An unmapped plan gets one general sentence instead of the list.
+- **The grace notice** (milestone `0`) says the plan's features keep working
+  until the grace end date and then the account moves to the Free plan, which
+  is what `resolveEffectivePlan()` does: after grace it returns `free`, whether
+  or not `subscriptions:expire` has flipped the status yet; the till is not
+  locked (`LicenseGuard` lets an expired subscription through as Free).
+  `SubscriptionExpiryReminderMailTest` renders every plan, trial/paid,
+  milestone and WhatsApp combination and fails on placeholders, raw values,
+  times or relative links.
 - **Idempotent and re-armable:** each send claims a row in
   `subscription_reminders` (unique `subscription_id + milestone + end_date`)
   via `insertOrIgnore` before mailing; a failed send deletes its claim, logs, and

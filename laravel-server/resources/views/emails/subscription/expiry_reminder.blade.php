@@ -12,21 +12,30 @@
     <p>Hi {{ $owner->first_name ?: 'there' }},</p>
 
     @if ($expired)
-        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $lapsedVerb }} on <strong>{{ $expiresAt }} UTC</strong>. Your account is now in its grace period, and {{ $planName }} features keep working until <strong>{{ $graceEndsAt }} UTC</strong>.</p>
+        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $lapsedVerb }} on <strong>{{ $expiresAt }}</strong>. {{ $planName }} features keep working until <strong>{{ $graceEndsAt }}</strong>. After that, your account moves to the Free plan.</p>
     @elseif ($daysLeft <= 0)
-        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $verb }} today, at <strong>{{ $expiresAt }} UTC</strong>.</p>
+        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $verb }} today, <strong>{{ $expiresAt }}</strong>.</p>
     @elseif ($daysLeft === 1)
-        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $verb }} tomorrow, <strong>{{ $expiresAt }} UTC</strong>. This is the last reminder before it {{ $isTrial ? 'ends' : 'expires' }}.</p>
+        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $verb }} tomorrow, <strong>{{ $expiresAt }}</strong>. This is the last reminder before it {{ $verb }}.</p>
     @elseif ($daysLeft === 2)
-        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $verb }} in 2 days, on <strong>{{ $expiresAt }} UTC</strong>. {{ $isTrial ? 'Subscribing' : 'Renewing' }} now keeps everything running without a break.</p>
+        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $verb }} in 2 days, on <strong>{{ $expiresAt }}</strong>. {{ $isTrial ? 'Subscribing' : 'Renewing' }} now keeps everything running without a break.</p>
     @else
-        <p>This is a reminder that your DumosRx {{ $planName }} {{ $product }} {{ $verb }} in {{ $daysLeft }} days, on <strong>{{ $expiresAt }} UTC</strong>.</p>
+        <p>This is a reminder that your DumosRx {{ $planName }} {{ $product }} {{ $verb }} in {{ $daysLeft }} days, on <strong>{{ $expiresAt }}</strong>.</p>
     @endif
 
-    @if ($isTrial)
-        <p>If you do not choose a paid plan, your account moves to the Free plan after a short grace period, and features and limits that are not part of the Free plan stop applying.</p>
+    @unless ($expired)
+        <p>{{ $isTrial ? 'If you do not choose a paid plan' : 'If it is not renewed' }}, your account moves to the Free plan after a short grace period.</p>
+    @endunless
+
+    @if ($lostOnFree)
+        <p>On the Free plan:</p>
+        <ul>
+            @foreach ($lostOnFree as $item)
+                <li>{{ $item }}</li>
+            @endforeach
+        </ul>
     @else
-        <p>If it is not renewed, your account moves to the Free plan after a short grace period, and features and limits that are not part of the Free plan stop applying.</p>
+        <p>Features and limits that are not part of the Free plan stop working.</p>
     @endif
 
     <p>You can compare what each plan includes on the <a href="{{ $pricingUrl }}">pricing page</a>.</p>

@@ -48,6 +48,24 @@ describe("deterministic sync push ordering and parent-child chunk grouping", () 
     ]);
   });
 
+  it("pushes sale_services after their sale and return_services after their return (MySQL sale_id/return_id foreign keys)", () => {
+    const queue = [
+      item("return_services", { id: "rs-1", return_id: "ret-1", sale_service_id: "ss-1" }),
+      item("sale_services", { id: "ss-1", sale_id: "s-1", service_id: "svc-1" }),
+      item("returns", { id: "ret-1", sale_id: "s-1" }),
+      item("sales", { id: "s-1" }),
+      item("services", { id: "svc-1" }),
+    ];
+
+    queue.sort(comparePushOrder);
+    const order = queue.map((entry) => entry.record_id);
+
+    expect(order.indexOf("s-1")).toBeLessThan(order.indexOf("ss-1"));
+    expect(order.indexOf("svc-1")).toBeLessThan(order.indexOf("ss-1"));
+    expect(order.indexOf("ret-1")).toBeLessThan(order.indexOf("rs-1"));
+    expect(order.indexOf("ss-1")).toBeLessThan(order.indexOf("rs-1"));
+  });
+
   it("never splits newly queued parent and child sale_items across a 50-row chunk boundary", () => {
     const filler = Array.from({ length: 48 }, (_, i) =>
       item("customers", { id: `cust-${i}` }),

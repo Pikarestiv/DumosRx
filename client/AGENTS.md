@@ -1137,6 +1137,13 @@ response bookkeeping (terminal/retryable `failed` handling, the duplicate-name
   `-1` in both directions when both rows were categories, reversing their
   `created_at` order and sending an UPDATE ahead of the INSERT it edited, so
   the server applied the stale INSERT last and the edit vanished.
+- **`comparePushOrder()` ranks rows parent-first** (`PUSH_ORDER_RANK` in
+  `push-queue-prep.ts`): categories, products, then unranked tables (rank 2),
+  sales, parent `sale_items` and `sale_services`, child `sale_items`,
+  `sale_item_batches`, returns, then `return_items` and `return_services`.
+  Any new synced table with a real MySQL foreign key to `sales`, `returns`, or
+  `sale_items` needs an explicit rank behind its parent; the default of 2
+  sends it before them and the server rejects the row.
 - **`response.id_map` handling.** `remapForeignKey()` only rewrites payload
   *content* (a foreign key baked into another row's queued JSON); the queue
   row's own `record_id` column — what the server actually looks the target

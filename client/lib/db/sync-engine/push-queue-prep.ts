@@ -43,9 +43,11 @@ const PUSH_ORDER_RANK: Record<string, number> = {
   products: 1,
   product_addons: 2,
   sales: 3,
+  sale_services: 4,
   sale_item_batches: 6,
   returns: 7,
   return_items: 8,
+  return_services: 8,
 };
 
 function pushOrderRank(item: { table_name: string; payload?: string | null }): number {

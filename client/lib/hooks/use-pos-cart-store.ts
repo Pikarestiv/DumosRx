@@ -172,12 +172,13 @@ export function repriceCartFromCatalog(
     if (item.price_override !== undefined && item.price_override !== null) {
       if (!costMoved) return item;
       changed = true;
+      const overridePrice = Math.max(0, item.price_override);
       return {
         ...item,
-        original_unit_price: product.unit_price,
+        original_unit_price: overridePrice,
         cost_price: costPrice,
-        unit_price: item.price_override,
-        subtotal: roundMoney(item.price_override * item.quantity),
+        unit_price: overridePrice,
+        subtotal: roundMoney(overridePrice * item.quantity),
       };
     }
 

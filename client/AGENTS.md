@@ -985,6 +985,9 @@ mapping, local validation rejects) lives in `push-request.ts`, and the
 response bookkeeping (terminal/retryable `failed` handling, the duplicate-name
 `id_map` remap, server-assigned `versions`) in `push-response.ts`.
 
+- **`_deleted` is stripped from every pushed payload except a `product_addons`
+  row carrying `_deleted: 0`:** that is how re-linking a soft-deleted add-on
+  pair tells `SyncController` to restore its `deleted_at`.
 - **Terminal vs retryable rejections.** `NON_RETRYABLE_CONFLICT_REASONS`
   (`version_conflict`, `stale_timestamp`,
   `quantity_received_exceeds_ordered`, `permission_denied`) all share one

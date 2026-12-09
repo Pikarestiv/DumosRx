@@ -9,7 +9,6 @@ export async function mapBatchPayloads(batch: SyncQueueItem[]): Promise<SyncChan
   return Promise.all(
     batch.map(async (item) => {
       const payload = JSON.parse(item.payload);
-      // Preserve `_deleted: 0` when reviving a soft-deleted product_addons pair so SyncController restores `deleted_at`.
       if (!(item.table_name === "product_addons" && payload._deleted === 0)) {
         delete payload._deleted;
       }

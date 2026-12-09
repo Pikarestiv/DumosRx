@@ -53,7 +53,6 @@ export const transformProduct = (apiData: ProductWithDetails): Product => {
       if (!tracksStock) return "active";
       const stock = Number(apiData.stock_quantity) || 0;
       const reorder = Number(apiData.reorder_level) || 0;
-      // Fix: If expiry_date is explicitly literal string "null" or JS null, handle it.
       const hasValidExpiry = apiData.expiry_date && apiData.expiry_date !== "null";
       const expiry = hasValidExpiry ? new Date(apiData.expiry_date as string) : null;
       const now = new Date();

@@ -8475,25 +8475,52 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - `EditProductPencil` sits after the product name in catalog rows and PO line
   items. It opens the edit modal directly, shows on row hover (parent needs
   `group`) and stays visible on touch devices. The "No Generic" badge is gone.
-- The Add/Edit Product form (2026-12-09): Basic Information holds name, category, price,
-  barcode and `ProductStockFields` (`product-stock-fields.tsx`): a `Track stock` switch on
-  the right of the label row (hidden for tracked pharmacy items; locked while stock is on
-  hand), then Reorder Level when tracking is on or Estimated Unit Cost
-  (`default_cost_price`, blank = `NULL`; the double-count warning is in its hint) when off.
-  `MenuItemAddonFields` (`product-menu-item-fields.tsx`) is its own "Add-ons" section
-  between Basic Information and Additional Details for restaurants or items already
-  `is_addon`: `Serve as add-on` (`is_addon`: `1 | null`) and `MenuItemAddonsEditor` for
-  linked `product_addons` with `price_override` & `sort_order`, saved atomically with
-  pre-generated UUIDs on create in `useSaveProductMutation`; the editor hides while Serve
-  as add-on is on, and `is_addon = 1` is blocked whenever child add-ons exist. Additional
-  Details starts collapsed (`inert` while collapsed), remembers its last state in
-  `STORAGE_KEYS.productFormDetailsOpen`, and holds Strength/Size, Dosage Form, the size
-  group (`variant_group`, restaurant/fashion/beauty/general), Manufacturer and Reg. No
-  (both hidden for restaurants; values stay in the form and are saved unchanged),
-  location and switches. Packaging & Units renders only while tracking is on (values kept,
-  `base_unit` defaults to "Unit"; POS and receipts do not show the base unit). Restaurants
-  hide Dosage form and show `Size` instead of `Strength / Size`. Storefront listing-cap checks reserve slots atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`, `useBulkShowOnline`). Every field label uses `FieldLabel`
-  (label plus a `HintTooltip`); add a hint to any new field.
+- The Add/Edit Product form (redesigned 2026-12-09 from
+  `refs/UI-UX-focused-redesigns/new-product-modal-redesign-091226`, all store types):
+  title `New <noun>` / `Edit <noun>` where noun is `t("product")` lower-cased, or "add-on"
+  while `isAddon`; new-item subtitle "Only the name is required. You can fill in the rest
+  later." Sections in order, each its own component under `components/products/`:
+  1. `ProductKindPicker`: "What are you adding?" native-radio cards (`t("product")` / Add-on,
+     sets `isAddon`, saved as `is_addon: 1 | null`). Shown only for restaurants or items already
+     `is_addon`; the Add-on card is disabled while linked add-ons exist (save also blocks it).
+  2. Basics (`product-basic-info-fields.tsx`): Name (`ProductCombobox`) with a Scan barcode
+     button beside it (opens `CameraScannerDialog`), a size helper, and "Filled from barcode
+     <code>" while the name still equals what `useBarcodePrefill` filled; Selling price
+     (`CurrencyInput`, add-on default-price helper); category with `CategoryQuickPicks`
+     (top 5 categories by product count, last-used first).
+  3. Stock (`product-stock-fields.tsx`): a "Made to order | Track stock" radio segment that
+     sets `trackStock` (`track_stock: 0 | null`). Hidden for tracked pharmacy items (a legacy
+     untracked pharmacy item can switch back once); Made to order is disabled while stock is
+     on hand ("Sell or adjust the remaining stock to zero first."). Made to order shows
+     Estimated cost per item (`default_cost_price`, blank = `NULL`, 0 kept) plus a Profit per
+     sale tile from `profitPerSale()` (hidden for blank cost or zero price) and the Expenses
+     double-count note. Track stock shows `ProductPackagingFields`: Sold and counted in
+     (`base_unit`, default "Unit"), Bought in (`bulk_unit`, optional), a pack-size field
+     labelled by `perBulkLabel()` (e.g. "Bottles per crate", "Units per bulk" when blank) and
+     "Warn me when stock falls to N <units>" (`reorder_level`). Hidden values stay in form
+     state and are saved unchanged.
+  4. Add-ons (`MenuItemAddonFields`, restaurants only, hidden while `isAddon`): a table of
+     linked `product_addons` (`MenuItemAddonRow`: price on this dish = `price_override`,
+     blank uses the default; move up/down sets `sort_order`), "Link an add-on" select,
+     "Create a new add-on" (`MenuItemAddonQuickCreate`: name + default price, saved at once
+     through `useSaveProductMutation` with `buildProductPayload()` as an untracked
+     `is_addon = 1` product, then linked), "Copy from another item" and "Apply to menu
+     section". Links save atomically with the parent's pre-generated UUID.
+  5. More details (`product-additional-details-fields.tsx`): a collapsed card (`inert` while
+     collapsed, state in `STORAGE_KEYS.productFormDetailsOpen`) whose header shows a status
+     chip ("Barcode added · Online: shown/hidden"). It holds Size or Strength / Size, the size
+     group (`variant_group`, restaurant/fashion/beauty/general), pharmacy Dosage Form and
+     Generic Name, `ProductBarcodeField` (Look up + camera), Manufacturer and Reg. No (hidden
+     for restaurants, values kept), Where it's kept (`location`), pharmacy Rx/controlled
+     switches and Show on online store. Storefront listing-cap checks reserve slots
+     atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`,
+     `useBulkShowOnline`).
+  `AddProductDialogFooter` holds Cancel (desktop), Save & add another ("Add & next" on
+  mobile) and the primary `Add <noun>`; the form handles Cmd/Ctrl+Enter (save) and
+  Shift+Cmd/Ctrl+Enter (save and start another) and the footer shows that hint on desktop.
+  The payload is built only by `buildProductPayload()` in `add-product-form-state.ts`.
+  The redesign uses visible labels and helper text; the older fields that remain
+  (pharmacy fields, size, location) still use `FieldLabel` with a `HintTooltip`.
 - Pharmacies use the plain "Category" label (`store-terminology.ts`).
 - `CategoryCombobox` takes `lastUsed` and pins it first while the field is
   empty. Saving a new product stores it in `STORAGE_KEYS.lastProductCategory`;

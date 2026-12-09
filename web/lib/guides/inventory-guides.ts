@@ -227,12 +227,13 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     readTime: "2 min read",
     videoDuration: "1:45",
     summary:
-      "Stock a whole shelf quickly. The Add Product form asks only for what you need, remembers the category you just used, and every field explains itself on hover. In the catalog, one pencil edits a product and one Product actions menu holds printing, import, export and category tools.",
+      "Stock a whole shelf quickly. Only the name is required in the new product form, it remembers the category you just used, and quick-pick chips fill the category in one tap. In the catalog, one pencil edits a product and one Product actions menu holds printing, import, export and category tools.",
     steps: [
-      "Open Inventory > Catalog and tap 'Add Product'. The form shows name, category, selling price, reorder level and barcode. Put the size or strength in the name if that is how you spot products at a glance.",
-      "Hover a field's question-mark icon (or tap it on a phone) for a plain explanation of what the field is for.",
-      "Need strength, dosage form, generic name, manufacturer or registration number? Open 'Additional Details'. It stays open or closed the way you last left it. Restaurants don't see Manufacturer or Registration No there.",
-      "Adding many products to one shelf? Use 'Save & Add Another': the category stays filled in. Opening the form fresh pins your last used category at the top of the category list.",
+      "Open Inventory > Catalog and tap 'Add Product'. Basics asks for the name, selling price and category; tap one of the category chips under the category box to pick a recent one. Put the size or strength in the name if that is how you spot products at a glance.",
+      "Tap 'Scan barcode' beside the name to scan a pack with the camera. If the barcode is found, the name is filled in and 'Filled from barcode' shows under it.",
+      "Under Stock, set how the item is sold and counted (for example Bottle), what you buy it in (for example Crate, optional) and how many come in one, then 'Warn me when stock falls to' the level you want a low-stock alert at.",
+      "Need barcode, strength, dosage form, generic name, manufacturer, registration number, where it's kept or the online store switch? Open 'More details'. Its header shows whether a barcode is added and whether the item is shown online, and it stays open or closed the way you last left it. Restaurants don't see Manufacturer or Registration No there.",
+      "Adding many products to one shelf? Use 'Save & add another' (or press Shift+Cmd+Enter, Shift+Ctrl+Enter on Windows): the category stays filled in. Cmd+Enter (Ctrl+Enter) saves and closes. Opening the form fresh pins your last used category at the top of the category list.",
       "To change a product, hover its row in the catalog, or a line on a purchase order, and tap the pencil after the name (always visible on phones and tablets). The edit form opens straight away, in the same form you add products with.",
       "To change a price, stock count, reorder level or category without opening the product, tap the value in the catalog row, type the new one and press Enter or tap the tick. Click away without changing anything and it simply closes. If you did change it, it stays open with an amber outline until you save it or cancel with the cross or Escape, so a stray tap never changes your stock or price. If you try to leave the page (a link, the Back button, or closing the tab) with a change still unsaved, you are asked whether to stay or leave without saving.",
       "On desktop, the 'Product actions' menu above the catalog holds Print barcode labels, Import products from a file, Export product list, Online store visibility (list or remove every product in the store), and Manage categories.",
@@ -272,7 +273,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "DumosRx warns you when you add a product that already exists, so your POS grid and stock counts do not end up with two identical rows. Genuine variants are still allowed.",
     steps: [
       "Add a product whose name matches one already in your catalog. A note under the name tells you it already exists and which category it is in.",
-      "If it is really a different product, put the size or strength in the name, or fill in 'Strength / Size' under Additional Details. The warning disappears once the two differ, for example 200ml and 500ml.",
+      "If it is really a different product, put the size or strength in the name, or fill in 'Strength / Size' (or 'Size') under More details. The warning disappears once the two differ, for example 200ml and 500ml.",
       "If it is the same product, close the form and edit the existing one instead, from the pencil beside its name in the catalog.",
       "A barcode can only belong to one product. Typing or scanning a barcode that is already in use stops the save and tells you which product has it.",
       "To clean up products that are already duplicated, open the Inventory filter in the catalog and choose 'Possible Duplicates'. It lists every product that shares a name and size, or a barcode, with another.",
@@ -328,15 +329,15 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     readTime: "3 min read",
     videoDuration: "2:15",
     summary:
-      "Turn Track stock off on made-to-order items in any non-pharmacy store, set an optional Estimated Unit Cost for gross profit tracking, group sizes under one online slot, link restaurant add-ons, and toggle Sold out in one tap.",
+      "Choose Made to order for items you prepare when ordered in any non-pharmacy store, see the profit per sale from an optional estimated cost, group sizes under one online slot, create and link restaurant add-ons, and toggle Sold out in one tap.",
     steps: [
-      "In Restaurant stores, new items start with Track stock off automatically (turn it on for stocked drinks or packaged goods). In Fashion, Beauty, Grocery, Hardware, General, and other non-pharmacy stores, switch Track stock off in Basic Information once active batch stock is zero. Pharmacies always track stock. The Track stock switch sits beside Reorder Level in Basic Information, and Packaging & Units only shows while it is on.",
-      "With Track stock off, the Reorder Level box becomes Estimated Unit Cost: optionally enter one (or leave blank if unknown, or enter 0) so sales record estimated gross profit without inventory batches. Avoid logging the same direct materials under Expenses too, or Net Profit will deduct them twice.",
-      "Enter the portion or size (for example 'Medium' or 'Large') in Size under Additional Details, and give variants the same Size group so they count as one online listing slot.",
-      "In Restaurant stores, the Add-ons section below Basic Information holds 'Serve as add-on (not sold alone)' and 'Linked add-ons' for optional extras on dishes. Tap 'Mark sold out' (or 'Mark unavailable') on POS cards whenever availability changes.",
+      "The Stock section has two choices: 'Made to order' and 'Track stock'. Restaurant items start on Made to order (pick Track stock for bottled drinks or packaged goods). In Fashion, Beauty, Grocery, Hardware, General and other non-pharmacy stores items start on Track stock, and you can switch to Made to order once active batch stock is zero. Pharmacies always track stock.",
+      "With Made to order, enter an optional Estimated cost per item (leave blank if unknown, or enter 0). The Profit per sale box shows your price minus that cost and the margin, and sales record the estimated gross profit without inventory batches. Avoid logging the same ingredients or materials under Expenses too, or Net Profit will deduct them twice.",
+      "Enter the portion or size (for example 'Medium' or 'Large') in Size under More details, and give variants the same name in 'A size of which menu item?' so they count as one online listing slot.",
+      "In Restaurant stores, the form first asks 'What are you adding?': pick Menu item for a dish sold on its own, or Add-on for an extra that is only sold on a dish. A menu item's Add-ons section lists its extras with a price on this dish (blank uses the add-on's default). Use 'Link an add-on' for existing extras or 'Create a new add-on' to make one by name and price without leaving the form. Tap 'Mark sold out' (or 'Mark unavailable') on POS cards whenever availability changes.",
     ],
     proTip:
       "Use 'Apply to menu section' after setting up add-ons on one burger or pizza to copy those extras across the whole menu category at once.",
-    videoPlaceholderText: "Video Walkthrough: Configuring made-to-order items, estimated unit cost, size groups, linked add-ons, and Sold out toggles",
+    videoPlaceholderText: "Video Walkthrough: Made to order or Track stock, profit per sale, size groups, creating and linking add-ons, and Sold out toggles",
   },
 ];

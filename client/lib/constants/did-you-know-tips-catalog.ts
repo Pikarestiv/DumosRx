@@ -324,7 +324,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "restaurant-made-to-order-items",
     title: "Configure made-to-order items without shelf stock",
     description:
-      "In any non-pharmacy store, turn off the Track stock switch next to Reorder Level for made-to-order items (restaurants default this off), add an optional Estimated Unit Cost in its place, and share one online slot with Size groups.",
+      "In any non-pharmacy store, choose Made to order under Stock (restaurants start there), add an optional estimated cost to see the profit per sale, and share one online slot with size groups.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
@@ -333,7 +333,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "restaurant-linked-addons",
     title: "Attach extras & toppings to menu dishes with Linked add-ons",
     description:
-      "Mark extras with Serve as add-on, link them to dishes with optional custom prices, or apply one setup across an entire menu section from the Catalog editor.",
+      "Add extras as an Add-on, then link them to dishes with an optional price on each dish, create a new add-on without leaving the form, or apply one setup across a whole menu section.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",

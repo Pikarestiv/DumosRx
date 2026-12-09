@@ -263,7 +263,7 @@ export const POS_GUIDES: GuideItem[] = [
     steps: [
       "Click a menu item on the POS grid that has linked add-ons to open the add-on picker, set how many of each extra go on every unit of the dish, and tap 'Add to cart'.",
       "Same dish with different extras stays on separate cart lines, and increasing or decreasing the dish quantity scales attached add-ons proportionally.",
-      "Items marked 'Serve as add-on' stay hidden from direct standalone sale and are refused on barcode scan or held-cart recall without a parent dish.",
+      "Items added as an Add-on ('What are you adding?' in the product form) stay hidden from direct standalone sale and are refused on barcode scan or held-cart recall without a parent dish.",
       "During a return, child extras indent beneath their parent dish line so you can refund either the main dish alone or individual extras up to what remains unreturned.",
     ],
     proTip:

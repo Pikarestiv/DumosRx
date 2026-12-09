@@ -62,7 +62,7 @@ function renderDialog(onAddProduct = vi.fn()) {
 }
 
 async function typeName(value: string) {
-  const input = await screen.findByPlaceholderText(/product name/i);
+  const input = await screen.findByLabelText(/^name/i);
   fireEvent.change(input, { target: { value } });
 }
 
@@ -71,21 +71,21 @@ describe("adding a product that already exists", () => {
 
   it("warns when the name and strength match an existing product but still allows saving", async () => {
     const onAddProduct = renderDialog();
-    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
     fireEvent.change(screen.getByLabelText("Strength / Size"), { target: { value: "200ml" } });
     await typeName("e45 lotion");
 
     expect(await screen.findByText(/already exists in Skin Care/)).toBeTruthy();
 
-    fireEvent.change(screen.getByRole("spinbutton", { name: /^Selling Price/ }), { target: { value: "2500" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: /^Reorder Level/ }), { target: { value: "5" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Add Product$/ }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: /^Selling price/i }), { target: { value: "2500" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /^Warn me when stock falls to/i }), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Add product$/ }));
     await waitFor(() => expect(onAddProduct).toHaveBeenCalledTimes(1));
   });
 
   it("stays quiet once a different strength tells the two apart", async () => {
     renderDialog();
-    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
     fireEvent.change(screen.getByLabelText("Strength / Size"), { target: { value: "500ml" } });
     await typeName("E45 Lotion");
 
@@ -95,13 +95,13 @@ describe("adding a product that already exists", () => {
   it("refuses to save a barcode that already belongs to another product", async () => {
     const onAddProduct = renderDialog();
     await typeName("Brand new thing");
-    fireEvent.change(screen.getByLabelText(/Barcode/), { target: { value: "5000000000011" } });
+    fireEvent.change(screen.getByLabelText(/^Barcode$/), { target: { value: "5000000000011" } });
 
     expect(await screen.findByText(/already belongs to/)).toBeTruthy();
 
-    fireEvent.change(screen.getByRole("spinbutton", { name: /^Selling Price/ }), { target: { value: "100" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: /^Reorder Level/ }), { target: { value: "5" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Add Product$/ }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: /^Selling price/i }), { target: { value: "100" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /^Warn me when stock falls to/i }), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Add product$/ }));
 
     expect(await screen.findByText("Validation Error")).toBeTruthy();
     expect(onAddProduct).not.toHaveBeenCalled();

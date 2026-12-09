@@ -119,7 +119,7 @@ describe("AuditPriceModals", () => {
     const notice = await screen.findByRole("note");
     expect(notice.textContent).toMatch(IMMEDIATE_NOTICE);
 
-    fireEvent.click(screen.getByRole("button", { name: "Update Product" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update product" }));
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1));
     expect(String(toastSuccess.mock.calls[0][0])).toMatch(IMMEDIATE_NOTICE);
@@ -164,20 +164,20 @@ describe("AuditPriceModals", () => {
     const price = (await screen.findByLabelText(/Selling Price/i, { selector: "input" })) as HTMLInputElement;
     expect(price.value).toBe("1800");
     fireEvent.change(price, { target: { value: "2100" } });
-    const barcode = screen.getByLabelText(/Barcode \(Optional\)/i) as HTMLInputElement;
+    const barcode = screen.getByLabelText(/^Barcode$/i) as HTMLInputElement;
     fireEvent.change(barcode, { target: { value: "(01)05000101054321(17)280531(10)B44" } });
     fireEvent.blur(barcode);
 
     rerender(tree("p-1", await getProductsWithDetails()));
 
     expect((screen.getByLabelText(/Selling Price/i, { selector: "input" }) as HTMLInputElement).value).toBe("2100");
-    expect((screen.getByLabelText(/Barcode \(Optional\)/i) as HTMLInputElement).value).toBe("5000101054321");
+    expect((screen.getByLabelText(/^Barcode$/i) as HTMLInputElement).value).toBe("5000101054321");
 
     rerender(tree("p-2", await getProductsWithDetails()));
 
     await waitFor(() =>
       expect((screen.getByLabelText(/Selling Price/i, { selector: "input" }) as HTMLInputElement).value).toBe("4500"),
     );
-    expect((screen.getByLabelText(/Barcode \(Optional\)/i) as HTMLInputElement).value).toBe("5000158100015");
+    expect((screen.getByLabelText(/^Barcode$/i) as HTMLInputElement).value).toBe("5000158100015");
   });
 });

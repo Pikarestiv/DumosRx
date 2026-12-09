@@ -1,8 +1,10 @@
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { useId } from "react";
+import { Label } from "@/components/ui/label";
 import { useStore } from "@/lib/context/store-context";
-import { getCurrencySymbol } from "@/lib/utils";
-import { FieldLabel } from "./field-label";
+import { cn, formatMetricCurrency, getCurrencySymbol } from "@/lib/utils";
+import { profitPerSale } from "./add-product-form-state";
+import { CurrencyInput } from "./currency-input";
+import { ProductPackagingFields } from "./product-packaging-fields";
 import type { Product } from "./types";
 
 interface Props {
@@ -10,12 +12,74 @@ interface Props {
   onInputChange: (field: keyof Product, value: string | number | boolean | null) => void;
 }
 
+const STOCK_MODES = [
+  { label: "Made to order", tracks: false },
+  { label: "Track stock", tracks: true },
+];
+
 export function ProductStockFields({ formData, onInputChange }: Props) {
-  const { storeType, storeProfile } = useStore();
-  const currencySymbol = getCurrencySymbol(storeProfile?.currency);
+  const { storeType } = useStore();
+  const groupName = useId();
+  const isRestaurant = storeType === "restaurant";
   const tracksStock = formData.trackStock !== false;
-  const showTrackStock = storeType !== "pharmacy" || !tracksStock;
+  const showModeChoice = storeType !== "pharmacy" || !tracksStock;
   const lockedByStock = tracksStock && formData.stockQuantity > 0;
+
+  const description = tracksStock
+    ? `Count quantities and get low-stock alerts.${isRestaurant ? " Best for bottled drinks and packaged items." : ""}`
+    : `No stock counts. Best for ${isRestaurant ? "dishes cooked" : "items made or prepared"} when ordered.`;
+
+  return (
+    <section className="flex flex-col gap-3.5">
+      <h3 className="font-serif text-xl font-semibold">Stock</h3>
+      {showModeChoice && (
+        <div role="radiogroup" aria-label="Stock" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+          {STOCK_MODES.map((mode) => {
+            const checked = tracksStock === mode.tracks;
+            const disabled = !mode.tracks && lockedByStock;
+            return (
+              <label
+                key={mode.label}
+                className={cn(
+                  "flex h-10 flex-1 items-center justify-center rounded-lg text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                  checked
+                    ? "bg-white font-semibold text-foreground shadow-sm dark:bg-slate-900"
+                    : "font-medium text-muted-foreground",
+                  disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                )}
+              >
+                <input
+                  type="radio"
+                  name={groupName}
+                  className="sr-only"
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={() => onInputChange("trackStock", mode.tracks)}
+                />
+                {mode.label}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {showModeChoice && lockedByStock && (
+        <p className="text-xs text-muted-foreground">Sell or adjust the remaining stock to zero first.</p>
+      )}
+      <p className="text-sm text-muted-foreground">{description}</p>
+      {tracksStock ? (
+        <ProductPackagingFields formData={formData} onInputChange={onInputChange} />
+      ) : (
+        <MadeToOrderFields formData={formData} onInputChange={onInputChange} isRestaurant={isRestaurant} />
+      )}
+    </section>
+  );
+}
+
+function MadeToOrderFields({ formData, onInputChange, isRestaurant }: Props & { isRestaurant: boolean }) {
+  const { storeProfile } = useStore();
+  const currency = storeProfile?.currency;
+  const profit = profitPerSale(formData.sellingPrice, formData.defaultCostPrice);
+  const materials = isRestaurant ? "ingredients" : "materials";
 
   const handleDefaultCostChange = (raw: string) => {
     const trimmed = raw.trim();
@@ -28,66 +92,38 @@ export function ProductStockFields({ formData, onInputChange }: Props) {
   };
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        {tracksStock ? (
-          <FieldLabel
-            htmlFor="reorderLevel"
-            hint="You'll be alerted when stock falls to or below this number. Always entered in base units (see Packaging & Units below), not bulk units."
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="defaultCostPrice">
+            Estimated cost per item <span className="font-normal text-muted-foreground">· optional</span>
+          </Label>
+          <CurrencyInput
+            id="defaultCostPrice"
+            symbol={getCurrencySymbol(currency)}
+            value={formData.defaultCostPrice ?? ""}
+            onChange={(e) => handleDefaultCostChange(e.target.value)}
+            placeholder="e.g. 1100"
+          />
+        </div>
+        {profit && (
+          <div
+            role="status"
+            aria-label="Profit per sale"
+            className="flex h-9 items-center justify-between gap-2 rounded-lg bg-emerald-50 px-3.5 dark:bg-emerald-950/40"
           >
-            Reorder Level {formData.baseUnit ? `(in ${formData.baseUnit}s)` : "(in base units)"}
-          </FieldLabel>
-        ) : (
-          <FieldLabel
-            htmlFor="defaultCostPrice"
-            hint="Optional estimated unit cost snapshotted onto sales when stock tracking is off, used to calculate gross profit. Leave blank if cost varies or profit is unknown. Avoid also recording the same direct material costs under Expenses, as this may double-count costs when calculating Net Profit."
-          >
-            Estimated Unit Cost ({currencySymbol}, Optional)
-          </FieldLabel>
-        )}
-        {showTrackStock && (
-          <div className="flex items-center gap-2">
-            <FieldLabel
-              htmlFor="trackStock"
-              className="cursor-pointer whitespace-nowrap text-xs"
-              hint="Disable stock tracking for physical products made to order or products that don't require quantity management. These products won't have stock quantities, inventory valuation or automatic profit calculations unless an estimated cost is set."
-            >
-              Track stock
-            </FieldLabel>
-            <Switch
-              id="trackStock"
-              checked={tracksStock}
-              disabled={lockedByStock}
-              onCheckedChange={(checked) => onInputChange("trackStock", checked)}
-            />
+            <span className="text-sm text-emerald-800 dark:text-emerald-300">Profit per sale</span>
+            <span className="font-semibold text-emerald-900 dark:text-emerald-200">
+              {profit.profit < 0 ? "−" : ""}
+              {formatMetricCurrency(Math.abs(profit.profit), currency)} · {profit.marginPct}%
+            </span>
           </div>
         )}
       </div>
-      {tracksStock ? (
-        <Input
-          id="reorderLevel"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          value={formData.reorderLevel || ""}
-          onChange={(e) => onInputChange("reorderLevel", parseInt(e.target.value) || 0)}
-          placeholder="e.g., 10"
-        />
-      ) : (
-        <Input
-          id="defaultCostPrice"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          value={formData.defaultCostPrice ?? ""}
-          onChange={(e) => handleDefaultCostChange(e.target.value)}
-          placeholder="Leave blank if cost is unknown"
-        />
-      )}
-      {showTrackStock && lockedByStock && (
-        <p className="text-xs text-muted-foreground">Sell or adjust the remaining stock to zero first.</p>
-      )}
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Your rough cost of {materials} and packaging, saved with each sale for profit reports. Leave blank if unsure.
+        Don&apos;t also log these {materials} under Expenses, or they&apos;ll be counted twice.
+      </p>
     </div>
   );
 }

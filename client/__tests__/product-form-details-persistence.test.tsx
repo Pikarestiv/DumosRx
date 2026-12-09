@@ -33,10 +33,10 @@ function renderForm() {
   );
 }
 
-const detailsToggle = () => screen.getByRole("button", { name: /additional details/i });
+const detailsToggle = () => screen.getByRole("button", { name: /more details/i });
 const detailsPanel = () => screen.getByLabelText("Manufacturer").closest("div.grid") as HTMLElement;
 
-describe("product form additional details", () => {
+describe("product form more details", () => {
   beforeEach(() => localStorage.clear());
 
   it("starts collapsed the first time", () => {
@@ -71,11 +71,11 @@ describe("product form additional details", () => {
     expect(detailsPanel().className).toContain("max-h-0");
   });
 
-  it("keeps strength, dosage form and location/shelf inside the additional details", () => {
+  it("keeps strength, dosage form and location/shelf inside the more details", () => {
     renderForm();
     expect(detailsPanel().contains(screen.getByLabelText("Strength / Size"))).toBe(true);
     expect(detailsPanel().contains(screen.getByLabelText("Dosage Form"))).toBe(true);
-    expect(detailsPanel().contains(screen.getByLabelText("Location / Shelf"))).toBe(true);
+    expect(detailsPanel().contains(screen.getByLabelText("Where it's kept"))).toBe(true);
   });
 
   it("does not put a field hint ahead of the name field in the tab order", () => {

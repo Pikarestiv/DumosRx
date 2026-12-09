@@ -136,11 +136,11 @@ describe("menu item add-on copy & apply shortcuts", () => {
     fireEvent.click(copyPicker);
     fireEvent.click(await screen.findByRole("option", { name: /classic burger/i }));
 
-    const overrideInput = (await screen.findByLabelText(/price override for extra patty/i)) as HTMLInputElement;
+    const overrideInput = (await screen.findByLabelText(/price of extra patty on this dish/i)) as HTMLInputElement;
     expect(overrideInput.value).toBe("800");
-    expect(screen.getByLabelText(/price override for smoked bacon/i)).toBeTruthy();
+    expect(screen.getByLabelText(/price of smoked bacon on this dish/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update menu item" }));
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     expect(onAddProduct.mock.calls[0][0].addons).toEqual([
       { addon_product_id: "a1", price_override: 800, sort_order: 0 },
@@ -171,7 +171,7 @@ describe("menu item add-on copy & apply shortcuts", () => {
 
     renderDialog(makeMenuItem({ id: "p1", name: "classic burger", category: "Burgers" }));
 
-    await screen.findByLabelText(/price override for extra patty/i);
+    await screen.findByLabelText(/price of extra patty on this dish/i);
     fireEvent.click(screen.getByRole("button", { name: /apply to menu section/i }));
 
     expect(confirmSpy).not.toHaveBeenCalled();

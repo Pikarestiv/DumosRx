@@ -1,8 +1,7 @@
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { UnitSelect } from "./unit-select";
-import { HelpCircle } from "lucide-react";
-import { HintTooltip } from "@/components/ui/hint-tooltip";
-import { FieldLabel } from "./field-label";
+import { perBulkLabel, unitPlural } from "./add-product-form-state";
 import type { Product } from "./types";
 
 interface Props {
@@ -11,78 +10,59 @@ interface Props {
 }
 
 export function ProductPackagingFields({ formData, onInputChange }: Props) {
+  const baseUnit = formData.baseUnit || "";
+  const bulkUnit = formData.bulkUnit || "";
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-1 border-b pb-2">
-        <h3 className="font-serif font-bold text-lg">Packaging & Units</h3>
-        <HintTooltip text="You buy in bulk (e.g., Carton) but sell and track stock in base units (e.g., Tablet). Reorder level, stock counts, and sales are always in base units. This section just defines the conversion.">
-          <HelpCircle tabIndex={-1} className="w-3.5 h-3.5 opacity-50 cursor-help" />
-        </HintTooltip>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end bg-accent/5 p-4 rounded-lg border border-accent/10">
-        <div className="space-y-2">
-          <FieldLabel
-            htmlFor="bulkUnit"
-            className="text-xs font-semibold text-primary"
-            hint="The unit you order from suppliers in, e.g. Carton, Box, Pack."
-          >
-            Bulk Unit (purchasing)
-          </FieldLabel>
-          <UnitSelect
-            id="bulkUnit"
-            value={formData.bulkUnit || ""}
-            onValueChange={(val) => onInputChange("bulkUnit", val)}
-            placeholder="e.g., Carton"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <FieldLabel
-            htmlFor="unitsPerBulk"
-            className="text-xs font-semibold text-muted-foreground"
-            hint="How many base units are inside one bulk unit, e.g. 1 Carton = 24 Tablets."
-          >
-            Contains how many base units?
-          </FieldLabel>
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium whitespace-nowrap">
-              1 {formData.bulkUnit || "Bulk"} =
-            </span>
-            <Input
-              id="unitsPerBulk"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              value={formData.unitsPerBulk}
-              onChange={(e) => onInputChange("unitsPerBulk", parseInt(e.target.value) || 1)}
-              className="w-full"
-              onFocus={(e) => e.target.select()}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <FieldLabel
-            htmlFor="baseUnit"
-            className="text-xs font-semibold text-primary"
-            hint="The smallest unit you sell, e.g. Tablet, Capsule, Softgel. Stock levels and Reorder Level are always shown in this unit."
-          >
-            Base Unit (selling & stock)
-          </FieldLabel>
+    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-800/40">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <div className="col-span-2 space-y-1.5 md:col-span-1">
+          <Label htmlFor="baseUnit">Sold and counted in</Label>
           <UnitSelect
             id="baseUnit"
-            value={formData.baseUnit || ""}
+            value={baseUnit}
             onValueChange={(val) => onInputChange("baseUnit", val)}
-            placeholder="e.g., Tablet"
+            placeholder="e.g. Bottle"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="bulkUnit">
+            Bought in <span className="font-normal text-muted-foreground">· optional</span>
+          </Label>
+          <UnitSelect
+            id="bulkUnit"
+            value={bulkUnit}
+            onValueChange={(val) => onInputChange("bulkUnit", val)}
+            placeholder="e.g. Crate"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="unitsPerBulk">{perBulkLabel(baseUnit, bulkUnit)}</Label>
+          <Input
+            id="unitsPerBulk"
+            type="number"
+            inputMode="numeric"
+            min="1"
+            value={formData.unitsPerBulk}
+            onChange={(e) => onInputChange("unitsPerBulk", parseInt(e.target.value) || 1)}
+            onFocus={(e) => e.target.select()}
           />
         </div>
       </div>
-      {formData.bulkUnit && formData.unitsPerBulk && formData.baseUnit && (
-        <p className="text-xs text-muted-foreground text-center -mt-2">
-          1 {formData.bulkUnit} = {formData.unitsPerBulk} {formData.baseUnit}
-          {formData.unitsPerBulk === 1 ? "" : "s"}
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Label htmlFor="reorderLevel">Warn me when stock falls to</Label>
+        <Input
+          id="reorderLevel"
+          type="number"
+          inputMode="numeric"
+          min="0"
+          className="w-22 bg-white dark:bg-slate-900"
+          value={formData.reorderLevel || ""}
+          onChange={(e) => onInputChange("reorderLevel", parseInt(e.target.value) || 0)}
+          placeholder="10"
+        />
+        <span className="text-sm text-muted-foreground">{unitPlural(baseUnit)}</span>
+      </div>
     </div>
   );
 }

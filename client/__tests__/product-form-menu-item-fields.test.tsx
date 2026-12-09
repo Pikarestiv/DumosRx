@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 import type { Product } from "@/components/products/types";
@@ -22,9 +22,12 @@ if (!window.matchMedia) {
 const env = vi.hoisted(() => ({ storeType: "restaurant", maxOnlineProducts: null as number | null }));
 
 vi.mock("idb-keyval", () => ({ get: vi.fn(() => Promise.resolve(undefined)), set: vi.fn(() => Promise.resolve(undefined)) }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock("@/lib/db/queries/products", () => ({ getProductList: () => Promise.resolve([]), getSupplierNames: () => Promise.resolve([]) }));
-vi.mock("@/lib/db/queries/categories", () => ({ getCategoryList: () => Promise.resolve([]) }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/db/queries/products", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db/queries/products")>()),
+  getProductList: () => Promise.resolve([]),
+  getSupplierNames: () => Promise.resolve([]),
+}));
 vi.mock("@/lib/context/store-context", async () => {
   const { terminology } = await import("@/lib/context/store-terminology");
   return {
@@ -77,7 +80,9 @@ describe("product form menu-item fields", () => {
 
   beforeEach(() => {
     env.storeType = "restaurant";
-    db.run("DELETE FROM product_addons; DELETE FROM products;");
+    env.maxOnlineProducts = null;
+    localStorage.clear();
+    db.run("DELETE FROM product_addons; DELETE FROM products; DELETE FROM categories;");
   });
 
   function renderDialog(editingProduct?: Product, onAddProduct = vi.fn()) {
@@ -91,137 +96,208 @@ describe("product form menu-item fields", () => {
 
   async function open(editingProduct?: Product, onAddProduct = vi.fn()) {
     renderDialog(editingProduct, onAddProduct);
-    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
     return onAddProduct;
   }
 
-  const trackStock = () => screen.queryByRole("switch", { name: /track stock/i });
-  const sizeGroup = () => screen.queryByLabelText(/part of a size group/i);
+  const trackStock = () => screen.queryByRole("radio", { name: /^track stock$/i }) as HTMLInputElement | null;
+  const madeToOrder = () => screen.queryByRole("radio", { name: /^made to order$/i }) as HTMLInputElement | null;
+  const menuItemKind = () => screen.queryByRole("radio", { name: /^menu item/i }) as HTMLInputElement | null;
+  const addonKind = () => screen.queryByRole("radio", { name: /^add-on/i }) as HTMLInputElement | null;
+  const costInput = () => screen.queryByRole("spinbutton", { name: /estimated cost per item/i });
+  const reorderInput = () => screen.queryByRole("spinbutton", { name: /warn me when stock falls to/i });
+  const sizeGroup = () => screen.queryByLabelText(/^a size of which/i);
   const manufacturer = () => screen.queryByLabelText(/^manufacturer$/i);
   const regNo = () => screen.queryByRole("textbox", { name: /reg\. no|registration|nafdac/i });
-  const packagingHeading = () => screen.queryByRole("heading", { name: /packaging & units/i });
-  const section = (heading: RegExp) => screen.getByRole("heading", { name: heading }).parentElement as HTMLElement;
+  const profitTile = () => screen.queryByRole("status", { name: /profit per sale/i });
+  const section = (heading: RegExp) => screen.getByRole("heading", { name: heading }).closest("section") as HTMLElement;
+  const primary = (name: string) => screen.getByRole("button", { name });
 
-  it("a restaurant puts Track stock in Basic Information and shows Add-ons without expanding Additional Details", async () => {
+  it("a restaurant asks what is being added, then shows Basics, Stock defaulting to Made to order, and Add-ons", async () => {
     renderDialog();
 
-    const basicInfo = section(/basic information/i);
-    expect(basicInfo.contains(await screen.findByRole("switch", { name: /track stock/i }))).toBe(true);
-    expect(basicInfo.contains(screen.getByRole("spinbutton", { name: /estimated unit cost/i }))).toBe(true);
+    expect(await screen.findByRole("heading", { name: "New menu item" })).toBeTruthy();
+    expect(screen.getByText("Only the name is required. You can fill in the rest later.")).toBeTruthy();
+    expect(menuItemKind()?.checked).toBe(true);
+    expect(addonKind()?.checked).toBe(false);
+    expect(section(/^basics$/i).contains(screen.getByLabelText(/^name/i))).toBe(true);
+    expect(section(/^stock$/i).contains(madeToOrder())).toBe(true);
+    expect(madeToOrder()?.checked).toBe(true);
+    expect(costInput()).toBeTruthy();
+    expect(screen.getByText(/don't also log these ingredients under expenses/i)).toBeTruthy();
+    expect(reorderInput()).toBeNull();
     expect(screen.getByRole("heading", { name: /^add-ons$/i })).toBeTruthy();
-    expect(screen.getByRole("switch", { name: /serve as add-on/i })).toBeTruthy();
-    expect(screen.getByText(/linked add-ons/i)).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: /link an add-on/i })).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: /track stock|serve as add-on/i })).toBeNull();
   });
 
-  it("a restaurant hides Manufacturer and Reg. No, and shows Packaging & Units only once Track stock is on", async () => {
+  it("shows profit per sale only once a cost is entered, including a zero cost and a loss", async () => {
+    renderDialog();
+    fireEvent.change(await screen.findByRole("spinbutton", { name: /selling price/i }), { target: { value: "2500" } });
+
+    expect(profitTile()).toBeNull();
+
+    fireEvent.change(costInput() as HTMLElement, { target: { value: "1100" } });
+    expect(profitTile()?.textContent).toContain("₦1,400 · 56%");
+
+    fireEvent.change(costInput() as HTMLElement, { target: { value: "0" } });
+    expect(profitTile()?.textContent).toContain("₦2,500 · 100%");
+
+    fireEvent.change(costInput() as HTMLElement, { target: { value: "3000" } });
+    expect(profitTile()?.textContent).toContain("−₦500 · -20%");
+
+    fireEvent.change(costInput() as HTMLElement, { target: { value: "" } });
+    expect(profitTile()).toBeNull();
+  });
+
+  it("Track stock shows the unit fields and reorder level labelled with the units typed", async () => {
+    await open(pizza({ baseUnit: "Bottle", bulkUnit: "Crate", unitsPerBulk: 12, reorderLevel: 10, trackStock: true }));
+
+    expect(trackStock()?.checked).toBe(true);
+    expect(screen.getByLabelText(/^sold and counted in$/i)).toBeTruthy();
+    expect(screen.getByLabelText(/^bought in/i)).toBeTruthy();
+    expect((screen.getByRole("spinbutton", { name: "Bottles per crate" }) as HTMLInputElement).value).toBe("12");
+    expect((reorderInput() as HTMLInputElement).value).toBe("10");
+    expect(screen.getByText("bottles")).toBeTruthy();
+    expect(costInput()).toBeNull();
+  });
+
+  it("labels the pack size Units per bulk while the bulk and base units are blank", async () => {
+    await open(pizza({ baseUnit: "", bulkUnit: "", trackStock: true }));
+
+    expect(screen.getByRole("spinbutton", { name: "Units per bulk" })).toBeTruthy();
+  });
+
+  it("a restaurant hides Manufacturer and Reg. No and switches between Made to order and Track stock", async () => {
     await open();
 
     expect(manufacturer()).toBeNull();
     expect(regNo()).toBeNull();
-    expect(packagingHeading()).toBeNull();
+    expect(reorderInput()).toBeNull();
 
     fireEvent.click(trackStock() as HTMLElement);
-    expect(packagingHeading()).toBeTruthy();
-    expect(screen.getByRole("spinbutton", { name: /reorder level/i })).toBeTruthy();
-    expect(screen.queryByRole("spinbutton", { name: /estimated unit cost/i })).toBeNull();
+    expect(reorderInput()).toBeTruthy();
+    expect(costInput()).toBeNull();
+
+    fireEvent.click(madeToOrder() as HTMLElement);
+    expect(costInput()).toBeTruthy();
   });
 
   it("keeps a restaurant's hidden manufacturer and registration number on save", async () => {
     const onAddProduct = await open(pizza({ manufacturer: "Acme Foods", nafdacNumber: "04-1234" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    fireEvent.click(primary("Update menu item"));
 
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     expect(onAddProduct.mock.calls[0][0]).toMatchObject({ manufacturer: "Acme Foods", nafdac_number: "04-1234" });
   });
 
-  it("a restaurant shows Size, Track stock (defaulting OFF), Estimated Unit Cost with double-counting warning, and the size group", async () => {
+  it("keeps hidden unit and reorder values in the payload while an item is made to order", async () => {
+    const onAddProduct = await open(
+      pizza({ trackStock: false, baseUnit: "Plate", bulkUnit: "Tray", unitsPerBulk: 6, reorderLevel: 4 }),
+    );
+
+    fireEvent.click(primary("Update menu item"));
+
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
+    expect(onAddProduct.mock.calls[0][0]).toMatchObject({
+      track_stock: 0, base_unit: "Plate", bulk_unit: "Tray", units_per_bulk: 6, reorder_level: 4,
+    });
+  });
+
+  it("a restaurant shows Size and the size group under More details", async () => {
     await open();
 
-    expect(screen.getByLabelText(/^size$/i)).toBeTruthy();
-    expect(trackStock()?.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByRole("spinbutton", { name: /estimated unit cost/i })).toBeTruthy();
-    expect(screen.getByRole("img", { name: /double-count/i })).toBeTruthy();
-    expect(screen.queryByRole("spinbutton", { name: /reorder level/i })).toBeNull();
-    expect(sizeGroup()).toBeTruthy();
+    const more = section(/more details/i);
+    expect(more.contains(screen.getByLabelText(/^size$/i))).toBe(true);
+    expect(more.contains(sizeGroup())).toBe(true);
   });
 
   it("a restaurant calls the product a menu item and the category a menu section", async () => {
     await open();
 
-    expect(screen.getByRole("button", { name: "Add Menu item" })).toBeTruthy();
+    expect(primary("Add menu item")).toBeTruthy();
     expect(screen.getByText("Menu section")).toBeTruthy();
-    expect(screen.getByText("Menu item Name *")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /save & add another/i })).toBeTruthy();
   });
 
-  it("a pharmacy shows Strength / Size and enforces tracking without Track stock or size group", async () => {
+  it("a pharmacy always tracks stock, has no kind picker or add-ons, and keeps its fields in More details", async () => {
     env.storeType = "pharmacy";
     await open();
 
-    expect(screen.getByLabelText(/strength \/ size/i)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "New product" })).toBeTruthy();
+    expect(madeToOrder()).toBeNull();
     expect(trackStock()).toBeNull();
-    expect(screen.queryByLabelText(/estimated unit cost/i)).toBeNull();
+    expect(menuItemKind()).toBeNull();
+    expect(addonKind()).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^add-ons$/i })).toBeNull();
+    expect(costInput()).toBeNull();
+    expect(reorderInput()).toBeTruthy();
     expect(sizeGroup()).toBeNull();
-    expect(manufacturer()).toBeTruthy();
-    expect(regNo()).toBeTruthy();
-    expect(packagingHeading()).toBeTruthy();
-    expect(screen.getByRole("spinbutton", { name: /reorder level/i })).toBeTruthy();
+    const more = section(/more details/i);
+    for (const label of [/^strength \/ size$/i, /^manufacturer$/i, /^generic name$/i, /^dosage form$/i, /^requires prescription/i, /^controlled substance$/i]) {
+      expect(more.contains(screen.getByLabelText(label))).toBe(true);
+    }
+    expect(more.contains(regNo())).toBe(true);
+    expect(primary("Add product")).toBeTruthy();
   });
 
-  it("a fashion store defaults tracking ON, allows turning it OFF with Estimated Unit Cost, and preserves existing products", async () => {
+  it("a pharmacy can switch a legacy untracked product back to tracked but not back to made to order", async () => {
+    env.storeType = "pharmacy";
+    await open(pizza({ trackStock: false }));
+
+    expect(madeToOrder()?.checked).toBe(true);
+    fireEvent.click(trackStock() as HTMLElement);
+    expect(madeToOrder()).toBeNull();
+    expect(reorderInput()).toBeTruthy();
+  });
+
+  it("a fashion store defaults to Track stock, allows Made to order, and has no kind picker", async () => {
     env.storeType = "fashion";
     await open();
 
     expect(sizeGroup()).toBeTruthy();
-    expect(trackStock()?.getAttribute("aria-checked")).toBe("true");
-    expect(screen.queryByRole("spinbutton", { name: /estimated unit cost/i })).toBeNull();
+    expect(menuItemKind()).toBeNull();
+    expect(trackStock()?.checked).toBe(true);
+    expect(costInput()).toBeNull();
 
-    fireEvent.click(trackStock() as HTMLElement);
-    expect(trackStock()?.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByRole("spinbutton", { name: /estimated unit cost/i })).toBeTruthy();
-    expect(screen.queryByRole("spinbutton", { name: /reorder level/i })).toBeNull();
+    fireEvent.click(madeToOrder() as HTMLElement);
+    expect(madeToOrder()?.checked).toBe(true);
+    expect(costInput()).toBeTruthy();
+    expect(reorderInput()).toBeNull();
   });
 
-  it("shows Track stock in any store type while the product is untracked, so it can be turned back on", async () => {
-    env.storeType = "general";
-    await open(pizza({ trackStock: false }));
-
-    expect(trackStock()?.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByRole("spinbutton", { name: /estimated unit cost/i })).toBeTruthy();
-  });
-
-  it("distinguishes blank (null), explicit zero, and positive Estimated Unit Cost on save", async () => {
+  it("distinguishes blank (null), explicit zero, and positive Estimated cost on save", async () => {
     const onAddProduct = await open(pizza({ trackStock: false }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    fireEvent.click(primary("Update menu item"));
     await waitFor(() => expect(onAddProduct).toHaveBeenCalledTimes(1));
     expect(onAddProduct.mock.calls[0][0].default_cost_price).toBeNull();
 
-    const costInput = screen.getByRole("spinbutton", { name: /estimated unit cost/i });
-    fireEvent.change(costInput, { target: { value: "0" } });
-    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    fireEvent.change(costInput() as HTMLElement, { target: { value: "0" } });
+    fireEvent.click(primary("Update menu item"));
     await waitFor(() => expect(onAddProduct).toHaveBeenCalledTimes(2));
     expect(onAddProduct.mock.calls[1][0].default_cost_price).toBe(0);
 
-    fireEvent.change(costInput, { target: { value: "2800" } });
-    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    fireEvent.change(costInput() as HTMLElement, { target: { value: "2800" } });
+    fireEvent.click(primary("Update menu item"));
     await waitFor(() => expect(onAddProduct).toHaveBeenCalledTimes(3));
     expect(onAddProduct.mock.calls[2][0].default_cost_price).toBe(2800);
   });
 
-  it("disables turning tracking off while the product has stock on hand", async () => {
+  it("disables Made to order while the product has stock on hand", async () => {
     await open(pizza({ stockQuantity: 5 }));
 
-    expect((trackStock() as HTMLButtonElement).disabled).toBe(true);
+    expect(madeToOrder()?.disabled).toBe(true);
     expect(screen.getByText(/sell or adjust the remaining stock to zero first/i)).toBeTruthy();
   });
 
-  it("saves an untracked item with its size group and is_addon left NULL", async () => {
+  it("saves a made-to-order item with its size group and is_addon left NULL", async () => {
     const onAddProduct = await open(pizza());
 
-    fireEvent.click(trackStock() as HTMLElement);
+    fireEvent.click(madeToOrder() as HTMLElement);
     fireEvent.change(sizeGroup() as HTMLElement, { target: { value: "Margherita" } });
-    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    fireEvent.click(primary("Update menu item"));
 
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     const payload = onAddProduct.mock.calls[0][0];
@@ -232,151 +308,10 @@ describe("product form menu-item fields", () => {
     const onAddProduct = await open(pizza({ trackStock: false }));
 
     fireEvent.click(trackStock() as HTMLElement);
-    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+    fireEvent.click(primary("Update menu item"));
 
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     expect(onAddProduct.mock.calls[0][0]).toMatchObject({ track_stock: null });
-  });
-
-  it("shows Serve as add-on and Linked add-ons for restaurants and hides them for pharmacy unless editing an add-on", async () => {
-    await open();
-    expect(screen.getByRole("switch", { name: /serve as add-on/i })).toBeTruthy();
-    expect(screen.getByText(/linked add-ons/i)).toBeTruthy();
-
-    cleanup();
-    env.storeType = "pharmacy";
-    await open();
-    expect(screen.queryByRole("switch", { name: /serve as add-on/i })).toBeNull();
-    expect(screen.queryByText(/linked add-ons/i)).toBeNull();
-
-    cleanup();
-    await open(pizza({ isAddon: true }));
-    expect(screen.getByRole("switch", { name: /serve as add-on/i }).getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("hides linked add-ons when Serve as add-on is toggled on and submits is_addon = 1", async () => {
-    const onAddProduct = await open();
-
-    fireEvent.change(screen.getByLabelText(/menu item name/i), { target: { value: "Extra Cheese" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), { target: { value: "500" } });
-
-    const addonSwitch = screen.getByRole("switch", { name: /serve as add-on/i });
-    fireEvent.click(addonSwitch);
-    expect(screen.queryByText(/linked add-ons/i)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Add Menu item" }));
-
-    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
-    const payload = onAddProduct.mock.calls[0][0];
-    expect(payload.is_addon).toBe(1);
-    expect(payload.id).toBeTruthy();
-  });
-
-  it("links add-ons with price override and sort order, pre-generating UUID on create", async () => {
-    db.run(
-      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-1', 0)",
-    );
-    db.run(
-      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a2', 'grilled chicken', 1200, 1, 1, 'store-1', 0)",
-    );
-    db.run(
-      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('p-main', 'margherita', 4000, 0, 1, 'store-1', 0)",
-    );
-
-    const onAddProduct = await open();
-    fireEvent.change(screen.getByLabelText(/menu item name/i), { target: { value: "Loaded Pizza" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), { target: { value: "5000" } });
-
-    const picker = await screen.findByLabelText(/add an add-on/i);
-    fireEvent.click(picker);
-    expect(screen.queryByRole("option", { name: /margherita/i })).toBeNull();
-    fireEvent.click(await screen.findByRole("option", { name: /extra cheese/i }));
-
-    fireEvent.click(picker);
-    fireEvent.click(await screen.findByRole("option", { name: /grilled chicken/i }));
-
-    fireEvent.change(screen.getByLabelText(/price override for extra cheese/i), {
-      target: { value: "400" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /move grilled chicken up/i }));
-
-    expect(screen.getByRole("switch", { name: /serve as add-on/i }).hasAttribute("disabled")).toBe(true);
-
-    fireEvent.click(screen.getByRole("button", { name: "Add Menu item" }));
-
-    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
-    const payload = onAddProduct.mock.calls[0][0];
-    expect(payload.id).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(payload.is_addon).toBeNull();
-    expect(payload.addons).toEqual([
-      { addon_product_id: "a2", price_override: null, sort_order: 0 },
-      { addon_product_id: "a1", price_override: 400, sort_order: 1 },
-    ]);
-  });
-
-  it("loads existing add-ons on edit and unlocks Serve as add-on once they are removed", async () => {
-    db.run(
-      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('p1', 'margherita', 4500, NULL, 1, 'store-1', 0)",
-    );
-    db.run(
-      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-1', 0)",
-    );
-    db.run(
-      "INSERT INTO product_addons (id, store_id, parent_product_id, addon_product_id, price_override, sort_order, _deleted) VALUES ('pa-1', 'store-1', 'p1', 'a1', 350, 0, 0)",
-    );
-
-    await open(pizza({ id: "p1" }));
-
-    const overrideInput = (await screen.findByLabelText(/price override for extra cheese/i)) as HTMLInputElement;
-    expect(overrideInput.value).toBe("350");
-
-    const addonSwitch = screen.getByRole("switch", { name: /serve as add-on/i });
-    expect(addonSwitch.hasAttribute("disabled")).toBe(true);
-
-    fireEvent.click(screen.getByRole("button", { name: /remove extra cheese/i }));
-    expect(addonSwitch.hasAttribute("disabled")).toBe(false);
-  });
-
-  it("resets unsaved add-on edits when dialog closes and reopens on the same product", async () => {
-    db.run(
-      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('p1', 'margherita', 4500, NULL, 1, 'store-1', 0)",
-    );
-    db.run(
-      "INSERT INTO products (id, name, selling_price, is_addon, is_active, store_id, _deleted) VALUES ('a1', 'extra cheese', 500, 1, 1, 'store-1', 0)",
-    );
-    db.run(
-      "INSERT INTO product_addons (id, store_id, parent_product_id, addon_product_id, price_override, sort_order, _deleted) VALUES ('pa-1', 'store-1', 'p1', 'a1', 350, 0, 0)",
-    );
-
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-    const product = pizza({ id: "p1" });
-    const view = render(
-      <QueryClientProvider client={qc}>
-        <AddProductDialog open onOpenChange={() => {}} onAddProduct={vi.fn()} editingProduct={product} />
-      </QueryClientProvider>,
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
-    expect(((await screen.findByLabelText(/price override for extra cheese/i)) as HTMLInputElement).value).toBe("350");
-
-    fireEvent.change(screen.getByLabelText(/price override for extra cheese/i), { target: { value: "999" } });
-    fireEvent.click(screen.getByRole("button", { name: /remove extra cheese/i }));
-    expect(screen.queryByLabelText(/price override for extra cheese/i)).toBeNull();
-
-    view.rerender(
-      <QueryClientProvider client={qc}>
-        <AddProductDialog open={false} onOpenChange={() => {}} onAddProduct={vi.fn()} editingProduct={product} />
-      </QueryClientProvider>,
-    );
-    view.rerender(
-      <QueryClientProvider client={qc}>
-        <AddProductDialog open onOpenChange={() => {}} onAddProduct={vi.fn()} editingProduct={product} />
-      </QueryClientProvider>,
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
-    expect(((await screen.findByLabelText(/price override for extra cheese/i)) as HTMLInputElement).value).toBe("350");
-    env.maxOnlineProducts = null;
   });
 
   it("allows listing a sibling item in an already-listed size group at the Starter/Pro cap", async () => {
@@ -385,27 +320,19 @@ describe("product form menu-item fields", () => {
       "INSERT INTO products (id, name, selling_price, show_online, variant_group, is_addon, is_active, store_id, _deleted) VALUES ('p-small', 'margherita small', 3500, 1, 'margherita', 0, 1, 'store-1', 0)",
     );
 
-    const onAddProduct = vi.fn();
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
-        <AddProductDialog open onOpenChange={() => {}} onAddProduct={onAddProduct} />
-      </QueryClientProvider>,
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
-    fireEvent.change(screen.getByLabelText(/menu item name/i), { target: { value: "Margherita Large" } });
+    const onAddProduct = await open();
+    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Margherita Large" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), { target: { value: "5500" } });
     fireEvent.change(sizeGroup() as HTMLElement, { target: { value: "Margherita" } });
 
-    const showOnlineSwitch = screen.getByRole("switch", { name: /list on online store/i });
+    const showOnlineSwitch = screen.getByRole("switch", { name: /show on online store/i });
     await waitFor(() => {
       fireEvent.click(showOnlineSwitch);
       expect(showOnlineSwitch.getAttribute("aria-checked")).toBe("true");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Add Menu item" }));
+    fireEvent.click(primary("Add menu item"));
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
     expect(onAddProduct.mock.calls[0][0]).toMatchObject({ show_online: 1, variant_group: "Margherita" });
-    env.maxOnlineProducts = null;
   });
 });

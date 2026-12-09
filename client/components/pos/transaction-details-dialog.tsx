@@ -3,15 +3,8 @@
 import { useState } from "react";
 import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, ChevronDown, Printer, RotateCcw, Wallet } from "lucide-react";
+import { ArrowRight, RotateCcw, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/context/auth-context";
 import { useStore } from "@/lib/context/store-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
@@ -35,6 +28,7 @@ import { PriceAdjustmentBadge } from "./price-adjustment-badge";
 import { sumPriceAdjustments } from "@/lib/utils/price-adjustment";
 import { ResellerMarkupPanel } from "./reseller-markup-panel";
 import { TransactionStockReconciliation } from "./transaction-stock-reconciliation";
+import { ReprintReceiptMenu } from "./reprint-receipt-menu";
 
 interface TransactionDetailsDialogProps {
   sale: SaleWithDetails | null;
@@ -198,47 +192,12 @@ export function TransactionDetailsDialog({
         </Button>
       )}
       {canReprintReceipt && (
-        <DropdownMenu>
-          <div className="flex w-full sm:w-auto">
-            <Button
-              onClick={() => print(saleToReceiptTransaction(sale, [...items, ...services]), "receipt")}
-              className="flex-1 sm:w-auto rounded-r-none"
-            >
-              <Printer className="w-4 h-4 mr-2" />
-              Print Receipt
-            </Button>
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label="More print options"
-                className="rounded-l-none border-l border-primary-foreground/20 px-2"
-              >
-                <ChevronDown className="w-4 h-4" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-          </div>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={() => print(saleToReceiptTransaction(sale, [...items, ...services]), "tax")}
-            >
-              Print Tax Invoice
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() =>
-                print(saleToReceiptTransaction(sale, [...items, ...services]), "receipt", altPaperSize)
-              }
-            >
-              Print Receipt ({altPaperLabel})
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                print(saleToReceiptTransaction(sale, [...items, ...services]), "tax", altPaperSize)
-              }
-            >
-              Print Tax Invoice ({altPaperLabel})
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ReprintReceiptMenu
+          altPaperLabel={altPaperLabel}
+          onPrint={(docType, alt) =>
+            print(saleToReceiptTransaction(sale, [...items, ...services]), docType, alt ? altPaperSize : undefined)
+          }
+        />
       )}
       {viewHref && (
         <Button

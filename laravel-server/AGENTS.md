@@ -3685,6 +3685,45 @@ reported 7 for a single account.
   notifications to accounts merely mid-renewal. If you ever change the grace
   source, change it in both places.
 
+## Subscription expiry reminder emails (`subscriptions:remind`)
+
+`SendSubscriptionReminders`, scheduled daily at 10:00 Africa/Lagos
+(09:00 UTC), emails the account owner before a trial or paid subscription ends
+and once after it lapses. Mail: `SubscriptionExpiryReminderMail`, view
+`emails/subscription/expiry_reminder.blade.php` (extends `emails.layouts.master`,
+sent synchronously like `funnel:remind`).
+
+- **Cadence lives in one place:** `App\Support\SubscriptionReminderCadence::DAYS_BEFORE_END`.
+  There is no billing-cycle column, so the cycle is inferred from the row's term
+  (`end_date - start_date`): paid ≥ 180 days is `yearly` (30, 14, 7, 3, 2, 1),
+  other paid is `monthly` (7, 3, 2, 1), trials over 14 days use `trial`
+  (7, 3, 2, 1), trials of 14 days or less use `short_trial` (3, 2, 1). Milestone
+  `0` is the single "expired, in grace" notice, sent once between `end_date`
+  and `end_date + grace_period_days`; nothing is sent after grace.
+- **Days left are UTC calendar days** (`startOfDay` diff in Carbon), so the
+  1-day email truthfully says "tomorrow". Never compute this with MySQL `NOW()`.
+- **Idempotent and re-armable:** each send claims a row in
+  `subscription_reminders` (unique `subscription_id + milestone + end_date`)
+  via `insertOrIgnore` before mailing; a failed send deletes its claim, logs, and
+  the run continues. Changing `end_date` (an extension) re-arms every milestone.
+  Server-only table, not synced.
+- **Catch-up never bursts:** the due milestone is the *smallest* cadence entry
+  ≥ days left, so a missed scheduler run sends only the most recent milestone.
+- **Skipped:** non-`active` rows (cancelled/expired), `Free` plan, rows the owner
+  has already renewed (another `active` row with a later `end_date`, since
+  checkout creates a new row rather than extending), inactive/deleted owners or
+  owners with no email, owners with any demo store, and owners whose stores are
+  all suspended.
+- **Links come from config, never the template:** billing button =
+  `config('app.client_app_url')/settings/billing` (`CLIENT_APP_URL`), pricing =
+  `config('app.frontend_url')/#pricing` (`FRONTEND_URL`). The WhatsApp line uses
+  the owner's resolved account manager (`AccountManagerController::resolveFor()`:
+  `account_manager_id` → `registered_by_id` → `default_account_manager_id`) and
+  their `phone` (leading `0` becomes `234`, same as the client's
+  `contact-specialist-card.tsx`); the line is omitted when no phone resolves.
+- `php artisan subscriptions:remind --dry-run` lists recipients without sending
+  or recording anything.
+
 ## `POST /subscription/verify-license` is scoped to the caller's own account
 
 The license key is not a secret in the threat model that matters here: `GET

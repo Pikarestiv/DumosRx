@@ -217,6 +217,8 @@ Your Cloud Dashboard is your management hub. Log in from any web browser to get 
 
 **Easy Renewals:** Manage your DumosRx subscription easily through secure, automated payments.
 
+**Expiry Reminders:** The store owner gets an email before a trial or subscription ends, with the plan, the exact expiry date and time, and a link to Billing. Yearly plans are reminded 30, 14, 7, 3, 2 and 1 days ahead; monthly plans and longer trials 7, 3, 2 and 1 days ahead; trials of 14 days or less 3, 2 and 1 days ahead. One more notice goes out after it lapses, while the grace period still applies. If the store's account manager has a phone number on file, the email offers a WhatsApp link so the team can handle the renewal.
+
 **Referral Rewards:** Get your unique referral code to invite other store owners and earn credits!
 
 ---

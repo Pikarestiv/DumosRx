@@ -164,7 +164,7 @@ export const POS_GUIDES: GuideItem[] = [
       "Handle partial or full customer returns with granular disposition control. Return sound products back to inventory while writing off broken, unsealed, or compromised medicines as damage loss in a single transaction.",
     steps: [
       "Find the transaction in Sales History and tap 'Return / Refund'.",
-      "Select the items being returned and set the 'Qty to Return' (the customer receives a full refund for all returned units). For dishes sold with linked extras, optionally turn on 'Include linked extras when selecting a main item' to select the dish and its attached extras together, or pick specific extras individually.",
+      "Select the items being returned and set the 'Qty to Return' (the customer receives a full refund for all returned units). For dishes sold with linked extras, optionally turn on 'Include linked extras when selecting a main item' to select the dish and its attached extras together (the extras' return quantity follows the dish quantity, so returning 1 of 2 burgers returns 1 of 2 cheeses), or pick specific extras individually.",
       "If any units are broken, expired, or unsealed, enter the count under 'Damaged / Discard' and pick the reason.",
       "Review the breakdown: sound units return to stock batches, while damaged units are written off directly as inventory loss without touching shelf stock.",
       "Confirm to process the refund and update inventory and accounting automatically.",

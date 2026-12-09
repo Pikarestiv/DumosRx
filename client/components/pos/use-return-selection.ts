@@ -75,36 +75,49 @@ export function useReturnSelection(
     });
   };
 
+  const syncLinkedChildren = (
+    next: Map<string, ItemSelection>,
+    parentId: string,
+    parentQty: number,
+    selected: boolean,
+    onlySelectedChildren: boolean,
+  ) => {
+    const parent = saleItems.find((si) => si.id === parentId);
+    for (const child of saleItems) {
+      if (child.parent_line_id !== parentId) continue;
+      const childMax = getMaxReturnable(child);
+      if (childMax <= 0) continue;
+      const childCur = next.get(child.id);
+      if (onlySelectedChildren && !childCur?.selected) continue;
+      const perUnit = parent && parent.quantity > 0 ? child.quantity / parent.quantity : 1;
+      const quantity = Math.min(childMax, Math.max(1, Math.round(parentQty * perUnit)));
+      next.set(child.id, {
+        selected,
+        quantity,
+        discardQuantity: Math.min(childCur?.discardQuantity ?? 0, quantity),
+        discardReason: childCur?.discardReason ?? "Damaged / Broken",
+      });
+    }
+  };
+
   const handleToggleItem = (itemId: string, maxQty: number, includeChildren = false) => {
     setSelectedItems((prev) => {
       const next = new Map(prev);
       const current = next.get(itemId);
       const nextSelected = !current?.selected;
+      const quantity = current?.quantity || maxQty;
       next.set(itemId, {
         selected: nextSelected,
-        quantity: current?.quantity || maxQty,
+        quantity,
         discardQuantity: current?.discardQuantity ?? 0,
         discardReason: current?.discardReason ?? "Damaged / Broken",
       });
-      if (includeChildren) {
-        for (const child of saleItems) {
-          if (child.parent_line_id !== itemId) continue;
-          const childMax = getMaxReturnable(child);
-          if (childMax <= 0) continue;
-          const childCur = next.get(child.id);
-          next.set(child.id, {
-            selected: nextSelected,
-            quantity: childCur?.quantity || childMax,
-            discardQuantity: childCur?.discardQuantity ?? 0,
-            discardReason: childCur?.discardReason ?? "Damaged / Broken",
-          });
-        }
-      }
+      if (includeChildren) syncLinkedChildren(next, itemId, quantity, nextSelected, false);
       return next;
     });
   };
 
-  const handleQtyChange = (itemId: string, qty: number, maxQty: number) => {
+  const handleQtyChange = (itemId: string, qty: number, maxQty: number, includeChildren = false) => {
     const validQty = Math.min(Math.max(1, typeof qty === "number" && !isNaN(qty) ? qty : 1), maxQty);
     setSelectedItems((prev) => {
       const next = new Map(prev);
@@ -115,6 +128,7 @@ export function useReturnSelection(
         discardQuantity: Math.min(current?.discardQuantity ?? 0, validQty),
         discardReason: current?.discardReason ?? "Damaged / Broken",
       });
+      if (includeChildren) syncLinkedChildren(next, itemId, validQty, true, true);
       return next;
     });
   };

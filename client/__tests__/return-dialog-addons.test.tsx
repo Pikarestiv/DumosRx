@@ -126,6 +126,34 @@ describe("ReturnDialog parent/child selection UI", () => {
     expect(chickenCheckbox.checked).toBe(true);
   });
 
+  it("scales the linked extra's return quantity down with the main item's quantity", async () => {
+    db.run("DELETE FROM sale_items; DELETE FROM sales;");
+    db.run(
+      `INSERT INTO sales (id, store_id, user_id, transaction_number, subtotal, discount_total, tax_amount, total_amount, amount_paid, payment_method, _deleted)
+       VALUES ('sale-ui-1', 'store-ret-ui-1', 'cashier-1', 'DRX-UI-1', 15000, 0, 0, 15000, 15000, 'cash', 0)`,
+    );
+    db.run(
+      `INSERT INTO sale_items (id, sale_id, parent_line_id, product_id, product_name, quantity, unit_price, total_price, _deleted)
+       VALUES ('si-p1', 'sale-ui-1', NULL, 'pizza', 'Chicken Pizza', 2, 7000, 14000, 0),
+              ('si-c1', 'sale-ui-1', 'si-p1', 'cheese', 'Extra Cheese', 2, 500, 1000, 0)`,
+    );
+    renderDialog("sale-ui-1", 15000, 15000, 0);
+
+    const parentRow = (await waitFor(() => {
+      const el = document.querySelector("tr[data-sale-item-id='si-p1']");
+      if (!el) throw new Error("not rendered");
+      return el;
+    })) as HTMLElement;
+    fireEvent.click(screen.getByRole("checkbox", { name: /include linked extras/i }));
+    fireEvent.click(parentRow.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    expect(screen.getByTestId("return-refund-preview").textContent).toContain("15,000");
+
+    const decrease = parentRow.querySelector("button[aria-label='Decrease return quantity']") as HTMLButtonElement;
+    fireEvent.click(decrease);
+
+    expect(screen.getByTestId("return-refund-preview").textContent).toContain("7,500");
+  });
+
   it("keys selection independently by sale_items.id and surfaces remaining cumulative refund cap", async () => {
     // Two identical pizzas each with their own Extra Cheese line, plus a prior 7900 refund out of 8000 total.
     db.run(

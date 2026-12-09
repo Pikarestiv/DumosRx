@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { DialogFooter } from "@/components/ui/dialog";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -216,12 +217,10 @@ function ReturnDialogContent({
           {hasLinkedAddons && (
             <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs">
               <label htmlFor="include-linked-extras" className="flex items-center gap-2 font-medium cursor-pointer">
-                <input
+                <Checkbox
                   id="include-linked-extras"
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300 text-accent focus:ring-accent"
                   checked={includeLinkedExtras}
-                  onChange={(e) => setIncludeLinkedExtras(e.target.checked)}
+                  onCheckedChange={(checked) => setIncludeLinkedExtras(checked === true)}
                 />
                 Include linked extras when selecting a main item
               </label>
@@ -264,7 +263,7 @@ function ReturnDialogContent({
                         currencyCode={currencyCode}
                         isSpotSourced={isSpotSourcedSaleLine(item, spotSourcedProductIds)}
                         onToggle={() => handleToggleItem(item.id, maxQty, includeLinkedExtras)}
-                        onQtyChange={(qty) => handleQtyChange(item.id, qty, maxQty)}
+                        onQtyChange={(qty) => handleQtyChange(item.id, qty, maxQty, includeLinkedExtras)}
                         onDiscardQtyChange={(dQty) => handleDiscardQtyChange(item.id, dQty)}
                         onDiscardReasonChange={(dReason) => handleDiscardReasonChange(item.id, dReason)}
                       />

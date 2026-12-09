@@ -3329,6 +3329,9 @@ from a store's own screen on 2026-10-13 against the procurement ledger.
 ## React Query conventions: read this before adding a new `useQuery`
 
 **`lib/query-keys.ts` is a query-key *and* cache-dependency factory.**
+The `expenses`, `bi`, and `dailyClose` groups live in `lib/query-keys-finance.ts`
+and are spread into `queryKeys`; both files build entries with `resource()`
+from `lib/query-key-resource.ts`.
 Every entry looks like:
 
 ```ts

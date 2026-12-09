@@ -8475,14 +8475,24 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - `EditProductPencil` sits after the product name in catalog rows and PO line
   items. It opens the edit modal directly, shows on row hover (parent needs
   `group`) and stays visible on touch devices. The "No Generic" badge is gone.
-- The Add/Edit Product form: Basic Information holds name, category, price,
-  reorder level and barcode. Strength/Size and Dosage Form live under
-  Additional Details, which starts collapsed and remembers its last state in
-  `STORAGE_KEYS.productFormDetailsOpen`. In `restaurant` stores, Additional Details
-  also renders `MenuItemFields` (`Track stock` toggle, `Size group` /
-  `variant_group`, `Serve as add-on` (`is_addon`: `1 | null`), and `MenuItemAddonsEditor`
-  for linked `product_addons` with `price_override` & `sort_order`, saved atomically with
-  pre-generated UUIDs on create in `useSaveProductMutation`, while `Dosage form` is hidden and `Size` replaces `Strength / Size`); `is_addon = 1` is blocked whenever child add-ons exist. Storefront listing-cap checks reserve slots atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`, `useBulkShowOnline`). Every field label uses `FieldLabel`
+- The Add/Edit Product form (2026-12-09): Basic Information holds name, category, price,
+  barcode and `ProductStockFields` (`product-stock-fields.tsx`): a `Track stock` switch on
+  the right of the label row (hidden for tracked pharmacy items; locked while stock is on
+  hand), then Reorder Level when tracking is on or Estimated Unit Cost
+  (`default_cost_price`, blank = `NULL`; the double-count warning is in its hint) when off.
+  `MenuItemAddonFields` (`product-menu-item-fields.tsx`) is its own "Add-ons" section
+  between Basic Information and Additional Details for restaurants or items already
+  `is_addon`: `Serve as add-on` (`is_addon`: `1 | null`) and `MenuItemAddonsEditor` for
+  linked `product_addons` with `price_override` & `sort_order`, saved atomically with
+  pre-generated UUIDs on create in `useSaveProductMutation`; the editor hides while Serve
+  as add-on is on, and `is_addon = 1` is blocked whenever child add-ons exist. Additional
+  Details starts collapsed (`inert` while collapsed), remembers its last state in
+  `STORAGE_KEYS.productFormDetailsOpen`, and holds Strength/Size, Dosage Form, the size
+  group (`variant_group`, restaurant/fashion/beauty/general), Manufacturer and Reg. No
+  (both hidden for restaurants; values stay in the form and are saved unchanged),
+  location and switches. Packaging & Units renders only while tracking is on (values kept,
+  `base_unit` defaults to "Unit"; POS and receipts do not show the base unit). Restaurants
+  hide Dosage form and show `Size` instead of `Strength / Size`. Storefront listing-cap checks reserve slots atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`, `useBulkShowOnline`). Every field label uses `FieldLabel`
   (label plus a `HintTooltip`); add a hint to any new field.
 - Pharmacies use the plain "Category" label (`store-terminology.ts`).
 - `CategoryCombobox` takes `lastUsed` and pins it first while the field is

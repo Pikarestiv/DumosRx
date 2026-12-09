@@ -231,7 +231,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     steps: [
       "Open Inventory > Catalog and tap 'Add Product'. The form shows name, category, selling price, reorder level and barcode. Put the size or strength in the name if that is how you spot products at a glance.",
       "Hover a field's question-mark icon (or tap it on a phone) for a plain explanation of what the field is for.",
-      "Need strength, dosage form, generic name, manufacturer or registration number? Open 'Additional Details'. It stays open or closed the way you last left it.",
+      "Need strength, dosage form, generic name, manufacturer or registration number? Open 'Additional Details'. It stays open or closed the way you last left it. Restaurants don't see Manufacturer or Registration No there.",
       "Adding many products to one shelf? Use 'Save & Add Another': the category stays filled in. Opening the form fresh pins your last used category at the top of the category list.",
       "To change a product, hover its row in the catalog, or a line on a purchase order, and tap the pencil after the name (always visible on phones and tablets). The edit form opens straight away, in the same form you add products with.",
       "To change a price, stock count, reorder level or category without opening the product, tap the value in the catalog row, type the new one and press Enter or tap the tick. Click away without changing anything and it simply closes. If you did change it, it stays open with an amber outline until you save it or cancel with the cross or Escape, so a stray tap never changes your stock or price. If you try to leave the page (a link, the Back button, or closing the tab) with a change still unsaved, you are asked whether to stay or leave without saving.",
@@ -330,10 +330,10 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     summary:
       "Turn Track stock off on made-to-order items in any non-pharmacy store, set an optional Estimated Unit Cost for gross profit tracking, group sizes under one online slot, link restaurant add-ons, and toggle Sold out in one tap.",
     steps: [
-      "In Restaurant stores, new items start with Track stock off automatically (turn it on for stocked drinks or packaged goods). In Fashion, Beauty, Grocery, Hardware, General, and other non-pharmacy stores, open Additional Details and switch Track stock off once active batch stock is zero. Pharmacies always track stock.",
-      "With Track stock off, optionally enter an Estimated Unit Cost (or leave blank if unknown, or enter 0) so sales record estimated gross profit without inventory batches. Avoid logging the same direct materials under Expenses too, or Net Profit will deduct them twice.",
-      "Enter the portion or size (for example 'Medium' or 'Large') in Strength / Size, and give variants the same Size group so they count as one online listing slot.",
-      "In Restaurant stores, use 'Serve as add-on (not sold alone)' and 'Linked add-ons' on dishes for optional extras, and tap 'Mark sold out' (or 'Mark unavailable') on POS cards whenever availability changes.",
+      "In Restaurant stores, new items start with Track stock off automatically (turn it on for stocked drinks or packaged goods). In Fashion, Beauty, Grocery, Hardware, General, and other non-pharmacy stores, switch Track stock off in Basic Information once active batch stock is zero. Pharmacies always track stock. The Track stock switch sits beside Reorder Level in Basic Information, and Packaging & Units only shows while it is on.",
+      "With Track stock off, the Reorder Level box becomes Estimated Unit Cost: optionally enter one (or leave blank if unknown, or enter 0) so sales record estimated gross profit without inventory batches. Avoid logging the same direct materials under Expenses too, or Net Profit will deduct them twice.",
+      "Enter the portion or size (for example 'Medium' or 'Large') in Size under Additional Details, and give variants the same Size group so they count as one online listing slot.",
+      "In Restaurant stores, the Add-ons section below Basic Information holds 'Serve as add-on (not sold alone)' and 'Linked add-ons' for optional extras on dishes. Tap 'Mark sold out' (or 'Mark unavailable') on POS cards whenever availability changes.",
     ],
     proTip:
       "Use 'Apply to menu section' after setting up add-ons on one burger or pizza to copy those extras across the whole menu category at once.",

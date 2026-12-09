@@ -315,7 +315,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "restaurant-made-to-order-items",
     title: "Configure made-to-order items without shelf stock",
     description:
-      "In any non-pharmacy store, turn Track stock off in Additional Details for made-to-order items (restaurants default this off), add an optional Estimated Unit Cost, and share one online slot with Size groups.",
+      "In any non-pharmacy store, turn off the Track stock switch next to Reorder Level for made-to-order items (restaurants default this off), add an optional Estimated Unit Cost in its place, and share one online slot with Size groups.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",

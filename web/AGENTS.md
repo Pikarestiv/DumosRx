@@ -596,9 +596,11 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   PCRE lookahead support, `%N` backreferences (the host condition is last in each block on purpose, because
   `%N` comes from the last matched condition), `-f` against the real disk and `DirectoryIndex`. Smoke-test a
   real `{label}.dumosrx.com` after the first deploy.
-- **No force-HTTPS yet.** The wildcard has no certificate (cPanel AutoSSL cannot issue wildcards; plan is
-  Cloudflare Universal SSL plus an Origin CA certificate). Add this block at the top of the `<IfModule>` only
-  after HTTPS is verified on a real `{label}.dumosrx.com`. Behind Cloudflare Full (strict) the origin sees
+- **No force-HTTPS yet.** HTTPS on the wildcard works (checked 2026-12-09 with one read-only request to an
+  unused `{label}.dumosrx.com`: TLS 1.3, served by Cloudflare, certificate for `*.dumosrx.com` issued by
+  Let's Encrypt, expiring 2027-03-04). Which runbook steps below were executed, and whether the origin runs Full
+  (strict), is unrecorded. Add this block at the top of the `<IfModule>` only after HTTPS is verified on a real
+  store `{label}.dumosrx.com` and the SSL mode is confirmed. Behind Cloudflare Full (strict) the origin sees
   HTTPS, so `%{HTTPS} !=on` is safe; under Flexible SSL the origin sees HTTP and this rule would loop:
   ```apache
   RewriteCond %{HTTPS} !=on
@@ -654,7 +656,7 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
      open the store (subdomain and `/s/{slug}/`), hard-reload (Cmd+Shift+R) to bypass the favicon cache and check
      the tab icon; browsers keep favicons in a separate cache, so a private window is the surer check. Re-run
      check 5 with a fresh `?v=` and expect the logo as a small `summary` preview.
-- **Cloudflare SSL runbook (NOT YET EXECUTED, UNVERIFIED).** Goal: HTTPS for `*.dumosrx.com` without buying a
+- **Cloudflare SSL runbook (partly in place: Cloudflare already fronts `*.dumosrx.com` as of 2026-12-09; step status UNVERIFIED).** Goal: HTTPS for `*.dumosrx.com` without buying a
   wildcard certificate.
   1. In cPanel Zone Editor, export the `dumosrx.com` zone (keep the file as the rollback).
   2. Add the site to Cloudflare (Free) and recreate every record from the export; check MX, TXT (SPF, DKIM,

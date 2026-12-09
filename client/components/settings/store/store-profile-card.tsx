@@ -1,177 +1,137 @@
-import { Pencil, Save, X } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { StoreType } from "@/lib/context/store-context";
-import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
-import { HelpTooltip } from "./help-tooltip";
+import type { StoreType } from "@/lib/context/store-context";
+import { cn } from "@/lib/utils";
+import { SECTION_DIVIDER, SETTINGS_CARD_SURFACE, SettingsCardHeader } from "./business-info-card-parts";
+
+interface SwitchSetting {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+interface PcnSetting {
+  value: string;
+  onChange: (value: string) => void;
+  isEditing: boolean;
+  onOpen: () => void;
+  onCancel: () => void;
+  onSave: () => void;
+}
 
 interface StoreProfileCardProps {
   storeType: StoreType;
-  localPcn: string;
-  setLocalPcn: (val: string) => void;
-  showRetailSuggestions?: boolean;
-  setShowRetailSuggestions?: (val: boolean) => void;
-  loyaltyProgramEnabled?: boolean;
-  setLoyaltyProgramEnabled?: (val: boolean) => void;
-  canAccessLoyaltyProgramPlan?: boolean;
-  handleSaveProfile: () => void;
+  storeName: string;
+  pcn: PcnSetting;
+  loyalty?: SwitchSetting;
+  retailSuggestions?: SwitchSetting;
+  showSaved: boolean;
 }
 
-export function StoreProfileCard({
-  storeType,
-  localPcn,
-  setLocalPcn,
-  showRetailSuggestions = false,
-  setShowRetailSuggestions,
-  loyaltyProgramEnabled = false,
-  setLoyaltyProgramEnabled,
-  canAccessLoyaltyProgramPlan = false,
-  handleSaveProfile,
-}: StoreProfileCardProps) {
-  const { withRestriction, getUpgradeMessage } = useFeatureGate();
-  const [isEditing, setIsEditing] = useState(false);
+function SettingRow({ title, titleId, badge, description, last, children }: {
+  title: string;
+  titleId?: string;
+  badge?: ReactNode;
+  description: string;
+  last?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6", !last && SECTION_DIVIDER)}>
+      <div className="min-w-0 flex-1 basis-64">
+        <div className="flex flex-wrap items-center gap-2">
+          <span id={titleId} className="text-sm font-semibold">{title}</span>
+          {badge}
+        </div>
+        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
 
-  const showPharmacyFields = storeType === "pharmacy";
-  if (!setLoyaltyProgramEnabled && !showPharmacyFields) {
-    return null;
+function PcnControl({ pcn }: { pcn: PcnSetting }) {
+  if (pcn.isEditing) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id="pcn"
+          aria-label="PCN licence number"
+          placeholder="e.g. PCN/PREM/12345"
+          autoFocus
+          value={pcn.value}
+          onChange={(e) => pcn.onChange(e.target.value)}
+          className="w-52"
+        />
+        <Button type="button" variant="outline" onClick={pcn.onCancel} className="cursor-pointer">Cancel</Button>
+        <Button type="button" onClick={pcn.onSave} className="cursor-pointer">Save</Button>
+      </div>
+    );
   }
+  return (
+    <div className="flex items-center gap-3">
+      {pcn.value && <span className="text-sm">{pcn.value}</span>}
+      <Button type="button" variant="link" onClick={pcn.onOpen} className="h-auto p-0 font-medium cursor-pointer">
+        {pcn.value ? "Change" : "+ Add licence number"}
+      </Button>
+    </div>
+  );
+}
+
+export function StoreProfileCard({ storeType, storeName, pcn, loyalty, retailSuggestions, showSaved }: StoreProfileCardProps) {
+  const isPharmacy = storeType === "pharmacy";
+  if (!loyalty && !isPharmacy) return null;
+  const showRetail = isPharmacy && retailSuggestions;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
-        <div className="space-y-1.5">
-          <CardTitle>Store Profile</CardTitle>
-          <CardDescription>Settings specific to this store.</CardDescription>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={isEditing ? "Cancel editing store profile" : "Edit store profile"}
-          onClick={() => setIsEditing(!isEditing)}
+    <section className={SETTINGS_CARD_SURFACE}>
+      <SettingsCardHeader
+        title="This store"
+        description={`Applies to ${storeName || "this store"} only. Changes here save straight away.`}
+        action={
+          showSaved && (
+            <span role="status" className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <Check className="h-3.5 w-3.5" />
+              Saved
+            </span>
+          )
+        }
+      />
+
+      {isPharmacy && (
+        <SettingRow
+          title="PCN premises licence number"
+          badge={<span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">Pharmacies</span>}
+          description="Your Pharmacy Council of Nigeria licence for this location."
+          last={!loyalty && !showRetail}
         >
-          {isEditing ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-        </Button>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        {setLoyaltyProgramEnabled && (
-          <div className="flex items-center justify-between rounded-lg border p-4 bg-background">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2">
-                <Label className="text-base">Enable Loyalty Program</Label>
-                <HelpTooltip>
-                  When off, points stop earning and the Redeem Reward option
-                  disappears from POS checkout. Tiers and rewards stay
-                  configured for whenever you turn it back on.
-                </HelpTooltip>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Let customers earn and redeem points on purchases
-              </p>
-            </div>
-            {isEditing ? (
-              <Switch
-                id="loyalty-program-enabled"
-                checked={loyaltyProgramEnabled}
-                onCheckedChange={(val) => {
-                  if (!canAccessLoyaltyProgramPlan) {
-                    toast.error(
-                      getUpgradeMessage(
-                        "loyalty_program",
-                        "Upgrade to a premium plan to use the Loyalty Program.",
-                      ),
-                    );
-                    return;
-                  }
-                  setLoyaltyProgramEnabled?.(val);
-                }}
-              />
-            ) : (
-              <p className="text-sm font-medium py-2">
-                {loyaltyProgramEnabled ? "Enabled" : "Disabled"}
-              </p>
-            )}
-          </div>
-        )}
-
-        {showPharmacyFields && (
-          <>
-            <div className="grid gap-2">
-              <Label htmlFor="pcn">PCN License Number</Label>
-              {isEditing ? (
-                <Input
-                  id="pcn"
-                  placeholder="PCN/..."
-                  value={localPcn}
-                  onChange={(e) => setLocalPcn(e.target.value)}
-                />
-              ) : (
-                <p id="pcn" className="text-sm font-medium py-2">
-                  {localPcn || "Not set"}
-                </p>
-              )}
-            </div>
-            {setShowRetailSuggestions && (
-              <div className="flex items-center justify-between rounded-lg border p-4 bg-background">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <Label className="text-base">
-                      Include Retail Items in Suggestions
-                    </Label>
-                    <HelpTooltip>
-                      When enabled, general retail products (like
-                      provisions) will appear alongside products in search
-                      suggestions during sales.
-                    </HelpTooltip>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Show retail items (provisions, cosmetics, etc.) in product
-                    suggestions
-                  </p>
-                </div>
-                {isEditing ? (
-                  <Switch
-                    id="retail-suggestions"
-                    checked={showRetailSuggestions}
-                    onCheckedChange={setShowRetailSuggestions}
-                  />
-                ) : (
-                  <p className="text-sm font-medium py-2">
-                    {showRetailSuggestions ? "Enabled" : "Disabled"}
-                  </p>
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </CardContent>
-
-      {isEditing && (
-        <CardFooter className="border-t px-6 py-4">
-          <Button
-            onClick={() => {
-              withRestriction(handleSaveProfile)();
-              setIsEditing(false);
-            }}
-            className="cursor-pointer"
-          >
-            <Save className="w-4 h-4 mr-2" />
-            Save Changes
-          </Button>
-        </CardFooter>
+          <PcnControl pcn={pcn} />
+        </SettingRow>
       )}
-    </Card>
+
+      {loyalty && (
+        <SettingRow
+          title="Loyalty program"
+          titleId="loyalty-program-label"
+          description="Customers earn points on purchases and redeem them at checkout. Turning it off keeps your tiers and rewards for later."
+          last={!showRetail}
+        >
+          <Switch id="loyalty-program-enabled" aria-labelledby="loyalty-program-label" checked={loyalty.checked} onCheckedChange={loyalty.onChange} />
+        </SettingRow>
+      )}
+
+      {showRetail && (
+        <SettingRow
+          title="Include retail items in suggestions"
+          titleId="retail-suggestions-label"
+          description="Show provisions, cosmetics and other non-drug items when the register suggests products."
+          last
+        >
+          <Switch id="retail-suggestions" aria-labelledby="retail-suggestions-label" checked={retailSuggestions.checked} onCheckedChange={retailSuggestions.onChange} />
+        </SettingRow>
+      )}
+    </section>
   );
 }

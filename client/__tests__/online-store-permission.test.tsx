@@ -54,12 +54,10 @@ function deny(...denied: string[]) {
 
 const storeProfileProps = {
   storeType: "general" as const,
-  localPcn: "",
-  setLocalPcn: vi.fn(),
-  loyaltyProgramEnabled: false,
-  setLoyaltyProgramEnabled: vi.fn(),
-  canAccessLoyaltyProgramPlan: true,
-  handleSaveProfile: vi.fn(),
+  storeName: "Store",
+  pcn: { value: "", onChange: vi.fn(), isEditing: false, onOpen: vi.fn(), onCancel: vi.fn(), onSave: vi.fn() },
+  loyalty: { checked: false, onChange: vi.fn() },
+  showSaved: false,
 };
 
 const storefrontProps = {
@@ -145,21 +143,18 @@ describe("manage_online_store", () => {
     expect(screen.queryByText("storefront-appearance")).toBeNull();
   });
 
-  it("no longer carries the storefront controls in Store Profile, which keeps the loyalty toggle and its own edit pencil", () => {
+  it("no longer carries the storefront controls in the This store card, which keeps the loyalty switch", () => {
     render(<StoreProfileCard {...storeProfileProps} />);
     expect(screen.queryByText("Store URL Slug")).toBeNull();
     expect(screen.queryByText("Enable Online Store")).toBeNull();
-    expect(screen.queryByText("Enable Loyalty Program")).not.toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit store profile" }));
-    expect(screen.getByRole("button", { name: "Save Changes" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Loyalty program" })).toBeTruthy();
   });
 
   it("renders nothing at all rather than an empty bordered box", () => {
     const { container } = render(
       <StoreProfileCard
         {...storeProfileProps}
-        setLoyaltyProgramEnabled={undefined}
+        loyalty={undefined}
       />,
     );
     expect(container.textContent).toBe("");

@@ -265,6 +265,15 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     gate: { key: "canUseAiAssistant", planLabel: "Pro & Enterprise" },
   },
   {
+    id: "business-profile-checklist",
+    title: "See what your business profile is still missing",
+    description:
+      "Business Info counts what is filled in, from logo and address to CAC number and TIN, and Complete profile jumps straight to the first gap.",
+    permission: "manage_store_settings",
+    href: "/settings/business-info",
+    actionLabel: "Business Info",
+  },
+  {
     id: "custom-receipts-a4",
     title: "Print thermal roll receipts or A4 Tax Invoices",
     description:

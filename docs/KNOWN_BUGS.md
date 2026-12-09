@@ -493,6 +493,11 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-460. `client/` — unsaved Business Info edits are replaced when the store profile is refetched
+- **Found:** 2026-12-09, during the Business Info redesign. Read from source only, not reproduced in a browser.
+- **What's wrong:** `useSettingsForm` re-seeds every `local*` field from `storeProfile` whenever the object identity changes. A sync completion (`useStoreBackgroundSync` refetch), a logo upload/remove, or a "This store" switch can each refetch the profile. If one of these lands while the owner has unsaved text in the Business Info edit form, the text goes back to the stored values without a prompt. Edit mode now hides the "This store" switches, which closes that path, but sync and logo upload still trigger it. This predates the redesign.
+- **Fix, if wanted:** have `useSettingsForm` re-seed only the fields whose stored value changed, or skip re-seeding the six profile fields while `useBusinessInfoEditor` reports `isDirty`.
+
 #### A-453. `client/` + `laravel-server/` — store logos are base64 data URIs, so each storefront page carries the logo inline several times
 - **Found:** 2026-12-04, diagnosing WhatsApp previews (A-452). The share image and tab icon part is fixed (A-456: `GET /storefront/{slug}/logo` serves the data URI as an image).
 - **What's still wrong:** `stores.logo_url` / `storefronts.logo_url` hold an inline `data:` URI of up to 1 MB (`SyncPayloadMapper::MAX_LOGO_BYTES`). The header and footer `<img>` and the RSC payload (`storefront.logo_url`) still carry it, so a store with a large logo ships about three copies of it in every static page (local demo build with a logo: 3 per page). An SVG logo (allowed by the till's `image/*` picker) is never served by the endpoint, so such a store keeps the neutral icon and share image.

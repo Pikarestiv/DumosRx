@@ -80,18 +80,60 @@ describe("product form menu-item fields", () => {
     db.run("DELETE FROM product_addons; DELETE FROM products;");
   });
 
-  async function open(editingProduct?: Product, onAddProduct = vi.fn()) {
+  function renderDialog(editingProduct?: Product, onAddProduct = vi.fn()) {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
         <AddProductDialog open onOpenChange={() => {}} onAddProduct={onAddProduct} editingProduct={editingProduct} />
       </QueryClientProvider>,
     );
+    return onAddProduct;
+  }
+
+  async function open(editingProduct?: Product, onAddProduct = vi.fn()) {
+    renderDialog(editingProduct, onAddProduct);
     fireEvent.click(await screen.findByRole("button", { name: /additional details/i }));
     return onAddProduct;
   }
 
   const trackStock = () => screen.queryByRole("switch", { name: /track stock/i });
   const sizeGroup = () => screen.queryByLabelText(/part of a size group/i);
+  const manufacturer = () => screen.queryByLabelText(/^manufacturer$/i);
+  const regNo = () => screen.queryByRole("textbox", { name: /reg\. no|registration|nafdac/i });
+  const packagingHeading = () => screen.queryByRole("heading", { name: /packaging & units/i });
+  const section = (heading: RegExp) => screen.getByRole("heading", { name: heading }).parentElement as HTMLElement;
+
+  it("a restaurant puts Track stock in Basic Information and shows Add-ons without expanding Additional Details", async () => {
+    renderDialog();
+
+    const basicInfo = section(/basic information/i);
+    expect(basicInfo.contains(await screen.findByRole("switch", { name: /track stock/i }))).toBe(true);
+    expect(basicInfo.contains(screen.getByRole("spinbutton", { name: /estimated unit cost/i }))).toBe(true);
+    expect(screen.getByRole("heading", { name: /^add-ons$/i })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: /serve as add-on/i })).toBeTruthy();
+    expect(screen.getByText(/linked add-ons/i)).toBeTruthy();
+  });
+
+  it("a restaurant hides Manufacturer and Reg. No, and shows Packaging & Units only once Track stock is on", async () => {
+    await open();
+
+    expect(manufacturer()).toBeNull();
+    expect(regNo()).toBeNull();
+    expect(packagingHeading()).toBeNull();
+
+    fireEvent.click(trackStock() as HTMLElement);
+    expect(packagingHeading()).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: /reorder level/i })).toBeTruthy();
+    expect(screen.queryByRole("spinbutton", { name: /estimated unit cost/i })).toBeNull();
+  });
+
+  it("keeps a restaurant's hidden manufacturer and registration number on save", async () => {
+    const onAddProduct = await open(pizza({ manufacturer: "Acme Foods", nafdacNumber: "04-1234" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Update Menu item" }));
+
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
+    expect(onAddProduct.mock.calls[0][0]).toMatchObject({ manufacturer: "Acme Foods", nafdac_number: "04-1234" });
+  });
 
   it("a restaurant shows Size, Track stock (defaulting OFF), Estimated Unit Cost with double-counting warning, and the size group", async () => {
     await open();
@@ -99,7 +141,7 @@ describe("product form menu-item fields", () => {
     expect(screen.getByLabelText(/^size$/i)).toBeTruthy();
     expect(trackStock()?.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("spinbutton", { name: /estimated unit cost/i })).toBeTruthy();
-    expect(screen.getByText(/double-count costs when calculating Net Profit/i)).toBeTruthy();
+    expect(screen.getByRole("img", { name: /double-count/i })).toBeTruthy();
     expect(screen.queryByRole("spinbutton", { name: /reorder level/i })).toBeNull();
     expect(sizeGroup()).toBeTruthy();
   });
@@ -120,6 +162,10 @@ describe("product form menu-item fields", () => {
     expect(trackStock()).toBeNull();
     expect(screen.queryByLabelText(/estimated unit cost/i)).toBeNull();
     expect(sizeGroup()).toBeNull();
+    expect(manufacturer()).toBeTruthy();
+    expect(regNo()).toBeTruthy();
+    expect(packagingHeading()).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: /reorder level/i })).toBeTruthy();
   });
 
   it("a fashion store defaults tracking ON, allows turning it OFF with Estimated Unit Cost, and preserves existing products", async () => {

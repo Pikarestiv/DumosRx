@@ -7,8 +7,6 @@ import { cn } from "@/lib/utils";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { toast } from "sonner";
 import { useStore } from "@/lib/context/store-context";
-import type { EditableAddonRow } from "./add-product-form-state";
-import { MenuItemFields } from "./product-menu-item-fields";
 import type { Product } from "./types";
 import type { ProductSuggestions } from "./product-form-fields";
 
@@ -20,9 +18,9 @@ interface Props {
   t: (key: string) => string;
   isOpen: boolean;
   onToggle: () => void;
-  addons?: EditableAddonRow[];
-  onAddonsChange?: (next: EditableAddonRow[]) => void;
 }
+
+const SIZE_GROUP_STORE_TYPES = new Set(["restaurant", "fashion", "beauty", "general"]);
 
 export function ProductAdditionalDetailsFields({
   formData,
@@ -32,8 +30,6 @@ export function ProductAdditionalDetailsFields({
   t,
   isOpen,
   onToggle,
-  addons,
-  onAddonsChange,
 }: Props) {
   const { canUseEcommerce, getUpgradeMessage } = useFeatureGate();
   const { storeType } = useStore();
@@ -54,6 +50,7 @@ export function ProductAdditionalDetailsFields({
       </button>
 
       <div
+        inert={!isOpen}
         className={cn(
           "grid grid-cols-1 md:grid-cols-2 gap-4 pl-[1px] transition-all",
           isOpen ? "opacity-100 mt-4 overflow-visible" : "max-h-0 opacity-0 overflow-hidden m-0",
@@ -115,41 +112,54 @@ export function ProductAdditionalDetailsFields({
           </div>
         )}
 
-        <MenuItemFields
-          formData={formData}
-          onInputChange={onInputChange}
-          storeType={storeType}
-          addons={addons}
-          onAddonsChange={onAddonsChange}
-        />
+        {SIZE_GROUP_STORE_TYPES.has(storeType ?? "") && (
+          <div className="space-y-2">
+            <FieldLabel
+              htmlFor="variantGroup"
+              hint="Give each size of the same item the same group name, e.g. Margherita. The group takes one online listing slot."
+            >
+              Part of a size group
+            </FieldLabel>
+            <Input
+              id="variantGroup"
+              value={formData.variantGroup || ""}
+              onChange={(e) => onInputChange("variantGroup", e.target.value)}
+              placeholder="e.g., Margherita"
+            />
+          </div>
+        )}
 
-        <div className="space-y-2">
-          <FieldLabel htmlFor="manufacturer" hint="The company that makes the product.">
-            Manufacturer
-          </FieldLabel>
-          <SearchableInput
-            id="manufacturer"
-            options={suggestions.manufacturers}
-            value={formData.manufacturer}
-            onValueChange={(val) => onInputChange("manufacturer", val)}
-            placeholder="Select or type manufacturer"
-          />
-        </div>
+        {storeType !== "restaurant" && (
+          <>
+            <div className="space-y-2">
+              <FieldLabel htmlFor="manufacturer" hint="The company that makes the product.">
+                Manufacturer
+              </FieldLabel>
+              <SearchableInput
+                id="manufacturer"
+                options={suggestions.manufacturers}
+                value={formData.manufacturer}
+                onValueChange={(val) => onInputChange("manufacturer", val)}
+                placeholder="Select or type manufacturer"
+              />
+            </div>
 
-        <div className="space-y-2">
-          <FieldLabel
-            htmlFor="nafdacNumber"
-            hint="The registration number the regulator prints on the pack, if the product has one."
-          >
-            {t("registration_number")}
-          </FieldLabel>
-          <Input
-            id="nafdacNumber"
-            value={formData.nafdacNumber}
-            onChange={(e) => onInputChange("nafdacNumber", e.target.value)}
-            placeholder="e.g., 04-1234"
-          />
-        </div>
+            <div className="space-y-2">
+              <FieldLabel
+                htmlFor="nafdacNumber"
+                hint="The registration number the regulator prints on the pack, if the product has one."
+              >
+                {t("registration_number")}
+              </FieldLabel>
+              <Input
+                id="nafdacNumber"
+                value={formData.nafdacNumber}
+                onChange={(e) => onInputChange("nafdacNumber", e.target.value)}
+                placeholder="e.g., 04-1234"
+              />
+            </div>
+          </>
+        )}
 
         <div className="space-y-2">
           <FieldLabel

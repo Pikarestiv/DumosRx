@@ -42,6 +42,13 @@ describe("product form additional details", () => {
   it("starts collapsed the first time", () => {
     renderForm();
     expect(detailsPanel().className).toContain("max-h-0");
+    expect(detailsPanel().hasAttribute("inert")).toBe(true);
+  });
+
+  it("makes the details reachable once opened", () => {
+    renderForm();
+    fireEvent.click(detailsToggle());
+    expect(detailsPanel().hasAttribute("inert")).toBe(false);
   });
 
   it("remembers being opened for the next form", () => {

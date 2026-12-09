@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, ScanLine, Sparkles } from "lucide-react";
 import type { Product } from "./types";
 import { FieldLabel } from "./field-label";
+import { ProductStockFields } from "./product-stock-fields";
 import { getCurrencySymbol } from "@/lib/utils";
 import { useStore } from "@/lib/context/store-context";
 import { useDuplicateProducts } from "@/lib/hooks/use-duplicate-products";
@@ -19,8 +20,6 @@ interface Props {
   onBarcodeLookupClick?: () => void;
   isLookingUpBarcode?: boolean;
   lastUsedCategory?: string;
-  isDetailsOpen?: boolean;
-  onOpenAdditionalDetails?: () => void;
 }
 
 export function ProductBasicInfoFields({
@@ -33,8 +32,6 @@ export function ProductBasicInfoFields({
   onBarcodeLookupClick,
   isLookingUpBarcode = false,
   lastUsedCategory,
-  isDetailsOpen = true,
-  onOpenAdditionalDetails,
 }: Props) {
   const { storeProfile } = useStore();
   const currencySymbol = getCurrencySymbol(storeProfile?.currency);
@@ -104,7 +101,11 @@ export function ProductBasicInfoFields({
         <div className="space-y-2">
           <FieldLabel
             htmlFor="sellingPrice"
-            hint="What a customer pays for one base unit (see Packaging & Units below)."
+            hint={
+              formData.trackStock !== false
+                ? "What a customer pays for one base unit (see Packaging & Units below)."
+                : "What a customer pays for one item."
+            }
           >
             Selling Price ({currencySymbol})
           </FieldLabel>
@@ -122,47 +123,7 @@ export function ProductBasicInfoFields({
           />
         </div>
 
-        {formData.trackStock !== false ? (
-          <div className="space-y-2">
-            <FieldLabel
-              htmlFor="reorderLevel"
-              hint="You'll be alerted when stock falls to or below this number. Always entered in base units (see Packaging & Units below), not bulk units."
-            >
-              Reorder Level{" "}
-              {formData.baseUnit ? `(in ${formData.baseUnit}s)` : "(in base units)"}
-            </FieldLabel>
-            <Input
-              id="reorderLevel"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              value={formData.reorderLevel || ""}
-              onChange={(e) =>
-                onInputChange("reorderLevel", parseInt(e.target.value) || 0)
-              }
-              placeholder="e.g., 10"
-            />
-          </div>
-        ) : (
-          <div className="space-y-1.5 flex flex-col justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 px-3 py-2.5 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">Made to order (stock tracking off)</p>
-            <p>
-              Reorder levels do not apply.
-              {!isDetailsOpen && onOpenAdditionalDetails && (
-                <>
-                  {" "}
-                  <button
-                    type="button"
-                    onClick={onOpenAdditionalDetails}
-                    className="font-semibold text-primary hover:underline"
-                  >
-                    Set estimated unit cost or enable tracking
-                  </button>
-                </>
-              )}
-            </p>
-          </div>
-        )}
+        <ProductStockFields formData={formData} onInputChange={onInputChange} />
 
         <div className="space-y-2 md:col-span-2">
           <FieldLabel

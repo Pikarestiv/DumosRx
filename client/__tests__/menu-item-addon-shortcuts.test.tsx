@@ -81,7 +81,6 @@ describe("menu item add-on copy & apply shortcuts", () => {
   beforeAll(async () => {
     window.HTMLElement.prototype.hasPointerCapture ??= () => false;
     window.HTMLElement.prototype.scrollIntoView ??= () => {};
-    localStorage.setItem("dumosrx_product_form_details_open", "1");
     const core = await import("@/lib/db/core");
     const { SCHEMA_SQL } = await import("@/lib/db/schema");
     const SQL = await initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") });
@@ -109,7 +108,6 @@ describe("menu item add-on copy & apply shortcuts", () => {
   });
 
   function renderDialog(editingProduct?: Product, onAddProduct = vi.fn()) {
-    localStorage.setItem("dumosrx_product_form_details_open", "1");
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
         <AddProductDialog open onOpenChange={() => {}} editingProduct={editingProduct} onAddProduct={onAddProduct} />

@@ -211,7 +211,7 @@ export function MenuItemAddonsEditor({
       {addons.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {availableProducts.length === 0
-            ? "No add-on items yet. Turn on 'Serve as add-on' on an item first to link it here."
+            ? "No extras yet. Create an item with 'Serve as add-on' turned on, then link it here."
             : "No add-ons linked yet."}
         </p>
       ) : (

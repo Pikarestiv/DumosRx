@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
+import { useStore } from "@/lib/context/store-context";
 import { CameraScannerDialog } from "@/components/pos/camera-scanner-dialog";
 import { parseGs1Barcode } from "@/lib/utils/gs1-parser";
 import { lookupBarcodeMetadata } from "@/lib/utils/barcode-product-lookup";
@@ -9,6 +10,7 @@ import type { Product } from "./types";
 import { ProductBasicInfoFields } from "./product-basic-info-fields";
 import { ProductAdditionalDetailsFields } from "./product-additional-details-fields";
 import { ProductPackagingFields } from "./product-packaging-fields";
+import { MenuItemAddonFields } from "./product-menu-item-fields";
 
 export interface ProductSuggestions {
   names: string[];
@@ -49,6 +51,7 @@ export function ProductFormFields({
   addons,
   onAddonsChange,
 }: ProductFormFieldsProps) {
+  const { storeType } = useStore();
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(readDetailsOpen);
   const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
@@ -62,14 +65,6 @@ export function ProductFormFields({
     setIsDetailsOpen(next);
     try {
       localStorage.setItem(STORAGE_KEYS.productFormDetailsOpen, next ? "1" : "0");
-    } catch {}
-  };
-
-  const openDetails = () => {
-    if (isDetailsOpen) return;
-    setIsDetailsOpen(true);
-    try {
-      localStorage.setItem(STORAGE_KEYS.productFormDetailsOpen, "1");
     } catch {}
   };
 
@@ -121,7 +116,7 @@ export function ProductFormFields({
       if (!latest.manufacturer?.trim() && hit.manufacturer) {
         onInputChange("manufacturer", hit.manufacturer);
         filledLabels.push("manufacturer");
-        touchedAdditional = true;
+        if (storeType !== "restaurant") touchedAdditional = true;
       }
       if (!latest.strength?.trim() && hit.strength) {
         onInputChange("strength", hit.strength);
@@ -169,8 +164,13 @@ export function ProductFormFields({
           void runOptionalPrefill(formData.barcode, true);
         }}
         isLookingUpBarcode={isLookingUpBarcode}
-        isDetailsOpen={isDetailsOpen}
-        onOpenAdditionalDetails={openDetails}
+      />
+
+      <MenuItemAddonFields
+        formData={formData}
+        onInputChange={onInputChange}
+        addons={addons}
+        onAddonsChange={onAddonsChange}
       />
 
       <ProductAdditionalDetailsFields
@@ -181,14 +181,11 @@ export function ProductFormFields({
         t={t}
         isOpen={isDetailsOpen}
         onToggle={toggleDetails}
-        addons={addons}
-        onAddonsChange={onAddonsChange}
       />
 
-      <ProductPackagingFields
-        formData={formData}
-        onInputChange={onInputChange}
-      />
+      {formData.trackStock !== false && (
+        <ProductPackagingFields formData={formData} onInputChange={onInputChange} />
+      )}
 
       <CameraScannerDialog
         isOpen={isScannerOpen}

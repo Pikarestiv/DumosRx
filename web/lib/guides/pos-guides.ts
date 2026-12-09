@@ -144,9 +144,10 @@ export const POS_GUIDES: GuideItem[] = [
     summary:
       "Customize thermal receipts with your pharmacy logo, header address, and custom footer slogans. Switch to full-width A4 Tax Invoices for corporate clients.",
     steps: [
-      "Go to Settings > Receipt Settings to upload your store logo and set header/footer texts.",
+      "Go to Settings > Business Info and use the profile checklist to add your logo, address, phone number and Tax ID (TIN). Tap Edit, or any '+ Add' link, to fill them in.",
+      "Go to Settings > Receipt Settings to set header/footer texts and choose whether your logo, address and phone print.",
       "Choose your layout: Logo above or beside store name, thermal 80mm roll, 58mm roll, or full-width A4 page format.",
-      "Toggle on 'Include Tax/VAT Number' to generate formal Tax Invoices for institutional buyers.",
+      "After a sale, pick 'Tax Invoice' in the receipt dialog to print a formal invoice that carries your TIN for institutional buyers.",
       "Print test receipts directly to your USB, Bluetooth, or network receipt printer.",
     ],
     proTip:

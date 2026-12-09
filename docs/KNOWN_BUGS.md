@@ -209,6 +209,13 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 3 — sync reliability, observability, latent hazards
 
+#### A-459. `laravel-server/` — `product_addons` is pulled by restaurant tills on builds that predate it, so each pull logs a "missing from local schema" crash
+
+- **Found:** 2026-12-09, vetting PR #416 (dev to main).
+- **What's wrong:** `SyncController::pull()` appends `product_addons` for restaurant stores and super admins with no client-version check. A till on a pre-Phase-1B build has no local `product_addons` table, so `pull.ts` skips it and calls `logCrash("Pull skipped table product_addons: missing from local schema")` once per pull round. No data is lost (the till has no add-on feature to use the rows), but Sentry and the crash log fill with noise from every stale restaurant till.
+- **Why it was not gated in the same PR:** the existing pattern, `LegacyServicesPullGate`, compares `X-App-Version`, but Phase 1B ships under the same `APP_VERSION` (`0.0.43`) as the builds before it, so the server cannot tell an old till from a new one. Gating on `0.0.44` today would also withhold add-ons from new tills.
+- **Fix:** at the next version bump (`0.0.44`), add a `product_addons` gate alongside `LegacyServicesPullGate` that drops the table for `X-App-Version` below `0.0.44`, with a feature test for both sides. Until then, ACT-007 item 2 (update every restaurant till before linking add-ons) keeps the population small.
+
 #### A-392. both — rows the cloud hard-deleted before A-281 stay on devices, so some "device holds more than the cloud" deltas never clear
 
 - **Found:** 2026-11-17, reading the Device Table Agreement panel for two of Cynthia's stores. **Inferred from the code and docs only; production was not queried.**

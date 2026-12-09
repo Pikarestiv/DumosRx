@@ -59,6 +59,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   2. Confirm PWA reload behaviour (`Update now` banner) on target browser tills after deployment.
   3. Run production `php artisan migrate` during deploy (`2026_12_05_000001_add_menu_item_columns_to_products_and_sale_items` + `cd client && npm run test:schema` already passed on local MySQL `2026-12-05`).
   4. Verify live `restaurant` storefront ordering in a real browser (`client` permission-gated POS/Catalog/Unknown-profit role flows passed via Playwright Chromium `e2e/restaurant-menu-items.spec.ts` `2026-12-05`).
+  5. **Mixed-version risk (now all non-pharmacy verticals, DEC-012):** a till on a build older than Phase 1A ignores `products.track_stock`, so it treats every new untracked product as tracked with 0 stock on that till. SyncGate minimum-version blocks are deferred (DEC-010), so nothing stops an old till from pulling these products. Until then, check `user_devices` app versions for a store before its first `track_stock = 0` product and ask stragglers to update. **Retire this item** once every active device in `user_devices` reports a Phase 1A+ build, or once SyncGate enforces a minimum client version that includes Phase 1A, whichever comes first.
 
 ### ACT-004 — Targeted Refresh of Stale Documentation
 - **Source:** Documentation audit (2026-12-01)

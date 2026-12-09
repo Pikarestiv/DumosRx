@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildChildAddonCartItem } from "@/lib/hooks/pos-cart-helpers";
 import { repriceCartFromCatalog } from "@/lib/hooks/use-pos-cart-store";
-import type { Product } from "@/lib/types/product";
+import type { POSProduct as Product } from "@/lib/types/product";
 
 const cheese = (overrides: Partial<Product> = {}) =>
   ({

@@ -80,8 +80,10 @@ export function ProductKindPicker({ formData, onInputChange, isAddonLocked }: Pr
         <div className="flex items-start gap-2.5 rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-3">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           <p className="text-sm leading-relaxed text-foreground">
-            This won&apos;t be sold on its own. After saving, link it to {t("products").toLowerCase()} from each
-            one&apos;s Add-ons list. Add-ons can&apos;t have add-ons of their own.
+            {isRestaurant
+              ? "This won't show on the main menu. After saving, link it to dishes from each dish's Add-ons list."
+              : `This won't be sold on its own. After saving, link it to ${t("products").toLowerCase()} from each one's Add-ons list.`}{" "}
+            Add-ons can&apos;t have add-ons of their own.
           </p>
         </div>
       )}

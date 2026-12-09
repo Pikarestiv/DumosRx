@@ -118,8 +118,25 @@ describe("product form add-ons, shortcuts and quick picks", () => {
     fireEvent.click(addonKind() as HTMLElement);
 
     expect(screen.queryByRole("heading", { name: /^add-ons$/i })).toBeNull();
-    expect(screen.getByText(/add-ons can't have add-ons of their own/i)).toBeTruthy();
-    expect(screen.getByText(/default price\. each menu item can set its own/i)).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: /link an add-on/i })).toBeNull();
+    expect(
+      screen.getByText(
+        "This won't show on the main menu. After saving, link it to dishes from each dish's Add-ons list. Add-ons can't have add-ons of their own.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Default price. Each dish can set its own.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^basics$/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /more details/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /save & add another/i })).toBeTruthy();
+
+    const madeToOrder = screen.getByRole("radio", { name: /^made to order$/i }) as HTMLInputElement;
+    expect(madeToOrder.checked).toBe(true);
+    fireEvent.change(screen.getByRole("spinbutton", { name: /estimated cost per item/i }), { target: { value: "200" } });
+    expect(screen.getByRole("status", { name: /profit per sale/i }).textContent).toContain("₦300 · 60%");
+    fireEvent.click(screen.getByRole("radio", { name: /^track stock$/i }));
+    expect(screen.getByRole("spinbutton", { name: /warn me when stock falls to/i })).toBeTruthy();
+    expect(screen.getByLabelText(/^sold and counted in$/i)).toBeTruthy();
+    fireEvent.click(madeToOrder);
 
     fireEvent.click(primary("Add add-on"));
 
@@ -127,6 +144,21 @@ describe("product form add-ons, shortcuts and quick picks", () => {
     const payload = onAddProduct.mock.calls[0][0];
     expect(payload.is_addon).toBe(1);
     expect(payload.id).toBeTruthy();
+  });
+
+  it("edits an existing restaurant add-on as an add-on without an Add-ons section", async () => {
+    const onAddProduct = await open(pizza({ id: "a9", name: "extra cheese", sellingPrice: 500, isAddon: true, trackStock: false }));
+
+    expect(screen.getByRole("heading", { name: "Edit add-on" })).toBeTruthy();
+    expect(addonKind()?.checked).toBe(true);
+    expect(screen.queryByRole("heading", { name: /^add-ons$/i })).toBeNull();
+    expect(screen.getByText("Default price. Each dish can set its own.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^made to order$/i })).toBeTruthy();
+
+    fireEvent.click(primary("Update add-on"));
+
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
+    expect(onAddProduct.mock.calls[0][0]).toMatchObject({ id: "a9", is_addon: 1, track_stock: 0, addons: [] });
   });
 
   it("links add-ons with a price on this dish and sort order, pre-generating UUID on create", async () => {

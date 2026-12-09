@@ -103,7 +103,7 @@ export function ProductBasicInfoFields({
           />
           {formData.isAddon && (
             <p className="text-sm text-muted-foreground">
-              Default price. Each {t("product").toLowerCase()} can set its own.
+              Default price. Each {storeType === "restaurant" ? "dish" : t("product").toLowerCase()} can set its own.
             </p>
           )}
         </div>

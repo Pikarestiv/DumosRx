@@ -25,6 +25,10 @@ vi.mock("sonner", () => ({
 }));
 
 import { StaffList } from "@/components/settings/staff/staff-list";
+import { staffRowMenu } from "@/components/settings/staff/staff-list-parts";
+
+const handlers = { onEdit: vi.fn(), onDeactivate: vi.fn(), onReactivate: vi.fn(), onDelete: vi.fn() };
+const labels = (user: StaffListItem, isMainAccount = false) => staffRowMenu(user, isMainAccount, handlers).map((item) => item.label);
 
 function staff(overrides: Partial<StaffListItem> = {}): StaffListItem {
   return {
@@ -56,11 +60,13 @@ function renderList(users: StaffListItem[]) {
 // U8: "delete staff" is really a reversible deactivation (the confirm dialog says so), but the row used a red trash icon a…
 // Rationale: docs/CLIENT_COMMENTS.md#block-__tests__-staff-list-ui-test-tsx-L56
 describe("StaffList row affordances", () => {
-  it("offers both deactivation and deletion for active staff", () => {
+  it("puts every action for active staff behind one ⋯ menu, in words", () => {
     renderList([staff()]);
 
-    expect(screen.getAllByLabelText("Deactivate ada").length).toBeGreaterThan(0);
-    expect(screen.getAllByLabelText("Delete ada").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "More actions for Ada Obi" }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByLabelText("Delete ada")).toHaveLength(0);
+    expect(screen.queryAllByLabelText("Edit Ada Obi")).toHaveLength(0);
+    expect(labels(staff())).toEqual(["Edit", "Disable sign-in", "Delete"]);
   });
 
   it("only claims a PIN is set when the row says so", () => {
@@ -81,10 +87,7 @@ describe("StaffList row affordances", () => {
   });
 
   it("offers reactivation and deletion for an inactive account", () => {
-    renderList([staff({ is_active: 0 })]);
-    expect(screen.getAllByLabelText("Reactivate ada").length).toBeGreaterThan(0);
-    expect(screen.queryAllByLabelText("Deactivate ada")).toHaveLength(0);
-    expect(screen.getAllByLabelText("Delete ada").length).toBeGreaterThan(0);
+    expect(labels(staff({ is_active: 0 }))).toEqual(["Edit", "Turn sign-in back on", "Delete"]);
   });
 
   it("shows the staff member's permission group as their role", () => {
@@ -98,9 +101,11 @@ describe("StaffList row affordances", () => {
     expect(screen.getAllByText("sales staff").length).toBeGreaterThan(0);
   });
 
-  it("disables deletion for default-admin or main account", () => {
-    renderList([staff({ id: "default-admin", username: "admin", role: "admin" })]);
-    const deleteButtons = screen.getAllByLabelText("Delete admin");
-    expect(deleteButtons.every((btn) => btn.hasAttribute("disabled"))).toBe(true);
+  it("never offers Delete on a main account, and no menu at all for the owner or default-admin", () => {
+    expect(labels(staff({ role: "admin", store_id: null }), true)).toEqual(["Edit", "Disable sign-in"]);
+    expect(labels(staff({ id: "default-admin", username: "admin", role: "admin" }))).toEqual([]);
+
+    renderList([staff({ id: "o1", first_name: "Olu", last_name: "Owner", role: "store_owner", store_id: null })]);
+    expect(screen.queryAllByRole("button", { name: /More actions for Olu Owner/ })).toHaveLength(0);
   });
 });

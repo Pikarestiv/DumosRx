@@ -1,11 +1,31 @@
-import { Key, KeyRound, Users, Edit2, UserX, Shield, RotateCcw, Trash2 } from "lucide-react";
+import { Key, KeyRound, Users, Shield } from "lucide-react";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { checkIsAdmin } from "@/lib/context/auth-context";
+import { RowActions, type RowMenuItem } from "@/components/settings/shared/row-actions";
 import type { StaffListItem } from "@/lib/types/user";
+
+interface StaffMenuHandlers {
+  onEdit: (user: StaffListItem) => void;
+  onDeactivate: (user: StaffListItem) => void;
+  onReactivate: (id: string) => void;
+  onDelete: (user: StaffListItem) => void;
+}
+
+/** Every staff action in words; none for the owner, who edits themselves in My profile. */
+export function staffRowMenu(user: StaffListItem, isMainAccount: boolean, handlers: StaffMenuHandlers): RowMenuItem[] {
+  if (user.role === "store_owner" || user.id === "default-admin") return [];
+  const menu: RowMenuItem[] = [
+    { label: "Edit", onSelect: () => handlers.onEdit(user) },
+    user.is_active === 0
+      ? { label: "Turn sign-in back on", onSelect: () => handlers.onReactivate(user.id) }
+      : { label: "Disable sign-in", onSelect: () => handlers.onDeactivate(user) },
+  ];
+  if (!isMainAccount) menu.push({ label: "Delete", destructive: true, onSelect: () => handlers.onDelete(user) });
+  return menu;
+}
 
 export function staffRoleLabel(user: Pick<StaffListItem, "role" | "permission_group_name">): string {
   return user.permission_group_name || user.role?.replace("_", " ") || "Staff";
@@ -53,17 +73,11 @@ export function PinBadge({ hasPin }: { hasPin: boolean }) {
 export function StaffListMobileCard({
   user,
   isMainAccount,
-  onEdit,
-  onDeactivate,
-  onReactivate,
-  onDelete,
+  menu,
 }: {
   user: StaffListItem;
   isMainAccount: boolean;
-  onEdit: (user: StaffListItem) => void;
-  onDeactivate: (user: StaffListItem) => void;
-  onReactivate: (id: string) => void;
-  onDelete: (user: StaffListItem) => void;
+  menu: RowMenuItem[];
 }) {
   return (
     <div
@@ -88,50 +102,9 @@ export function StaffListMobileCard({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onEdit(user)}
-            aria-label={`Edit ${user.username}`}
-            className="h-8 w-8 text-muted-foreground hover:text-muted"
-            disabled={user.id === "default-admin"}
-          >
-            <Edit2 className="w-4 h-4" />
-          </Button>
-          {user.is_active === 0 ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onReactivate(user.id)}
-              aria-label={`Reactivate ${user.username}`}
-              className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onDeactivate(user)}
-              aria-label={`Deactivate ${user.username}`}
-              className="h-8 w-8 text-muted-foreground hover:text-amber-600"
-              disabled={user.id === "default-admin"}
-            >
-              <UserX className="w-4 h-4" />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onDelete(user)}
-            aria-label={`Delete ${user.username}`}
-            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-            disabled={user.id === "default-admin" || isMainAccount}
-          >
-            <Trash2 className="w-4 h-4" />
-          </Button>
-        </div>
+        {menu.length > 0 && (
+          <RowActions name={`${user.first_name || ""} ${user.last_name || ""}`.trim() || user.username || "staff member"} menu={menu} />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">

@@ -12,7 +12,7 @@ interface SaveProductParams {
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-save-product-mutation-ts-L10
 export class StockTrackingBlockedError extends Error {
   constructor() {
-    super("Stock tracking can only be turned off when no stock is on hand.");
+    super("An item can only be switched to not counted once no stock is on hand.");
   }
 }
 

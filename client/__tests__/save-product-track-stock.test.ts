@@ -47,7 +47,7 @@ describe("saving a product's stock tracking and size group", () => {
     addBatch("b1", 5);
 
     await expect(save.saveProductToLocalDb({ id: "p1", name: "margherita", track_stock: 0 })).rejects.toThrow(
-      "Stock tracking can only be turned off when no stock is on hand.",
+      "An item can only be switched to not counted once no stock is on hand.",
     );
     expect(row().track_stock).toBeNull();
     expect(db.exec("SELECT COUNT(*) FROM _sync_queue")[0].values[0][0]).toBe(0);
@@ -194,7 +194,7 @@ describe("saving a product's stock tracking and size group", () => {
 
     await expect(
       save.saveProductToLocalDb({ id: "dress", name: "Silk Dress", track_stock: 0 }),
-    ).rejects.toThrow("Stock tracking can only be turned off when no stock is on hand.");
+    ).rejects.toThrow("An item can only be switched to not counted once no stock is on hand.");
     expect(db.exec("SELECT track_stock FROM products WHERE id = 'dress'")[0].values).toEqual([[null]]);
   });
 

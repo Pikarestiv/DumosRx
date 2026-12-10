@@ -69,7 +69,7 @@ export function ProductBasicInfoFields({
               placeholder={`e.g. ${example.placeholder}`}
             />
           </div>
-          <Button type="button" variant="secondary" className="shrink-0 gap-1.5" onClick={onScanClick} aria-label="Scan barcode">
+          <Button type="button" variant="secondary" size="field" className="shrink-0 gap-1.5" onClick={onScanClick} aria-label="Scan barcode">
             <ScanLine className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">Scan barcode</span>
           </Button>

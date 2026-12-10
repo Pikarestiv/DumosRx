@@ -89,7 +89,7 @@ export function CategoriesCard() {
           />
           <Button
             type="button"
-            size="icon"
+            size="field-icon"
             onClick={() => setFormState({ open: true, editingCategory: null })}
           >
             <Plus className="h-4 w-4" />

@@ -62,7 +62,7 @@ export function ReferralTab() {
             )}
             <div className="flex items-center gap-2">
               <Input readOnly value={referralLink} placeholder="Loading your referral link..." className="bg-muted/30 border-muted text-sm font-mono truncate" />
-              <Button onClick={copyReferralLink} size="icon" variant="outline" disabled={!referralLink}>
+              <Button onClick={copyReferralLink} size="field-icon" variant="outline" disabled={!referralLink}>
                 {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>

@@ -137,11 +137,11 @@ export function AuditLedgerToolbar({
         <Button
           type="button"
           variant="outline"
-          size="icon"
+          size="field-icon"
           aria-label="Scan barcode to jump to item"
           disabled={editingLocked}
           onClick={onOpenCameraScanner}
-          className="h-9 w-9 shrink-0"
+          className="shrink-0"
         >
           <ScanBarcode className="h-4 w-4" aria-hidden="true" />
         </Button>

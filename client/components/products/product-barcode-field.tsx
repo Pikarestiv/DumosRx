@@ -45,6 +45,7 @@ export function ProductBarcodeField({
         <Button
           type="button"
           variant="outline"
+          size="field"
           className="shrink-0 gap-1.5"
           onClick={onBarcodeLookupClick}
           disabled={!formData.barcode?.trim() || Boolean(sameBarcode) || isLookingUpBarcode}
@@ -60,7 +61,7 @@ export function ProductBarcodeField({
         <Button
           type="button"
           variant="outline"
-          size="icon"
+          size="field-icon"
           className="shrink-0"
           onClick={onScanClick}
           aria-label="Scan barcode with camera"

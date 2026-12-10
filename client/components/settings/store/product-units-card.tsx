@@ -91,7 +91,7 @@ export function ProductUnitsCard() {
                 }
               }}
             />
-            <Button onClick={handleAdd} disabled={!newUnit.trim()}>
+            <Button size="field" onClick={handleAdd} disabled={!newUnit.trim()}>
               <Check className="h-4 w-4 mr-2" />
               Save
             </Button>

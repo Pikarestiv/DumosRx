@@ -6125,6 +6125,16 @@ same tab session still gets its own fresh one-time retry.
   with the matching zero margin (`px-4 mx-0`, `py-2 my-0`) rather than relying
   on class order; `cn` merges them. Pinned in
   `__tests__/responsive-modal-focus-ring-room.test.tsx`.
+- **A button that sits beside a field uses `size="field"` or
+  `size="field-icon"`** (2026-12-10). `Input` is a fixed `h-9`, but the
+  default and `icon` button sizes grow to `h-11` on a coarse pointer, so on a
+  phone or tablet the Scan barcode button stood 8px taller than the Name field
+  next to it. The field sizes are `h-9`/`size-9` on every pointer, matching the
+  input; the input stays `h-9` because growing it would override every
+  explicit input height in the app on touch. Do not hand-tune `h-9 w-9` on a
+  `size="icon"` button: `pointer-coarse:size-11` survives the merge and wins on
+  touch. Stand-alone action buttons keep the 44px touch sizes. Pinned in
+  `__tests__/button-field-size.test.tsx`.
 - **React Compiler lint rules (`react-hooks/set-state-in-effect`, `refs`,
   `purity`, `static-components`) have house fixes; reuse them** (2026-10-24).
   A "mounted" flag or a mount-time `localStorage`/`sessionStorage`/`navigator`

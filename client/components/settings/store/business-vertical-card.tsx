@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { StoreType } from "@/lib/constants/store-types";
 import { storeTypeOption } from "@/lib/store-type-switch";
-import { SETTINGS_CARD_SURFACE, SettingsCardHeader } from "./business-info-card-parts";
+import { SETTINGS_CARD_SURFACE, SettingsCardHeader } from "@/components/settings/shared/settings-card";
 import { BusinessTypeDialog } from "./business-type-dialog";
 
 interface BusinessVerticalCardProps {

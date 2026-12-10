@@ -13,16 +13,14 @@ function Switch({
     <SwitchPrimitives.Root
       data-slot="switch"
       className={cn(
-        "peer data-[state=checked]:bg-primary/30 dark:bg-gray-600 dark:data-[state=checked]:bg-primary/50 data-[state=unchecked]:bg-input focus-visible:border-ring focus-visible:ring-ring focus-visible:outline-ring inline-flex h-5 w-9 shrink-0 items-center rounded-full border-1 border-primary/10 shadow-xs transition-all outline-none focus-visible:ring-[3px] focus-visible:outline-1 disabled:cursor-not-allowed disabled:opacity-50",
+        "peer relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors outline-none after:absolute after:-inset-2.5 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-slate-300 dark:data-[state=unchecked]:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}
     >
       <SwitchPrimitives.Thumb
         data-slot="switch-thumb"
-        className={cn(
-          "bg-primary dark:bg-foreground pointer-events-none block size-4 rounded-full ring-0 shadow-lg transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0",
-        )}
+        className="pointer-events-none block size-5 rounded-full bg-white shadow-sm ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
       />
     </SwitchPrimitives.Root>
   );

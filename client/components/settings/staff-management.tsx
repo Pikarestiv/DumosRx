@@ -191,7 +191,7 @@ export function StaffManagement() {
       <TabsContent value="management" className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold font-serif">Staff Management</h2>
+            <h2 className="text-xl font-bold">Staff Management</h2>
             <p className="text-sm text-muted-foreground">
               Create and manage sub-accounts for your team members.
               {staffCount >= maxStaffAccounts && (
@@ -326,7 +326,7 @@ export function StaffManagement() {
       <TabsContent value="deleted" className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold font-serif">Deleted Staff Accounts</h2>
+            <h2 className="text-xl font-bold">Deleted Staff Accounts</h2>
             <p className="text-sm text-muted-foreground">
               Recover staff accounts previously deleted from your roster. Their past transaction history is always preserved.
             </p>

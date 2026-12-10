@@ -3,7 +3,7 @@ import { Progress } from "@/components/ui/progress";
 import { describeMissingProfileItems } from "@/lib/business-profile-completeness";
 import type { BusinessInfoEditor } from "@/hooks/use-business-info-editor";
 import { cn } from "@/lib/utils";
-import { SETTINGS_CARD_SURFACE } from "./business-info-card-parts";
+import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
 
 export function ProfileCompletenessCard({
   completeness,

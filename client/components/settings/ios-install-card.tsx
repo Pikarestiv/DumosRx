@@ -92,7 +92,7 @@ export function IosInstallCard() {
         open={open}
         onOpenChange={setOpen}
         title={
-          <span className="font-serif font-bold text-xl">
+          <span className="font-bold text-xl">
             Add to Home Screen
           </span>
         }

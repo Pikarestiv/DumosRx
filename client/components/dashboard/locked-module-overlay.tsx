@@ -4,6 +4,7 @@ import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { useBillingLink } from "@/lib/hooks/use-billing-link";
 
 interface LockedModuleOverlayProps {
   featureName: string;
@@ -32,6 +33,7 @@ export function LockedModuleOverlay({ featureName, featureKey }: LockedModuleOve
     canUseSmartPos,
     getUpgradeMessage
   } = useFeatureGate();
+  const upgrade = useBillingLink("Upgrade Plan");
 
   let isLocked = false;
   if (featureKey === "prescriptions") isLocked = !canUsePrescriptions;
@@ -62,7 +64,7 @@ export function LockedModuleOverlay({ featureName, featureKey }: LockedModuleOve
           className="w-full bg-primary hover:bg-primary/95 text-primary-foreground font-bold shadow-lg shadow-primary/20 h-11"
           asChild
         >
-          <Link href="/settings/billing">Upgrade Plan</Link>
+          <Link href={upgrade.href}>{upgrade.label}</Link>
         </Button>
       </div>
     </div>

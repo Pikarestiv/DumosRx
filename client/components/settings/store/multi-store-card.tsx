@@ -12,6 +12,7 @@ import { SettingsCard } from "@/components/settings/shared/settings-card";
 import { useAuth } from "@/lib/context/auth-context";
 import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
+import { useBillingLink } from "@/lib/hooks/use-billing-link";
 import { useStore } from "@/lib/context/store-context";
 import { apiClient } from "@/lib/api/client";
 import type { FleetStore } from "@/lib/types/store";
@@ -25,6 +26,7 @@ export function MultiStoreCard() {
   const { user } = useAuth();
   const router = useRouter();
   const isOwner = isAccountOwnerRole(user?.role);
+  const plans = useBillingLink("See plans");
   const canSwitchBranch = !user?.store_id;
   const queryClient = useQueryClient();
   const [stores, setStores] = useState<FleetStore[]>([]);
@@ -120,14 +122,12 @@ export function MultiStoreCard() {
             <p className="max-w-md text-sm text-muted-foreground">
               {getUpgradeMessage("multi_store", "Running more than one branch is available on higher plans.")}
             </p>
-            {isOwner && (
-              <Button asChild>
-                <Link href="/settings/billing">
-                  <Lock className="h-4 w-4" />
-                  See plans
-                </Link>
-              </Button>
-            )}
+            <Button asChild>
+              <Link href={plans.href}>
+                <Lock className="h-4 w-4" />
+                {plans.label}
+              </Link>
+            </Button>
           </div>
         </SettingsCard>
       )}

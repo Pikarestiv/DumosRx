@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Lock } from "lucide-react";
 import { useFleetStats } from "@/lib/hooks/use-fleet-stats";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
+import { useBillingLink } from "@/lib/hooks/use-billing-link";
 import { useStore } from "@/lib/context/store-context";
 import { FleetStatsCards } from "./fleet-stats-cards";
 import { FleetStatsTable } from "./fleet-stats-table";
@@ -51,6 +52,7 @@ function FleetStatsTableSkeleton() {
 
 export function FleetOverview() {
   const { canManageMultiStore, getUpgradeMessage } = useFeatureGate();
+  const upgrade = useBillingLink("Upgrade Plan");
   const { storeProfile } = useStore();
   const { data, isLoading, isError } = useFleetStats(canManageMultiStore);
 
@@ -78,9 +80,9 @@ export function FleetOverview() {
               </div>
             </div>
             <Button variant="default" className="shrink-0" asChild>
-              <Link href="/settings/billing">
+              <Link href={upgrade.href}>
                 <Lock className="h-4 w-4 mr-2" />
-                Upgrade Plan
+                {upgrade.label}
               </Link>
             </Button>
           </div>

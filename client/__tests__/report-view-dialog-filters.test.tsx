@@ -16,7 +16,8 @@ vi.mock("@/lib/hooks/use-report-export", () => ({
 
 // The modal chrome itself is Radix + a media query; the behaviour under test
 // is what the dialog renders inside it, so it is flattened to a plain div.
-vi.mock("@/components/ui/responsive-modal", () => ({
+vi.mock("@/components/ui/responsive-modal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/ui/responsive-modal")>()),
   ResponsiveModal: ({
     open,
     title,

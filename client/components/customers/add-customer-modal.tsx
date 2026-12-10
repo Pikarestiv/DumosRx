@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive-modal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -68,7 +68,7 @@ export function AddCustomerModal({
         </DialogFooter>
       }
     >
-      <div className="flex-1 overflow-y-auto py-4 px-0">
+      <ResponsiveModalBody className="py-4 my-0">
         <form
           id="add-customer-form"
           onSubmit={(e) => void handleSubmit(e)}
@@ -152,7 +152,7 @@ export function AddCustomerModal({
             </div>
           </div>
         </form>
-      </div>
+      </ResponsiveModalBody>
     </ResponsiveModal>
   );
 }

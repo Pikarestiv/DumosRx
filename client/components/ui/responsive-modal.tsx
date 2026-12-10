@@ -21,6 +21,17 @@ import {
 import { X } from "lucide-react";
 import { ScrollFade } from "@/components/ui/scroll-fade";
 
+const FOCUS_RING_ROOM = "-mx-1 px-1 -my-1 py-1";
+
+export function ResponsiveModalBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn("flex-1 min-h-0 overflow-y-auto stable-scrollbar", FOCUS_RING_ROOM, className)}
+      {...props}
+    />
+  );
+}
+
 interface ResponsiveModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -64,11 +75,14 @@ export function ResponsiveModal({
 
   if (!mounted) return null;
 
+  // A full-bleed drawer (px-0/p-0) has no padding to borrow, so its content owns the inset.
+  const callerRemovedDrawerInset = /(^|\s)px?-0(\s|$)/.test(className ?? "");
+
   if (isDesktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className={`${className} p-6 px-5.5`}
+          className={cn(className, "p-6")}
           onOpenAutoFocus={onOpenAutoFocus}
           onPointerDownOutside={
             !dismissOnOutsideClick ? (e) => e.preventDefault() : undefined
@@ -83,7 +97,7 @@ export function ResponsiveModal({
               <DialogDescription>{description}</DialogDescription>
             )}
           </DialogHeader>
-          <div className="responsive-modal-fields flex flex-col flex-1 min-h-0 overflow-hidden px-0.5">
+          <div className={cn("responsive-modal-fields flex flex-col flex-1 min-h-0 overflow-hidden", FOCUS_RING_ROOM)}>
             {children}
           </div>
           {footer}
@@ -140,7 +154,10 @@ export function ResponsiveModal({
             <span className="sr-only">Close</span>
           </button>
         </DrawerHeader>
-        <ScrollFade containerClassName="responsive-modal-fields flex-1">
+        <ScrollFade
+          containerClassName="responsive-modal-fields flex-1"
+          className={cn("-my-1 py-1", !callerRemovedDrawerInset && "-mx-1 px-1")}
+        >
           {children}
         </ScrollFade>
         {footer && <div className="pt-4 pb-2 shrink-0 [[data-keyboard-open]_&]:pt-1 [[data-keyboard-open]_&]:pb-1">{footer}</div>}

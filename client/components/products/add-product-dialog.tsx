@@ -3,7 +3,7 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
-import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive-modal";
 
 import { useStore } from "@/lib/context/store-context";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -253,7 +253,7 @@ export function AddProductDialog({
           onKeyDown={handleShortcut}
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
-          <div className="flex-1 overflow-y-auto stable-scrollbar px-4 sm:px-0 py-2">
+          <ResponsiveModalBody className="px-4 mx-0 sm:px-1 sm:-mx-1 py-2 my-0">
             {notice && (
               <p role="note" className="mb-3 rounded-xl border border-amber-300 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
                 {notice}
@@ -269,7 +269,7 @@ export function AddProductDialog({
               addons={addonsState.addons}
               onAddonsChange={addonsState.setAddons}
             />
-          </div>
+          </ResponsiveModalBody>
         </form>
       </ResponsiveModal>
       <ConfirmDialog

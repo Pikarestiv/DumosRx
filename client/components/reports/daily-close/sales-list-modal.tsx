@@ -61,7 +61,7 @@ export function SalesListModal({
 
   return (
     <ResponsiveModal open={isOpen} onOpenChange={onOpenChange} title={<>Sales on {reportDate}</>}  className="sm:max-w-4xl max-h-[80vh] flex flex-col pt-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 px-1">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <Select value={paymentFilter} onValueChange={setPaymentFilter}>
               <SelectTrigger className="w-[140px] h-8">
@@ -87,7 +87,7 @@ export function SalesListModal({
             </div>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto px-1">
+        <div className="flex-1 overflow-y-auto">
           <Table>
             <TableHeader>
               <TableRow>

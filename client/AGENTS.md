@@ -3418,7 +3418,7 @@ e2e/                       Playwright end-to-end specs
   `grid-cols-2` on phones and three or four columns from `sm`/`md`, labels are
   `text-sm leading-tight` and wrap (never `truncate`), and a picker inside a
   `ResponsiveModal` sets `max-h-[90vh] overflow-hidden flex flex-col` on the
-  modal and `min-h-0 overflow-y-auto` on its body so the footer buttons stay
+  modal and scrolls its body in a `ResponsiveModalBody` so the footer buttons stay
   pinned. On desktop the setup wizard's dialog ran off the bottom of an 800px
   screen before this. `e2e/store-type-pickers-layout.spec.ts` checks all four
   pickers at 375, 768 and 1280px (run with `STORE_TYPE_SHOTS_DIR=<dir>` to
@@ -6109,6 +6109,22 @@ same tab session still gets its own fresh one-time retry.
 
 ## UI conventions worth knowing before changing shared components
 
+- **Scroll areas that hold fields leave room for the focus ring; fields never
+  get `mx-`/`px-` nudges for it** (2026-12-10). `overflow-y-auto` forces
+  `overflow-x` to `auto`, so a scroll box clips anything past its padding
+  box, and a field flush with its edge lost part of its 3px focus ring (the
+  Selling price field in the new product modal). `ResponsiveModal` gives its
+  own content area 4px of padding on every side cancelled by an equal negative
+  margin (`-mx-1 px-1 -my-1 py-1`, layout unchanged), on desktop and in the
+  drawer; the drawer drops the sideways half when the caller passes `px-0` or
+  `p-0`, because there is no drawer padding to borrow and the content owns its
+  inset. A modal that scrolls its own body uses `ResponsiveModalBody` from
+  `components/ui/responsive-modal.tsx` (`flex-1 min-h-0 overflow-y-auto
+  stable-scrollbar` plus the same ring room) instead of a hand-rolled scroll
+  div. Where the body already has padding of 4px or more on a side, pass it
+  with the matching zero margin (`px-4 mx-0`, `py-2 my-0`) rather than relying
+  on class order; `cn` merges them. Pinned in
+  `__tests__/responsive-modal-focus-ring-room.test.tsx`.
 - **React Compiler lint rules (`react-hooks/set-state-in-effect`, `refs`,
   `purity`, `static-components`) have house fixes; reuse them** (2026-10-24).
   A "mounted" flag or a mount-time `localStorage`/`sessionStorage`/`navigator`

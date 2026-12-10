@@ -8541,6 +8541,13 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - `CategoryCombobox` takes `lastUsed` and pins it first while the field is
   empty. Saving a new product stores it in `STORAGE_KEYS.lastProductCategory`;
   "Save & Add Another" also keeps the category in the cleared form.
+  While the field has a value (and is not disabled) it shows a "Clear
+  category" X (`HintTooltip`, 1000ms) that calls `onValueChange("")`, keeps
+  focus in the input and closes the list so the quick-pick chips stay
+  reachable; the input gets `pr-8` so long names never run under it. Category
+  is optional in all three callers (product form, receive-category editor,
+  service form): an empty value saves as no category, so there is no
+  validation to trigger (2026-12-10).
 - `ProductCombobox` hides a global suggestion whose name already matches a
   catalog product (case-insensitive).
 - `CameraScannerDialog` no longer enumerates cameras before starting: it asks

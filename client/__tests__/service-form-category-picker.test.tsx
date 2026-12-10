@@ -58,4 +58,20 @@ describe("Service form category picker", () => {
       expect(saved?.category).toBe("Consultation");
     });
   });
+
+  it("saves the service uncategorised after the category is cleared with the X", async () => {
+    renderForm();
+    fireEvent.change(screen.getByLabelText(/Service Name/i), { target: { value: "Dressing" } });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Consultation" } });
+    fireEvent.change(screen.getByLabelText(/Standard Price/i), { target: { value: "300" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear category" }));
+    fireEvent.click(screen.getByRole("button", { name: /save|add service|create/i }));
+
+    await waitFor(async () => {
+      const saved = (await getServices({ storeId: "store-1", activeOnly: false })).find((s) => s.name === "Dressing");
+      expect(saved).toBeDefined();
+      expect(saved?.category ?? null).toBeNull();
+    });
+  });
 });

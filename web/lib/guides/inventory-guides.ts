@@ -229,7 +229,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     summary:
       "Stock a whole shelf quickly. Only the name is required in the new product form, it remembers the category you just used, and quick-pick chips fill the category in one tap. In the catalog, one pencil edits a product and one Product actions menu holds printing, import, export and category tools.",
     steps: [
-      "Open Inventory > Catalog and tap 'Add Product'. Basics asks for the name, selling price and category; tap one of the category chips under the category box to pick a recent one. Put the size or strength in the name if that is how you spot products at a glance.",
+      "Open Inventory > Catalog and tap 'Add Product'. Basics asks for the name, selling price and category; tap one of the category chips under the category box to pick a recent one. The cross at the end of the category box empties it so you can type or tap a different one. Put the size or strength in the name if that is how you spot products at a glance.",
       "Tap 'Scan barcode' beside the name to scan a pack with the camera. If the barcode is found, the name is filled in and 'Filled from barcode' shows under it.",
       "Under Stock, set how the item is sold and counted (for example Bottle), what you buy it in (for example Crate, optional) and how many come in one, then 'Warn me when stock falls to' the level you want a low-stock alert at.",
       "Need barcode, strength, dosage form, generic name, manufacturer, registration number, where it's kept or the online store switch? Open 'More details'. Its header shows whether a barcode is added and whether the item is shown online, and it stays open or closed the way you last left it. Restaurants don't see Manufacturer or Registration No there.",
@@ -293,7 +293,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "Pick a service's category from the ones you already use instead of retyping it, so 'Consultation' and 'consultation' never become two categories. Rename or remove a category for all its services at once.",
     steps: [
       "Open Inventory, then Services, and tap Add Service (or the pencil on an existing one).",
-      "Click the Category box. Your existing categories are listed; pick one, or type a new name and choose 'Create' to add it.",
+      "Click the Category box. Your existing categories are listed; pick one, or type a new name and choose 'Create' to add it. The cross at the end of the box clears it; save with it empty to leave the service without a category.",
       "If you type a name that only differs by capital letters from an existing category, DumosRx uses the existing one.",
       "To tidy up, open 'Services actions' beside the search box and choose 'Manage categories'. In Settings, on the Services tab, use the pencil to rename a category on every service that uses it, or the bin to remove it. Removed categories leave those services as Uncategorized.",
       "The same 'Services actions' menu has 'Export services list' to download the services you are looking at as CSV, Excel or PDF.",

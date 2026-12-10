@@ -21,6 +21,7 @@ function SettingsHeaderInner({
       <Button
         variant="outline"
         size="icon"
+        aria-label="Back"
         className="h-9 w-9 rounded-xl bg-muted/50 border-border/50 text-muted-foreground hover:text-accent-foreground shrink-0"
         onClick={onBack}
       >

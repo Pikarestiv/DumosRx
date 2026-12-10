@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { SettingsState } from "@/hooks/use-settings";
 import { useStore, type StoreProfile } from "@/lib/context/store-context";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
+import { useUnsavedEdit } from "@/lib/hooks/use-unsaved-edit";
 import {
   PROFILE_FORM_FIELD_IDS,
   getBusinessProfileCompleteness,
@@ -41,6 +42,7 @@ export function useBusinessInfoEditor(s: SettingsState) {
     [s.localTaxNumber, stored?.tax_number, s.setLocalTaxNumber],
   ];
   const isDirty = editableFields.some(([local, saved]) => local !== (saved ?? ""));
+  useUnsavedEdit(isEditing && isDirty);
 
   const completeness = getBusinessProfileCompleteness(stored, s.storeType);
 

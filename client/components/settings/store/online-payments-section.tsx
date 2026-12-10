@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { sync } from "@/lib/db/sync-engine";
@@ -18,10 +19,11 @@ import {
 } from "@/components/ui/select";
 import { Landmark, Loader2 } from "lucide-react";
 import { SettingsCard } from "@/components/settings/shared/settings-card";
+import { ACCOUNT_MANAGER_ROUTE } from "@/lib/constants/settings-tabs";
 
 const DESCRIPTION = "Customers pay online, and the money goes straight into this account.";
 
-function EmptyAccount({ title, detail }: { title: string; detail: string }) {
+function EmptyAccount({ title, detail }: { title: string; detail: ReactNode }) {
   return (
     <div className="flex items-center gap-4 px-5 py-5 sm:px-6">
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800">
@@ -29,7 +31,7 @@ function EmptyAccount({ title, detail }: { title: string; detail: string }) {
       </div>
       <div className="min-w-0">
         <p className="text-sm font-semibold">{title}</p>
-        <p className="text-sm text-muted-foreground">{detail}</p>
+        <div className="text-sm text-muted-foreground">{detail}</div>
       </div>
     </div>
   );
@@ -131,7 +133,11 @@ export function OnlinePaymentsSection({
       <SettingsCard title="Online payments" description={DESCRIPTION}>
         <EmptyAccount
           title={`Connected · Bank ${connectedBankCode ?? "-"} · account ending ****${connectedAccountLast4 ?? "----"}`}
-          detail="To change this account, contact your account manager."
+          detail={
+            <Link href={ACCOUNT_MANAGER_ROUTE} className="font-medium text-primary hover:underline">
+              To change it, contact your account manager →
+            </Link>
+          }
         />
       </SettingsCard>
     );
@@ -176,18 +182,19 @@ export function OnlinePaymentsSection({
           </Select>
         </div>
 
-        {country && banks.length > 0 ? (
+        {!country || banks.length > 0 ? (
           <div className="space-y-2">
             <Label htmlFor="op-bank">Bank</Label>
             <Select
               value={bankCode}
+              disabled={!country}
               onValueChange={(val) => {
                 setBankCode(val);
                 resetVerification();
               }}
             >
               <SelectTrigger id="op-bank" aria-label="Bank" className="w-full">
-                <SelectValue placeholder="Select bank" />
+                <SelectValue placeholder={country ? "Select bank" : "Pick a country first"} />
               </SelectTrigger>
               <SelectContent>
                 {banks.map((b) => (
@@ -198,7 +205,7 @@ export function OnlinePaymentsSection({
               </SelectContent>
             </Select>
           </div>
-        ) : country ? (
+        ) : (
           <div className="space-y-2">
             <Label htmlFor="op-bank-name">Bank name</Label>
             <Input
@@ -210,7 +217,7 @@ export function OnlinePaymentsSection({
               }}
             />
           </div>
-        ) : null}
+        )}
 
         <div className="space-y-2">
           <Label htmlFor="op-account-number">Account number</Label>

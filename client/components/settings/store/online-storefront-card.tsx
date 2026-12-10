@@ -5,8 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SettingsCard } from "@/components/settings/shared/settings-card";
 import { STOREFRONT_BASE_URL } from "@/lib/constants";
-import { useAuth } from "@/lib/context/auth-context";
-import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
+import { ACCOUNT_MANAGER_ROUTE } from "@/lib/constants/settings-tabs";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { storefrontUrl } from "@/lib/utils/storefront-url";
@@ -46,7 +45,6 @@ export function OnlineStorefrontCard({
   onlineStoreEnabled = false,
 }: OnlineStorefrontCardProps) {
   const canManageOnlineStore = useHasPermission("manage_online_store");
-  const { user } = useAuth();
   const { storefrontEntitlements, starterHasStorefront } = useFeatureGate();
   const [copied, setCopied] = useState(false);
 
@@ -55,7 +53,6 @@ export function OnlineStorefrontCard({
   const slug = localStoreSlug?.trim();
   const url = slug ? storefrontUrl(STOREFRONT_BASE_URL, slug) : null;
   const live = Boolean(url && onlineStoreEnabled);
-  const isOwner = isAccountOwnerRole(user?.role);
 
   const handleCopy = () => {
     if (!url) return;
@@ -89,11 +86,9 @@ export function OnlineStorefrontCard({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm">
           <span>Your account manager switches the store on for you.</span>
-          {isOwner && (
-            <Link href="/settings/billing#contact-specialist" className="font-medium text-primary hover:underline">
-              Contact account manager →
-            </Link>
-          )}
+          <Link href={ACCOUNT_MANAGER_ROUTE} className="font-medium text-primary hover:underline">
+            Contact account manager →
+          </Link>
         </div>
       )}
     </div>

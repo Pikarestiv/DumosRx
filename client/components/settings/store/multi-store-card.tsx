@@ -8,9 +8,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
-import { ScopeChip } from "@/components/settings/shared/settings-controls";
+import { SettingsCard } from "@/components/settings/shared/settings-card";
 import { useAuth } from "@/lib/context/auth-context";
 import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
@@ -23,7 +21,7 @@ import { FleetDeleteDialog } from "./fleet-delete-dialog";
 
 export function MultiStoreCard() {
   const { canManageMultiStore, getUpgradeMessage } = useFeatureGate();
-  const { activeStoreId, storeProfile, updateStoreProfile, switchStore } = useStore();
+  const { activeStoreId, switchStore } = useStore();
   const { user } = useAuth();
   const router = useRouter();
   const isOwner = isAccountOwnerRole(user?.role);
@@ -133,23 +131,6 @@ export function MultiStoreCard() {
           </div>
         </SettingsCard>
       )}
-
-      <SettingsCard title="Stock transfers" description="Moving stock between your branches." chip={<ScopeChip scope="this-branch" />}>
-        <SettingRow
-          title="Let staff request transfers"
-          titleId="staff-can-request-transfers-label"
-          description="Cashiers and specialists can pull stock from another branch at checkout. The stock moves straight away, and you'll see their requests flagged for review. Admins and owners can always transfer."
-        >
-          <Switch
-            id="staff-can-request-transfers"
-            aria-labelledby="staff-can-request-transfers-label"
-            checked={storeProfile?.staff_can_request_transfers === 1}
-            onCheckedChange={(checked) => {
-              void updateStoreProfile({ staff_can_request_transfers: checked ? 1 : 0 });
-            }}
-          />
-        </SettingRow>
-      </SettingsCard>
 
       <FleetFormDialog
         isOpen={isFormOpen}

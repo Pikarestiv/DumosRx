@@ -106,6 +106,13 @@ export function CheckoutRulesCard({
       checked: storeProfile?.allow_sale_without_stock === 1,
       onCheckedChange: (checked) => save({ allow_sale_without_stock: checked ? 1 : 0 }),
     },
+    {
+      id: "staff-can-request-transfers",
+      label: "Let staff request transfers",
+      description: "Cashiers and specialists can pull stock from another branch at checkout. The stock moves straight away, and you'll see their requests flagged for review. Admins and owners can always transfer.",
+      checked: storeProfile?.staff_can_request_transfers === 1,
+      onCheckedChange: (checked) => save({ staff_can_request_transfers: checked ? 1 : 0 }),
+    },
   ];
 
   return (

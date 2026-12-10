@@ -133,21 +133,16 @@ export function useSettings() {
     toast.success("Store profile updated");
   };
 
-  const handleSaveAutoSyncSettings = () => {
-    const interval = resolveAutoSyncInterval(
-      autoSyncInterval,
-      autoSyncEnabled,
-      minimumSyncIntervalMinutes,
-    );
-    if (interval.toString() !== autoSyncInterval) {
+  const handleSaveAutoSyncSettings = (enabled = autoSyncEnabled, rawInterval = autoSyncInterval) => {
+    const interval = resolveAutoSyncInterval(rawInterval, enabled, minimumSyncIntervalMinutes);
+    if (interval.toString() !== rawInterval) {
       setAutoSyncInterval(interval.toString());
     }
 
     void updateStoreProfile({
-      auto_sync_enabled: autoSyncEnabled ? 1 : 0,
+      auto_sync_enabled: enabled ? 1 : 0,
       auto_sync_interval: interval,
     });
-    toast.success("Auto-sync preferences updated");
   };
 
   const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {

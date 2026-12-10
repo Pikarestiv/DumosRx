@@ -22,7 +22,7 @@ export function DataSyncPanel(s: SettingsState) {
         setIsCloudLinkOpen={s.setIsCloudLinkOpen}
         setSyncAfterLink={s.setSyncAfterLink}
       />
-      <div className="mt-6">
+      <div>
         <DemoDataSettings />
       </div>
     </>

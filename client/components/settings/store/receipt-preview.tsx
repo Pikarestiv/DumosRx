@@ -1,4 +1,6 @@
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { ReceiptView, type ReceiptTransaction } from "@/components/pos/receipt-view";
 import type { ReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
 
@@ -17,6 +19,8 @@ interface ReceiptPreviewProps {
   showBarcode: boolean;
   hidePoweredBy?: boolean;
   paperSize: ReceiptPaperSize;
+  expanded: boolean;
+  onToggle: () => void;
 }
 
 const SAMPLE_ITEMS = [
@@ -58,13 +62,20 @@ export function ReceiptPreview({
   showBarcode,
   hidePoweredBy = false,
   paperSize,
+  expanded,
+  onToggle,
 }: ReceiptPreviewProps) {
   const isThermal = paperSize === "thermal";
 
   return (
-    <div className="space-y-2">
-      <Label>Preview · {isThermal ? "80 mm roll" : "A4 paper"}</Label>
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-800">
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <Label>Preview · {isThermal ? "80 mm roll" : "A4 paper"}</Label>
+        <Button variant="outline" size="sm" className="lg:hidden" aria-expanded={expanded} onClick={onToggle}>
+          {expanded ? "Hide" : "Show"}
+        </Button>
+      </div>
+      <div className={cn("overflow-hidden rounded-lg border border-slate-200 bg-slate-100 p-3 lg:block dark:border-slate-800 dark:bg-slate-800", !expanded && "hidden")}>
         <div
           className={isThermal ? "mx-auto w-fit" : "w-[210mm]"}
           // zoom rather than transform: it shrinks the box the receipt

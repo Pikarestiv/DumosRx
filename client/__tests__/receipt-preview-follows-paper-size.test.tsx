@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { ReceiptPreview } from "@/components/settings/store/receipt-preview";
 
 vi.mock("@/lib/context/store-context", () => ({
@@ -28,6 +29,8 @@ const props = {
   showAddress: false,
   showBarcode: true,
   hidePoweredBy: false,
+  expanded: true,
+  onToggle: () => {},
 };
 
 // The preview used to be a second, hand-drawn receipt that knew nothing about paper size, so the selector beside it appear…
@@ -60,5 +63,21 @@ describe("receipt settings live preview", () => {
 
     const off = render(<ReceiptPreview {...props} showBarcode={false} paperSize="a4" />);
     expect(off.container.querySelector("[data-testid=receipt-barcode]")).toBeNull();
+  });
+
+  it("starts collapsed behind a Show button on small screens and reveals the receipt on tap", () => {
+    function Collapsible() {
+      const [expanded, setExpanded] = useState(false);
+      return <ReceiptPreview {...props} paperSize="thermal" expanded={expanded} onToggle={() => setExpanded((v) => !v)} />;
+    }
+    render(<Collapsible />);
+
+    const toggle = screen.getByRole("button", { name: "Show" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText("Preview · 80 mm roll")).toBeTruthy();
+
+    fireEvent.click(toggle);
+
+    expect(screen.getByRole("button", { name: "Hide" }).getAttribute("aria-expanded")).toBe("true");
   });
 });

@@ -1,6 +1,7 @@
 import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import type { AuditLogRow } from "@/lib/types/audit-log";
+import { activityKindCondition, type ActivityKind } from "@/lib/activity-kinds";
 
 export type ActivityLogSortKey = "created_at" | "action" | "user_name";
 
@@ -19,6 +20,7 @@ export interface ActivityLogFilters {
   userId?: string;
   role?: string;
   tableName?: string;
+  kind?: ActivityKind;
   page?: number;
   pageSize?: number;
   sortKey?: ActivityLogSortKey;
@@ -35,7 +37,7 @@ export interface ActivityLogResult {
 export async function getActivityLog(
   filters: ActivityLogFilters = {},
 ): Promise<ActivityLogResult> {
-  const { from, to, action, userId, role, tableName, page = 1, pageSize = 50, sortKey = "created_at", sortDirection = "desc" } = filters;
+  const { from, to, action, userId, role, tableName, kind, page = 1, pageSize = 50, sortKey = "created_at", sortDirection = "desc" } = filters;
 
   const conditions: string[] = ["(al._deleted = 0 OR al._deleted IS NULL)"];
   const params: (string | number)[] = [];
@@ -69,6 +71,11 @@ export async function getActivityLog(
   if (tableName) {
     conditions.push("al.table_name = ?");
     params.push(tableName);
+  }
+  if (kind) {
+    const condition = activityKindCondition(kind);
+    conditions.push(`(${condition.sql})`);
+    params.push(...condition.params);
   }
 
   const where = conditions.join(" AND ");

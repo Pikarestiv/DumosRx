@@ -63,6 +63,7 @@ export function SettingRow({
   badge,
   muted,
   nested,
+  inline,
   children,
 }: {
   title: ReactNode;
@@ -71,23 +72,25 @@ export function SettingRow({
   badge?: ReactNode;
   muted?: boolean;
   nested?: boolean;
+  inline?: boolean;
   children?: ReactNode;
 }) {
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6",
+        "flex items-center justify-between gap-3 px-5 py-4 sm:px-6",
+        !inline && "flex-wrap",
         nested && "bg-slate-50/70 pl-8 sm:pl-10 dark:bg-slate-950/30",
       )}
     >
-      <div className={cn("min-w-0 flex-1 basis-64", muted && "opacity-60")}>
+      <div className={cn("min-w-0 flex-1", inline ? "basis-0" : "basis-64", muted && "opacity-60")}>
         <div className="flex flex-wrap items-center gap-2">
           <span id={titleId} className="text-sm font-semibold">{title}</span>
           {badge}
         </div>
         {description && <div className="mt-0.5 text-sm text-muted-foreground">{description}</div>}
       </div>
-      {children}
+      {inline ? <div className="shrink-0">{children}</div> : children}
     </div>
   );
 }

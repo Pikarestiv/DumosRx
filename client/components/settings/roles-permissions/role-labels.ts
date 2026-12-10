@@ -17,7 +17,8 @@ const SHORT_LABELS = new Map<string, string>([
   ["view_dashboard", "View dashboard"],
   ["manage_roles_permissions", "Manage roles"],
   ["manage_store_settings", "Manage branch settings"],
-  ["manage_billing", "Manage subscription & billing (owner only)"],
+  ["manage_billing", "Manage billing"],
+  ["view_financial_reports", "View financial reports (profit & margins)"],
   ["backup_restore_data", "Back up or restore this device"],
   ["manage_device_settings", "Manage this device's settings"],
 ]);

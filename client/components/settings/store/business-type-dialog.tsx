@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DialogFooter } from "@/components/ui/dialog";
 import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive-modal";
 import { STORE_TYPES, type StoreType } from "@/lib/constants/store-types";
 import { describeStoreTypeSwitch, storeTypeOption } from "@/lib/store-type-switch";
@@ -74,7 +73,7 @@ export function BusinessTypeDialog({ open, onOpenChange, current, storeName, onC
         }
         description={`This changes ${storeName} only, for everyone who uses it. Other devices at this branch pick up the change when they next sync.`}
         footer={
-          <DialogFooter>
+          <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setConfirming(false)} className="cursor-pointer">Back</Button>
             <Button
               onClick={() => {
@@ -85,7 +84,7 @@ export function BusinessTypeDialog({ open, onOpenChange, current, storeName, onC
             >
               Switch to {to}
             </Button>
-          </DialogFooter>
+          </div>
         }
       >
         <ul className="list-disc space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50 py-3.5 pr-4 pl-8 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
@@ -105,12 +104,12 @@ export function BusinessTypeDialog({ open, onOpenChange, current, storeName, onC
       title="Change business type"
       description="Pick the option closest to what you sell most."
       footer={
-        <DialogFooter>
+        <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => close(false)} className="cursor-pointer">Cancel</Button>
           <Button disabled={choice === current} onClick={() => setConfirming(true)} className="cursor-pointer">
             Continue
           </Button>
-        </DialogFooter>
+        </div>
       }
     >
       <ResponsiveModalBody>

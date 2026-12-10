@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation";
 let cachedSettingsNavScrollTop = 0;
 
 function pageChip(tab: string) {
-  if (tab === "billing") return <ScopeChip scope="owner" />;
+  if (tab === "billing") return <ScopeChip scope="billing" />;
   if (tab === "data-sync") return <ScopeChip scope="this-device" />;
   return undefined;
 }
@@ -78,7 +78,7 @@ export default function SettingsPage({ isIndex }: { isIndex?: boolean }) {
       <aside
         ref={asideRef}
         onScroll={handleNavScroll}
-        className="hidden md:flex md:flex-col w-full md:w-60 flex-shrink-0 h-full min-h-0 overflow-y-auto stable-scrollbar p-3 pr-2"
+        className="hidden md:flex md:flex-col w-full md:w-70 flex-shrink-0 h-full min-h-0 overflow-y-auto stable-scrollbar p-3 pr-2"
       >
         <SettingsTabNav isAdmin={s.isAdmin} canAccessTab={s.canAccessTab} branchSwitcher={branchSwitcher} />
       </aside>

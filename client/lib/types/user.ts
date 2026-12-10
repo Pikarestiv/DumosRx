@@ -66,11 +66,14 @@ export interface CurrentUser {
 }
 
 /** A single authenticated Sanctum session/device, as listed on the
- * Security's Sessions & Devices settings page. */
+ * Security settings page's Devices card. */
 export interface Session {
   id: string;
   name: string;
   device_id?: string | null;
+  store_id?: string | null;
+  store_name?: string | null;
+  device_label?: string | null;
   ip_address: string | null;
   user_agent: string | null;
   last_used_at: string | null;

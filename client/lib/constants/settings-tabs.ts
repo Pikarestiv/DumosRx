@@ -24,6 +24,8 @@ export const DIAGNOSTICS_SETTINGS_TAB = "diagnostics";
 
 export const SETTINGS_FALLBACK_TAB = "appearance";
 
+export const ACCOUNT_MANAGER_ROUTE = "/settings/help-support#contact-specialist";
+
 export const ALL_SETTINGS_TABS = [
   "my-profile",
   "security",
@@ -42,6 +44,7 @@ export const ALL_SETTINGS_TABS = [
   "appearance",
   "data-sync",
   "app-updates",
+  "help-support",
   "danger-zone",
   DIAGNOSTICS_SETTINGS_TAB,
 ] as const;
@@ -76,16 +79,14 @@ export const SETTINGS_TAB_PERMISSIONS: Record<string, string> = {
   "online-store": "manage_online_store",
   "data-sync": "backup_restore_data",
   "app-updates": "manage_device_settings",
+  billing: "manage_billing",
 };
 
-export const OWNER_ONLY_SETTINGS_TABS: readonly string[] = ["billing"];
-
-// The two support sessions that can see the diagnostics console, plus whether the signed-in user owns the account.
+// The two support sessions that can see the diagnostics console.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#constants-settings-tabs-ts-L67
 export interface SettingsTabAccessContext {
   inspecting?: boolean;
   impersonating?: boolean;
-  isOwner?: boolean;
 }
 
 export const isAccountOwnerRole = (role: string | null | undefined) =>
@@ -108,8 +109,6 @@ export function canAccessSettingsTab(
   // An on-till inspection is read-only, so it is denied the tabs whose actions bypass the write guard.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-constants-settings-tabs-ts-L80
   if (context.inspecting) return false;
-
-  if (OWNER_ONLY_SETTINGS_TABS.includes(tab)) return !!context.isOwner;
 
   const required = SETTINGS_TAB_PERMISSIONS[tab];
   if (required) return hasKey(required);

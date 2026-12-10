@@ -48,6 +48,6 @@ describe("RelinkCodeDialog", () => {
 
     expect((await screen.findByTestId("relink-code-value")).textContent).toContain("ABCD2345");
     expect(mutateAsync).toHaveBeenCalledWith("store-1");
-    expect(screen.getByText(/\(at 02\/01\/2099 03:04\)/)).toBeTruthy();
+    expect(screen.getByText(/\(at 02\/01\/2099 03:04\) · works once/)).toBeTruthy();
   });
 });

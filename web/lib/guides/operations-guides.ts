@@ -11,11 +11,11 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     summary:
       "Settings is split by who a change affects: your whole account, the branch you are working in, or only the device in your hand. Switches save as soon as you flip them; names, addresses, tax and receipt text wait for Save changes.",
     steps: [
-      "Account holds My profile, Security, Branches, Staff, Roles and Billing. These apply to every branch. Only the account owner can open Billing.",
+      "Account holds My profile, Security, Branches, Staff, Roles and Billing. These apply to every branch. Billing opens for the account owner and anyone whose role has Manage billing.",
       "This branch holds Business info (with Tax & currency), Checkout, Payment methods, Receipts, Online store, Stock alerts, Units and Categories. If you run more than one branch, pick which one you are editing in the switcher at the top of this group. Switching branch switches this device to it.",
       "This device holds Appearance, Data & sync and App & updates. A small chip marks anything inside that reaches further, such as the colour theme and automatic sync, which apply to every device at the branch.",
       "Switches and small numbers save instantly and show a short 'Saved' note. For records like your business name or receipt text, press Edit, make your changes, then Save changes or Cancel. DumosRx warns you before you leave with unsaved changes.",
-      "Danger zone sits on its own at the bottom. Device actions only affect this device; cloud actions affect every device on your account.",
+      "Help & support, open to everyone, holds the guides, the assistant and your account manager's contact. Danger zone sits below it in red. Device actions only affect this device; cloud actions affect every device on your account.",
     ],
     proTip:
       "Old links still work: Register Configs now opens Checkout, General opens Appearance, System opens App & updates, and Alerts opens Stock alerts.",
@@ -62,18 +62,19 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     id: "billing-and-plans",
     title: "Billing: Your Plan, Invoices and Referrals",
     category: "Device & Security",
-    badge: "Owner only",
+    badge: "Owner and billing access",
     readTime: "1 min read",
     videoDuration: "1:00",
     summary:
-      "One plan covers every branch on your account. Only the account owner can open Settings > Billing.",
+      "One plan covers every branch on your account. Settings > Billing opens for the account owner, and for anyone the owner allows by turning on Manage billing for their role.",
     steps: [
       "Open Settings > Billing. The card at the top shows your plan and, during a trial or close to renewal, how many days are left with a Subscribe button for that plan.",
       "Under Compare plans, pick Monthly or Yearly. Your plan has a blue border; other plans say Choose or Switch to. Have a coupon? Tap the link to enter it.",
       "Billing history lists every payment, and Referrals shows your link and the credit you have earned.",
       "Questions about your plan? Your account manager's details sit at the bottom of the Plan tab, with Call and WhatsApp buttons.",
     ],
-    proTip: "Staff can't see Billing, whatever their role, so your payment details stay with you.",
+    proTip:
+      "Manage billing is off for every role, Admin included, until you turn it on in Settings > Roles. Someone with it pays for your account, not their own, and the Danger zone stays yours.",
     videoPlaceholderText: "Video Walkthrough: Reading your plan, subscribing and using a coupon",
   },
   {
@@ -111,7 +112,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Submit the transfer. Real-time cloud sync immediately updates the stock registers across both branches.",
     ],
     proTip:
-      "You have full control over permissions: use Settings > Roles to decide which staff can request or approve stock transfers, and the 'Let staff request transfers' switch in Settings > Branches.",
+      "You have full control over permissions: use Settings > Roles to decide which staff can request or approve stock transfers, and the 'Let staff request transfers' switch in Settings > Checkout.",
     videoPlaceholderText: "Video Walkthrough: Requesting, approving, and syncing stock transfers between branches",
   },
   {
@@ -125,12 +126,12 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Re-link disconnected, formatted, or offline devices in seconds using single-use 15-minute codes, without ever having to share your confidential owner password or master PIN with staff.",
     steps: [
       "Open DumosRx on your phone or owner device and go to Settings > Security.",
-      "Tap 'Link a new device' to see your 8-character single-use code with a 15-minute countdown.",
-      "Share the 8 characters with your shop staff over phone or chat. The cashier enters the code on the unlinked device, under Settings > Data & sync.",
+      "Tap '+ Link a new device'. If you run more than one branch, pick the branch the device works as. You see an 8-character single-use code with a 15-minute countdown; tap New code for a fresh one.",
+      "Share the 8 characters with your shop staff over phone or chat. The cashier enters the code on the unlinked device, under Settings > Data & sync > Have a re-link code? The code only works on a device that was set up for that branch.",
       "The device immediately reconnects and resumes offline-first sync. If you are unreachable, your DumosRx CRM / Support team can generate a code on your behalf from the administrative portal.",
     ],
     proTip:
-      "Codes are single-use and expire after 15 minutes. Every code consumption is securely logged in your store activity history with the device identity and timestamp.",
+      "Codes are single-use and expire after 15 minutes. The Devices list in Settings > Security shows every signed-in device and the branch it works as; rename one so your team recognises it, or sign it out if it goes missing.",
     videoPlaceholderText: "Video Walkthrough: Generating 15-minute device link codes and remote support fallback",
   },
   {
@@ -146,7 +147,8 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Open Settings > Staff and tap '+ Add staff'.",
       "Enter the employee's name, assign their role/permission group, and set their 4-digit login PIN.",
       "When cashiers arrive at work, they simply tap their profile or enter their PIN on the lock screen.",
-      "If a staff member departs, click 'Delete' to archive their login. Old sales and receipts remain 100% intact, and you can find and recover their account at any time by setting the Status filter to Deleted.",
+      "If a staff member departs, open the ⋯ menu on their row and choose Delete to archive their login (Edit and Disable sign-in live in the same menu). Old sales and receipts remain 100% intact, and you can find and recover their account at any time by setting the Status filter to Deleted.",
+      "Open the Activity log tab to see what happened at this branch, grouped by day: sales, stock, settings changes and sign-ins. Filter by person, action type or dates (the last 7 days to start) and tap Load more to go further back.",
     ],
     proTip:
       "Individual cashier PINs ensure that every void, refund, or discount is permanently attributed to the exact staff member who authorized it.",

@@ -127,7 +127,7 @@ describe("manage_online_store", () => {
     expect(screen.getByText("https://shop.example/my-store")).toBeTruthy();
     expect(screen.getByText("Not live")).toBeTruthy();
     expect(screen.getAllByText(/account manager switches the store on/i)).toHaveLength(1);
-    expect(screen.getByRole("link", { name: /contact account manager/i }).getAttribute("href")).toBe("/settings/billing#contact-specialist");
+    expect(screen.getByRole("link", { name: /contact account manager/i }).getAttribute("href")).toBe("/settings/help-support#contact-specialist");
     expect(screen.queryByText("storefront-appearance")).toBeNull();
     expect(screen.queryByRole("link", { name: "Open your online store" })).toBeNull();
   });

@@ -28,7 +28,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { useSubmitFeedbackMutation } from "@/lib/hooks/use-submit-feedback-mutation";
 import { useAssistantPanel } from "@/lib/store/use-assistant-panel";
 import { GUIDES_URL, SUPPORT_EMAIL } from "@/lib/constants";
-import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
+import { ACCOUNT_MANAGER_ROUTE } from "@/lib/constants/settings-tabs";
 
 export function HelpPage() {
   const router = useRouter();
@@ -175,23 +175,21 @@ export function HelpPage() {
               </div>
             </div>
           </div>
-          {isAccountOwnerRole(user?.role) && (
-            <div className="pt-6 space-y-2">
-              <p className="text-xs text-muted-foreground">
-                You can also message your account manager directly on WhatsApp.
-              </p>
-              <div>
-                <Button
-                  variant="link"
-                  className="p-0 has-[>svg]:px-0 h-auto text-primary text-xs font-semibold gap-1 hover:underline cursor-pointer"
-                  onClick={() => router.push("/settings/billing#contact-specialist")}
-                >
-                  <span>See your account manager in Billing</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
+          <div className="pt-6 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              You can also message your account manager directly on WhatsApp.
+            </p>
+            <div>
+              <Button
+                variant="link"
+                className="p-0 has-[>svg]:px-0 h-auto text-primary text-xs font-semibold gap-1 hover:underline cursor-pointer"
+                onClick={() => router.push(ACCOUNT_MANAGER_ROUTE)}
+              >
+                <span>See your account manager in Help &amp; support</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
             </div>
-          )}
+          </div>
         </div>
       </div>
 

@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { RowActions, type RowMenuItem } from "@/components/settings/shared/row-actions";
+import { RowActions } from "@/components/settings/shared/row-actions";
 import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { StaffListItem } from "@/lib/types/user";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { NoStaffFoundRow, PinBadge, StaffListMobileCard, staffRoleLabel } from "./staff-list-parts";
+import { NoStaffFoundRow, PinBadge, StaffListMobileCard, staffRoleLabel, staffRowMenu } from "./staff-list-parts";
 
 interface StaffListProps {
   users: StaffListItem[];
@@ -69,6 +69,8 @@ export function StaffList({
     onDelete(user.id, name);
   };
 
+  const menuHandlers = { onEdit: handleEditClick, onDeactivate: handleDeactivateClick, onReactivate, onDelete: handleDeleteClick };
+
   const sortedUsers = useMemo(
     () =>
       [...users].sort((a, b) => {
@@ -120,12 +122,7 @@ export function StaffList({
                   const isMainAccount = !user.store_id || user.role === "admin";
                   const isOwner = user.role === "store_owner";
                   const label = `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.username || "staff member";
-                  const menu: RowMenuItem[] = [
-                    user.is_active === 0
-                      ? { label: "Turn sign-in back on", onSelect: () => onReactivate(user.id) }
-                      : { label: "Disable sign-in", onSelect: () => handleDeactivateClick(user) },
-                  ];
-                  if (!isMainAccount) menu.push({ label: "Delete", destructive: true, onSelect: () => handleDeleteClick(user) });
+                  const menu = staffRowMenu(user, isMainAccount, menuHandlers);
                   return (
                     <TableRow key={user.id}>
                       <TableCell>
@@ -160,9 +157,9 @@ export function StaffList({
                         {user.created_at ? formatDateToDDMMYYYY(user.created_at) : "N/A"}
                       </TableCell>
                       <TableCell className="text-right">
-                        {user.id !== "default-admin" && (
+                        {menu.length > 0 && (
                           <div className="flex justify-end">
-                            <RowActions name={label} onEdit={() => handleEditClick(user)} menu={isOwner ? [] : menu} />
+                            <RowActions name={label} menu={menu} />
                           </div>
                         )}
                       </TableCell>
@@ -201,10 +198,7 @@ export function StaffList({
                 key={user.id}
                 user={user}
                 isMainAccount={!user.store_id || user.role === "admin"}
-                onEdit={handleEditClick}
-                onDeactivate={handleDeactivateClick}
-                onReactivate={onReactivate}
-                onDelete={handleDeleteClick}
+                menu={staffRowMenu(user, !user.store_id || user.role === "admin", menuHandlers)}
               />
             ))}
         </div>

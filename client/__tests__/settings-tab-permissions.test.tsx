@@ -8,7 +8,8 @@ import {
   resolveSettingsTabAlias,
   settingsTabPermissionKeysAreInCatalog,
 } from "@/lib/constants/settings-tabs";
-import { ENFORCED_PERMISSION_KEYS } from "@/lib/constants/permissions";
+import { DEFAULT_GROUP_PERMISSIONS, ENFORCED_PERMISSION_KEYS } from "@/lib/constants/permissions";
+import { hasPermission } from "@/lib/hooks/use-permissions";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) =>
@@ -30,7 +31,7 @@ describe("settings tab permission map", () => {
   });
 
   it("leaves the tabs owned by other categories on the isAdmin fallback", () => {
-    for (const tab of ["my-profile", "units", "categories", "staff", "roles", "danger-zone", "billing"]) {
+    for (const tab of ["my-profile", "units", "categories", "staff", "roles", "danger-zone"]) {
       expect(SETTINGS_TAB_PERMISSIONS[tab]).toBeUndefined();
     }
   });
@@ -50,10 +51,23 @@ describe("settings tab permission map", () => {
     expect(canAccessSettingsTab("checkout", false, (k) => k === "manage_store_settings")).toBe(true);
   });
 
-  it("opens Billing to the account owner only, whatever keys a role holds", () => {
-    expect(canAccessSettingsTab("billing", true, () => true)).toBe(false);
-    expect(canAccessSettingsTab("billing", true, () => true, { isOwner: false })).toBe(false);
-    expect(canAccessSettingsTab("billing", false, () => false, { isOwner: true })).toBe(true);
+  it("opens Billing to whoever holds manage_billing, never to isAdmin alone", () => {
+    expect(canAccessSettingsTab("billing", true, () => false)).toBe(false);
+    expect(canAccessSettingsTab("billing", false, (k) => k === "manage_billing")).toBe(true);
+  });
+
+  it("opens Billing to the owner and not to a default Admin group", () => {
+    const can = (role: string, group: { permissions: string[] } | null) =>
+      canAccessSettingsTab("billing", true, (k) => hasPermission({ role }, group, k));
+    expect(can("store_owner", null)).toBe(true);
+    expect(can("admin", { permissions: DEFAULT_GROUP_PERMISSIONS.admin })).toBe(false);
+    expect(can("admin", null)).toBe(false);
+    expect(can("manager", { permissions: ["manage_billing"] })).toBe(true);
+  });
+
+  it("opens Help & support to every role but not to an on-device inspection", () => {
+    expect(canAccessSettingsTab("help-support", false, () => false)).toBe(true);
+    expect(canAccessSettingsTab("help-support", false, () => false, { inspecting: true })).toBe(false);
   });
 
   it("keeps the isAdmin fallback for unmapped tabs", () => {

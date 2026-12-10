@@ -41,12 +41,13 @@ test.describe('Settings', () => {
 
     // Let the "Staff account created successfully" toast (sonner, bottom
     // right, ~4s auto-dismiss) clear before the next click - otherwise it
-    // can intercept the pointer event on the edit button underneath it.
+    // can intercept the pointer event on the row's ⋯ menu underneath it.
     await expect(page.getByText('Staff account created successfully')).toBeVisible();
     await expect(page.getByText('Staff account created successfully')).not.toBeVisible({ timeout: 8000 });
 
     // Now change the role — the "real setting" this test verifies persists.
-    await row.getByRole('button').first().click(); // edit (pencil) button
+    await row.getByRole('button', { name: /^More actions for/ }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     const editDialog = page.getByRole('dialog');
     await expect(editDialog).toBeVisible();
     await editDialog.getByRole('combobox').first().click();
@@ -67,19 +68,19 @@ test.describe('Settings', () => {
     await loginAsPaidTier(page);
 
     await page.goto('/settings/security');
-    await expect(page.getByText('PIN and auto-lock', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
 
     // Default duration is 5 minutes (useAutoLockStore's initial state);
     // change it to something else and confirm the new value sticks.
-    await page.getByRole('combobox').click();
-    await page.getByRole('option', { name: '15 Minutes' }).click();
+    await page.getByRole('combobox', { name: 'Auto-lock' }).click();
+    await page.getByRole('option', { name: 'After 15 minutes' }).click();
 
     // useAutoLockStore persists to localStorage on every setDuration() call
     // (no explicit Save button for this field), so a reload is enough to
     // check it stuck.
     await page.reload();
-    await expect(page.getByText('PIN and auto-lock', { exact: true })).toBeVisible();
-    await expect(page.getByRole('combobox')).toContainText('15 Minutes');
+    await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Auto-lock' })).toContainText('After 15 minutes');
   });
 
   test('data/cloud: changing the Sync Interval persists after reload (Task 0 cross-reference)', async ({ page }) => {

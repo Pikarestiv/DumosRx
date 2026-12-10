@@ -104,28 +104,20 @@ describe("HelpPage", () => {
     );
   });
 
-  it("sends the owner to the account manager card in Billing", () => {
-    authUser.role = "store_owner";
+  it.each(["store_owner", "sales_staff"])("sends a %s to the account manager card in Help & support", (role) => {
+    authUser.role = role;
     render(<HelpPage />);
 
-    const specialistButton = screen.getByRole("button", { name: /See your account manager in Billing/i });
-    fireEvent.click(specialistButton);
+    fireEvent.click(screen.getByRole("button", { name: /See your account manager in Help & support/i }));
 
-    expect(mockPush).toHaveBeenCalledWith("/settings/billing#contact-specialist");
-  });
-
-  it("offers no Billing link to staff, who cannot open Billing", () => {
-    authUser.role = "admin";
-    render(<HelpPage />);
-
-    expect(screen.queryByRole("button", { name: /account manager in Billing/i })).toBeNull();
+    expect(mockPush).toHaveBeenCalledWith("/settings/help-support#contact-specialist");
     authUser.role = "store_owner";
   });
 
   it("keeps the contact specialist link flush left even though it holds an icon", () => {
     render(<HelpPage />);
 
-    const specialistButton = screen.getByRole("button", { name: /See your account manager in Billing/i });
+    const specialistButton = screen.getByRole("button", { name: /See your account manager in Help & support/i });
 
     expect(specialistButton.className).toContain("has-[>svg]:px-0");
   });

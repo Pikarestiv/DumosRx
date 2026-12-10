@@ -89,7 +89,7 @@ export const DEFAULT_GROUP_PERMISSIONS: Record<
   "admin" | "manager" | "specialist" | "sales_staff" | "auditor",
   string[]
 > = {
-  admin: PERMISSION_CATALOG.map((p) => p.key), // admin/store_owner-tier: everything
+  admin: PERMISSION_CATALOG.map((p) => p.key).filter((key) => key !== "manage_billing"), // everything but billing, which the owner grants by hand (DEC-015)
   manager: [
     "process_sales", "apply_discounts", "void_refund_sales", "override_price",
     "manage_products", "adjust_stock_counts", "manage_purchase_orders",
@@ -274,7 +274,7 @@ export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
   "manage_store_settings", // settings-tabs.ts (Business info, Branches, Receipts, Checkout), reports Branches tab; assistant "Change receipt settings" help topic
   "manage_payment_accounts", // settings-tabs.ts (Payment methods page)
   "manage_online_store", // settings-tabs.ts (Online store page), online-storefront-card.tsx, payment-methods-panel.tsx
-  "manage_billing", // kept for shipped clients; Billing is owner-only in settings-tabs.ts, so this grants staff nothing
+  "manage_billing", // settings-tabs.ts (Billing page, with the owner); server CanManageBilling middleware on /subscription/*
   "backup_restore_data", // settings-tabs.ts (Data & sync page); assistant "Back up or restore data" help topic
   "manage_device_settings", // settings-tabs.ts (App & updates page)
   "install_app_updates", // tauri/auto-updater.tsx

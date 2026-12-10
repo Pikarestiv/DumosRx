@@ -17,7 +17,7 @@ function toWhatsAppLink(phone: string) {
   return `https://wa.me/${withCountryCode}`;
 }
 
-export function ContactSpecialistCard() {
+export function ContactSpecialistCard({ title = "Questions about your plan? Talk to your account manager" }: { title?: string }) {
   const { data, isLoading } = useAccountManager();
   const manager = data?.data;
   const [highlighted, setHighlighted] = useState(false);
@@ -66,7 +66,7 @@ export function ContactSpecialistCard() {
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
-              <p className="text-sm font-semibold">Questions about your plan? Talk to your account manager</p>
+              <p className="text-sm font-semibold">{title}</p>
               <p className="truncate text-sm text-muted-foreground">
                 {[manager?.name, manager?.email, manager?.phone].filter(Boolean).join(" · ")}
               </p>

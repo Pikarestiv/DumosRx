@@ -138,14 +138,18 @@ export function PaymentAccountsCard({ requirePaymentAccount, setRequirePaymentAc
   return (
     <SettingsCard
       title="Receiving accounts"
-      description="The bank accounts and POS machines that card and transfer payments go into."
-      action={
-        isAdmin && (
-          <Button onClick={() => handleOpenDialog()}>
-            <Plus className="h-4 w-4" />
-            Add account
-          </Button>
-        )
+      description={
+        <>
+          The bank accounts and POS machines that card and transfer payments go into.
+          {isAdmin && (
+            <span className="mt-3 block">
+              <Button onClick={() => handleOpenDialog()}>
+                <Plus className="h-4 w-4" />
+                Add account
+              </Button>
+            </span>
+          )}
+        </>
       }
     >
       {loading && (

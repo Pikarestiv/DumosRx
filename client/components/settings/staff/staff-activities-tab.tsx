@@ -1,283 +1,118 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
-import { Loader2, History } from "lucide-react";
+import { History, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Card } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/search-input";
 import { FilterPill } from "@/components/ui/filter-pill";
-import { DateRangePicker, type DateRangeValue } from "@/components/ui/date-range-picker";
-import { TablePagination } from "@/components/ui/table-pagination";
-import {
-  getActivityLog,
-  getDistinctActivityActions,
-  getDistinctActivityUsers,
-} from "@/lib/db/queries/activity-log";
-import { describeActivity, describeActionVerb } from "@/components/activity-log/describe-activity";
-import { genericFuzzySearch } from "@/lib/utils/search";
-import { toQueryRange } from "@/lib/utils/date-range";
-import { queryKeys } from "@/lib/query-keys";
-import { STAFF_ROLES } from "@/lib/constants/roles";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
+import { describeActivity } from "@/components/activity-log/describe-activity";
+import { ACTIVITY_KINDS, activityKind, type ActivityKind } from "@/lib/activity-kinds";
+import { useStore } from "@/lib/context/store-context";
+import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { lastSevenDays, useStaffActivityLog } from "@/lib/hooks/use-staff-activity-log";
+import { formatDateSafe } from "@/lib/utils/date-utils";
+import { cn } from "@/lib/utils";
 import type { AuditLogRow } from "@/lib/types/audit-log";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { groupActivityByDay } from "./activity-day-groups";
 
-const TABLE_NAME = "users";
+const KIND_BY_VALUE = new Map(ACTIVITY_KINDS.map((k) => [k.value, k]));
 
-// Mirrors ActivityLogPage's approach:
-// Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-staff-staff-activities-tab-tsx-L36
-const SEARCH_FETCH_CAP = 2000;
+function ActivityRow({ row, branchName }: { row: AuditLogRow; branchName?: string }) {
+  const kind = KIND_BY_VALUE.get(activityKind(row));
+  const what = describeActivity(row);
+  const repeats = (row.occurrence_count ?? 1) > 1 ? ` (×${row.occurrence_count})` : "";
+  return (
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-b border-slate-100 px-4 py-3 text-sm last:border-b-0 dark:border-slate-800">
+      <time dateTime={row.created_at} title={formatDateSafe(row.created_at, "dd/MM/yyyy HH:mm", "")} className="w-12 shrink-0 text-muted-foreground">
+        {formatDateSafe(row.created_at, "HH:mm", "--:--")}
+      </time>
+      <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium", kind?.chipClass)}>{kind?.label}</span>
+      <span className="min-w-0 flex-1 basis-64">
+        <span className="font-semibold">{row.user_name || "System"}</span>{" "}
+        {what.charAt(0).toLowerCase() + what.slice(1)}
+        {repeats}
+      </span>
+      {branchName && <span className="text-xs text-muted-foreground">{branchName}</span>}
+    </div>
+  );
+}
 
 export function StaffActivitiesTab() {
-  const isDesktop = useMediaQuery("(min-width: 640px)");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [search, setSearch] = useState("");
-  const [actionFilter, setActionFilter] = useState("all");
-  const [userFilter, setUserFilter] = useState("all");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [dateRange, setDateRange] = useState<DateRangeValue>({});
-
-  const isSearching = search.trim().length > 0;
-  const isFiltered =
-    isSearching ||
-    actionFilter !== "all" ||
-    userFilter !== "all" ||
-    roleFilter !== "all" ||
-    !!dateRange.from ||
-    !!dateRange.to;
+  const canViewAll = useHasPermission("view_activity_log");
+  const { storeProfile } = useStore();
+  const log = useStaffActivityLog({ restrictToStaff: !canViewAll });
+  const groups = groupActivityByDay(log.rows, new Date());
+  const isFiltered = log.search.trim() !== "" || log.kind !== "all" || log.userId !== "all";
 
   const clearFilters = () => {
-    setSearch("");
-    setActionFilter("all");
-    setUserFilter("all");
-    setRoleFilter("all");
-    setDateRange({});
-    setPage(1);
+    log.setSearch("");
+    log.setKind("all");
+    log.setUserId("all");
+    log.setDateRange(lastSevenDays());
   };
-
-  const baseFilters = {
-    tableName: TABLE_NAME,
-    action: actionFilter === "all" ? undefined : actionFilter,
-    userId: userFilter === "all" ? undefined : userFilter,
-    role: roleFilter === "all" ? undefined : roleFilter,
-    ...toQueryRange(dateRange),
-  };
-
-  const pagedFilters = { ...baseFilters, page, pageSize };
-  const { data: pagedData, isLoading: isPagedLoading } = useQuery({
-    ...queryKeys.activityLog.list(JSON.stringify(pagedFilters)),
-    queryFn: () => getActivityLog(pagedFilters),
-    enabled: !isSearching,
-  });
-
-  const searchFilters = { ...baseFilters, page: 1, pageSize: SEARCH_FETCH_CAP };
-  const { data: searchData, isLoading: isSearchLoading } = useQuery({
-    ...queryKeys.activityLog.list(JSON.stringify({ ...baseFilters, forSearch: true })),
-    queryFn: () => getActivityLog(searchFilters),
-    enabled: isSearching,
-  });
-
-  const { results: fuzzyResults } = useMemo(
-    () =>
-      isSearching && searchData
-        ? genericFuzzySearch(search, searchData.rows, ["action", "user_name"])
-        : { results: [] as AuditLogRow[], isFuzzyFallback: false },
-    [isSearching, searchData, search],
-  );
-
-  const { data: actions = [] } = useQuery({
-    ...queryKeys.activityLog.actions(TABLE_NAME),
-    queryFn: () => getDistinctActivityActions(TABLE_NAME),
-  });
-
-  const { data: users = [] } = useQuery({
-    ...queryKeys.activityLog.users(TABLE_NAME),
-    queryFn: () => getDistinctActivityUsers(TABLE_NAME),
-  });
-
-  const isLoading = isSearching ? isSearchLoading : isPagedLoading;
-  const rows = isSearching
-    ? fuzzyResults.slice((page - 1) * pageSize, page * pageSize)
-    : pagedData?.rows || [];
-  const total = isSearching ? fuzzyResults.length : pagedData?.total || 0;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <Card className="no-hover-scale border rounded-2xl overflow-hidden gap-0 py-0">
-      <div className="p-4 border-b border-border space-y-3">
-        <SearchInput
-          value={search}
-          onChange={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Search by action or staff member"
-          aria-label="Search staff activity"
-          inputClassName="bg-card border-border shadow-xs lg:bg-muted lg:border-transparent lg:shadow-none"
+    <section className={cn(SETTINGS_CARD_SURFACE, "overflow-hidden")}>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-4 dark:border-slate-800">
+        <div className="flex min-w-0 flex-1 basis-64">
+          <SearchInput value={log.search} onChange={log.setSearch} placeholder="Search activity" aria-label="Search activity" />
+        </div>
+        <DateRangePicker value={log.dateRange} onChange={log.setDateRange} />
+        <FilterPill
+          label="Person"
+          value={log.userId}
+          onValueChange={log.setUserId}
+          options={[{ value: "all", label: "Everyone" }, ...log.people.map((p) => ({ value: p.user_id, label: p.user_name || "Unknown" }))]}
         />
-
-        <div className="flex flex-wrap gap-2">
-          <DateRangePicker
-            value={dateRange}
-            onChange={(v) => {
-              setDateRange(v);
-              setPage(1);
-            }}
-            className="bg-card border-border shadow-xs lg:bg-transparent lg:border-border lg:shadow-none"
-          />
-
+        {canViewAll && (
           <FilterPill
             label="Action"
-            value={actionFilter}
-            onValueChange={(v) => {
-              setActionFilter(v);
-              setPage(1);
-            }}
-            className="bg-card border-border shadow-xs lg:bg-transparent lg:border-border lg:shadow-none"
-            options={[
-              { value: "all", label: "All Actions" },
-              ...actions.map((a) => ({ value: a, label: describeActionVerb(a) })),
-            ]}
+            value={log.kind}
+            onValueChange={(v) => log.setKind(v as ActivityKind | "all")}
+            options={[{ value: "all", label: "All actions" }, ...ACTIVITY_KINDS.map((k) => ({ value: k.value, label: k.label }))]}
           />
+        )}
+      </div>
 
-          <FilterPill
-            label="Role"
-            value={roleFilter}
-            onValueChange={(v) => {
-              setRoleFilter(v);
-              setPage(1);
-            }}
-            className="bg-card border-border shadow-xs lg:bg-transparent lg:border-border lg:shadow-none"
-            options={[
-              { value: "all", label: "All Roles" },
-              ...STAFF_ROLES.map((r) => ({ value: r.value, label: r.label })),
-            ]}
-          />
-
-          <FilterPill
-            label="Staff"
-            value={userFilter}
-            onValueChange={(v) => {
-              setUserFilter(v);
-              setPage(1);
-            }}
-            className="bg-card border-border shadow-xs lg:bg-transparent lg:border-border lg:shadow-none"
-            options={[
-              { value: "all", label: "Everyone" },
-              ...users.map((u) => ({ value: u.user_id, label: u.user_name || "Unknown" })),
-            ]}
-          />
+      {log.isLoading && (
+        <div className="flex h-24 items-center justify-center">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
-      </div>
-
-      {/* Desktop: real table, horizontally scrollable if content ever
-          demands more than the column widths naturally settle at. */}
-      {isDesktop && (
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>When</TableHead>
-              <TableHead>Actor</TableHead>
-              <TableHead>Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading && (
-              <TableRow>
-                <TableCell colSpan={3} className="h-24 text-center">
-                  <Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" />
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading && rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={3} className="text-center">
-                  <EmptyState
-                    icon={History}
-                    title="No staff activity found"
-                    description="No activity matches the current filters."
-                    action={
-                      isFiltered
-                        ? { label: "Clear filters", onClick: clearFilters }
-                        : undefined
-                    }
-                  />
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading &&
-              rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {row.created_at ? format(new Date(row.created_at), "MMM d, yyyy h:mm a") : "N/A"}
-                  </TableCell>
-                  <TableCell>{row.user_name || "System"}</TableCell>
-                  <TableCell>{describeActivity(row)}</TableCell>
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
-      </div>
       )}
-
-      {/* Mobile: rows become stacked cards instead of a cramped table,
-          matching the pattern used by the product catalog list. */}
-      {!isDesktop && (
-      <div className="divide-y divide-border">
-        {isLoading && (
-          <div className="h-24 flex items-center justify-center">
-            <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-          </div>
-        )}
-        {!isLoading && rows.length === 0 && (
-          <EmptyState
-            icon={History}
-            title="No staff activity found"
-            description="No activity matches the current filters."
-            action={
-              isFiltered
-                ? { label: "Clear filters", onClick: clearFilters }
-                : undefined
-            }
-          />
-        )}
-        {!isLoading &&
-          rows.map((row) => (
-            <div key={row.id} className="p-4 space-y-1">
-              <div className="font-medium text-foreground">{describeActivity(row)}</div>
-              <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{row.user_name || "System"}</span>
-                <span>
-                  {row.created_at ? format(new Date(row.created_at), "MMM d, yyyy h:mm a") : "N/A"}
-                </span>
-              </div>
+      {!log.isLoading && log.rows.length === 0 && (
+        <EmptyState
+          icon={History}
+          title="No activity found"
+          description="Nothing matches these filters. Try a longer date range."
+          action={isFiltered ? { label: "Clear filters", onClick: clearFilters } : undefined}
+        />
+      )}
+      {!log.isLoading &&
+        groups.map((group) => (
+          <div key={group.key}>
+            <div className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-semibold tracking-wide text-muted-foreground dark:border-slate-800 dark:bg-slate-950/40">
+              {group.label}
             </div>
-          ))}
-      </div>
-      )}
+            {group.rows.map((row) => (
+              <ActivityRow key={row.id} row={row} branchName={storeProfile?.name} />
+            ))}
+          </div>
+        ))}
 
-      <TablePagination
-        page={page}
-        totalPages={totalPages}
-        totalItems={total}
-        pageSize={pageSize}
-        onPageChange={setPage}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-      />
-    </Card>
+      {log.total > 0 && (
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm text-muted-foreground dark:border-slate-800">
+          <span>
+            Showing 1–{log.rows.length} of {log.total}
+          </span>
+          {log.hasMore && (
+            <Button variant="outline" onClick={log.loadMore}>
+              Load more
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

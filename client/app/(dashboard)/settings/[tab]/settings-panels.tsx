@@ -24,6 +24,7 @@ import { PaymentMethodsPanel } from "./panels/payment-methods-panel";
 import { ReceiptsPanel } from "./panels/receipts-panel";
 import { CheckoutPanel } from "./panels/checkout-panel";
 import { OnlineStorePanel } from "./panels/online-store-panel";
+import { HelpSupportPanel } from "./panels/help-support-panel";
 
 // Only one settings tab renders at a time, and these four are the heaviest and least-visited of the eighteen:
 // Rationale: docs/CLIENT_COMMENTS.md#line-app-(dashboard)-settings-[tab]-settings-client-tsx-L38
@@ -117,6 +118,9 @@ export function SettingsPanels(s: SettingsState) {
       </Panel>
       <Panel value="app-updates" show={can("app-updates")}>
         <SystemSettings />
+      </Panel>
+      <Panel value="help-support" show={can("help-support")}>
+        <HelpSupportPanel />
       </Panel>
       <Panel value="danger-zone" show={can("danger-zone")}>
         <DangerZonePanel {...s} />

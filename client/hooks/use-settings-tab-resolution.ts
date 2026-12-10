@@ -16,7 +16,6 @@ interface Params {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   isAdmin: boolean;
-  isOwner: boolean;
   hasKey: (key: string) => boolean;
   isCloudLinked: boolean;
   openCloudLink: (open: boolean) => void;
@@ -27,7 +26,6 @@ export function useSettingsTabResolution({
   activeTab,
   setActiveTab,
   isAdmin,
-  isOwner,
   hasKey,
   isCloudLinked,
   openCloudLink,
@@ -38,9 +36,8 @@ export function useSettingsTabResolution({
       canAccessSettingsTab(tab, isAdmin, hasKey, {
         inspecting: isTillInspectionSession(),
         impersonating: isImpersonatedSession(),
-        isOwner,
       }),
-    [isAdmin, isOwner, hasKey],
+    [isAdmin, hasKey],
   );
 
   useEffect(() => {

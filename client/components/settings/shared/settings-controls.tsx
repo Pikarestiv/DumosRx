@@ -34,7 +34,7 @@ export function SavedPill({ show }: { show: boolean }) {
 const SCOPES = {
   device: { label: "This device only", icon: Smartphone },
   "this-device": { label: "This device", icon: Smartphone },
-  owner: { label: "Owner only", icon: Crown },
+  billing: { label: "Owner and billing access", icon: Crown },
   "all-branches": { label: "All branches", icon: Layers },
   branch: { label: "Every device at this branch", icon: Store },
   "this-branch": { label: "This branch only", icon: Store },

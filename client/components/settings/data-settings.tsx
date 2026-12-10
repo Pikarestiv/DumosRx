@@ -40,8 +40,8 @@ function SyncStatus({
 }) {
   const lastSync = isCloudLinked ? getLastSyncTime() : null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6">
-      <div className="flex items-center gap-4">
+    <div className="flex items-center justify-between gap-4 px-5 py-5 sm:px-6">
+      <div className="flex min-w-0 items-center gap-4">
         <div
           className={
             isCloudLinked
@@ -51,7 +51,7 @@ function SyncStatus({
         >
           {isCloudLinked ? <Cloud className="h-5 w-5" /> : <CloudOff className="h-5 w-5" />}
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="font-semibold">{isCloudLinked ? "Linked to the cloud" : "Not linked to the cloud"}</p>
           <p className="text-sm text-muted-foreground">
             {isCloudLinked
@@ -61,11 +61,11 @@ function SyncStatus({
         </div>
       </div>
       {isCloudLinked ? (
-        <Button variant="outline" onClick={onSync}>
+        <Button variant="outline" className="shrink-0" onClick={onSync}>
           Sync now
         </Button>
       ) : (
-        <Button onClick={onLink}>Link this device</Button>
+        <Button className="shrink-0" onClick={onLink}>Link this device</Button>
       )}
     </div>
   );

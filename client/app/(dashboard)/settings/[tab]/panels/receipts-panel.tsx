@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ReceiptTextSection } from "@/components/settings/store/receipt-text-section";
 import { PaperWidthCard, WhatsPrintedCard } from "@/components/settings/store/receipt-customization-card";
 import { ReceiptPreview } from "@/components/settings/store/receipt-preview";
@@ -10,6 +11,7 @@ import type { SettingsState } from "@/hooks/use-settings";
 export function ReceiptsPanel(s: SettingsState) {
   const { canCustomizeTheme, canRemoveBranding } = useFeatureGate();
   const { paperSize, setPaperSize } = useReceiptPaperSize();
+  const [previewShown, setPreviewShown] = useState(false);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -25,7 +27,10 @@ export function ReceiptsPanel(s: SettingsState) {
         <WhatsPrintedCard s={s} />
         <PaperWidthCard paperSize={paperSize} setPaperSize={setPaperSize} />
       </div>
-      <aside aria-label="Receipt preview" className="lg:sticky lg:top-0 lg:self-start">
+      <aside
+        aria-label="Receipt preview"
+        className="order-first rounded-xl border border-slate-200 bg-white px-4 py-3 lg:order-none lg:sticky lg:top-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 dark:border-slate-800 dark:bg-slate-900 lg:dark:bg-transparent"
+      >
         <ReceiptPreview
           localName={s.localName}
           localAddress={s.localAddress}
@@ -41,6 +46,8 @@ export function ReceiptsPanel(s: SettingsState) {
           showBarcode={s.showBarcode}
           hidePoweredBy={s.hidePoweredBy && canRemoveBranding}
           paperSize={paperSize}
+          expanded={previewShown}
+          onToggle={() => setPreviewShown((shown) => !shown)}
         />
       </aside>
     </div>

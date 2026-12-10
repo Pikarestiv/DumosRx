@@ -172,7 +172,11 @@ Your Cloud Dashboard is your management hub. Log in from any web browser to get 
 
 **Secure PIN Login:** Assign unique 4-digit PINs to your cashiers for fast, secure login at the store computers.
 
-**Remote Logout:** Instantly sign out devices remotely if a computer is lost or a staff member leaves the company.
+**Remote Logout:** Instantly sign out devices remotely if a computer is lost or a staff member leaves the company. Settings → Security lists every signed-in device with the branch it works as; the owner can rename a device so the team recognises it.
+
+**Activity Log in Staff:** See what happened at this branch day by day: sales, stock changes, settings changes and sign-ins, filtered by person, action type and date (last 7 days to start), 25 at a time with Load more.
+
+**Hold Before Switching Branch:** If a sale is in progress when you switch branch, DumosRx asks whether to hold it (it waits under Held sales at the branch you left) or discard it.
 
 **Instant Till Re-link (Owner Self-Service & CRM Fallback):** If a till computer is disconnected, formatted, or unlinked, store owners never have to travel down to the branch or share their master cloud password and PIN with staff. The store owner can generate a single-use 8-character 15-minute Re-link Code from their personal till or mobile browser under **Settings → Security → Sessions & Devices**. Additionally, if the owner is unreachable or unavailable, DumosRx CRM and support agents can generate a re-link code on the owner's behalf directly from the administrative portal. Cashiers simply enter the 8-character code at the till to securely re-authenticate the device immediately.
 
@@ -216,6 +220,10 @@ Your Cloud Dashboard is your management hub. Log in from any web browser to get 
 ### 💳 Billing & Subscriptions
 
 **Easy Renewals:** Manage your DumosRx subscription easily through secure, automated payments.
+
+**Billing Access You Control:** Billing is the owner's by default. Tick "Manage billing" on a role to let someone else pay and see invoices for you; the Danger zone stays with the owner.
+
+**Help & Support for Everyone:** Every staff member finds guides and the account manager's contact under Settings → Help & support.
 
 **Expiry Reminders:** The store owner gets an email before a trial or subscription ends, with the plan, the exact expiry date and time, and a link to Billing. Yearly plans are reminded 30, 14, 7, 3, 2 and 1 days ahead; monthly plans and longer trials 7, 3, 2 and 1 days ahead; trials of 14 days or less 3, 2 and 1 days ahead. One more notice goes out after it lapses, while the grace period still applies. If the store's account manager has a phone number on file, the email offers a WhatsApp link so the team can handle the renewal.
 

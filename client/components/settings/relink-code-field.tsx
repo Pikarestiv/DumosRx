@@ -38,7 +38,7 @@ export function RelinkCodeField({ value, error, disabled, onChange }: RelinkCode
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Single use and valid for 15 minutes. The owner generates it in the DumosRx app, under Settings &gt; Account &gt; Sessions &amp; Devices, on any linked device.
+          Single use and valid for 15 minutes. The owner creates it on any linked device, under Settings &gt; Security &gt; Link a new device.
         </p>
       )}
     </div>

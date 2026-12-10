@@ -241,6 +241,24 @@ describe("useActionCenterAlerts", () => {
     ).toBe("critical");
   });
 
+  it("sends the owner to Billing to renew, and an Admin without Manage billing to the account manager", async () => {
+    state.license = { isValid: false, tier: "pro", isTrial: false, expiryDate: null };
+    const owner = await alerts();
+    await waitFor(() => expect(ids(owner.current)).toContain("subscription-expired"));
+    expect(owner.current.find((a) => a.id === "subscription-expired")).toMatchObject({
+      actionLabel: "Renew Now",
+      actionRoute: "/settings/billing",
+    });
+
+    state.role = "admin";
+    const admin = await alerts();
+    await waitFor(() => expect(ids(admin.current)).toContain("subscription-expired"));
+    expect(admin.current.find((a) => a.id === "subscription-expired")).toMatchObject({
+      actionLabel: "Contact account manager",
+      actionRoute: "/settings/help-support#contact-specialist",
+    });
+  });
+
   it("stays quiet about the subscription for a plain free, non-trial licence", async () => {
     state.license = { isValid: false, tier: "free", isTrial: false, expiryDate: null };
     const result = await alerts();

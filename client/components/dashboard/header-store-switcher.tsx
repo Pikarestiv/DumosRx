@@ -24,8 +24,8 @@ import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { FleetFormDialog } from "@/components/settings/store/fleet-form-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { hasActiveStockAuditCount } from "@/lib/hooks/use-stock-audit-draft";
-import { hasActiveStockAdjustmentDraft } from "@/lib/hooks/use-stock-adjustment-draft";
+import { useGuardedBranchSwitch } from "@/lib/hooks/use-guarded-branch-switch";
+import { OpenSaleSwitchDialog } from "./open-sale-switch-dialog";
 import type { StoreProfile } from "@/lib/context/store-context";
 import { cn } from "@/lib/utils";
 
@@ -55,8 +55,6 @@ export function HeaderStoreSwitcher({
   const { canManageMultiStore, getUpgradeMessage } = useFeatureGate();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
-  const [showAuditReminder, setShowAuditReminder] = useState(false);
 
   // availableStores is empty for plenty of legitimate single-store admins (see store-context.tsx's `allStores` query - it on…
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-dashboard-header-store-switcher-tsx-L50
@@ -64,6 +62,12 @@ export function HeaderStoreSwitcher({
     () => (availableStores.length > 0 ? availableStores : storeProfile ? [storeProfile] : []),
     [availableStores, storeProfile],
   );
+
+  const currentStoreId = activeStoreId ?? storeProfile?.id;
+  const currentStoreName = storeProfile?.name || "this branch";
+  const vatPercentage = storeProfile?.vat_percentage ?? 0;
+  const guard = useGuardedBranchSwitch({ currentStoreId, currentStoreName, stores: storesToList, vatPercentage, onSwitchStore });
+  const { hasActiveAudit, hasActiveAdjustment } = guard;
 
   if (!isAdmin) {
     return (
@@ -117,9 +121,6 @@ export function HeaderStoreSwitcher({
     }
   };
 
-  const currentStoreId = activeStoreId ?? storeProfile?.id;
-  const hasActiveAudit = hasActiveStockAuditCount(currentStoreId);
-  const hasActiveAdjustment = hasActiveStockAdjustmentDraft(currentStoreId);
 
   const reminderTitle =
     hasActiveAudit && hasActiveAdjustment
@@ -135,25 +136,7 @@ export function HeaderStoreSwitcher({
         ? `You have an unfinished stock adjustment in progress for ${storeProfile?.name || "this store"}. Your in-progress items stay saved locally on this device and will be waiting when you return.`
         : `You have an active stock count in progress for ${storeProfile?.name || "this store"}. Your counted rows stay saved locally on this device and will be waiting when you return.`;
 
-  const handleStoreClick = (targetStoreId: string) => {
-    if (targetStoreId === currentStoreId) return;
-
-    if (hasActiveAudit || hasActiveAdjustment) {
-      setPendingStoreId(targetStoreId);
-      setShowAuditReminder(true);
-      return;
-    }
-
-    onSwitchStore(targetStoreId);
-  };
-
-  const handleConfirmSwitch = () => {
-    if (pendingStoreId) {
-      onSwitchStore(pendingStoreId);
-      setPendingStoreId(null);
-    }
-    setShowAuditReminder(false);
-  };
+  const handleStoreClick = guard.requestSwitch;
 
   const triggerButton = (
     <button
@@ -264,14 +247,23 @@ export function HeaderStoreSwitcher({
       )}
 
       <ConfirmDialog
-        open={showAuditReminder}
-        onOpenChange={setShowAuditReminder}
+        open={guard.auditReminderOpen}
+        onOpenChange={(open) => !open && guard.closeAuditReminder()}
         title={reminderTitle}
         description={reminderDescription}
         confirmLabel="Switch Store"
         cancelLabel="Stay Here"
         variant="default"
-        onConfirm={handleConfirmSwitch}
+        onConfirm={guard.confirmAudit}
+      />
+
+      <OpenSaleSwitchDialog
+        open={guard.saleTarget !== null}
+        currentStoreName={currentStoreName}
+        vatPercentage={vatPercentage}
+        currency={storeProfile?.currency}
+        onChoose={guard.resolveOpenSale}
+        onCancel={guard.cancelOpenSale}
       />
 
       <FleetFormDialog

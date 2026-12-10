@@ -19,6 +19,16 @@ export function useRevokeSessionMutation() {
   });
 }
 
+export function useRenameSessionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => apiClient.renameSession(id, name),
+    onSuccess: () => {
+      void queryClient.invalidateQueries(queryKeys.account.sessions());
+    },
+  });
+}
+
 export function useRevokeAllSessionsMutation() {
   const queryClient = useQueryClient();
   return useMutation({

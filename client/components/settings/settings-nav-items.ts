@@ -6,6 +6,7 @@ import {
   Database,
   Globe,
   KeyRound,
+  LifeBuoy,
   Palette,
   Receipt,
   Ruler,
@@ -42,8 +43,8 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
     label: "Account",
     items: [
       { value: "my-profile", label: "My profile", description: "Name, username and phone", icon: UserRound },
-      { value: "security", label: "Security", description: "PIN and signed-in devices", icon: Shield },
-      { value: "branches", label: "Branches", description: "Your shops and stock transfers", icon: Store },
+      { value: "security", label: "Security", description: "PIN, auto-lock and signed-in devices", icon: Shield },
+      { value: "branches", label: "Branches", description: "Your shops and where they are", icon: Store },
       { value: "staff", label: "Staff", description: "People who can sign in", icon: Users },
       { value: "roles", label: "Roles", description: "What each role can do", icon: KeyRound },
       { value: "billing", label: "Billing", description: "Plan, invoices and referrals", icon: CreditCard },
@@ -74,8 +75,8 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
   },
   {
     id: "support",
-    label: "Support",
     items: [
+      { value: "help-support", label: "Help & support", description: "Guides and your account manager", icon: LifeBuoy },
       { value: "diagnostics", label: "Diagnostics", description: "What this device believes about its own sync", icon: Stethoscope },
     ],
   },

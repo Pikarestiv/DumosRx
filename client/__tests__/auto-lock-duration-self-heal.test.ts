@@ -92,7 +92,7 @@ describe("Auto-Lock Screen duration self-heal", () => {
     const selectValueText = container.querySelector(
       '[data-slot="select-value"]',
     )?.textContent;
-    expect(selectValueText).toBe("5 Minutes");
+    expect(selectValueText).toBe("After 5 minutes");
   });
 
   it("leaves a valid persisted duration untouched", async () => {
@@ -128,6 +128,6 @@ describe("Auto-Lock Screen duration self-heal", () => {
     const selectValueText = container.querySelector(
       '[data-slot="select-value"]',
     )?.textContent;
-    expect(selectValueText).toBe("Off");
+    expect(selectValueText).toBe("Never");
   });
 });

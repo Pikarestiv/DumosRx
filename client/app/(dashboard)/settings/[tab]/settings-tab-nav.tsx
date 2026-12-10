@@ -20,26 +20,26 @@ function SettingsTabNavInner({ isAdmin, canAccessTab, branchSwitcher }: Settings
     canAccessTab ? canAccessTab(item.value) : canAccessSettingsTab(item.value, isAdmin, () => isAdmin);
 
   return (
-    <TabsList className="hidden md:flex flex-col h-auto bg-transparent p-0 gap-0 justify-start md:w-full">
+    <TabsList className="hidden md:flex md:w-full h-auto flex-col items-stretch justify-start gap-0 overflow-visible rounded-xl border border-slate-200 bg-white p-2.5 shadow-none md:shadow-none dark:border-slate-800 dark:bg-slate-900">
       {SETTINGS_NAV_GROUPS.map((group) => {
         const visibleItems = group.items.filter(isVisible);
         if (visibleItems.length === 0) return null;
         const isDanger = group.id === "danger";
 
         return (
-          <div key={group.id} className="w-full border-t border-slate-100 py-2 first:border-t-0 first:pt-0 dark:border-slate-800">
+          <div key={group.id} className={cn("flex w-full flex-col gap-px", isDanger ? "mt-px" : "mt-3 border-t border-slate-100 pt-1 first:mt-0 first:border-t-0 first:pt-0 dark:border-slate-800")}>
             {group.label && (
-              <div className="px-3 pt-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="px-3 pt-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 {group.label}
               </div>
             )}
-            {group.id === "branch" && branchSwitcher && <div className="px-1 pb-2">{branchSwitcher}</div>}
+            {group.id === "branch" && branchSwitcher && <div className="mx-0.5 mb-1.5">{branchSwitcher}</div>}
             {visibleItems.map((item) => (
               <TabsTrigger
                 key={item.value}
                 value={item.value}
                 className={cn(
-                  "flex-none !justify-start w-full gap-3 px-3 py-2.5 h-auto rounded-xl border-0 text-sm font-medium data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:hover:bg-primary/10 data-[state=active]:hover:text-primary data-[state=inactive]:hover:bg-slate-100 dark:data-[state=inactive]:hover:bg-slate-800",
+                  "flex-none !justify-start w-full gap-3 px-3 py-2 h-auto rounded-lg border-0 bg-transparent text-sm font-normal text-slate-700 shadow-none dark:text-slate-300 data-[state=active]:bg-primary/10 data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:hover:bg-primary/10 data-[state=active]:hover:text-primary data-[state=inactive]:hover:border-0 data-[state=inactive]:hover:bg-slate-100 data-[state=inactive]:hover:text-foreground dark:data-[state=inactive]:hover:bg-slate-800",
                   isDanger && "text-destructive data-[state=active]:bg-destructive/10 data-[state=active]:text-destructive data-[state=active]:hover:bg-destructive/10 data-[state=active]:hover:text-destructive",
                 )}
               >

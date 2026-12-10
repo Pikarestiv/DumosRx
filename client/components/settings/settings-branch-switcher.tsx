@@ -15,7 +15,7 @@ export function SettingsBranchSwitcher() {
       activeStoreId={activeStoreId}
       onSwitchStore={switchStore}
       isAdmin={isAdmin}
-      triggerClassName="w-full gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800/60 [&_svg]:h-4 [&_svg]:w-4"
+      triggerClassName="h-10 w-full gap-2 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800/60 [&_svg]:h-4 [&_svg]:w-4"
     />
   );
 }

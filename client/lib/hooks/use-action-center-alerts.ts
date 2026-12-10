@@ -30,6 +30,8 @@ import { buildPayableAlerts } from "@/lib/hooks/payable-alerts";
 import { buildDesktopDownloadAlert, buildGetTheAppAlert } from "@/lib/hooks/get-the-app-alert";
 import { SHOW_DESKTOP_DOWNLOAD_CARD } from "@/lib/constants/action-center-flags";
 import { useInstallPrompt } from "@/lib/hooks/use-install-prompt";
+import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { ACCOUNT_MANAGER_ROUTE } from "@/lib/constants/settings-tabs";
 
 export type AlertPriority = "critical" | "warning" | "info" | "success";
 
@@ -46,6 +48,11 @@ export interface AlertItem {
   onAction?: () => void;
 }
 
+const renewAction = (canManageBilling: boolean) =>
+  canManageBilling
+    ? { actionLabel: "Renew Now", actionRoute: "/settings/billing" }
+    : { actionLabel: "Contact account manager", actionRoute: ACCOUNT_MANAGER_ROUTE };
+
 export function useActionCenterAlerts(
   expiringCount: number,
   lowStockCount: number,
@@ -58,6 +65,7 @@ export function useActionCenterAlerts(
 ) {
   const { isAuthenticated, isAdmin, user } = useAuth();
   const { storeProfile } = useStore();
+  const canManageBilling = useHasPermission("manage_billing");
   const isStoreOwner = user?.role === "store_owner";
   const { showWidgetPrompt, promptPinWidget } = useWidgetPinPrompt();
   const payablesDue = usePayablesDue();
@@ -118,8 +126,7 @@ export function useActionCenterAlerts(
             description: "Renew to continue syncing your data.",
             icon: ShieldAlert,
             priority: "critical",
-            actionLabel: "Renew Now",
-            actionRoute: "/settings/billing",
+            ...renewAction(canManageBilling),
           });
         } else if (licenseStatus.expiryDate) {
           const daysLeft = Math.floor(
@@ -136,8 +143,7 @@ export function useActionCenterAlerts(
               description: "Renew to ensure uninterrupted cloud access.",
               icon: ShieldAlert,
               priority: "warning",
-              actionLabel: "Renew Now",
-              actionRoute: "/settings/billing",
+              ...renewAction(canManageBilling),
             });
           }
         }
@@ -309,6 +315,7 @@ export function useActionCenterAlerts(
     payablesDue,
     licenseStatus,
     licenseCheckedAt,
+    canManageBilling,
     showWidgetPrompt,
     promptPinWidget,
     onOpenProfileChecklist,

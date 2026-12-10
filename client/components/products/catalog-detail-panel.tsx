@@ -74,13 +74,15 @@ export function CatalogDetailPanel({
   } | null>(null);
   const capsClass = useUppercaseDisplayClass();
 
-  const currentTab = activeTab ?? internalTab;
-  const handleTabChange = onTabChange ?? setInternalTab;
-
   const { batches, loadingBatches, creator, formatPrice } = useProductDetails(
     product,
     storeProfile,
   );
+
+  const showBatchesTab = product?.trackStock !== false || batches.length > 0;
+  const requestedTab = activeTab ?? internalTab;
+  const currentTab = requestedTab === "batches" && !showBatchesTab ? "details" : requestedTab;
+  const handleTabChange = onTabChange ?? setInternalTab;
 
   if (!product) {
     return (
@@ -229,7 +231,7 @@ export function CatalogDetailPanel({
         className="flex flex-col flex-1 min-h-0"
       >
         <div className="shrink-0 px-4 pt-1">
-          <ProductDetailTabNav batchCount={batches.length} />
+          <ProductDetailTabNav batchCount={batches.length} showBatches={showBatchesTab} />
         </div>
 
         <div

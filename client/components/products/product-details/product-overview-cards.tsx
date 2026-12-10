@@ -183,36 +183,38 @@ export function ProductOverviewCards({
         </Section>
       )}
 
-      <Section title="Stock & expiry">
-        <ValueRow label="Next expiry">
-          <span className="font-medium text-foreground">
-            {nextExpiry ? formatDateToDDMMYYYY(nextExpiry) : "Not set"}
-          </span>
-          {onEditBatch && (
+      {!isUntracked && (
+        <Section title="Stock & expiry">
+          <ValueRow label="Next expiry">
+            <span className="font-medium text-foreground">
+              {nextExpiry ? formatDateToDDMMYYYY(nextExpiry) : "Not set"}
+            </span>
+            {onEditBatch && (
+              <button
+                type="button"
+                onClick={() => onEditBatch(earliestExpiryBatch ?? (activeBatches.length === 1 ? activeBatches[0] : undefined))}
+                className="text-primary font-semibold hover:underline"
+              >
+                {nextExpiry ? "Edit" : "Add"}
+              </button>
+            )}
+          </ValueRow>
+          <ValueRow label="Last counted">
+            <span className="font-medium text-foreground">
+              {product.lastAuditedAt
+                ? formatDateSafe(product.lastAuditedAt, "dd/MM/yyyy HH:mm", "Never")
+                : "Never"}
+            </span>
             <button
               type="button"
-              onClick={() => onEditBatch(earliestExpiryBatch ?? (activeBatches.length === 1 ? activeBatches[0] : undefined))}
+              onClick={() => router.push(`/inventory/batches?action=adjust&productId=${product.id}`)}
               className="text-primary font-semibold hover:underline"
             >
-              {nextExpiry ? "Edit" : "Add"}
+              Count now
             </button>
-          )}
-        </ValueRow>
-        <ValueRow label="Last counted">
-          <span className="font-medium text-foreground">
-            {product.lastAuditedAt
-              ? formatDateSafe(product.lastAuditedAt, "dd/MM/yyyy HH:mm", "Never")
-              : "Never"}
-          </span>
-          <button
-            type="button"
-            onClick={() => router.push(`/inventory/batches?action=adjust&productId=${product.id}`)}
-            className="text-primary font-semibold hover:underline"
-          >
-            Count now
-          </button>
-        </ValueRow>
-      </Section>
+          </ValueRow>
+        </Section>
+      )}
 
       <Section title="Product details">
         <ValueRow label="Category">

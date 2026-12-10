@@ -67,6 +67,27 @@ describe("product details cards", () => {
     expect(screen.queryByRole("button", { name: /From 3 batches/ })).toBeNull();
   });
 
+  it("leaves out Stock & expiry for an item that keeps no quantity, since there is no expiry or count to show", () => {
+    renderCards({ product: { ...product, trackStock: false } as Product, batches: [] });
+    expect(screen.queryByText("Stock & expiry")).toBeNull();
+    expect(screen.queryByText("Next expiry")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Count now" })).toBeNull();
+  });
+
+  it("hides the Batches tab only for an item that keeps no quantity and has no batches", () => {
+    const tabs = (showBatches: boolean) =>
+      render(
+        <Tabs value="details">
+          <ProductDetailTabNav batchCount={0} showBatches={showBatches} />
+        </Tabs>,
+      );
+    const hidden = tabs(false);
+    expect(screen.queryByRole("tab", { name: /batches/i })).toBeNull();
+    hidden.unmount();
+    tabs(true);
+    expect(screen.getByRole("tab", { name: /batches/i })).toBeTruthy();
+  });
+
   it("says a product was never counted until it has been", () => {
     renderCards();
     expect(screen.getByText("Never")).toBeTruthy();

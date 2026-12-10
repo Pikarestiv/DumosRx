@@ -170,7 +170,7 @@ export const POSProductCard = memo(function POSProductCard({
           )}
         </div>
       </button>
-      <AvailabilityToggle productId={product.id} productName={product.name} isAvailable={!isUnavailable} />
+      <AvailabilityToggle productId={product.id} productName={product.name} isAvailable={!isUnavailable} isUntracked={isUntracked} />
     </div>
   );
 });

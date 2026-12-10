@@ -236,20 +236,20 @@ export const POS_GUIDES: GuideItem[] = [
   },
   {
     id: "pos-item-availability",
-    title: "Mark Items Unavailable (Sold Out) Right From the POS Grid",
+    title: "Mark Made-to-Order Items Unavailable (Sold Out) Right From the POS Grid",
     category: "Point of Sale",
     badge: "New",
     readTime: "1 min read",
     videoDuration: "1:00",
     summary:
-      "Temporarily pause any item directly from the POS grid without deleting it or hiding it from your catalog or online menu.",
+      "Temporarily pause a made-to-order item directly from the POS grid without deleting it or hiding it from your catalog or online menu.",
     steps: [
-      "Find the item on the POS grid and use the availability control on its card to choose 'Mark unavailable' (labelled 'Mark sold out' in restaurant stores).",
+      "Find the made-to-order item on the POS grid and use the availability control on its card to choose 'Mark unavailable' (labelled 'Mark sold out' in restaurant stores). Items you track stock for do not show this control.",
       "While unavailable, the card stays dimmed on the till and refuses new cart additions or checkouts, and your online storefront shows it as 'Temporarily unavailable'.",
       "When the item is ready to sell again, tap the control on the same POS card (or edit the product in Catalog) and mark it available.",
     ],
     proTip:
-      "Using the availability switch keeps the product's price, category, size group, and online storefront listing intact—customers can see you carry it while ordering is paused.",
+      "Using the availability switch keeps the product's price, category, size group, and online storefront listing intact—customers can see you carry it while ordering is paused. If a tracked item's count looks wrong, correct it with a stock adjustment or an audit instead, so reports and reorder alerts stay right.",
     videoPlaceholderText: "Video Walkthrough: Toggling an item Sold out and back available from the POS card",
   },
   {

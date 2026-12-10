@@ -275,6 +275,20 @@ describe("POS card availability label and sold-out toggle", () => {
     expect(screen.queryByText("6 in stock")).toBeNull();
   });
 
+  it("a tracked item that is available has no sold-out toggle, so a stock gap is fixed in stock, not hidden", () => {
+    env.permissions = new Set(["process_sales"]);
+    renderCard({ stock: 4 });
+
+    expect(screen.queryByRole("button", { name: /mark (sold out|available|unavailable)/i })).toBeNull();
+  });
+
+  it("a tracked item already marked unavailable can still be marked available again", () => {
+    env.permissions = new Set(["process_sales"]);
+    renderCard({ stock: 4, is_available: false });
+
+    expect(screen.getByRole("button", { name: "Mark available: chicken pizza" })).toBeTruthy();
+  });
+
   it("a user without process_sales does not see the toggle", () => {
     env.permissions = new Set(["manage_products"]);
     renderCard({ track_stock: false });

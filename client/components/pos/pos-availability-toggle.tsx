@@ -12,15 +12,17 @@ export function AvailabilityToggle({
   productId,
   productName,
   isAvailable,
+  isUntracked,
 }: {
   productId: string;
   productName: string;
   isAvailable: boolean;
+  isUntracked: boolean;
 }) {
   const canToggle = useHasPermission("process_sales");
   const { t } = useStore();
   const [saving, setSaving] = useState(false);
-  if (!canToggle) return null;
+  if (!canToggle || (!isUntracked && isAvailable)) return null;
 
   const label = t(isAvailable ? "mark_unavailable" : "mark_available");
   const Icon = isAvailable ? Ban : CircleCheck;

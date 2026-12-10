@@ -98,4 +98,9 @@ Allowed statuses: `Idea` | `To Investigate` | `Under Evaluation` | `Approved` | 
 - **Decision Note:** Hold off on catalog-wide batch auto-fill for now; focus on per-product on-demand + shared curated R2 assets for `suggestions.ts`.
 - **Dependencies:** `laravel-server/app/Services/ProductImages/ProductImageService.php`, `client/lib/constants/suggestions.ts`, `client/components/products/product-details/product-image-section.tsx`.
 
-
+### PO-012 — "Stock looks wrong" flag for cashiers on tracked items
+- **Status:** `Idea` (raised 2026-12-10, while narrowing the POS availability toggle to made-to-order items)
+- **Problem:** A cashier who finds the shelf empty while the app shows stock has no good move. The Sold out toggle used to be the escape hatch, which hid the item without correcting the count or telling anyone. It is now limited to untracked items, so tracked items have no quick way to say the number is wrong.
+- **Idea:** a "Stock looks wrong" action on a tracked item's POS card (permission `process_sales`) that records who flagged it and what they saw, notifies a manager, and leaves the item sellable. A manager resolves it with a stock adjustment or a cycle count.
+- **Open questions:** whether to keep the item sellable or block it until resolved, how it reaches the owner (Action Center card, notification, both), and whether it feeds the stock-loss metric (`docs/STOCK_LOSS_METRIC.md`).
+- **Dependencies:** stock adjustments, Action Center, the permission catalog (see `PO-` items on permissions if a dedicated key is wanted).

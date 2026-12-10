@@ -314,9 +314,9 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   },
   {
     id: "mark-item-unavailable",
-    title: "Pause any item as Sold out right on POS",
+    title: "Pause a made-to-order item as Sold out right on POS",
     description:
-      "Mark an item unavailable (Sold out in restaurants) straight from its POS tile when prep runs out, keeping it visible online as Temporarily unavailable until you restore it.",
+      "Mark a made-to-order item unavailable (Sold out in restaurants) straight from its POS tile when prep runs out, keeping it visible online as Temporarily unavailable until you restore it. Items you track stock for have no such button: a count that looks wrong is fixed with a stock adjustment.",
     permission: "process_sales",
     href: "/pos",
     actionLabel: "Open POS",

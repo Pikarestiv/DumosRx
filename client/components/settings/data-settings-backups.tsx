@@ -65,13 +65,13 @@ export function DataSettingsBackups({
       )}
 
       <SettingsCard title="Backups" description="A backup file holds everything stored on this device.">
-        <SettingRow title="Download a backup" description="Saves a .drx file you can keep somewhere safe.">
+        <SettingRow inline title="Download a backup" description="Saves a .drx file you can keep somewhere safe.">
           <Button variant="outline" onClick={withRestriction(handleDownloadBackup)}>
             <Download className="h-4 w-4" />
             Download
           </Button>
         </SettingRow>
-        <SettingRow title="Restore from a backup" description="Replaces everything on this device with a .drx file.">
+        <SettingRow inline title="Restore from a backup" description="Replaces everything on this device with a .drx file.">
           {isTauri ? (
             <Button variant="outline" onClick={withRestriction(() => setShowTauriRestoreConfirm(true))}>
               <Upload className="h-4 w-4" />

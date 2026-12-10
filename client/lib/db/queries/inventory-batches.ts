@@ -1,3 +1,4 @@
+import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import { query, insert } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import type { StockBatch, AvailableStockBatch } from "@/lib/types/stock-batch";
@@ -84,7 +85,7 @@ export async function getStockOverviewData() {
        WHERE _deleted = 0 AND is_active = 1
        GROUP BY product_id
      ) sb ON p.id = sb.product_id
-     WHERE p._deleted = 0${storeId ? " AND p.store_id = ?" : ""}
+     WHERE p._deleted = 0 AND ${TRACKS_STOCK_SQL("p")}${storeId ? " AND p.store_id = ?" : ""}
      ORDER BY quantity ASC
      LIMIT 50`,
     storeId ? [storeId] : [],

@@ -85,7 +85,7 @@ describe("confirming the switch", () => {
     expect(within(dialog).getByText(/changes Ada Pharmacy only/)).toBeTruthy();
     expect(within(dialog).getByText("Prescriptions leaves the menu. Saved prescriptions are kept.")).toBeTruthy();
     expect(within(dialog).getByText(/Menu items can have add-ons/)).toBeTruthy();
-    expect(within(dialog).getByText("Your products, sales, customers and reports are kept.")).toBeTruthy();
+    expect(within(dialog).getByText("Nothing is deleted. Your products, sales, customers and reports stay.")).toBeTruthy();
     expect(onSwitch).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch to Restaurant & Food" }));

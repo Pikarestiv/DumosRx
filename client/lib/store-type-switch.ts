@@ -35,13 +35,13 @@ export function describeStoreTypeSwitch(from: StoreType, to: StoreType): string[
     );
   }
   if (to === "restaurant") {
-    lines.push("Menu items can have add-ons, offered at the register. New menu items start as Made to order.");
+    lines.push("Menu items can have add-ons, offered at checkout. New menu items start as Made to order.");
   }
   if (from === "restaurant") {
     lines.push(
-      "Add-ons stop showing at the register. An item marked as an add-on loses that mark the next time it is saved.",
+      "Add-ons stop showing at checkout. An item marked as an add-on loses that mark the next time it is saved.",
     );
   }
-  lines.push("Your products, sales, customers and reports are kept.");
+  lines.push("Nothing is deleted. Your products, sales, customers and reports stay.");
   return lines;
 }

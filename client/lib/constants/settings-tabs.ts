@@ -3,17 +3,18 @@ import { PERMISSION_CATALOG } from "./permissions";
 // Every settings tab that was hidden behind the coarse `isAdmin` check (i.e.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#constants-settings-tabs-ts-L3
 export const ADMIN_ONLY_SETTINGS_TABS = [
-  "personal-info",
+  "my-profile",
   "business-info",
   "branches",
   "payment-methods",
-  "receipt-settings",
-  "register-configs",
-  "product-units",
+  "receipts",
+  "checkout",
+  "online-store",
+  "units",
   "categories",
-  "data",
+  "data-sync",
   "staff",
-  "system",
+  "app-updates",
   "billing",
   "roles",
   "danger-zone",
@@ -21,46 +22,74 @@ export const ADMIN_ONLY_SETTINGS_TABS = [
 
 export const DIAGNOSTICS_SETTINGS_TAB = "diagnostics";
 
+export const SETTINGS_FALLBACK_TAB = "appearance";
+
 export const ALL_SETTINGS_TABS = [
-  "appearance",
-  "personal-info",
+  "my-profile",
   "security",
-  "business-info",
   "branches",
   "staff",
-  "payment-methods",
-  "receipt-settings",
-  "register-configs",
-  "product-units",
-  "categories",
-  "notifications",
-  "data",
-  "system",
-  "billing",
   "roles",
+  "billing",
+  "business-info",
+  "checkout",
+  "payment-methods",
+  "receipts",
+  "online-store",
+  "stock-alerts",
+  "units",
+  "categories",
+  "appearance",
+  "data-sync",
+  "app-updates",
   "danger-zone",
   DIAGNOSTICS_SETTINGS_TAB,
 ] as const;
+
+export const SETTINGS_TAB_ALIASES: ReadonlyMap<string, string> = new Map([
+  ["account", "my-profile"],
+  ["personal-info", "my-profile"],
+  ["store", "business-info"],
+  ["general", "appearance"],
+  ["alerts", "stock-alerts"],
+  ["notifications", "stock-alerts"],
+  ["register-configs", "checkout"],
+  ["product-units", "units"],
+  ["receipt-settings", "receipts"],
+  ["data", "data-sync"],
+  ["cloud", "data-sync"],
+  ["system", "app-updates"],
+]);
+
+export function resolveSettingsTabAlias(tab: string): string {
+  return SETTINGS_TAB_ALIASES.get(tab) ?? tab;
+}
 
 // The Store & Settings permission key each settings tab requires, replacing the one coarse `isAdmin` gate that used to cover all of them.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#constants-settings-tabs-L49
 export const SETTINGS_TAB_PERMISSIONS: Record<string, string> = {
   "business-info": "manage_store_settings",
   branches: "manage_store_settings",
-  "receipt-settings": "manage_store_settings",
-  "register-configs": "manage_store_settings",
+  receipts: "manage_store_settings",
+  checkout: "manage_store_settings",
   "payment-methods": "manage_payment_accounts",
-  data: "backup_restore_data",
-  billing: "manage_billing",
-  system: "manage_device_settings",
+  "online-store": "manage_online_store",
+  "data-sync": "backup_restore_data",
+  "app-updates": "manage_device_settings",
 };
 
-// The two support sessions that can see the diagnostics console.
+export const OWNER_ONLY_SETTINGS_TABS: readonly string[] = ["billing"];
+
+// The two support sessions that can see the diagnostics console, plus whether the signed-in user owns the account.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#constants-settings-tabs-ts-L67
-export interface SupportSessionAccess {
+export interface SettingsTabAccessContext {
   inspecting?: boolean;
   impersonating?: boolean;
+  isOwner?: boolean;
 }
+
+export const isAccountOwnerRole = (role: string | null | undefined) =>
+  role === "store_owner" || role === "super_admin";
 
 // Pure so the whole tab-visibility rule is unit-testable without an auth render harness.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#constants-settings-tabs-ts-L62
@@ -68,17 +97,19 @@ export function canAccessSettingsTab(
   tab: string,
   isAdmin: boolean,
   hasKey: (key: string) => boolean,
-  support: SupportSessionAccess = {},
+  context: SettingsTabAccessContext = {},
 ): boolean {
   // Both support sessions, not just inspection:
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-constants-settings-tabs-ts-L73
   if (tab === DIAGNOSTICS_SETTINGS_TAB) {
-    return !!support.inspecting || !!support.impersonating;
+    return !!context.inspecting || !!context.impersonating;
   }
 
   // An on-till inspection is read-only, so it is denied the tabs whose actions bypass the write guard.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-constants-settings-tabs-ts-L80
-  if (support.inspecting) return false;
+  if (context.inspecting) return false;
+
+  if (OWNER_ONLY_SETTINGS_TABS.includes(tab)) return !!context.isOwner;
 
   const required = SETTINGS_TAB_PERMISSIONS[tab];
   if (required) return hasKey(required);

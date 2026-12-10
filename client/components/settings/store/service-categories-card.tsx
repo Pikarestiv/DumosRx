@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsCard } from "@/components/settings/shared/settings-card";
+import { RowActions } from "@/components/settings/shared/row-actions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,21 +36,17 @@ export function ServiceCategoriesCard() {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Service categories</CardTitle>
-          <CardDescription>
-            Rename a category to change it on every service that uses it. Removing one leaves those services uncategorised.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
+      <SettingsCard
+        title="Service categories"
+        description="Categories come from your services: add one when you create or edit a service. Renaming changes it on every service that uses it; removing one leaves those services uncategorised."
+      >
           {categories.length === 0 && (
-            <p className="text-sm text-muted-foreground py-6 text-center">
+            <p className="px-5 py-6 text-sm text-muted-foreground sm:px-6">
               No categories yet. Add one when you create or edit a service.
             </p>
           )}
           {categories.map((category) => (
-            <div key={category.name} className="flex items-center gap-2 rounded-xl border border-border p-3">
+            <div key={category.name} className="flex items-center gap-2 px-5 py-3 sm:px-6">
               {editing?.from === category.name ? (
                 <>
                   <Input
@@ -64,11 +60,11 @@ export function ServiceCategoriesCard() {
                     }}
                     className={`h-9 flex-1 ${capsClass}`}
                   />
-                  <Button type="button" size="icon" variant="ghost" aria-label="Save name" onClick={commitRename} disabled={rename.isPending}>
-                    <Check className="h-4 w-4" />
+                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                    Cancel
                   </Button>
-                  <Button type="button" size="icon" variant="ghost" aria-label="Cancel rename" onClick={() => setEditing(null)}>
-                    <X className="h-4 w-4" />
+                  <Button type="button" onClick={commitRename} disabled={rename.isPending}>
+                    Save
                   </Button>
                 </>
               ) : (
@@ -79,18 +75,16 @@ export function ServiceCategoriesCard() {
                       {category.count} {pluralize(category.count, "service")}
                     </p>
                   </div>
-                  <Button type="button" size="icon" variant="ghost" aria-label={`Rename ${category.name}`} onClick={() => setEditing({ from: category.name, to: category.name })}>
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${category.name}`} onClick={() => setPendingRemove(category)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <RowActions
+                    name={category.name}
+                    onEdit={() => setEditing({ from: category.name, to: category.name })}
+                    menu={[{ label: "Remove", destructive: true, onSelect: () => setPendingRemove(category) }]}
+                  />
                 </>
               )}
             </div>
           ))}
-        </CardContent>
-      </Card>
+      </SettingsCard>
 
       <ConfirmDialog
         open={!!pendingRemove}

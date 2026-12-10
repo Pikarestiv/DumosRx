@@ -11,7 +11,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     summary:
       "Sell newly arrived stock immediately while cartons are still unloading on your shop floor, without waiting for staff to finish entering supplier invoices or purchase orders.",
     steps: [
-      "Go to Settings > Register Configs (or Store Settings) and toggle on 'Allow sales beyond recorded stock'.",
+      "Go to Settings > Checkout and switch on 'Allow sales beyond recorded stock'.",
       "Cashiers can now ring up products even when on-screen stock shows zero. A subtle notice reminds staff that units are recorded as owed.",
       "When the delivery is later received on a purchase order, the system automatically clears the owed units first and places the remainder on the shelf.",
       "Past sales lines are automatically re-costed from the true invoice delivery cost, ensuring your reported profits reflect reality.",
@@ -108,7 +108,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     summary:
       "Prevent staff stock theft and pilferage by hiding exact on-hand numbers while still showing 'In stock', 'Low stock', and 'Out of stock' signals.",
     steps: [
-      "Open Settings > Roles & Permissions and select a staff role (e.g. Sales Cashier).",
+      "Open Settings > Roles, pick a role (e.g. Sales) and tap Edit permissions.",
       "Uncheck the 'View Stock Quantities' permission and save changes.",
       "Staff members in that group will now see availability badges without the exact numerical count across POS, catalog, and search.",
       "Staff with count, receiving, or management permissions continue to see full counts as required for their duties.",
@@ -213,7 +213,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "In the Image section at the bottom of the Details tab, tap 'Upload image' and pick a photo, or take one with your phone or tablet camera.",
       "The photo is shrunk on your device before it uploads, so even a large camera photo uploads quickly. You need an internet connection; offline, the buttons are disabled and the rest of the product still saves as normal.",
       "Use 'Replace image' to change the photo, or 'Remove image' to go back to the category icon. Every till picks up the change on its next sync, and your online store on its next refresh.",
-      "On a slower till, turn off 'Show product images in POS grid' in Settings > Register Configs. The POS then shows the category icon instead.",
+      "On a slower device, turn off 'Show product images at checkout' in Settings > Checkout. Checkout then shows the category icon instead.",
     ],
     proTip:
       "Photograph the product on a plain, light background, straight on and filling the frame. The whole photo is shown without cropping, and tapping it on the POS tile or in the catalog opens a larger view.",

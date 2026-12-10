@@ -2,6 +2,81 @@ import type { GuideItem } from "./types";
 
 export const OPERATIONS_GUIDES: GuideItem[] = [
   {
+    id: "settings-tour",
+    title: "Find Your Way Around Settings",
+    category: "Device & Security",
+    badge: "Settings",
+    readTime: "2 min read",
+    videoDuration: "1:30",
+    summary:
+      "Settings is split by who a change affects: your whole account, the branch you are working in, or only the device in your hand. Switches save as soon as you flip them; names, addresses, tax and receipt text wait for Save changes.",
+    steps: [
+      "Account holds My profile, Security, Branches, Staff, Roles and Billing. These apply to every branch. Only the account owner can open Billing.",
+      "This branch holds Business info (with Tax & currency), Checkout, Payment methods, Receipts, Online store, Stock alerts, Units and Categories. If you run more than one branch, pick which one you are editing in the switcher at the top of this group. Switching branch switches this device to it.",
+      "This device holds Appearance, Data & sync and App & updates. A small chip marks anything inside that reaches further, such as the colour theme and automatic sync, which apply to every device at the branch.",
+      "Switches and small numbers save instantly and show a short 'Saved' note. For records like your business name or receipt text, press Edit, make your changes, then Save changes or Cancel. DumosRx warns you before you leave with unsaved changes.",
+      "Danger zone sits on its own at the bottom. Device actions only affect this device; cloud actions affect every device on your account.",
+    ],
+    proTip:
+      "Old links still work: Register Configs now opens Checkout, General opens Appearance, System opens App & updates, and Alerts opens Stock alerts.",
+    videoPlaceholderText: "Video Walkthrough: The Account, This branch and This device groups in Settings",
+  },
+  {
+    id: "data-sync-backups",
+    title: "Data & Sync: Sync, Back Up and Restore a Device",
+    category: "Device & Security",
+    badge: "Settings",
+    readTime: "2 min read",
+    videoDuration: "1:45",
+    summary:
+      "Settings > Data & sync shows when this device last synced, lets you sync now, and keeps backups of everything stored on the device.",
+    steps: [
+      "Press Sync now to send and fetch changes straight away. Turn on Sync automatically and choose How often; this choice applies to every device at the branch.",
+      "Under Backups, press Download to save a .drx file of everything on this device. Keep it somewhere safe.",
+      "To restore, press Restore… and pick a .drx file. DumosRx asks first, because everything on this device is replaced and anything that hasn't synced to the cloud yet is lost.",
+      "In the browser app, a banner offers Undo restore until you close DumosRx. The desktop app can't undo a restore, so download a fresh backup first.",
+      "If this device shows different data from your other devices after a normal sync, use Re-download everything under Troubleshooting. Changes this device hasn't sent yet go up first and are never thrown away.",
+    ],
+    proTip: "Sync now before you restore, so the cloud already holds this device's latest sales.",
+    videoPlaceholderText: "Video Walkthrough: Syncing, downloading a backup and restoring with Undo",
+  },
+  {
+    id: "payment-methods-and-accounts",
+    title: "Payment Methods and Receiving Accounts",
+    category: "Point of Sale",
+    badge: "Settings",
+    readTime: "1 min read",
+    videoDuration: "1:15",
+    summary:
+      "Choose which payment methods cashiers see at checkout, and record the bank accounts and POS machines that card and transfer payments go into.",
+    steps: [
+      "Open Settings > Payment methods. Under Accepted at checkout, switch Cash, Card (POS machine), Bank transfer, Credit (pay later) and Split payment on or off. Each change saves straight away.",
+      "Under Receiving accounts, press + Add account for each bank account, POS machine or mobile money wallet. Edit one with its pencil, or delete it from its ⋯ menu.",
+      "Once at least one account exists, switch on 'Ask which account received the payment' so cashiers pick the account for every card and transfer payment.",
+      "Taking payments on your online store is set up separately, in Settings > Online store.",
+    ],
+    proTip: "Name accounts the way your cashiers say them, such as 'GTBank POS 1', so the right one is picked every time.",
+    videoPlaceholderText: "Video Walkthrough: Choosing payment methods and adding receiving accounts",
+  },
+  {
+    id: "billing-and-plans",
+    title: "Billing: Your Plan, Invoices and Referrals",
+    category: "Device & Security",
+    badge: "Owner only",
+    readTime: "1 min read",
+    videoDuration: "1:00",
+    summary:
+      "One plan covers every branch on your account. Only the account owner can open Settings > Billing.",
+    steps: [
+      "Open Settings > Billing. The card at the top shows your plan and, during a trial or close to renewal, how many days are left with a Subscribe button for that plan.",
+      "Under Compare plans, pick Monthly or Yearly. Your plan has a blue border; other plans say Choose or Switch to. Have a coupon? Tap the link to enter it.",
+      "Billing history lists every payment, and Referrals shows your link and the credit you have earned.",
+      "Questions about your plan? Your account manager's details sit at the bottom of the Plan tab, with Call and WhatsApp buttons.",
+    ],
+    proTip: "Staff can't see Billing, whatever their role, so your payment details stay with you.",
+    videoPlaceholderText: "Video Walkthrough: Reading your plan, subscribing and using a coupon",
+  },
+  {
     id: "change-business-type",
     title: "Change Your Business Type",
     category: "Multi-Store",
@@ -11,13 +86,13 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     summary:
       "Your business type sets the words and modules DumosRx uses at a store: Menu items for a restaurant, Prescriptions for a pharmacy. Each branch has its own type, and switching never deletes your products, sales or reports.",
     steps: [
-      "Open Settings > Business Info and find the Business type card. You need the Manage store settings permission.",
+      "Open Settings > Business info, under This branch, and find the Business type card. You need the Manage store settings permission.",
       "Press Change and pick the option closest to what you sell most. The current type is marked 'Current'.",
       "Press Continue. DumosRx lists exactly what changes for this switch, for example Prescriptions leaving the menu when you move away from Pharmacy, or every product tracking stock when you move to Pharmacy.",
-      "Press 'Switch to ...' to confirm, or Back to pick again. The change applies to this store only; its other devices pick it up on their next sync.",
+      "Press 'Switch to ...' to confirm, or Back to pick again. The change applies to this branch only; its other devices pick it up on their next sync.",
     ],
     proTip:
-      "Running several branches of different kinds? Switch each branch from its own Business Info page. A pharmacy branch and a supermarket branch can sit under the same owner.",
+      "Running several branches of different kinds? Pick the branch in the switcher at the top of This branch, then change its Business info. A pharmacy branch and a supermarket branch can sit under the same owner.",
     videoPlaceholderText: "Video Walkthrough: Changing a store's business type and reading the confirm step",
   },
   {
@@ -36,27 +111,27 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Submit the transfer. Real-time cloud sync immediately updates the stock registers across both branches.",
     ],
     proTip:
-      "You have full control over permissions: use Settings > Roles & Permissions to decide which staff members are authorized to request or approve stock transfers.",
+      "You have full control over permissions: use Settings > Roles to decide which staff can request or approve stock transfers, and the 'Let staff request transfers' switch in Settings > Branches.",
     videoPlaceholderText: "Video Walkthrough: Requesting, approving, and syncing stock transfers between branches",
   },
   {
     id: "till-relink",
-    title: "Instant Till Re-link: Reconnect Devices Without Traveling or Sharing Passwords",
+    title: "Instant Device Re-link: Reconnect Devices Without Traveling or Sharing Passwords",
     category: "Device & Security",
     badge: "New Feature",
     readTime: "1 min read",
     videoDuration: "1:15",
     summary:
-      "Re-link disconnected, formatted, or offline till computers in seconds using single-use 15-minute codes, without ever having to share your confidential owner password or master PIN with staff.",
+      "Re-link disconnected, formatted, or offline devices in seconds using single-use 15-minute codes, without ever having to share your confidential owner password or master PIN with staff.",
     steps: [
-      "Open DumosRx on your phone or owner device and go to Settings > Security > Sessions & Devices.",
-      "Tap 'Generate Re-link Code' to view your 8-character single-use code with a 15-minute countdown.",
-      "Share the 8 characters with your shop staff over phone or chat. The cashier enters the code directly on the till screen.",
-      "The till immediately reconnects and resumes offline-first sync. If you are unreachable, your DumosRx CRM / Support team can generate a code on your behalf from the administrative portal.",
+      "Open DumosRx on your phone or owner device and go to Settings > Security.",
+      "Tap 'Link a new device' to see your 8-character single-use code with a 15-minute countdown.",
+      "Share the 8 characters with your shop staff over phone or chat. The cashier enters the code on the unlinked device, under Settings > Data & sync.",
+      "The device immediately reconnects and resumes offline-first sync. If you are unreachable, your DumosRx CRM / Support team can generate a code on your behalf from the administrative portal.",
     ],
     proTip:
       "Codes are single-use and expire after 15 minutes. Every code consumption is securely logged in your store activity history with the device identity and timestamp.",
-    videoPlaceholderText: "Video Walkthrough: Generating 15-minute till re-link codes and remote support fallback",
+    videoPlaceholderText: "Video Walkthrough: Generating 15-minute device link codes and remote support fallback",
   },
   {
     id: "staff-permissions",
@@ -68,10 +143,10 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     summary:
       "Create individual cashier logins with unique 4-digit PINs, fine-tune granular permission groups, and safely archive departing employees with 1-click restore.",
     steps: [
-      "Open Settings > Staff and tap 'Add Staff'.",
+      "Open Settings > Staff and tap '+ Add staff'.",
       "Enter the employee's name, assign their role/permission group, and set their 4-digit login PIN.",
-      "When cashiers arrive at work, they simply tap their profile or enter their PIN at the till lock screen.",
-      "If a staff member departs, click 'Delete' to archive their login. Old sales and receipts remain 100% intact, and their account can be restored from the 'Deleted Accounts' tab at any time.",
+      "When cashiers arrive at work, they simply tap their profile or enter their PIN on the lock screen.",
+      "If a staff member departs, click 'Delete' to archive their login. Old sales and receipts remain 100% intact, and you can find and recover their account at any time by setting the Status filter to Deleted.",
     ],
     proTip:
       "Individual cashier PINs ensure that every void, refund, or discount is permanently attributed to the exact staff member who authorized it.",
@@ -107,7 +182,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     summary:
       "Choose a style that fits your business, set your accent colour, tell customers your hours and WhatsApp number, and offer your storefront in French and English, all from Settings.",
     steps: [
-      "Open Settings, then the Business Info tab, and find the Online Storefront card (it needs a storefront address and a plan with custom branding).",
+      "Open Settings > Online store, under This branch, and find the Storefront card (it needs a storefront address and a plan with custom branding).",
       "Under 'Look & details', pick a style: Workshop (dark banner, for hardware and general retail), Clinic (light and calm, for pharmacies) or Studio (elegant serif, for beauty, spa and fashion).",
       "Choose an accent colour from the swatches or type your own hex code. If the text on it would be hard to read, you will see a warning.",
       "Add a tagline, your WhatsApp number and a pickup time, and set your opening hours day by day. Your storefront then shows 'Open until 6:00 pm' or 'Closed, opens tomorrow at 8:00 am' automatically.",

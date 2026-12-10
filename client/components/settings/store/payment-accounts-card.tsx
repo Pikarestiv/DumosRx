@@ -1,20 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2, Edit2, Loader2, CreditCard, Smartphone, Banknote, HelpCircle } from "lucide-react";
+import { Plus, Loader2, CreditCard, Smartphone, Banknote, Landmark } from "lucide-react";
 import { useStore } from "@/lib/context/store-context";
 import { useAuth } from "@/lib/context/auth-context";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
+import { RowActions } from "@/components/settings/shared/row-actions";
 import {
   Dialog,
   DialogContent,
@@ -30,7 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import {
   usePaymentAccounts,
@@ -43,7 +37,12 @@ import { SearchableInput } from "@/components/ui/searchable-input";
 import { useDefaultPaymentAccounts } from "@/lib/hooks/use-default-payment-accounts";
 import type { PaymentAccount } from "@/lib/types/payment-account";
 
-export function PaymentAccountsCard() {
+interface PaymentAccountsCardProps {
+  requirePaymentAccount: boolean;
+  setRequirePaymentAccount: (value: boolean) => void;
+}
+
+export function PaymentAccountsCard({ requirePaymentAccount, setRequirePaymentAccount }: PaymentAccountsCardProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<string | null>(null);
@@ -57,7 +56,7 @@ export function PaymentAccountsCard() {
     bank_name: "",
   });
 
-  const { storeProfile } = useStore();
+  const { storeProfile, updateStoreProfile } = useStore();
   const { user, isAdmin } = useAuth();
   const { defaults, setDefaultAccount } = useDefaultPaymentAccounts();
 
@@ -132,108 +131,95 @@ export function PaymentAccountsCard() {
     }
   };
 
+  const typeLabel = (type: string) =>
+    type === "bank" ? "Bank account" : type === "pos_terminal" ? "POS machine" : "Mobile money";
+  const hasAccounts = accounts.length > 0;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex justify-between items-center">
-          <span className="flex items-center gap-2">
-            Payment Accounts
-            <TooltipProvider delayDuration={0}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <HelpCircle className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help" />
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>The bank accounts, POS terminals, and mobile money wallets cashiers can pick as the destination for Transfer and Card payments.</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </span>
-          {isAdmin && (
-            <Button onClick={() => handleOpenDialog()} size="sm">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Account
-            </Button>
-          )}
-        </CardTitle>
-        <CardDescription>
-          Manage destination accounts for Transfer and Card payments.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!!(loading) && (
-                        <div className="flex justify-center p-8">
-                          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                        </div>
-                      )}
-              {(!(loading) && accounts.length === 0) && (
-                                      <div className="border rounded-lg border-dashed">
-                                        <EmptyState
-                                          icon={CreditCard}
-                                          title="No payment accounts configured"
-                                          description="Add a bank or mobile money account to accept Transfer and Card payments."
-                                          action={
-                                            isAdmin
-                                              ? { label: "Add your first account", onClick: () => handleOpenDialog() }
-                                              : undefined
-                                          }
-                                        />
-                                      </div>
-                                    )}
-              {!(!(loading) && accounts.length === 0) && (
-                                      <div className={`grid gap-3 ${accounts.length === 1 ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"}`}>
-                                        {accounts.map((account) => (
-                                          <div key={account.id} className="flex flex-col justify-between p-4 border rounded-lg hover:bg-muted/30 transition-colors">
-                                            <div className="flex items-center gap-4">
-                                              <div className="p-2 bg-muted rounded-full">
-                                                {getIcon(account.account_type)}
-                                              </div>
-                                              <div className="flex-1">
-                                                <h4 className="font-semibold text-sm">{account.name}</h4>
-                                                <p className="text-xs text-muted-foreground">
-                                                  {account.account_type === "bank" && "Bank Account"}
-                                                            {(!(account.account_type === "bank") && account.account_type === "pos_terminal") && "POS Terminal"}
-                                                            {!(!(account.account_type === "bank") && account.account_type === "pos_terminal") && "Mobile Money"}
-                                                  {account.bank_name && ` • ${account.bank_name}`}
-                                                  {account.account_number && ` • ${account.account_number}`}
-                                                </p>
-                                              </div>
-                                            </div>
-                                            {isAdmin && (
-                                                <div className="flex items-center gap-2 mt-4 pt-4 border-t">
-                                                  <Button 
-                                                    variant="outline" 
-                                                    size="sm" 
-                                                    className="flex-1"
-                                                    onClick={() => handleOpenDialog(account)}
-                                                  >
-                                                    <Edit2 className="h-4 w-4 mr-2" />
-                                                    Edit
-                                                  </Button>
-                                                  <Button 
-                                                    variant="destructive" 
-                                                    size="icon"
-                                                    className="shrink-0"
-                                                    onClick={() => {
-                                                      setAccountToDelete(account.id);
-                                                      setIsConfirmOpen(true);
-                                                    }}
-                                                  >
-                                                    <Trash2 className="h-4 w-4" />
-                                                  </Button>
-                                                </div>
-                                            )}
-                                          </div>
-                                        ))}
-                                      </div>
-                                    )}
-      </CardContent>
+    <SettingsCard
+      title="Receiving accounts"
+      description="The bank accounts and POS machines that card and transfer payments go into."
+      action={
+        isAdmin && (
+          <Button onClick={() => handleOpenDialog()}>
+            <Plus className="h-4 w-4" />
+            Add account
+          </Button>
+        )
+      }
+    >
+      {loading && (
+        <div className="flex justify-center p-8">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      )}
+      {!loading && !hasAccounts && (
+        <div className="flex items-center gap-4 px-5 py-5 sm:px-6">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800">
+            <Landmark className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">No accounts yet</p>
+            <p className="text-sm text-muted-foreground">Add one to track which account each card or transfer payment went into.</p>
+          </div>
+        </div>
+      )}
+      {!loading &&
+        accounts.map((account) => (
+          <div key={account.id} className="flex items-center gap-4 px-5 py-4 sm:px-6">
+            <div className="rounded-full bg-muted p-2">{getIcon(account.account_type)}</div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{account.name}</p>
+              <p className="text-sm text-muted-foreground">
+                {typeLabel(account.account_type)}
+                {account.bank_name && ` · ${account.bank_name}`}
+                {account.account_number && ` · ${account.account_number}`}
+              </p>
+            </div>
+            {isAdmin && (
+              <RowActions
+                name={account.name}
+                onEdit={() => handleOpenDialog(account)}
+                menu={[
+                  {
+                    label: "Delete",
+                    destructive: true,
+                    onSelect: () => {
+                      setAccountToDelete(account.id);
+                      setIsConfirmOpen(true);
+                    },
+                  },
+                ]}
+              />
+            )}
+          </div>
+        ))}
+      <SettingRow
+        title="Ask which account received the payment"
+        titleId="require-payment-account-label"
+        muted={!hasAccounts}
+        description={
+          hasAccounts
+            ? "Cashiers pick the account or POS machine for every card and transfer payment."
+            : "Add an account first."
+        }
+      >
+        <Switch
+          aria-labelledby="require-payment-account-label"
+          disabled={!hasAccounts}
+          checked={hasAccounts && requirePaymentAccount}
+          onCheckedChange={(checked) => {
+            setRequirePaymentAccount(checked);
+            void updateStoreProfile({ require_payment_account: checked ? 1 : 0 });
+          }}
+        />
+      </SettingRow>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{!!(editingId) && "Edit Account"}
-                      {!(editingId) && "Add Payment Account"}</DialogTitle>
+            <DialogTitle>{!!(editingId) && "Edit account"}
+                      {!(editingId) && "Add account"}</DialogTitle>
             <DialogDescription>
               Details for tracking where payments are received.
             </DialogDescription>
@@ -311,12 +297,12 @@ export function PaymentAccountsCard() {
       <ConfirmDialog
         open={isConfirmOpen}
         onOpenChange={setIsConfirmOpen}
-        title="Delete Account?"
-        description="Are you sure you want to remove this payment account? This will not affect past transactions."
+        title="Delete this account?"
+        description="Past sales that used it keep their record."
         confirmLabel="Delete"
         variant="destructive"
         onConfirm={handleDelete}
       />
-    </Card>
+    </SettingsCard>
   );
 }

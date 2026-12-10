@@ -60,6 +60,8 @@ vi.mock("@/lib/hooks/use-permissions", () => ({
 vi.mock("@/components/settings/store/contact-specialist-card", () => ({ ContactSpecialistCard: () => null }));
 vi.mock("@/components/settings/store/online-storefront-card", () => ({ OnlineStorefrontCard: () => null }));
 vi.mock("@/components/settings/cloud-link-dialog", () => ({ CloudLinkDialog: () => null }));
+vi.mock("@/components/settings/settings-branch-switcher", () => ({ SettingsBranchSwitcher: () => null }));
+vi.mock("@/components/settings/store/tax-currency-section", () => ({ TaxCurrencySection: () => null }));
 
 import SettingsPage from "@/app/(dashboard)/settings/[tab]/settings-client";
 
@@ -104,20 +106,20 @@ describe("leaving Business Info with unsaved edits", () => {
   it("switching settings tab asks first and switches only after Discard", () => {
     startEditingWithChange();
 
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Alerts" }), { button: 0 });
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Stock alerts" }), { button: 0 });
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     expect(router.replace).not.toHaveBeenCalled();
 
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }));
-    expect(router.replace).toHaveBeenCalledWith("/settings/alerts", { scroll: false });
+    expect(router.replace).toHaveBeenCalledWith("/settings/stock-alerts", { scroll: false });
   });
 
   it("returns to the saved values after discarding on the way to another tab", () => {
     startEditingWithChange();
 
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Alerts" }), { button: 0 });
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Stock alerts" }), { button: 0 });
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }));
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Business Info" }), { button: 0 });
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Business info" }), { button: 0 });
 
     expect(screen.getByRole("button", { name: "+ Add address" })).toBeTruthy();
   });
@@ -153,6 +155,6 @@ describe("who can change the business type", () => {
     access.keys = [];
     render(<SettingsPage />);
     expect(screen.queryByRole("button", { name: "Change business type" })).toBeNull();
-    expect(screen.queryByRole("tab", { name: "Business Info" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Business info" })).toBeNull();
   });
 });

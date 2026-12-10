@@ -14,9 +14,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+const authUser = vi.hoisted(() => ({ role: "store_owner" }));
+
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({
-    user: { id: "user-123", username: "ada_pharmacy" },
+    user: { id: "user-123", username: "ada_pharmacy", role: authUser.role },
   }),
 }));
 
@@ -102,19 +104,28 @@ describe("HelpPage", () => {
     );
   });
 
-  it("navigates to business-info contact specialist anchor when clicked", () => {
+  it("sends the owner to the account manager card in Billing", () => {
+    authUser.role = "store_owner";
     render(<HelpPage />);
 
-    const specialistButton = screen.getByRole("button", { name: /View your Contact Specialist in Business Info/i });
+    const specialistButton = screen.getByRole("button", { name: /See your account manager in Billing/i });
     fireEvent.click(specialistButton);
 
-    expect(mockPush).toHaveBeenCalledWith("/settings/business-info#contact-specialist");
+    expect(mockPush).toHaveBeenCalledWith("/settings/billing#contact-specialist");
+  });
+
+  it("offers no Billing link to staff, who cannot open Billing", () => {
+    authUser.role = "admin";
+    render(<HelpPage />);
+
+    expect(screen.queryByRole("button", { name: /account manager in Billing/i })).toBeNull();
+    authUser.role = "store_owner";
   });
 
   it("keeps the contact specialist link flush left even though it holds an icon", () => {
     render(<HelpPage />);
 
-    const specialistButton = screen.getByRole("button", { name: /View your Contact Specialist in Business Info/i });
+    const specialistButton = screen.getByRole("button", { name: /See your account manager in Billing/i });
 
     expect(specialistButton.className).toContain("has-[>svg]:px-0");
   });

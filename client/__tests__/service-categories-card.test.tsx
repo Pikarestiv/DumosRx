@@ -55,9 +55,9 @@ describe("Service categories card", () => {
 
   it("renames a category on every service that uses it, in this store only", async () => {
     renderDialog();
-    fireEvent.click(await screen.findByRole("button", { name: "Rename Consultation" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Consultation" }));
     fireEvent.change(screen.getByLabelText("New name for Consultation"), { target: { value: "Clinic Visit" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(async () => expect((await categoriesOf()).a).toBe("Clinic Visit"));
     const after = await categoriesOf();
@@ -69,7 +69,8 @@ describe("Service categories card", () => {
 
   it("removes a category after confirmation and leaves the services uncategorised", async () => {
     renderDialog();
-    fireEvent.click(await screen.findByRole("button", { name: "Remove Lab Test" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More actions for Lab Test" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
     await waitFor(async () => expect((await categoriesOf()).c).toBeNull());

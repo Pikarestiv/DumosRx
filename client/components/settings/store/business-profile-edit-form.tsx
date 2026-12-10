@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { SettingsState } from "@/hooks/use-settings";
 import type { BusinessInfoEditor } from "@/hooks/use-business-info-editor";
 import { cn } from "@/lib/utils";
-import { SECTION_DIVIDER, SETTINGS_CARD_SURFACE, SettingsCardHeader } from "./business-info-card-parts";
+import { SECTION_DIVIDER, SETTINGS_CARD_SURFACE, SettingsCardHeader } from "@/components/settings/shared/settings-card";
 import {
   BUSINESS_PROFILE_DESCRIPTION,
   REGISTRATION_NUMBER_HELPER,
@@ -82,7 +82,7 @@ export function BusinessProfileEditForm({ s, editor }: { s: SettingsState; edito
           />
         </FormSection>
 
-        <FormSection title="Contact" description="How customers reach you. Address and phone print on receipts when switched on in Receipt Settings.">
+        <FormSection title="Contact" description="How customers reach you. Address and phone print on receipts when switched on in Receipts.">
           <div className="flex max-w-md flex-col gap-1.5">
             <Label htmlFor="address">Address</Label>
             <Textarea

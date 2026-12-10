@@ -2,20 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Store, Lock, Plus } from "lucide-react";
+import { Lock, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
+import { ScopeChip } from "@/components/settings/shared/settings-controls";
+import { useAuth } from "@/lib/context/auth-context";
+import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { useStore } from "@/lib/context/store-context";
 import { apiClient } from "@/lib/api/client";
@@ -26,7 +23,11 @@ import { FleetDeleteDialog } from "./fleet-delete-dialog";
 
 export function MultiStoreCard() {
   const { canManageMultiStore, getUpgradeMessage } = useFeatureGate();
-  const { activeStoreId, storeProfile, updateStoreProfile } = useStore();
+  const { activeStoreId, storeProfile, updateStoreProfile, switchStore } = useStore();
+  const { user } = useAuth();
+  const router = useRouter();
+  const isOwner = isAccountOwnerRole(user?.role);
+  const canSwitchBranch = !user?.store_id;
   const queryClient = useQueryClient();
   const [stores, setStores] = useState<FleetStore[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -43,7 +44,7 @@ export function MultiStoreCard() {
       .then(setStores)
       .catch((error: unknown) => {
         toast.error(
-          error instanceof Error ? error.message : "Failed to load stores",
+          error instanceof Error ? error.message : "Couldn't load your branches",
         );
       })
       .finally(() => setIsLoading(false));
@@ -73,101 +74,82 @@ export function MultiStoreCard() {
     }
   }, [canManageMultiStore]);
 
-  if (!canManageMultiStore) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Multiple Stores</CardTitle>
-          <CardDescription>
-            Run more than one location under the same account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-full bg-primary/10 shrink-0">
-                <Store className="h-4 w-4 text-primary" />
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium">Multi-store locked</p>
-                <p className="text-xs text-muted-foreground max-w-sm">
-                  {getUpgradeMessage(
-                    "multi_store",
-                    "Running multiple stores is available on higher plans.",
-                  )}
-                </p>
-              </div>
-            </div>
-            <Button variant="default" className="shrink-0" asChild>
-              <Link href="/settings/billing">
-                <Lock className="h-4 w-4 mr-2" />
-                Upgrade Plan
-              </Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  const openSettingsFor = (store: FleetStore) => {
+    if (store.id !== activeStoreId) switchStore(store.id);
+    router.push("/settings/business-info");
+  };
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
-          <CardTitle>Multiple Stores</CardTitle>
-          <CardDescription>
-            Manage every store location on this account.
-          </CardDescription>
-        </div>
-        <Button
-          onClick={() => {
-            setStoreToEdit(null);
-            setIsFormOpen(true);
-          }}
+    <>
+      {canManageMultiStore ? (
+        <SettingsCard
+          title="Your branches"
+          description="Each one has its own business type, receipts and checkout rules."
+          action={
+            isOwner && (
+              <Button
+                onClick={() => {
+                  setStoreToEdit(null);
+                  setIsFormOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                Add branch
+              </Button>
+            )
+          }
         >
-          <Plus className="h-4 w-4 mr-2" />
-          Add Store
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <FleetList
-          stores={stores}
-          isLoading={isLoading}
-          activeStoreId={activeStoreId}
-          onEdit={(store) => {
-            setStoreToEdit(store);
-            setIsFormOpen(true);
-          }}
-          onDelete={(id, name) => setDeleteTarget({ id, name })}
-          onAddStore={() => {
-            setStoreToEdit(null);
-            setIsFormOpen(true);
-          }}
-        />
-
-        <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <Label htmlFor="staff-can-request-transfers" className="text-sm font-medium">
-              Allow staff to request stock transfers
-            </Label>
-            <p className="text-xs text-muted-foreground max-w-sm">
-              When on, cashiers and specialists can request stock from
-              another store from the POS screen, not just admins/owners.
-              The transfer still moves stock immediately - staff-initiated
-              ones are just flagged for review afterward.
+          <FleetList
+            stores={stores}
+            isLoading={isLoading}
+            activeStoreId={activeStoreId}
+            onEdit={(store) => {
+              setStoreToEdit(store);
+              setIsFormOpen(true);
+            }}
+            onDelete={(id, name) => setDeleteTarget({ id, name })}
+            onOpenSettings={canSwitchBranch ? openSettingsFor : undefined}
+          />
+          {canSwitchBranch && (
+            <p className="bg-slate-50/70 px-5 py-3 text-sm text-muted-foreground sm:px-6 dark:bg-slate-950/30">
+              &ldquo;Open settings&rdquo; switches this device to that branch, so the This branch settings edit it. Rename and Delete are in the ⋯ menu.
             </p>
+          )}
+        </SettingsCard>
+      ) : (
+        <SettingsCard title="Your branches" description="Run more than one branch under the same account.">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6">
+            <p className="max-w-md text-sm text-muted-foreground">
+              {getUpgradeMessage("multi_store", "Running more than one branch is available on higher plans.")}
+            </p>
+            {isOwner && (
+              <Button asChild>
+                <Link href="/settings/billing">
+                  <Lock className="h-4 w-4" />
+                  See plans
+                </Link>
+              </Button>
+            )}
           </div>
+        </SettingsCard>
+      )}
+
+      <SettingsCard title="Stock transfers" description="Moving stock between your branches." chip={<ScopeChip scope="this-branch" />}>
+        <SettingRow
+          title="Let staff request transfers"
+          titleId="staff-can-request-transfers-label"
+          description="Cashiers and specialists can pull stock from another branch at checkout. The stock moves straight away, and you'll see their requests flagged for review. Admins and owners can always transfer."
+        >
           <Switch
             id="staff-can-request-transfers"
+            aria-labelledby="staff-can-request-transfers-label"
             checked={storeProfile?.staff_can_request_transfers === 1}
             onCheckedChange={(checked) => {
-              void updateStoreProfile({
-                staff_can_request_transfers: checked ? 1 : 0,
-              });
+              void updateStoreProfile({ staff_can_request_transfers: checked ? 1 : 0 });
             }}
           />
-        </div>
-      </CardContent>
+        </SettingRow>
+      </SettingsCard>
 
       <FleetFormDialog
         isOpen={isFormOpen}
@@ -181,6 +163,6 @@ export function MultiStoreCard() {
         onClose={() => setDeleteTarget(null)}
         onSuccess={handleMutationSuccess}
       />
-    </Card>
+    </>
   );
 }

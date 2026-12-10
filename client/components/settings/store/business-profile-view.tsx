@@ -6,7 +6,7 @@ import {
   SECTION_DIVIDER,
   SETTINGS_CARD_SURFACE,
   SettingsCardHeader,
-} from "./business-info-card-parts";
+} from "@/components/settings/shared/settings-card";
 
 export const BUSINESS_PROFILE_DESCRIPTION =
   "Used by this store only. Shown on receipts, reports and your public storefront.";
@@ -91,7 +91,7 @@ export function BusinessProfileView({
         )}
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">Business name</p>
-          <p className="mt-0.5 break-words font-serif text-xl font-semibold">{s.localName}</p>
+          <p className="mt-0.5 break-words text-xl font-semibold">{s.localName}</p>
         </div>
       </div>
 

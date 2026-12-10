@@ -1,7 +1,7 @@
 import { AlertSettings } from "@/components/settings/alert-settings";
 import type { SettingsState } from "@/hooks/use-settings";
 
-export function AlertsPanel(s: SettingsState) {
+export function StockAlertsPanel(s: SettingsState) {
   return (
     <AlertSettings
       lowStockAlert={s.lowStockAlert}
@@ -10,7 +10,6 @@ export function AlertsPanel(s: SettingsState) {
       setExpiryAlert={s.setExpiryAlert}
       expiryDays={s.expiryDays}
       setExpiryDays={s.setExpiryDays}
-      handleSaveAlertSettings={s.handleSaveAlertSettings}
     />
   );
 }

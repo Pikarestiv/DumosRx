@@ -65,14 +65,14 @@ export function BusinessTypeDialog({ open, onOpenChange, current, storeName, onC
         onOpenChange={close}
         className="sm:max-w-xl"
         title={
-          <span className="flex flex-col items-start gap-4 font-serif">
+          <span className="flex flex-col items-start gap-4">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
               <AlertTriangle aria-hidden className="h-5 w-5" />
             </span>
             Switch from {from} to {to}?
           </span>
         }
-        description={`This changes ${storeName} only, for everyone who uses it. Other devices at this store pick up the change when they next sync.`}
+        description={`This changes ${storeName} only, for everyone who uses it. Other devices at this branch pick up the change when they next sync.`}
         footer={
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirming(false)} className="cursor-pointer">Back</Button>
@@ -102,7 +102,7 @@ export function BusinessTypeDialog({ open, onOpenChange, current, storeName, onC
       open={open}
       onOpenChange={close}
       className="sm:max-w-2xl max-h-[90vh] overflow-hidden flex flex-col"
-      title={<span className="font-serif">Change business type</span>}
+      title="Change business type"
       description="Pick the option closest to what you sell most."
       footer={
         <DialogFooter>

@@ -169,7 +169,7 @@ export function useActionCenterAlerts(
             icon: Settings,
             priority: "info",
             actionLabel: "Complete Now",
-            actionRoute: onOpenProfileChecklist ? undefined : "/settings/store",
+            actionRoute: onOpenProfileChecklist ? undefined : "/settings/business-info",
             onAction: onOpenProfileChecklist,
           });
         }
@@ -181,7 +181,7 @@ export function useActionCenterAlerts(
           icon: Settings,
           priority: "critical",
           actionLabel: "Setup Now",
-          actionRoute: "/settings/store",
+          actionRoute: "/settings/business-info",
         });
       }
 

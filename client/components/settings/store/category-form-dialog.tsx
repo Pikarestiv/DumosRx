@@ -88,7 +88,7 @@ export function CategoryFormDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={
-        <span className="font-serif font-bold">
+        <span className="font-bold">
           {editingCategory ? "Rename Category" : "New Category"}
         </span>
       }

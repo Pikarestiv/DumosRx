@@ -8,7 +8,6 @@ import { ScrollFade } from "@/components/ui/scroll-fade";
 import { usePermissionGroups } from "@/lib/hooks/use-permission-groups";
 import { useHasPermission, useOwnPermissionGroupId, useOwnGrantScope } from "@/lib/hooks/use-permissions";
 import { canGrantPermission, isGroupEditable } from "@/lib/permissions/grant-scope";
-import { GroupToolbar } from "./group-toolbar";
 import { GroupColumnActions } from "./group-column-actions";
 import { PermissionDescription, StockQuantitiesOverlapWarning } from "./permission-row-hints";
 import { getCategoryCheckState, getCategoryToggleKeys, getCategoryToggleTarget } from "./category-selection";
@@ -28,7 +27,7 @@ export function PermissionMatrix() {
   const canManage = useHasPermission("manage_roles_permissions");
   const ownGroupId = useOwnPermissionGroupId();
   const grantScope = useOwnGrantScope();
-  const { groups, toggle, toggleMany, createGroup, copyGroup, revertToDefault, renameGroup, deleteGroup } =
+  const { groups, toggle, toggleMany, revertToDefault, renameGroup, deleteGroup } =
     usePermissionGroups();
   // Categories start expanded:
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-roles-permissions-permission-matrix-tsx-L41
@@ -45,7 +44,7 @@ export function PermissionMatrix() {
   }, []);
 
   if (!canManage) {
-    return <p className="text-sm text-muted-foreground">You don't have permission to manage roles & permissions.</p>;
+    return <p className="text-sm text-muted-foreground">You don't have permission to manage roles.</p>;
   }
 
   // One template string, built once and spread onto the header row and every
@@ -56,11 +55,6 @@ export function PermissionMatrix() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <GroupToolbar
-        groups={groups}
-        onCreateGroup={createGroup}
-        onCopyGroup={copyGroup}
-      />
       <ScrollFade containerClassName="flex-1 min-h-0" className="overflow-x-auto">
         <div role="table" aria-label="Role permissions" className="min-w-max text-sm">
           <div role="rowgroup" className="sticky top-0 z-20 bg-muted">
@@ -164,7 +158,7 @@ export function PermissionMatrix() {
                           const keyGrantable = canGrantPermission(grantScope, entry.key);
                           const locked = selfLocked || !groupEditable || !keyGrantable;
                           const lockedTitle = selfLocked
-                            ? "You can't remove your own access to Roles & Permissions - ask the store owner or another admin to change this."
+                            ? "You can't remove your own access to Roles - ask the store owner or another admin to change this."
                             : !groupEditable
                               ? UNGRANTABLE_GROUP_TITLE
                               : UNGRANTABLE_KEY_TITLE;

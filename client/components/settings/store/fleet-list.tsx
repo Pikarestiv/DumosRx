@@ -1,16 +1,10 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Edit2, Trash2, Store as StoreIcon } from "lucide-react";
 import { useAuth } from "@/lib/context/auth-context";
-import { EmptyState } from "@/components/ui/empty-state";
+import { normalizeStoreType } from "@/lib/constants/store-types";
+import { storeTypeOption } from "@/lib/store-type-switch";
+import { RowActions, type RowMenuItem } from "@/components/settings/shared/row-actions";
+import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
 import type { FleetStore } from "@/lib/types/store";
 
 interface FleetListProps {
@@ -19,99 +13,81 @@ interface FleetListProps {
   activeStoreId: string | null;
   onEdit: (store: FleetStore) => void;
   onDelete: (id: string, name: string) => void;
-  onAddStore?: () => void;
+  onOpenSettings?: (store: FleetStore) => void;
 }
 
-function NoStoresRow({
-  canManageFleet,
-  onAddStore,
-}: {
-  canManageFleet: boolean;
-  onAddStore?: () => void;
-}) {
+function SyncStatus({ store }: { store: FleetStore }) {
+  if (!store.status) return null;
+  const online = store.status === "online";
   return (
-    <TableRow>
-      <TableCell colSpan={4} className="h-24">
-        <EmptyState
-          icon={StoreIcon}
-          title="No stores found"
-          action={
-            canManageFleet && onAddStore
-              ? { label: "Add Store", onClick: onAddStore }
-              : undefined
-          }
-        />
-      </TableCell>
-    </TableRow>
+    <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+      <span className={online ? "h-2 w-2 rounded-full bg-emerald-500" : "h-2 w-2 rounded-full bg-slate-400"} />
+      <span className="font-medium text-foreground">{online ? "Online" : "Offline"}</span>
+      {store.lastSync && <span>· synced {store.lastSync}</span>}
+    </span>
   );
 }
 
-export function FleetList({
-  stores,
-  isLoading,
-  activeStoreId,
-  onEdit,
-  onDelete,
-  onAddStore,
-}: FleetListProps) {
+export function FleetList({ stores, isLoading, activeStoreId, onEdit, onDelete, onOpenSettings }: FleetListProps) {
   const { user } = useAuth();
-  const canManageFleet =
-    user?.role === "store_owner" || user?.role === "super_admin";
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Location</TableHead>
-          <TableHead>Type</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {isLoading && stores.length === 0 && (
-          <>
-            {Array.from({ length: 3 }).map((_, i) => (
-              <TableRow key={i}>
-                <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                <TableCell className="text-right"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
-              </TableRow>
-            ))}
-          </>
+  const canManageFleet = isAccountOwnerRole(user?.role);
+
+  if (isLoading && stores.length === 0) {
+    return (
+      <div className="space-y-3 px-5 py-5 sm:px-6">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <Skeleton key={i} className="h-12 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  if (stores.length === 0) {
+    return <p className="px-5 py-6 text-sm text-muted-foreground sm:px-6">No branches yet.</p>;
+  }
+
+  return stores.map((store) => {
+    const isThisDevice = store.id === activeStoreId;
+    const type = storeTypeOption(normalizeStoreType(store.store_type));
+    const address = store.address || store.location;
+    const menu: RowMenuItem[] = [{ label: "Rename", onSelect: () => onEdit(store) }];
+    if (!isThisDevice) menu.push({ label: "Delete", destructive: true, onSelect: () => onDelete(store.id, store.name) });
+
+    return (
+      <div key={store.id} className="flex flex-wrap items-center gap-4 px-5 py-4 sm:px-6">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <type.icon className="h-5 w-5" />
+        </div>
+        <div className="min-w-0 flex-1 basis-52">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">{store.name}</span>
+            {isThisDevice && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                This device
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {type.label} ·{" "}
+            {address ? (
+              address
+            ) : canManageFleet ? (
+              <button type="button" onClick={() => onEdit(store)} className="cursor-pointer font-medium text-primary hover:underline">
+                + Add address
+              </button>
+            ) : (
+              "No address"
+            )}
+          </p>
+        </div>
+        <SyncStatus store={store} />
+        {onOpenSettings && (
+          <Button variant="outline" onClick={() => onOpenSettings(store)}>
+            Open settings
+          </Button>
         )}
-        {!isLoading && stores.length === 0 && (
-          <NoStoresRow canManageFleet={canManageFleet} onAddStore={onAddStore} />
-        )}
-        {stores.map((store) => {
-            const isActiveStore = store.id === activeStoreId;
-            return (
-              <TableRow key={store.id}>
-                <TableCell className="font-medium">{store.name}</TableCell>
-                <TableCell>{store.location || "—"}</TableCell>
-                <TableCell className="capitalize">{store.store_type || "—"}</TableCell>
-                <TableCell className="text-right space-x-2">
-                  <Button variant="ghost" size="icon" onClick={() => onEdit(store)}>
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    disabled={isActiveStore}
-                    title={
-                      isActiveStore
-                        ? "Cannot delete the store this device is currently operating"
-                        : undefined
-                    }
-                    onClick={() => onDelete(store.id, store.name)}
-                  >
-                    <Trash2 className="w-4 h-4 text-destructive" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-      </TableBody>
-    </Table>
-  );
+        {canManageFleet && <RowActions name={store.name} menu={menu} />}
+      </div>
+    );
+  });
 }

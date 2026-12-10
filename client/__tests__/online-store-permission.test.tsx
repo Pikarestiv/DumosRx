@@ -35,6 +35,12 @@ vi.mock("@/components/settings/store/online-payments-section", () => ({
   OnlinePaymentsSection: () => <div>online-payments-section</div>,
 }));
 
+vi.mock("@/lib/context/auth-context", () => ({
+  useAuth: () => ({ user: { id: "u1", role: "store_owner" } }),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
+}));
 vi.mock("@/lib/hooks/use-feature-gate", () => ({
   useFeatureGate: () => ({
     withRestriction: <T extends (...args: never[]) => unknown>(fn: T) => fn,
@@ -46,6 +52,7 @@ vi.mock("@/lib/hooks/use-feature-gate", () => ({
 import { OnlineStorefrontCard } from "@/components/settings/store/online-storefront-card";
 import { StoreSettingsGroup } from "@/components/settings/store/store-settings-group";
 import { PaymentMethodsPanel } from "@/app/(dashboard)/settings/[tab]/panels/payment-methods-panel";
+import { OnlineStorePanel } from "@/app/(dashboard)/settings/[tab]/panels/online-store-panel";
 import type { SettingsState } from "@/hooks/use-settings";
 
 function deny(...denied: string[]) {
@@ -88,10 +95,10 @@ describe("manage_online_store", () => {
   it("tells the owner where their live online store is, with copy and open actions", () => {
     render(<OnlineStorefrontCard {...storefrontProps} />);
 
-    expect(screen.getByText("Your online store is available at:")).toBeTruthy();
+    expect(screen.getByText("Live")).toBeTruthy();
     expect(screen.getByText("https://shop.example/my-store")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open your online store" }).getAttribute("href")).toBe("https://shop.example/my-store");
-    expect(screen.getByRole("button", { name: "Copy storefront link" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
   });
 
   it("copies the full link", () => {
@@ -99,7 +106,7 @@ describe("manage_online_store", () => {
     Object.assign(navigator, { clipboard: { writeText } });
     render(<OnlineStorefrontCard {...storefrontProps} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Copy storefront link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
 
     expect(writeText).toHaveBeenCalledWith("https://shop.example/my-store");
   });
@@ -118,7 +125,9 @@ describe("manage_online_store", () => {
 
     expect(screen.getByText(/isn't switched on yet/i)).toBeTruthy();
     expect(screen.getByText("https://shop.example/my-store")).toBeTruthy();
-    expect(screen.getAllByText(/contact your account manager/i)).toHaveLength(1);
+    expect(screen.getByText("Not live")).toBeTruthy();
+    expect(screen.getAllByText(/account manager switches the store on/i)).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /contact account manager/i }).getAttribute("href")).toBe("/settings/billing#contact-specialist");
     expect(screen.queryByText("storefront-appearance")).toBeNull();
     expect(screen.queryByRole("link", { name: "Open your online store" })).toBeNull();
   });
@@ -129,13 +138,13 @@ describe("manage_online_store", () => {
     expect(screen.getByText(/isn't set up yet/i)).toBeTruthy();
     expect(screen.getByText(/contact your account manager/i)).toBeTruthy();
     expect(screen.queryByText("storefront-appearance")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Copy storefront link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
   });
 
   it("embeds the look controls only once the store is live, so the contact message is never shown twice", () => {
     const live = render(<OnlineStorefrontCard {...storefrontProps} />);
     expect(screen.getByText("storefront-appearance")).toBeTruthy();
-    expect(screen.queryByText(/contact your account manager/i)).toBeNull();
+    expect(screen.queryByText(/account manager switches the store on/i)).toBeNull();
     live.unmount();
 
     render(<OnlineStorefrontCard {...storefrontProps} onlineStoreEnabled={false} />);
@@ -159,13 +168,22 @@ describe("manage_online_store", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("gates the Paystack payout section on the Payment Methods tab", () => {
-    render(<PaymentMethodsPanel {...panelProps} />);
+  it("puts the Paystack payout section on the Online store page, not Payment methods", () => {
+    render(<OnlineStorePanel {...panelProps} />);
     expect(screen.queryByText("online-payments-section")).not.toBeNull();
+
+    const { container } = render(<PaymentMethodsPanel {...panelProps} />);
+    expect(container.textContent).not.toContain("online-payments-section");
+  });
+
+  it("only points Payment methods at Online store for someone who can open it", () => {
+    const withKey = render(<PaymentMethodsPanel {...panelProps} />);
+    expect(screen.getByRole("link", { name: /go to online store/i }).getAttribute("href")).toBe("/settings/online-store");
+    withKey.unmount();
 
     deny("manage_online_store");
     const { container } = render(<PaymentMethodsPanel {...panelProps} />);
-    expect(container.textContent).not.toContain("online-payments-section");
+    expect(screen.queryByRole("link", { name: /go to online store/i })).toBeNull();
     expect(container.textContent).toContain("payment-accounts-card");
   });
 });

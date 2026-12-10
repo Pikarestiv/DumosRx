@@ -2,35 +2,63 @@
 
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedControl } from "@/components/settings/shared/settings-controls";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useSystemConfigStore } from "@/lib/store/system-config-store";
-import { useSubscriptionStatus, usePayMutation, useValidateCouponMutation, useReferralStats } from "@/lib/hooks/use-billing";
+import {
+  useSubscriptionStatus,
+  usePayMutation,
+  useValidateCouponMutation,
+  useReferralStats,
+} from "@/lib/hooks/use-billing";
 import { queryKeys } from "@/lib/query-keys";
 import { getSubscriptionPlans } from "@/lib/constants/subscription-plans-catalog";
-import { getDiscountedPrice, isDiscounted, getChargeAmount, isCurrentPlanHigherWeight } from "@/lib/utils/billing-pricing";
+import {
+  getDiscountedPrice,
+  isDiscounted,
+  getChargeAmount,
+  isCurrentPlan,
+  isCurrentPlanHigherWeight,
+} from "@/lib/utils/billing-pricing";
 import { SubscriptionPlanCard } from "./subscription-plan-card";
 import { CouponInput } from "./coupon-input";
+import { SubscriptionStatusAlert } from "./subscription-status-alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { AppliedCoupon } from "@/lib/types/subscription-plans";
 
 function formatPrice(price: number) {
-  return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 0 }).format(price);
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    minimumFractionDigits: 0,
+  }).format(price);
 }
 
 export function SubscriptionPlans() {
-  const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("monthly");
+  const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">(
+    "monthly",
+  );
   const [couponCode, setCouponCode] = useState("");
   const [validatingCoupon, setValidatingCoupon] = useState(false);
-  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(
+    null,
+  );
   const [loading, setLoading] = useState<string | null>(null);
   const [paymentTabOpen, setPaymentTabOpen] = useState(false);
-  const [downgradePlan, setDowngradePlan] = useState<{ id: string; amount: number; name: string } | null>(null);
+  const [downgradePlan, setDowngradePlan] = useState<{
+    id: string;
+    amount: number;
+    name: string;
+  } | null>(null);
 
   const queryClient = useQueryClient();
   const { subscriptionPlans } = useSystemConfigStore();
-  const { data: subStatus, isLoading: isStatusLoading, isError: isStatusError } = useSubscriptionStatus();
+  const {
+    data: subStatus,
+    isLoading: isStatusLoading,
+    isError: isStatusError,
+  } = useSubscriptionStatus();
   const { data: referralStats, isError: isReferralError } = useReferralStats();
   const pay = usePayMutation();
   const validateCoupon = useValidateCouponMutation();
@@ -38,6 +66,15 @@ export function SubscriptionPlans() {
   const userCredits = referralStats?.referral_credits || 0;
   const isYearly = billingPeriod === "yearly";
   const plans = getSubscriptionPlans(subscriptionPlans, isYearly, formatPrice);
+  const currentCatalogPlan = plans.find(
+    (plan) => isCurrentPlan(subStatus?.plan, plan.id) && plan.numericPrice > 0,
+  );
+  const isTrial = subStatus?.status === "active" && subStatus.is_trial === true;
+  const daysRemaining = Number(subStatus?.days_remaining ?? 0);
+  const canRenewCurrent =
+    subStatus?.status === "inactive" ||
+    isTrial ||
+    (subStatus?.status === "active" && daysRemaining < 7);
 
   // The payment gateway opens in a new tab/window (see handleSubscribe), so the user returns to this tab after paying withou…
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-billing-subscription-plans-tsx-L42
@@ -62,23 +99,34 @@ export function SubscriptionPlans() {
     if (!couponCode) return;
     setValidatingCoupon(true);
     try {
-      const response = await validateCoupon.mutateAsync({ code: couponCode, interval: billingPeriod });
+      const response = await validateCoupon.mutateAsync({
+        code: couponCode,
+        interval: billingPeriod,
+      });
       if (response.valid) {
         setAppliedCoupon(response.coupon);
-        toast.success(`Coupon applied: ${response.coupon.type === "discount_percent" ? response.coupon.value + "% off" : "₦" + response.coupon.value.toLocaleString() + " off"}`);
+        toast.success(
+          `Coupon applied: ${response.coupon.type === "discount_percent" ? response.coupon.value + "% off" : "₦" + response.coupon.value.toLocaleString() + " off"}`,
+        );
       } else {
         toast.error(response.message || "Invalid coupon code");
         setAppliedCoupon(null);
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to validate coupon");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to validate coupon",
+      );
       setAppliedCoupon(null);
     } finally {
       setValidatingCoupon(false);
     }
   };
 
-  const handleSubscribe = async (planId: string, baseAmount: number, planName: string) => {
+  const handleSubscribe = async (
+    planId: string,
+    baseAmount: number,
+    planName: string,
+  ) => {
     setLoading(planId);
     try {
       const response = await pay.mutateAsync({
@@ -107,7 +155,9 @@ export function SubscriptionPlans() {
         toast.error(response.message || "Failed to initiate payment");
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Payment service unavailable");
+      toast.error(
+        error instanceof Error ? error.message : "Payment service unavailable",
+      );
     } finally {
       setLoading(null);
     }
@@ -126,44 +176,82 @@ export function SubscriptionPlans() {
         </p>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-muted/30 border border-muted rounded-lg p-3">
-        <Tabs defaultValue="monthly" className="w-full sm:w-[220px]" onValueChange={(val) => setBillingPeriod(val as "monthly" | "yearly")}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="monthly">Monthly</TabsTrigger>
-            <TabsTrigger value="yearly">Yearly</TabsTrigger>
-          </TabsList>
-        </Tabs>
+      <SubscriptionStatusAlert
+        subStatus={subStatus}
+        subscribeDisabled={
+          loading !== null || paymentTabOpen || !currentCatalogPlan
+        }
+        onSubscribe={
+          currentCatalogPlan
+            ? () =>
+                void handleSubscribe(
+                  currentCatalogPlan.id,
+                  currentCatalogPlan.numericPrice,
+                  currentCatalogPlan.name,
+                )
+            : undefined
+        }
+      />
 
-        <CouponInput
-          couponCode={couponCode}
-          setCouponCode={setCouponCode}
-          appliedCoupon={appliedCoupon}
-          setAppliedCoupon={setAppliedCoupon}
-          validatingCoupon={validatingCoupon}
-          handleValidateCoupon={() => void handleValidateCoupon()}
-        />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-lg font-semibold">Compare plans</h2>
+        <div className="flex flex-wrap items-center gap-4">
+          <CouponInput
+            couponCode={couponCode}
+            setCouponCode={setCouponCode}
+            appliedCoupon={appliedCoupon}
+            setAppliedCoupon={setAppliedCoupon}
+            validatingCoupon={validatingCoupon}
+            handleValidateCoupon={() => void handleValidateCoupon()}
+          />
+          <SegmentedControl
+            ariaLabel="Billing period"
+            value={billingPeriod}
+            onChange={setBillingPeriod}
+            options={[
+              { value: "monthly", label: "Monthly" },
+              { value: "yearly", label: "Yearly" },
+            ]}
+          />
+        </div>
       </div>
 
       {userCredits > 0 && (
         <div className="max-w-md mx-auto bg-primary/5 p-4 rounded-lg flex items-center justify-between border border-primary/20">
-          <span className="text-sm font-semibold">Referral Credits Available</span>
+          <span className="text-sm font-semibold">
+            Referral Credits Available
+          </span>
           <Badge variant="secondary">₦{userCredits.toLocaleString()}</Badge>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {plans.map((plan) => (
           <SubscriptionPlanCard
             key={plan.id}
             plan={plan}
-            isDiscounted={isDiscounted(plan.numericPrice, appliedCoupon, userCredits)}
-            discountedPrice={getDiscountedPrice(plan.numericPrice, appliedCoupon, userCredits)}
+            isDiscounted={isDiscounted(
+              plan.numericPrice,
+              appliedCoupon,
+              userCredits,
+            )}
+            discountedPrice={getDiscountedPrice(
+              plan.numericPrice,
+              appliedCoupon,
+              userCredits,
+            )}
             formatPrice={formatPrice}
             currentPlanName={subStatus?.plan}
+            isTrial={isTrial}
+            canRenewCurrent={canRenewCurrent}
             isStatusLoading={isStatusLoading}
-            onSubscribe={(planId, amount, planName) => void handleSubscribe(planId, amount, planName)}
+            onSubscribe={(planId, amount, planName) =>
+              void handleSubscribe(planId, amount, planName)
+            }
             onDowngradeRequest={setDowngradePlan}
-            isCurrentPlanHigherWeight={(planId) => isCurrentPlanHigherWeight(planId, subStatus?.plan)}
+            isCurrentPlanHigherWeight={(planId) =>
+              isCurrentPlanHigherWeight(planId, subStatus?.plan)
+            }
             loading={loading}
             paymentTabOpen={paymentTabOpen}
           />
@@ -173,12 +261,16 @@ export function SubscriptionPlans() {
       <ConfirmDialog
         open={downgradePlan !== null}
         onOpenChange={(open) => !open && setDowngradePlan(null)}
-        title="Downgrade Subscription?"
-        description={`Are you sure you want to downgrade to the ${downgradePlan?.name} plan? You may lose access to premium features immediately upon downgrade.`}
-        confirmLabel="Yes, Downgrade"
-        variant="destructive"
+        title={`Switch to ${downgradePlan?.name ?? "this plan"}?`}
+        description={`Features that aren't part of the ${downgradePlan?.name} plan stop working as soon as you switch.`}
+        confirmLabel={`Switch to ${downgradePlan?.name ?? "this plan"}`}
         onConfirm={() => {
-          if (downgradePlan) void handleSubscribe(downgradePlan.id, downgradePlan.amount, downgradePlan.name);
+          if (downgradePlan)
+            void handleSubscribe(
+              downgradePlan.id,
+              downgradePlan.amount,
+              downgradePlan.name,
+            );
         }}
       />
     </div>

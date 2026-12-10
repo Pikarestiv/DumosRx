@@ -1,9 +1,9 @@
-import { RegisterConfigCard } from "@/components/settings/store/register-config-card";
+import { CheckoutRulesCard } from "@/components/settings/store/checkout-rules-card";
 import type { SettingsState } from "@/hooks/use-settings";
 
-export function RegisterConfigsPanel(s: SettingsState) {
+export function CheckoutPanel(s: SettingsState) {
   return (
-    <RegisterConfigCard
+    <CheckoutRulesCard
       requireSaleNotes={s.requireSaleNotes}
       setRequireSaleNotes={s.setRequireSaleNotes}
       displayStockLevels={s.displayStockLevels}

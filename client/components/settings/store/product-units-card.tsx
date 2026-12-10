@@ -1,160 +1,115 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X, Check, Ruler } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useStore } from "@/lib/context/store-context";
 import { useAuth } from "@/lib/context/auth-context";
-import { EmptyState } from "@/components/ui/empty-state";
 import { FORM_SUGGESTIONS } from "@/lib/constants/suggestions";
+import { SettingsCard } from "@/components/settings/shared/settings-card";
+import { RowActions } from "@/components/settings/shared/row-actions";
+
+export function parseCustomUnits(raw: string | null | undefined): string[] {
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((u): u is string => typeof u === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isNewUnit(unit: string, existing: string[]): boolean {
+  const trimmed = unit.trim().toLowerCase();
+  return trimmed !== "" && ![...FORM_SUGGESTIONS.common.units, ...existing].some((u) => u.toLowerCase() === trimmed);
+}
 
 // Store-specific selling/pack units, layered on top of the built-in suggestion list.
 // Rationale: docs/CLIENT_COMMENTS.md#block-components-settings-store-product-units-card-tsx-L20
 export function ProductUnitsCard() {
   const { storeProfile, updateStoreProfile } = useStore();
   const { isAdmin } = useAuth();
-  const [isAdding, setIsAdding] = useState(false);
-  const [newUnit, setNewUnit] = useState("");
+  const [newUnit, setNewUnit] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<string | null>(null);
+  const customUnits = parseCustomUnits(storeProfile?.custom_units);
 
-  let customUnits: string[] = [];
-  try {
-    customUnits = storeProfile?.custom_units
-      ? JSON.parse(storeProfile.custom_units)
-      : [];
-  } catch {
-    customUnits = [];
-  }
-
-  const saveUnits = (units: string[]) => {
-    void updateStoreProfile({ custom_units: JSON.stringify(units) });
-  };
+  const saveUnits = (units: string[]) => void updateStoreProfile({ custom_units: JSON.stringify(units) });
 
   const handleAdd = () => {
-    const trimmed = newUnit.trim();
-    if (!trimmed) return;
-    const exists = [...FORM_SUGGESTIONS.common.units, ...customUnits].some(
-      (u) => u.toLowerCase() === trimmed.toLowerCase(),
-    );
-    if (!exists) {
-      saveUnits([...customUnits, trimmed]);
-    }
-    setNewUnit("");
-    setIsAdding(false);
-  };
-
-  const handleRemove = (unit: string) => {
-    saveUnits(customUnits.filter((u) => u !== unit));
+    if (newUnit === null || !isNewUnit(newUnit, customUnits)) return;
+    saveUnits([...customUnits, newUnit.trim()]);
+    setNewUnit(null);
   };
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
-        <div className="space-y-1.5">
-          <CardTitle>Product Units</CardTitle>
-          <CardDescription>
-            Add custom selling or pack units for your products, on top of the
-            built-in list.
-          </CardDescription>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => {
-            setIsAdding(!isAdding);
-            setNewUnit("");
-          }}
-        >
-          {isAdding ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {isAdding && (
-          <div className="flex gap-2">
+    <>
+      <SettingsCard
+        title="Your units"
+        description="Selling or pack units for this branch, on top of the built-in list."
+        action={
+          isAdmin &&
+          newUnit === null && (
+            <Button onClick={() => setNewUnit("")}>
+              <Plus className="h-4 w-4" />
+              Add unit
+            </Button>
+          )
+        }
+      >
+        {customUnits.length === 0 && newUnit === null && (
+          <p className="px-5 py-5 text-sm text-muted-foreground sm:px-6">No units of your own yet.</p>
+        )}
+        {customUnits.map((unit) => (
+          <div key={unit} className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
+            <span className="text-sm font-medium">{unit}</span>
+            {isAdmin && <RowActions name={unit} menu={[{ label: "Delete", destructive: true, onSelect: () => setToDelete(unit) }]} />}
+          </div>
+        ))}
+        {newUnit !== null && (
+          <form
+            className="flex flex-wrap items-center gap-2 px-5 py-3 sm:px-6"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleAdd();
+            }}
+          >
             <Input
               autoFocus
+              aria-label="New unit"
               placeholder="e.g. Carton, Roll, Sachet"
               value={newUnit}
               onChange={(e) => setNewUnit(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleAdd();
-                }
-              }}
+              className="max-w-xs flex-1"
             />
-            <Button size="field" onClick={handleAdd} disabled={!newUnit.trim()}>
-              <Check className="h-4 w-4 mr-2" />
+            <Button type="button" variant="outline" onClick={() => setNewUnit(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!isNewUnit(newUnit, customUnits)}>
               Save
             </Button>
-          </div>
+          </form>
         )}
+      </SettingsCard>
 
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Your custom units</p>
-          {customUnits.length === 0 ? (
-            <EmptyState
-              icon={Ruler}
-              title="No custom units added yet"
-              className="py-4"
-              action={
-                isAdmin
-                  ? { label: "Add Unit", onClick: () => setIsAdding(true) }
-                  : undefined
-              }
-            />
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {customUnits.map((unit) => (
-                <Badge
-                  key={unit}
-                  variant="secondary"
-                  className="gap-1.5 pr-1 py-1.5"
-                >
-                  {unit}
-                  <button
-                    type="button"
-                    onClick={() => handleRemove(unit)}
-                    className="rounded-full hover:bg-muted-foreground/20 p-0.5"
-                    aria-label={`Remove ${unit}`}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ))}
-            </div>
-          )}
+      <SettingsCard title="Built-in units" description="Always available. You don't need to add these.">
+        <div className="flex flex-wrap gap-1.5 px-5 py-5 sm:px-6">
+          {FORM_SUGGESTIONS.common.units.map((unit) => (
+            <span key={unit} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              {unit}
+            </span>
+          ))}
         </div>
+      </SettingsCard>
 
-        <div className="space-y-2 rounded-lg border p-4">
-          <div className="flex items-center gap-2">
-            <Ruler className="h-4 w-4 text-muted-foreground" />
-            <p className="text-sm font-medium">Built-in units</p>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Always available, no need to add these yourself.
-          </p>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {FORM_SUGGESTIONS.common.units.map((unit) => (
-              <Badge
-                key={unit}
-                variant="outline"
-                className="text-xs font-normal"
-              >
-                {unit}
-              </Badge>
-            ))}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(open) => !open && setToDelete(null)}
+        title={`Delete ${toDelete ?? "this unit"}?`}
+        description="Products that already use it keep it. It just stops being offered for new products."
+        confirmLabel="Delete"
+        onConfirm={() => saveUnits(customUnits.filter((u) => u !== toDelete))}
+      />
+    </>
   );
 }

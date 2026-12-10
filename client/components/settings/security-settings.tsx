@@ -91,7 +91,7 @@ export function SecuritySettings({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Security Settings</CardTitle>
+        <CardTitle>PIN and auto-lock</CardTitle>
         <CardDescription>Protect your account and session.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

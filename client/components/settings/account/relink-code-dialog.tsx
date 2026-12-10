@@ -69,14 +69,14 @@ export function RelinkCodeDialog() {
     <>
       <Button variant="outline" size="sm" onClick={() => void handleGenerate()} disabled={generate.isPending}>
         {generate.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <KeyRound className="h-4 w-4 mr-2" />}
-        Generate till re-link code
+        Link a new device
       </Button>
       <Dialog open={issued !== null} onOpenChange={(open) => !open && setIssued(null)}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle className="text-center">Till re-link code</DialogTitle>
+            <DialogTitle className="text-center">Code to link a device</DialogTitle>
             <DialogDescription className="text-center">
-              On the unlinked till, open Settings &gt; Data, choose &quot;Have a re-link code?&quot; and enter this code.
+              On the unlinked device, open Settings &gt; Data &amp; sync, choose &quot;Have a re-link code?&quot; and enter this code.
               It works once, only for this store, and is shown only now.
             </DialogDescription>
           </DialogHeader>

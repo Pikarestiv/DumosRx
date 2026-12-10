@@ -6,7 +6,9 @@ import { cva } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
-const TabsContext = React.createContext<{ variant?: "default" | "chips" }>({
+type TabsVariant = "default" | "chips" | "underline";
+
+const TabsContext = React.createContext<{ variant?: TabsVariant }>({
   variant: "default",
 });
 
@@ -15,7 +17,7 @@ function Tabs({
   variant = "default",
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Root> & {
-  variant?: "default" | "chips";
+  variant?: TabsVariant;
 }) {
   return (
     <TabsContext.Provider value={{ variant }}>
@@ -40,9 +42,10 @@ function TabsList({
         // The container is horizontally scrollable, which makes Chrome put it in the tab order so keyboard users can scroll a long…
         // Rationale: docs/CLIENT_COMMENTS.md#line-components-ui-tabs-tsx-L40
         "flex overflow-x-auto hide-scrollbar items-center max-w-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        variant === "default"
-          ? "gap-1.5 bg-card border-0 md:border border-border rounded-[11px] p-1 shadow-none md:shadow-sm"
-          : "gap-2 bg-transparent shadow-none p-0",
+        variant === "default" &&
+          "gap-1.5 bg-card border-0 md:border border-border rounded-[11px] p-1 shadow-none md:shadow-sm",
+        variant === "chips" && "gap-2 bg-transparent shadow-none p-0",
+        variant === "underline" && "gap-6 border-b border-slate-200 dark:border-slate-800 bg-transparent p-0",
         className,
       )}
       {...props}
@@ -59,6 +62,8 @@ const tabsTriggerVariants = cva(
           "gap-1.5 rounded-lg border px-4 py-2 bg-card border-border text-muted-foreground data-[state=inactive]:hover:bg-primary/10 data-[state=inactive]:hover:border-primary/50 data-[state=inactive]:hover:text-primary data-[state=active]:bg-primary data-[state=active]:border-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm data-[state=active]:hover:bg-primary data-[state=active]:hover:text-primary-foreground data-[state=active]:hover:border-primary",
         chips:
           "gap-1.5 rounded-full border px-3.5 py-1.5 pointer-coarse:py-2.5 bg-transparent border-transparent text-muted-foreground data-[state=inactive]:hover:bg-primary/10 data-[state=inactive]:hover:border-primary/50 data-[state=inactive]:hover:text-primary data-[state=active]:bg-primary data-[state=active]:border-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm data-[state=active]:hover:bg-primary data-[state=active]:hover:text-primary-foreground data-[state=active]:hover:border-primary",
+        underline:
+          "-mb-px border-b-2 border-transparent px-0.5 pb-2.5 pt-1 text-sm text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary",
       },
     },
     defaultVariants: {

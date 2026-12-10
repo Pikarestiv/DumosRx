@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import type { CurrentUser } from "@/lib/types/user";
 
@@ -52,14 +52,22 @@ describe("ProfileSettings username display", () => {
     };
   });
 
-  it("renders the username input with value from current user", () => {
+  it("shows the username as plain read-only text, never as an input", () => {
     render(<ProfileSettings />);
 
-    const usernameInput = screen.getByLabelText("Username") as HTMLInputElement;
-    expect(usernameInput).toBeDefined();
-    expect(usernameInput.value).toBe("johndoe");
-    expect(usernameInput.disabled).toBe(true);
-    expect(screen.getByText("Used to sign in on tills.")).toBeDefined();
+    expect(screen.getByText("johndoe")).toBeDefined();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText("Emails can't be changed.")).toBeNull();
+  });
+
+  it("keeps username and email read-only in edit mode and explains why", () => {
+    render(<ProfileSettings />);
+    fireEvent.click(screen.getByRole("button", { name: /edit/i }));
+
+    expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe("John");
+    expect(screen.queryByLabelText("Username")).toBeNull();
+    expect(screen.getByText("Used to sign in at checkout.")).toBeDefined();
+    expect(screen.getByText("Emails can't be changed.")).toBeDefined();
   });
 
   it("falls back to local auth username when current user data has no username", () => {
@@ -74,7 +82,6 @@ describe("ProfileSettings username display", () => {
 
     render(<ProfileSettings />);
 
-    const usernameInput = screen.getByLabelText("Username") as HTMLInputElement;
-    expect(usernameInput.value).toBe("fallback_admin");
+    expect(screen.getByText("fallback_admin")).toBeDefined();
   });
 });

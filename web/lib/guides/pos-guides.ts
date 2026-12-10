@@ -68,7 +68,7 @@ export const POS_GUIDES: GuideItem[] = [
     summary:
       "Sell above or below normal list price. Mark up items for independent resellers with automated commission tracking, or retain store markups directly into your business revenue.",
     steps: [
-      "Enable 'Allow Price Overrides & Reseller Markups' in Settings > Register Configs.",
+      "Turn on 'Enable markup sales' in Settings > Checkout, and set the reseller commission in the row just below it.",
       "In the POS cart, tap 'Reseller / Store Markup' on the cart options.",
       "Choose whether this is for an independent reseller (with automated commission payout calculation) or store-retained markup.",
       "Enter the marked-up price. Sales receipts print normal prices while internal logs track commissions and list price differences.",
@@ -144,8 +144,8 @@ export const POS_GUIDES: GuideItem[] = [
     summary:
       "Customize thermal receipts with your pharmacy logo, header address, and custom footer slogans. Switch to full-width A4 Tax Invoices for corporate clients.",
     steps: [
-      "Go to Settings > Business Info and use the profile checklist to add your logo, address, phone number and Tax ID (TIN). Tap Edit, or any '+ Add' link, to fill them in.",
-      "Go to Settings > Receipt Settings to set header/footer texts and choose whether your logo, address and phone print.",
+      "Go to Settings > Business info and use the profile checklist to add your logo, address, phone number and Tax ID (TIN). Tap Edit, or any '+ Add' link, to fill them in.",
+      "Go to Settings > Receipts. Edit the tagline and the two footer lines under Receipt text, and switch the logo, address, phone and barcode on or off under What's printed. The preview updates as you go.",
       "Choose your layout: Logo above or beside store name, thermal 80mm roll, 58mm roll, or full-width A4 page format.",
       "After a sale, pick 'Tax Invoice' in the receipt dialog to print a formal invoice that carries your TIN for institutional buyers.",
       "Print test receipts directly to your USB, Bluetooth, or network receipt printer.",

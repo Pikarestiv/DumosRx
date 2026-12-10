@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeStoreTypeSwitch } from "@/lib/store-type-switch";
 
-const KEPT = "Your products, sales, customers and reports are kept.";
+const KEPT = "Nothing is deleted. Your products, sales, customers and reports stay.";
 
 describe("what a business type switch changes", () => {
   it("leaving Pharmacy names the menu, stock, licence and label changes", () => {
@@ -27,14 +27,14 @@ describe("what a business type switch changes", () => {
   it("entering Restaurant names the menu words and add-ons", () => {
     expect(describeStoreTypeSwitch("general", "restaurant")).toEqual([
       'Labels change: "Products" becomes "Menu items" and "Category" becomes "Menu section".',
-      "Menu items can have add-ons, offered at the register. New menu items start as Made to order.",
+      "Menu items can have add-ons, offered at checkout. New menu items start as Made to order.",
       KEPT,
     ]);
   });
 
   it("leaving Restaurant says add-ons stop", () => {
     expect(describeStoreTypeSwitch("restaurant", "general")).toContain(
-      "Add-ons stop showing at the register. An item marked as an add-on loses that mark the next time it is saved.",
+      "Add-ons stop showing at checkout. An item marked as an add-on loses that mark the next time it is saved.",
     );
   });
 

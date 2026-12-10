@@ -14,16 +14,17 @@ import type { PermissionGroupRow } from "@/lib/hooks/use-permission-groups";
 
 interface NewGroupDialogProps {
   mode: "new" | "copy";
+  initialSourceId?: string;
   groups: PermissionGroupRow[];
   onClose: () => void;
   onCreateGroup: (name: string, basedOnRole: string) => Promise<void>;
   onCopyGroup: (sourceId: string, name: string) => Promise<void>;
 }
 
-export function NewGroupDialog({ mode, groups, onClose, onCreateGroup, onCopyGroup }: NewGroupDialogProps) {
+export function NewGroupDialog({ mode, groups, initialSourceId, onClose, onCreateGroup, onCopyGroup }: NewGroupDialogProps) {
   const [name, setName] = useState("");
   const [basedOnRole, setBasedOnRole] = useState<string>(STAFF_ROLES[1]?.value ?? "manager"); // default: Manager tier
-  const [sourceGroupId, setSourceGroupId] = useState(groups[0]?.id ?? "");
+  const [sourceGroupId, setSourceGroupId] = useState(initialSourceId ?? groups[0]?.id ?? "");
 
   const submitGroup = async () => {
     if (mode === "new") await onCreateGroup(name.trim(), basedOnRole);
@@ -40,16 +41,16 @@ export function NewGroupDialog({ mode, groups, onClose, onCreateGroup, onCopyGro
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{mode === "new" ? "New Group" : "Copy Group"}</DialogTitle>
+          <DialogTitle>{mode === "new" ? "New role" : "Duplicate role"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium">Group name</label>
+            <label className="text-sm font-medium">Role name</label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Supervisor" />
           </div>
           {mode === "new" ? (
             <div className="space-y-2">
-              <label className="text-sm font-medium">Base privilege tier</label>
+              <label className="text-sm font-medium">Start from</label>
               <Select value={basedOnRole} onValueChange={setBasedOnRole}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -75,7 +76,7 @@ export function NewGroupDialog({ mode, groups, onClose, onCreateGroup, onCopyGro
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSubmit}>{mode === "new" ? "Create" : "Copy"}</Button>
+          <Button onClick={handleSubmit}>{mode === "new" ? "Create role" : "Duplicate"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

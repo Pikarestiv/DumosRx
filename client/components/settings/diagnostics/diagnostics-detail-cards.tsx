@@ -47,7 +47,7 @@ export function DiagnosticsDetailCards({ data }: { data: DeviceDiagnostics }) {
               clock, so every licence check reads as a rollback.
             </p>
             <p className="text-muted-foreground text-xs">
-              This is the shape that locks a till out entirely. Correct the date
+              This is the shape that locks a device out entirely. Correct the date
               and time, then clear the lock from the licence screen.
             </p>
           </CardContent>

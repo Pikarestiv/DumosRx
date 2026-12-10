@@ -1,187 +1,50 @@
-import React from "react";
+import React, { type ReactNode } from "react";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Bell,
-  Shield,
-  Database,
-  Palette,
-  Globe,
-  Users,
-  CreditCard,
-  UserCircle,
-  Building2,
-  Landmark,
-  Wallet,
-  Receipt,
-  SlidersHorizontal,
-  Ruler,
-  Tags,
-  KeyRound,
-  AlertTriangle,
-  Stethoscope,
-  LucideIcon,
-} from "lucide-react";
+import { SETTINGS_NAV_GROUPS, type SettingsNavItem } from "@/components/settings/settings-nav-items";
+import { cn } from "@/lib/utils";
+import { canAccessSettingsTab } from "@/lib/constants/settings-tabs";
 
 interface SettingsTabNavProps {
   isAdmin: boolean;
   // Per-tab permission resolver from use-settings.
   // Rationale: docs/CLIENT_COMMENTS.md#block-app-(dashboard)-settings-[tab]-settings-tab-nav-tsx-L27
   canAccessTab?: (tab: string) => boolean;
+  branchSwitcher?: ReactNode;
 }
 
-interface NavItem {
-  value: string;
-  label: string;
-  icon: LucideIcon;
-  adminOnly?: boolean;
-  disabled?: boolean;
-  badge?: string;
-}
-
-interface NavGroup {
-  label?: string;
-  items: NavItem[];
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    items: [{ value: "appearance", label: "General", icon: Palette }],
-  },
-  {
-    label: "Account",
-    items: [
-      {
-        value: "personal-info",
-        label: "Personal Info",
-        icon: UserCircle,
-        adminOnly: true,
-      },
-      { value: "security", label: "Security", icon: Shield },
-    ],
-  },
-  {
-    label: "Business",
-    items: [
-      {
-        value: "business-info",
-        label: "Business Info",
-        icon: Building2,
-        adminOnly: true,
-      },
-      { value: "branches", label: "Branches", icon: Landmark, adminOnly: true },
-      { value: "staff", label: "Staff", icon: Users, adminOnly: true },
-      {
-        value: "roles",
-        label: "Roles",
-        icon: KeyRound,
-        adminOnly: true,
-      },
-    ],
-  },
-  {
-    label: "Sales",
-    items: [
-      {
-        value: "payment-methods",
-        label: "Payment Methods",
-        icon: Wallet,
-        adminOnly: true,
-      },
-      {
-        value: "receipt-settings",
-        label: "Receipt Settings",
-        icon: Receipt,
-        adminOnly: true,
-      },
-      {
-        value: "register-configs",
-        label: "Register Configs",
-        icon: SlidersHorizontal,
-        adminOnly: true,
-      },
-    ],
-  },
-  {
-    label: "Inventory",
-    items: [
-      {
-        value: "product-units",
-        label: "Product Units",
-        icon: Ruler,
-        adminOnly: true,
-      },
-      { value: "categories", label: "Categories", icon: Tags, adminOnly: true },
-    ],
-  },
-  {
-    label: "System",
-    items: [
-      { value: "notifications", label: "Alerts", icon: Bell },
-      { value: "data", label: "Data & Sync", icon: Database, adminOnly: true },
-      { value: "billing", label: "Billing", icon: CreditCard, adminOnly: true },
-      { value: "system", label: "System", icon: Globe, adminOnly: true },
-    ],
-  },
-  {
-    label: "Danger Zone",
-    items: [
-      {
-        value: "danger-zone",
-        label: "Danger Zone",
-        icon: AlertTriangle,
-        adminOnly: true,
-      },
-    ],
-  },
-  {
-    label: "Support",
-    items: [
-      { value: "diagnostics", label: "Diagnostics", icon: Stethoscope, adminOnly: true },
-    ],
-  },
-];
-
-/** Read by __tests__/settings-tabs-have-nav-entries.test.ts: a tab with no
- * entry here is unreachable by clicking. */
-export const SETTINGS_NAV_TAB_VALUES = NAV_GROUPS.flatMap((group) =>
-  group.items.map((item) => item.value),
-);
+export { SETTINGS_NAV_TAB_VALUES } from "@/components/settings/settings-nav-items";
 
 /** Tab nav only. Pairs with sibling <TabsContent> panels owned by the parent, which switches page content on selection. */
-function SettingsTabNavInner({ isAdmin, canAccessTab }: SettingsTabNavProps) {
-  const isVisible = (item: NavItem) =>
-    canAccessTab ? canAccessTab(item.value) : isAdmin || !item.adminOnly;
+function SettingsTabNavInner({ isAdmin, canAccessTab, branchSwitcher }: SettingsTabNavProps) {
+  const isVisible = (item: SettingsNavItem) =>
+    canAccessTab ? canAccessTab(item.value) : canAccessSettingsTab(item.value, isAdmin, () => isAdmin);
 
   return (
-    <TabsList className="hidden md:flex flex-col h-auto bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 p-0 gap-1 justify-start md:w-full relative">
-      {NAV_GROUPS.map((group) => {
+    <TabsList className="hidden md:flex flex-col h-auto bg-transparent p-0 gap-0 justify-start md:w-full">
+      {SETTINGS_NAV_GROUPS.map((group) => {
         const visibleItems = group.items.filter(isVisible);
         if (visibleItems.length === 0) return null;
+        const isDanger = group.id === "danger";
 
         return (
-          <div
-            key={group.label ?? "top"}
-            className="w-full md:mt-2 first:md:mt-0"
-          >
+          <div key={group.id} className="w-full border-t border-slate-100 py-2 first:border-t-0 first:pt-0 dark:border-slate-800">
             {group.label && (
-              <div className="hidden md:block px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+              <div className="px-3 pt-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {group.label}
               </div>
             )}
+            {group.id === "branch" && branchSwitcher && <div className="px-1 pb-2">{branchSwitcher}</div>}
             {visibleItems.map((item) => (
               <TabsTrigger
                 key={item.value}
                 value={item.value}
-                disabled={item.disabled}
-                className="flex-none !justify-start w-full px-3 md:px-4 py-3 h-auto data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm border border-transparent rounded-none disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <item.icon className="w-4 h-4 mr-2 md:mr-3 shrink-0" />
-                <span className="text-sm truncate">{item.label}</span>
-                {item.badge && (
-                  <span className="ml-auto shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
-                    {item.badge}
-                  </span>
+                className={cn(
+                  "flex-none !justify-start w-full gap-3 px-3 py-2.5 h-auto rounded-xl border-0 text-sm font-medium data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:hover:bg-primary/10 data-[state=active]:hover:text-primary data-[state=inactive]:hover:bg-slate-100 dark:data-[state=inactive]:hover:bg-slate-800",
+                  isDanger && "text-destructive data-[state=active]:bg-destructive/10 data-[state=active]:text-destructive data-[state=active]:hover:bg-destructive/10 data-[state=active]:hover:text-destructive",
                 )}
+              >
+                <item.icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
               </TabsTrigger>
             ))}
           </div>

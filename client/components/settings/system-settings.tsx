@@ -11,22 +11,23 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
 import { APP_NAME, APP_VERSION, BUILD_SHA, SUPPORT_EMAIL } from "@/lib/constants";
 import { isTauri } from "@/lib/db/core";
-import Link from "next/link";
 import { IosInstallCard } from "./ios-install-card";
 import { AndroidInstallCard } from "./android-install-card";
 import { DownloadAppsCard } from "./download-apps-card";
-import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { getDeviceId } from "@/lib/utils/device-id";
 import { getDeviceLabel } from "@/lib/utils/device-label";
 
+export function reportedOs(userAgent: string) {
+  if (/Android/.test(userAgent)) return "Android";
+  if (/iPhone|iPad|iPod/.test(userAgent)) return "iOS";
+  if (userAgent.includes("Mac")) return "macOS";
+  if (userAgent.includes("Win")) return "Windows";
+  return "Linux";
+}
+
 export function SystemSettings() {
-  // The System tab itself is manage_device_settings; this card is only a shortcut into the Billing tab, so it carries that t…
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-system-settings-tsx-L26
-  const canManageBilling = useHasPermission("manage_billing");
   const isHydrated = useHydrated();
   const device = useMemo(
     () => (isHydrated ? { id: getDeviceId(), label: getDeviceLabel() } : null),
@@ -39,37 +40,17 @@ export function SystemSettings() {
       <AndroidInstallCard />
       {!isTauri() && <DownloadAppsCard />}
 
-      {canManageBilling && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Subscription & Billing</CardTitle>
-            <CardDescription>
-              Manage your subscription plan, payment methods, and billing
-              history
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild variant="outline">
-              <Link href="/settings/billing">
-                Manage Billing
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
       <Card>
         <CardHeader>
-          <CardTitle>System Updates</CardTitle>
+          <CardTitle>This device</CardTitle>
           <CardDescription>
-            Manage application updates and system information
+            Version and device details, useful when you contact support.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <Label className="text-muted-foreground font-normal">
-              Application Version
+              App version
             </Label>
             <p className="text-sm font-medium">{APP_VERSION}</p>
           </div>
@@ -84,7 +65,7 @@ export function SystemSettings() {
           <Separator />
 
           <div className="flex items-center justify-between gap-4">
-            <Label className="text-muted-foreground font-normal">Device</Label>
+            <Label className="text-muted-foreground font-normal">Device name</Label>
             <div className="text-right">
               <p className="text-sm font-medium">
                 {device?.label ?? "Unnamed device"}
@@ -99,10 +80,10 @@ export function SystemSettings() {
 
           <div className="flex items-center justify-between">
             <Label className="text-muted-foreground font-normal">
-              Environment
+              Running as
             </Label>
             <p className="text-sm font-medium">
-              {isTauri() ? "Desktop (Tauri)" : "Web Browser"}
+              {isTauri() ? "Desktop app" : "Web browser"}
             </p>
           </div>
 
@@ -110,16 +91,10 @@ export function SystemSettings() {
 
           <div className="flex items-center justify-between">
             <Label className="text-muted-foreground font-normal">
-              Platform
+              Operating system (reported)
             </Label>
             <p className="text-sm font-medium">
-              {typeof window !== "undefined"
-                ? navigator.userAgent.includes("Mac")
-                  ? "MacOS"
-                  : navigator.userAgent.includes("Win")
-                    ? "Windows"
-                    : "Linux"
-                : "Unknown"}
+              {typeof window !== "undefined" ? reportedOs(navigator.userAgent) : "Unknown"}
             </p>
           </div>
         </CardContent>

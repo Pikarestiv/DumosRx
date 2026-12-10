@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
+import { SETTINGS_CARD_SURFACE, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { SearchInput } from "@/components/ui/search-input";
 import { FilterPill } from "@/components/ui/filter-pill";
 import { Plus } from "lucide-react";
@@ -178,8 +178,8 @@ export function StaffManagement() {
 
   return (
     <Tabs variant="underline" value={activeTab} onValueChange={setActiveTab} className="gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="max-w-xl text-sm text-muted-foreground">
+      <div className={`${WRAP_ROW} items-start gap-4`}>
+        <p className={`${WRAP_ROW_TEXT} max-w-xl text-sm text-muted-foreground`}>
           Everyone who can sign in to DumosRx.
           {staffCount >= maxStaffAccounts && (
             <span className="mt-1 block font-medium text-amber-700 dark:text-amber-300">

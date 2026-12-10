@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
+import { SettingRow, SettingsCard, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { isRestoreUndoOffered, withdrawRestoreUndo } from "@/lib/utils/post-restore-notice";
 
@@ -42,9 +42,9 @@ export function DataSettingsBackups({
       {undoOffered && handleUndoLastRestore && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+          className={`${WRAP_ROW} rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200`}
         >
-          <p className="text-sm">
+          <p className={`${WRAP_ROW_TEXT} text-sm`}>
             <span className="font-semibold">Restored from a backup.</span> You can undo this until you close DumosRx.
           </p>
           <div className="flex gap-2">
@@ -65,13 +65,13 @@ export function DataSettingsBackups({
       )}
 
       <SettingsCard title="Backups" description="A backup file holds everything stored on this device.">
-        <SettingRow inline title="Download a backup" description="Saves a .drx file you can keep somewhere safe.">
+        <SettingRow title="Download a backup" description="Saves a .drx file you can keep somewhere safe.">
           <Button variant="outline" onClick={withRestriction(handleDownloadBackup)}>
             <Download className="h-4 w-4" />
             Download
           </Button>
         </SettingRow>
-        <SettingRow inline title="Restore from a backup" description="Replaces everything on this device with a .drx file.">
+        <SettingRow title="Restore from a backup" description="Replaces everything on this device with a .drx file.">
           {isTauri ? (
             <Button variant="outline" onClick={withRestriction(() => setShowTauriRestoreConfirm(true))}>
               <Upload className="h-4 w-4" />

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
-import { SettingsCard } from "@/components/settings/shared/settings-card";
+import { SettingsCard, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { useAuth } from "@/lib/context/auth-context";
 import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
@@ -118,8 +118,8 @@ export function MultiStoreCard() {
         </SettingsCard>
       ) : (
         <SettingsCard title="Your branches" description="Run more than one branch under the same account.">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6">
-            <p className="max-w-md text-sm text-muted-foreground">
+          <div className={`${WRAP_ROW} gap-4 px-5 py-5 sm:px-6`}>
+            <p className={`${WRAP_ROW_TEXT} max-w-md text-sm text-muted-foreground`}>
               {getUpgradeMessage("multi_store", "Running more than one branch is available on higher plans.")}
             </p>
             <Button asChild>

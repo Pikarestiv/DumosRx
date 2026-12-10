@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { StoreType } from "@/lib/constants/store-types";
 import { storeTypeOption } from "@/lib/store-type-switch";
-import { SETTINGS_CARD_SURFACE, SettingsCardHeader } from "@/components/settings/shared/settings-card";
+import { SETTINGS_CARD_SURFACE, SettingsCardHeader, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { BusinessTypeDialog } from "./business-type-dialog";
 
 interface BusinessVerticalCardProps {
@@ -22,8 +22,8 @@ export function BusinessVerticalCard({ storeType, storeName, handleSwitchVertica
         title="Business type"
         description="Sets the labels and modules DumosRx uses at this branch. Each branch has its own."
       />
-      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3.5">
+      <div className={`${WRAP_ROW} gap-4 px-5 py-5 sm:px-6`}>
+        <div className={`${WRAP_ROW_TEXT} flex items-center gap-3.5`}>
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <current.icon aria-hidden className="h-5 w-5" />
           </span>

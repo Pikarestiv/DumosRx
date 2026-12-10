@@ -3,10 +3,11 @@
 import { Cloud, CloudOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ServerSelector } from "@/components/ui/server-selector";
-import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
+import { SettingRow, SettingsCard, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { getLastSyncTime } from "@/lib/storage-keys";
 import { formatDateSafe } from "@/lib/utils/date-utils";
+import { cn } from "@/lib/utils";
 import { DataSettingsAutoSync } from "./data-settings-auto-sync";
 import { DataSettingsSyncMaintenance } from "./data-settings-sync-maintenance";
 import { DataSettingsBackups } from "./data-settings-backups";
@@ -40,8 +41,8 @@ function SyncStatus({
 }) {
   const lastSync = isCloudLinked ? getLastSyncTime() : null;
   return (
-    <div className="flex items-center justify-between gap-4 px-5 py-5 sm:px-6">
-      <div className="flex min-w-0 items-center gap-4">
+    <div className={cn(WRAP_ROW, "gap-4 px-5 py-5 sm:px-6")}>
+      <div className={cn(WRAP_ROW_TEXT, "flex items-center gap-4")}>
         <div
           className={
             isCloudLinked
@@ -61,11 +62,11 @@ function SyncStatus({
         </div>
       </div>
       {isCloudLinked ? (
-        <Button variant="outline" className="shrink-0" onClick={onSync}>
+        <Button variant="outline" onClick={onSync}>
           Sync now
         </Button>
       ) : (
-        <Button className="shrink-0" onClick={onLink}>Link this device</Button>
+        <Button onClick={onLink}>Link this device</Button>
       )}
     </div>
   );

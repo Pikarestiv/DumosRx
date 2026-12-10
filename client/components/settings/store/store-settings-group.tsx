@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { StoreType } from "@/lib/context/store-context";
-import { SettingRow } from "@/components/settings/shared/settings-card";
+import { SettingRow, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { SavedPill } from "@/components/settings/shared/settings-controls";
 
 interface SwitchSetting {
@@ -88,8 +88,8 @@ export function StoreSettingsGroup({
 
   return (
     <div className="rounded-b-3xl border-t border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/30">
-      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-1 sm:px-6">
-        <div className="min-w-0">
+      <div className={`${WRAP_ROW} items-start px-5 pt-5 pb-1 sm:px-6`}>
+        <div className={WRAP_ROW_TEXT}>
           <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Store settings
           </h3>

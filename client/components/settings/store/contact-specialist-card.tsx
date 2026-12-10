@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
+import { SETTINGS_CARD_SURFACE, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,7 +45,8 @@ export function ContactSpecialistCard({ title = "Questions about your plan? Talk
       aria-label="Your account manager"
       className={cn(
         SETTINGS_CARD_SURFACE,
-        "flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-all duration-700 sm:px-6",
+        WRAP_ROW,
+        "gap-4 px-5 py-4 transition-all duration-700 sm:px-6",
         highlighted && "ring-2 ring-primary",
       )}
     >
@@ -59,7 +60,7 @@ export function ContactSpecialistCard({ title = "Questions about your plan? Talk
         </div>
       ) : (
         <>
-          <div className="flex min-w-0 items-center gap-3">
+          <div className={cn(WRAP_ROW_TEXT, "flex items-center gap-3")}>
             <Avatar className="h-11 w-11 shrink-0">
               <AvatarFallback className="bg-primary/10 font-medium text-primary">
                 {getUserInitials(firstName, rest.join(" "))}
@@ -67,7 +68,7 @@ export function ContactSpecialistCard({ title = "Questions about your plan? Talk
             </Avatar>
             <div className="min-w-0">
               <p className="text-sm font-semibold">{title}</p>
-              <p className="truncate text-sm text-muted-foreground">
+              <p className="break-words text-sm text-muted-foreground">
                 {[manager?.name, manager?.email, manager?.phone].filter(Boolean).join(" · ")}
               </p>
             </div>

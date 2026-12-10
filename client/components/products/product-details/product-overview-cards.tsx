@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { terminology } from "@/lib/context/store-terminology";
 import { ChevronRight, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { averageCostTerms, lastReceivedBatch } from "@/lib/utils/batch-cost-breakdown";
@@ -71,7 +72,9 @@ export function ProductOverviewCards({
           </div>
           <div className="text-xl font-bold text-foreground mt-1 tracking-tight">
             {isUntracked
-              ? notCountedLabel
+              ? product.isAddon
+                ? terminology("general").stock_not_counted
+                : notCountedLabel
               : `${product.stockQuantity} ${product.stockQuantity === 1 ? "unit" : "units"}`}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">

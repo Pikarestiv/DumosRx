@@ -8522,7 +8522,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
      <code>" while the name still equals what `useBarcodePrefill` filled; Selling price
      (`CurrencyInput`, add-on default-price helper); category with `CategoryQuickPicks`
      (top 5 categories by product count, last-used first).
-  3. Stock (`product-stock-fields.tsx`): a radio segment worded by `terminology(storeType)` (`stock_not_counted` | `stock_counted`: "Not counted | Counted in stock", Fashion "Made to order | Ready-made", Restaurant "Made fresh | Packaged or bottled", with shared `stock_*_hint` helper text) that
+  3. Stock (`product-stock-fields.tsx`): a radio segment worded by `terminology(storeType)` (`stock_not_counted` | `stock_counted`: "Not counted | Counted in stock", Fashion "Made to order | Ready-made", Restaurant "Made fresh | Packaged or bottled", with shared `stock_*_hint` helper text; an add-on always uses the neutral General wording, in the form, the catalog row and the detail card) that
      sets `trackStock` (`track_stock: 0 | null`). Hidden for tracked pharmacy items (a legacy
      untracked pharmacy item can switch back once); the not-counted choice is disabled while stock is
      on hand ("Sell or adjust the remaining stock to zero first."). a not-counted item shows

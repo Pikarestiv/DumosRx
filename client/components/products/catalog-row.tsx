@@ -1,4 +1,5 @@
 import React from "react";
+import { terminology } from "@/lib/context/store-terminology";
 import { Barcode, ChevronRight, Eye, Trash2 } from "lucide-react";
 import { Product } from "./types";
 import {
@@ -104,6 +105,7 @@ function CatalogRowInner({
       />
     );
   const isUntracked = product.trackStock === false;
+  const notCounted = product.isAddon ? terminology("general").stock_not_counted : notCountedLabel;
   const stockColour = isUntracked
     ? "text-muted-foreground"
     : product.stockQuantity <= product.reorderLevel
@@ -160,7 +162,7 @@ function CatalogRowInner({
                 }`}
               >
                 {isUntracked
-                  ? notCountedLabel
+                  ? notCounted
                   : showStockQuantity
                     ? `${product.stockQuantity} ${product.baseUnit || "unit"}${product.stockQuantity === 1 ? "" : "s"}`
                     : describeStock(product.stockQuantity, product.reorderLevel, false)}
@@ -239,7 +241,7 @@ function CatalogRowInner({
           />
           <div className="flex flex-col items-start gap-0.5 min-w-0">
             {isUntracked ? (
-              <div className="text-[13px] font-medium text-muted-foreground">{notCountedLabel}</div>
+              <div className="text-[13px] font-medium text-muted-foreground">{notCounted}</div>
             ) : showStockQuantity ? (
               <EditableQuickNumberCell
                 displayValue={`${product.stockQuantity} ${product.baseUnit || "unit"}${product.stockQuantity === 1 ? "" : "s"}`}

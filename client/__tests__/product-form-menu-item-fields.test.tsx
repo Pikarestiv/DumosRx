@@ -131,6 +131,16 @@ describe("product form menu-item fields", () => {
     expect(screen.queryByRole("switch", { name: /counted in stock|packaged or bottled|ready-made|serve as add-on/i })).toBeNull();
   });
 
+  it("an add-on in a restaurant is not counted or counted in stock, not made fresh or packaged", async () => {
+    renderDialog();
+    fireEvent.click(await screen.findByRole("radio", { name: /^add-on/i }));
+
+    expect(screen.getByRole("radio", { name: /^not counted$/i })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^counted in stock$/i })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: /^made fresh$/i })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /^packaged or bottled$/i })).toBeNull();
+  });
+
   it("shows profit per sale only once a cost is entered, including a zero cost and a loss", async () => {
     renderDialog();
     fireEvent.change(await screen.findByRole("spinbutton", { name: /selling price/i }), { target: { value: "2500" } });

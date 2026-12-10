@@ -112,4 +112,13 @@ describe("CatalogRow inventory permission props", () => {
     expect(screen.queryByLabelText(/Edit stock quantity/)).toBeNull();
     expect(screen.queryByLabelText(/Edit reorder level/)).toBeNull();
   });
+
+  it("words an add-on neutrally even when the store labels its not-counted dishes differently", () => {
+    renderRow({
+      notCountedLabel: "Made fresh",
+      product: { ...product, name: "Extra cheese", trackStock: false, isAddon: true, stockQuantity: 0 },
+    });
+    expect(screen.queryByText("Not counted")).not.toBeNull();
+    expect(screen.queryByText("Made fresh")).toBeNull();
+  });
 });

@@ -15,7 +15,7 @@ interface Props {
 
 export function ProductStockFields({ formData, onInputChange }: Props) {
   const { storeType } = useStore();
-  const t = (key: string) => terminology(storeType)[key] ?? key;
+  const t = (key: string) => terminology(formData.isAddon ? "general" : storeType)[key] ?? key;
   const groupName = useId();
   const stockModes = [
     { label: t("stock_not_counted"), tracks: false },

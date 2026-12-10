@@ -23,6 +23,8 @@ return [
     | crash reporting, not reading issues back out.
     |
     */
+    'whatsapp_chat_base_url' => env('WHATSAPP_CHAT_BASE_URL', 'https://wa.me/'),
+
     'sentry' => [
         'api_token' => env('SENTRY_API_TOKEN'),
         'org_slug' => env('SENTRY_ORG_SLUG', 'dumos-technologies'),

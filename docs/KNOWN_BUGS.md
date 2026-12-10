@@ -493,6 +493,14 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-461. both — an Admin-role staff member can grant `manage_billing` to themselves, so Billing is not owner-controlled as DEC-015 intends
+
+- **Found:** 2026-12-10, vetting PR #416 (dev to main).
+- **What's wrong:** `SyncPayloadSanitizer` returns a pushed `permission_groups` payload unchecked for `store_owner`, `admin` and `super_admin`, and the client's `UNRESTRICTED_GRANT_ROLES` (`client/lib/permissions/grant-scope.ts`) lets `admin` tick any permission in Roles. An Admin can tick "Manage billing" on their own group and sync; `BillingAccess::allows` then lets them pay, read billing history, use coupons and see referral stats.
+- **Related, mixed-version:** clients on the previous build seed a new store's default Admin group with the full catalog, `manage_billing` included, and the sanitizer's first-time-default-seed path accepts it. The `strip_unused_manage_billing_from_permission_groups` migration runs once, so it does not catch those.
+- **Why it was left:** judged low risk (an Admin is already a trusted role), so PR #416 ships as is.
+- **Fix:** treat `manage_billing` as grantable by the owner only, in both the sanitizer and `canGrantPermission`, and strip it from default-Admin-group INSERTs; a feature test for each.
+
 #### A-453. `client/` + `laravel-server/` — store logos are base64 data URIs, so each storefront page carries the logo inline several times
 - **Found:** 2026-12-04, diagnosing WhatsApp previews (A-452). The share image and tab icon part is fixed (A-456: `GET /storefront/{slug}/logo` serves the data URI as an image).
 - **What's still wrong:** `stores.logo_url` / `storefronts.logo_url` hold an inline `data:` URI of up to 1 MB (`SyncPayloadMapper::MAX_LOGO_BYTES`). The header and footer `<img>` and the RSC payload (`storefront.logo_url`) still carry it, so a store with a large logo ships about three copies of it in every static page (local demo build with a logo: 3 per page). An SVG logo (allowed by the till's `image/*` picker) is never served by the endpoint, so such a store keeps the neutral icon and share image.

@@ -54,7 +54,7 @@ function pushOrderRank(item: { table_name: string; payload?: string | null }): n
   if (item.table_name === "sale_items") {
     return childSaleItemParentId(item) ? 5 : 4;
   }
-  return PUSH_ORDER_RANK[item.table_name] ?? 2;
+  return PUSH_ORDER_RANK[item.table_name] ?? PUSH_ORDER_RANK.sales;
 }
 
 export function comparePushOrder(
@@ -199,6 +199,14 @@ function saleRowIds(items: SyncQueueItem[]): Set<string> {
 // The server floors a batch's quantity per push, so a sale's −Q and its owed +N must share a push (A-342).
 export function chunkPushQueue(items: SyncQueueItem[], size: number): SyncQueueItem[][] {
   const chunks: SyncQueueItem[][] = [];
+  const lastChildByParentLine = new Map<string, number>();
+  const lastAddonByProduct = new Map<string, number>();
+  items.forEach((entry, index) => {
+    const parentLineId = childSaleItemParentId(entry);
+    if (parentLineId) lastChildByParentLine.set(parentLineId, index);
+    for (const productId of productAddonEndpoints(entry)) lastAddonByProduct.set(productId, index);
+  });
+
   let start = 0;
   while (start < items.length) {
     let end = Math.min(start + size, items.length);
@@ -208,34 +216,15 @@ export function chunkPushQueue(items: SyncQueueItem[], size: number): SyncQueueI
       if (saleId && sales.has(saleId)) end = j + 1;
     }
 
-    let extended = true;
-    while (extended && end < items.length) {
-      extended = false;
-      const parentSaleItemIds = new Set<string>();
-      const parentProductIds = new Set<string>();
-      for (let k = start; k < end; k++) {
-        const entry = items[k];
-        if (entry.table_name === "sale_items" && !childSaleItemParentId(entry)) {
-          parentSaleItemIds.add(entry.record_id);
-        } else if (entry.table_name === "products") {
-          parentProductIds.add(entry.record_id);
-        }
-      }
-
-      for (let j = end; j < items.length; j++) {
-        const candidate = items[j];
-        const parentLineId = childSaleItemParentId(candidate);
-        if (parentLineId && parentSaleItemIds.has(parentLineId)) {
-          end = j + 1;
-          extended = true;
-          break;
-        }
-        if (productAddonEndpoints(candidate).some((pid) => parentProductIds.has(pid))) {
-          end = j + 1;
-          extended = true;
-          break;
-        }
-      }
+    for (let k = start; k < end; k++) {
+      const entry = items[k];
+      const lastDependent =
+        entry.table_name === "sale_items" && !childSaleItemParentId(entry)
+          ? lastChildByParentLine.get(entry.record_id)
+          : entry.table_name === "products"
+            ? lastAddonByProduct.get(entry.record_id)
+            : undefined;
+      if (lastDependent !== undefined && lastDependent >= end) end = lastDependent + 1;
     }
 
     chunks.push(items.slice(start, end));

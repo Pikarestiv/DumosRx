@@ -98,4 +98,33 @@ describe("deterministic sync push ordering and parent-child chunk grouping", () 
 
     expect(chunkOf(chunks, addonLink.id)).toBe(chunkOf(chunks, parentProduct.id));
   });
+
+  it("keeps tables outside the dependency ranks in their queued order relative to sales", () => {
+    const queue = [
+      item("sales", { id: "s-1" }),
+      item("stock_movements", { id: "sm-1" }),
+      item("customers", { id: "cust-1" }),
+      item("sale_items", { id: "si-1", sale_id: "s-1", parent_line_id: null }),
+    ];
+
+    queue.sort(comparePushOrder);
+
+    expect(queue.map((entry) => entry.record_id)).toEqual(["s-1", "sm-1", "cust-1", "si-1"]);
+  });
+
+  it("chunks a large backlog of add-on lines in linear time", () => {
+    const parents = Array.from({ length: 3000 }, (_, i) =>
+      item("sale_items", { id: `p-${i}`, sale_id: "s-1", parent_line_id: null }),
+    );
+    const children = Array.from({ length: 3000 }, (_, i) =>
+      item("sale_items", { id: `c-${i}`, sale_id: "s-1", parent_line_id: `p-${i}` }),
+    );
+    const queue = [...parents, ...children];
+
+    const startedAt = Date.now();
+    const chunks = chunkPushQueue(queue, 50);
+
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+    expect(chunks.flat()).toEqual(queue);
+  });
 });

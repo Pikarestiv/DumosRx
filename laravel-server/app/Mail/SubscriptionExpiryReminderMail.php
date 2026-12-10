@@ -98,6 +98,6 @@ class SubscriptionExpiryReminderMail extends Mailable
             return null;
         }
 
-        return 'https://wa.me/'.(str_starts_with($digits, '0') ? '234'.substr($digits, 1) : $digits);
+        return config('dumos.whatsapp_chat_base_url').(str_starts_with($digits, '0') ? '234'.substr($digits, 1) : $digits);
     }
 }

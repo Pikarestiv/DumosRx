@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation";
 let cachedSettingsNavScrollTop = 0;
 
 function pageChip(tab: string) {
-  if (tab === "billing") return <ScopeChip scope="owner" />;
+  if (tab === "billing") return <ScopeChip scope="billing" />;
   if (tab === "data-sync") return <ScopeChip scope="this-device" />;
   return undefined;
 }

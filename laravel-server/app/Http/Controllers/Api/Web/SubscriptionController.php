@@ -183,9 +183,8 @@ class SubscriptionController extends Controller
     )]
     public function billingHistory(Request $request)
     {
-        $userId = Auth::id();
+        $userId = $this->billingOwner()->id;
 
-        // Get transactions linked directly to the user's subscriptions
         $subscriptionIds = Subscription::where('user_id', $userId)->pluck('id');
 
         $transactions = PaymentTransaction::whereIn('subscription_id', $subscriptionIds)
@@ -246,8 +245,7 @@ class SubscriptionController extends Controller
             'interval' => 'nullable|in:monthly,yearly',
         ]);
 
-        /** @var User $user */
-        $user = $request->user();
+        $user = $this->billingOwner();
 
         $result = $subscriptionService->validateCoupon(
             $user,
@@ -311,8 +309,7 @@ class SubscriptionController extends Controller
             'use_credits' => 'nullable|boolean',
         ]);
 
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->billingOwner();
 
         $planName = $request->plan_name;
         $interval = $request->interval ?? 'monthly';
@@ -496,13 +493,10 @@ class SubscriptionController extends Controller
             'reference' => 'required|string',
         ]);
 
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->billingOwner();
 
-        // Scoped to the caller (via the user_id every transaction is created
-        // with in initiatePayment) so one user can't "verify" -- and thereby
-        // activate a subscription from -- a transaction reference that isn't
-        // theirs.
+        // Scoped to the billing owner's user_id so one account can't activate
+        // a subscription from another account's transaction reference.
         $txn = PaymentTransaction::where('provider_reference', $request->reference)
             ->where('metadata->user_id', $user->id)
             ->first();
@@ -777,8 +771,7 @@ class SubscriptionController extends Controller
     )]
     public function getReferralStats(Request $request)
     {
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->billingOwner();
 
         // Backfill referral code for users created before auto-generation was added
         if (! $user->referral_code) {
@@ -787,5 +780,10 @@ class SubscriptionController extends Controller
         }
 
         return response()->json(app(ReferralStatsService::class)->forUser($user));
+    }
+
+    private function billingOwner(): User
+    {
+        return app(SubscriptionService::class)->getSubscriptionOwner(Auth::user());
     }
 }

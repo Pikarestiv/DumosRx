@@ -13,7 +13,7 @@ import { useSettingsForm } from "./use-settings-form";
 import { useSettingsSecurity } from "./use-settings-security";
 import { useSettingsSync } from "./use-settings-sync";
 import { useSettingsTabResolution } from "./use-settings-tab-resolution";
-import { isAccountOwnerRole, resolveSettingsTabAlias, SETTINGS_FALLBACK_TAB } from "@/lib/constants/settings-tabs";
+import { resolveSettingsTabAlias, SETTINGS_FALLBACK_TAB } from "@/lib/constants/settings-tabs";
 
 // Resolves the user's typed/selected auto-sync interval against the store's plan-tier minimum.
 // Rationale: docs/CLIENT_COMMENTS.md#block-hooks-use-settings-ts-L17
@@ -96,7 +96,6 @@ export function useSettings() {
     activeTab,
     setActiveTab,
     isAdmin,
-    isOwner: isAccountOwnerRole(user?.role),
     hasKey,
     isCloudLinked,
     openCloudLink: syncState.setIsCloudLinkOpen,

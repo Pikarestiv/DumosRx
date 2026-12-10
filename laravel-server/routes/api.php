@@ -187,11 +187,13 @@ Route::prefix('v1')->group(function () {
             Route::prefix('subscription')->group(function () {
                 Route::get('/status', [SubscriptionController::class, 'status']);
                 Route::post('/verify-license', [SubscriptionController::class, 'verifyLicense']);
-                Route::post('/validate-coupon', [SubscriptionController::class, 'validateCoupon']);
-                Route::post('/pay', [SubscriptionController::class, 'initiatePayment']);
-                Route::post('/verify', [SubscriptionController::class, 'verifyPayment']);
-                Route::get('/billing-history', [SubscriptionController::class, 'billingHistory']);
-                Route::get('/referral-stats', [SubscriptionController::class, 'getReferralStats']);
+                Route::middleware('billing')->group(function () {
+                    Route::post('/validate-coupon', [SubscriptionController::class, 'validateCoupon']);
+                    Route::post('/pay', [SubscriptionController::class, 'initiatePayment']);
+                    Route::post('/verify', [SubscriptionController::class, 'verifyPayment']);
+                    Route::get('/billing-history', [SubscriptionController::class, 'billingHistory']);
+                    Route::get('/referral-stats', [SubscriptionController::class, 'getReferralStats']);
+                });
             });
 
             // Backups

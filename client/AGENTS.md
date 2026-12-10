@@ -5336,7 +5336,7 @@ designed from scratch: every entry was **derived to reproduce the six
 coarse `auth-context.tsx` helpers' behaviour exactly, role by role**, and
 cross-referenced against `checkIsAdmin` / `checkCanManageStockBatch` /
 `checkCanProcessSales` / `checkCanViewAllActivity` / `checkCanFactoryReset`'s
-role arrays as they stood **before** the per-permission migration — so
+(since removed; the device Factory Reset now keys on the `factory_reset` permission, the cloud reset on `checkCanResetCloudData`) role arrays as they stood **before** the per-permission migration — so
 migrating an existing store changed nothing on day one. That is why the
 lists look uneven; each omission below is a legacy helper's shape, not an
 oversight:

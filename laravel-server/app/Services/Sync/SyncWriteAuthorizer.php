@@ -176,7 +176,7 @@ class SyncWriteAuthorizer
             return $this->validProductAddonEndpoints($parentId, $addonId, $allowedStoreIds, $payload['store_id'] ?? null);
         }
 
-        if ($this->namesForeignBatch($tableName, $payload, $allowedStoreIds)) {
+        if ($this->namesForeignBatch($tableName, $payload, $allowedStoreIds) || $this->referencesLineOfAnotherSale($tableName, $payload)) {
             return false;
         }
 
@@ -187,6 +187,34 @@ class SyncWriteAuthorizer
         }
 
         return in_array($resolvedStoreId, $allowedStoreIds, true);
+    }
+
+    private function referencesLineOfAnotherSale(string $tableName, array $payload): bool
+    {
+        if ($tableName === 'sale_items') {
+            $parentLineId = $payload['parent_line_id'] ?? null;
+            $saleId = $payload['sale_id'] ?? null;
+            if (! is_string($parentLineId) || $parentLineId === '' || ! is_string($saleId)) {
+                return false;
+            }
+            $parentSaleId = SaleItem::withTrashed()->whereKey($parentLineId)->value('sale_id');
+
+            return $parentSaleId !== null && $parentSaleId !== $saleId;
+        }
+
+        if ($tableName === 'return_items') {
+            $saleItemId = $payload['sale_item_id'] ?? null;
+            $returnId = $payload['return_id'] ?? null;
+            if (! is_string($saleItemId) || $saleItemId === '' || ! is_string($returnId)) {
+                return false;
+            }
+            $lineSaleId = SaleItem::withTrashed()->whereKey($saleItemId)->value('sale_id');
+            $returnSaleId = DB::table('returns')->where('id', $returnId)->value('sale_id');
+
+            return $lineSaleId !== null && $returnSaleId !== null && $lineSaleId !== $returnSaleId;
+        }
+
+        return false;
     }
 
     public function guardedRowStoreId(string $tableName, array $payload, $model = null): ?string

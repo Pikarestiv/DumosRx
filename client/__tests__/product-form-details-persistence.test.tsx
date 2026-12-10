@@ -11,6 +11,7 @@ vi.mock("@/lib/hooks/use-feature-gate", () => ({
 vi.mock("@/lib/hooks/use-product-list", () => ({ useProductList: () => ({ data: [] }) }));
 vi.mock("@/components/ui/category-combobox", () => ({ CategoryCombobox: () => null }));
 vi.mock("@/components/pos/camera-scanner-dialog", () => ({ CameraScannerDialog: () => null }));
+vi.mock("@/lib/db/queries/categories", () => ({ getCategoryList: async () => [] }));
 vi.mock("@/components/products/unit-select", () => ({ UnitSelect: () => null }));
 
 import { ProductFormFields } from "@/components/products/product-form-fields";

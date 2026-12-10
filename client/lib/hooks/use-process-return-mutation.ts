@@ -73,6 +73,8 @@ export function useProcessReturnMutation() {
           Math.min(Math.max(0, totalRefund), Math.max(0, authoritativeTotal - alreadyRefunded)),
         );
 
+        const capScale = totalRefund > effectiveRefund && totalRefund > 0 ? effectiveRefund / totalRefund : 1;
+
         // 1. Create return record
         const returnId = await insert(
           "returns",
@@ -98,7 +100,7 @@ export function useProcessReturnMutation() {
             product_id: item.product_id,
             quantity: totalReturnQty,
             unit_price: item.unit_price,
-            subtotal: roundMoney(item.unit_price * totalReturnQty),
+            subtotal: roundMoney(item.unit_price * totalReturnQty * capScale),
           });
 
           await recordReturnDisposition({

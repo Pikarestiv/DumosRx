@@ -139,6 +139,19 @@ describe("untracked menu items and stock", () => {
     expect(db.exec("SELECT quantity FROM stock_batches WHERE id = 'b1'")[0].values[0][0]).toBe(9);
   });
 
+  it("returning a tracked sale still restocks its batch after the product is switched to untracked", async () => {
+    db.run(`INSERT INTO stock_batches (id, product_id, quantity, cost_price, is_active, _deleted) VALUES ('b1', 'para', 10, 60, 1, 0)`);
+    const saleItemId = await sell("para", { costPrice: 60 });
+    db.run("UPDATE products SET track_stock = 0 WHERE id = 'para'");
+
+    await returns.recordReturnDisposition({
+      saleItemId, productId: "para", returnQuantity: 2, costPrice: 60, returnId: "ret1", saleId: "sale1", performedBy: "cashier1",
+    });
+
+    expect(db.exec("SELECT quantity FROM stock_batches WHERE id = 'b1'")[0].values[0][0]).toBe(9);
+    expect(count("stock_batches")).toBe(1);
+  });
+
   const orderOf = (productId: string, quantity: number): OnlineOrder => ({
     id: `order-${productId}`,
     customer_name: "Jane Doe",

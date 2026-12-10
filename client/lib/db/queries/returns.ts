@@ -122,13 +122,14 @@ export async function recordReturnDisposition(params: ReturnDispositionParams) {
     performedBy,
   } = params;
 
-  if (returnQuantity <= 0 || !(await productTracksStock(productId))) return;
+  const consumedBatches = await getSaleItemBatches(saleItemId);
+  const tracksStock = await productTracksStock(productId);
+  if (returnQuantity <= 0 || (!tracksStock && consumedBatches.length === 0)) return;
 
   const discardQty = Math.max(0, Math.min(discardQuantity, returnQuantity));
   let remainingRestock = returnQuantity - discardQty;
   let remainingDiscard = discardQty;
 
-  const consumedBatches = await getSaleItemBatches(saleItemId);
   const legacyAlreadyProcessed = saleId
     ? await getAlreadyProcessedLegacyByBatch(productId, saleId, returnId)
     : new Map<string, number>();
@@ -186,6 +187,8 @@ export async function recordReturnDisposition(params: ReturnDispositionParams) {
       availableInBatch -= takeDiscard;
     }
   }
+
+  if (!tracksStock) return;
 
   if (remainingRestock > 0) {
     if (legacyStockBatchId) {

@@ -493,6 +493,13 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-462. `client/` — "Undo Last Restore" is offered for the current browser session only, although the pre-restore snapshot stays on disk
+
+- **Found:** 2026-12-10, vetting PR #416 (dev to main).
+- **What's wrong:** on `main` the web Data & sync page always showed "Undo Last Restore" while the pre-restore snapshot sat in IndexedDB. Now `data-settings-backups.tsx` (L34, L42) shows it only while the sessionStorage flag from `post-restore-notice.ts` is set. After closing the tab or PWA, or pressing Dismiss, the snapshot still exists but nothing reaches it.
+- **Scenario:** an owner restores the wrong `.drx`, closes the app, reopens it and cannot undo. A lost recovery path, not lost data.
+- **Fix:** key the Undo button on the snapshot's existence rather than the session flag, keeping the banner session-only, with a test that reopens with no flag set.
+
 #### A-461. both — an Admin-role staff member can grant `manage_billing` to themselves, so Billing is not owner-controlled as DEC-015 intends
 
 - **Found:** 2026-12-10, vetting PR #416 (dev to main).

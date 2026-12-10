@@ -9,6 +9,7 @@
 - **Was:** `PushPayloadNormalizer` saves a client's UUID `audit_logs.id` inside `activity_logs.properties['client_id']` and unsets `id` so MySQL assigns an auto-increment bigint primary key, while `PullRowMapper::mapPullRowForClient($item, 'audit_logs')` returned that numeric server `id` back to the client instead of restoring `$props['client_id']`. Every client-pushed audit log (e.g. `MARK_UNAVAILABLE` / `MARK_AVAILABLE`) therefore inserted a second SQLite row beside the local UUID after sync.
 - **Now:** when `properties['client_id']` is a non-empty string on an `audit_logs` pull row, `PullRowMapper` restores `$array['id'] = $props['client_id']`, so originating tills upsert the same UUID cleanly and peer tills pull the canonical UUID.
 - **Coverage:** `SyncEndpointTest::test_pull_sync_unpacks_audit_log_table_name_record_id_and_details` (`$this->assertSame($auditId, $clientRow['id'])`).
+- **Follow-up (2026-12-10):** tills that pulled these rows before the fix hold a numeric-id copy, which the next full re-pull would have kept beside the UUID row. `applyPulledRecord` now calls `removeNumericIdAuditLogTwins` (`pull-audit-log-twins.ts`), deleting a synced numeric-id `audit_logs` row with the same user, action, table, record and `created_at` as the arriving UUID row. Covered by `pull-audit-log-twins.test.ts`.
 
 ### A-454 — WhatsApp social previews missed storefront `og:*` tags behind 167 KB of inlined CSS
 - **Fixed:** 2026-12-06, web only, TDD + built static export check.

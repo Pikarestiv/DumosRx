@@ -1,5 +1,5 @@
 import { insert, remove } from "@/lib/db/local-database";
-import { generateId } from "@/lib/db/core";
+import { heldTransactionRow } from "@/lib/pos/park-open-sale";
 import { toast } from "sonner";
 import { Customer } from "./use-pos-data";
 import type { POSProduct as Product } from "@/lib/types/product";
@@ -72,27 +72,10 @@ export function usePOSHeldTransactions({
     if (cart.length === 0) return;
 
     try {
-      // Date.now() as an explicit primary key collides across two terminals holding a sale in the same millisecond - the losing cart silently overwr…
-      // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-held-transactions-ts-L54
-      const id = generateId();
-      await insert("held_transactions", {
-        id,
-        customer_id: selectedCustomer?.id || null,
-        customer_name: selectedCustomer
-          ? `${selectedCustomer.first_name} ${selectedCustomer.last_name}`
-          : "Walk-in Customer",
-        items_json: JSON.stringify(cart),
-        total_amount: total,
-        // Persist the discount alongside the total:
-        // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-held-transactions-ts-L66
-        discount,
-        discount_type: discountType,
-        // Without these two a recalled reseller sale came back as an ordinary
-        // sale at catalog prices: markup lost, commission never tracked.
-        is_reseller_sale: isResellerSale ? 1 : 0,
-        markup_type: isResellerSale ? markupType : null,
-        created_at: new Date().toISOString(),
-      });
+      await insert(
+        "held_transactions",
+        heldTransactionRow({ cart, total, discount, discountType, customer: selectedCustomer, isResellerSale, markupType }),
+      );
 
       toast.success("Transaction held successfully");
       clearCart();

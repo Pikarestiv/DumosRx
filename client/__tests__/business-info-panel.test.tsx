@@ -184,6 +184,19 @@ describe("unsaved changes", () => {
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
   });
 
+  it("keeps typed text when a sync refetches the store profile mid-edit (A-460)", () => {
+    const view = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Edit business profile" }));
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "1 Marina" } });
+
+    storeContext.storeProfile = { ...nameOnly, phone: "0905" };
+    view.rerender(<Harness />);
+
+    expect((screen.getByLabelText("Address") as HTMLTextAreaElement).value).toBe("1 Marina");
+    expect((screen.getByLabelText("Phone number") as HTMLInputElement).value).toBe("0905");
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  });
+
   it("Cancel without changes returns to view mode with no prompt", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Edit business profile" }));

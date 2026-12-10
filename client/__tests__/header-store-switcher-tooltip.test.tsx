@@ -4,7 +4,8 @@ import { render, screen } from "@testing-library/react";
 import { HeaderStoreSwitcher } from "@/components/dashboard/header-store-switcher";
 import type { StoreProfile } from "@/lib/context/store-context";
 
-vi.mock("@tanstack/react-query", () => ({
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 

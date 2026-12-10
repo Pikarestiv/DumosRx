@@ -7,6 +7,7 @@ import { storeTypeOption } from "@/lib/store-type-switch";
 import { RowActions, type RowMenuItem } from "@/components/settings/shared/row-actions";
 import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
 import type { FleetStore } from "@/lib/types/store";
+import { branchSyncStatus } from "@/lib/branch-sync-status";
 
 interface FleetListProps {
   stores: FleetStore[];
@@ -18,13 +19,12 @@ interface FleetListProps {
 }
 
 function SyncStatus({ store }: { store: FleetStore }) {
-  if (!store.status) return null;
-  const online = store.status === "online";
+  const { online, synced } = branchSyncStatus(store.last_sync_at, new Date());
   return (
     <span className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
       <span className={online ? "h-2 w-2 rounded-full bg-emerald-500" : "h-2 w-2 rounded-full bg-slate-400"} />
       <span className="font-medium text-foreground">{online ? "Online" : "Offline"}</span>
-      {store.lastSync && <span>· synced {store.lastSync}</span>}
+      <span>· {synced}</span>
     </span>
   );
 }

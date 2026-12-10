@@ -2,6 +2,25 @@ import type { GuideItem } from "./types";
 
 export const OPERATIONS_GUIDES: GuideItem[] = [
   {
+    id: "change-business-type",
+    title: "Change Your Business Type",
+    category: "Multi-Store",
+    badge: "Settings",
+    readTime: "1 min read",
+    videoDuration: "1:00",
+    summary:
+      "Your business type sets the words and modules DumosRx uses at a store: Menu items for a restaurant, Prescriptions for a pharmacy. Each branch has its own type, and switching never deletes your products, sales or reports.",
+    steps: [
+      "Open Settings > Business Info and find the Business type card. You need the Manage store settings permission.",
+      "Press Change and pick the option closest to what you sell most. The current type is marked 'Current'.",
+      "Press Continue. DumosRx lists exactly what changes for this switch, for example Prescriptions leaving the menu when you move away from Pharmacy, or every product tracking stock when you move to Pharmacy.",
+      "Press 'Switch to ...' to confirm, or Back to pick again. The change applies to this store only; its other devices pick it up on their next sync.",
+    ],
+    proTip:
+      "Running several branches of different kinds? Switch each branch from its own Business Info page. A pharmacy branch and a supermarket branch can sit under the same owner.",
+    videoPlaceholderText: "Video Walkthrough: Changing a store's business type and reading the confirm step",
+  },
+  {
     id: "branch-transfers",
     title: "Inter-Branch Transfers: Move & Borrow Stock Across Locations",
     category: "Multi-Store",

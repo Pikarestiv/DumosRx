@@ -3,10 +3,10 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
 import { SearchInput } from "@/components/ui/search-input";
 import { FilterPill } from "@/components/ui/filter-pill";
-import { UserPlus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useUsers, useDeletedUsers, useMutateUser } from "@/lib/hooks/queries/use-users";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
@@ -24,7 +24,6 @@ import { DeletedStaffList } from "./staff/deleted-staff-list";
 import { StaffFormDialog } from "./staff/staff-form-dialog";
 import { StaffDeactivateDialog } from "./staff/staff-deactivate-dialog";
 import { StaffDeleteDialog } from "./staff/staff-delete-dialog";
-import { StaffStats } from "./staff/staff-stats";
 import { StaffActivitiesTab } from "./staff/staff-activities-tab";
 
 export function StaffManagement() {
@@ -138,7 +137,7 @@ export function StaffManagement() {
     try {
       await restore.mutateAsync(id);
       toast.success(
-        `Staff account "${name}" recovered as Inactive. You can reactivate them from the Staff Roster when ready.`,
+        `Staff account "${name}" recovered as Inactive. Turn their sign-in back on from the Staff list when ready.`,
       );
       void loadUsers();
       void loadDeletedUsers();
@@ -173,76 +172,40 @@ export function StaffManagement() {
     URL.revokeObjectURL(url);
   };
 
+  const branchOptions = availableStores && availableStores.length > 1 ? availableStores : [];
+  const branchName = (storeId: string | null | undefined) =>
+    storeId ? availableStores?.find((store) => store.id === storeId)?.name : "All branches";
+
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-      <TabsList className="w-full md:w-max">
-        <TabsTrigger value="management">Staff Roster</TabsTrigger>
-        <TabsTrigger value="activities">Activities</TabsTrigger>
-        <TabsTrigger value="deleted" className="flex items-center gap-1.5">
-          Deleted Accounts
-          {deletedUsers.length > 0 && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-destructive/10 text-destructive">
-              {deletedUsers.length}
+    <Tabs variant="underline" value={activeTab} onValueChange={setActiveTab} className="gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="max-w-xl text-sm text-muted-foreground">
+          Everyone who can sign in to DumosRx.
+          {staffCount >= maxStaffAccounts && (
+            <span className="mt-1 block font-medium text-amber-700 dark:text-amber-300">
+              You have reached your limit of {maxStaffAccounts} staff accounts on your current plan.{" "}
+              {getUpgradeMessage("staff", "Upgrade your plan to add more.")}
             </span>
           )}
-        </TabsTrigger>
+        </p>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExport} disabled={users.length === 0}>
+            Export
+          </Button>
+          <Button disabled={staffCount >= maxStaffAccounts} onClick={withRestriction(handleOpenCreate)}>
+            <Plus className="h-4 w-4" />
+            Add staff
+          </Button>
+        </div>
+      </div>
+
+      <TabsList>
+        <TabsTrigger value="management">Staff</TabsTrigger>
+        <TabsTrigger value="activities">Activity log</TabsTrigger>
       </TabsList>
 
       <TabsContent value="management" className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold">Staff Management</h2>
-            <p className="text-sm text-muted-foreground">
-              Create and manage sub-accounts for your team members.
-              {staffCount >= maxStaffAccounts && (
-                <span className="block mt-1 text-amber-600 font-medium">
-                  You have reached your limit of {maxStaffAccounts} staff
-                  accounts on your current plan.{" "}
-                  {getUpgradeMessage("staff", "Upgrade your plan to add more.")}
-                </span>
-              )}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {availableStores && availableStores.length > 1 && (
-              <select
-                className="bg-background border border-input px-3 py-2 rounded-lg text-sm font-medium h-10"
-                value={selectedStore}
-                onChange={(e) => setSelectedStore(e.target.value)}
-              >
-                <option value="all">All Stores</option>
-                {availableStores.map((store) => (
-                  <option key={store.id} value={store.id}>
-                    {store.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <Button
-              variant="outline"
-              onClick={handleExport}
-              disabled={users.length === 0}
-            >
-              Export
-            </Button>
-            <Button
-              className="bg-primary hover:bg-primary/90"
-              disabled={staffCount >= maxStaffAccounts}
-              onClick={withRestriction(handleOpenCreate)}
-            >
-              <UserPlus className="w-4 h-4 mr-2" />
-              Add
-            </Button>
-          </div>
-        </div>
-
-        <StaffStats
-          users={users}
-          totalStaffCount={staffCount}
-          maxStaffAccounts={maxStaffAccounts}
-        />
-
-        <Card className="no-hover-scale border rounded-2xl overflow-hidden gap-0 py-0">
+        <section className={`${SETTINGS_CARD_SURFACE} overflow-hidden`}>
           <div className="p-4 border-b border-border space-y-3">
             <SearchInput
               value={search}
@@ -253,12 +216,23 @@ export function StaffManagement() {
             />
 
             <div className="flex flex-wrap gap-2">
+              {branchOptions.length > 0 && (
+                <FilterPill
+                  label="Branch"
+                  value={selectedStore}
+                  onValueChange={setSelectedStore}
+                  options={[
+                    { value: "all", label: "All" },
+                    ...branchOptions.map((store) => ({ value: store.id, label: store.name })),
+                  ]}
+                />
+              )}
               <FilterPill
                 label="Role"
                 value={roleFilter}
                 onValueChange={setRoleFilter}
                 options={[
-                  { value: "all", label: "All Roles" },
+                  { value: "all", label: "All" },
                   ...STAFF_ROLES.map((r) => ({ value: r.value, label: r.label })),
                 ]}
               />
@@ -269,7 +243,7 @@ export function StaffManagement() {
                 options={[
                   { value: "all", label: "All" },
                   { value: "active", label: "Active" },
-                  { value: "inactive", label: "Inactive" },
+                  { value: "inactive", label: "Disabled" },
                   { value: "deleted", label: `Deleted (${deletedUsers.length})` },
                 ]}
               />
@@ -294,9 +268,10 @@ export function StaffManagement() {
               onDelete={handleDeleteInitiate}
               onReactivate={(id) => void handleReactivate(id)}
               onAddStaff={withRestriction(handleOpenCreate)}
+              branchName={branchName}
             />
           )}
-        </Card>
+        </section>
 
         <StaffFormDialog
           isOpen={isFormOpen}
@@ -323,23 +298,6 @@ export function StaffManagement() {
         <StaffActivitiesTab />
       </TabsContent>
 
-      <TabsContent value="deleted" className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold">Deleted Staff Accounts</h2>
-            <p className="text-sm text-muted-foreground">
-              Recover staff accounts previously deleted from your roster. Their past transaction history is always preserved.
-            </p>
-          </div>
-        </div>
-
-        <DeletedStaffList
-          users={deletedUsers}
-          isLoading={isDeletedLoading}
-          onRecover={(id, name) => void handleRecover(id, name)}
-          isRecovering={restore.isPending}
-        />
-      </TabsContent>
     </Tabs>
   );
 }

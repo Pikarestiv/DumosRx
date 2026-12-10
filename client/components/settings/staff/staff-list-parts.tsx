@@ -20,13 +20,13 @@ export function NoStaffFoundRow({
 }) {
   return (
     <TableRow>
-      <TableCell colSpan={6} className="h-24">
+      <TableCell colSpan={5} className="h-24">
         <EmptyState
           icon={Users}
           title="No staff members found"
           action={
             isAdmin && onAddStaff
-              ? { label: "Add Staff Member", onClick: onAddStaff }
+              ? { label: "Add staff", onClick: onAddStaff }
               : undefined
           }
         />
@@ -137,7 +137,7 @@ export function StaffListMobileCard({
       <div className="flex flex-wrap items-center gap-1.5">
         {isMainAccount && (
           <Badge className="h-5 px-1.5 text-[10px] bg-primary">
-            Main Account
+            Main account
           </Badge>
         )}
         <Badge
@@ -155,7 +155,7 @@ export function StaffListMobileCard({
               : "bg-green-50 text-green-700 border-green-200"
           }
         >
-          {user.is_active === 0 ? "Inactive" : "Active"}
+          {user.is_active === 0 ? "Disabled" : "Active"}
         </Badge>
         <PinBadge hasPin={user.has_pin === 1} />
       </div>

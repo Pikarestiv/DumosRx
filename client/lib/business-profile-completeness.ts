@@ -23,7 +23,7 @@ const ITEMS: Omit<ProfileCompletenessItem, "filled">[] = [
   { key: "address", label: "address", fieldId: "address" },
   { key: "phone", label: "phone number", fieldId: "phone" },
   { key: "email", label: "email", fieldId: "email" },
-  { key: "registration_number", label: "CAC number", fieldId: "registration-number" },
+  { key: "registration_number", label: "business registration number", fieldId: "registration-number" },
   { key: "tax_number", label: "TIN", fieldId: "tax-number" },
   { key: "pcn_license", label: "PCN licence number", fieldId: "pcn" },
 ];

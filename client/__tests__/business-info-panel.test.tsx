@@ -88,19 +88,34 @@ beforeEach(() => {
 });
 
 describe("Business Info view mode", () => {
-  it("shows completeness, the read-only profile with add links, and this store's settings", () => {
+  it("shows completeness and one Business profile card holding the profile and this store's settings", () => {
     renderPanel();
 
     expect(screen.getByText("Your business profile is 1 of 8 complete")).toBeTruthy();
     expect(screen.getByText("13%")).toBeTruthy();
-    expect(screen.getByText(/Add your logo, address, phone number, email, CAC number, TIN and PCN licence number/)).toBeTruthy();
-    expect(screen.getByText("DumosRx Test Pharmacy 2", { selector: "p" })).toBeTruthy();
-    for (const label of ["+ Add address", "+ Add phone", "+ Add email", "+ Add CAC number", "+ Add TIN", "+ Add licence number"]) {
-      expect(screen.getByRole("button", { name: label })).toBeTruthy();
+    expect(
+      screen.getByText(/Add your logo, address, phone number, email, business registration number, TIN and PCN licence number/),
+    ).toBeTruthy();
+    const card = screen.getByRole("region", { name: "Business profile" });
+    expect(within(card).getByText("DumosRx Test Pharmacy 2", { selector: "p" })).toBeTruthy();
+    for (const label of ["+ Add address", "+ Add phone", "+ Add email", "+ Add registration number", "+ Add TIN", "+ Add licence number"]) {
+      expect(within(card).getByRole("button", { name: label })).toBeTruthy();
     }
+    expect(within(card).getByRole("switch", { name: "Loyalty program" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(card).getByRole("switch", { name: "Include retail items in suggestions" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "This store" })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByText(/Applies to DumosRx Test Pharmacy 2 only/)).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Loyalty program" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("names the registration number neutrally, with no country-specific CAC wording", () => {
+    renderPanel();
+    expect(screen.getByText("Business registration number")).toBeTruthy();
+    expect(screen.getByText("Your company or business registration number, if you have one")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit business profile" }));
+    const input = screen.getByLabelText("Business registration number") as HTMLInputElement;
+    expect(input.placeholder).not.toMatch(/RC|BN/);
+    expect(document.body.textContent).not.toMatch(/CAC/);
   });
 
   it("shows saved values instead of add links and hides completeness once everything is filled", () => {
@@ -230,7 +245,7 @@ describe("saving the business profile", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Edit business profile" }));
     fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "+237 699 000 000" } });
-    fireEvent.change(screen.getByLabelText(/CAC/), { target: { value: "RC7" } });
+    fireEvent.change(screen.getByLabelText("Business registration number"), { target: { value: "RC7" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(updateStoreProfile).toHaveBeenCalledTimes(1);
@@ -288,10 +303,11 @@ describe("saving the business profile", () => {
 });
 
 describe("this store's settings save on change", () => {
-  it("a switch writes only its own field", () => {
+  it("a switch writes only its own field and shows Saved inside the Business profile card", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("switch", { name: "Include retail items in suggestions" }));
 
+    expect(within(screen.getByRole("region", { name: "Business profile" })).getByRole("status").textContent).toBe("Saved");
     expect(updateStoreProfile).toHaveBeenCalledTimes(1);
     expect(lastPayload()).toMatchObject({ show_retail_suggestions: 1 });
     expect(lastPayload()).not.toHaveProperty("name");

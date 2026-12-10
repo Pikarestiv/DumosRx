@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { StoreType } from "@/lib/context/store-context";
 import { cn } from "@/lib/utils";
-import { SECTION_DIVIDER, SETTINGS_CARD_SURFACE, SettingsCardHeader } from "./business-info-card-parts";
+import { SECTION_DIVIDER } from "./business-info-card-parts";
 
 interface SwitchSetting {
   checked: boolean;
@@ -21,9 +21,8 @@ interface PcnSetting {
   onSave: () => void;
 }
 
-interface StoreProfileCardProps {
+interface StoreSettingsGroupProps {
   storeType: StoreType;
-  storeName: string;
   pcn: PcnSetting;
   loyalty?: SwitchSetting;
   retailSuggestions?: SwitchSetting;
@@ -65,8 +64,8 @@ function PcnControl({ pcn }: { pcn: PcnSetting }) {
           onChange={(e) => pcn.onChange(e.target.value)}
           className="w-52"
         />
-        <Button type="button" variant="outline" onClick={pcn.onCancel} className="cursor-pointer">Cancel</Button>
-        <Button type="button" onClick={pcn.onSave} className="cursor-pointer">Save</Button>
+        <Button type="button" size="field" variant="outline" onClick={pcn.onCancel} className="cursor-pointer">Cancel</Button>
+        <Button type="button" size="field" onClick={pcn.onSave} className="cursor-pointer">Save</Button>
       </div>
     );
   }
@@ -80,25 +79,25 @@ function PcnControl({ pcn }: { pcn: PcnSetting }) {
   );
 }
 
-export function StoreProfileCard({ storeType, storeName, pcn, loyalty, retailSuggestions, showSaved }: StoreProfileCardProps) {
+export function StoreSettingsGroup({ storeType, pcn, loyalty, retailSuggestions, showSaved }: StoreSettingsGroupProps) {
   const isPharmacy = storeType === "pharmacy";
   if (!loyalty && !isPharmacy) return null;
   const showRetail = isPharmacy && retailSuggestions;
 
   return (
-    <section className={SETTINGS_CARD_SURFACE}>
-      <SettingsCardHeader
-        title="This store"
-        description={`Applies to ${storeName || "this store"} only. Changes here save straight away.`}
-        action={
-          showSaved && (
-            <span role="status" className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <Check className="h-3.5 w-3.5" />
-              Saved
-            </span>
-          )
-        }
-      />
+    <div className="rounded-b-3xl border-t border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/30">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-1 sm:px-6">
+        <div className="min-w-0">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Store settings</h3>
+          <p className="mt-1 text-sm text-muted-foreground">These save as soon as you change them.</p>
+        </div>
+        {showSaved && (
+          <span role="status" className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <Check className="h-3.5 w-3.5" />
+            Saved
+          </span>
+        )}
+      </div>
 
       {isPharmacy && (
         <SettingRow
@@ -132,6 +131,6 @@ export function StoreProfileCard({ storeType, storeName, pcn, loyalty, retailSug
           <Switch id="retail-suggestions" aria-labelledby="retail-suggestions-label" checked={retailSuggestions.checked} onCheckedChange={retailSuggestions.onChange} />
         </SettingRow>
       )}
-    </section>
+    </div>
   );
 }

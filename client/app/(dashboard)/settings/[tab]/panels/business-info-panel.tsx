@@ -2,7 +2,7 @@ import { BusinessVerticalCard } from "@/components/settings/store/business-verti
 import { BusinessProfileView } from "@/components/settings/store/business-profile-view";
 import { BusinessProfileEditForm } from "@/components/settings/store/business-profile-edit-form";
 import { ProfileCompletenessCard } from "@/components/settings/store/profile-completeness-card";
-import { StoreProfileCard } from "@/components/settings/store/store-profile-card";
+import { StoreSettingsGroup } from "@/components/settings/store/store-settings-group";
 import { OnlineStorefrontCard } from "@/components/settings/store/online-storefront-card";
 import { ContactSpecialistCard } from "@/components/settings/store/contact-specialist-card";
 import type { SettingsState } from "@/hooks/use-settings";
@@ -27,25 +27,25 @@ export function BusinessInfoPanel(s: SettingsState) {
         s={s}
         onEdit={editor.startEditing}
         onAddField={editor.focusField}
-      />
-      <StoreProfileCard
-        storeType={s.storeType}
-        storeName={s.storeProfile?.name ?? ""}
-        pcn={{
-          value: s.localPcn,
-          onChange: s.setLocalPcn,
-          isEditing: editor.isEditingPcn,
-          onOpen: editor.openPcn,
-          onCancel: editor.cancelPcn,
-          onSave: editor.savePcn,
-        }}
-        loyalty={{ checked: s.loyaltyProgramEnabled, onChange: editor.toggleLoyalty }}
-        retailSuggestions={{
-          checked: s.showRetailSuggestions,
-          onChange: editor.toggleRetailSuggestions,
-        }}
-        showSaved={editor.showSaved}
-      />
+      >
+        <StoreSettingsGroup
+          storeType={s.storeType}
+          pcn={{
+            value: s.localPcn,
+            onChange: s.setLocalPcn,
+            isEditing: editor.isEditingPcn,
+            onOpen: editor.openPcn,
+            onCancel: editor.cancelPcn,
+            onSave: editor.savePcn,
+          }}
+          loyalty={{ checked: s.loyaltyProgramEnabled, onChange: editor.toggleLoyalty }}
+          retailSuggestions={{
+            checked: s.showRetailSuggestions,
+            onChange: editor.toggleRetailSuggestions,
+          }}
+          showSaved={editor.showSaved}
+        />
+      </BusinessProfileView>
       <BusinessVerticalCard
         storeType={s.storeType}
         handleSwitchVertical={s.handleSwitchVertical}

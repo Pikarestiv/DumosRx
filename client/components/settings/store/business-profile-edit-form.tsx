@@ -7,7 +7,11 @@ import type { SettingsState } from "@/hooks/use-settings";
 import type { BusinessInfoEditor } from "@/hooks/use-business-info-editor";
 import { cn } from "@/lib/utils";
 import { SECTION_DIVIDER, SETTINGS_CARD_SURFACE, SettingsCardHeader } from "./business-info-card-parts";
-import { BUSINESS_PROFILE_DESCRIPTION } from "./business-profile-view";
+import {
+  BUSINESS_PROFILE_DESCRIPTION,
+  REGISTRATION_NUMBER_HELPER,
+  REGISTRATION_NUMBER_LABEL,
+} from "./business-profile-view";
 import { BusinessLogoField } from "./business-logo-field";
 import { DiscardChangesDialog } from "./discard-changes-dialog";
 
@@ -98,7 +102,7 @@ export function BusinessProfileEditForm({ s, editor }: { s: SettingsState; edito
 
         <FormSection title="Registration & tax" description="Your TIN prints on the Tax Invoice receipt. Leave blank if you don't have them yet." last>
           <div className="grid gap-5 sm:grid-cols-2 lg:max-w-2xl">
-            <TextField id="registration-number" label="CAC registration number" value={s.localRegistrationNumber} onChange={s.setLocalRegistrationNumber} focusFieldId={focusFieldId} placeholder="RC1234567 or BN1234567" helper="On your CAC certificate" />
+            <TextField id="registration-number" label={REGISTRATION_NUMBER_LABEL} value={s.localRegistrationNumber} onChange={s.setLocalRegistrationNumber} focusFieldId={focusFieldId} helper={REGISTRATION_NUMBER_HELPER} />
             <TextField id="tax-number" label="Tax ID (TIN)" value={s.localTaxNumber} onChange={s.setLocalTaxNumber} focusFieldId={focusFieldId} placeholder="12345678-0001" helper="Needed if you charge VAT" />
           </div>
         </FormSection>

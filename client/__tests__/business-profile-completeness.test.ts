@@ -94,7 +94,7 @@ describe("missing items sentence", () => {
       "pharmacy",
     );
     expect(describeMissingProfileItems(missing)).toBe(
-      "Add your address, phone number and CAC number so customers and regulators see the full picture.",
+      "Add your address, phone number and business registration number so customers and regulators see the full picture.",
     );
   });
 

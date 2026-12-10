@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-const { router, storeContext } = vi.hoisted(() => ({
+const { router, storeContext, access } = vi.hoisted(() => ({
   router: { prefetch: vi.fn(), replace: vi.fn(), push: vi.fn() },
+  access: { isAdmin: true, keys: ["manage_store_settings"] },
   storeContext: {
     storeProfile: {
       id: "s1",
@@ -33,7 +34,7 @@ vi.mock("@/components/theme-provider", () => ({ useTheme: () => ({ theme: "light
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({
     user: { id: "u1", role: "store_owner", username: "ada" },
-    isAdmin: true,
+    isAdmin: access.isAdmin,
     changePin: () => {},
     isCloudLinked: false,
     permissionGroup: null,
@@ -52,7 +53,10 @@ vi.mock("@/lib/hooks/use-feature-gate", () => ({
 }));
 vi.mock("@/hooks/use-settings-security", () => ({ useSettingsSecurity: () => ({}) }));
 vi.mock("@/hooks/use-settings-sync", () => ({ useSettingsSync: () => ({ setIsCloudLinkOpen: () => {} }) }));
-vi.mock("@/lib/hooks/use-permissions", () => ({ hasPermission: () => true, useHasPermission: () => true }));
+vi.mock("@/lib/hooks/use-permissions", () => ({
+  hasPermission: (_user: unknown, _group: unknown, key: string) => access.isAdmin || access.keys.includes(key),
+  useHasPermission: () => true,
+}));
 vi.mock("@/components/settings/store/contact-specialist-card", () => ({ ContactSpecialistCard: () => null }));
 vi.mock("@/components/settings/store/online-storefront-card", () => ({ OnlineStorefrontCard: () => null }));
 vi.mock("@/components/settings/cloud-link-dialog", () => ({ CloudLinkDialog: () => null }));
@@ -72,6 +76,8 @@ const beforeUnloadIsBlocked = () => {
 };
 
 beforeEach(() => {
+  access.isAdmin = true;
+  access.keys = ["manage_store_settings"];
   router.push.mockReset();
   router.replace.mockReset();
   window.location.hash = "";
@@ -132,5 +138,21 @@ describe("leaving Business Info with unsaved edits", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(beforeUnloadIsBlocked()).toBe(false);
+  });
+});
+
+describe("who can change the business type", () => {
+  it("a staff member with Manage store settings can open the picker", () => {
+    access.isAdmin = false;
+    render(<SettingsPage />);
+    expect(screen.getByRole("button", { name: "Change business type" })).toBeTruthy();
+  });
+
+  it("a staff member without Manage store settings never sees the Business Info page or the picker", () => {
+    access.isAdmin = false;
+    access.keys = [];
+    render(<SettingsPage />);
+    expect(screen.queryByRole("button", { name: "Change business type" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Business Info" })).toBeNull();
   });
 });

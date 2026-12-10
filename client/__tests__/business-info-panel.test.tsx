@@ -302,6 +302,19 @@ describe("saving the business profile", () => {
   });
 });
 
+describe("changing the business type", () => {
+  it("writes only store_type, through the same store profile update as before", () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Change business type" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Restaurant & Food/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Restaurant & Food" }));
+
+    expect(updateStoreProfile).toHaveBeenCalledTimes(1);
+    expect(lastPayload()).toEqual({ store_type: "restaurant" });
+  });
+});
+
 describe("this store's settings save on change", () => {
   it("a switch writes only its own field and shows Saved inside the Business profile card", () => {
     renderPanel();

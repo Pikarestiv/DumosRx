@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { hasPermission } from "@/lib/hooks/use-permissions";
 import { toast } from "sonner";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
+import { storeTypeOption } from "@/lib/store-type-switch";
 import { useSettingsForm } from "./use-settings-form";
 import { useSettingsSecurity } from "./use-settings-security";
 import { useSettingsSync } from "./use-settings-sync";
@@ -229,7 +230,7 @@ export function useSettings() {
 
   const handleSwitchVertical = (type: StoreType) => {
     void updateStoreProfile({ store_type: type });
-    toast.success(`Switched to ${type.charAt(0).toUpperCase() + type.slice(1)} mode`);
+    toast.success(`Switched to ${storeTypeOption(type).label}`);
   };
 
   return {

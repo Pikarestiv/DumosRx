@@ -48,6 +48,7 @@ export function BusinessInfoPanel(s: SettingsState) {
       </BusinessProfileView>
       <BusinessVerticalCard
         storeType={s.storeType}
+        storeName={s.storeProfile?.name ?? ""}
         handleSwitchVertical={s.handleSwitchVertical}
       />
       <ContactSpecialistCard />

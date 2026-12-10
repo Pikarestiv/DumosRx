@@ -67,7 +67,7 @@ export function UnsavedEditsGuard() {
         <AlertDialogHeader>
           <AlertDialogTitle>You have a change that isn&apos;t saved</AlertDialogTitle>
           <AlertDialogDescription>
-            A value you edited in the catalog hasn&apos;t been saved. Stay to save it with the tick, or leave and lose it.
+            Something you edited on this page hasn&apos;t been saved. Stay to save it, or leave and lose it.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

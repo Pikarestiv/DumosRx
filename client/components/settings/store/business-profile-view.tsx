@@ -44,18 +44,24 @@ function ViewGroup({ title, last, children }: { title: string; last?: boolean; c
   );
 }
 
+export const REGISTRATION_NUMBER_LABEL = "Business registration number";
+export const REGISTRATION_NUMBER_HELPER = "Your company or business registration number, if you have one";
+
 export function BusinessProfileView({
   s,
   onEdit,
   onAddField,
+  children,
 }: {
   s: SettingsState;
   onEdit: () => void;
   onAddField: (fieldId: string) => void;
+  children?: React.ReactNode;
 }) {
   return (
-    <section className={SETTINGS_CARD_SURFACE}>
+    <section aria-labelledby="business-profile-heading" className={SETTINGS_CARD_SURFACE}>
       <SettingsCardHeader
+        titleId="business-profile-heading"
         title="Business profile"
         description={BUSINESS_PROFILE_DESCRIPTION}
         action={
@@ -100,10 +106,10 @@ export function BusinessProfileView({
       <ViewGroup title="Registration & tax" last>
         <div className="grid gap-5 sm:grid-cols-2">
           <ViewField
-            label="CAC registration number"
-            helper="RC or BN number from your CAC certificate"
+            label={REGISTRATION_NUMBER_LABEL}
+            helper={REGISTRATION_NUMBER_HELPER}
             value={s.localRegistrationNumber}
-            addLabel="Add CAC number"
+            addLabel="Add registration number"
             onAdd={() => onAddField("registration-number")}
           />
           <ViewField
@@ -115,6 +121,7 @@ export function BusinessProfileView({
           />
         </div>
       </ViewGroup>
+      {children}
     </section>
   );
 }

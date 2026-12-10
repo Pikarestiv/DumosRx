@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { useAuth } from "@/lib/context/auth-context";
-import { useStore, type StoreProfile } from "@/lib/context/store-context";
+import { useStore } from "@/lib/context/store-context";
+import { normalizeStoreType } from "@/lib/constants/store-types";
+import { getBusinessProfileCompleteness } from "@/lib/business-profile-completeness";
 import { useQuery } from "@tanstack/react-query";
 import { getStaffCount } from "@/lib/db/queries/auth";
 import { getSyncQueueCount } from "@/lib/db/queries/setup";
@@ -154,22 +156,9 @@ export function useActionCenterAlerts(
       }
 
       if (storeProfile) {
-        const fieldsToCheck: (keyof StoreProfile)[] = [
-          "name",
-          "address",
-          "phone",
-          "email",
-          "logo_url",
-        ];
-        if (storeProfile.store_type === "pharmacy") {
-          fieldsToCheck.push("pcn_license");
-        }
-
-        const filledFields = fieldsToCheck.filter(
-          (field) => !!storeProfile[field],
-        );
-        const percentage = Math.round(
-          (filledFields.length / fieldsToCheck.length) * 100,
+        const { percentage } = getBusinessProfileCompleteness(
+          storeProfile,
+          normalizeStoreType(storeProfile.store_type),
         );
 
         if (percentage < 100) {

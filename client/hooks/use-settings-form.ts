@@ -1,145 +1,122 @@
-import { useState } from "react";
+import { useMemo, useState, type SetStateAction } from "react";
 import type { StoreProfile } from "@/lib/context/store-context";
 import { parseEnabledPaymentMethods } from "@/lib/payment-methods";
 import { RECEIPT_FOOTER_DEFAULT } from "@/lib/constants";
 
+function savedValues(storeProfile: StoreProfile | null, minimumSyncIntervalMinutes: number) {
+  const p = storeProfile;
+  const interval = Math.max(p?.auto_sync_interval || minimumSyncIntervalMinutes, minimumSyncIntervalMinutes);
+  return {
+    localName: p?.name || "",
+    localAddress: p?.address || "",
+    localPhone: p?.phone || "",
+    localEmail: p?.email || "",
+    localStoreSlug: p?.store_slug || "",
+    localCurrency: p?.currency || "NGN",
+    localVat: p?.vat_percentage?.toString() || "7.5",
+    localResellerCommission: p?.reseller_commission_percentage?.toString() || "0",
+    localPcn: p?.pcn_license || "",
+    localRegistrationNumber: p?.registration_number || "",
+    localTaxNumber: p?.tax_number || "",
+    localReceiptHeader: p?.receipt_header || "",
+    localReceiptFooter: p?.receipt_footer ?? RECEIPT_FOOTER_DEFAULT,
+    localReceiptTagline: p?.receipt_tagline || "",
+    showLogo: p?.show_logo_on_receipt === 1,
+    logoPosition: (p?.receipt_logo_position === "beside" ? "beside" : "above") as "above" | "beside",
+    showPhone: p?.show_phone_on_receipt === 1,
+    showAddress: p?.show_address_on_receipt === 1,
+    showBarcode: p?.show_barcode_on_receipt !== 0,
+    hidePoweredBy: p?.hide_powered_by === 1,
+    lowStockAlert: p?.low_stock_warning === 1,
+    expiryAlert: p?.expiry_warning === 1,
+    expiryDays: p?.expiry_warning_days?.toString() || "90",
+    localLogo: p?.logo_url || "",
+    autoSyncEnabled: p?.auto_sync_enabled !== 0,
+    autoSyncInterval: interval.toString(),
+    showRetailSuggestions: p?.show_retail_suggestions === 1,
+    requirePaymentAccount: p?.require_payment_account === 1,
+    onlineStoreEnabled: p?.online_store_enabled === 1,
+    loyaltyProgramEnabled: p?.loyalty_program_enabled !== 0,
+    enabledPaymentMethods: parseEnabledPaymentMethods(p?.enabled_payment_methods),
+    requireSaleNotes: p?.require_sale_notes === 1,
+    displayStockLevels: p?.display_stock_levels !== 0,
+    uppercaseDisplayEnabled: p?.uppercase_display_enabled !== 0,
+  };
+}
+
+type FormValues = ReturnType<typeof savedValues>;
+type FormKey = keyof FormValues;
+
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function followUntouched(current: FormValues, before: FormValues, after: FormValues): FormValues {
+  const next: Record<string, unknown> = { ...current };
+  for (const key of Object.keys(after) as FormKey[]) {
+    if (sameValue(current[key], before[key])) next[key] = after[key];
+  }
+  return next as FormValues;
+}
+
 export function useSettingsForm(storeProfile: StoreProfile | null, minimumSyncIntervalMinutes: number) {
-  // Form States
-  const [localName, setLocalName] = useState(storeProfile?.name || "");
-  const [localAddress, setLocalAddress] = useState(storeProfile?.address || "");
-  const [localPhone, setLocalPhone] = useState(storeProfile?.phone || "");
-  const [localEmail, setLocalEmail] = useState(storeProfile?.email || "");
-  const [localStoreSlug, setLocalStoreSlug] = useState(storeProfile?.store_slug || "");
-  const [localCurrency, setLocalCurrency] = useState(storeProfile?.currency || "NGN");
-  const [localVat, setLocalVat] = useState(storeProfile?.vat_percentage?.toString() || "7.5");
-  const [localResellerCommission, setLocalResellerCommission] = useState(
-    storeProfile?.reseller_commission_percentage?.toString() || "0",
-  );
-  const [localPcn, setLocalPcn] = useState(storeProfile?.pcn_license || "");
-  const [localRegistrationNumber, setLocalRegistrationNumber] = useState(storeProfile?.registration_number || "");
-  const [localTaxNumber, setLocalTaxNumber] = useState(storeProfile?.tax_number || "");
-  const [localReceiptHeader, setLocalReceiptHeader] = useState(storeProfile?.receipt_header || "");
-  const [localReceiptFooter, setLocalReceiptFooter] = useState(
-    storeProfile?.receipt_footer ?? RECEIPT_FOOTER_DEFAULT,
-  );
-  const [localReceiptTagline, setLocalReceiptTagline] = useState(storeProfile?.receipt_tagline || "");
-  const [showLogo, setShowLogo] = useState(storeProfile?.show_logo_on_receipt === 1);
-  const [logoPosition, setLogoPosition] = useState<"above" | "beside">(
-    storeProfile?.receipt_logo_position === "beside" ? "beside" : "above",
-  );
-  const [showPhone, setShowPhone] = useState(storeProfile?.show_phone_on_receipt === 1);
-  const [showAddress, setShowAddress] = useState(storeProfile?.show_address_on_receipt === 1);
-  const [showBarcode, setShowBarcode] = useState(storeProfile?.show_barcode_on_receipt !== 0);
-  const [hidePoweredBy, setHidePoweredBy] = useState(storeProfile?.hide_powered_by === 1);
-  const [lowStockAlert, setLowStockAlert] = useState(storeProfile?.low_stock_warning === 1);
-  const [expiryAlert, setExpiryAlert] = useState(storeProfile?.expiry_warning === 1);
-  const [expiryDays, setExpiryDays] = useState(storeProfile?.expiry_warning_days?.toString() || "90");
-  const [localLogo, setLocalLogo] = useState(storeProfile?.logo_url || "");
-  const [autoSyncEnabled, setAutoSyncEnabled] = useState(storeProfile?.auto_sync_enabled !== 0);
-  const [autoSyncInterval, setAutoSyncInterval] = useState(storeProfile?.auto_sync_interval?.toString() || minimumSyncIntervalMinutes.toString());
-  const [showRetailSuggestions, setShowRetailSuggestions] = useState(storeProfile?.show_retail_suggestions === 1);
-  const [requirePaymentAccount, setRequirePaymentAccount] = useState(storeProfile?.require_payment_account === 1);
-  const [onlineStoreEnabled, setOnlineStoreEnabled] = useState(storeProfile?.online_store_enabled === 1);
-  const [loyaltyProgramEnabled, setLoyaltyProgramEnabled] = useState(storeProfile?.loyalty_program_enabled !== 0);
-  const [enabledPaymentMethods, setEnabledPaymentMethods] = useState<string[]>(
-    parseEnabledPaymentMethods(storeProfile?.enabled_payment_methods)
-  );
-  const [requireSaleNotes, setRequireSaleNotes] = useState(storeProfile?.require_sale_notes === 1);
-  const [displayStockLevels, setDisplayStockLevels] = useState(storeProfile?.display_stock_levels !== 0);
-  const [uppercaseDisplayEnabled, setUppercaseDisplayEnabled] = useState(storeProfile?.uppercase_display_enabled !== 0);
+  const [values, setValues] = useState(() => savedValues(storeProfile, minimumSyncIntervalMinutes));
+  const [source, setSource] = useState({ storeProfile, minimumSyncIntervalMinutes });
 
-  const [syncedSource, setSyncedSource] = useState<{
-    storeProfile: StoreProfile | null;
-    minimumSyncIntervalMinutes: number;
-  } | null>(null);
-
-  if (
-    !syncedSource ||
-    syncedSource.storeProfile !== storeProfile ||
-    syncedSource.minimumSyncIntervalMinutes !== minimumSyncIntervalMinutes
-  ) {
-    setSyncedSource({ storeProfile, minimumSyncIntervalMinutes });
+  if (source.storeProfile !== storeProfile || source.minimumSyncIntervalMinutes !== minimumSyncIntervalMinutes) {
+    setSource({ storeProfile, minimumSyncIntervalMinutes });
     if (storeProfile) {
-      setLocalName(storeProfile.name || "");
-      setLocalAddress(storeProfile.address || "");
-      setLocalPhone(storeProfile.phone || "");
-      setLocalEmail(storeProfile.email || "");
-      setLocalStoreSlug(storeProfile.store_slug || "");
-      setLocalCurrency(storeProfile.currency || "NGN");
-      setLocalVat(storeProfile.vat_percentage?.toString() || "7.5");
-      setLocalResellerCommission(
-        storeProfile.reseller_commission_percentage?.toString() || "0",
-      );
-      setLocalPcn(storeProfile.pcn_license || "");
-      setLocalRegistrationNumber(storeProfile.registration_number || "");
-      setLocalTaxNumber(storeProfile.tax_number || "");
-      setLocalReceiptHeader(storeProfile.receipt_header || "");
-      setLocalReceiptFooter(storeProfile.receipt_footer ?? RECEIPT_FOOTER_DEFAULT);
-      setLocalReceiptTagline(storeProfile.receipt_tagline || "");
-      setShowLogo(storeProfile.show_logo_on_receipt === 1);
-      setLogoPosition(
-        storeProfile.receipt_logo_position === "beside" ? "beside" : "above",
-      );
-      setShowPhone(storeProfile.show_phone_on_receipt === 1);
-      setShowAddress(storeProfile.show_address_on_receipt === 1);
-      setShowBarcode(storeProfile.show_barcode_on_receipt !== 0);
-      setHidePoweredBy(storeProfile.hide_powered_by === 1);
-      setLowStockAlert(storeProfile.low_stock_warning === 1);
-      setExpiryAlert(storeProfile.expiry_warning === 1);
-      setExpiryDays(storeProfile.expiry_warning_days?.toString() || "90");
-      setLocalLogo(storeProfile.logo_url || "");
-      setAutoSyncEnabled(storeProfile.auto_sync_enabled !== 0);
-      setShowRetailSuggestions(storeProfile.show_retail_suggestions === 1);
-      setRequirePaymentAccount(storeProfile.require_payment_account === 1);
-      setOnlineStoreEnabled(storeProfile.online_store_enabled === 1);
-      setLoyaltyProgramEnabled(storeProfile.loyalty_program_enabled !== 0);
-      setEnabledPaymentMethods(parseEnabledPaymentMethods(storeProfile.enabled_payment_methods));
-      setRequireSaleNotes(storeProfile.require_sale_notes === 1);
-      setDisplayStockLevels(storeProfile.display_stock_levels !== 0);
-      setUppercaseDisplayEnabled(storeProfile.uppercase_display_enabled !== 0);
-
-      let interval = storeProfile.auto_sync_interval || minimumSyncIntervalMinutes;
-      if (interval < minimumSyncIntervalMinutes) {
-        interval = minimumSyncIntervalMinutes;
-      }
-      setAutoSyncInterval(interval.toString());
+      const before = savedValues(source.storeProfile, source.minimumSyncIntervalMinutes);
+      const after = savedValues(storeProfile, minimumSyncIntervalMinutes);
+      setValues((current) => followUntouched(current, before, after));
     }
   }
 
-  return {
-    localName, setLocalName,
-    localAddress, setLocalAddress,
-    localPhone, setLocalPhone,
-    localEmail, setLocalEmail,
-    localStoreSlug, setLocalStoreSlug,
-    localCurrency, setLocalCurrency,
-    localVat, setLocalVat,
-    localResellerCommission, setLocalResellerCommission,
-    localPcn, setLocalPcn,
-    localRegistrationNumber, setLocalRegistrationNumber,
-    localTaxNumber, setLocalTaxNumber,
-    localReceiptHeader, setLocalReceiptHeader,
-    localReceiptFooter, setLocalReceiptFooter,
-    localReceiptTagline, setLocalReceiptTagline,
-    showLogo, setShowLogo,
-    logoPosition, setLogoPosition,
-    showPhone, setShowPhone,
-    showAddress, setShowAddress,
-    showBarcode, setShowBarcode,
-    hidePoweredBy, setHidePoweredBy,
-    lowStockAlert, setLowStockAlert,
-    expiryAlert, setExpiryAlert,
-    expiryDays, setExpiryDays,
-    localLogo, setLocalLogo,
-    autoSyncEnabled, setAutoSyncEnabled,
-    autoSyncInterval, setAutoSyncInterval,
-    showRetailSuggestions, setShowRetailSuggestions,
-    requirePaymentAccount, setRequirePaymentAccount,
-    onlineStoreEnabled, setOnlineStoreEnabled,
-    loyaltyProgramEnabled, setLoyaltyProgramEnabled,
-    enabledPaymentMethods, setEnabledPaymentMethods,
-    requireSaleNotes, setRequireSaleNotes,
-    displayStockLevels, setDisplayStockLevels,
-    uppercaseDisplayEnabled, setUppercaseDisplayEnabled,
-  };
+  const setters = useMemo(() => {
+    const field =
+      <K extends FormKey>(key: K) =>
+      (value: SetStateAction<FormValues[K]>) =>
+        setValues((current) => ({
+          ...current,
+          [key]: typeof value === "function" ? (value as (prev: FormValues[K]) => FormValues[K])(current[key]) : value,
+        }));
+    return {
+      setLocalName: field("localName"),
+      setLocalAddress: field("localAddress"),
+      setLocalPhone: field("localPhone"),
+      setLocalEmail: field("localEmail"),
+      setLocalStoreSlug: field("localStoreSlug"),
+      setLocalCurrency: field("localCurrency"),
+      setLocalVat: field("localVat"),
+      setLocalResellerCommission: field("localResellerCommission"),
+      setLocalPcn: field("localPcn"),
+      setLocalRegistrationNumber: field("localRegistrationNumber"),
+      setLocalTaxNumber: field("localTaxNumber"),
+      setLocalReceiptHeader: field("localReceiptHeader"),
+      setLocalReceiptFooter: field("localReceiptFooter"),
+      setLocalReceiptTagline: field("localReceiptTagline"),
+      setShowLogo: field("showLogo"),
+      setLogoPosition: field("logoPosition"),
+      setShowPhone: field("showPhone"),
+      setShowAddress: field("showAddress"),
+      setShowBarcode: field("showBarcode"),
+      setHidePoweredBy: field("hidePoweredBy"),
+      setLowStockAlert: field("lowStockAlert"),
+      setExpiryAlert: field("expiryAlert"),
+      setExpiryDays: field("expiryDays"),
+      setLocalLogo: field("localLogo"),
+      setAutoSyncEnabled: field("autoSyncEnabled"),
+      setAutoSyncInterval: field("autoSyncInterval"),
+      setShowRetailSuggestions: field("showRetailSuggestions"),
+      setRequirePaymentAccount: field("requirePaymentAccount"),
+      setOnlineStoreEnabled: field("onlineStoreEnabled"),
+      setLoyaltyProgramEnabled: field("loyaltyProgramEnabled"),
+      setEnabledPaymentMethods: field("enabledPaymentMethods"),
+      setRequireSaleNotes: field("requireSaleNotes"),
+      setDisplayStockLevels: field("displayStockLevels"),
+      setUppercaseDisplayEnabled: field("uppercaseDisplayEnabled"),
+    };
+  }, []);
+
+  const resetToSaved = () => setValues(savedValues(storeProfile, minimumSyncIntervalMinutes));
+
+  return { ...values, ...setters, resetToSaved };
 }

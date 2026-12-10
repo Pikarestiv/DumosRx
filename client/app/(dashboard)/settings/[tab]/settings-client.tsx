@@ -1,12 +1,14 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { CloudLinkDialog } from "@/components/settings/cloud-link-dialog";
 import { StaffManagement } from "@/components/settings/staff-management";
 import { SettingsMobileMenu } from "@/components/settings/settings-mobile-menu";
 import { SettingsTabNav } from "./settings-tab-nav";
 import { SettingsHeader } from "./settings-header";
+import { DiscardChangesDialog } from "@/components/settings/store/discard-changes-dialog";
+import { discardAllUnsavedEdits, hasUnsavedEdits } from "@/lib/hooks/use-unsaved-edit";
 
 import { AccountSettings } from "@/components/settings/account/account-settings";
 import { MultiStoreCard } from "@/components/settings/store/multi-store-card";
@@ -93,6 +95,8 @@ export default function SettingsPage({ isIndex }: { isIndex?: boolean }) {
   const s = useSettings();
   const router = useRouter();
   const asideRef = useRef<HTMLElement>(null);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const leaveSafely = (go: () => void) => (hasUnsavedEdits() ? setPendingLeave(() => go) : go());
 
   useEffect(() => {
     const aside = asideRef.current;
@@ -134,7 +138,7 @@ export default function SettingsPage({ isIndex }: { isIndex?: boolean }) {
   return (
     <Tabs
       value={s.activeTab}
-      onValueChange={s.handleTabChange}
+      onValueChange={(value) => leaveSafely(() => s.handleTabChange(value))}
       orientation="vertical"
       className="flex flex-col md:flex-row w-full overflow-hidden bg-background"
       style={{ height: "calc(100dvh - var(--tauri-top, env(safe-area-inset-top, 0px)))" }}
@@ -150,7 +154,7 @@ export default function SettingsPage({ isIndex }: { isIndex?: boolean }) {
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <SettingsHeader
           title={TAB_LABELS[s.activeTab] ?? s.activeTab}
-          onBack={() => router.push(s.isDesktop ? "/dashboard" : "/settings")}
+          onBack={() => leaveSafely(() => router.push(s.isDesktop ? "/dashboard" : "/settings"))}
           showBadge
         />
 
@@ -260,6 +264,17 @@ export default function SettingsPage({ isIndex }: { isIndex?: boolean }) {
           )}
         </div>
       </div>
+
+      <DiscardChangesDialog
+        open={pendingLeave !== null}
+        onKeepEditing={() => setPendingLeave(null)}
+        onDiscard={() => {
+          discardAllUnsavedEdits();
+          s.resetToSaved();
+          pendingLeave?.();
+          setPendingLeave(null);
+        }}
+      />
 
       <CloudLinkDialog
         open={s.isCloudLinkOpen}

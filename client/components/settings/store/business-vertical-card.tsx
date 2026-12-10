@@ -1,58 +1,48 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { STORE_TYPES, type StoreType } from "@/lib/constants/store-types";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import type { StoreType } from "@/lib/constants/store-types";
+import { storeTypeOption } from "@/lib/store-type-switch";
+import { SETTINGS_CARD_SURFACE, SettingsCardHeader } from "./business-info-card-parts";
+import { BusinessTypeDialog } from "./business-type-dialog";
 
 interface BusinessVerticalCardProps {
   storeType: StoreType;
+  storeName: string;
   handleSwitchVertical: (type: StoreType) => void;
 }
 
-export function BusinessVerticalCard({
-  storeType,
-  handleSwitchVertical,
-}: BusinessVerticalCardProps) {
+export function BusinessVerticalCard({ storeType, storeName, handleSwitchVertical }: BusinessVerticalCardProps) {
+  const [open, setOpen] = useState(false);
+  const current = storeTypeOption(storeType);
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Business Vertical</CardTitle>
-        <CardDescription>
-          Switching modes changes the terminology and active modules.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {STORE_TYPES.map((vertical) => {
-            const active = storeType === vertical.value;
-            return (
-              <button
-                key={vertical.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => handleSwitchVertical(vertical.value)}
-                className={`flex flex-col items-center justify-center p-4 rounded-lg border-2 transition-all cursor-pointer ${
-                  active
-                    ? "border-primary bg-primary"
-                    : "border-muted-foreground/10 hover:border-primary/30 hover:bg-primary/5"
-                }`}
-              >
-                <vertical.icon
-                  className={`h-6 w-6 mb-2 ${active ? "text-primary-foreground" : "text-primary"}`}
-                />
-                <span
-                  className={`text-sm font-medium text-center ${active ? "text-primary-foreground" : ""}`}
-                >
-                  {vertical.label}
-                </span>
-              </button>
-            );
-          })}
+    <section aria-labelledby="business-type-heading" className={SETTINGS_CARD_SURFACE}>
+      <SettingsCardHeader
+        titleId="business-type-heading"
+        title="Business type"
+        description="Sets the labels and modules DumosRx uses at this store. Each branch has its own."
+      />
+      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <current.icon aria-hidden className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold">{current.label}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Applies to {storeName || "this store"}</p>
+          </div>
         </div>
-      </CardContent>
-    </Card>
+        <Button variant="outline" aria-label="Change business type" onClick={() => setOpen(true)} className="cursor-pointer">
+          Change
+        </Button>
+      </div>
+      <BusinessTypeDialog
+        open={open}
+        onOpenChange={setOpen}
+        current={storeType}
+        storeName={storeName || "this store"}
+        onConfirm={handleSwitchVertical}
+      />
+    </section>
   );
 }

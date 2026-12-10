@@ -268,10 +268,19 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "business-profile-checklist",
     title: "See what your business profile is still missing",
     description:
-      "Business Info counts what is filled in, from logo and address to CAC number and TIN, and Complete profile jumps straight to the first gap.",
+      "Business Info counts what is filled in, from logo and address to business registration number and TIN, and Complete profile jumps straight to the first gap. The dashboard checklist counts the same items.",
     permission: "manage_store_settings",
     href: "/settings/business-info",
     actionLabel: "Business Info",
+  },
+  {
+    id: "change-business-type",
+    title: "Switch a store's business type safely",
+    description:
+      "Settings > Business Info > Business type shows exactly what a switch changes for this store before you confirm. Products, sales and reports are always kept.",
+    permission: "manage_store_settings",
+    href: "/settings/business-info",
+    actionLabel: "Business type",
   },
   {
     id: "custom-receipts-a4",

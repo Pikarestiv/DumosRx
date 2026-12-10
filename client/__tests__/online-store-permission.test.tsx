@@ -44,7 +44,7 @@ vi.mock("@/lib/hooks/use-feature-gate", () => ({
 }));
 
 import { OnlineStorefrontCard } from "@/components/settings/store/online-storefront-card";
-import { StoreProfileCard } from "@/components/settings/store/store-profile-card";
+import { StoreSettingsGroup } from "@/components/settings/store/store-settings-group";
 import { PaymentMethodsPanel } from "@/app/(dashboard)/settings/[tab]/panels/payment-methods-panel";
 import type { SettingsState } from "@/hooks/use-settings";
 
@@ -54,7 +54,6 @@ function deny(...denied: string[]) {
 
 const storeProfileProps = {
   storeType: "general" as const,
-  storeName: "Store",
   pcn: { value: "", onChange: vi.fn(), isEditing: false, onOpen: vi.fn(), onCancel: vi.fn(), onSave: vi.fn() },
   loyalty: { checked: false, onChange: vi.fn() },
   showSaved: false,
@@ -143,8 +142,8 @@ describe("manage_online_store", () => {
     expect(screen.queryByText("storefront-appearance")).toBeNull();
   });
 
-  it("no longer carries the storefront controls in the This store card, which keeps the loyalty switch", () => {
-    render(<StoreProfileCard {...storeProfileProps} />);
+  it("keeps the storefront controls out of the store settings group, which keeps the loyalty switch", () => {
+    render(<StoreSettingsGroup {...storeProfileProps} />);
     expect(screen.queryByText("Store URL Slug")).toBeNull();
     expect(screen.queryByText("Enable Online Store")).toBeNull();
     expect(screen.getByRole("switch", { name: "Loyalty program" })).toBeTruthy();
@@ -152,7 +151,7 @@ describe("manage_online_store", () => {
 
   it("renders nothing at all rather than an empty bordered box", () => {
     const { container } = render(
-      <StoreProfileCard
+      <StoreSettingsGroup
         {...storeProfileProps}
         loyalty={undefined}
       />,

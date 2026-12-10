@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
 import { STORE_TYPES, normalizeStoreType } from "@/lib/constants/store-types";
 import { terminology } from "@/lib/context/store-terminology";
-import { BusinessVerticalCard } from "@/components/settings/store/business-vertical-card";
 import { RegisterAccountFields } from "@/components/setup/steps/register-account-fields";
 
 const VALUES = STORE_TYPES.map((type) => type.value);
@@ -59,17 +58,6 @@ describe("store type list", () => {
 });
 
 describe("store type pickers", () => {
-  it("offers every store type in settings and switches to the one clicked", () => {
-    const onSwitch = vi.fn();
-    render(<BusinessVerticalCard storeType="pharmacy" handleSwitchVertical={onSwitch} />);
-
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(STORE_TYPES.map((t) => t.label));
-    expect(screen.getByRole("button", { name: "Pharmacy" }).getAttribute("aria-pressed")).toBe("true");
-
-    fireEvent.click(screen.getByRole("button", { name: "Hardware & Building Materials" }));
-    expect(onSwitch).toHaveBeenCalledWith("hardware");
-  });
-
   it("offers the same list when registering a new store", () => {
     renderRegisterFields("beauty");
     const select = screen.getByLabelText("Store Type") as HTMLSelectElement;

@@ -4,6 +4,12 @@
 - **Now:** `useSettingsForm` keeps the form in one state object and, on a new `storeProfile`, moves a field to the fresh value only if the field still equals what the previous profile gave it. Edited fields keep the typed value, even when another device changed the same column; untouched fields follow fresh data. `resetToSaved()` puts every field back to the saved values, used when the owner discards changes on the way out of Business Info. Cancel, Discard and Save keep their existing behaviour.
 - **Coverage:** `client/__tests__/use-settings-form-refetch-keeps-edits.test.tsx` (hook level: typed fields survive one or several refetches, untouched ones follow, lists and switches too; RED before the fix) and `client/__tests__/business-info-panel.test.tsx` ("keeps typed text when a sync refetches the store profile mid-edit (A-460)", RED before the fix).
 
+### A-463 — a pulled page of `product_addons` failed the whole pull with "no such column: name"
+- **Fixed:** 2026-12-10, client (`pull-reconcile.ts`), TDD (`pull-reconcile-nameless-table.test.ts`). Found by browser-testing the dev account.
+- **Was:** `b701eee6` listed `product_addons` in `DUPLICATE_NAME_TABLES` (an empty reference list, so the push id-map handling and pull-cursor rules would treat it like the name-collision tables). `pull.ts` calls `reconcileDuplicateNames` for every listed table with records, and that runs `SELECT id, name FROM product_addons`, a table with no `name` column. Any till whose pull returned an add-on link threw, so the pull and the sync it belonged to failed on every attempt (`Sync failed: no such column: name`).
+- **Now:** `reconcileDuplicateNames` returns early for a table with no `name` column.
+- **Coverage:** `pull-reconcile-nameless-table.test.ts` fails with the original error without the guard and passes with it.
+
 ### A-458 — client-pushed Activity Log entries duplicated on next sync pull (`PullRowMapper`)
 - **Fixed:** 2026-12-06, server (`PullRowMapper`), TDD (`SyncEndpointTest::test_pull_sync_unpacks_audit_log_table_name_record_id_and_details`).
 - **Was:** `PushPayloadNormalizer` saves a client's UUID `audit_logs.id` inside `activity_logs.properties['client_id']` and unsets `id` so MySQL assigns an auto-increment bigint primary key, while `PullRowMapper::mapPullRowForClient($item, 'audit_logs')` returned that numeric server `id` back to the client instead of restoring `$props['client_id']`. Every client-pushed audit log (e.g. `MARK_UNAVAILABLE` / `MARK_AVAILABLE`) therefore inserted a second SQLite row beside the local UUID after sync.

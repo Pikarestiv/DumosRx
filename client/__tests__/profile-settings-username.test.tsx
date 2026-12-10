@@ -59,7 +59,7 @@ describe("ProfileSettings username display", () => {
     expect(usernameInput).toBeDefined();
     expect(usernameInput.value).toBe("johndoe");
     expect(usernameInput.disabled).toBe(true);
-    expect(screen.getByText("Used to sign in on tills.")).toBeDefined();
+    expect(screen.getByText("Used to sign in at checkout.")).toBeDefined();
   });
 
   it("falls back to local auth username when current user data has no username", () => {

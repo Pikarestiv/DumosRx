@@ -373,11 +373,11 @@ describe("useActionCenterAlerts", () => {
     expect(ids(result.current)).not.toContain("desktop-download");
   });
 
-  it("offers the desktop download, routed to Settings > System, only to an owner on a plain browser tab when its flag is on", async () => {
+  it("offers the desktop download, routed to Settings > App & updates, only to an owner on a plain browser tab when its flag is on", async () => {
     state.showDesktopDownloadCard = true;
     state.isTauri = false;
     let result = await alerts();
-    expect(result.current.find((a) => a.id === "desktop-download")?.actionRoute).toBe("/settings/system");
+    expect(result.current.find((a) => a.id === "desktop-download")?.actionRoute).toBe("/settings/app-updates");
 
     state.isTauri = true;
     result = await alerts();

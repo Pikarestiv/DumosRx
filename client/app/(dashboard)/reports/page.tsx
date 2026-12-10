@@ -23,12 +23,19 @@ const BusinessIntelligenceDashboard = dynamic(
   { ssr: false },
 );
 
+const FleetOverview = dynamic(
+  () => import("@/components/settings/store/fleet-overview").then((m) => m.FleetOverview),
+  { ssr: false },
+);
+
 function resolveReportsTab(
   tabParam: string,
   canViewReports: boolean,
   defaultTab: string,
+  canViewBranches = false,
 ): string {
   if (tabParam === "daily_close") return "daily_close";
+  if (canViewBranches && tabParam === "branches") return "branches";
   if (canViewReports && tabParam === "analytics") return "analytics";
   if (canViewReports && tabParam === "reports") return "reports";
   return defaultTab;
@@ -37,6 +44,7 @@ function resolveReportsTab(
 export default function ReportsPage() {
   const { t: _t, storeType: _storeType } = useStore();
   const canViewReports = useHasPermission("view_reports");
+  const canViewBranches = useHasPermission("manage_store_settings");
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -44,7 +52,7 @@ export default function ReportsPage() {
   const defaultTab = canViewReports ? "reports" : "daily_close";
 
   const resolvedParamTab = tabParam
-    ? resolveReportsTab(tabParam, canViewReports, defaultTab)
+    ? resolveReportsTab(tabParam, canViewReports, defaultTab, canViewBranches)
     : null;
   const [activeTab, setActiveTab] = useState(resolvedParamTab ?? defaultTab);
   const [syncedParamTab, setSyncedParamTab] = useState(resolvedParamTab);
@@ -66,7 +74,7 @@ export default function ReportsPage() {
           required for screen-reader/landmark navigation (WCAG 1.3.1/2.4.6). */}
       <h1 className="sr-only">Reports</h1>
       <div className="flex flex-col md:flex-row md:items-center gap-2.5">
-        <ReportsTabNav />
+        <ReportsTabNav canViewBranches={canViewBranches} />
 
         {activeTab === "daily_close" && (
           <div className="h-10 flex items-center gap-2 shrink-0 bg-background border rounded-md px-3 shadow-sm">
@@ -109,6 +117,12 @@ export default function ReportsPage() {
             <LockedModuleOverlay featureName="Advanced Reports" featureKey="advanced_reports" />
             <BusinessIntelligenceDashboard />
           </div>
+        </TabsContent>
+      )}
+
+      {canViewBranches && (
+        <TabsContent value="branches" className="mt-0 border-none p-0">
+          <FleetOverview />
         </TabsContent>
       )}
     </Tabs>

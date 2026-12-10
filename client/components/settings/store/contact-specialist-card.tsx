@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,69 +40,62 @@ export function ContactSpecialistCard() {
   const [firstName, ...rest] = manager ? manager.name.split(" ") : ["", ""];
 
   return (
-    <Card
+    <section
       id="contact-specialist"
+      aria-label="Your account manager"
       className={cn(
-        "transition-all duration-700",
-        highlighted && "ring-2 ring-primary shadow-lg bg-primary/5",
+        SETTINGS_CARD_SURFACE,
+        "flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-all duration-700 sm:px-6",
+        highlighted && "ring-2 ring-primary",
       )}
     >
-      <CardHeader>
-        <CardTitle>Your Contact Specialist</CardTitle>
-        <CardDescription>
-          Reach out directly if you run into any issues with your account.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <div className="flex items-center gap-3 rounded-lg border p-4">
-            <Skeleton className="h-10 w-10 rounded-full shrink-0" />
-            <div className="space-y-1.5 min-w-0">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-44" />
-            </div>
+      {isLoading ? (
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+          <div className="min-w-0 space-y-1.5">
+            <Skeleton className="h-4 w-56" />
+            <Skeleton className="h-3 w-44" />
           </div>
-        ) : (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <Avatar className="h-10 w-10 shrink-0">
-              <AvatarFallback className="bg-primary/10 text-primary font-medium">
+        </div>
+      ) : (
+        <>
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar className="h-11 w-11 shrink-0">
+              <AvatarFallback className="bg-primary/10 font-medium text-primary">
                 {getUserInitials(firstName, rest.join(" "))}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
-              <p className="text-sm font-semibold truncate">{manager?.name}</p>
-              <p className="text-xs text-muted-foreground truncate">{manager?.email}</p>
-              {manager?.phone && (
-                <p className="text-sm font-medium tabular-nums select-all">{manager.phone}</p>
-              )}
+              <p className="text-sm font-semibold">Questions about your plan? Talk to your account manager</p>
+              <p className="truncate text-sm text-muted-foreground">
+                {[manager?.name, manager?.email, manager?.phone].filter(Boolean).join(" · ")}
+              </p>
             </div>
           </div>
           {manager?.phone ? (
-            <div className="flex items-center gap-2 shrink-0">
-              <Button variant="outline" size="sm" asChild>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="outline" asChild>
                 <a href={`tel:${manager.phone}`}>
-                  <Phone className="h-4 w-4 mr-2" />
+                  <Phone className="h-4 w-4" />
                   Call
                 </a>
               </Button>
-              <Button variant="default" size="sm" asChild>
+              <Button variant="outline" asChild>
                 <a href={toWhatsAppLink(manager.phone)} target="_blank" rel="noopener noreferrer">
                   WhatsApp
                 </a>
               </Button>
             </div>
           ) : (
-            <Button variant="outline" size="sm" asChild className="shrink-0">
+            <Button variant="outline" asChild className="shrink-0">
               <a href={`mailto:${manager?.email}`}>
-                <Mail className="h-4 w-4 mr-2" />
+                <Mail className="h-4 w-4" />
                 Email
               </a>
             </Button>
           )}
-        </div>
-        )}
-      </CardContent>
-    </Card>
+        </>
+      )}
+    </section>
   );
 }

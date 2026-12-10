@@ -27,9 +27,9 @@ export const CATALOG_HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Go to Inventory > Catalog and select the product",
       "In the Image section of the details panel, tap Upload image",
-      "Pick a photo or take one; it is shrunk and saved for every till and your online store",
+      "Pick a photo or take one; it is shrunk and saved for every device and your online store",
       "Use Replace image to change it or Remove image to go back to the category icon",
-      "Slow till? Turn off Show product images in POS grid under Settings > Register Configs",
+      "Slow device? Turn off Show product images at checkout under Settings > Checkout",
     ],
     keywords: ["product image", "product photo", "product picture", "upload image", "item photo"],
     phrases: [

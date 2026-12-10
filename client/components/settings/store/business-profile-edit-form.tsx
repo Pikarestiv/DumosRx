@@ -82,7 +82,7 @@ export function BusinessProfileEditForm({ s, editor }: { s: SettingsState; edito
           />
         </FormSection>
 
-        <FormSection title="Contact" description="How customers reach you. Address and phone print on receipts when switched on in Receipt Settings.">
+        <FormSection title="Contact" description="How customers reach you. Address and phone print on receipts when switched on in Receipts.">
           <div className="flex max-w-md flex-col gap-1.5">
             <Label htmlFor="address">Address</Label>
             <Textarea

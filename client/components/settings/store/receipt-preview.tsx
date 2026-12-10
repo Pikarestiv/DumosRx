@@ -63,7 +63,7 @@ export function ReceiptPreview({
 
   return (
     <div className="space-y-2">
-      <Label>Live Preview — {isThermal ? "80mm roll" : "A4"}</Label>
+      <Label>Preview · {isThermal ? "80 mm roll" : "A4 paper"}</Label>
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-800">
         <div
           className={isThermal ? "mx-auto w-fit" : "w-[210mm]"}

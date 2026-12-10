@@ -44,7 +44,7 @@ describe("RelinkCodeDialog", () => {
     mutateAsync.mockResolvedValue({ code: "ABCD2345", expires_at: "2099-01-02T03:04:00" });
     render(<RelinkCodeDialog />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Generate till re-link code/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Link a new device/ }));
 
     expect((await screen.findByTestId("relink-code-value")).textContent).toContain("ABCD2345");
     expect(mutateAsync).toHaveBeenCalledWith("store-1");

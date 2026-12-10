@@ -11,7 +11,7 @@ import type { FleetStore } from "@/lib/types/store";
 export function FleetStatsTable({ stores }: { stores: FleetStore[] }) {
   if (stores.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground text-center py-6">No stores to show yet.</p>
+      <p className="text-sm text-muted-foreground text-center py-6">No branches to show yet.</p>
     );
   }
 
@@ -19,7 +19,7 @@ export function FleetStatsTable({ stores }: { stores: FleetStore[] }) {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Store</TableHead>
+          <TableHead>Branch</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Last Sync</TableHead>
           <TableHead className="text-right">Total Sales</TableHead>
@@ -30,7 +30,6 @@ export function FleetStatsTable({ stores }: { stores: FleetStore[] }) {
           <TableRow key={store.id}>
             <TableCell>
               <div className="font-medium">{store.name}</div>
-              <div className="text-xs text-muted-foreground font-mono">{store.id}</div>
             </TableCell>
             <TableCell>
               <div className="flex items-center gap-2">

@@ -92,7 +92,7 @@ export function getSubscriptionPlans(
       name: "Enterprise",
       price: priceFor("enterprise") === 0 ? "₦20,000" : formatPrice(priceFor("enterprise")),
       period: isYearly ? "/ year" : "/ month",
-      description: "Custom limits for large pharmacy chains.",
+      description: "Custom limits for large retail chains.",
       features: [
         limitLabel("enterprise", "stores", "Connected Devices", 20),
         limitLabel("enterprise", "staff", "Staff Accounts", 50),

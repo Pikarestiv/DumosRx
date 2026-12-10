@@ -69,7 +69,7 @@ export function RelinkCodeDialog() {
     <>
       <Button variant="outline" size="sm" onClick={() => void handleGenerate()} disabled={generate.isPending}>
         {generate.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <KeyRound className="h-4 w-4 mr-2" />}
-        Generate till re-link code
+        Link a new device
       </Button>
       <Dialog open={issued !== null} onOpenChange={(open) => !open && setIssued(null)}>
         <DialogContent className="sm:max-w-[425px]">

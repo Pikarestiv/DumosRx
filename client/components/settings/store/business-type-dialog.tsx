@@ -72,7 +72,7 @@ export function BusinessTypeDialog({ open, onOpenChange, current, storeName, onC
             Switch from {from} to {to}?
           </span>
         }
-        description={`This changes ${storeName} only, for everyone who uses it. Other devices at this store pick up the change when they next sync.`}
+        description={`This changes ${storeName} only, for everyone who uses it. Other devices at this branch pick up the change when they next sync.`}
         footer={
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirming(false)} className="cursor-pointer">Back</Button>

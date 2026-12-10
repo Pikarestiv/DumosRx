@@ -34,7 +34,7 @@ describe("Get the App action card", () => {
     const { result } = renderCard();
 
     expect(result.current.onAction).toBeUndefined();
-    expect(result.current.actionRoute).toBe("/settings/system");
+    expect(result.current.actionRoute).toBe("/settings/app-updates");
   });
 
   it("sends iPhone Chrome to the download options, where Settings explains Safari is needed", () => {
@@ -42,7 +42,7 @@ describe("Get the App action card", () => {
 
     const { result } = renderCard();
 
-    expect(result.current.actionRoute).toBe("/settings/system");
+    expect(result.current.actionRoute).toBe("/settings/app-updates");
   });
 
   it("tells iPhone Safari users to use Share, then Add to Home Screen", () => {

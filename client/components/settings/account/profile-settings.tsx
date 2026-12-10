@@ -108,7 +108,7 @@ export function ProfileSettings() {
                 className="opacity-70 cursor-not-allowed"
               />
             )}
-            <p className="text-xs text-muted-foreground">Used to sign in on tills.</p>
+            <p className="text-xs text-muted-foreground">Used to sign in at checkout.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>

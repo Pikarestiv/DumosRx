@@ -2,6 +2,7 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSubscriptionStatus } from "@/lib/hooks/use-billing";
+import { ContactSpecialistCard } from "@/components/settings/store/contact-specialist-card";
 import { SubscriptionStatusAlert } from "./subscription-status-alert";
 import { SubscriptionPlans } from "./subscription-plans";
 import { BillingHistory } from "./billing-history";
@@ -11,25 +12,23 @@ export function BillingSettings() {
   const { data: subStatus } = useSubscriptionStatus();
 
   return (
-    <div className="space-y-6">
-      <SubscriptionStatusAlert subStatus={subStatus} />
-
-      <Tabs defaultValue="subscription" className="space-y-6">
-        <TabsList className="w-full md:w-max">
-          <TabsTrigger value="subscription">My Subscription</TabsTrigger>
-          <TabsTrigger value="history">Billing History</TabsTrigger>
-          <TabsTrigger value="referrals">Referral Program</TabsTrigger>
-        </TabsList>
-        <TabsContent value="subscription" className="space-y-6">
-          <SubscriptionPlans />
-        </TabsContent>
-        <TabsContent value="history">
-          <BillingHistory />
-        </TabsContent>
-        <TabsContent value="referrals">
-          <ReferralTab />
-        </TabsContent>
-      </Tabs>
-    </div>
+    <Tabs variant="underline" defaultValue="subscription" className="gap-6">
+      <TabsList>
+        <TabsTrigger value="subscription">Plan</TabsTrigger>
+        <TabsTrigger value="history">Billing history</TabsTrigger>
+        <TabsTrigger value="referrals">Referrals</TabsTrigger>
+      </TabsList>
+      <TabsContent value="subscription" className="space-y-6">
+        <SubscriptionStatusAlert subStatus={subStatus} />
+        <SubscriptionPlans />
+        <ContactSpecialistCard />
+      </TabsContent>
+      <TabsContent value="history">
+        <BillingHistory />
+      </TabsContent>
+      <TabsContent value="referrals">
+        <ReferralTab />
+      </TabsContent>
+    </Tabs>
   );
 }

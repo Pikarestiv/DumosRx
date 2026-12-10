@@ -16,15 +16,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
+import { Landmark, Loader2 } from "lucide-react";
+import { SettingsCard } from "@/components/settings/shared/settings-card";
+
+const DESCRIPTION = "Customers pay online, and the money goes straight into this account.";
+
+function EmptyAccount({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="flex items-center gap-4 px-5 py-5 sm:px-6">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800">
+        <Landmark className="h-5 w-5" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="text-sm text-muted-foreground">{detail}</p>
+      </div>
+    </div>
+  );
+}
 
 // Paystack's six supported countries (see StorePaymentAccountController's OA enum); which of them get a bank list or accou…
 // Rationale: docs/CLIENT_COMMENTS.md#block-components-settings-store-online-payments-section-tsx-L29
@@ -58,6 +67,7 @@ export function OnlinePaymentsSection({
   const [resolveAttempted, setResolveAttempted] = useState(false);
   const [countryVerifiable, setCountryVerifiable] = useState(true);
   const [confirmedUnverifiable, setConfirmedUnverifiable] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
 
   const { data: banksData } = useQuery({
     queryKey: ["payment-banks", storeId, country],
@@ -118,35 +128,30 @@ export function OnlinePaymentsSection({
 
   if (connectedSubaccountCode) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Online Payments</CardTitle>
-          <CardDescription>
-            Customers can pay online at your storefront - the money goes straight to this account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <p className="text-sm font-medium text-emerald-600">Connected</p>
-          <p className="text-sm text-muted-foreground">
-            Bank {connectedBankCode ?? "-"} - account ending ****{connectedAccountLast4 ?? "----"}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Contact support to change your bank details.
-          </p>
-        </CardContent>
-      </Card>
+      <SettingsCard title="Online payments" description={DESCRIPTION}>
+        <EmptyAccount
+          title={`Connected · Bank ${connectedBankCode ?? "-"} · account ending ****${connectedAccountLast4 ?? "----"}`}
+          detail="To change this account, contact your account manager."
+        />
+      </SettingsCard>
+    );
+  }
+
+  if (!isConnecting) {
+    return (
+      <SettingsCard
+        title="Online payments"
+        description={DESCRIPTION}
+        action={<Button onClick={() => setIsConnecting(true)}>Connect bank account</Button>}
+      >
+        <EmptyAccount title="No account connected" detail="Connect one so customers can pay when they order." />
+      </SettingsCard>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Online Payments</CardTitle>
-        <CardDescription>
-          Connect a bank account so customers can pay online at your storefront - the money goes straight to this account.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SettingsCard title="Online payments" description={DESCRIPTION} className="border-primary ring-1 ring-primary">
+      <div className="space-y-4 px-5 py-5 sm:px-6">
         <div className="space-y-2">
           <Label htmlFor="op-country">Country</Label>
           <Select
@@ -226,11 +231,11 @@ export function OnlinePaymentsSection({
           onClick={() => resolveMutation.mutate()}
         >
           {resolveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Verify account
+          Check account
         </Button>
 
         {resolveAttempted && resolvedName && (
-          <p className="text-sm text-emerald-600">Pay to: {resolvedName}</p>
+          <p className="text-sm text-emerald-600">Account name: {resolvedName}</p>
         )}
 
         {isWrongAccount && (
@@ -258,17 +263,20 @@ export function OnlinePaymentsSection({
             </div>
           </div>
         )}
-      </CardContent>
-      <CardFooter>
+      </div>
+      <div className="flex justify-end gap-2 px-5 py-4 sm:px-6">
+        <Button type="button" variant="outline" onClick={() => setIsConnecting(false)}>
+          Cancel
+        </Button>
         <Button
           type="button"
           disabled={!canConnect || connectMutation.isPending}
           onClick={() => connectMutation.mutate()}
         >
           {connectMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Connect
+          Connect account
         </Button>
-      </CardFooter>
-    </Card>
+      </div>
+    </SettingsCard>
   );
 }

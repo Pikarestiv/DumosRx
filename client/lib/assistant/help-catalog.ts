@@ -189,7 +189,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "settings",
     title: "Settings",
     href: "/settings",
-    steps: ["Go to Settings from the sidebar", "Choose a settings tab (Staff, Receipt, Payment Methods, Data, Billing)"],
+    steps: ["Go to Settings from the sidebar", "Pick a page: Account (My profile, Staff, Roles, Billing), This branch (Business info, Checkout, Receipts) or This device (Data & sync)"],
     keywords: ["settings", "preferences", "configuration"],
     phrases: [
       /^settings?$/,
@@ -200,8 +200,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "receipt_settings",
     title: "Change receipt settings",
-    href: "/settings/receipt-settings",
-    steps: ["Go to Settings > Receipt Settings", "Edit the receipt header/footer text or logo"],
+    href: "/settings/receipts",
+    steps: ["Go to Settings > Receipts", "Edit the receipt text, or switch what's printed on and off"],
     keywords: ["receipt settings", "receipt logo", "receipt footer"],
     phrases: [
       /\breceipt (settings?|logo|footer|header|text|layout|format|design|template|message|details|setup)\b/,
@@ -214,8 +214,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "backup_data",
     title: "Back up or restore data",
-    href: "/settings/data",
-    steps: ["Go to Settings > Data", "Choose Backup or Restore"],
+    href: "/settings/data-sync",
+    steps: ["Go to Settings > Data & sync", "Under Backups, choose Download or Restore"],
     keywords: ["backup data", "restore data", "export data", "backup", "restore"],
     phrases: [
       /\bback ?ups?\b/,
@@ -283,9 +283,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "sell_at_zero_stock",
     title: "Sell beyond recorded stock",
-    href: "/settings/store",
+    href: "/settings/checkout",
     steps: [
-      "Go to Settings > Store (or Register Configs)",
+      "Go to Settings > Checkout",
       "Turn on 'Allow sales beyond recorded stock'",
       "Cashiers can now sell out-of-stock items, recording owed backorders",
       "When purchase delivery arrives, backorders are automatically settled",
@@ -301,12 +301,12 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
   {
     id: "relink_till",
-    title: "Re-link a till device",
+    title: "Re-link a device",
     href: "/settings/security",
     steps: [
-      "Store owner opens Settings > Security > Sessions & Devices on their till or browser",
-      "Tap 'Generate Re-link Code' to view the 8-character single-use code",
-      "Cashier enters the code on the unlinked till to reconnect immediately",
+      "Store owner opens Settings > Security on their device or browser",
+      "Tap 'Link a new device' to see the 8-character single-use code",
+      "Cashier enters the code on the unlinked device to reconnect immediately",
       "If the owner is unavailable, contact DumosRx support/CRM to generate a code",
     ],
     keywords: ["relink till", "relink device", "reconnect till", "relink code", "device offline"],

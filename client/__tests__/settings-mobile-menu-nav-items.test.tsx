@@ -22,21 +22,21 @@ async function renderMenu(isAdmin: boolean): Promise<HTMLElement> {
 }
 
 describe("SettingsMobileMenu nav items", () => {
-  it("exposes Roles & Permissions to admins as a real link, not a disabled row", async () => {
+  it("exposes Roles to admins as a real link, not a disabled row", async () => {
     const container = await renderMenu(true);
 
     const link = container.querySelector('a[href="/settings/roles"]');
     expect(link).not.toBeNull();
-    expect(link?.textContent).toContain("Roles & Permissions");
+    expect(link?.textContent).toContain("Roles");
 
     expect(container.textContent).not.toContain("Soon");
     expect(container.querySelector(".opacity-50")).toBeNull();
   });
 
-  it("still hides the admin-only Roles & Permissions entry from non-admins", async () => {
+  it("still hides the admin-only Roles entry from non-admins", async () => {
     const container = await renderMenu(false);
 
     expect(container.querySelector('a[href="/settings/roles"]')).toBeNull();
-    expect(container.textContent).not.toContain("Roles & Permissions");
+    expect(container.textContent).not.toContain("What each role can do");
   });
 });

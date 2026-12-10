@@ -3,8 +3,7 @@ import { BusinessProfileView } from "@/components/settings/store/business-profil
 import { BusinessProfileEditForm } from "@/components/settings/store/business-profile-edit-form";
 import { ProfileCompletenessCard } from "@/components/settings/store/profile-completeness-card";
 import { StoreSettingsGroup } from "@/components/settings/store/store-settings-group";
-import { OnlineStorefrontCard } from "@/components/settings/store/online-storefront-card";
-import { ContactSpecialistCard } from "@/components/settings/store/contact-specialist-card";
+import { TaxCurrencySection } from "@/components/settings/store/tax-currency-section";
 import type { SettingsState } from "@/hooks/use-settings";
 import { useBusinessInfoEditor } from "@/hooks/use-business-info-editor";
 import { useScrollToHashTarget } from "@/lib/hooks/use-scroll-to-hash-target";
@@ -46,15 +45,11 @@ export function BusinessInfoPanel(s: SettingsState) {
           showSaved={editor.showSaved}
         />
       </BusinessProfileView>
+      <TaxCurrencySection />
       <BusinessVerticalCard
         storeType={s.storeType}
         storeName={s.storeProfile?.name ?? ""}
         handleSwitchVertical={s.handleSwitchVertical}
-      />
-      <ContactSpecialistCard />
-      <OnlineStorefrontCard
-        localStoreSlug={s.localStoreSlug}
-        onlineStoreEnabled={s.onlineStoreEnabled}
       />
     </>
   );

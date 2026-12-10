@@ -20,7 +20,7 @@ export function BusinessVerticalCard({ storeType, storeName, handleSwitchVertica
       <SettingsCardHeader
         titleId="business-type-heading"
         title="Business type"
-        description="Sets the labels and modules DumosRx uses at this store. Each branch has its own."
+        description="Sets the labels and modules DumosRx uses at this branch. Each branch has its own."
       />
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6">
         <div className="flex min-w-0 items-center gap-3.5">
@@ -29,7 +29,7 @@ export function BusinessVerticalCard({ storeType, storeName, handleSwitchVertica
           </span>
           <div className="min-w-0">
             <p className="font-semibold">{current.label}</p>
-            <p className="mt-0.5 text-sm text-muted-foreground">Applies to {storeName || "this store"}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Applies to {storeName || "this branch"}</p>
           </div>
         </div>
         <Button variant="outline" aria-label="Change business type" onClick={() => setOpen(true)} className="cursor-pointer">
@@ -40,7 +40,7 @@ export function BusinessVerticalCard({ storeType, storeName, handleSwitchVertica
         open={open}
         onOpenChange={setOpen}
         current={storeType}
-        storeName={storeName || "this store"}
+        storeName={storeName || "this branch"}
         onConfirm={handleSwitchVertical}
       />
     </section>

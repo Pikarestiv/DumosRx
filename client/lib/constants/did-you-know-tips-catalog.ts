@@ -316,8 +316,8 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     description:
       "List products online at your own your-store.dumosrx.com address, customize your storefront theme, accept service bookings, and fulfill web orders straight from POS.",
     permission: "manage_online_store",
-    href: "/settings/store",
-    actionLabel: "Storefront Settings",
+    href: "/settings/online-store",
+    actionLabel: "Open Online store",
     gate: { key: "canUseEcommerce", planLabel: "Pro & Enterprise" },
   },
   {

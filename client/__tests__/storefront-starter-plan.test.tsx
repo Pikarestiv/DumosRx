@@ -13,6 +13,7 @@ const { gate, getSettings, optInStorefront, toastError } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => true }));
+vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", role: "store_owner" } }) }));
 vi.mock("@/lib/constants", () => ({ STOREFRONT_BASE_URL: "https://shop.example" }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { getStorefrontSettings: getSettings, optInStorefront } }));

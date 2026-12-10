@@ -71,7 +71,7 @@ test.describe('Staff Recovery and Sell-at-Zero Browser Smoke Tests', () => {
   test('register configs: verify and enable sell beyond recorded stock', async ({ page }) => {
     await loginAsPaidTier(page);
 
-    await page.goto('/settings/register-configs');
+    await page.goto('/settings/checkout');
     const toggle = page.locator('button#allow-sale-without-stock');
     await expect(toggle).toBeVisible();
 
@@ -87,7 +87,7 @@ test.describe('Staff Recovery and Sell-at-Zero Browser Smoke Tests', () => {
   test('pos: add 0-stock product to cart and verify backorder warning and checkout flow', async ({ page }) => {
     await loginAsPaidTier(page);
 
-    await page.goto('/settings/register-configs');
+    await page.goto('/settings/checkout');
     const toggle = page.locator('button#allow-sale-without-stock');
     await expect(toggle).toBeVisible();
     if ((await toggle.getAttribute('aria-checked')) !== 'true') {

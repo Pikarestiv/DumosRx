@@ -37,6 +37,7 @@ const SCOPES = {
   owner: { label: "Owner only", icon: Crown },
   "all-branches": { label: "All branches", icon: Layers },
   branch: { label: "Every device at this branch", icon: Store },
+  "this-branch": { label: "This branch only", icon: Store },
 } as const;
 
 export type SettingScope = keyof typeof SCOPES;

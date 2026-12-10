@@ -13,6 +13,7 @@ import { useSettingsForm } from "./use-settings-form";
 import { useSettingsSecurity } from "./use-settings-security";
 import { useSettingsSync } from "./use-settings-sync";
 import { useSettingsTabResolution } from "./use-settings-tab-resolution";
+import { isAccountOwnerRole, resolveSettingsTabAlias, SETTINGS_FALLBACK_TAB } from "@/lib/constants/settings-tabs";
 
 // Resolves the user's typed/selected auto-sync interval against the store's plan-tier minimum.
 // Rationale: docs/CLIENT_COMMENTS.md#block-hooks-use-settings-ts-L17
@@ -41,18 +42,18 @@ export function useSettings() {
     refetch: refetchStore,
   } = useStore();
 
-  const { minimumSyncIntervalMinutes, canRemoveBranding, canAccessLoyaltyProgramPlan } = useFeatureGate();
+  const { minimumSyncIntervalMinutes, canAccessLoyaltyProgramPlan } = useFeatureGate();
 
   const router = useRouter();
   const params = useParams();
   const tabParam = params?.tab as string;
-  const [activeTab, setActiveTab] = useState(tabParam || "appearance");
+  const [activeTab, setActiveTab] = useState(resolveSettingsTabAlias(tabParam || SETTINGS_FALLBACK_TAB));
   const [isDesktop, setIsDesktop] = useState(true);
 
   // "/settings" (root, isIndex) and "/settings/[tab]" are separate route chunks even though they render the same SettingsCli…
   // Rationale: docs/CLIENT_COMMENTS.md#line-hooks-use-settings-ts-L58
   useEffect(() => {
-    router.prefetch("/settings/appearance");
+    router.prefetch(`/settings/${SETTINGS_FALLBACK_TAB}`);
   }, [router]);
 
   const securityState = useSettingsSecurity(changePin);
@@ -61,21 +62,6 @@ export function useSettings() {
 
   const {
     localName,
-    localCurrency,
-    localVat,
-    localResellerCommission,
-    localReceiptHeader,
-    localReceiptFooter,
-    localReceiptTagline,
-    showLogo,
-    logoPosition,
-    showPhone,
-    showAddress,
-    showBarcode,
-    hidePoweredBy,
-    lowStockAlert,
-    expiryAlert,
-    expiryDays,
     localAddress,
     localPhone,
     localEmail,
@@ -110,6 +96,7 @@ export function useSettings() {
     activeTab,
     setActiveTab,
     isAdmin,
+    isOwner: isAccountOwnerRole(user?.role),
     hasKey,
     isCloudLinked,
     openCloudLink: syncState.setIsCloudLinkOpen,
@@ -117,18 +104,11 @@ export function useSettings() {
 
   // Tab change handler that updates URL
   const handleTabChange = (value: string) => {
-    let publicTab = value;
-    if (value === "appearance") {
-      publicTab = "general";
-    } else if (value === "notifications") {
-      publicTab = "alerts";
-    }
-
     if (activeTab !== value) {
       setActiveTab(value);
     }
 
-    router.replace(`/settings/${publicTab}`, { scroll: false });
+    router.replace(`/settings/${value}`, { scroll: false });
   };
 
   // Handlers
@@ -151,41 +131,6 @@ export function useSettings() {
       updated_at: new Date().toISOString(),
     });
     toast.success("Store profile updated");
-  };
-
-  const handleSaveRegional = () => {
-    void updateStoreProfile({
-      currency: localCurrency,
-      vat_percentage: parseFloat(localVat) || 0,
-      reseller_commission_percentage: parseFloat(localResellerCommission) || 0,
-    });
-    toast.success("Regional settings updated");
-  };
-
-  const handleSaveReceiptSettings = () => {
-    void updateStoreProfile({
-      receipt_header: localReceiptHeader,
-      receipt_footer: localReceiptFooter,
-      receipt_tagline: localReceiptTagline,
-      show_logo_on_receipt: showLogo ? 1 : 0,
-      receipt_logo_position: logoPosition,
-      show_phone_on_receipt: showPhone ? 1 : 0,
-      show_address_on_receipt: showAddress ? 1 : 0,
-      show_barcode_on_receipt: showBarcode ? 1 : 0,
-      // Only plans with canRemoveBranding may actually persist this as hidden.
-      // Enforced here (not just in the UI) so a stale/tampered local value can't sneak past the gate.
-      hide_powered_by: hidePoweredBy && canRemoveBranding ? 1 : 0,
-    });
-    toast.success("Receipt settings updated");
-  };
-
-  const handleSaveAlertSettings = () => {
-    void updateStoreProfile({
-      low_stock_warning: lowStockAlert ? 1 : 0,
-      expiry_warning: expiryAlert ? 1 : 0,
-      expiry_warning_days: parseInt(expiryDays) || 90,
-    });
-    toast.success("Alert preferences updated");
   };
 
   const handleSaveAutoSyncSettings = () => {
@@ -253,9 +198,6 @@ export function useSettings() {
     ...syncState,
     ...formState,
     handleSaveProfile,
-    handleSaveRegional,
-    handleSaveReceiptSettings,
-    handleSaveAlertSettings,
     handleSaveAutoSyncSettings,
     handleLogoUpload,
     handleRemoveLogo,

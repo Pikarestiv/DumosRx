@@ -2,7 +2,7 @@ import { DataSettings } from "@/components/settings/data-settings";
 import { DemoDataSettings } from "@/components/settings/demo-data-settings";
 import type { SettingsState } from "@/hooks/use-settings";
 
-export function DataPanel(s: SettingsState) {
+export function DataSyncPanel(s: SettingsState) {
   return (
     <>
       <DataSettings

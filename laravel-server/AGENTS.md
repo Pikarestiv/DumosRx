@@ -898,6 +898,8 @@ from the dashboard (`/refresh` renames everything `web`), hence the role rule.
 - `login()`, `register()`, and `consumeRelinkCode()` store `X-Device-Id` (or `device_id`) on the minted token. If omitted (e.g. web browser), a persistent `DRX-WEB-...` (or `DRX-...`) identifier is generated.
 - `GET /sessions` (`SessionController::index`) returns `device_id` alongside `id`, `name`, `ip_address`, `user_agent`, `last_used_at`, `created_at`, `is_current`.
 - Legacy rows without a `device_id` were backfilled in migration; `SessionController` also falls back to `UserDevice` where unambiguous.
+- Since 2026-12-10 each session also returns `store_id`, `store_name` (the branch the device last synced as, from `user_devices.store_id` for that user and device) and `device_label` (the `device_nicknames` name, else the sniffed `user_devices.device_label`, via `ResolvesDeviceLabels`); all three are null for a device that has never synced. Additive, so older clients ignore them.
+- `PUT /sessions/{id}/name` (`SessionController::rename`, body `name`, max 60, blank clears) sets the device's nickname for that branch through `DeviceNicknameService`. Owner of that branch only (403 otherwise); 404 for a token that isn't the caller's; 422 if the device has never synced.
 
 ### Audit item sync writes in bulk (2026-11-16)
 
@@ -3746,6 +3748,12 @@ sent synchronously like `funnel:remind`).
   `contact-specialist-card.tsx`); the line is omitted when no phone resolves.
 - `php artisan subscriptions:remind --dry-run` lists recipients without sending
   or recording anything.
+
+## Billing access (manage_billing)
+
+`App\Services\BillingAccess::allows()` is the one rule: the account owner (`store_owner` / `super_admin`, or a user who owns a store) or a user whose own permission group holds `manage_billing`. A user with no group is refused; there is no role fallback. The `billing` middleware alias (`CanManageBilling`) applies it to `/subscription/{validate-coupon,pay,verify,billing-history,referral-stats}` and answers 403 with `message: "Only the owner, or someone the owner allows, can manage billing."`, which older clients surface as-is. `/subscription/status` and `/subscription/verify-license` stay open to every signed-in user because every device reads them.
+
+Those five actions act on the owner's account (`SubscriptionController::billingOwner()` via `getSubscriptionOwner()`), so a delegate's payment creates the owner's transaction and subscription, spends the owner's referral credits and shows the owner's history. `manage_billing` is not in the Admin default (`PermissionGroupSeeder`), and migration `2026_12_10_000001_strip_unused_manage_billing_from_permission_groups` removed it from every existing group with a `_version` bump. Danger zone and `/dashboard/reset` do not consult it. See DEC-015 and `tests/Feature/BillingAccessTest.php`.
 
 ## `POST /subscription/verify-license` is scoped to the caller's own account
 

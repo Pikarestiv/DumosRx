@@ -129,6 +129,7 @@ export const POS_GUIDES: GuideItem[] = [
       "The cart clears immediately, allowing you to ring up the next customer.",
       "When the first customer returns, tap the 'Held Sales' icon in the header.",
       "Tap 'Resume' on their parked cart to restore all items and customer details instantly.",
+      "Switching branch with a sale in progress? DumosRx asks first: Hold sale and switch keeps it under Held sales at the branch you left, or you can discard it or stay.",
     ],
     proTip:
       "Held carts are stored safely in local SQLite on the till and persist even if the computer is restarted or switched off.",

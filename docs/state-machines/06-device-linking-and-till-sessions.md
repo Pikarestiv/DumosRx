@@ -38,8 +38,8 @@ Key entities:
 ```mermaid
 stateDiagram-v2
     [*] --> Unpaired: Clean Install / Clear Storage
-    Unpaired --> RelinkRequested: Store Owner generates 6-digit relink code in Web Admin
-    RelinkRequested --> PairedActive: Device enters code (within 900s TTL)
+    Unpaired --> RelinkRequested: Owner picks a branch in Settings > Security > Link a new device (8-char code)
+    RelinkRequested --> PairedActive: Device with the same X-Store-Id enters code (within 900s TTL)
     RelinkRequested --> Unpaired: Code expires / rejected
     
     state "Normal Till Operation" as Normal {
@@ -62,9 +62,10 @@ stateDiagram-v2
 ## 4. Transition Triggers & Code Paths
 
 1. **`Unpaired -> PairedActive (Relink Flow)`**:
-   - Store Owner navigates to Store Devices in Web Admin and clicks "Generate Relink Code".
-   - Server creates a cryptographically secure 6-digit code, stores `till_relink:<hash>` with a 900-second TTL.
-   - Physical till enters the code. Server verifies, links `user_devices`, and mints a device-scoped Sanctum access token.
+   - The owner opens Settings > Security > Link a new device and picks the branch (`POST /app/relink-code` with `store_id`; owner of that store only, never an impersonation token). Support can issue one for the owner from the platform portal.
+   - Server creates a single-use 8-character code, stores it with a 900-second TTL, bound to that `store_id`.
+   - The device enters it under Settings > Data & sync > "Have a re-link code?". `consume` refuses unless the device's `X-Store-Id` matches the code's store, so it works for a device that already works as that branch, not a blank one. Server mints a device-scoped Sanctum token.
+   - Settings > Security > Devices lists each token with the branch from `user_devices.store_id`; the owner can rename it (`PUT /sessions/{id}/name`, `device_nicknames`) or sign it out.
 2. **`InspectionActive Initiation`**:
    - Super Admin physically arrives at a store till during an audit.
    - Types their assigned 6-digit admin code. Server validates against `admin_till_codes.code_hash`.

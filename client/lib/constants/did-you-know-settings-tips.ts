@@ -28,4 +28,50 @@ export const SETTINGS_TIPS: readonly DidYouKnowTipDefinition[] = [
     href: "/settings/business-info",
     actionLabel: "Business type",
   },
+  {
+    id: "delegate-billing",
+    title: "Let someone else handle billing",
+    description:
+      "Billing is yours by default. Turn on Manage billing for a role in Settings > Roles and that person can renew your plan and see invoices. The Danger zone stays yours.",
+    permission: "manage_roles_permissions",
+    href: "/settings/roles",
+    actionLabel: "Open Roles",
+  },
+  {
+    id: "hold-sale-on-branch-switch",
+    title: "Switching branch mid-sale? Hold it first",
+    description:
+      "If checkout has items when you switch branch, DumosRx offers to hold the sale. It waits under Held sales at the branch you left.",
+    permission: "hold_sales",
+    href: "/pos",
+    actionLabel: "Open checkout",
+    gate: { key: "canManageMultiStore", planLabel: "Enterprise" },
+  },
+  {
+    id: "devices-per-branch",
+    title: "See every device and the branch it works as",
+    description:
+      "Settings > Security lists each signed-in device with its branch and last activity. Rename one so your team recognises it, or sign it out if it goes missing.",
+    permission: "process_sales",
+    href: "/settings/security",
+    actionLabel: "Open Security",
+  },
+  {
+    id: "staff-activity-feed",
+    title: "See what happened today, by person",
+    description:
+      "Settings > Staff > Activity log groups sales, stock, settings and sign-ins by day. Filter by person or action type and load more as you scroll back.",
+    permission: "view_activity_log",
+    href: "/settings/staff",
+    actionLabel: "Open Activity log",
+  },
+  {
+    id: "help-and-support",
+    title: "Help is one tap away for everyone",
+    description:
+      "Settings > Help & support has the guides, the assistant and your account manager's contact, whatever your role.",
+    permission: "process_sales",
+    href: "/settings/help-support",
+    actionLabel: "Open Help & support",
+  },
 ];

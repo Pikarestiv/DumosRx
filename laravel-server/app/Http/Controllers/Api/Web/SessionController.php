@@ -3,11 +3,17 @@
 namespace App\Http\Controllers\Api\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Store;
+use App\Models\UserDevice;
+use App\Services\Admin\Concerns\ResolvesDeviceLabels;
+use App\Services\Admin\DeviceNicknameService;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
 class SessionController extends Controller
 {
+    use ResolvesDeviceLabels;
+
     #[OA\Get(
         path: '/sessions',
         summary: "List the caller's active login sessions (Sanctum tokens)",
@@ -44,10 +50,15 @@ class SessionController extends Controller
                 }
             }
 
+            $store = $this->branchOf($user->id, $deviceId);
+
             return [
                 'id' => $token->id,
                 'name' => $token->name,
                 'device_id' => $deviceId,
+                'store_id' => $store?->id,
+                'store_name' => $store?->name,
+                'device_label' => $store ? $this->deviceLabel($store->id, $deviceId) : null,
                 'ip_address' => $token->ip_address,
                 'user_agent' => $token->user_agent,
                 'last_used_at' => $token->last_used_at,
@@ -108,5 +119,41 @@ class SessionController extends Controller
         $request->user()->tokens()->where('id', '!=', $currentTokenId)->delete();
 
         return response()->json(['message' => 'All other sessions revoked successfully']);
+    }
+
+    public function rename(Request $request, $id)
+    {
+        $validated = $request->validate(['name' => ['nullable', 'string', 'max:60']]);
+        $user = $request->user();
+        $token = $user->tokens()->where('id', $id)->first();
+
+        if (! $token) {
+            return response()->json(['message' => 'Session not found'], 404);
+        }
+
+        $store = $this->branchOf($user->id, $token->device_id);
+        if (! $store) {
+            return response()->json(['message' => "This device hasn't synced yet, so it can't be renamed."], 422);
+        }
+
+        if ($store->user_id !== $user->id) {
+            return response()->json(['message' => 'Only the owner can rename devices.'], 403);
+        }
+
+        app(DeviceNicknameService::class)->set($store->id, $token->device_id, $validated['name'] ?? null);
+
+        return response()->json(['message' => 'Device renamed']);
+    }
+
+    private function branchOf(string $userId, ?string $deviceId): ?Store
+    {
+        if (! $deviceId) {
+            return null;
+        }
+
+        $storeId = UserDevice::where('user_id', $userId)->where('device_id', $deviceId)
+            ->whereNotNull('store_id')->orderByDesc('last_synced_at')->value('store_id');
+
+        return $storeId ? Store::find($storeId) : null;
     }
 }

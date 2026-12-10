@@ -111,7 +111,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Submit the transfer. Real-time cloud sync immediately updates the stock registers across both branches.",
     ],
     proTip:
-      "You have full control over permissions: use Settings > Roles to decide which staff can request or approve stock transfers, and the 'Let staff request transfers' switch in Settings > Branches.",
+      "You have full control over permissions: use Settings > Roles to decide which staff can request or approve stock transfers, and the 'Let staff request transfers' switch in Settings > Checkout.",
     videoPlaceholderText: "Video Walkthrough: Requesting, approving, and syncing stock transfers between branches",
   },
   {

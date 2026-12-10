@@ -159,6 +159,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/', [SessionController::class, 'index']);
                 Route::post('/revoke-all', [SessionController::class, 'revokeAll']);
                 Route::delete('/{id}', [SessionController::class, 'destroy']);
+                Route::put('/{id}/name', [SessionController::class, 'rename']);
             });
 
             // --- WEB DASHBOARD ROUTES ---

@@ -67,19 +67,19 @@ test.describe('Settings', () => {
     await loginAsPaidTier(page);
 
     await page.goto('/settings/security');
-    await expect(page.getByText('PIN and auto-lock', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
 
     // Default duration is 5 minutes (useAutoLockStore's initial state);
     // change it to something else and confirm the new value sticks.
-    await page.getByRole('combobox').click();
-    await page.getByRole('option', { name: '15 Minutes' }).click();
+    await page.getByRole('combobox', { name: 'Auto-lock' }).click();
+    await page.getByRole('option', { name: 'After 15 minutes' }).click();
 
     // useAutoLockStore persists to localStorage on every setDuration() call
     // (no explicit Save button for this field), so a reload is enough to
     // check it stuck.
     await page.reload();
-    await expect(page.getByText('PIN and auto-lock', { exact: true })).toBeVisible();
-    await expect(page.getByRole('combobox')).toContainText('15 Minutes');
+    await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Auto-lock' })).toContainText('After 15 minutes');
   });
 
   test('data/cloud: changing the Sync Interval persists after reload (Task 0 cross-reference)', async ({ page }) => {

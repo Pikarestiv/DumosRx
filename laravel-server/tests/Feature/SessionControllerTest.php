@@ -140,4 +140,90 @@ class SessionControllerTest extends TestCase
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $otherToken2->accessToken->id]);
         $this->assertDatabaseHas('personal_access_tokens', ['id' => $currentToken->accessToken->id]);
     }
+
+    private function deviceToken(string $deviceId): \Laravel\Sanctum\NewAccessToken
+    {
+        $tokenResult = $this->user->createToken('Client App');
+        $tokenResult->accessToken->device_id = $deviceId;
+        $tokenResult->accessToken->save();
+
+        return $tokenResult;
+    }
+
+    public function test_sessions_index_names_the_branch_and_label_each_device_works_as(): void
+    {
+        UserDevice::create([
+            'user_id' => $this->user->id, 'device_id' => 'DRX-FRONT-1', 'device_label' => 'Chrome on Windows',
+            'store_id' => $this->store->id, 'last_synced_at' => now(),
+        ]);
+        $current = $this->deviceToken('DRX-FRONT-1');
+        $neverSynced = $this->deviceToken('DRX-NEW-2');
+
+        $response = $this->withHeader('Authorization', 'Bearer '.$current->plainTextToken)->getJson('/api/v1/sessions');
+
+        $response->assertOk()->assertJsonFragment([
+            'id' => $current->accessToken->id,
+            'store_id' => $this->store->id,
+            'store_name' => 'Test Store',
+            'device_label' => 'Chrome on Windows',
+        ])->assertJsonFragment([
+            'id' => $neverSynced->accessToken->id,
+            'store_id' => null,
+            'store_name' => null,
+            'device_label' => null,
+        ]);
+    }
+
+    public function test_the_owner_renames_a_device_and_the_new_name_wins_over_the_sniffed_label(): void
+    {
+        UserDevice::create([
+            'user_id' => $this->user->id, 'device_id' => 'DRX-BACK-1', 'device_label' => 'Chrome on Android',
+            'store_id' => $this->store->id, 'last_synced_at' => now(),
+        ]);
+        $current = $this->deviceToken('DRX-CURRENT');
+        $other = $this->deviceToken('DRX-BACK-1');
+        $auth = ['Authorization' => 'Bearer '.$current->plainTextToken];
+
+        $this->withHeaders($auth)->putJson('/api/v1/sessions/'.$other->accessToken->id.'/name', ['name' => '  Back counter  '])
+            ->assertOk();
+
+        $this->assertDatabaseHas('device_nicknames', ['store_id' => $this->store->id, 'device_id' => 'DRX-BACK-1', 'nickname' => 'Back counter']);
+        $this->withHeaders($auth)->getJson('/api/v1/sessions')
+            ->assertJsonFragment(['id' => $other->accessToken->id, 'device_label' => 'Back counter']);
+    }
+
+    public function test_renaming_refuses_a_device_that_has_never_synced_or_an_unknown_session(): void
+    {
+        $current = $this->deviceToken('DRX-CURRENT');
+        $other = $this->deviceToken('DRX-NEVER-SYNCED');
+        $auth = ['Authorization' => 'Bearer '.$current->plainTextToken];
+
+        $this->withHeaders($auth)->putJson('/api/v1/sessions/'.$other->accessToken->id.'/name', ['name' => 'Till'])
+            ->assertStatus(422);
+        $this->withHeaders($auth)->putJson('/api/v1/sessions/999999/name', ['name' => 'Till'])
+            ->assertNotFound();
+        $this->withHeaders($auth)->putJson('/api/v1/sessions/'.$other->accessToken->id.'/name', ['name' => str_repeat('x', 61)])
+            ->assertStatus(422);
+    }
+
+    public function test_staff_cannot_rename_devices(): void
+    {
+        $staff = User::create([
+            'first_name' => 'Staff', 'last_name' => 'Member', 'email' => 'staff@example.com',
+            'password' => Hash::make('password123'), 'role' => 'manager', 'store_id' => $this->store->id,
+            'is_active' => 1, 'email_verified_at' => now(),
+        ]);
+        UserDevice::create([
+            'user_id' => $staff->id, 'device_id' => 'DRX-STAFF-1', 'store_id' => $this->store->id, 'last_synced_at' => now(),
+        ]);
+        $current = $staff->createToken('Client App');
+        $other = $staff->createToken('Client App');
+        $other->accessToken->device_id = 'DRX-STAFF-1';
+        $other->accessToken->save();
+
+        $this->withHeader('Authorization', 'Bearer '.$current->plainTextToken)
+            ->putJson('/api/v1/sessions/'.$other->accessToken->id.'/name', ['name' => 'Mine'])
+            ->assertForbidden();
+        $this->assertDatabaseMissing('device_nicknames', ['device_id' => 'DRX-STAFF-1']);
+    }
 }

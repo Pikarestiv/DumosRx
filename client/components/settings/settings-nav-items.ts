@@ -43,7 +43,7 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
     label: "Account",
     items: [
       { value: "my-profile", label: "My profile", description: "Name, username and phone", icon: UserRound },
-      { value: "security", label: "Security", description: "PIN and signed-in devices", icon: Shield },
+      { value: "security", label: "Security", description: "PIN, auto-lock and signed-in devices", icon: Shield },
       { value: "branches", label: "Branches", description: "Your shops and where they are", icon: Store },
       { value: "staff", label: "Staff", description: "People who can sign in", icon: Users },
       { value: "roles", label: "Roles", description: "What each role can do", icon: KeyRound },

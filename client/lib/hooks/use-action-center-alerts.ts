@@ -289,7 +289,7 @@ export function useActionCenterAlerts(
           icon: RefreshCw,
           priority: "warning", // or info depending on severity
           actionLabel: "Sync Status",
-          actionRoute: "/settings/diagnostics",
+          actionRoute: "/settings/data-sync",
         });
       }
     }

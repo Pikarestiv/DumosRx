@@ -116,7 +116,7 @@ class PushPayloadNormalizer
                 }
             }
 
-            if ($change['table_name'] === 'stores') {
+            if ($change['table_name'] === 'stores' && $change['operation'] === 'INSERT') {
                 if (empty($payload['device_id'])) {
                     $payload['device_id'] = $request->header('X-Device-Id') ?? ('web-client-'.$change['record_id']);
                 }

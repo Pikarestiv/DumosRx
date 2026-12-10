@@ -2204,6 +2204,34 @@ class SyncEndpointTest extends TestCase
         $this->assertSame("web-client-{$storeId}", $store->device_id);
     }
 
+    public function test_push_sync_store_update_keeps_its_own_device_id_when_the_pushing_device_belongs_to_another_branch()
+    {
+        $first = \App\Models\Store::create([
+            'user_id' => $this->user->id, 'name' => 'Main Branch', 'store_type' => 'pharmacy',
+            'store_slug' => 'main-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6)), 'device_id' => 'DRX-MAINDEVICE',
+        ]);
+        $second = \App\Models\Store::create([
+            'user_id' => $this->user->id, 'name' => 'Second Branch', 'store_type' => 'general',
+            'store_slug' => 'second-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6)), 'device_id' => 'WEB-SECONDBRANCH',
+        ]);
+
+        $response = $this->actingAs($this->user)->withHeader('X-Device-Id', $first->device_id)
+            ->postJson('/api/v1/app/sync/push', [
+                'changes' => [[
+                    'table_name' => 'stores',
+                    'operation' => 'UPDATE',
+                    'record_id' => $second->id,
+                    'payload' => ['store_type' => 'restaurant', '_version' => 1],
+                ]],
+            ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(0, 'failed');
+        $second->refresh();
+        $this->assertSame('restaurant', $second->store_type);
+        $this->assertSame('WEB-SECONDBRANCH', $second->device_id);
+    }
+
     public function test_push_sync_silently_skips_an_unknown_table_without_failing_the_batch()
     {
         $response = $this->actingAs($this->user)->postJson('/api/v1/app/sync/push', [

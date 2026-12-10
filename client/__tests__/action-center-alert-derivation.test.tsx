@@ -421,6 +421,13 @@ describe("useActionCenterAlerts", () => {
     );
   });
 
+  it("sends the unsynced-changes card to Data & sync, a page every owner can open", async () => {
+    state.syncQueueCount = 2;
+    const result = await alerts();
+    await waitFor(() => expect(ids(result.current)).toContain("pending-sync"));
+    expect(result.current.find((a) => a.id === "pending-sync")?.actionRoute).toBe("/settings/data-sync");
+  });
+
   it("sorts alerts critical first, then warning, then info", async () => {
     state.storeProfile = {
       name: "Pharma",

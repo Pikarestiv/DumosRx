@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Staff settings</title>
+<link rel="stylesheet" href="./vendor/google-fonts/fonts.css">
+<script src="./vendor/open-from-disk.js" data-key="443184ed-5b57-4ef3-83a8-ffde47f654bb" data-page="Staff.dc.html" onerror="if(location.protocol==='file:')document.addEventListener('DOMContentLoaded',function(){document.body.textContent='This page needs the files beside it. Extract the whole .zip file first, then open the page from the extracted folder.'})"></script>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D6FD8}a:hover{color:#1559B0}
+input::placeholder{color:#8A93A3}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827; padding: {{pad}}; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+<sc-if value="{{desktop}}" hint-placeholder-val="{{ true }}"><dc-import name="Nav" active="staff" hint-size="256px,900px"></dc-import></sc-if>
+<main style="flex: 999 1 640px; min-width: 0; max-width: 1080px; display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{mobile}}" hint-placeholder-val="{{ false }}"><a href="MobileIndex.dc.html" style="align-self: flex-start; height: 40px; margin: -4px 0 -8px -6px; padding: 0 6px; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 500; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Settings</a></sc-if>
+
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em">Staff</h1>
+<p style="margin: 4px 0 0; font-size: 14px; color: #5B6474">Everyone who can sign in to DumosRx. Your plan has no staff limit.</p>
+</div>
+<div style="display: flex; gap: 10px">
+<button type="button" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #D0D5DD; background: #fff; color: #344054; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Export</button>
+<button type="button" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #1D6FD8; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">+ Add staff</button>
+</div>
+</div>
+
+<div role="tablist" aria-label="Staff" style="display: flex; gap: 28px; border-bottom: 1px solid #E3E6EB">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
+<button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="height: 42px; padding: 0; border: 0; border-bottom: 2px solid {{t.line}}; background: none; color: {{t.color}}; font: inherit; font-size: 14px; font-weight: {{t.weight}}; cursor: pointer">{{t.label}}</button>
+</sc-for>
+</div>
+
+<sc-if value="{{onStaff}}" hint-placeholder-val="{{ true }}">
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div style="padding: 14px 16px; border-bottom: 1px solid #EEF0F3; display: flex; flex-wrap: wrap; gap: 10px">
+<div style="flex: 1 1 240px; height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #8A93A3"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><label for="s-q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search staff</label><input id="s-q" placeholder="Search by name or username" style="border: 0; outline: none; font: inherit; font-size: 14px; flex: 1; min-width: 0"></div>
+<label style="display: flex; align-items: center; height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 4px 0 12px; font-size: 14px; color: #5B6474; gap: 4px">Branch<select style="border: 0; font: inherit; font-size: 14px; font-weight: 500; color: #111827; background: none; height: 38px"><option>All</option><option>Pikalocal Store</option><option>Pikalocal 2</option></select></label>
+<label style="display: flex; align-items: center; height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 4px 0 12px; font-size: 14px; color: #5B6474; gap: 4px">Role<select style="border: 0; font: inherit; font-size: 14px; font-weight: 500; color: #111827; background: none; height: 38px"><option>All</option></select></label>
+<label style="display: flex; align-items: center; height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 4px 0 12px; font-size: 14px; color: #5B6474; gap: 4px">Status<select onChange="{{onStatus}}" style="border: 0; font: inherit; font-size: 14px; font-weight: 500; color: #111827; background: none; height: 38px"><option value="active">Active</option><option value="disabled">Disabled</option><option value="deleted">Deleted</option></select></label>
+</div>
+
+<sc-if value="{{showRows}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{desktop}}" hint-placeholder-val="{{ true }}"><div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 720px">
+<thead><tr style="text-align: left; color: #5B6474; font-size: 12px; letter-spacing: 0.04em">
+<th style="padding: 12px 16px; font-weight: 600">NAME</th><th style="padding: 12px 16px; font-weight: 600">ROLE</th><th style="padding: 12px 16px; font-weight: 600">BRANCH</th><th style="padding: 12px 16px; font-weight: 600">ADDED</th><th style="padding: 12px 16px; width: 96px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
+</tr></thead>
+<tbody>
+<sc-for list="{{people}}" as="p" hint-placeholder-count="2">
+<tr style="border-top: 1px solid #EEF0F3">
+<td style="padding: 12px 16px"><div style="display: flex; align-items: center; gap: 12px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #EAF2FD; color: #1559B0; display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0">{{p.init}}</span><div><div style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 600">{{p.name}}</span><sc-if value="{{p.owner}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: #EAF2FD; color: #1559B0">Owner</span></sc-if></div><div style="font-size: 12px; color: #5B6474; margin-top: 2px"><span style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">{{p.user}}</span> · PIN set</div></div></div></td>
+<td style="padding: 12px 16px"><span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #F2F4F7; color: #344054; white-space: nowrap">{{p.role}}</span></td>
+<td style="padding: 12px 16px; color: #344054">{{p.branch}}</td>
+<td style="padding: 12px 16px; color: #5B6474">{{p.added}}</td>
+<td style="padding: 12px 16px"><div style="display: flex; justify-content: flex-end">
+<button type="button" aria-label="Edit {{p.name}}" style="width: 36px; height: 36px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+<sc-if value="{{p.notOwner}}" hint-placeholder-val="{{ true }}"><button type="button" aria-label="More actions for {{p.name}}: reset PIN, disable sign-in, delete" style="width: 36px; height: 36px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></sc-if>
+</div></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div></sc-if>
+<sc-if value="{{mobile}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{people}}" as="p" hint-placeholder-count="2">
+<div style="padding: 14px 16px; border-top: 1px solid #EEF0F3; display: flex; gap: 12px; align-items: flex-start">
+<span style="width: 40px; height: 40px; border-radius: 50%; background: #EAF2FD; color: #1559B0; display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0">{{p.init}}</span>
+<div style="flex: 1; min-width: 0">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-size: 15px; font-weight: 600">{{p.name}}</span><sc-if value="{{p.owner}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: #EAF2FD; color: #1559B0">Owner</span></sc-if></div>
+<div style="font-size: 12px; color: #5B6474; margin-top: 2px"><span style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">{{p.user}}</span> · PIN set</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center"><span style="font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: 999px; background: #F2F4F7; color: #344054">{{p.role}}</span><span style="font-size: 12px; color: #5B6474">{{p.branch}}</span></div>
+</div>
+<button type="button" aria-label="Actions for {{p.name}}" style="width: 40px; height: 40px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+</div>
+</sc-for>
+</sc-if>
+</sc-if>
+<sc-if value="{{showEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; text-align: center"><div style="font-size: 15px; font-weight: 600">{{emptyTitle}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 4px; max-width: 460px; margin-left: auto; margin-right: auto; line-height: 1.5">{{emptyText}}</div></div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{onLog}}" hint-placeholder-val="{{ false }}">
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div style="padding: 14px 16px; border-bottom: 1px solid #EEF0F3; display: flex; flex-wrap: wrap; gap: 10px">
+<div style="flex: 1 1 240px; height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #8A93A3"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><label for="s-lq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search activity</label><input id="s-lq" placeholder="Search activity" style="border: 0; outline: none; font: inherit; font-size: 14px; flex: 1; min-width: 0"></div>
+<button type="button" style="height: 40px; padding: 0 12px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; font: inherit; font-size: 14px; color: #344054">Last 7 days</button>
+<button type="button" style="height: 40px; padding: 0 12px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; font: inherit; font-size: 14px; color: #344054">Everyone</button>
+<button type="button" style="height: 40px; padding: 0 12px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; font: inherit; font-size: 14px; color: #344054">All actions</button>
+</div>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="2">
+<div style="padding: 10px 16px; background: #FCFCFD; border-bottom: 1px solid #EEF0F3; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: #5B6474">{{d.day}}</div>
+<sc-for list="{{d.rows}}" as="r" hint-placeholder-count="3">
+<div style="padding: 12px 16px; border-bottom: 1px solid #EEF0F3; display: flex; gap: 16px; align-items: center; font-size: 14px"><span style="width: 72px; color: #5B6474; flex-shrink: 0">{{r.time}}</span><span style="font-weight: 600">{{r.who}}</span><span style="color: #344054">{{r.what}}</span><span style="margin-left: auto; font-size: 12px; color: #5B6474">{{r.where}}</span></div>
+</sc-for>
+</sc-for>
+<div style="padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #5B6474"><span>Showing 1–25 of 261</span><button type="button" style="height: 36px; padding: 0 14px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; font: inherit; font-size: 14px; color: #344054">Load more</button></div>
+</section>
+</sc-if>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mobile":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { tab: 'staff', status: 'active' };
+}
+renderVals() {
+const s = this.state;
+const tab = (id, label) => ({ label, sel: s.tab === id, pick: () => this.setState({ tab: id }), line: s.tab === id ? '#1D6FD8' : 'transparent', color: s.tab === id ? '#1559B0' : '#5B6474', weight: s.tab === id ? 600 : 500 });
+const active = s.status === 'active';
+return {
+mobile: !!this.props.mobile, desktop: !this.props.mobile, pad: this.props.mobile ? '16px' : '20px',
+tabs: [tab('staff', 'Staff'), tab('log', 'Activity log')],
+onStaff: s.tab === 'staff', onLog: s.tab === 'log',
+onStatus: (e) => this.setState({ status: e.target.value }),
+showRows: active, showEmpty: !active,
+emptyTitle: s.status === 'deleted' ? 'No deleted staff' : 'No disabled staff',
+emptyText: s.status === 'deleted' ? 'Staff you delete show up here so you can restore them. Their sales history is always kept.' : "Staff whose sign-in you disable show up here. They keep their account but can't sign in.",
+people: [
+{ init: 'P', name: 'Pikalocal Restiv', user: 'pikalocal', owner: true, notOwner: false, role: 'Store owner', branch: 'All branches', added: '9 Oct 2026' },
+{ init: 'S', name: 'Store1 Cashier1', user: 'store1cashier1', owner: false, notOwner: true, role: 'Cashier + stock manager', branch: 'Pikalocal Store', added: '23 Oct 2026' }
+],
+days: [
+{ day: 'TODAY', rows: [
+{ time: '9:27 AM', who: 'Pikalocal Restiv', what: 'signed in', where: '' },
+{ time: '9:08 AM', who: 'Pikalocal Restiv', what: 'signed in', where: '' },
+{ time: '8:52 AM', who: 'Pikalocal Restiv', what: 'signed in', where: '' }
+] },
+{ day: '3 DEC 2026', rows: [
+{ time: '7:41 AM', who: 'Pikalocal Restiv', what: 'signed in', where: '' }
+] }
+]
+};
+}
+}
+</script>
+</body>
+</html>

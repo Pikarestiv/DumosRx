@@ -140,5 +140,13 @@ export function usePermissionGroups() {
     [reload],
   );
 
-  return { groups, toggle, toggleMany, createGroup, copyGroup, revertToDefault, renameGroup, deleteGroup };
+  const setPermissions = useCallback(
+    async (groupId: string, permissions: string[]) => {
+      await update("permission_groups", groupId, { permissions: JSON.stringify(permissions) });
+      await reload();
+    },
+    [reload],
+  );
+
+  return { groups, toggle, toggleMany, setPermissions, createGroup, copyGroup, revertToDefault, renameGroup, deleteGroup };
 }

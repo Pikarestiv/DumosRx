@@ -271,12 +271,12 @@ export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
   "view_all_expenses", // use-finance-data.ts (useExpenseList, useExpenseTotals)
   "manage_staff", // pos-layout-header.tsx, auth-context.tsx (isAdmin); assistant "Add a staff member" help topic
   "manage_roles_permissions", // permission-matrix.tsx
-  "manage_store_settings", // settings-tabs.ts (Business Info, Branches, Receipt Settings, Register Configs), appearance-settings.tsx; assistant "Change receipt settings" help topic
-  "manage_payment_accounts", // settings-tabs.ts (Payment Methods tab)
-  "manage_online_store", // store-profile-section.tsx, payment-methods-panel.tsx
-  "manage_billing", // settings-tabs.ts (Billing tab), system-settings.tsx
-  "backup_restore_data", // settings-tabs.ts (Data & Sync tab); assistant "Back up or restore data" help topic
-  "manage_device_settings", // settings-tabs.ts (System tab)
+  "manage_store_settings", // settings-tabs.ts (Business info, Branches, Receipts, Checkout), reports Branches tab; assistant "Change receipt settings" help topic
+  "manage_payment_accounts", // settings-tabs.ts (Payment methods page)
+  "manage_online_store", // settings-tabs.ts (Online store page), online-storefront-card.tsx, payment-methods-panel.tsx
+  "manage_billing", // kept for shipped clients; Billing is owner-only in settings-tabs.ts, so this grants staff nothing
+  "backup_restore_data", // settings-tabs.ts (Data & sync page); assistant "Back up or restore data" help topic
+  "manage_device_settings", // settings-tabs.ts (App & updates page)
   "install_app_updates", // tauri/auto-updater.tsx
   "factory_reset", // device-danger-zone.tsx
 ]);

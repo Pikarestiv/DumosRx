@@ -152,7 +152,7 @@ test.describe('Settings', () => {
     await expect(page.getByRole('columnheader', { name: 'Manager' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Auditor' })).toBeVisible();
     await expect(page.getByText('Process Sales')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'New Group' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New role' })).toBeVisible();
   });
 
   // Stands in for the manual smoke test the feature's plan called for:
@@ -164,7 +164,7 @@ test.describe('Settings', () => {
 
     await page.goto('/settings/staff');
     await page.getByRole('tab', { name: 'Roles' }).click();
-    await expect(page.getByRole('button', { name: 'New Group' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New role' })).toBeVisible();
 
     // Auditor's seeded default set grants reports/expenses only, so this
     // cell starts unticked.
@@ -177,7 +177,7 @@ test.describe('Settings', () => {
     await expect(cell).toBeChecked();
 
     const groupName = `E2EGroup${Date.now()}`;
-    await page.getByRole('button', { name: 'New Group' }).click();
+    await page.getByRole('button', { name: 'New role' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('e.g. Supervisor').fill(groupName);
     await dialog.getByRole('button', { name: 'Create' }).click();

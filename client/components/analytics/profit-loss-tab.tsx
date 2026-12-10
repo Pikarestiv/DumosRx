@@ -24,6 +24,7 @@ import {
   ChartTooltipContent 
 } from "@/components/ui/chart";
 import { formatMetricCurrency, getCurrencySymbol, isCfaSuffixCurrency } from "@/lib/utils";
+import { formatKnownMoney, UNCOSTED_NOTE, UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import { useStore } from "@/lib/context/store-context";
 import type { MonthlySalesDataPoint } from "@/lib/types/analytics";
 
@@ -33,8 +34,9 @@ interface ProfitLossTabProps {
   totalCogs: number;
   totalExpenses: number;
   stockLoss: number;
-  grossProfit: number;
-  netProfit: number;
+  grossProfit: number | null;
+  netProfit: number | null;
+  uncostedRevenue: number;
   monthlySalesData: MonthlySalesDataPoint[];
 }
 
@@ -61,10 +63,15 @@ export function ProfitLossTab({
   stockLoss,
   grossProfit,
   netProfit,
+  uncostedRevenue,
   monthlySalesData
 }: ProfitLossTabProps) {
   const { storeProfile } = useStore();
   const currencyCode = storeProfile?.currency;
+  const money = (value: number | null) => formatKnownMoney(value, (n) => formatMetricCurrency(n, currencyCode));
+  const costedSales = netSales - uncostedRevenue;
+  const share = (value: number | null) =>
+    value == null ? UNKNOWN_PROFIT_LABEL : `${costedSales > 0 ? ((value / costedSales) * 100).toFixed(0) : 0}%`;
   const currencySymbol = getCurrencySymbol(currencyCode);
   const currencyIsSuffix = isCfaSuffixCurrency(currencyCode);
   return (
@@ -91,13 +98,22 @@ export function ProfitLossTab({
             <div>NET SALES</div>
             <div>{formatMetricCurrency(netSales, currencyCode)}</div>
           </div>
+          {uncostedRevenue > 0 && (
+            <div className="flex items-start justify-between py-3 border-b text-[13.5px] text-muted-foreground">
+              <div>
+                <div>Sales without a cost price</div>
+                <div className="text-[11.5px]">{UNCOSTED_NOTE}, so their profit is unknown and left out below.</div>
+              </div>
+              <div className="font-semibold whitespace-nowrap">− {formatMetricCurrency(uncostedRevenue, currencyCode)}</div>
+            </div>
+          )}
           <div className="flex items-center justify-between py-3 border-b text-[13.5px] text-destructive italic">
             <div className="flex items-center gap-1"><ArrowDownRight className="w-3.5 h-3.5" /> Cost of Goods Sold (COGS)</div>
             <div className="font-semibold">− {formatMetricCurrency(totalCogs, currencyCode)}</div>
           </div>
           <div className="flex items-center justify-between py-3 bg-primary/5 px-3 rounded-lg my-2 text-[13.5px] font-bold text-primary">
             <div>GROSS PROFIT</div>
-            <div>{formatMetricCurrency(grossProfit, currencyCode)}</div>
+            <div>{money(grossProfit)}</div>
           </div>
           <div className="flex items-center justify-between py-3 border-b text-[13.5px] text-destructive italic">
             <div className="flex items-center gap-1"><ArrowDownRight className="w-3.5 h-3.5" /> Total Operational Expenses</div>
@@ -122,12 +138,12 @@ export function ProfitLossTab({
         <div className="bg-emerald-500/10 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
           <div>
             <div className="text-[11px] font-bold text-emerald-600 uppercase tracking-wide">Final Net Income (Take Home)</div>
-            <div className="text-[24px] font-bold font-['Playfair_Display'] text-emerald-600">{formatMetricCurrency(netProfit, currencyCode)}</div>
+            <div className="text-[24px] font-bold font-['Playfair_Display'] text-emerald-600">{money(netProfit)}</div>
           </div>
           <div className="bg-background border rounded-xl px-4 py-2.5 text-center shadow-sm">
             <div className="text-[10px] font-semibold text-muted-foreground uppercase">Net Margin</div>
             <div className="text-[19px] font-bold font-['Playfair_Display']">
-              {netSales > 0 ? ((netProfit / netSales) * 100).toFixed(0) : 0}%
+              {share(netProfit)}
             </div>
           </div>
         </div>
@@ -145,7 +161,7 @@ export function ProfitLossTab({
                 data={[
                   { name: 'COGS', value: totalCogs },
                   { name: 'Expenses', value: totalExpenses },
-                  { name: 'Net Profit', value: Math.max(0, netProfit) }
+                  { name: 'Net Profit', value: Math.max(0, netProfit ?? 0) }
                 ]}
                 cx="50%"
                 cy="50%"
@@ -168,21 +184,21 @@ export function ProfitLossTab({
               <div className="w-2.5 h-2.5 rounded-full bg-sky-500"></div>
               <div className="text-[12px] text-muted-foreground">Stock Batch Cost</div>
             </div>
-            <div className="text-[12.5px] font-semibold">{netSales > 0 ? ((totalCogs / netSales) * 100).toFixed(0) : 0}%</div>
+            <div className="text-[12.5px] font-semibold">{share(totalCogs)}</div>
           </div>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-amber-500"></div>
               <div className="text-[12px] text-muted-foreground">Operating Exp.</div>
             </div>
-            <div className="text-[12.5px] font-semibold">{netSales > 0 ? ((totalExpenses / netSales) * 100).toFixed(0) : 0}%</div>
+            <div className="text-[12.5px] font-semibold">{share(totalExpenses)}</div>
           </div>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
               <div className="text-[12px] font-semibold text-emerald-600">NET PROFIT</div>
             </div>
-            <div className="text-[12.5px] font-bold text-emerald-600">{netSales > 0 ? ((netProfit / netSales) * 100).toFixed(0) : 0}%</div>
+            <div className="text-[12.5px] font-bold text-emerald-600">{share(netProfit)}</div>
           </div>
         </div>
       </Card>

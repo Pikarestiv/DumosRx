@@ -1038,6 +1038,7 @@ const LOCAL_WIPE_TABLES = [
   "stock_audits",
   "stock_movements",
   "stock_batches",
+  "product_addons",
   "products",
   "categories",
   "expenses",

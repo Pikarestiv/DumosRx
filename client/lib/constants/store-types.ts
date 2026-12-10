@@ -12,6 +12,7 @@ import {
   Sparkles,
   Sprout,
   Store,
+  UtensilsCrossed,
 } from "lucide-react";
 
 export const STORE_TYPES = [
@@ -26,6 +27,7 @@ export const STORE_TYPES = [
   { value: "auto_parts", label: "Auto Parts", icon: Car },
   { value: "stationery", label: "Stationery & Books", icon: BookOpen },
   { value: "agro", label: "Agro & Farm Supplies", icon: Sprout },
+  { value: "restaurant", label: "Restaurant & Food", icon: UtensilsCrossed },
   { value: "other", label: "Other", icon: Store },
 ] as const satisfies readonly { value: string; label: string; icon: LucideIcon }[];
 

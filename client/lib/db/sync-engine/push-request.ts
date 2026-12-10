@@ -9,7 +9,9 @@ export async function mapBatchPayloads(batch: SyncQueueItem[]): Promise<SyncChan
   return Promise.all(
     batch.map(async (item) => {
       const payload = JSON.parse(item.payload);
-      delete payload._deleted;
+      if (!(item.table_name === "product_addons" && payload._deleted === 0)) {
+        delete payload._deleted;
+      }
       // _version is intentionally kept — the server's conflict check
       // needs it (see client/AGENTS.md, "Push details").
       delete payload._synced;

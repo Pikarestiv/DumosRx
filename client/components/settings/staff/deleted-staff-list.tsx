@@ -95,7 +95,7 @@ export function DeletedStaffList({
                         description={
                           search
                             ? "No deleted accounts match your search."
-                            : "Staff accounts deleted from your roster will appear here so you can recover them at any time."
+                            : "Deleted staff show up here, and you can recover them at any time. Their sales history is always kept."
                         }
                       />
                     </TableCell>
@@ -171,7 +171,7 @@ export function DeletedStaffList({
                 description={
                   search
                     ? "No deleted accounts match your search."
-                    : "Staff accounts deleted from your roster will appear here so you can recover them at any time."
+                    : "Deleted staff show up here, and you can recover them at any time. Their sales history is always kept."
                 }
               />
             )}

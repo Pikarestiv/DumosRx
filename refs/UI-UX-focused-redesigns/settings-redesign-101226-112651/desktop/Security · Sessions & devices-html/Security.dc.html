@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Security settings</title>
+<link rel="stylesheet" href="./vendor/google-fonts/fonts.css">
+<script src="./vendor/open-from-disk.js" data-key="a81e4dfc-5119-4028-ad71-e704de9fddf7" data-page="Security.dc.html" onerror="if(location.protocol==='file:')document.addEventListener('DOMContentLoaded',function(){document.body.textContent='This page needs the files beside it. Extract the whole .zip file first, then open the page from the extracted folder.'})"></script>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D6FD8}a:hover{color:#1559B0}
+</style>
+</helmet>
+<div style="min-height: {{rootH}}; box-sizing: border-box; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827; padding: {{pad}}; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; position: relative">
+<sc-if value="{{desktop}}" hint-placeholder-val="{{ true }}"><dc-import name="Nav" active="security" hint-size="256px,900px"></dc-import></sc-if>
+<main style="flex: 999 1 560px; min-width: 0; max-width: 960px; display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{mobile}}" hint-placeholder-val="{{ false }}"><a href="MobileIndex.dc.html" style="align-self: flex-start; height: 40px; margin: -4px 0 -8px -6px; padding: 0 6px; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 500; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Settings</a></sc-if>
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em">Security</h1>
+<p style="margin: 4px 0 0; font-size: 14px; color: #5B6474">Your PIN, auto-lock, and every device signed in to your account.</p>
+</div>
+<sc-if value="{{saved}}" hint-placeholder-val="{{ false }}"><span role="status" style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #067647; background: #ECFDF3; padding: 5px 12px; border-radius: 999px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>{{savedText}}</span></sc-if>
+</div>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div style="padding: 20px 24px; border-bottom: 1px solid #EEF0F3"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Sign-in</h2></div>
+<div style="padding: 16px 24px; border-bottom: 1px solid #EEF0F3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div style="flex: 1 1 220px"><div style="font-size: 14px; font-weight: 600">PIN</div><div style="font-size: 13px; color: #5B6474; margin-top: 3px">The 4-digit PIN that unlocks DumosRx on any device.</div></div>
+<button type="button" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #D0D5DD; background: #fff; color: #344054; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Change PIN</button>
+</div>
+<div style="padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div style="flex: 1 1 220px"><label for="s-lock" style="font-size: 14px; font-weight: 600">Auto-lock</label><div style="font-size: 13px; color: #5B6474; margin-top: 3px">Lock the screen after this long with no activity.</div></div>
+<select id="s-lock" onChange="{{flashSave}}" style="height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; background: #fff"><option>After 5 minutes</option><option>After 15 minutes</option><option>After 30 minutes</option><option>Never</option></select>
+</div>
+</section>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div style="padding: 20px 24px; border-bottom: 1px solid #EEF0F3; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="flex: 1 1 260px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Devices</h2><p style="margin: 4px 0 0; font-size: 13px; color: #5B6474">Signed in to your account, and the branch each one works as.</p></div>
+<button type="button" onClick="{{openLink}}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #1D6FD8; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">+ Link a new device</button>
+</div>
+<sc-for list="{{devices}}" as="d" hint-placeholder-count="2">
+<div style="padding: 16px 24px; border-bottom: 1px solid #EEF0F3; display: flex; gap: 14px; align-items: flex-start">
+<span style="width: 40px; height: 40px; border-radius: 10px; background: {{d.iconBg}}; color: {{d.iconFg}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg></span>
+<div style="flex: 1; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-size: 15px; font-weight: 600">{{d.name}}</span><sc-if value="{{d.current}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: #EAF2FD; color: #1559B0">This device</span></sc-if></div>
+<div style="font-size: 13px; color: #344054; margin-top: 3px">Works as <b style="font-weight: 600">{{d.branch}}</b> · {{d.seen}}</div>
+<div style="font-size: 12px; color: #5B6474; margin-top: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">{{d.id}} · {{d.ip}}</div>
+</div>
+<sc-if value="{{d.notCurrent}}" hint-placeholder-val="{{ true }}"><button type="button" aria-label="Actions for {{d.name}}: rename, sign out" style="width: 40px; height: 40px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></sc-if>
+</div>
+</sc-for>
+<div style="padding: 12px 24px; display: flex; justify-content: flex-end; background: #FCFCFD">
+<button type="button" onClick="{{signOutOthers}}" style="height: 40px; padding: 0 8px; border: 0; background: none; color: #344054; font: inherit; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Sign out all other devices</button>
+</div>
+</section>
+</main>
+
+<sc-if value="{{linking}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(16, 24, 40, 0.45); display: flex; justify-content: center; align-items: {{ovAlign}}; padding-top: {{ovTop}}">
+<div role="dialog" aria-modal="true" aria-labelledby="s-dlg" style="width: {{dlgW}}; background: #fff; border-radius: {{dlgRadius}}; box-shadow: 0 20px 40px rgba(16, 24, 40, 0.2); overflow: hidden">
+<div style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; gap: 12px"><h2 id="s-dlg" style="margin: 0; font-size: 18px; font-weight: 600">Link a new device</h2></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="s-br" style="font-size: 13px; font-weight: 500; color: #344054">The new device will work as</label><select id="s-br" style="height: 42px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; background: #fff"><option>Pikalocal Store</option><option>Pikalocal 2</option></select></div>
+<ol style="margin: 0; padding-left: 20px; font-size: 14px; color: #344054; line-height: 1.7"><li>Open DumosRx on the new device.</li><li>When it asks for a link code, enter this one:</li></ol>
+<div style="border: 1px dashed #C3CAD5; border-radius: 12px; background: #F9FAFB; padding: 18px; text-align: center">
+<div style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 30px; font-weight: 600; letter-spacing: 0.2em">[CODE]</div>
+<div style="font-size: 13px; color: #5B6474; margin-top: 6px">Expires in [time] · works once</div>
+</div>
+</div>
+<div style="padding: 14px 24px; background: #F9FAFB; border-top: 1px solid #EEF0F3; display: flex; justify-content: space-between; gap: 10px">
+<button type="button" style="height: 40px; padding: 0 8px; border: 0; background: none; color: #1D6FD8; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">New code</button>
+<button type="button" onClick="{{closeLink}}" style="height: 40px; padding: 0 18px; border-radius: 8px; border: 0; background: #1D6FD8; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Done</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mobile":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { linking: false, saved: false, savedText: 'Saved', others: true };
+}
+componentWillUnmount() { clearTimeout(this._t); }
+flash(t, p) { this.setState({ ...(p || {}), saved: true, savedText: t }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ saved: false }), 1800); }
+renderVals() {
+const s = this.state, m = !!this.props.mobile;
+const all = [
+{ name: 'Chrome on macOS', current: true, notCurrent: false, branch: 'Pikalocal Store', seen: 'Active now', id: 'DRX-WX0UHJZL2', ip: '127.0.0.1', iconBg: '#EAF2FD', iconFg: '#1D6FD8' },
+{ name: 'Client app', current: false, notCurrent: true, branch: '[Branch]', seen: 'Last active 9 Oct 2026', id: 'DRX-WX0UHJZL2', ip: '127.0.0.1', iconBg: '#F2F4F7', iconFg: '#5B6474' }
+];
+return {
+mobile: m, desktop: !m, pad: m ? '16px' : '20px', rootH: m ? '844px' : '100vh',
+saved: s.saved, savedText: s.savedText,
+devices: s.others ? all : all.slice(0, 1),
+flashSave: () => this.flash('Saved'),
+signOutOthers: () => this.flash('Other devices signed out', { others: false }),
+linking: s.linking, openLink: () => this.setState({ linking: true }), closeLink: () => this.setState({ linking: false }),
+ovAlign: m ? 'flex-end' : 'flex-start', ovTop: m ? '0' : '140px',
+dlgW: m ? '100%' : '460px', dlgRadius: m ? '16px 16px 0 0' : '14px'
+};
+}
+}
+</script>
+</body>
+</html>

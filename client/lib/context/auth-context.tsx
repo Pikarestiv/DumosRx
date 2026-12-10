@@ -89,10 +89,9 @@ export const checkIsAdmin = (role?: string) => {
   return ["admin", "manager", "store_owner", "super_admin"].includes(normalizedRole);
 };
 
-// Plain role-tier utility, NOT a permission gate - kept only for cloud-danger-zone.tsx, whose `role` comes from the cloud-authenticated dashbo…
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#context-auth-context-tsx-L189
-export const checkCanFactoryReset = (role?: string) =>
-  !!role && ["admin", "store_owner", "super_admin"].includes(role.toLowerCase().replace(/[^a-z_]/g, ""));
+// Cloud data reset is the account owner's alone (DEC-016); the server enforces the same rule on /dashboard/reset.
+export const checkCanResetCloudData = (role?: string) =>
+  !!role && ["store_owner", "super_admin"].includes(role.toLowerCase().replace(/[^a-z_]/g, ""));
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 

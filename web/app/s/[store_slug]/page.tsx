@@ -11,7 +11,6 @@ import { StorefrontHeader } from "@/components/storefront/storefront-header";
 import { StorefrontHero } from "@/components/storefront/storefront-hero";
 import { getStorefrontData } from "@/lib/api/storefront-data";
 import { getStorefrontSlugs } from "@/lib/api/storefront-slugs";
-import { isPharmacyStore } from "@/lib/storefront-copy";
 import { resolveLocale } from "@/lib/storefront-i18n";
 import { buildStorefrontMetadata } from "@/lib/storefront-metadata";
 import { whatsappLink } from "@/lib/storefront-product";
@@ -80,11 +79,12 @@ export default async function StorefrontPage({
           currency={store.currency}
           whatsapp={whatsapp}
           phone={store.phone}
+          storeType={store.store_type}
           catalogHref={catalogHref}
         />
         {storefront?.show_services ? <StorefrontServices storeSlug={store_slug} currency={store.currency} whatsapp={whatsapp} /> : null}
         <OrderingSteps
-          isPharmacy={isPharmacyStore(store)}
+          storeType={store.store_type}
           hasServices={Boolean(storefront?.show_services)}
           paymentWays={paymentWaysOf(storefront, store)}
         />

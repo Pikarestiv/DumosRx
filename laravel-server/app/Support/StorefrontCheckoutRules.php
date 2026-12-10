@@ -37,6 +37,22 @@ final class StorefrontCheckoutRules
             'items.*.product_id' => 'required_without:items.*.service_id|prohibits:items.*.service_id|nullable|uuid|exists:products,id',
             'items.*.service_id' => 'required_without:items.*.product_id|nullable|uuid|exists:services,id',
             'items.*.quantity' => 'required|integer|min:1',
+            'items.*.addons' => [
+                'sometimes',
+                'array',
+                'prohibits:items.*.service_id',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_array($value)) {
+                        return;
+                    }
+                    $ids = array_filter(array_column($value, 'product_id'));
+                    if (count($ids) !== count(array_unique($ids))) {
+                        $fail('Each item may include an add-on at most once.');
+                    }
+                },
+            ],
+            'items.*.addons.*.product_id' => 'required|uuid|exists:products,id',
+            'items.*.addons.*.per_unit_quantity' => 'required|integer|min:1',
         ];
     }
 }

@@ -21,8 +21,11 @@ interface TrackedOrder {
   customer_name: string;
   created_at?: string;
   items?: Array<{
+    id?: string;
+    parent_line_id?: string | null;
     product_name: string;
     quantity: number;
+    is_service?: boolean;
   }>;
 }
 
@@ -186,8 +189,13 @@ export function StoreOrderTracker({ storeSlug, store }: StoreOrderTrackerProps) 
               </h3>
               <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {order.items.map((item, i) => (
-                  <li key={i} className="py-2 flex items-center justify-between">
-                    <span className="font-medium text-foreground">{item.product_name}</span>
+                  <li
+                    key={item.id ?? i}
+                    className={`py-2 flex items-center justify-between ${item.parent_line_id ? "pl-5 text-xs text-muted-foreground" : ""}`}
+                  >
+                    <span className={item.parent_line_id ? "font-normal" : "font-medium text-foreground"}>
+                      {item.parent_line_id ? `+ ${item.product_name}` : item.product_name}
+                    </span>
                     <span className="text-xs text-muted-foreground">Qty: {item.quantity}</span>
                   </li>
                 ))}

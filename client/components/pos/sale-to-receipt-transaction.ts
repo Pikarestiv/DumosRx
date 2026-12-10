@@ -1,4 +1,5 @@
 import type { SaleWithDetails, SaleItemDetail, SaleServiceDetail } from "@/lib/types/sale";
+import { groupParentAndChildLines } from "@/lib/utils/sale-lines-hierarchy";
 import type { ReceiptTransaction } from "./receipt-view";
 
 export function saleToReceiptTransaction(
@@ -24,8 +25,13 @@ export function saleToReceiptTransaction(
     transaction_number: sale.transaction_number,
     date: sale.transaction_date || sale.created_at || "",
     cashier: sale.cashier_name || sale.user_name || sale.cashier,
-    items: items.map((item) => ({
+    items: groupParentAndChildLines(
+      items,
+      (item) => item.id,
+      (item) => ("parent_line_id" in item ? item.parent_line_id : null),
+    ).map((item) => ({
       id: item.id,
+      parent_line_id: "parent_line_id" in item ? item.parent_line_id ?? null : null,
       name:
         "service_name" in item && item.service_name
           ? `${item.service_name} (Service)`

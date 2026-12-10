@@ -14,6 +14,7 @@ export interface ReceiptCustomer {
 
 export interface ReceiptItem {
   id: string;
+  parent_line_id?: string | null;
   name: string;
   quantity: number;
   unit_price: number;
@@ -215,10 +216,10 @@ export function ReceiptView({
         {transaction.items.map((item) => (
           <div
             key={item.id}
-            className={`flex justify-between mb-1 items-start ${rowTextClass}`}
+            className={`flex justify-between mb-1 items-start ${rowTextClass} ${item.parent_line_id ? "pl-3 opacity-85" : ""}`}
           >
             <span className={`flex-1 w-1/2 break-words pr-2 leading-tight ${capsClass}`}>
-              {item.name}
+              {item.parent_line_id ? `+ ${item.name}` : item.name}
             </span>
             <span className={`${qtyColClass} text-center`}>{item.quantity}</span>
             <span className={`${priceColClass} text-right`}>

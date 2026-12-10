@@ -1,4 +1,4 @@
-import { insert, update, transaction as runInTransaction } from "@/lib/db/local-database";
+import { insert, query, update, transaction as runInTransaction } from "@/lib/db/local-database";
 import { generateId } from "@/lib/db/core";
 import { getCustomerBalance } from "@/lib/db/queries/customers";
 import { recordSaleItemStock } from "@/lib/db/queries/inventory";
@@ -7,6 +7,50 @@ import { applyLoyaltyPointsForSale, type PaymentMethod, type PaymentSplit } from
 import { calculateTaxPercentage, calculateMixedAmountPaid, calculateMixedChangeDue, calculateSalePaymentStatus, calculateMaxAllowedCreditSplit, roundMoney } from "@/lib/utils/pos-calculations";
 import type { CartItem, RedeemedOption } from "./use-pos-cart-store";
 import type { Customer } from "@/lib/types/customer";
+import type { StoreType } from "@/lib/constants/store-types";
+import { saleLineLabel } from "@/lib/utils/sale-line-label";
+import { orderParentLinesFirst } from "@/lib/utils/sale-lines-hierarchy";
+import { terminology } from "@/lib/context/store-terminology";
+import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
+
+export class ProductUnavailableError extends Error {}
+export class StandaloneAddonError extends Error {}
+
+async function assertEveryLineAvailableAndHierarchyValid(
+  cart: CartItem[],
+  storeType: StoreType,
+): Promise<void> {
+  const lines = cart.filter((item) => item.item_type !== "service");
+  if (lines.length === 0) return;
+  const ids = lines.map((item) => item.product_id || item.id);
+  const placeholders = ids.map(() => "?").join(", ");
+  const dbRows = await query<{ id: string; is_available: number | null; is_addon: number | null }>(
+    `SELECT id, is_available, is_addon FROM products WHERE id IN (${placeholders})`,
+    ids,
+  );
+  const dbMap = new Map(dbRows.map((row) => [row.id, row]));
+
+  const parentIds = new Set(
+    lines
+      .filter((item) => !item.parent_cart_line_id && !item.is_addon && dbMap.get(item.product_id || item.id)?.is_addon !== 1)
+      .map((item) => item.id),
+  );
+
+  for (const line of lines) {
+    const row = dbMap.get(line.product_id || line.id);
+    if (row?.is_available === 0) {
+      throw new ProductUnavailableError(
+        terminology(storeType).unavailable_toast.replace("{name}", capitalizeWords(line.name)),
+      );
+    }
+    const isAddon = line.is_addon === true || row?.is_addon === 1;
+    if (isAddon && (!line.parent_cart_line_id || !parentIds.has(line.parent_cart_line_id))) {
+      throw new StandaloneAddonError(
+        "Add-on items cannot be sold without a linked main menu item.",
+      );
+    }
+  }
+}
 
 export interface SaleWriteInput {
   cart: CartItem[];
@@ -35,6 +79,7 @@ export interface SaleWriteInput {
   transactionNumber: string;
   earnedPoints: number;
   recordShortfallAsOwed?: boolean;
+  storeType: StoreType;
 }
 
 export async function writeSaleTransaction({
@@ -64,10 +109,12 @@ export async function writeSaleTransaction({
   transactionNumber,
   earnedPoints,
   recordShortfallAsOwed = false,
+  storeType,
 }: SaleWriteInput): Promise<string> {
   // A store-markup sale has no reseller to pay, so there's nothing to redeem later - settle it right here, at checkout, instead of leaving it si…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-payment-ts-L174
   const isStoreMarkup = isResellerSale && markupType === "store";
+  await assertEveryLineAvailableAndHierarchyValid(cart, storeType);
 
   // Every write below (the sale row, its line items + stock deduction, any credit-balance update, loyalty points) must land together or not at a…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-pos-payment-ts-L180
@@ -157,7 +204,10 @@ export async function writeSaleTransaction({
       }),
     }, { correlationId: newSaleId });
 
-    for (const item of cart) {
+    const cartLineToSaleItemId = new Map<string, string>();
+    const orderedCart = orderParentLinesFirst(cart, (item) => item.parent_cart_line_id);
+
+    for (const item of orderedCart) {
       if (item.item_type === "service") {
         await insert(
           "sale_services",
@@ -174,7 +224,10 @@ export async function writeSaleTransaction({
         );
       } else if (item.is_spot_sourced) {
         const sourcingCost = item.sourcing_cost ?? item.cost_price ?? 0;
-        await recordSaleItemStock({
+        const parentSaleItemId = item.parent_cart_line_id
+          ? cartLineToSaleItemId.get(item.parent_cart_line_id) ?? null
+          : null;
+        const saleItemId = await recordSaleItemStock({
           saleId: newSaleId,
           productId: item.product_id || item.id,
           quantity: item.quantity,
@@ -186,20 +239,29 @@ export async function writeSaleTransaction({
           correlationId: newSaleId,
           recordShortfallAsOwed: false,
           isSpotSourced: true,
+          productName: saleLineLabel(item.name, item.strength, storeType),
+          parentLineId: parentSaleItemId,
         });
+        cartLineToSaleItemId.set(item.id, saleItemId);
       } else {
-        await recordSaleItemStock({
+        const parentSaleItemId = item.parent_cart_line_id
+          ? cartLineToSaleItemId.get(item.parent_cart_line_id) ?? null
+          : null;
+        const saleItemId = await recordSaleItemStock({
           saleId: newSaleId,
           productId: item.product_id || item.id,
           quantity: item.quantity,
           unitPrice: item.unit_price,
           listPrice: item.original_unit_price,
-          costPrice: item.cost_price || 0,
+          costPrice: item.cost_price ?? null,
           subtotal: item.subtotal,
           cashierId,
           correlationId: newSaleId,
           recordShortfallAsOwed,
+          productName: saleLineLabel(item.name, item.strength, storeType),
+          parentLineId: parentSaleItemId,
         });
+        cartLineToSaleItemId.set(item.id, saleItemId);
       }
     }
 

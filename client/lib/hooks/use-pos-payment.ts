@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { generateShortId } from "@/lib/db/core";
-import { writeSaleTransaction } from "./pos-sale-writer";
+import { writeSaleTransaction, ProductUnavailableError, StandaloneAddonError } from "./pos-sale-writer";
 import { CartItem, RedeemedOption } from "./use-pos-cart";
 import {
   validatePaymentReadiness,
@@ -16,6 +16,7 @@ import {
   type PaymentSplit,
 } from "./use-pos-payment-helpers";
 import type { Customer } from "@/lib/types/customer";
+import type { StoreType } from "@/lib/constants/store-types";
 import type { ReceiptTransaction } from "@/components/pos/receipt-view";
 import { getStoredUser } from "@/lib/storage-keys";
 
@@ -57,6 +58,7 @@ interface UsePOSPaymentProps {
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-pos-payment-ts-L69
   onInsufficientLoyaltyPoints?: () => void;
   recordShortfallAsOwed?: boolean;
+  storeType: StoreType;
 }
 
 export function usePOSPayment({
@@ -85,6 +87,7 @@ export function usePOSPayment({
   loyaltyPointsPerCurrency = 0.01,
   onInsufficientLoyaltyPoints,
   recordShortfallAsOwed = false,
+  storeType,
 }: UsePOSPaymentProps) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [amountPaid, setAmountPaid] = useState("");
@@ -209,6 +212,7 @@ export function usePOSPayment({
         transactionNumber,
         earnedPoints,
         recordShortfallAsOwed,
+        storeType,
       });
 
       refetchProducts();
@@ -227,6 +231,7 @@ export function usePOSPayment({
         paymentMethod,
         paymentSplits,
         amountPaid,
+        storeType,
       });
 
       setCompletedTransaction(transaction);
@@ -257,6 +262,8 @@ export function usePOSPayment({
       ) {
         onInsufficientLoyaltyPoints?.();
         toast.error(`${error.message}. The reward has been removed - please try the sale again.`);
+      } else if (error instanceof ProductUnavailableError || error instanceof StandaloneAddonError) {
+        toast.error(error.message);
       } else {
         toast.error(
           "Payment failed — nothing was saved and your cart is intact. Please try again.",

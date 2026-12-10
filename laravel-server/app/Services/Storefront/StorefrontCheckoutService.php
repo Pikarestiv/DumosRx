@@ -7,6 +7,7 @@ use App\Exceptions\StorefrontStockUnavailableException;
 use App\Models\Notification;
 use App\Models\OnlineOrder;
 use App\Models\OnlineOrderItem;
+use App\Models\Product;
 use App\Models\Service;
 use App\Models\StockBatch;
 use App\Models\Store;
@@ -25,6 +26,7 @@ class StorefrontCheckoutService
         private readonly StorefrontCatalogService $catalogService,
         private readonly StorefrontPaymentService $paymentService,
         private readonly StorefrontOrderNotifier $notifier,
+        private readonly StorefrontAddonPricer $addonPricer,
     ) {}
 
     public function availableQuantity(Store $store, string $productId): float
@@ -45,17 +47,32 @@ class StorefrontCheckoutService
     /**
      * @param  array<int, array<string, mixed>>  $orderItems
      * @param  array<string, string>  $productNames
+     * @param  Collection<string, Product>|null  $products  keyed by id, carrying track_stock and is_available
      */
-    public function checkAvailability(Store $store, array $orderItems, array $productNames): ?JsonResponse
+    public function checkAvailability(Store $store, array $orderItems, array $productNames, ?Collection $products = null): ?JsonResponse
     {
+        $requestedByProduct = [];
         foreach ($orderItems as $item) {
             if (empty($item['product_id'])) {
                 continue;
             }
+            $productId = (string) $item['product_id'];
+            $requestedByProduct[$productId] = ($requestedByProduct[$productId] ?? 0) + (int) ($item['quantity'] ?? 0);
+        }
 
-            if ($this->availableQuantity($store, $item['product_id']) < $item['quantity']) {
-                $name = $productNames[$item['product_id']] ?? 'this item';
+        foreach ($requestedByProduct as $productId => $totalQuantity) {
+            $product = $products?->get($productId);
+            $name = $productNames[$productId] ?? 'this item';
 
+            if ($product?->is_available === false) {
+                return response()->json(['message' => "{$name} is not available right now."], 422);
+            }
+
+            if ($product?->track_stock === false) {
+                continue;
+            }
+
+            if ($this->availableQuantity($store, $productId) < $totalQuantity) {
                 return response()->json([
                     'message' => "Insufficient stock for {$name}.",
                 ], 422);
@@ -66,47 +83,88 @@ class StorefrontCheckoutService
     }
 
     /**
-     * @param  array<int, array{product_id?: ?string, service_id?: ?string, quantity: int}>  $items
+     * @param  array<int, array<string, mixed>>  $items
      * @return array{0: float, 1: array, 2: ?JsonResponse, 3: array<string, string>}
      */
     public function priceCart(Store $store, array $items): array
     {
-        $productIds = collect($items)->filter(fn ($item) => empty($item['service_id']))->pluck('product_id')->unique();
+        $productIds = collect($items)->filter(fn ($item) => empty($item['service_id']))->pluck('product_id')->unique()->values();
         $products = $productIds->isEmpty() ? collect() : $this->catalogService->storeProducts($store)
             ->whereIn('id', $productIds)
             ->get()
             ->keyBy('id');
 
         if ($products->count() !== $productIds->count()) {
+            $standaloneError = $this->addonPricer->standaloneAddonError($store, $productIds->diff($products->keys()));
+            if ($standaloneError) {
+                return [0.0, [], $standaloneError, []];
+            }
             abort(404);
         }
 
         $services = $this->bookableServices($store, collect($items)->pluck('service_id')->filter()->unique());
+        $hasAddons = collect($items)->contains(fn ($item) => ! empty($item['addons']));
+        $addonLinks = $hasAddons ? $this->addonPricer->addonProductsForParents($store, $productIds) : collect();
 
-        $totalAmount = 0;
+        $totalAmount = 0.0;
         $orderItems = [];
+        $availabilityProducts = $products->all();
         $productNames = $products->pluck('name', 'id')->all();
 
-        foreach ($items as $item) {
-            $isService = ! empty($item['service_id']);
-            $unitPrice = $isService ? (float) $services[$item['service_id']]->price : $products[$item['product_id']]->selling_price;
-            $subtotal = $unitPrice * $item['quantity'];
-            $totalAmount += $subtotal;
+        foreach ($items as $index => $item) {
+            if (! empty($item['service_id'])) {
+                $unitPrice = (float) $services[$item['service_id']]->price;
+                $subtotal = round($unitPrice * $item['quantity'], 2);
+                $totalAmount = round($totalAmount + $subtotal, 2);
+
+                $orderItems[] = [
+                    'service_id' => $item['service_id'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $unitPrice,
+                    'subtotal' => $subtotal,
+                ];
+
+                continue;
+            }
+
+            $parentId = (string) $item['product_id'];
+            $lineKey = 'line-'.$index;
+            $parentUnitPrice = (float) $products[$parentId]->selling_price;
+            $parentSubtotal = round($parentUnitPrice * $item['quantity'], 2);
+            $totalAmount = round($totalAmount + $parentSubtotal, 2);
 
             $orderItems[] = [
-                ($isService ? 'service_id' : 'product_id') => $isService ? $item['service_id'] : $item['product_id'],
+                'line_key' => $lineKey,
+                'product_id' => $parentId,
                 'quantity' => $item['quantity'],
-                'unit_price' => $unitPrice,
-                'subtotal' => $subtotal,
+                'unit_price' => $parentUnitPrice,
+                'subtotal' => $parentSubtotal,
             ];
+
+            if (! empty($item['addons'])) {
+                [$addonLines, $addonsSubtotal, $addonError] = $this->addonPricer->priceForParent(
+                    $parentId,
+                    $lineKey,
+                    (int) $item['quantity'],
+                    $item['addons'],
+                    $addonLinks,
+                    $availabilityProducts,
+                    $productNames,
+                );
+                if ($addonError) {
+                    return [0.0, [], $addonError, $productNames];
+                }
+                $totalAmount = round($totalAmount + $addonsSubtotal, 2);
+                array_push($orderItems, ...$addonLines);
+            }
         }
 
-        $stockError = $this->checkAvailability($store, $orderItems, $productNames);
+        $stockError = $this->checkAvailability($store, $orderItems, $productNames, collect($availabilityProducts));
         if ($stockError) {
             return [0.0, [], $stockError, $productNames];
         }
 
-        return [(float) $totalAmount, $orderItems, null, $productNames];
+        return [round((float) $totalAmount, 2), $orderItems, null, $productNames];
     }
 
     /**
@@ -199,7 +257,10 @@ class StorefrontCheckoutService
             $order = DB::transaction(function () use ($store, $validated, $totalAmount, $paymentStatus, $orderItems, $productNames, $intent) {
                 Store::where('id', $store->id)->lockForUpdate()->first();
 
-                $stockError = $this->checkAvailability($store, $orderItems, $productNames);
+                $flags = Product::whereIn('id', collect($orderItems)->pluck('product_id')->filter()->all())
+                    ->get(['id', 'track_stock', 'is_available'])
+                    ->keyBy('id');
+                $stockError = $this->checkAvailability($store, $orderItems, $productNames, $flags);
                 if ($stockError) {
                     throw new StorefrontStockUnavailableException($stockError);
                 }
@@ -226,7 +287,7 @@ class StorefrontCheckoutService
                     'synced_at' => now(),
                 ]);
 
-                $order->items()->createMany($orderItems);
+                $this->addonPricer->persistOrderItems($order, $orderItems);
 
                 if ($intent) {
                     $locked->update([

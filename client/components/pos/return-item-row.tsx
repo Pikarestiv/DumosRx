@@ -50,8 +50,14 @@ export function ReturnItemRow({
   const fullyReturned = maxQty <= 0;
   const restockQty = Math.max(0, quantity - discardQuantity);
 
+  const isChildAddon = Boolean(item.parent_line_id);
+
   return (
-    <TableRow className={fullyReturned ? "opacity-50" : undefined}>
+    <TableRow
+      data-sale-item-id={item.id}
+      data-parent-line-id={item.parent_line_id ?? undefined}
+      className={`${fullyReturned ? "opacity-50" : ""} ${isChildAddon ? "bg-muted/20" : ""}`.trim() || undefined}
+    >
       <TableCell>
         <input
           type="checkbox"
@@ -61,9 +67,15 @@ export function ReturnItemRow({
           disabled={fullyReturned}
         />
       </TableCell>
-      <TableCell className="font-medium">
+      <TableCell className={`font-medium ${isChildAddon ? "pl-8 text-muted-foreground" : ""}`}>
         <div className="flex items-center gap-1.5 flex-wrap">
+          {isChildAddon && <span className="text-muted-foreground">+</span>}
           <ProductName name={item.product_name || ""} />
+          {isChildAddon && (
+            <span className="text-[10px] bg-primary/10 text-primary font-medium px-1.5 py-0.5 rounded border border-primary/20">
+              Add-on
+            </span>
+          )}
           {isSpotSourced && (
             <span className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 font-medium px-1.5 py-0.5 rounded border border-amber-500/20">
               Spot-Sourced

@@ -64,7 +64,7 @@ const STANDALONE_ACTIONS: Record<string, string> = {
   STOCK_DAMAGED: "Marked stock as damaged",
   BATCH_COST_CORRECTED: "Corrected batch cost price",
   BATCH_DETAILS_CORRECTED: "Corrected batch details",
-  TILL_RELINK_CODE_ISSUED: "Issued till re-link code",
+  TILL_RELINK_CODE_ISSUED: "Issued a code to link a device",
 };
 
 const ACTION_VERBS: Record<string, string> = {
@@ -75,6 +75,8 @@ const ACTION_VERBS: Record<string, string> = {
   STOCK_ADJUSTMENT: "Adjusted",
   BATCH_COST_CORRECTED: "Corrected",
   BATCH_DETAILS_CORRECTED: "Corrected",
+  MARK_UNAVAILABLE: "Marked unavailable",
+  MARK_AVAILABLE: "Marked available",
 };
 
 export function describeActionVerb(action: string): string {

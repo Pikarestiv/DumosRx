@@ -2,6 +2,7 @@ import { query, execute } from "../core";
 import { recordDeferredStockDelta } from "./deferred-stock-deltas";
 import { toPulledRow, holdsCursorAfterUniqueSkip } from "./pull-records";
 import type { SkippedRecord } from "./pull-skip-report";
+import { removeNumericIdAuditLogTwins } from "./pull-audit-log-twins";
 
 // A-271: a stock_batches edit that only moved quantity has nothing a pulled row could overwrite, since the pull drops quantity.
 export const QUANTITY_ONLY_BATCH_KEYS = ["id", "quantity", "updated_at", "_version", "_synced"] as const;
@@ -52,6 +53,8 @@ export async function applyPulledRecord(
     const recordId = id as string;
 
     const { data, columns, values } = toPulledRow(table, rawData, validColumns);
+
+    if (table === "audit_logs" && !_deleted) await removeNumericIdAuditLogTwins(recordId, data);
 
     // Check if record already exists to preserve local-only columns (e.g. is_initialized, theme, license_token)
     const exists = await query<{ 1: number }>(

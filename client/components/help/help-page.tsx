@@ -28,6 +28,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { useSubmitFeedbackMutation } from "@/lib/hooks/use-submit-feedback-mutation";
 import { useAssistantPanel } from "@/lib/store/use-assistant-panel";
 import { GUIDES_URL, SUPPORT_EMAIL } from "@/lib/constants";
+import { ACCOUNT_MANAGER_ROUTE } from "@/lib/constants/settings-tabs";
 
 export function HelpPage() {
   const router = useRouter();
@@ -105,7 +106,7 @@ export function HelpPage() {
             </h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Browse concise guides with video walkthroughs covering POS Spot Sourcing,
-              selling without stock, inter-branch transfers, instant till relinking, cycle counts,
+              selling without stock, inter-branch transfers, instant device relinking, cycle counts,
               and daily closing. Opens in an external browser tab so your active register session stays open.
             </p>
           </div>
@@ -161,7 +162,7 @@ export function HelpPage() {
             </h3>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Need direct help with your pharmacy account, subscription, hardware setup,
-              or till reconnection? Contact our team directly:
+              or device reconnection? Contact our team directly:
             </p>
             <div className="space-y-2 pt-1 text-sm text-foreground">
               <div className="flex items-center gap-2">
@@ -176,15 +177,15 @@ export function HelpPage() {
           </div>
           <div className="pt-6 space-y-2">
             <p className="text-xs text-muted-foreground">
-              You can also message your dedicated CRM onboarding agent directly on WhatsApp.
+              You can also message your account manager directly on WhatsApp.
             </p>
             <div>
               <Button
                 variant="link"
                 className="p-0 has-[>svg]:px-0 h-auto text-primary text-xs font-semibold gap-1 hover:underline cursor-pointer"
-                onClick={() => router.push("/settings/business-info#contact-specialist")}
+                onClick={() => router.push(ACCOUNT_MANAGER_ROUTE)}
               >
-                <span>View your Contact Specialist in Business Info</span>
+                <span>See your account manager in Help &amp; support</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </div>

@@ -78,3 +78,36 @@ Allowed statuses: `Idea` | `To Investigate` | `Under Evaluation` | `Approved` | 
 - **Recommendation:** run a read-only design pass with mockups first, then build products, then services.
 - **Dependencies:** `client/components/products/product-actions-menu.tsx`, `bulk-show-online-actions.tsx`, `use-bulk-show-online-mutation.ts`, `lib/db/queries/product-visibility.ts`; roadmap pointer: `FEATURE_ROADMAP_SPEC.md`, "Select mode with batch actions".
 
+### PO-010 — Online LLM Function-Calling Router for DumosAI (Hugging Face Primary + Offline Fallback)
+- **Status:** `Idea` (raised 2026-12-06)
+- **Problem:** DumosAI (`client/lib/assistant/router.ts`) is an offline deterministic intent router (`intentRouterBrain` -> `TOOL_REGISTRY`), which guarantees offline availability, zero latency, RBAC checks (`authorizeToolCall`), and truthful local SQLite numbers, but returns a no-match/ambiguous reply when users phrase questions outside hardcoded patterns.
+- **Idea:** Run `intentRouterBrain` locally first (~1 ms, zero quota). Only when it returns `none` or `ambiguous` and the device is online, send the user's question + allowed `TOOL_REGISTRY` schema to a **Laravel-proxied Hugging Face function-calling endpoint** (strictly returning `{ tool, args }`, never generating answers), then execute locally through `authorizeToolCall()` against SQLite.
+- **Trade-offs & Guardrails:**
+  - **Single provider to start:** No need to wire Gemini/Groq initially—just wrap the HF call behind one small server-side adapter so switching providers later is a 1-file change if free-tier limits/cold starts bite.
+  - **Privacy:** Send only the user prompt and tool/argument schema—never inventory counts, sales figures, customer names, or prescriptions.
+  - **Timeouts:** Give the remote HF call a short timeout (~2–3s) so cold starts or 429s cleanly fall back to the local no-match/ambiguous reply without blocking the till.
+
+### PO-011 — On-Demand Product Images & R2-Linked Catalog Suggestions
+- **Status:** `Idea` (raised 2026-12-06)
+- **Problem:** Stores onboarding onto the online storefront often lack product photos, and `client/lib/constants/suggestions.ts` initializes product metadata without an image.
+- **Idea (Batch-fill on hold):**
+  1. **Name-linked R2 CDN images for `suggestions.ts`:** Keep `suggestions.ts` lightweight (product names/metadata only, no image files in the client bundle) and resolve shared curated images on Cloudflare R2 (`ProductImageService`) by product name/key when a suggested product is created.
+  2. **Per-product on-demand image lookup / generation:**
+     - **Real retail/pharmacy SKUs:** Hugging Face hosts generative/vision models (e.g. CLIP ranking, FLUX/SDXL), **not** a web image search engine. For real branded products, fetch real candidate photos via Open Food/Beauty Facts, stock photo APIs (Unsplash/Pexels for generic food/fashion), or web image search APIs—letting the owner pick from top results before saving to R2.
+     - **Unbranded food / made-to-order items:** Optional `"Generate image"` preview via HF text-to-image for dishes/custom crafts (never for regulated pharmacy packaging).
+- **Decision Note:** Hold off on catalog-wide batch auto-fill for now; focus on per-product on-demand + shared curated R2 assets for `suggestions.ts`.
+- **Dependencies:** `laravel-server/app/Services/ProductImages/ProductImageService.php`, `client/lib/constants/suggestions.ts`, `client/components/products/product-details/product-image-section.tsx`.
+
+### PO-012 — "Stock looks wrong" flag for cashiers on tracked items
+- **Status:** `Idea` (raised 2026-12-10, while narrowing the POS availability toggle to made-to-order items)
+- **Problem:** A cashier who finds the shelf empty while the app shows stock has no good move. The Sold out toggle used to be the escape hatch, which hid the item without correcting the count or telling anyone. It is now limited to untracked items, so tracked items have no quick way to say the number is wrong.
+- **Idea:** a "Stock looks wrong" action on a tracked item's POS card (permission `process_sales`) that records who flagged it and what they saw, notifies a manager, and leaves the item sellable. A manager resolves it with a stock adjustment or a cycle count.
+- **Open questions:** whether to keep the item sellable or block it until resolved, how it reaches the owner (Action Center card, notification, both), and whether it feeds the stock-loss metric (`docs/STOCK_LOSS_METRIC.md`).
+- **Dependencies:** stock adjustments, Action Center, the permission catalog (see `PO-` items on permissions if a dedicated key is wanted).
+
+### PO-013 — "Waiting to sync" list on Data & sync
+- **Status:** `Idea` (raised 2026-12-10, after a branch's store-type change sat in the queue for a day with 18 retries and the only trace was a "1 Change Unsynced" card, `A-465`)
+- **Problem:** The dashboard card and the sidebar pill give a pending count and nothing else. Data & sync shows only the last sync time, so an owner or support agent cannot see what is waiting, how long it has waited, or why it keeps failing. The detail exists in `_sync_queue` (`table_name`, `record_id`, `operation`, `retry_count`, `last_error`, `created_at`) and in the API log, and is only readable from the browser console or the support-only diagnostics console (`/inspect`, `settings/diagnostics`).
+- **Idea:** a "Waiting to sync" section on Data & sync listing each queued change in plain words (for example "Changed business type for Pikalocal 2, waiting since 09/12/2026 23:40, retried 18 times"), with the last error in a short readable form and a Retry now action. Items with many retries could raise a card in the Action Center instead of a bare count.
+- **Open questions:** how to describe each table's changes in plain language (reuse `describeActivity`?), whether `last_error` text is safe to show owners (server messages can include SQL, so it needs a mapped, readable form), whether the list is owner-only or also shown to staff, and whether "Retry now" should bypass the retry back-off.
+- **Dependencies:** `_sync_queue` (`client/lib/db/sync-engine/queue-state.ts`), the unsynced Action Center card (`use-action-center-alerts.ts`), the diagnostics console (`components/settings/device-diagnostics.tsx`), `docs/SYNC_CRASH_REPORT_POLICY.md` on what error text may leave the device.

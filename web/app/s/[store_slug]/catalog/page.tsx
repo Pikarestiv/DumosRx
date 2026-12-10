@@ -69,6 +69,7 @@ export default async function StorefrontCatalogPage({
           currency={store.currency}
           whatsapp={storefront?.whatsapp}
           phone={store.phone}
+          storeType={store.store_type}
           initialData={initialCatalog}
         />
       </main>

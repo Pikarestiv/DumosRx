@@ -624,6 +624,21 @@ passes is not a real column and is silently dropped, so never assert on it.
 
 Covered by `tests/Feature/Admin/AdminUserProfileUpdateTest.php`.
 
+## Editing a store's profile (`PUT /admin/stores/{id}`, super_admin only)
+
+`AdminStoreProfileController::update` → `AdminStoreProfileService::updateStoreProfile()`
+lets a `super_admin` update editable profile columns (`name`, `store_type`,
+`address`, `location`, `phone`, `email`, `currency`, `timezone`,
+`vat_percentage`, `pcn_license`, `registration_number`) and `prohibited`s
+`status`, `user_id`, `store_slug`, `is_demo`, `subscription_tier`, and Paystack
+account columns. Only actual changed fields save and write a
+`STORE_PROFILE_UPDATED` `ActivityLog` diff; any save calls `SyncRowStamp::bump()`
+so tills pull the change and stamps `storefront_dirty_at` when published fields
+(`store_type`/`currency` included) change. `AdminStoreDetailService::ownerPayload`
+also exposes `first_name` and `last_name` so `StoreOwnerCard` can edit the owner
+via `PUT /admin/users/{id}` without sending `role`. Covered by
+`tests/Feature/Admin/AdminStoreProfileUpdateTest.php`.
+
 ## Deleting a platform user: the guard sits on the service, not the dialog
 
 `DELETE /admin/users/{id}` (`AdminUserController::deleteUser` →
@@ -883,6 +898,8 @@ from the dashboard (`/refresh` renames everything `web`), hence the role rule.
 - `login()`, `register()`, and `consumeRelinkCode()` store `X-Device-Id` (or `device_id`) on the minted token. If omitted (e.g. web browser), a persistent `DRX-WEB-...` (or `DRX-...`) identifier is generated.
 - `GET /sessions` (`SessionController::index`) returns `device_id` alongside `id`, `name`, `ip_address`, `user_agent`, `last_used_at`, `created_at`, `is_current`.
 - Legacy rows without a `device_id` were backfilled in migration; `SessionController` also falls back to `UserDevice` where unambiguous.
+- Since 2026-12-10 each session also returns `store_id`, `store_name` (the branch the device last synced as, from `user_devices.store_id` for that user and device) and `device_label` (the `device_nicknames` name, else the sniffed `user_devices.device_label`, via `ResolvesDeviceLabels`); all three are null for a device that has never synced. Additive, so older clients ignore them.
+- `PUT /sessions/{id}/name` (`SessionController::rename`, body `name`, max 60, blank clears) sets the device's nickname for that branch through `DeviceNicknameService`. Owner of that branch only (403 otherwise); 404 for a token that isn't the caller's; 422 if the device has never synced.
 
 ### Audit item sync writes in bulk (2026-11-16)
 
@@ -940,11 +957,11 @@ Checkout and checkout/initialize use `resolveBranch(..., requireExplicitMatch: t
 with two or more live branches; the web build makes branch pages from it. The primary branch
 is the brand's front door, so it has a slug but its canonical URL is the brand root.
 
-### Store types (`stores.store_type`, expanded 2026-11-27)
+### Store types (`stores.store_type`, expanded 2026-11-27; added `restaurant` 2026-12-05)
 
 `App\Support\StoreTypes::IDS` is the one list of store types, in display order:
 `pharmacy, supermarket, grocery, general, beauty, hardware, fashion, electronics,
-auto_parts, stationery, agro, other`. `StoreTypes::rule()` validates register
+auto_parts, stationery, agro, restaurant, other`. `StoreTypes::rule()` validates register
 (`RegistersAccounts`) and `POST/PUT /stores` (`Web\StoreController`); anything else is
 still a 422, as before. `LEGACY_IDS = ['retail']` stays accepted because older desktop
 bundles wrote it from the setup wizard; drop it once no `stores` row holds `retail` and
@@ -2047,8 +2064,12 @@ on the server; the till and web only lock, hide and explain.
 ### Online listing cap
 
 - **What counts:** products with `store_id` = the store, `show_online = true`,
-  not soft-deleted. POS inventory, hidden products and other branches never
-  count. The cap applies only while the store's `online_store_enabled` is on
+  `is_controlled = false` (A-441), not soft-deleted, one slot per size group
+  (`variant_group`, per store) plus one per ungrouped product. POS inventory,
+  hidden products and other branches never count. A new member of a group
+  that already has a listed member in the same store is never withheld; the
+  trim keeps or unlists whole groups (ranked at their best seller) and the
+  relist brings back whole groups, including members added after the trim. The cap applies only while the store's `online_store_enabled` is on
   and its plan has a `max_online_products`. Store-less legacy products are not
   capped.
 - **Sync push** (`StorefrontListingCap::withholdsListing()`, called in
@@ -2128,8 +2149,8 @@ config list rather than by plan name in code:
 - **One preset (`allowed_presets: 'store_type_default'`).**
   `StorefrontThemes::defaultPresetFor()` mirrors web's
   `resolveStorefrontPreset()` over the payload's `StoreTypes::normalize()`d
-  type, and the till's `presetFor()`: only `pharmacy` gets `clinic`; an empty
-  or unknown type reads as `general`, so `workshop`. `forStore()` passes the
+  type, and the till's `presetFor()`: `pharmacy` gets `clinic`, `restaurant`
+  gets `market`; an empty or unknown type reads as `general`, so `workshop`. `forStore()` passes the
   branch's type; `forOwner()` without one reads the storefront's primary
   store. The plan map has no store, so its Starter entry shows `workshop`;
   the per-owner `entitlements` from
@@ -2162,6 +2183,35 @@ Coverage: `StorefrontStarterTierTest` (Starter: opt-in, cap, trim and relist, ch
 `SystemConfigSeederPlansTest`. Storefront tests about isolation or payments
 rather than plans use `Tests\Concerns\BuildsStorefrontPlans::grantEveryStorefrontEntitlementToEveryPlan()`
 so a planless owner keeps a full storefront.
+
+## Menu-item product flags (restaurant phase 1A, 2026-12-05)
+
+`products.track_stock`, `is_available` and `is_addon` are nullable booleans with
+no default; NULL means the old behaviour (tracked, available, a normal item).
+Never test them with `empty()`. `ProductBehaviourGuard::corrects()` runs beside
+`withholdsListing()` before `save()` on sync push INSERT and UPDATE; when it
+changes the row, `stampWithheld()` re-versions it so the till pulls the server
+value back:
+
+- `variant_group` is trimmed, lowercased and cut to 100 characters (MySQL
+  compares it case-insensitively, SQLite does not); blank becomes NULL.
+- `is_addon` is active in Phase 1B (`restaurant` stores only; forced to NULL
+  for non-restaurant stores, and cannot become true while the product already
+  has active `product_addons` children).
+- `product_addons` enforces a DB unique constraint on `(parent_product_id, addon_product_id)`
+  and reuses/reactivates soft-deleted rows idempotently (`ProductAddon`; on sync push
+  `ProductAddonLinkService::saveOrRecoverConflict()` / `reviveIfDeleted()`), validates
+  same-store ownership on sync push, pulls ONLY for `restaurant` stores and
+  `super_admin` (`ProductAddonLinkService::includeInPull()`, `CountsSyncedTableRows`), and dirties parent
+  storefronts even on soft-delete restore. `StorefrontAddonPricer` validates
+  linked `addons[].per_unit_quantity`, rejects standalone `is_addon` orders,
+  and persists `online_order_items.parent_line_id` + `sale_items.parent_line_id`.
+- `track_stock = false` is allowed across all 12 non-pharmacy verticals (`DEC-012`) and reverts to `true` only when the row's `store_id` names a known `pharmacy` store (a store-less row is left alone), or when a tracked or NULL row switches off while its active, non-deleted batches hold stock. This runs on every write, so switching a store's category among non-pharmacy verticals preserves existing untracked items, whereas switching to `pharmacy` reverts untracked items on their next write. If one push carries the switch before the sale that drains the stock, the switch is reverted (the batch still held stock); the till re-pulls the tracked value and the owner switches again. `default_cost_price` (nullable decimal, negative/blank normalised to `NULL`, `0` preserved distinctly) holds an optional Estimated Unit Cost used only when `track_stock = false`; tracked products always use batch costing.
+
+Push never refuses a sale row because of these flags. No server endpoint
+outside sync push writes `is_available`; any future one must stamp
+`SyncRowStamp::for('products')`. Coverage: `ProductBehaviourGuardTest`,
+`MenuItemColumnsSyncTest`, `ProductPartialUpdateDefaultsTest`.
 
 ## Sync push refusals are recorded once, from `$failed`, after the outer commit
 
@@ -3636,6 +3686,76 @@ reported 7 for a single account.
   is the failure that previously deactivated staff and sent suspension
   notifications to accounts merely mid-renewal. If you ever change the grace
   source, change it in both places.
+
+## Subscription expiry reminder emails (`subscriptions:remind`)
+
+`SendSubscriptionReminders`, scheduled daily at 10:00 Africa/Lagos
+(09:00 UTC), emails the account owner before a trial or paid subscription ends
+and once after it lapses. Mail: `SubscriptionExpiryReminderMail`, view
+`emails/subscription/expiry_reminder.blade.php` (extends `emails.layouts.master`,
+sent synchronously like `funnel:remind`).
+
+- **Cadence lives in one place:** `App\Support\SubscriptionReminderCadence::DAYS_BEFORE_END`.
+  There is no billing-cycle column, so the cycle is inferred from the row's term
+  (`end_date - start_date`): paid ≥ 180 days is `yearly` (30, 14, 7, 3, 2, 1),
+  other paid is `monthly` (7, 3, 2, 1), trials over 14 days use `trial`
+  (7, 3, 2, 1), trials of 14 days or less use `short_trial` (3, 2, 1). Milestone
+  `0` is the single "expired, in grace" notice, sent once between `end_date`
+  and `end_date + grace_period_days`; nothing is sent after grace.
+- **Days left are UTC calendar days** (`startOfDay` diff in Carbon), so the
+  1-day email truthfully says "tomorrow". Never compute this with MySQL `NOW()`.
+- **Dates are date-only (`DD/MM/YYYY`), the UTC calendar day of `end_date`**
+  (grace end = that day + `grace_period_days`), never a time or "UTC". This is
+  the same calendar the days-left count uses, so the date can never contradict
+  the subject ("tomorrow" always names tomorrow's date). An `end_date` late in
+  the UTC evening falls on the next day in Lagos, so the shown date is at most
+  one day early, never late.
+- **What stops on Free is one map:** `SubscriptionExpiryReminderMail::LOST_ON_FREE`,
+  keyed by lowercased `plan_name` (trials use their tier's list). Each line is
+  backed by enforcement: cloud sync (`SyncGate::validateSync`), staff cap 1
+  (`SubscriptionService::enforceStaffLimits`, oldest kept), storefront
+  (`StorefrontEntitlements`, Pro/Enterprise only; Starter's seed has
+  `store_url` off), Procurement/Expenses/advanced reports/loyalty/AI assistant
+  (client `useFeatureGate`), end-of-day email (`SendEndOfDaySummaries`). Update
+  it when the seed tiers in `database/seeders/data/subscription_plans.json`
+  change. An unmapped plan gets one general sentence instead of the list.
+- **The grace notice** (milestone `0`) says the plan's features keep working
+  until the grace end date and then the account moves to the Free plan, which
+  is what `resolveEffectivePlan()` does: after grace it returns `free`, whether
+  or not `subscriptions:expire` has flipped the status yet; the till is not
+  locked (`LicenseGuard` lets an expired subscription through as Free).
+  `SubscriptionExpiryReminderMailTest` renders every plan, trial/paid,
+  milestone and WhatsApp combination and fails on placeholders, raw values,
+  times or relative links.
+- **Idempotent and re-armable:** each send claims a row in
+  `subscription_reminders` (unique `subscription_id + milestone + end_date`)
+  via `insertOrIgnore` before mailing; a failed send deletes its claim, logs, and
+  the run continues. Changing `end_date` (an extension) re-arms every milestone.
+  Server-only table, not synced.
+- **Catch-up never bursts:** the due milestone is the *smallest* cadence entry
+  ≥ days left, so a missed scheduler run sends only the most recent milestone.
+- **Skipped:** non-`active` rows (cancelled/expired), `Free` plan, rows the owner
+  has already renewed (another `active` row with a later `end_date`, since
+  checkout creates a new row rather than extending), inactive/deleted owners or
+  owners with no email, owners with any demo store, and owners whose stores are
+  all suspended.
+- **Links come from config, never the template:** billing button =
+  `config('app.client_app_url')/settings/billing` (`CLIENT_APP_URL`), pricing =
+  `config('app.frontend_url')/#pricing` (`FRONTEND_URL`). The WhatsApp line uses
+  the owner's resolved account manager (`AccountManagerController::resolveFor()`:
+  `account_manager_id` → `registered_by_id` → `default_account_manager_id`) and
+  their `phone` (leading `0` becomes `234`, same as the client's
+  `contact-specialist-card.tsx`); the line is omitted when no phone resolves.
+- `php artisan subscriptions:remind --dry-run` lists recipients without sending
+  or recording anything.
+
+## Billing access (manage_billing)
+
+`App\Services\BillingAccess::allows()` is the one rule: the account owner (`store_owner` / `super_admin`, or a user who owns a store) or a user whose own permission group holds `manage_billing`. A user with no group is refused; there is no role fallback. The `billing` middleware alias (`CanManageBilling`) applies it to `/subscription/{validate-coupon,pay,verify,billing-history,referral-stats}` and answers 403 with `message: "Only the owner, or someone the owner allows, can manage billing."`, which older clients surface as-is. `/subscription/status` and `/subscription/verify-license` stay open to every signed-in user because every device reads them.
+
+Those five actions act on the owner's account (`SubscriptionController::billingOwner()` via `getSubscriptionOwner()`), so a delegate's payment creates the owner's transaction and subscription, spends the owner's referral credits and shows the owner's history. `manage_billing` is not in the Admin default (`PermissionGroupSeeder`), and migration `2026_12_10_000001_strip_unused_manage_billing_from_permission_groups` removed it from every existing group with a `_version` bump. Danger zone and `/dashboard/reset` do not consult it. See DEC-015 and `tests/Feature/BillingAccessTest.php`.
+
+`/dashboard/reset` (cloud data reset) is owner-only through `BillingAccess::isOwner()` since DEC-016: the staff `admin` role gets 403 "Only the account owner can reset cloud data." `GET /stores` returns raw `Store` rows, so `status` there is the suspension column; the app derives Online / Offline from `last_sync_at` (`tests/Feature/StoreListSyncTimeTest.php`).
 
 ## `POST /subscription/verify-license` is scoped to the caller's own account
 

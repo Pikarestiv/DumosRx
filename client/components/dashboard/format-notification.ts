@@ -15,8 +15,8 @@ const ACTION_TITLE_MAP: Record<string, string> = {
   PO_DRAFT_EDITED: "Purchase Order Updated",
   PO_CLOSED_SHORT: "Purchase Order Closed Short",
   PO_RECOVERED_COPY: "Purchase Order Recovered Copy",
-  TILL_RELINK_CODE_ISSUED: "Till Relink Code Issued",
-  TILL_RELINK_CODE_ISSUED_BY_ADMIN: "Till Relink Code Issued",
+  TILL_RELINK_CODE_ISSUED: "Device Link Code Issued",
+  TILL_RELINK_CODE_ISSUED_BY_ADMIN: "Device Link Code Issued",
   SALE_RETURN: "Sale Return Processed",
   STOCK_ADJUSTMENT: "Stock Adjustment",
   STOCK_EXPIRED: "Stock Marked as Expired",
@@ -72,8 +72,8 @@ export function formatNotificationDescription(description: string, title?: strin
     return `${formattedAction} on ${formattedTable}.`;
   }
 
-  if (trimmed.toLowerCase() === "till re-link code issued") {
-    return "A one-time re-link code was generated for your till.";
+  if (trimmed.toLowerCase() === "till re-link code issued" || trimmed.toLowerCase() === "device link code issued") {
+    return "A one-time code to link a device was generated.";
   }
 
   if (title?.includes("_")) {

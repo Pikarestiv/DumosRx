@@ -39,6 +39,7 @@ function runWithErrorToast(task: () => Promise<void>, failureMessage: string) {
 }
 
 interface CatalogListProps {
+  notCountedLabel?: string;
   isLoading?: boolean;
   /** The catalog read itself failed, as opposed to returning zero rows. */
   loadFailed?: boolean;
@@ -68,6 +69,7 @@ export function CatalogList({
   totalCount,
   isFuzzyFallback,
   formatCurrency,
+  notCountedLabel,
   onSelectProduct,
   onEditProduct,
   selectedProductId,
@@ -283,6 +285,7 @@ export function CatalogList({
                 >
                   <CatalogRow
                     product={product}
+                    notCountedLabel={notCountedLabel}
                     isSelected={selectedProductId === product.id}
                     isDesktop={isDesktop}
                     capsClass={capsClass}

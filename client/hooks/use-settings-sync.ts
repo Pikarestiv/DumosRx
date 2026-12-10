@@ -19,7 +19,7 @@ import {
   forceFullResync,
 } from "@/lib/db/sync-engine";
 import { failUnlessSucceeded } from "@/lib/db/sync-engine/sync-outcome";
-import { markRestoredForCloudLinkNotice } from "@/lib/utils/post-restore-notice";
+import { markRestoredForCloudLinkNotice, offerRestoreUndo, withdrawRestoreUndo } from "@/lib/utils/post-restore-notice";
 import { clearToken } from "@/lib/api/token-manager";
 
 export function useSettingsSync(
@@ -136,11 +136,12 @@ export function useSettingsSync(
           const { snapshotSucceeded } = await restoreDatabase(new Uint8Array(result));
           if (!snapshotSucceeded) {
             toast.warning(
-              "Restored, but couldn't save a pre-restore backup - \"Undo Last Restore\" won't be available for this one.",
+              "Restored, but couldn't keep a copy of the data from before, so this restore can't be undone.",
             );
           }
-          toast.success("Database restored successfully. Page will reload.");
+          toast.success("Restored from backup. The page will reload.");
           markRestoredForCloudLinkNotice();
+          if (snapshotSucceeded) offerRestoreUndo();
           setTimeout(() => window.location.reload(), 1500);
         } catch (err) {
           // Surfaces restoreDatabase()'s own validation message rather than a generic one.
@@ -161,7 +162,8 @@ export function useSettingsSync(
         toast.error("No previous restore to undo.");
         return;
       }
-      toast.success("Restore undone. Page will reload.");
+      withdrawRestoreUndo();
+      toast.success("Restore undone. The page will reload.");
       setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to undo the last restore.");

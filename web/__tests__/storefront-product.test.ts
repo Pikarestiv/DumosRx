@@ -21,6 +21,13 @@ describe("storefront stock hint", () => {
     expect(stockHint({ in_stock: false })).toEqual({ kind: "out" });
     expect(stockHint({})).toEqual({ kind: "unknown" });
   });
+
+  it("reads an item marked unavailable as out whatever its stock, and an untracked item without a quantity from the flag", () => {
+    expect(stockHint({ is_available: false, stock_quantity: 10 })).toEqual({ kind: "out" });
+    expect(stockHint({ is_available: false, in_stock: true })).toEqual({ kind: "out" });
+    expect(stockHint({ is_available: true, in_stock: true })).toEqual({ kind: "in" });
+    expect(stockHint({ stock_quantity: 10 })).toEqual({ kind: "in" });
+  });
 });
 
 describe("storefront price on request", () => {

@@ -29,3 +29,27 @@ export function consumePostRestoreCloudLinkNotice(isCloudLinked: boolean): boole
   }
   return justRestored && !isCloudLinked;
 }
+
+export function offerRestoreUndo(): void {
+  try {
+    sessionStorage.setItem(STORAGE_KEYS.restoreUndoOffered, "1");
+  } catch {
+    return;
+  }
+}
+
+export function isRestoreUndoOffered(): boolean {
+  try {
+    return sessionStorage.getItem(STORAGE_KEYS.restoreUndoOffered) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function withdrawRestoreUndo(): void {
+  try {
+    sessionStorage.removeItem(STORAGE_KEYS.restoreUndoOffered);
+  } catch {
+    return;
+  }
+}

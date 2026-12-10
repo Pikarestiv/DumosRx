@@ -1,21 +1,49 @@
 "use client";
 
+import { useState } from "react";
 import {
   Activity,
   CreditCard,
+  Pencil,
   Receipt,
   RefreshCw,
   Store as StoreIcon,
   User as UserIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import { DetailCard, DeviceIdValue, Field } from "./store-detail-primitives";
+import { StoreOwnerEditDialog } from "./store-owner-edit-dialog";
+import { StoreProfileEditDialog } from "./store-profile-edit-dialog";
 import type { AdminStoreDetail } from "@/lib/types/admin";
 
 export function StoreProfileCard({ store }: { store: AdminStoreDetail }) {
+  const viewerRole = useAdminAuthStore((state) => state.user?.role);
+  const canEdit = checkIsSuperAdmin(viewerRole);
+  const [editOpen, setEditOpen] = useState(false);
+
   return (
-    <DetailCard title="Store Profile" icon={<StoreIcon className="h-4 w-4" />}>
+    <DetailCard
+      title="Store Profile"
+      icon={<StoreIcon className="h-4 w-4" />}
+      action={
+        canEdit ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 rounded-xl text-xs font-bold"
+            onClick={() => setEditOpen(true)}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit Profile
+          </Button>
+        ) : null
+      }
+    >
       <div className="grid grid-cols-2 gap-4">
+        <Field label="Store Name" value={store.name} />
         <Field label="Store ID" value={store.id} mono />
         <Field label="Store Type" value={store.store_type} />
         <Field label="Address" value={store.address} />
@@ -39,15 +67,38 @@ export function StoreProfileCard({ store }: { store: AdminStoreDetail }) {
           </p>
         </div>
       ) : null}
+      {canEdit ? (
+        <StoreProfileEditDialog store={store} open={editOpen} onOpenChange={setEditOpen} />
+      ) : null}
     </DetailCard>
   );
 }
 
 export function StoreOwnerCard({ store }: { store: AdminStoreDetail }) {
   const owner = store.owner;
+  const viewerRole = useAdminAuthStore((state) => state.user?.role);
+  const canEdit = checkIsSuperAdmin(viewerRole) && owner !== null;
+  const [editOpen, setEditOpen] = useState(false);
 
   return (
-    <DetailCard title="Owner Account" icon={<UserIcon className="h-4 w-4" />}>
+    <DetailCard
+      title="Owner Account"
+      icon={<UserIcon className="h-4 w-4" />}
+      action={
+        canEdit ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 rounded-xl text-xs font-bold"
+            onClick={() => setEditOpen(true)}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit Owner
+          </Button>
+        ) : null
+      }
+    >
       {owner ? (
         <div className="grid grid-cols-2 gap-4">
           <Field label="Name" value={owner.name} />
@@ -71,6 +122,9 @@ export function StoreOwnerCard({ store }: { store: AdminStoreDetail }) {
           This store has no owner account attached.
         </p>
       )}
+      {canEdit && owner ? (
+        <StoreOwnerEditDialog owner={owner} open={editOpen} onOpenChange={setEditOpen} />
+      ) : null}
     </DetailCard>
   );
 }

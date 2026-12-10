@@ -19,6 +19,7 @@ export const STORAGE_KEYS = {
   pendingCrashes: "dumosrx_pending_crashes",
   clearedLegacyV2: "dumosrx_cleared_legacy_v2",
   justRestored: "dumos_just_restored",
+  restoreUndoOffered: "dumos_restore_undo_offered",
   lastAuditLogPrune: "dumos_last_audit_log_prune",
   lastSyncHealthCheck: "dumos_last_sync_health_check",
   syncHealthDeficitState: "dumos_sync_health_deficit_state",

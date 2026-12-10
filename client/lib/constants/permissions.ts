@@ -89,7 +89,7 @@ export const DEFAULT_GROUP_PERMISSIONS: Record<
   "admin" | "manager" | "specialist" | "sales_staff" | "auditor",
   string[]
 > = {
-  admin: PERMISSION_CATALOG.map((p) => p.key), // admin/store_owner-tier: everything
+  admin: PERMISSION_CATALOG.map((p) => p.key).filter((key) => key !== "manage_billing"), // everything but billing, which the owner grants by hand (DEC-015)
   manager: [
     "process_sales", "apply_discounts", "void_refund_sales", "override_price",
     "manage_products", "adjust_stock_counts", "manage_purchase_orders",
@@ -112,7 +112,7 @@ export const DEFAULT_GROUP_PERMISSIONS: Record<
     "view_stock_quantities",
     "edit_batch_details",
     // NOT: view_activity_log, manage_roles_permissions, manage_billing, factory_reset
-    // (checkCanViewAllActivity/checkCanFactoryReset both exclude "manager" today)
+    // (checkCanViewAllActivity excludes "manager"; cloud reset is owner-only)
   ],
   specialist: [
     "process_sales",
@@ -230,7 +230,7 @@ export const ALL_GROUP_PERMISSION_ADDITIONS: Record<number, string[]> = {
 // Hand-maintained; add a key here in the same commit as its first call site.
 // See client/AGENTS.md's "Enforced permissions" section.
 export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
-  "process_sales", // pos-layout-header.tsx, auth-context.tsx (canProcessSales); assistant my_sales_today tool + "Make a sale" help topic
+  "process_sales", // pos-layout-header.tsx, pos-availability-toggle.tsx, auth-context.tsx (canProcessSales); assistant my_sales_today tool + "Make a sale" help topic
   "apply_discounts", // pos-cart.tsx
   "void_refund_sales", // pos-transaction-history.tsx
   "override_price", // pos-cart-item.tsx
@@ -271,12 +271,12 @@ export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
   "view_all_expenses", // use-finance-data.ts (useExpenseList, useExpenseTotals)
   "manage_staff", // pos-layout-header.tsx, auth-context.tsx (isAdmin); assistant "Add a staff member" help topic
   "manage_roles_permissions", // permission-matrix.tsx
-  "manage_store_settings", // settings-tabs.ts (Business Info, Branches, Receipt Settings, Register Configs), appearance-settings.tsx; assistant "Change receipt settings" help topic
-  "manage_payment_accounts", // settings-tabs.ts (Payment Methods tab)
-  "manage_online_store", // store-profile-section.tsx, payment-methods-panel.tsx
-  "manage_billing", // settings-tabs.ts (Billing tab), system-settings.tsx
-  "backup_restore_data", // settings-tabs.ts (Data & Sync tab); assistant "Back up or restore data" help topic
-  "manage_device_settings", // settings-tabs.ts (System tab)
+  "manage_store_settings", // settings-tabs.ts (Business info, Branches, Receipts, Checkout), reports Branches tab; assistant "Change receipt settings" help topic
+  "manage_payment_accounts", // settings-tabs.ts (Payment methods page)
+  "manage_online_store", // settings-tabs.ts (Online store page), online-storefront-card.tsx, payment-methods-panel.tsx
+  "manage_billing", // settings-tabs.ts (Billing page, with the owner); server CanManageBilling middleware on /subscription/*
+  "backup_restore_data", // settings-tabs.ts (Data & sync page); assistant "Back up or restore data" help topic
+  "manage_device_settings", // settings-tabs.ts (App & updates page)
   "install_app_updates", // tauri/auto-updater.tsx
   "factory_reset", // device-danger-zone.tsx
 ]);

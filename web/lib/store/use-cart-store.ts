@@ -1,12 +1,52 @@
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import {
+  buildCartLineKey,
+  cartLineUnitTotal,
+  getCartLineId,
+  getCartProductId,
+} from "@/lib/storefront-cart-lines";
+
+export { buildCartLineKey, cartAddonSignature, cartLineUnitTotal, getCartLineId, getCartProductId } from "@/lib/storefront-cart-lines";
+
+export interface CartAddonItem {
+  productId: string;
+  name: string;
+  price: number;
+  perUnitQuantity: number;
+}
 
 export interface CartItem {
   id: string;
+  lineId?: string;
+  productId?: string;
   name: string;
   price: number;
   quantity: number;
   kind?: "service";
+  addons?: CartAddonItem[];
+}
+
+export function migrateCartState(persistedState: unknown, version: number): { carts: Record<string, CartItem[]> } {
+  if (version < 2 || !persistedState || typeof persistedState !== "object") {
+    return { carts: {} };
+  }
+  const rawCarts = (persistedState as { carts?: Record<string, unknown> }).carts;
+  if (!rawCarts || typeof rawCarts !== "object") {
+    return { carts: {} };
+  }
+  const migrated: Record<string, CartItem[]> = {};
+  for (const [slug, rawItems] of Object.entries(rawCarts)) {
+    if (!Array.isArray(rawItems)) continue;
+    migrated[slug] = rawItems
+      .filter((entry): entry is CartItem => Boolean(entry && typeof entry === "object" && "id" in entry))
+      .map((entry) => ({
+        ...entry,
+        lineId: entry.lineId || entry.id,
+        productId: entry.productId || entry.id,
+      }));
+  }
+  return { carts: migrated };
 }
 
 interface CartStore {
@@ -18,6 +58,7 @@ interface CartStore {
   /** Carry a cart to another scope when that scope is still empty (a brand cart becoming its main branch's cart). */
   moveCart: (from: string, to: string) => void;
   reconcilePrices: (storeSlug: string, prices: Record<string, number>) => void;
+  reconcileLines: (storeSlug: string, lines: CartItem[]) => void;
 }
 
 // Stable identity so `useCart` on an untouched store doesn't hand back a new
@@ -28,53 +69,78 @@ export const useCartStore = create<CartStore>()(
   persist(
     (set) => ({
       carts: {},
-      addItem: (storeSlug, item) => set((state) => {
-        const items = state.carts[storeSlug] ?? [];
-        const existingItem = items.find((i) => i.id === item.id);
-        const nextItems = existingItem
-          ? items.map((i) =>
-              i.id === item.id ? { ...i, quantity: i.quantity + item.quantity } : i
-            )
-          : [...items, item];
-        return { carts: { ...state.carts, [storeSlug]: nextItems } };
-      }),
-      removeItem: (storeSlug, id) => set((state) => ({
-        carts: {
-          ...state.carts,
-          [storeSlug]: (state.carts[storeSlug] ?? []).filter((i) => i.id !== id),
-        },
-      })),
-      updateQuantity: (storeSlug, id, quantity) => set((state) => ({
-        carts: {
-          ...state.carts,
-          [storeSlug]: (state.carts[storeSlug] ?? []).map((i) =>
-            i.id === id ? { ...i, quantity } : i
-          ),
-        },
-      })),
-      clearCart: (storeSlug) => set((state) => ({
-        carts: { ...state.carts, [storeSlug]: [] },
-      })),
-      moveCart: (from, to) => set((state) => {
-        const items = state.carts[from] ?? [];
-        if (items.length === 0 || (state.carts[to] ?? []).length > 0) return state;
-        return { carts: { ...state.carts, [from]: [], [to]: items } };
-      }),
-      reconcilePrices: (storeSlug, prices) => set((state) => ({
-        carts: {
-          ...state.carts,
-          [storeSlug]: (state.carts[storeSlug] ?? [])
-            .filter((i) => prices[i.id] !== undefined)
-            .map((i) => (i.price === prices[i.id] ? i : { ...i, price: prices[i.id] })),
-        },
-      })),
+      addItem: (storeSlug, item) =>
+        set((state) => {
+          const items = state.carts[storeSlug] ?? [];
+          const hasAddons = Boolean(item.addons && item.addons.length > 0);
+          const productId = getCartProductId(item);
+          const targetLineId = item.lineId ?? buildCartLineKey(productId, item.addons);
+          const normalizedItem: CartItem = hasAddons
+            ? { ...item, id: targetLineId, lineId: targetLineId, productId }
+            : item;
+
+          const existingItem = items.find((i) => getCartLineId(i) === targetLineId);
+          const nextItems = existingItem
+            ? items.map((i) =>
+                getCartLineId(i) === targetLineId
+                  ? { ...i, quantity: i.quantity + item.quantity }
+                  : i,
+              )
+            : [...items, normalizedItem];
+          return { carts: { ...state.carts, [storeSlug]: nextItems } };
+        }),
+      removeItem: (storeSlug, id) =>
+        set((state) => ({
+          carts: {
+            ...state.carts,
+            [storeSlug]: (state.carts[storeSlug] ?? []).filter((i) => getCartLineId(i) !== id),
+          },
+        })),
+      updateQuantity: (storeSlug, id, quantity) =>
+        set((state) => ({
+          carts: {
+            ...state.carts,
+            [storeSlug]: (state.carts[storeSlug] ?? []).map((i) =>
+              getCartLineId(i) === id ? { ...i, quantity } : i,
+            ),
+          },
+        })),
+      clearCart: (storeSlug) =>
+        set((state) => ({
+          carts: { ...state.carts, [storeSlug]: [] },
+        })),
+      moveCart: (from, to) =>
+        set((state) => {
+          const items = state.carts[from] ?? [];
+          if (items.length === 0 || (state.carts[to] ?? []).length > 0) return state;
+          return { carts: { ...state.carts, [from]: [], [to]: items } };
+        }),
+      reconcilePrices: (storeSlug, prices) =>
+        set((state) => ({
+          carts: {
+            ...state.carts,
+            [storeSlug]: (state.carts[storeSlug] ?? [])
+              .filter((i) => prices[getCartLineId(i)] !== undefined)
+              .map((i) => {
+                const key = getCartLineId(i);
+                return i.price === prices[key] ? i : { ...i, price: prices[key] };
+              }),
+          },
+        })),
+      reconcileLines: (storeSlug, lines) =>
+        set((state) => ({
+          carts: {
+            ...state.carts,
+            [storeSlug]: lines,
+          },
+        })),
     }),
     {
-      name: 'dumosrx-cart',
-      version: 2,
-      migrate: () => ({ carts: {} }) as CartStore,
-    }
-  )
+      name: "dumosrx-cart",
+      version: 3,
+      migrate: (persistedState, version) => migrateCartState(persistedState, version) as CartStore,
+    },
+  ),
 );
 
 export interface ScopedCart {
@@ -100,7 +166,7 @@ export function useCart(storeSlug: string): ScopedCart {
     updateQuantity: (id, quantity) => store.updateQuantity(storeSlug, id, quantity),
     clearCart: () => store.clearCart(storeSlug),
     reconcilePrices: (prices) => store.reconcilePrices(storeSlug, prices),
-    getTotal: () => items.reduce((total, item) => total + item.price * item.quantity, 0),
+    getTotal: () => items.reduce((total, item) => total + cartLineUnitTotal(item) * item.quantity, 0),
     getItemCount: () => items.reduce((count, item) => count + item.quantity, 0),
   };
 }

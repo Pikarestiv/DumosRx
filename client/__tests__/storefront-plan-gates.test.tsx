@@ -18,6 +18,7 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => true }));
+vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", role: "store_owner" } }) }));
 vi.mock("@/lib/constants", () => ({ STOREFRONT_BASE_URL: "https://shop.example" }));
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { rebuildStorefront } }));
@@ -28,7 +29,7 @@ vi.mock("@/components/settings/store/online-payments-section", () => ({ OnlinePa
 vi.mock("@/lib/hooks/use-feature-gate", () => ({ useFeatureGate: () => ({ storefrontEntitlements: plan.entitlements }) }));
 
 import { OnlineStorefrontCard } from "@/components/settings/store/online-storefront-card";
-import { PaymentMethodsPanel } from "@/app/(dashboard)/settings/[tab]/panels/payment-methods-panel";
+import { OnlineStorePanel } from "@/app/(dashboard)/settings/[tab]/panels/online-store-panel";
 import type { SettingsState } from "@/hooks/use-settings";
 
 const pro: StorefrontEntitlements = { ...LOCKED_STOREFRONT, storefront_enabled: true, allowed_presets: ["workshop"], max_online_products: 300 };
@@ -85,16 +86,16 @@ describe("storefront plan gates in Settings", () => {
     expect(screen.getByText("storefront-appearance")).toBeTruthy();
   });
 
-  it("keeps Paystack off the Payment Methods tab on Pro and shows it on Enterprise", () => {
+  it("keeps Paystack off the Online store page on Pro and shows it on Enterprise", () => {
     plan.entitlements = pro;
-    const proPanel = withQuery(<PaymentMethodsPanel {...panelProps} />);
+    const proPanel = withQuery(<OnlineStorePanel {...panelProps} />);
     expect(proPanel.container.textContent).not.toContain("online-payments-section");
     expect(screen.getByText(/card payments on your storefront/i)).toBeTruthy();
     expect(screen.getByText("Enterprise")).toBeTruthy();
     proPanel.unmount();
 
     plan.entitlements = enterprise;
-    withQuery(<PaymentMethodsPanel {...panelProps} />);
+    withQuery(<OnlineStorePanel {...panelProps} />);
     expect(screen.getByText("online-payments-section")).toBeTruthy();
   });
 });

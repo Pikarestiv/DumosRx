@@ -1,11 +1,12 @@
 "use client";
 
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Check, Loader2, Sparkles, CheckCircle2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
+import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
 import type { SubscriptionPlanCatalogEntry } from "@/lib/constants/subscription-plans-catalog";
 import { isCurrentPlan } from "@/lib/utils/billing-pricing";
+import { cn } from "@/lib/utils";
 
 interface SubscriptionPlanCardProps {
   plan: SubscriptionPlanCatalogEntry;
@@ -13,6 +14,8 @@ interface SubscriptionPlanCardProps {
   discountedPrice: number;
   formatPrice: (price: number) => string;
   currentPlanName: string | undefined;
+  isTrial: boolean;
+  canRenewCurrent: boolean;
   isStatusLoading: boolean;
   onSubscribe: (planId: string, amount: number, planName: string) => void;
   onDowngradeRequest: (plan: { id: string; amount: number; name: string }) => void;
@@ -21,12 +24,19 @@ interface SubscriptionPlanCardProps {
   paymentTabOpen: boolean;
 }
 
+export function planButtonLabel(planName: string, isCurrent: boolean, isLower: boolean, canRenewCurrent: boolean) {
+  if (isCurrent) return canRenewCurrent ? "Subscribe" : "Current plan";
+  return isLower ? `Switch to ${planName}` : `Choose ${planName}`;
+}
+
 export function SubscriptionPlanCard({
   plan,
   isDiscounted,
   discountedPrice,
   formatPrice,
   currentPlanName,
+  isTrial,
+  canRenewCurrent,
   isStatusLoading,
   onSubscribe,
   onDowngradeRequest,
@@ -35,84 +45,62 @@ export function SubscriptionPlanCard({
   paymentTabOpen,
 }: SubscriptionPlanCardProps) {
   const isCurrent = isCurrentPlan(currentPlanName, plan.id);
-  const isDowngrade = isCurrentPlanHigherWeight(plan.id);
+  const isLower = isCurrentPlanHigherWeight(plan.id);
+  const isPrimary = isCurrent && canRenewCurrent;
 
   return (
-    <Card
-      className={`relative h-full flex flex-col ${
-        isCurrent
-          ? "border-emerald-500 border-2 shadow-xl"
-          : plan.popular
-            ? "border-primary border-2 shadow-xl"
-            : "border-border/50"
-      }`}
+    <section
+      aria-label={plan.name}
+      className={cn(SETTINGS_CARD_SURFACE, "flex h-full flex-col p-5", isCurrent && "border-2 border-primary dark:border-primary")}
     >
-      {isStatusLoading && (
-        <Skeleton className="absolute top-0 left-0 transform -translate-x-3 -translate-y-3 z-10 h-7 w-28 rounded-full" />
-      )}
-      {!isStatusLoading && isCurrent && (
-        <div className="absolute top-0 left-0 transform -translate-x-3 -translate-y-3 z-10 bg-emerald-500 text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-widest shadow-lg flex items-center gap-1.5">
-          <CheckCircle2 className="w-3 h-3" />
-          Current Plan
-        </div>
-      )}
-      {plan.popular && (
-        <div className="absolute top-0 right-0 transform translate-x-3 -translate-y-3 z-10 bg-primary text-primary-foreground text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-widest shadow-lg flex items-center gap-1.5">
-          <Sparkles className="w-3 h-3" />
-          Recommended
-        </div>
-      )}
-      <CardHeader className="pt-8 pb-4">
-        <CardTitle className="text-2xl font-black">{plan.name}</CardTitle>
-        <CardDescription>{plan.description}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex-1 flex flex-col items-start gap-4">
-        <div className="flex items-baseline gap-1">
-          {isDiscounted ? (
-            <>
-              <span className="text-lg font-bold line-through text-muted-foreground opacity-70 mr-2">
-                {plan.price}
-              </span>
-              <span className="text-4xl font-black text-green-500 tracking-tight">
-                {formatPrice(discountedPrice)}
-              </span>
-            </>
-          ) : (
-            <span className="text-4xl font-black tracking-tight">{plan.price}</span>
-          )}
-          <span className="text-muted-foreground font-semibold">{plan.period}</span>
-        </div>
-        <ul className="space-y-2">
-          {plan.features.map((feature) => (
-            <li key={feature} className="flex items-center gap-2 text-sm">
-              <Check className="h-4 w-4 text-green-500 shrink-0" />
-              {feature}
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-      <CardFooter>
-        <Button
-          className="w-full font-bold"
-          disabled={isCurrent || loading !== null || paymentTabOpen || isStatusLoading}
-          variant={isDowngrade ? "outline" : "default"}
-          onClick={() =>
-            isDowngrade
-              ? onDowngradeRequest({ id: plan.id, amount: plan.numericPrice, name: plan.name })
-              : onSubscribe(plan.id, plan.numericPrice, plan.name)
-          }
-        >
-          {loading === plan.id ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : isCurrent ? (
-            "Current Plan"
-          ) : isDowngrade ? (
-            "Downgrade"
-          ) : (
-            "Subscribe"
-          )}
-        </Button>
-      </CardFooter>
-    </Card>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-lg font-semibold">{plan.name}</h3>
+        {isStatusLoading ? (
+          <Skeleton className="h-5 w-20 rounded-full" />
+        ) : (
+          isCurrent && (
+            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+              {isTrial ? "Your trial" : "Current plan"}
+            </span>
+          )
+        )}
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+      <div className="mt-5 flex items-baseline gap-1">
+        {isDiscounted ? (
+          <>
+            <span className="mr-2 text-base font-semibold text-muted-foreground line-through">{plan.price}</span>
+            <span className="text-3xl font-bold tracking-tight text-emerald-600">{formatPrice(discountedPrice)}</span>
+          </>
+        ) : (
+          <span className="text-3xl font-bold tracking-tight">{plan.price}</span>
+        )}
+        <span className="text-sm text-muted-foreground">{plan.period}</span>
+      </div>
+      <ul className="mt-4 flex-1 space-y-2">
+        {plan.features.map((feature) => (
+          <li key={feature} className="flex items-start gap-2 text-sm">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            {feature}
+          </li>
+        ))}
+      </ul>
+      <Button
+        className="mt-5 w-full"
+        variant={isPrimary ? "default" : "outline"}
+        disabled={(isCurrent && !canRenewCurrent) || loading !== null || paymentTabOpen || isStatusLoading}
+        onClick={() =>
+          isLower
+            ? onDowngradeRequest({ id: plan.id, amount: plan.numericPrice, name: plan.name })
+            : onSubscribe(plan.id, plan.numericPrice, plan.name)
+        }
+      >
+        {loading === plan.id ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          planButtonLabel(plan.name, isCurrent, isLower, canRenewCurrent)
+        )}
+      </Button>
+    </section>
   );
 }

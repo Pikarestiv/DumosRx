@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Edit, Barcode, Trash2, ArrowLeft, MoreVertical } from "lucide-react";
 import { useStore } from "@/lib/context/store-context";
+import { terminology } from "@/lib/context/store-terminology";
 import { useAuth } from "@/lib/context/auth-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useStockVisibility } from "@/lib/hooks/use-stock-visibility";
@@ -73,13 +74,15 @@ export function CatalogDetailPanel({
   } | null>(null);
   const capsClass = useUppercaseDisplayClass();
 
-  const currentTab = activeTab ?? internalTab;
-  const handleTabChange = onTabChange ?? setInternalTab;
-
   const { batches, loadingBatches, creator, formatPrice } = useProductDetails(
     product,
     storeProfile,
   );
+
+  const showBatchesTab = product?.trackStock !== false || batches.length > 0;
+  const requestedTab = activeTab ?? internalTab;
+  const currentTab = requestedTab === "batches" && !showBatchesTab ? "details" : requestedTab;
+  const handleTabChange = onTabChange ?? setInternalTab;
 
   if (!product) {
     return (
@@ -187,33 +190,37 @@ export function CatalogDetailPanel({
         </div>
 
         {/* Action Buttons Row */}
-        <div className="grid grid-cols-3 gap-2 pt-1">
+        <div className={`grid gap-2 pt-1 ${product.trackStock === false ? "grid-cols-1" : "grid-cols-3"}`}>
           <Button
             onClick={() => onEditProduct(product)}
             className="bg-primary text-primary-foreground font-semibold rounded-xl text-xs h-9 hover:bg-primary/90"
           >
             Edit
           </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              router.push(
-                `/inventory/batches?action=adjust&productId=${product.id}`,
-              )
-            }
-            className="rounded-xl text-xs h-9 font-medium border-border"
-          >
-            Adjust stock
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              router.push(`/procurement/new?productId=${product.id}`)
-            }
-            className="rounded-xl text-xs h-9 font-medium border-border"
-          >
-            Add to order
-          </Button>
+          {product.trackStock !== false && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push(
+                    `/inventory/batches?action=adjust&productId=${product.id}`,
+                  )
+                }
+                className="rounded-xl text-xs h-9 font-medium border-border"
+              >
+                Adjust stock
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push(`/procurement/new?productId=${product.id}`)
+                }
+                className="rounded-xl text-xs h-9 font-medium border-border"
+              >
+                Add to order
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -224,7 +231,7 @@ export function CatalogDetailPanel({
         className="flex flex-col flex-1 min-h-0"
       >
         <div className="shrink-0 px-4 pt-1">
-          <ProductDetailTabNav batchCount={batches.length} />
+          <ProductDetailTabNav batchCount={batches.length} showBatches={showBatchesTab} />
         </div>
 
         <div
@@ -242,6 +249,7 @@ export function CatalogDetailPanel({
               }
               onEditProduct={onEditProduct}
               canViewCost={canViewCost}
+              notCountedLabel={terminology(storeType).stock_not_counted}
               onEditBatch={canEditBatch ? openBatchEditor : undefined}
             />
             <div className="pt-2">

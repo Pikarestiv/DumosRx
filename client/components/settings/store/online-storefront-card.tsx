@@ -1,15 +1,11 @@
 import { Check, Copy, ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { SettingsCard, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { STOREFRONT_BASE_URL } from "@/lib/constants";
+import { ACCOUNT_MANAGER_ROUTE } from "@/lib/constants/settings-tabs";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { storefrontUrl } from "@/lib/utils/storefront-url";
@@ -24,11 +20,25 @@ interface OnlineStorefrontCardProps {
 
 const CONTACT_TO_SET_UP =
   "Contact your account manager and they will set it up for you.";
-const CONTACT_TO_SWITCH_ON = "Contact your account manager to switch it on.";
 const UPGRADE_FOR_STOREFRONT =
   "An online store is part of the Pro and Enterprise plans. Upgrade your plan to put your products online.";
 const UPGRADE_FOR_STOREFRONT_FROM_STARTER =
   "An online store is part of the Starter, Pro and Enterprise plans. Upgrade your plan to put your products online.";
+
+function LiveBadge({ live }: { live: boolean }) {
+  return (
+    <span
+      className={
+        live
+          ? "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+          : "inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+      }
+    >
+      <span className={live ? "h-1.5 w-1.5 rounded-full bg-emerald-500" : "h-1.5 w-1.5 rounded-full bg-slate-400"} />
+      {live ? "Live" : "Not live"}
+    </span>
+  );
+}
 
 export function OnlineStorefrontCard({
   localStoreSlug,
@@ -53,47 +63,20 @@ export function OnlineStorefrontCard({
   };
 
   const addressPanel = (
-    <>
-      <p className="text-sm">
-        {live
-          ? "Your online store is available at:"
-          : "Your online store address is reserved, but it isn't switched on yet:"}
-      </p>
-      <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2">
-        <span className="break-all text-sm font-medium">{url}</span>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            type="button"
-            aria-label="Copy storefront link"
-            onClick={handleCopy}
-          >
-            {copied ? (
-              <Check className="h-4 w-4 text-green-500" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
+    <div className="space-y-4">
+      <div className={`${WRAP_ROW} justify-start gap-2`}>
+        <span className={`${WRAP_ROW_TEXT} break-all rounded-xl border bg-slate-50 px-3 py-2 font-mono text-sm dark:bg-slate-800/60`}>{url}</span>
+        <Button variant="outline" type="button" onClick={handleCopy}>
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          Copy link
+        </Button>
+        {live && (
+          <Button variant="outline" size="icon" asChild>
+            <a href={url ?? undefined} target="_blank" rel="noopener noreferrer" aria-label="Open your online store">
+              <ExternalLink className="h-4 w-4" />
+            </a>
           </Button>
-          {live ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              asChild
-            >
-              <a
-                href={url ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Open your online store"
-              >
-                <ExternalLink className="h-4 w-4" />
-              </a>
-            </Button>
-          ) : null}
-        </div>
+        )}
       </div>
       {live ? (
         <div className="space-y-4 border-t pt-4">
@@ -101,22 +84,25 @@ export function OnlineStorefrontCard({
           <StorefrontAppearance />
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          {CONTACT_TO_SWITCH_ON}
-        </p>
+        <div className={`${WRAP_ROW} gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm`}>
+          <span className={WRAP_ROW_TEXT}>Your account manager switches the store on for you.</span>
+          <Link href={ACCOUNT_MANAGER_ROUTE} className="font-medium text-primary hover:underline">
+            Contact account manager →
+          </Link>
+        </div>
       )}
-    </>
+    </div>
   );
 
+  const description = live
+    ? "Customers can browse this branch's products and order."
+    : url
+      ? "Your address is reserved, but the store isn't switched on yet."
+      : "A public page where customers can browse this branch's products and order.";
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Online Storefront</CardTitle>
-        <CardDescription>
-          Your public online store, where customers can browse and order.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SettingsCard title="Storefront" description={description} chip={url && storefrontEntitlements.storefront_enabled ? <LiveBadge live={live} /> : undefined}>
+      <div className="px-5 py-5 sm:px-6">
         {!storefrontEntitlements.storefront_enabled ? (
           <p className="text-sm">{starterHasStorefront ? UPGRADE_FOR_STOREFRONT_FROM_STARTER : UPGRADE_FOR_STOREFRONT}</p>
         ) : !url ? (
@@ -128,7 +114,7 @@ export function OnlineStorefrontCard({
         ) : (
           addressPanel
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsCard>
   );
 }

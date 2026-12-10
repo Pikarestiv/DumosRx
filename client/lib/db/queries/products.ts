@@ -1,4 +1,4 @@
-import { query, softDelete } from "@/lib/db/local-database";
+import { query, softDelete, update } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import type { Product, ProductWithDetails, ProductWithStockRow, POSProduct } from "@/lib/types/product";
 import type { AuditLogRow } from "@/lib/types/audit-log";
@@ -126,21 +126,44 @@ export async function getProductsWithStock(): Promise<POSProduct[]> {
     storeId ? [storeId] : [],
   );
 
-  return items.map((m) => ({
-    id: m.id,
-    name: m.name,
-    generic_name: m.generic_name || "",
-    strength: m.strength || "",
-    unit_price: m.selling_price || 0,
-    stock: m.stock_quantity || 0,
-    reorder_level: m.reorder_level || 10,
-    cost_price: m.avg_cost_price || m.last_bought_price || 0,
-    barcode: m.barcode || "",
-    batch_number: m.batch_number || "",
-    category_id: m.category_id || "",
-    category_name: m.category_name || "",
-    image_key: m.image_key ?? null,
-  }));
+  return items.map((m) => {
+    const tracksStock = m.track_stock !== 0;
+    const defaultCostPrice =
+      m.default_cost_price !== null && m.default_cost_price !== undefined
+        ? Number(m.default_cost_price)
+        : null;
+    return {
+      id: m.id,
+      name: m.name,
+      generic_name: m.generic_name || "",
+      strength: m.strength || "",
+      unit_price: m.selling_price || 0,
+      stock: m.stock_quantity || 0,
+      reorder_level: m.reorder_level || 10,
+      cost_price: tracksStock
+        ? (m.avg_cost_price || m.last_bought_price || 0)
+        : defaultCostPrice,
+      default_cost_price: defaultCostPrice,
+      barcode: m.barcode || "",
+      batch_number: m.batch_number || "",
+      category_id: m.category_id || "",
+      category_name: m.category_name || "",
+      image_key: m.image_key ?? null,
+      track_stock: tracksStock,
+      is_available: m.is_available !== 0,
+      variant_group: m.variant_group ?? null,
+      is_addon: m.is_addon === 1,
+    };
+  });
+}
+
+export async function setProductAvailability(productId: string, available: boolean): Promise<void> {
+  await update(
+    "products",
+    productId,
+    { is_available: available ? 1 : 0 },
+    { action: available ? AUDIT_ACTIONS.MARK_AVAILABLE : AUDIT_ACTIONS.MARK_UNAVAILABLE },
+  );
 }
 
 export interface ProductCreator {

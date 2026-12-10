@@ -1,348 +1,146 @@
-import { Save, ImageOff, X, Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+"use client";
+
+import Link from "next/link";
 import { Switch } from "@/components/ui/switch";
-import { ReceiptPreview } from "./receipt-preview";
-import { ReceiptTextField, ReceiptToggleRow } from "./receipt-customization-fields";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
+import { SavedPill, ScopeChip, SegmentedControl, useSavedFlash } from "@/components/settings/shared/settings-controls";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
-import { useReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
-import { toast } from "sonner";
-import { useState } from "react";
+import { useStore, type StoreProfile } from "@/lib/context/store-context";
+import type { ReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
+import type { SettingsState } from "@/hooks/use-settings";
 
-interface ReceiptCustomizationCardProps {
-  localName: string;
-  localAddress: string;
-  localPhone: string;
-  localLogo: string;
-  localReceiptHeader: string;
-  setLocalReceiptHeader: (val: string) => void;
-  localReceiptFooter: string;
-  setLocalReceiptFooter: (val: string) => void;
-  localReceiptTagline: string;
-  setLocalReceiptTagline: (val: string) => void;
-  showLogo: boolean;
-  setShowLogo: (val: boolean) => void;
-  logoPosition: "above" | "beside";
-  setLogoPosition: (val: "above" | "beside") => void;
-  showPhone: boolean;
-  setShowPhone: (val: boolean) => void;
-  showAddress: boolean;
-  showBarcode: boolean;
-  setShowBarcode: (value: boolean) => void;
-  setShowAddress: (val: boolean) => void;
-  hidePoweredBy: boolean;
-  setHidePoweredBy: (val: boolean) => void;
-  handleSaveReceiptSettings: () => void;
-}
+type LogoPosition = "above" | "beside";
 
-export function ReceiptCustomizationCard({
-  localName,
-  localAddress,
-  localPhone,
-  localLogo,
-  localReceiptHeader,
-  setLocalReceiptHeader,
-  localReceiptFooter,
-  setLocalReceiptFooter,
-  localReceiptTagline,
-  setLocalReceiptTagline,
-  showLogo,
-  setShowLogo,
-  logoPosition,
-  setLogoPosition,
-  showPhone,
-  setShowPhone,
-  showAddress,
-  showBarcode,
-  setShowBarcode,
-  setShowAddress,
-  hidePoweredBy,
-  setHidePoweredBy,
-  handleSaveReceiptSettings,
-}: ReceiptCustomizationCardProps) {
-  const {
-    canCustomizeTheme,
-    canRemoveBranding,
-    withRestriction,
-    getUpgradeMessage,
-  } = useFeatureGate();
-  const [isEditing, setIsEditing] = useState(false);
-  const { paperSize, setPaperSize } = useReceiptPaperSize();
+export function WhatsPrintedCard({ s }: { s: SettingsState }) {
+  const { updateStoreProfile } = useStore();
+  const { canCustomizeTheme, canRemoveBranding, withRestriction } = useFeatureGate();
+  const { showSaved, flashSaved } = useSavedFlash();
 
-  const handleToggleLogo = (checked: boolean) => {
-    if (checked && !localLogo) {
-      toast.info("Please upload a store logo first.");
-    }
-    setShowLogo(checked);
+  const save = (data: Partial<StoreProfile>, apply: () => void) => {
+    apply();
+    void updateStoreProfile(data);
+    flashSaved();
   };
 
+  const logoOn = s.showLogo && canCustomizeTheme;
+  const poweredByShown = !(s.hidePoweredBy && canRemoveBranding);
+
+  const rows: { id: string; title: string; description: string; checked: boolean; onChange: (checked: boolean) => void }[] = [
+    {
+      id: "receipt-phone",
+      title: "Branch phone number",
+      description: "From Business info.",
+      checked: s.showPhone,
+      onChange: (checked) => save({ show_phone_on_receipt: checked ? 1 : 0 }, () => s.setShowPhone(checked)),
+    },
+    {
+      id: "receipt-address",
+      title: "Branch address",
+      description: "From Business info.",
+      checked: s.showAddress,
+      onChange: (checked) => save({ show_address_on_receipt: checked ? 1 : 0 }, () => s.setShowAddress(checked)),
+    },
+    {
+      id: "receipt-barcode",
+      title: "Barcode",
+      description: "A scannable code at the foot of the receipt.",
+      checked: s.showBarcode,
+      onChange: (checked) => save({ show_barcode_on_receipt: checked ? 1 : 0 }, () => s.setShowBarcode(checked)),
+    },
+  ];
+
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
-        <div className="space-y-1.5">
-          <CardTitle>Receipt Customization</CardTitle>
-          <CardDescription>
-            Configure how your printed receipts look.
-          </CardDescription>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setIsEditing(!isEditing)}
-        >
-          {!!isEditing && <X className="h-4 w-4" />}
-          {!isEditing && <Pencil className="h-4 w-4" />}
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <Label className="text-base">Printer Paper Size</Label>
-            <p className="text-sm text-muted-foreground">
-              This device only: a receipt printer is a property of this
-              terminal, not your account.
-            </p>
-          </div>
-          <Select value={paperSize} onValueChange={setPaperSize}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="thermal">Thermal (80mm)</SelectItem>
-              <SelectItem value="a4">A4 / Standard paper</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col md:flex-row gap-6">
-          <div className="flex-1 space-y-4">
-            <div className="space-y-3">
-              <Label>Store Logo</Label>
-              <div className="flex items-center gap-4">
-                {localLogo ? (
-                  <img
-                    src={localLogo}
-                    alt="Logo Preview"
-                    className="h-20 w-20 object-contain border rounded-lg p-1 bg-white"
-                  />
-                ) : (
-                  // Never a click target on this card (the upload lives on Business Information) - plain, not dashed, so it doesn't read as…
-                  // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-store-receipt-customization-card-tsx-L185
-                  <div className="h-20 w-20 border rounded-lg flex items-center justify-center text-muted-foreground bg-muted/30">
-                    <ImageOff className="h-6 w-6" />
-                  </div>
-                )}
-                <p className="text-sm text-muted-foreground">
-                  Managed under Business Information above.
-                </p>
-              </div>
-            </div>
-
-            <ReceiptTextField
-              id="receipt-tagline"
-              label="Tagline (Optional)"
-              tooltip="A line printed under your business name, like a slogan or what you sell (e.g. &quot;Your trusted neighborhood pharmacy&quot;)."
-              placeholder="e.g. Your trusted neighborhood pharmacy"
-              isEditing={isEditing}
-              value={localReceiptTagline}
-              onChange={setLocalReceiptTagline}
-              emptyText="Not set"
-            />
-
-            <ReceiptTextField
-              id="receipt-header"
-              label="Footer Message 1 (Optional)"
-              tooltip="Add custom text like your Tax Identification Number, return policy, or a 'Thank You' message to print on all receipts."
-              placeholder="e.g. Thanks for your patronage!"
-              isEditing={isEditing}
-              value={localReceiptHeader}
-              onChange={setLocalReceiptHeader}
-              emptyText="Not set"
-            />
-            <ReceiptTextField
-              id="receipt-footer"
-              label="Footer Message 2"
-              tooltip="Printed at the bottom of every receipt. Clear it to print no footer at all."
-              placeholder="e.g. No refund after 24 hours"
-              isEditing={isEditing}
-              value={localReceiptFooter}
-              onChange={setLocalReceiptFooter}
-              emptyText="Not printed"
-            />
-            <div className="flex items-center justify-between rounded-lg border p-4">
-              <div className="space-y-0.5">
-                <Label className="text-base">Show Logo on Receipt</Label>
-                <p className="text-sm text-muted-foreground">
-                  Display store logo at the top
-                </p>
-              </div>
-              {!!isEditing && (
-                <Switch
-                  checked={showLogo && canCustomizeTheme}
-                  onCheckedChange={(checked) =>
-                    checked
-                      ? withRestriction(() => handleToggleLogo(checked), {
-                          featureAllowed: canCustomizeTheme,
-                          featureKey: "custom_branding",
-                        })()
-                      : withRestriction(() => handleToggleLogo(checked))()
-                  }
-                />
-              )}
-              {!isEditing && (
-                <p className="text-sm font-medium">
-                  {!!(showLogo && canCustomizeTheme) && "Enabled"}
-                  {!(showLogo && canCustomizeTheme) && "Disabled"}
-                </p>
-              )}
-            </div>
-            {!!(showLogo && canCustomizeTheme) && (
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div className="space-y-0.5">
-                  <Label className="text-base">Logo Position</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Above the store name, or beside it
-                  </p>
-                </div>
-                {!!isEditing && (
-                  <Select
-                    value={logoPosition}
-                    onValueChange={(val) =>
-                      setLogoPosition(val as "above" | "beside")
-                    }
-                  >
-                    <SelectTrigger className="w-[140px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="above">Above</SelectItem>
-                      <SelectItem value="beside">Beside</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-                {!isEditing && (
-                  <p className="text-sm font-medium capitalize">
-                    {logoPosition}
-                  </p>
-                )}
-              </div>
-            )}
-            <ReceiptToggleRow
-              label="Show Phone"
-              description="Include phone number on receipt"
-              isEditing={isEditing}
-              checked={showPhone}
-              onCheckedChange={setShowPhone}
-            />
-            <ReceiptToggleRow
-              label="Show Address"
-              description="Include store address on receipt"
-              isEditing={isEditing}
-              checked={showAddress}
-              onCheckedChange={setShowAddress}
-            />
-            <ReceiptToggleRow
-              label="Show Barcode"
-              description="Print the scannable code at the foot of the receipt"
-              isEditing={isEditing}
-              checked={showBarcode}
-              onCheckedChange={setShowBarcode}
-            />
-            <div className="flex items-center justify-between rounded-lg border p-4">
-              <div className="space-y-0.5">
-                <Label className="text-base">
-                  Hide "Powered by dumosrx.com"
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                  Remove the DumosRx branding line from printed receipts
-                </p>
-              </div>
-              {isEditing && (
-                <TooltipProvider delayDuration={0}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div className="inline-block">
-                        <Switch
-                          checked={hidePoweredBy && canRemoveBranding}
-                          disabled={!canRemoveBranding}
-                          onCheckedChange={(checked) =>
-                            withRestriction(() => setHidePoweredBy(checked), {
-                              featureAllowed: canRemoveBranding,
-                              featureKey: "remove_branding",
-                            })()
-                          }
-                        />
-                      </div>
-                    </TooltipTrigger>
-                    {!canRemoveBranding && (
-                      <TooltipContent>
-                        <p>{getUpgradeMessage("remove_branding")}</p>
-                      </TooltipContent>
-                    )}
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-              {!isEditing && (
-                <p className="text-sm font-medium">
-                  {hidePoweredBy && canRemoveBranding ? "Hidden" : "Shown"}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <ReceiptPreview
-            localName={localName}
-            localAddress={localAddress}
-            localPhone={localPhone}
-            localLogo={localLogo}
-            localReceiptHeader={localReceiptHeader}
-            localReceiptFooter={localReceiptFooter}
-            localReceiptTagline={localReceiptTagline}
-            showLogo={showLogo && canCustomizeTheme}
-            logoPosition={logoPosition}
-            showPhone={showPhone}
-            showAddress={showAddress}
-            showBarcode={showBarcode}
-            hidePoweredBy={hidePoweredBy}
-            paperSize={paperSize}
+    <SettingsCard
+      title="What's printed"
+      description="Changes save instantly and show in the preview."
+      action={<SavedPill show={showSaved} />}
+    >
+      <SettingRow
+        title="Logo"
+        titleId="receipt-logo-label"
+        description={
+          s.localLogo ? (
+            "Your business logo, from Business info."
+          ) : (
+            <>
+              No logo yet.{" "}
+              <Link href="/settings/business-info#business-logo" className="font-medium text-primary hover:underline">
+                Add one in Business info →
+              </Link>
+            </>
+          )
+        }
+      >
+        <Switch
+          aria-labelledby="receipt-logo-label"
+          checked={logoOn}
+          onCheckedChange={(checked) =>
+            withRestriction(() => save({ show_logo_on_receipt: checked ? 1 : 0 }, () => s.setShowLogo(checked)), {
+              featureAllowed: !checked || canCustomizeTheme,
+              featureKey: "custom_branding",
+            })()
+          }
+        />
+      </SettingRow>
+      {logoOn && (
+        <SettingRow nested title="Logo position">
+          <SegmentedControl<LogoPosition>
+            ariaLabel="Logo position"
+            value={s.logoPosition}
+            onChange={(position) => save({ receipt_logo_position: position }, () => s.setLogoPosition(position))}
+            options={[
+              { value: "above", label: "Above name" },
+              { value: "beside", label: "Beside name" },
+            ]}
           />
-        </div>
-      </CardContent>
-      {isEditing && (
-        <CardFooter className="border-t px-6 py-4">
-          <Button
-            onClick={() => {
-              handleSaveReceiptSettings();
-              setIsEditing(false);
-            }}
-            className="cursor-pointer"
-          >
-            <Save className="w-4 h-4 mr-2" />
-            Save Receipt Settings
-          </Button>
-        </CardFooter>
+        </SettingRow>
       )}
-    </Card>
+      {rows.map((row) => (
+        <SettingRow key={row.id} title={row.title} titleId={`${row.id}-label`} description={row.description}>
+          <Switch aria-labelledby={`${row.id}-label`} checked={row.checked} onCheckedChange={row.onChange} />
+        </SettingRow>
+      ))}
+      <SettingRow
+        title="Powered by DumosRx"
+        titleId="receipt-powered-by-label"
+        description={canRemoveBranding ? "A small line at the very bottom." : "A small line at the very bottom. Your plan keeps it on."}
+      >
+        <Switch
+          aria-labelledby="receipt-powered-by-label"
+          checked={poweredByShown}
+          disabled={!canRemoveBranding}
+          onCheckedChange={(shown) =>
+            withRestriction(() => save({ hide_powered_by: shown ? 0 : 1 }, () => s.setHidePoweredBy(!shown)), {
+              featureAllowed: canRemoveBranding,
+              featureKey: "remove_branding",
+            })()
+          }
+        />
+      </SettingRow>
+    </SettingsCard>
+  );
+}
+
+export function PaperWidthCard({ paperSize, setPaperSize }: { paperSize: ReceiptPaperSize; setPaperSize: (size: ReceiptPaperSize) => void }) {
+  return (
+    <SettingsCard>
+      <SettingRow
+        title="Paper width"
+        titleId="paper-width-label"
+        badge={<ScopeChip scope="device" />}
+        description="Match the roll in the printer connected to this device."
+      >
+        <Select value={paperSize} onValueChange={(value) => setPaperSize(value as ReceiptPaperSize)}>
+          <SelectTrigger className="w-[180px]" aria-labelledby="paper-width-label">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="thermal">80 mm roll</SelectItem>
+            <SelectItem value="a4">A4 paper</SelectItem>
+          </SelectContent>
+        </Select>
+      </SettingRow>
+    </SettingsCard>
   );
 }

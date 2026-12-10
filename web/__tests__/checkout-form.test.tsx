@@ -68,4 +68,23 @@ describe("CheckoutForm - Paystack", () => {
     );
     await waitFor(() => expect(window.location.href).toBe("https://paystack.com/pay/ref_1"));
   });
+
+  it("serializes product lines with addons using root product_id and per_unit_quantity", async () => {
+    const { checkoutLine } = await import("@/lib/storefront-cart-lines");
+    expect(
+      checkoutLine({
+        id: "pizza-1::cheese:2",
+        lineId: "pizza-1::cheese:2",
+        productId: "pizza-1",
+        name: "chicken pizza – Medium",
+        price: 4500,
+        quantity: 2,
+        addons: [{ productId: "cheese", name: "Extra Cheese", price: 450, perUnitQuantity: 2 }],
+      }),
+    ).toEqual({
+      product_id: "pizza-1",
+      quantity: 2,
+      addons: [{ product_id: "cheese", per_unit_quantity: 2 }],
+    });
+  });
 });

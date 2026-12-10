@@ -66,8 +66,9 @@ class PermissionCatalogParityTest extends TestCase
             $segment = substr($block, $from, $to - $from);
             preg_match_all('/"([a-z_]+)"/', $segment, $keys);
             $parsed[$role] = $keys[1];
-            if (empty($keys[1]) && str_contains($segment, 'PERMISSION_CATALOG')) {
-                $parsed[$role] = $catalogKeys;
+            if (str_contains($segment, 'PERMISSION_CATALOG')) {
+                preg_match_all('/!==\s*"([a-z_]+)"/', $segment, $excluded);
+                $parsed[$role] = array_values(array_diff($catalogKeys, $excluded[1]));
             }
         }
 

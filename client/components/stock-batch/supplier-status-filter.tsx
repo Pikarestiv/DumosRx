@@ -15,7 +15,7 @@ export function SupplierStatusFilter({
 }: SupplierStatusFilterProps) {
   return (
     <Tabs variant="chips" value={filter} onValueChange={setFilter}>
-      <TabsList className="w-full md:w-max justify-start overflow-x-auto hide-scrollbar">
+      <TabsList className="w-full md:w-max justify-start overflow-x-auto touch-hide-scrollbar">
         <TabsTrigger
           value="all"
           className={cn(

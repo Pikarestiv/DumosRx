@@ -79,6 +79,7 @@ describe("usePOSPayment double-submit guard", () => {
       selectedCustomer: null,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
     });
 
     act(() => {

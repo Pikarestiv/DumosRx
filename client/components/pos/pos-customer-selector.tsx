@@ -5,7 +5,7 @@ import { Search, UserPlus, X, Plus, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchClearButton } from "@/components/ui/search-input";
-import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive-modal";
 import { insert } from "@/lib/db/local-database";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -228,7 +228,7 @@ export const POSCustomerSelector = memo(function POSCustomerSelector({
             {search.trim().length > 0 ? "Matching customers" : "All customers"}
           </div>
 
-          <div className="overflow-y-auto max-h-[300px] -mx-1 px-1 pb-4">
+          <ResponsiveModalBody className="flex-none max-h-[300px] pb-4 mb-0">
             <div className="flex flex-col gap-2.5">
               <div
                 role="button"
@@ -312,7 +312,7 @@ export const POSCustomerSelector = memo(function POSCustomerSelector({
                   );
                 })}
             </div>
-          </div>
+          </ResponsiveModalBody>
         </div>
       </ResponsiveModal>
     </div>

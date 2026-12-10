@@ -27,6 +27,9 @@ Key entities:
 - `sales.payment_method`: `'cash'` | `'card'` | `'transfer'` | `'credit'` | `'split'`.
 - `sales.payment_details`: JSON string storing tender splits, spot-sourcing metadata, customer balance updates.
 - `sales.reseller_commission_amount`, `sales.reseller_commission_owed_back`: Commission state.
+- `products.track_stock`, `products.is_available`, `products.variant_group`, `products.is_addon`: Nullable booleans / size-group label controlling untracked menu items (`0` = skip stock deduction), temporary POS/online availability (`0` = refused on add-to-cart and checkout), and add-on-only menu extras (`1` = excluded from standalone sale and linked via `product_addons`).
+- `sale_items.product_name`: Sale-time snapshot of formatted item + size description (read via `resolveSaleLineName()`).
+- `sale_items.parent_line_id`, `return_items.sale_item_id`: Nullable parent/child line pairing across POS cart instances (`use-pos-cart`), receipts, and exact partial returns (`returns-attribution.ts`).
 
 ---
 
@@ -55,6 +58,7 @@ stateDiagram-v2
 
 1. **`Idle -> Composing`**: Cashier scans barcode or selects item via [`use-pos-cart.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/hooks/use-pos-cart.ts). If `dispensedRxId` is present, product additions are locked.
 2. **`Composing -> Held`**: Triggered by [`holdCurrentCart()`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/hooks/use-pos-held-transactions.ts). Serializes cart lines, pricing overrides, prescription ID, customer ID, and reseller metadata into `held_transactions`.
+2a. **`Composing -> Held` on branch switch**: switching branch (header or Settings switcher) with items in the cart opens `OpenSaleSwitchDialog`. "Hold sale and switch" runs `parkOpenSale()` (`lib/pos/park-open-sale.ts`), which writes the same `held_transactions` row as the Hold button (walk-in customer) under the outgoing branch's `store_id`, before `switchStore` clears the cart. "Discard sale and switch" clears it (`Composing -> Idle`). A failed hold leaves the cart and the branch unchanged. Held sales are per branch: they show again when the device switches back.
 3. **`Held -> Composing`**: Triggered by [`recallHeld()`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/hooks/use-pos-held-transactions.ts). Restores cart state and atomic line properties (`is_spot_sourced`, `sourcing_payment_source`, custom price).
 4. **`Composing -> CheckoutPending`**: User clicks "Charge" / "Complete Sale". `processingPaymentRef` is assigned to prevent duplicate submission while calculating multi-tender splits or verifying customer credit limit.
 5. **`CheckoutPending -> Completed`**: [`recordSale()`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/queries/sales.ts) executes inside an atomic SQLite transaction:
@@ -73,10 +77,13 @@ stateDiagram-v2
 
 ## 5. Invariants & Illegal States
 
-- **Invariant 1: Shelf Batch Isolation for Spot-Sourced Lines**: A line with `is_spot_sourced = true` must NEVER generate a `stock_movements` entry or deplete `stock_batches`. Violating this creates phantom negative batch quantities.
-- **Invariant 2: P&L Operating Expense Isolation**: Spot-sourcing expenses must deduct from cash drawer balances during evening till counts, but must NEVER be categorized as business operating expenses in P&L reports (cost is already captured in COGS).
-- **Invariant 3: Single Active Prescription Lock**: A cart cannot mix items from two different prescriptions, nor can a dispensed prescription cart have items added/removed after dispense lock.
-- **Invariant 4: Return Restore Cap**: Total units restored across multiple partial returns cannot exceed `sale_items.quantity`.
+- **Invariant 1: Shelf Batch Isolation for Spot-Sourced and Untracked Lines**: A line with `is_spot_sourced = true` or `products.track_stock = 0` must NEVER generate a `stock_movements` entry or deplete `stock_batches`. Violating this creates phantom negative batch quantities.
+- **Invariant 2: Unavailable Items Blocked Before Commit**: Adding or checking out an item with `products.is_available = 0` is refused by `usePosAddToCart` and `pos-sale-writer` (`ProductUnavailableError`) before any SQLite transaction commits.
+- **Invariant 3: Receipt Name Snapshot & Unknown Profit**: `pos-sale-writer` stamps `sale_items.product_name` via `formatSaleLineLabel()`, and uncosted lines (`cost_price IS NULL`) report unknown profit rather than 100%.
+- **Invariant 4: P&L Operating Expense Isolation**: Spot-sourcing expenses must deduct from cash drawer balances during evening till counts, but must NEVER be categorized as business operating expenses in P&L reports (cost is already captured in COGS).
+- **Invariant 5: Single Active Prescription Lock**: A cart cannot mix items from two different prescriptions, nor can a dispensed prescription cart have items added/removed after dispense lock.
+- **Invariant 6: Return Restore & Refund Caps**: Total units restored across multiple partial returns cannot exceed `sale_items.quantity` (paired via `return_items.sale_item_id` with deterministic FIFO fallback for legacy rows in `returns-attribution.ts`), and cumulative refund amounts across partial returns cannot exceed `sale.total_amount - alreadyRefundedAmount` (`calculateProportionalRefund`).
+- **Invariant 7: Standalone Add-On Exclusion & Linked Pairing**: Products with `products.is_addon = 1` cannot be added or checked out standalone on POS (enforced across cart add, barcode scan, held-transaction recall, and `pos-sale-writer` `StandaloneAddonError`); every child `sale_items` row references an existing parent `sale_items.id` via `parent_line_id`.
 - **Impossible State**: `sales.payment_status = 'refunded'` while `SUM(return_items.quantity) == 0`.
 
 ---

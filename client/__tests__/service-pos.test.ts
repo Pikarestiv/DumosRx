@@ -27,7 +27,7 @@ const baseSaleOptions = {
   isResellerSale: false, markupType: null, resellerCommissionPercentage: 0,
   resellerMarkup: 0, resellerCommissionAmount: 0, paymentMethod: "cash" as const,
   paymentSplits: [], selectedAccountId: "", saleNote: "", isRefillDispense: false,
-  cashierId: "cashier-1", earnedPoints: 0, transactionNumber: "TXN-TEST",
+  cashierId: "cashier-1", earnedPoints: 0, transactionNumber: "TXN-TEST", storeType: "pharmacy" as const,
   amountPaid: "11000", change: 0,
 };
 
@@ -213,7 +213,7 @@ describe("Service POS (Services catalog, mixed cart, checkout, receipt, and retu
     expect(movements[0].values[0][1]).toBe(-2);
     expect(movements[0].values[0][2]).toBe("prod-1");
 
-    const details = await getTransactionDetails(saleId);
+    const details = await getTransactionDetails(saleId, "pharmacy");
     expect(details.items).toHaveLength(1);
     expect(details.items[0].product_name).toBe("Moisturizing Cream");
     expect(details.services).toHaveLength(1);
@@ -269,7 +269,7 @@ describe("Service POS (Services catalog, mixed cart, checkout, receipt, and retu
       amountPaid: "12000",
     });
 
-    const details = await getTransactionDetails(saleId);
+    const details = await getTransactionDetails(saleId, "pharmacy");
     expect(details.services).toHaveLength(1);
     const saleServiceRow = details.services[0];
 
@@ -318,7 +318,7 @@ describe("Service POS (Services catalog, mixed cart, checkout, receipt, and retu
     const movementCount = scalar(`SELECT COUNT(*) FROM stock_movements WHERE reference_type = 'return'`);
     expect(movementCount ?? 0).toBe(0);
 
-    const updatedDetails = await getTransactionDetails(saleId);
+    const updatedDetails = await getTransactionDetails(saleId, "pharmacy");
     expect(updatedDetails.services[0].returned_quantity).toBe(1);
   });
 });

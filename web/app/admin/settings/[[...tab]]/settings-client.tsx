@@ -44,7 +44,7 @@ export default function PlatformSettingsPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList className="mb-4 bg-muted w-full flex overflow-x-auto whitespace-nowrap no-scrollbar justify-start p-1 h-12 gap-1">
+        <TabsList className="mb-4 bg-muted w-full flex overflow-x-auto whitespace-nowrap touch-hide-scrollbar justify-start p-1 h-12 gap-1">
           <TabsTrigger value="billing" className="flex items-center gap-2 px-4 shrink-0">
             <CreditCard className="h-4 w-4" />
             Billing &amp; Plans

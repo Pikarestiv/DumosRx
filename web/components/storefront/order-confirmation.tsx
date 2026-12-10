@@ -12,6 +12,14 @@ import { DISPLAY_FONT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/lib/storefront
 import { readSavedCheckoutDetails } from "@/lib/use-saved-checkout-details";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 
+interface TrackedOrderItem {
+  id?: string;
+  parent_line_id?: string | null;
+  product_name: string;
+  quantity: number;
+  is_service?: boolean;
+}
+
 interface TrackedOrder {
   id: string;
   code: string;
@@ -28,7 +36,28 @@ interface TrackedOrder {
   store_phone: string | null;
   whatsapp: string | null;
   created_at?: string | null;
-  items: { product_name: string; quantity: number; is_service?: boolean }[];
+  items: TrackedOrderItem[];
+}
+
+function groupTrackedOrderItems(items: TrackedOrderItem[]) {
+  const parentIds = new Set(items.filter((item) => item.id && !item.parent_line_id).map((item) => item.id as string));
+  const childrenByParent = new Map<string, TrackedOrderItem[]>();
+  const topLevel: TrackedOrderItem[] = [];
+
+  for (const item of items) {
+    if (item.parent_line_id && parentIds.has(item.parent_line_id)) {
+      const bucket = childrenByParent.get(item.parent_line_id) ?? [];
+      bucket.push(item);
+      childrenByParent.set(item.parent_line_id, bucket);
+      continue;
+    }
+    topLevel.push(item);
+  }
+
+  return topLevel.map((parent) => ({
+    parent,
+    children: parent.id ? (childrenByParent.get(parent.id) ?? []) : [],
+  }));
 }
 
 const subscribeToLocation = (notify: () => void) => {
@@ -81,7 +110,15 @@ export function OrderConfirmation({ storeSlug }: { storeSlug: string }) {
   if (state.status !== "ready") return null;
   const { order } = state;
   const total = money(Number(order.total_amount), order.currency);
-  const items = order.items.map((item) => `${item.quantity} x ${toDisplayTitle(item.product_name)}`).join(", ");
+  const groupedItems = groupTrackedOrderItems(order.items);
+  const items = groupedItems
+    .map(({ parent, children }) => {
+      const base = `${parent.quantity} x ${toDisplayTitle(parent.product_name)}`;
+      if (children.length === 0) return base;
+      const nested = children.map((child) => `+ ${child.quantity} x ${toDisplayTitle(child.product_name)}`).join(", ");
+      return `${base} (${nested})`;
+    })
+    .join(", ");
   const customerName = readSavedCheckoutDetails().customer_name;
   const message = t("order.whatsappMessage", { store: order.branch_name, code: order.code, items, total });
   const whatsapp = whatsappLink(order.whatsapp, customerName ? `${message} (${customerName})` : message);
@@ -107,10 +144,21 @@ export function OrderConfirmation({ storeSlug }: { storeSlug: string }) {
       <section aria-label={t("order.items")} className="space-y-3 rounded-[var(--sf-card-radius)] border border-black/10 bg-white p-5">
         <h2 className="font-semibold">{t("order.items")}</h2>
         <ul className="space-y-1 text-sm">
-          {order.items.map((item, index) => (
-            <li key={`${item.product_name}-${index}`}>
-              {item.quantity} × {toDisplayTitle(item.product_name)}
-              {item.is_service ? <span className="ml-2 text-xs uppercase tracking-wide opacity-70">{t("booking.tag")}</span> : null}
+          {groupedItems.map(({ parent, children }, index) => (
+            <li key={parent.id ?? `${parent.product_name}-${index}`}>
+              <span>
+                {parent.quantity} × {toDisplayTitle(parent.product_name)}
+                {parent.is_service ? <span className="ml-2 text-xs uppercase tracking-wide opacity-70">{t("booking.tag")}</span> : null}
+              </span>
+              {children.length > 0 ? (
+                <ul className="mt-0.5 space-y-0.5 pl-4 text-xs opacity-75">
+                  {children.map((child, childIndex) => (
+                    <li key={child.id ?? `${child.product_name}-${childIndex}`}>
+                      + {child.quantity} × {toDisplayTitle(child.product_name)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </li>
           ))}
         </ul>

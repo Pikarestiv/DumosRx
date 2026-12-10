@@ -75,38 +75,36 @@ class DashboardResetScopingTest extends TestCase
         ]);
     }
 
-    public function test_staff_admin_reset_actually_deletes_the_tenant_owners_data(): void
+    public function test_staff_admin_is_refused_and_the_tenants_data_is_untouched(): void
     {
         $this->seedTenantData();
-        $staff = $this->staffAdmin();
-        $token = $staff->createToken('test')->plainTextToken;
+        $token = $this->staffAdmin()->createToken('test')->plainTextToken;
 
-        $response = $this->withHeader('Authorization', "Bearer {$token}")
-            ->postJson('/api/v1/dashboard/reset', [
-                'type' => 'inventories',
-                'password' => 'staff-password',
-            ]);
+        foreach (['inventories', 'customers', 'all'] as $type) {
+            $this->withHeader('Authorization', "Bearer {$token}")
+                ->postJson('/api/v1/dashboard/reset', ['type' => $type, 'password' => 'staff-password'])
+                ->assertForbidden()
+                ->assertJsonPath('message', 'Only the account owner can reset cloud data.');
+        }
 
-        $response->assertStatus(200);
-        $response->assertJsonPath('status', 'success');
-
-        $this->assertSame(0, Product::where('user_id', $this->owner->id)->count());
+        $this->assertSame(1, Product::where('user_id', $this->owner->id)->count());
+        $this->assertSame(1, Customer::where('user_id', $this->owner->id)->count());
     }
 
-    public function test_staff_admin_reset_of_customers_deletes_the_tenant_owners_customers(): void
+    public function test_a_manager_is_refused_too(): void
     {
         $this->seedTenantData();
-        $staff = $this->staffAdmin();
-        $token = $staff->createToken('test')->plainTextToken;
+        $manager = User::create([
+            'first_name' => 'Shift', 'last_name' => 'Manager', 'email' => 'manager-reset@dumosrx.com',
+            'password' => bcrypt('manager-password'), 'role' => 'manager', 'store_id' => $this->store->id,
+        ]);
+        $token = $manager->createToken('test')->plainTextToken;
 
         $this->withHeader('Authorization', "Bearer {$token}")
-            ->postJson('/api/v1/dashboard/reset', [
-                'type' => 'customers',
-                'password' => 'staff-password',
-            ])
-            ->assertStatus(200);
+            ->postJson('/api/v1/dashboard/reset', ['type' => 'inventories', 'password' => 'manager-password'])
+            ->assertForbidden();
 
-        $this->assertSame(0, Customer::where('user_id', $this->owner->id)->count());
+        $this->assertSame(1, Product::where('user_id', $this->owner->id)->count());
     }
 
     public function test_owner_reset_still_deletes_their_own_data(): void
@@ -145,12 +143,12 @@ class DashboardResetScopingTest extends TestCase
         $staffSale = $this->sale($staff->id, $this->store->id);
         $legacyStaffSale = $this->sale($staff->id, null);
 
-        $token = $staff->createToken('test')->plainTextToken;
+        $token = $this->owner->createToken('test')->plainTextToken;
 
         $this->withHeader('Authorization', "Bearer {$token}")
             ->postJson('/api/v1/dashboard/reset', [
                 'type' => 'sales',
-                'password' => 'staff-password',
+                'password' => 'password',
             ])
             ->assertStatus(200)
             ->assertJsonPath('status', 'success');
@@ -206,12 +204,12 @@ class DashboardResetScopingTest extends TestCase
             'description' => 'Staff logged in',
         ]);
 
-        $token = $staff->createToken('test')->plainTextToken;
+        $token = $this->owner->createToken('test')->plainTextToken;
 
         $this->withHeader('Authorization', "Bearer {$token}")
             ->postJson('/api/v1/dashboard/reset', [
                 'type' => 'logs',
-                'password' => 'staff-password',
+                'password' => 'password',
             ])
             ->assertStatus(200);
 
@@ -237,13 +235,12 @@ class DashboardResetScopingTest extends TestCase
             'is_active' => true,
         ]);
 
-        $staff = $this->staffAdmin();
-        $token = $staff->createToken('test')->plainTextToken;
+        $token = $this->owner->createToken('test')->plainTextToken;
 
         $this->withHeader('Authorization', "Bearer {$token}")
             ->postJson('/api/v1/dashboard/reset', [
                 'type' => 'inventories',
-                'password' => 'staff-password',
+                'password' => 'password',
             ])
             ->assertStatus(200);
 

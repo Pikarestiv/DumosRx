@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive-modal";
 import { SearchInput } from "@/components/ui/search-input";
 import { genericFuzzySearch } from "@/lib/utils/search";
 import {
@@ -150,7 +150,7 @@ export function ReportViewDialog({
         </div>
       )}
     >
-      <div className="flex-1 min-h-0 overflow-auto space-y-3 pb-2 px-0.5 pt-0.5">
+      <ResponsiveModalBody className="overflow-auto space-y-3 pb-2 mb-0">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <SearchInput
             value={search}
@@ -196,7 +196,7 @@ export function ReportViewDialog({
             onRowClick={onRowClick}
           />
         )}
-      </div>
+      </ResponsiveModalBody>
     </ResponsiveModal>
   );
 }

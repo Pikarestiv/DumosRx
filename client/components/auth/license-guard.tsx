@@ -129,7 +129,7 @@ export function LicenseGuard({ children }: { children: React.ReactNode }) {
 
   // Renewing/paying must always be reachable no matter the license state -- otherwise a suspended or clock-tampered lock scr…
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-auth-license-guard-tsx-L150
-  if (pathname === "/settings/billing") {
+  if (pathname === "/settings/billing" || pathname === "/settings/help-support") {
     return <>{children}</>;
   }
 

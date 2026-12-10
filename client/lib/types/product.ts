@@ -1,3 +1,5 @@
+import type { ProductAddonInput } from "@/lib/db/queries/product-addons";
+
 export interface Product {
   id: string;
   name: string;
@@ -13,6 +15,7 @@ export interface Product {
   bulk_unit?: string;
   units_per_bulk?: number;
   cost_price?: number;
+  default_cost_price?: number | null;
   selling_price?: number;
   reorder_level?: number;
   show_online?: number;
@@ -20,6 +23,11 @@ export interface Product {
   is_controlled?: number;
   image_key?: string | null;
   location?: string | null;
+  track_stock?: number | null;
+  is_available?: number | null;
+  variant_group?: string | null;
+  is_addon?: number | null;
+  addons?: ProductAddonInput[];
 }
 
 // Row shape returned by getProductsWithDetails():
@@ -54,13 +62,18 @@ export interface POSProduct {
   strength: string;
   unit_price: number;
   stock: number;
-  cost_price?: number;
+  cost_price?: number | null;
+  default_cost_price?: number | null;
   barcode?: string;
   batch_number?: string;
   category_id?: string;
   category_name?: string;
   reorder_level?: number;
   image_key?: string | null;
+  track_stock?: boolean;
+  is_available?: boolean;
+  variant_group?: string | null;
+  is_addon?: boolean;
 }
 
 /** snake_case payload built by AddProductDialog's submit handler: the shape
@@ -76,6 +89,7 @@ export interface NewProductPayload {
   dosage_form?: string;
   manufacturer?: string;
   selling_price?: number;
+  default_cost_price?: number | null;
   reorder_level?: number;
   barcode?: string;
   base_unit?: string;
@@ -86,6 +100,11 @@ export interface NewProductPayload {
   show_online?: number;
   requires_prescription?: number;
   is_controlled?: number;
+  track_stock?: number | null;
+  is_available?: number | null;
+  variant_group?: string | null;
+  is_addon?: number | null;
+  addons?: ProductAddonInput[];
 }
 
 export interface ProductViewModel {
@@ -100,6 +119,7 @@ export interface ProductViewModel {
   dosageForm: string;
   manufacturer: string;
   costPrice: number;
+  defaultCostPrice?: number | null;
   sellingPrice: number;
   stockQuantity: number;
   reorderLevel: number;
@@ -119,4 +139,7 @@ export interface ProductViewModel {
   imageKey?: string | null;
   location?: string;
   missingExpiryBatches?: number;
+  trackStock?: boolean;
+  variantGroup?: string;
+  isAddon?: boolean;
 }

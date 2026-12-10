@@ -159,6 +159,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/', [SessionController::class, 'index']);
                 Route::post('/revoke-all', [SessionController::class, 'revokeAll']);
                 Route::delete('/{id}', [SessionController::class, 'destroy']);
+                Route::put('/{id}/name', [SessionController::class, 'rename']);
             });
 
             // --- WEB DASHBOARD ROUTES ---
@@ -187,11 +188,13 @@ Route::prefix('v1')->group(function () {
             Route::prefix('subscription')->group(function () {
                 Route::get('/status', [SubscriptionController::class, 'status']);
                 Route::post('/verify-license', [SubscriptionController::class, 'verifyLicense']);
-                Route::post('/validate-coupon', [SubscriptionController::class, 'validateCoupon']);
-                Route::post('/pay', [SubscriptionController::class, 'initiatePayment']);
-                Route::post('/verify', [SubscriptionController::class, 'verifyPayment']);
-                Route::get('/billing-history', [SubscriptionController::class, 'billingHistory']);
-                Route::get('/referral-stats', [SubscriptionController::class, 'getReferralStats']);
+                Route::middleware('billing')->group(function () {
+                    Route::post('/validate-coupon', [SubscriptionController::class, 'validateCoupon']);
+                    Route::post('/pay', [SubscriptionController::class, 'initiatePayment']);
+                    Route::post('/verify', [SubscriptionController::class, 'verifyPayment']);
+                    Route::get('/billing-history', [SubscriptionController::class, 'billingHistory']);
+                    Route::get('/referral-stats', [SubscriptionController::class, 'getReferralStats']);
+                });
             });
 
             // Backups
@@ -230,6 +233,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/stores/registered-by-me', [AdminStoreController::class, 'storesRegisteredByMe'])
                     ->middleware('permission:create_accounts');
                 Route::get('/stores/{id}', [AdminStoreController::class, 'storeDetail'])->middleware('permission:view_platform_data');
+                Route::put('/stores/{id}', [\App\Http\Controllers\Api\Admin\AdminStoreProfileController::class, 'update'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/suspend', [AdminStoreController::class, 'suspendStore'])->middleware('permission:manage_account_status');
                 Route::post('/stores/{id}/unsuspend', [AdminStoreController::class, 'unsuspendStore'])->middleware('permission:manage_account_status');
                 Route::post('/stores/{id}/mark-demo', [AdminStoreController::class, 'markStoreDemo'])->middleware('role:super_admin');

@@ -245,4 +245,40 @@ describe("useProcessReturnMutation credit and loyalty", () => {
     expect(scalar(`SELECT COUNT(*) FROM loyalty_transactions`)).toBe(0);
     expect(scalar(`SELECT loyalty_points FROM customers WHERE id = 'c1'`)).toBe(500);
   });
+
+  it("reads authoritative credit and loyalty state from stored DB sale and returns effectiveRefund", async () => {
+    run(
+      `INSERT INTO customers (id, first_name, outstanding_balance, loyalty_points) VALUES ('c1', 'Ada', 30, 500)`,
+    );
+    const { sale, saleItem } = seedSale({
+      saleId: "s12",
+      quantity: 4,
+      unitPrice: 25,
+      paymentMethod: "credit",
+      amountPaid: 70,
+      customerId: "c1",
+      pointsEarned: 20,
+    });
+
+    // Pass a stale caller snapshot omitting payment_method/amount_paid/points_earned to verify DB lookup wins.
+    const staleSaleSnapshot = {
+      ...sale,
+      payment_method: "cash",
+      amount_paid: 0,
+      points_earned: 0,
+    };
+
+    const outcome = await processReturn({
+      sale: staleSaleSnapshot,
+      userId: "user-1",
+      reason: "Returned",
+      totalRefund: 150,
+      itemsToReturn: [{ ...saleItem, returnQuantity: 4 }],
+      saleItems: [saleItem],
+    });
+
+    expect(outcome).toBe(100);
+    expect(scalar(`SELECT outstanding_balance FROM customers WHERE id = 'c1'`)).toBe(0);
+    expect(scalar(`SELECT loyalty_points FROM customers WHERE id = 'c1'`)).toBe(480);
+  });
 });

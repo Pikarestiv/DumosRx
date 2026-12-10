@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Lock } from "lucide-react";
 import { useFleetStats } from "@/lib/hooks/use-fleet-stats";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
+import { useBillingLink } from "@/lib/hooks/use-billing-link";
 import { useStore } from "@/lib/context/store-context";
 import { FleetStatsCards } from "./fleet-stats-cards";
 import { FleetStatsTable } from "./fleet-stats-table";
@@ -51,6 +52,7 @@ function FleetStatsTableSkeleton() {
 
 export function FleetOverview() {
   const { canManageMultiStore, getUpgradeMessage } = useFeatureGate();
+  const upgrade = useBillingLink("Upgrade Plan");
   const { storeProfile } = useStore();
   const { data, isLoading, isError } = useFleetStats(canManageMultiStore);
 
@@ -58,8 +60,8 @@ export function FleetOverview() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Fleet Overview</CardTitle>
-          <CardDescription>A snapshot across every store on this account.</CardDescription>
+          <CardTitle>Branch report</CardTitle>
+          <CardDescription>A snapshot across every branch on your account.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
@@ -68,19 +70,19 @@ export function FleetOverview() {
                 <Lock className="h-4 w-4 text-primary" />
               </div>
               <div className="space-y-0.5">
-                <p className="text-sm font-medium">Fleet overview locked</p>
+                <p className="text-sm font-medium">Branch report locked</p>
                 <p className="text-xs text-muted-foreground max-w-sm">
                   {getUpgradeMessage(
                     "multi_store",
-                    "Cross-store fleet stats are available on higher plans.",
+                    "Numbers across branches are available on higher plans.",
                   )}
                 </p>
               </div>
             </div>
             <Button variant="default" className="shrink-0" asChild>
-              <Link href="/settings/billing">
+              <Link href={upgrade.href}>
                 <Lock className="h-4 w-4 mr-2" />
-                Upgrade Plan
+                {upgrade.label}
               </Link>
             </Button>
           </div>
@@ -92,8 +94,8 @@ export function FleetOverview() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Fleet Overview</CardTitle>
-        <CardDescription>A snapshot across every store on this account.</CardDescription>
+        <CardTitle>Branch report</CardTitle>
+        <CardDescription>A snapshot across every branch on your account.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {isLoading ? (
@@ -103,7 +105,7 @@ export function FleetOverview() {
           </>
         ) : isError || !data ? (
           <p className="text-sm text-destructive">
-            Failed to load fleet overview - check your connection.
+            Couldn't load the branch report. Check your connection.
           </p>
         ) : (
           <>

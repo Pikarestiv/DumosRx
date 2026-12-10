@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "@/lib/context/store-context";
-import { usePOSCart, type SpotSourcingConfig, type Product } from "@/lib/hooks/use-pos-cart";
+import { usePOSCart, type Product } from "@/lib/hooks/use-pos-cart";
+import { usePOSAddToCart } from "@/lib/hooks/use-pos-add-to-cart";
 import { usePOSPayment } from "@/lib/hooks/use-pos-payment";
 import { useSmartSuggestions } from "@/hooks/use-smart-suggestions";
 import { usePOSProductFilter } from "@/lib/hooks/use-pos-product-filter";
@@ -18,12 +18,13 @@ import { usePOSHeldTransactions } from "@/lib/hooks/use-pos-held-transactions";
 import { usePOSKeyboardShortcuts } from "@/lib/hooks/use-pos-keyboard-shortcuts";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
 import { queryKeys } from "@/lib/query-keys";
+import { getAllActiveAddonLinksForStore } from "@/lib/db/queries/product-addons";
 import type { SaleWithDetails } from "@/lib/types/sale";
 
 // Orchestrates every POS business-logic hook (cart, payment, prescriptions, held sales, scanning, keyboard shortcuts, pull-to-refresh) plus th…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-pos-system-ts-L23
 export function usePOSSystem() {
-  const { t, storeProfile, vatPercentage } = useStore();
+  const { t, storeProfile, vatPercentage, storeType } = useStore();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Focuses the header search on arrival at POS — it's easy to miss at a glance since it sits in the header rather than the product grid, and th…
@@ -169,6 +170,7 @@ export function usePOSSystem() {
     loyaltyPointsPerCurrency: storeProfile?.loyalty_points_per_currency ?? 0.01,
     onInsufficientLoyaltyPoints: clearRedemption,
     recordShortfallAsOwed: canSellWithoutStock,
+    storeType,
   });
   usePOSKeyboardShortcuts({
     searchInputRef,
@@ -211,48 +213,28 @@ export function usePOSSystem() {
     ? () => router.push(`/prescriptions?action=add&edit_rx=${dispensedRxId}`)
     : undefined;
 
-  const [spotSourceProduct, setSpotSourceProduct] = useState<Product | null>(null);
+  const { data: addonLinksByParent = {} } = useQuery({
+    ...queryKeys.products.allAddonLinks(),
+    queryFn: getAllActiveAddonLinksForStore,
+    enabled: storeType === "restaurant",
+  });
 
-  const handleSpotSourceConfirm = useCallback(
-    (config: SpotSourcingConfig, quantity?: number, sellingPrice?: number) => {
-      if (!spotSourceProduct) return;
-      addToCart(spotSourceProduct, {
-        isSpotSourced: true,
-        sourcingCost: config.sourcingCost,
-        paymentSource: config.paymentSource,
-        partner: config.partner,
-        quantity: quantity ?? config.quantity,
-        sellingPrice: sellingPrice ?? config.sellingPrice,
-      });
-      setSpotSourceProduct(null);
-      setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-    },
-    [spotSourceProduct, addToCart, setSearchTerm],
-  );
-
-  const handleAddToCart = useCallback(
-    (product: Parameters<typeof addToCart>[0]) => {
-      if (isPrescriptionLocked) {
-        toast.info(
-          "Cart is locked to this prescription. Edit the prescription to change medications.",
-        );
-        return;
-      }
-      if (product.stock <= 0 && !canSellWithoutStock) {
-        const existingInCart = cart.find((item) => item.id === product.id);
-        if (existingInCart?.is_spot_sourced) {
-          addToCart(product);
-          setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-          return;
-        }
-        setSpotSourceProduct(product);
-        return;
-      }
-      addToCart(product);
-      setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
-    },
-    [isPrescriptionLocked, canSellWithoutStock, cart, addToCart, setSearchTerm],
-  );
+  const {
+    handleAddToCart,
+    spotSourceProduct,
+    setSpotSourceProduct,
+    handleSpotSourceConfirm,
+    addonPickerTarget,
+    setAddonPickerTarget,
+    handleAddonPickerConfirm,
+  } = usePOSAddToCart({
+    cart,
+    addToCart,
+    isPrescriptionLocked,
+    canSellWithoutStock,
+    setSearchTerm,
+    addonLinksByParent,
+  });
 
   const [disambiguationProducts, setDisambiguationProducts] = useState<Product[] | null>(null);
   const [disambiguationBarcode, setDisambiguationBarcode] = useState<string | null>(null);
@@ -350,6 +332,10 @@ export function usePOSSystem() {
     spotSourceProduct,
     setSpotSourceProduct,
     handleSpotSourceConfirm,
+    addonPickerTarget,
+    setAddonPickerTarget,
+    handleAddonPickerConfirm,
+    canSellWithoutStock,
     disambiguationProducts,
     setDisambiguationProducts,
     disambiguationBarcode,

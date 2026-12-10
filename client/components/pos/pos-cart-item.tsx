@@ -70,11 +70,18 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
     else setQtyInput(String(item.quantity));
   };
 
+  const isChildAddon = Boolean(item.parent_cart_line_id);
+  const qtyStep = isChildAddon
+    ? Math.max(1, Math.round(item.quantity / Math.max(1, item.per_unit_qty ?? 1)))
+    : 1;
+
   return (
     <div
       data-cart-item-id={item.id}
+      data-parent-cart-line-id={item.parent_cart_line_id || undefined}
       className={cn(
         "relative overflow-hidden rounded-lg transition-colors duration-500 motion-reduce:transition-none",
+        isChildAddon && "pl-5 ml-2 border-l-2 border-primary/30",
         highlighted && "bg-primary/10",
       )}
     >
@@ -125,6 +132,11 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
                 Service
               </span>
             )}
+            {isChildAddon && (
+              <span className="inline-flex items-center text-[9.5px] font-medium px-1.5 py-0.2 rounded bg-primary/10 text-primary border border-primary/20 shrink-0">
+                Add-on{item.per_unit_qty ? ` · ${item.per_unit_qty}/item` : ""}
+              </span>
+            )}
           </div>
           {isResellerSale && canOverridePrice ? (
             <div className="flex flex-col items-start gap-1 text-[11.5px]">
@@ -163,14 +175,15 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
               type="button"
               aria-label="Decrease quantity"
               className="w-6 h-6 flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => updateQuantity(item.id, item.quantity - 1)}
+              onClick={() => updateQuantity(item.id, item.quantity - qtyStep)}
             >
               <Minus className="w-3 h-3" strokeWidth={2.5} />
             </button>
             <input
               type="number"
               inputMode="numeric"
-              min={1}
+              min={qtyStep}
+              step={qtyStep}
               value={qtyInput}
               onChange={(e) => setQtyInput(e.target.value)}
               onFocus={(e) => e.currentTarget.select()}
@@ -186,7 +199,7 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
               type="button"
               aria-label="Increase quantity"
               className="w-6 h-6 flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => updateQuantity(item.id, item.quantity + 1)}
+              onClick={() => updateQuantity(item.id, item.quantity + qtyStep)}
             >
               <Plus className="w-3 h-3" strokeWidth={2.5} />
             </button>

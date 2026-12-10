@@ -985,6 +985,9 @@ mapping, local validation rejects) lives in `push-request.ts`, and the
 response bookkeeping (terminal/retryable `failed` handling, the duplicate-name
 `id_map` remap, server-assigned `versions`) in `push-response.ts`.
 
+- **`_deleted` is stripped from every pushed payload except a `product_addons`
+  row carrying `_deleted: 0`:** that is how re-linking a soft-deleted add-on
+  pair tells `SyncController` to restore its `deleted_at`.
 - **Terminal vs retryable rejections.** `NON_RETRYABLE_CONFLICT_REASONS`
   (`version_conflict`, `stale_timestamp`,
   `quantity_received_exceeds_ordered`, `permission_denied`) all share one
@@ -1137,6 +1140,13 @@ response bookkeeping (terminal/retryable `failed` handling, the duplicate-name
   `-1` in both directions when both rows were categories, reversing their
   `created_at` order and sending an UPDATE ahead of the INSERT it edited, so
   the server applied the stale INSERT last and the edit vanished.
+- **`comparePushOrder()` ranks rows parent-first** (`PUSH_ORDER_RANK` in
+  `push-queue-prep.ts`): categories, products, then unranked tables (rank 2),
+  sales, parent `sale_items` and `sale_services`, child `sale_items`,
+  `sale_item_batches`, returns, then `return_items` and `return_services`.
+  Any new synced table with a real MySQL foreign key to `sales`, `returns`, or
+  `sale_items` needs an explicit rank behind its parent; the default of 2
+  sends it before them and the server rejects the row.
 - **`response.id_map` handling.** `remapForeignKey()` only rewrites payload
   *content* (a foreign key baked into another row's queued JSON); the queue
   row's own `record_id` column — what the server actually looks the target
@@ -2734,6 +2744,14 @@ There are two distinct workflows for selling goods sourced outside the store:
      `allow_sale_without_stock = 1` logs an owed backorder. Entering the PO later
      settles backorders and re-costs the historical sale lines.
 
+### Menu-item sales, availability toggle & snapshots (restaurant phase 1A, 2026-12-05)
+
+- **Untracked items (`products.track_stock = 0`) & Estimated Unit Cost (`products.default_cost_price`, `DEC-012`):** Allowed for all 12 non-pharmacy verticals (`restaurant` defaults `emptyProductForm` to untracked; the other 11 default to tracked; `pharmacy` hides the switch and coerces `0` -> `null` in `useSaveProductMutation`, mirrored by server `ProductBehaviourGuard`). Switching off is allowed only when active batches hold `0` stock. Untracked items bypass batch deduction, `stock_movements`, oversell/owed tracking, cycle-count sheets (`useAuditSheetSource`), and low/out-of-stock alerts. When untracked, `default_cost_price` (nullable, preserving `NULL` vs `0`) snapshots into `sale_items.cost_price` at POS checkout (`pos-sale-writer` + `inventory-sale-stock`) and storefront fulfilment (`useFulfillOnlineOrderMutation`) with historical snapshots preserved on later edits; tracked products ignore `default_cost_price` and use batch costing authoritatively. Note `stock_batch_id IS NULL` is shared with spot-sourced lines, so reports check `cost_price IS NULL` and returns check `products.track_stock`.
+- **Sold-out toggle (`products.is_available = 0`):** `AvailabilityToggle` on `PosProductCard` toggles availability at the till for users with `process_sales`, on untracked items only (2026-12-10): a tracked item shows it only while already unavailable, so it can be restored. A tracked item whose count is wrong is corrected in stock, not hidden (`PO-012` tracks a "Stock looks wrong" flag). `usePosAddToCart` and `pos-sale-writer` refuse unavailable items (`ProductUnavailableError` with `terminology(storeType).unavailable_toast`); `is_available === 0` keeps the item listed online as `"Temporarily unavailable"` while still counting its storefront cap slot.
+- **Receipt & history snapshots (`sale_items.product_name`):** `pos-sale-writer` stamps `formatSaleLineLabel(name, strength)` into `sale_items.product_name` at checkout. Readers (`transaction-details-dialog`, returns, receipts, reprints) resolve line labels via `resolveSaleLineName()`, falling back to joined product metadata only for pre-snapshot rows or when the snapshot is empty.
+- **Unknown profit (`lib/utils/sale-line-profit.ts`):** When a sale line has `cost_price === null` (e.g. an untracked menu item with no cost set), reports show profit/margin as unknown (`null` / `—`) rather than treating cost as `0` and showing `100%` margin.
+- **Linked add-ons & paired partial returns (restaurant phase 1B, 2026-12-05):** `product_addons` syncs with SQLite (idempotent upsert + cross-item/category copy via `MenuItemAddonsEditor`). Standalone `is_addon` sales are refused across `usePosCart`, `usePosAddToCart`, scan, held recall, and `writeSaleTransaction` (`StandaloneAddonError`). POS cart tracks distinct `lineId` instances with proportional child scaling, `sale_items.parent_line_id` nests children under parents (`SALE_LINE_COUNT_SQL` counts top-level lines; receipts/details nest via `groupParentAndChildLines`), and `return_items.sale_item_id` enables two-pass exact + legacy FIFO return attribution (`returns-attribution.ts`) with cumulative refund caps in `calculateProportionalRefund()`. With "Include linked extras" on in `ReturnDialog`, `useReturnSelection` sizes each child to `round(parentReturnQty × child.quantity / parent.quantity)` capped at the child's remaining quantity, on parent toggle and on every parent quantity change (only children already selected are resized). Add-on lines with a `price_override` treat the override as their list price: `buildChildAddonCartItem` and `repriceCartFromCatalog` both set `original_unit_price = unit_price = max(0, price_override)`, so a catalog repricing pass never shows a phantom discount on them.
+
 ### Stock quantity reconciliation and the `sync_reconciliation` movement type (2026-10-02)
 
 **Health Sync is OFF as of 2026-10-10 and the section below is history, not
@@ -3311,6 +3329,9 @@ from a store's own screen on 2026-10-13 against the procurement ledger.
 ## React Query conventions: read this before adding a new `useQuery`
 
 **`lib/query-keys.ts` is a query-key *and* cache-dependency factory.**
+The `expenses`, `bi`, and `dailyClose` groups live in `lib/query-keys-finance.ts`
+and are spread into `queryKeys`; both files build entries with `resource()`
+from `lib/query-key-resource.ts`.
 Every entry looks like:
 
 ```ts
@@ -3397,7 +3418,7 @@ e2e/                       Playwright end-to-end specs
   `grid-cols-2` on phones and three or four columns from `sm`/`md`, labels are
   `text-sm leading-tight` and wrap (never `truncate`), and a picker inside a
   `ResponsiveModal` sets `max-h-[90vh] overflow-hidden flex flex-col` on the
-  modal and `min-h-0 overflow-y-auto` on its body so the footer buttons stay
+  modal and scrolls its body in a `ResponsiveModalBody` so the footer buttons stay
   pinned. On desktop the setup wizard's dialog ran off the bottom of an 800px
   screen before this. `e2e/store-type-pickers-layout.spec.ts` checks all four
   pickers at 375, 768 and 1280px (run with `STORE_TYPE_SHOTS_DIR=<dir>` to
@@ -5024,7 +5045,9 @@ behaviour without it, so no caller had to change at once.
   carries `manage_billing` itself rather than linking a specialist into a tab
   that would bounce them straight back out.
 - `manage_billing` — the **Billing** tab (subscription plans, payment
-  history, coupons, referrals) and the System tab's shortcut into it.
+  history, coupons, referrals). Since 2026-12-10 (DEC-015) it is off for every
+  built-in role, Admin included, the server enforces it on `/subscription/*`,
+  and the history below is background only.
   ⚠️ **The consequential call in this category**: this **narrows `manager`**,
   which could open every billing screen because it cleared `isAdmin`. The
   defaults comment has excluded `manage_billing` from `manager` since the
@@ -5313,13 +5336,15 @@ designed from scratch: every entry was **derived to reproduce the six
 coarse `auth-context.tsx` helpers' behaviour exactly, role by role**, and
 cross-referenced against `checkIsAdmin` / `checkCanManageStockBatch` /
 `checkCanProcessSales` / `checkCanViewAllActivity` / `checkCanFactoryReset`'s
-role arrays as they stood **before** the per-permission migration — so
+(since removed; the device Factory Reset now keys on the `factory_reset` permission, the cloud reset on `checkCanResetCloudData`) role arrays as they stood **before** the per-permission migration — so
 migrating an existing store changed nothing on day one. That is why the
 lists look uneven; each omission below is a legacy helper's shape, not an
 oversight:
 
-- **`admin`** is `PERMISSION_CATALOG.map(p => p.key)` — everything, by
-  construction, so a new catalog key never needs an admin edit.
+- **`admin`** is `PERMISSION_CATALOG.map(p => p.key)` minus `manage_billing`
+  — everything else by construction, so a new catalog key never needs an
+  admin edit. Billing is the owner's to delegate (DEC-015); the server
+  parity test reads the `!== "key"` filter.
 - **`manager`** deliberately excludes `view_activity_log`,
   `manage_roles_permissions`, `manage_billing` and `factory_reset`:
   `checkCanViewAllActivity` and `checkCanFactoryReset` both excluded
@@ -6088,6 +6113,32 @@ same tab session still gets its own fresh one-time retry.
 
 ## UI conventions worth knowing before changing shared components
 
+- **Scroll areas that hold fields leave room for the focus ring; fields never
+  get `mx-`/`px-` nudges for it** (2026-12-10). `overflow-y-auto` forces
+  `overflow-x` to `auto`, so a scroll box clips anything past its padding
+  box, and a field flush with its edge lost part of its 3px focus ring (the
+  Selling price field in the new product modal). `ResponsiveModal` gives its
+  own content area 4px of padding on every side cancelled by an equal negative
+  margin (`-mx-1 px-1 -my-1 py-1`, layout unchanged), on desktop and in the
+  drawer; the drawer drops the sideways half when the caller passes `px-0` or
+  `p-0`, because there is no drawer padding to borrow and the content owns its
+  inset. A modal that scrolls its own body uses `ResponsiveModalBody` from
+  `components/ui/responsive-modal.tsx` (`flex-1 min-h-0 overflow-y-auto
+  stable-scrollbar` plus the same ring room) instead of a hand-rolled scroll
+  div. Where the body already has padding of 4px or more on a side, pass it
+  with the matching zero margin (`px-4 mx-0`, `py-2 my-0`) rather than relying
+  on class order; `cn` merges them. Pinned in
+  `__tests__/responsive-modal-focus-ring-room.test.tsx`.
+- **A button that sits beside a field uses `size="field"` or
+  `size="field-icon"`** (2026-12-10). `Input` is a fixed `h-9`, but the
+  default and `icon` button sizes grow to `h-11` on a coarse pointer, so on a
+  phone or tablet the Scan barcode button stood 8px taller than the Name field
+  next to it. The field sizes are `h-9`/`size-9` on every pointer, matching the
+  input; the input stays `h-9` because growing it would override every
+  explicit input height in the app on touch. Do not hand-tune `h-9 w-9` on a
+  `size="icon"` button: `pointer-coarse:size-11` survives the merge and wins on
+  touch. Stand-alone action buttons keep the 44px touch sizes. Pinned in
+  `__tests__/button-field-size.test.tsx`.
 - **React Compiler lint rules (`react-hooks/set-state-in-effect`, `refs`,
   `purity`, `static-components`) have house fixes; reuse them** (2026-10-24).
   A "mounted" flag or a mount-time `localStorage`/`sessionStorage`/`navigator`
@@ -6294,8 +6345,8 @@ same tab session still gets its own fresh one-time retry.
   `components/ui/scroll-to-top-button.tsx`). `ScrollFade` (top/bottom) and
   `HorizontalScrollFade` (left/right) are the house cue for a clipped
   scroll region; the horizontal one exists specifically for the
-  `.hide-scrollbar` metric/card strips, which by design have no scrollbar
-  to give the game away. `ScrollToTopButton` takes the *same* ref the list's
+  `.touch-hide-scrollbar` metric/card strips, which have no scrollbar on
+  touch screens to give the game away (mouse users still get one). `ScrollToTopButton` takes the *same* ref the list's
   `useVirtualizer` holds and portals a fixed button measured off that
   element's bounding rect (the lists sit inside cards with their own
   overflow/transform contexts, which would clip or re-anchor an absolute
@@ -6428,18 +6479,26 @@ same tab session still gets its own fresh one-time retry.
     `CatalogList` tests must stub both dialogs (as they already stub
     `RequestItemDialog`) or they need a `QueryClientProvider`.
 
-- **Scrolling on desktop: two opt-in mechanisms, neither global.**
-  - `.stable-scrollbar` (`app/globals.css`) forces a thin, always-visible,
-    theme-coloured scrollbar with `scrollbar-gutter: stable`. macOS hides
-    overlay scrollbars until a two-finger trackpad gesture reveals them, so
-    on a mouse — or before the first scroll — a scrollable region looked
-    like a clipped one. Applied deliberately to the Catalog list and detail
-    panel, the Movements and Adjustments lists, the Adjust Stock items
-    table, the Add/Edit Product modal body, and the combobox dropdowns it
-    feeds (product, category, strength/size, supplier, transfer picker).
-    This replaced a blanket `* { scrollbar-width: thin; ... }` rule that
-    restyled every scroller in the app, including ones nobody had looked
-    at; add the class to a container rather than widening the selector.
+- **Scrollbars are native (DEC-017, 2026-12-10).**
+  - `app/globals.css` sets one base rule: `* { scrollbar-width: thin;
+    scrollbar-color: <muted-foreground at 45%> transparent }`, plus a slim
+    `::-webkit-scrollbar` fallback (8px, same colour, round thumb) for
+    browsers that ignore the standard properties. No JS scrollbar library,
+    no shadcn `ScrollArea`, no custom thumb behaviour. `web/app/globals.css`
+    holds the same block; keep the two in step.
+  - `.stable-scrollbar` now only reserves the gutter (`scrollbar-gutter:
+    stable`) so content doesn't shift; it no longer paints a thick
+    `--primary` thumb (the settings sidebar looked wrong with it).
+  - Never force-hide a scrollbar. The only exception is `.touch-hide-scrollbar`,
+    which hides it under `(pointer: coarse)` only, for horizontal strips
+    where swiping is the affordance: `TabsList` (clipped last tab),
+    `HorizontalScrollFade` metric strips (edge fades: customers insights,
+    dashboard stats and quick actions, expense insights, POS category/product
+    rows, daily close and stock batch metrics), snap card strips
+    (`bi-key-metrics`, `transaction-metrics`), filter chip rows
+    (`product-performance-mobile-list`, customers directory), the status
+    filter `TabsList`s, the mobile settings header badge strip, and the two
+    web admin tab strips. Mouse and trackpad users always see the native bar.
   - `useArrowKeyScroll(ref)` (`lib/hooks/use-arrow-key-scroll.ts`) makes the
     arrow keys scroll one container the way a browser scrolls a plain page,
     for tabs whose content lives in an `overflow-auto` div rather than the
@@ -7349,14 +7408,10 @@ no host-supplied callback.
   `className` lands on the element that actually scrolls and carries padding.
   Swapping them collapses the message list to zero height inside a flex
   parent.
-- **The message list uses `hover-scrollbar`, not `stable-scrollbar`.** Both
-  live in `app/globals.css` and tint the thumb with `--primary`, but
-  `stable-scrollbar` (used by the 11 other scrollable panels in the app) is
-  always visible; `hover-scrollbar` keeps the same reserved gutter and width
-  so there's no layout shift, but the thumb stays transparent until
-  `:hover`/`:focus-within`. Deliberate: the assistant panel is a small,
-  short-lived overlay where an always-visible scrollbar reads as more
-  chrome than needed, unlike the app's persistent full-page tables.
+- **The message list uses `stable-scrollbar`** (native thin scrollbar with a
+  reserved gutter). The old hover-only `hover-scrollbar` was removed with
+  DEC-017: a scrollbar that appears only on hover hides the affordance from
+  mouse users.
 - **The message list scrolls itself.** `assistant-message-list.tsx` keeps a
   `bottomRef` sentinel `<div>` after the thinking indicator and
   `scrollIntoView({ behavior: "smooth", block: "end" })`s it on every change
@@ -8233,7 +8288,7 @@ Owner decision: profit uses the real FEFO batch cost, not the active-batch avera
 
 **Returns still net to zero.** Return valuation reads the sale's own `sale_items.cost_price` (A-374), so a full return reverses exactly what the sale booked. Covered by `__tests__/sale-cogs-fefo-batch-cost.test.ts` and the FEFO case in `__tests__/returns-cost-basis-sale-item.test.ts`.
 
-**Catalog inline cells (`components/products/catalog-editable-cells.tsx`).** Every inline cell (selling price, stock quantity, reorder level, category) follows one rule, with no per-cell switch: an untouched cell closes on click-away; an edited one stays open with an amber "unsaved" ring until Enter, the tick, or (for category) picking a suggestion saves it, or Escape or the cross cancels it. Nothing saves on click-away, so a stray click can never change a price or write a stock-adjustment movement row, and a typed value is never silently thrown away. Opening a cell clears the "skip the next blur" flag a previous close left behind, otherwise the first click-away after a cancel is swallowed and an untouched cell stays open. An unsaved cell announces itself to screen readers through an `sr-only` `role="status"` line and registers with `useUnsavedEdit()` (`lib/hooks/use-unsaved-edit.ts`): while any cell is unsaved the browser asks before a tab close or refresh (`beforeunload`), and `UnsavedEditsGuard` (mounted once in `DashboardLayout`) catches clicks on same-origin links in the capture phase and asks "Stay / Leave without saving" before `router.push`. The browser Back button is held back too: a capture-phase `popstate` listener stops the app router seeing the navigation (`stopImmediatePropagation`), puts the page's address back with `pushState` (the URL recorded when the first unsaved cell registered), and asks the same question; "Leave without saving" then calls `history.back()`. Not guarded: programmatic `router.push` calls. Every edit-mode wrapper stops keyboard events as well as clicks, otherwise Enter reaches the row's own key handler and opens the product panel behind the save. The tick and cross are not squeezed into the 90px column: `InlineEditFrame` floats them in a Radix `Popover` under the input (never clipped, never over the next cell), 32px on a mouse and 44px on a touch screen (`pointer-coarse:`), and they swallow `pointerdown` as well as `mousedown` so a tap on an iPad does not blur the input first and run the blur-commit path.
+**Catalog inline cells (`components/products/catalog-editable-cells.tsx`).** Every inline cell (selling price, stock quantity, reorder level, category) follows one rule, with no per-cell switch: an untouched cell closes on click-away; an edited one stays open with an amber "unsaved" ring until Enter, the tick, or (for category) picking a suggestion saves it, or Escape or the cross cancels it. Nothing saves on click-away, so a stray click can never change a price or write a stock-adjustment movement row, and a typed value is never silently thrown away. Opening a cell clears the "skip the next blur" flag a previous close left behind, otherwise the first click-away after a cancel is swallowed and an untouched cell stays open. An unsaved cell announces itself to screen readers through an `sr-only` `role="status"` line and registers with `useUnsavedEdit()` (`lib/hooks/use-unsaved-edit.ts`): while any cell is unsaved the browser asks before a tab close or refresh (`beforeunload`), and `UnsavedEditsGuard` (mounted once in `DashboardLayout`, with page-neutral copy since the Business Info edit form registers too) catches clicks on same-origin links in the capture phase and asks "Stay / Leave without saving" before `router.push`. The browser Back button is held back too: a capture-phase `popstate` listener stops the app router seeing the navigation (`stopImmediatePropagation`), puts the page's address back with `pushState` (the URL recorded when the first unsaved cell registered), and asks the same question; "Leave without saving" then calls `history.back()`. Not guarded: programmatic `router.push` calls. Every edit-mode wrapper stops keyboard events as well as clicks, otherwise Enter reaches the row's own key handler and opens the product panel behind the save. The tick and cross are not squeezed into the 90px column: `InlineEditFrame` floats them in a Radix `Popover` under the input (never clipped, never over the next cell), 32px on a mouse and 44px on a touch screen (`pointer-coarse:`), and they swallow `pointerdown` as well as `mousedown` so a tap on an iPad does not blur the input first and run the blur-commit path.
 
 **Product details panel (`components/products/catalog-detail-panel.tsx`).** The Details tab is `product-details/product-overview-cards.tsx`: KPI tiles, then Pricing / Stock & expiry / Product details as a `Section` (heading outside, flush-row card inside; the house card, not `bg-card`). Cost-derived figures render only with `view_cost_fields`. "Last counted" reads `product.lastAuditedAt` (latest reconciled `stock_audits` row, so a product counted with no variance on a day it was not in a count still shows its previous date). The tab bar (`product-detail-tab-nav.tsx`) must override the shared `TabsTrigger`'s active `bg-primary` with `data-[state=active]:bg-transparent` (and its hover twin), otherwise the active label renders primary-on-primary. `products.location` stores the product's default Shelf / Location (editable in Add/Edit Product modal's Additional Details, inherited by newly received PO batches, and synced across client/server). The Movements text for a product's audit rows lives in `product-details/product-audit-description.ts`: empty fields are dropped on create, and only the four real flags (`is_active`, `show_online`, `requires_prescription`, `is_controlled`) render as Yes/No, so `units_per_bulk` 1 is "1", not "Yes". "Add to order" deep-links `/procurement/new?productId=`, which `PoOrderScreen` seeds through its `initialProductId` prop into the same add-after-create path.
 
@@ -8454,15 +8509,63 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - `EditProductPencil` sits after the product name in catalog rows and PO line
   items. It opens the edit modal directly, shows on row hover (parent needs
   `group`) and stays visible on touch devices. The "No Generic" badge is gone.
-- The Add/Edit Product form: Basic Information holds name, category, price,
-  reorder level and barcode. Strength/Size and Dosage Form live under
-  Additional Details, which starts collapsed and remembers its last state in
-  `STORAGE_KEYS.productFormDetailsOpen`. Every field label uses `FieldLabel`
-  (label plus a `HintTooltip`); add a hint to any new field.
+- The Add/Edit Product form (redesigned 2026-12-09 from
+  `refs/UI-UX-focused-redesigns/new-product-modal-redesign-091226`, all store types):
+  title `New <noun>` / `Edit <noun>` where noun is `t("product")` lower-cased, or "add-on"
+  while `isAddon`; new-item subtitle "Only the name is required. You can fill in the rest
+  later." Sections in order, each its own component under `components/products/`:
+  1. `ProductKindPicker`: "What are you adding?" native-radio cards (`t("product")` / Add-on,
+     sets `isAddon`, saved as `is_addon: 1 | null`). Shown only for restaurants or items already
+     `is_addon`; the Add-on card is disabled while linked add-ons exist (save also blocks it).
+  2. Basics (`product-basic-info-fields.tsx`): Name (`ProductCombobox`) with a Scan barcode
+     button beside it (opens `CameraScannerDialog`), a size helper, and "Filled from barcode
+     <code>" while the name still equals what `useBarcodePrefill` filled; Selling price
+     (`CurrencyInput`, add-on default-price helper); category with `CategoryQuickPicks`
+     (top 5 categories by product count, last-used first).
+  3. Stock (`product-stock-fields.tsx`): a radio segment worded by `terminology(storeType)` (`stock_not_counted` | `stock_counted`: "Not counted | Counted in stock", Fashion "Made to order | Ready-made", Restaurant "Made fresh | Packaged or bottled", with shared `stock_*_hint` helper text; an add-on always uses the neutral General wording, in the form, the catalog row and the detail card) that
+     sets `trackStock` (`track_stock: 0 | null`). Hidden for tracked pharmacy items (a legacy
+     untracked pharmacy item can switch back once); the not-counted choice is disabled while stock is
+     on hand ("Sell or adjust the remaining stock to zero first."). a not-counted item shows
+     Estimated cost per item (`default_cost_price`, blank = `NULL`, 0 kept) plus a Profit per
+     sale tile from `profitPerSale()` (hidden for blank cost or zero price) and the Expenses
+     double-count note. a counted item shows `ProductPackagingFields`: Sold and counted in
+     (`base_unit`, default "Unit"), Bought in (`bulk_unit`, optional), a pack-size field
+     labelled by `perBulkLabel()` (e.g. "Bottles per crate", "Units per bulk" when blank) and
+     "Warn me when stock falls to N <units>" (`reorder_level`). Hidden values stay in form
+     state and are saved unchanged.
+  4. Add-ons (`MenuItemAddonFields`, restaurants only, hidden while `isAddon`): a table of
+     linked `product_addons` (`MenuItemAddonRow`: price on this dish = `price_override`,
+     blank uses the default; move up/down sets `sort_order`), "Link an add-on" select,
+     "Create a new add-on" (`MenuItemAddonQuickCreate`: name + default price, saved at once
+     through `useSaveProductMutation` with `buildProductPayload()` as an untracked
+     `is_addon = 1` product, then linked), "Copy from another item" and "Apply to menu
+     section". Links save atomically with the parent's pre-generated UUID.
+  5. More details (`product-additional-details-fields.tsx`): a collapsed card (`inert` while
+     collapsed, state in `STORAGE_KEYS.productFormDetailsOpen`) whose header shows a status
+     chip ("Barcode added · Online: shown/hidden"). It holds Size or Strength / Size, the size
+     group (`variant_group`, restaurant/fashion/beauty/general), pharmacy Dosage Form and
+     Generic Name, `ProductBarcodeField` (Look up + camera), Manufacturer and Reg. No (hidden
+     for restaurants, values kept), Where it's kept (`location`), pharmacy Rx/controlled
+     switches and Show on online store. Storefront listing-cap checks reserve slots
+     atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`,
+     `useBulkShowOnline`).
+  `AddProductDialogFooter` holds Cancel (desktop), Save & add another ("Add & next" on
+  mobile) and the primary `Add <noun>`; the form handles Cmd/Ctrl+Enter (save) and
+  Shift+Cmd/Ctrl+Enter (save and start another) and the footer shows that hint on desktop.
+  The payload is built only by `buildProductPayload()` in `add-product-form-state.ts`.
+  The redesign uses visible labels and helper text; the older fields that remain
+  (pharmacy fields, size, location) still use `FieldLabel` with a `HintTooltip`.
 - Pharmacies use the plain "Category" label (`store-terminology.ts`).
 - `CategoryCombobox` takes `lastUsed` and pins it first while the field is
   empty. Saving a new product stores it in `STORAGE_KEYS.lastProductCategory`;
   "Save & Add Another" also keeps the category in the cleared form.
+  While the field has a value (and is not disabled) it shows a "Clear
+  category" X (`HintTooltip`, 1000ms) that calls `onValueChange("")`, keeps
+  focus in the input and closes the list so the quick-pick chips stay
+  reachable; the input gets `pr-8` so long names never run under it. Category
+  is optional in all three callers (product form, receive-category editor,
+  service form): an empty value saves as no category, so there is no
+  validation to trigger (2026-12-10).
 - `ProductCombobox` hides a global suggestion whose name already matches a
   catalog product (case-insensitive).
 - `CameraScannerDialog` no longer enumerates cameras before starting: it asks
@@ -8603,3 +8706,36 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - **Viewport lock & bottom sheets (`dashboard-layout.tsx`, `use-keyboard-viewport.ts`, `drawer.tsx`, `responsive-detail-panel.tsx`, `catalog-detail-panel.tsx`)**: `DashboardLayout` stays pinned with `fixed inset-0 overflow-hidden` and resets `window.scrollTo(0, 0)` on route changes and keyboard close; `Drawer` sets `shouldScaleBackground = false` by default and uses `bg-muted-foreground/30` for visible drag handles; `ResponsiveDetailPanel` gives mobile `DrawerContent` an explicit `h-[88dvh]` so `CatalogDetailPanel` tabs scroll cleanly to safe-area padding.
 - **Mobile navigation, flow layouts & haptics**: `PrescriptionList` switches to flow cards below `1024px` (listed in `responsive-table-breakpoint-convention.test.ts`) and `PrescriptionManagement` portals `NewPrescription` to `document.body` at `z-[60]` (above `z-50` shell nav, so `PopoverContent` and `SelectContent` use `z-[70]` to stay clickable above it); `ReportCenter` hides its duplicate title and outer wrapper `Card` below `lg`; `HeaderStoreSwitcher` opens a `Drawer` bottom sheet below `768px`; `NeedsAttention` (including "View batch") and `FastMovers` pass `onSelectProduct` into `StockOverview` to open `CatalogDetailPanel`; `triggerHapticFeedback()` (`lib/utils/haptics.ts`) falls back synchronously to a hidden `<input type="checkbox" switch>` label click on Apple touch devices lacking `navigator.vibrate`.
 
+## Business Info settings page (2026-12-09, revised 2026-12-10)
+
+`app/(dashboard)/settings/[tab]/panels/business-info-panel.tsx` drives a view/edit page through `useBusinessInfoEditor` (`hooks/use-business-info-editor.ts`). Everything on the page is the current store's own `stores` row: no field is shared across branches, so the copy says "Used by this store only".
+
+- **View mode** renders `ProfileCompletenessCard`, then one `BusinessProfileView` card ("Business profile": identity and logo, Contact, Registration & tax) whose last, tinted group is `StoreSettingsGroup` (`store-settings-group.tsx`, "Store settings": PCN premises licence for pharmacies, Loyalty program, Include retail items in suggestions for pharmacies), then `TaxCurrencySection` ("Tax & currency", pattern B) and `BusinessVerticalCard` ("Business type"). The contact-specialist card moved to Billing and the storefront card to Online store in the 2026-12-10 revamp. **Edit mode** renders only `BusinessProfileEditForm`, which edits the profile fields only.
+- **Registration number** is labelled "Business registration number" with the helper "Your company or business registration number, if you have one" and no placeholder, because the CAC wording is Nigeria-only and Cameroon stores exist. The column stays `registration_number`.
+- **Completeness** (`lib/business-profile-completeness.ts`) is the one count used by this page, the dashboard `StoreProfileChecklistDialog` and the Action Center `profile-incomplete` alert. It counts saved, trimmed values: name, logo, address, phone, email, business registration number (`registration_number`), TIN (`tax_number`), plus PCN licence (`pcn_license`) for pharmacies, giving 8 items for pharmacies and 7 otherwise. Callers pass `normalizeStoreType(store_type)`, so a store with no saved type counts as a pharmacy everywhere. The card hides at 100%. "Complete profile" and each "+ Add ..." link call `focusField(fieldId)`, which opens edit mode with that input `autoFocus`ed. `pcn` opens the inline PCN editor instead. The checklist dialog rows link to `/settings/business-info#<fieldId>` from the same items.
+- **Deep links:** a URL hash naming a profile field id (`store-name`, `address`, `phone`, `email`, `registration-number`, `tax-number`, `business-logo`) opens edit mode, and `#pcn` opens the PCN editor inside the Business profile card. The hash is read with `useSyncExternalStore` so SSR renders view mode.
+- **Saving:** "Save changes" still calls `handleSaveProfile` (same full payload) inside `withRestriction`, and it leaves edit mode only if the save ran. Save is disabled while the business name is blank. Cancel with edits (`isDirty` compares the six text fields to `storeProfile`) opens `DiscardChangesDialog`, an AlertDialog. Logo upload and remove still write at once through `handleLogoUpload`/`handleRemoveLogo`, which the form's helper text states.
+- **Leaving with unsaved edits:** while editing with changes the editor registers through `useUnsavedEdit`, so a reload or tab close gets the browser's `beforeunload` prompt and `UnsavedEditsGuard` (mounted in `DashboardLayout`) asks before a same-origin link or browser Back. `settings-client.tsx` wraps the header back button and the settings tab rail (`Tabs onValueChange`) in `leaveSafely`, which opens `DiscardChangesDialog` when `hasUnsavedEdits()`; Discard calls `discardAllUnsavedEdits()` and `resetToSaved()` and then navigates. Not guarded: programmatic navigation started elsewhere (idle auto-lock, logout, session expiry, a forced PWA reload after a deploy).
+- **Refetches keep edits (A-460):** `useSettingsForm` holds every settings field in one state object. On a new `storeProfile` it moves a field to the fresh value only when the field still equals what the previous profile gave it, so a sync refetch or logo upload never overwrites typed text and untouched fields follow fresh data. `resetToSaved()` puts every field back to the saved profile.
+- **Store settings** write straight away through `updateStoreProfile` with only their own field (`pcn_license`, `loyalty_program_enabled`, `show_retail_suggestions`), wrapped in `withRestriction`, and flash a "Saved" pill in the group header. They stay operable in view mode. Loyalty is still plan-gated (`canAccessLoyaltyProgramPlan` shows the upgrade toast). PCN and retail suggestions still show only for pharmacies.
+- **Business type card** (`business-vertical-card.tsx` and `business-type-dialog.tsx`): shows the current `STORE_TYPES` entry with its icon, "Applies to <store name>", and a Change button. Change opens a `ResponsiveModal` (Dialog on desktop, Drawer below 768px) listing all 13 types in `STORE_TYPES` order, two columns from `sm`, one below, inside `ResponsiveModalBody`. The current type carries a "Current" pill, the choice is an `aria-pressed` button with a check, and Continue stays disabled until a different type is chosen. The confirm step reads "Switch from X to Y?" and lists `describeStoreTypeSwitch(from, to)` (`lib/store-type-switch.ts`): label changes from `terminology()`, Prescriptions leaving or joining the menu, pharmacy stock tracking (client save and the server `ProductBehaviourGuard` turn `track_stock` back on), the PCN licence, restaurant add-ons (`is_addon` cleared on the next save outside a restaurant), and that products, sales, customers and reports are kept. "Switch to Y" still calls `handleSwitchVertical`, which writes only `{ store_type }` through `updateStoreProfile`; the row syncs like any `stores` change and other devices of the store pick it up on their next pull. There is no extra permission check: the card is reachable only through the Business info page, which needs `manage_store_settings` and is closed to on-till inspections. `store_type` is per store, so the copy never claims the change reaches other branches.
+- **Phone** stays free text with no fixed `+234` prefix, because there is no store-country field and Cameroon stores exist.
+
+
+## Settings structure (2026-12-10 revamp)
+
+- **One nav config:** `components/settings/settings-nav-items.ts` (`SETTINGS_NAV_GROUPS`: `account`, `branch`, `device`, `support`, `danger`) feeds both the desktop rail (`settings-tab-nav.tsx`) and the mobile list (`settings-mobile-menu.tsx`), plus page titles (`settingsTabLabel`). Panels are mounted in `app/(dashboard)/settings/[tab]/settings-panels.tsx`; `settings-client.tsx` only lays out the rail, header and dialogs. Branch pages show the active branch name above the title; Billing carries an "Owner and billing access" chip and Data & sync a "This device" chip. The `support` group has no header: Help & support (`help-support`, every role) sits above Danger zone, with Diagnostics below it for support sessions only.
+- **Slugs and redirects:** `lib/constants/settings-tabs.ts` holds `ALL_SETTINGS_TABS`, `SETTINGS_TAB_ALIASES` (old slug to new: `personal-info`/`account` to `my-profile`, `store` to `business-info`, `general` to `appearance`, `alerts`/`notifications` to `stock-alerts`, `register-configs` to `checkout`, `product-units` to `units`, `receipt-settings` to `receipts`, `data`/`cloud` to `data-sync`, `system` to `app-updates`) and `resolveSettingsTabAlias`. `useSettingsTabResolution` `router.replace`s an alias to its new URL, keeping the query and hash, and `/settings/cloud` still opens the cloud-link dialog when unlinked. `generateStaticParams` emits every new slug and every alias, so the static export still has a page at each old URL.
+- **Gates:** `canAccessSettingsTab(tab, isAdmin, hasKey, { inspecting, impersonating })`. Billing needs `manage_billing`, which `hasPermission` grants the owner implicitly and no built-in role by default (DEC-015; the server enforces the same rule). Help & support is open to every role. Online store needs `manage_online_store`; Checkout, Receipts, Business info and Branches need `manage_store_settings`; Payment methods `manage_payment_accounts`; Data & sync `backup_restore_data`; App & updates `manage_device_settings`; the rest fall back to `isAdmin`.
+- **Branch switcher:** `SettingsBranchSwitcher` wraps `HeaderStoreSwitcher` (same audit-draft reminder, same `switchStore`), so choosing a branch in Settings switches the whole device's active branch. `useGuardedBranchSwitch` runs the audit reminder first, then, if checkout has items, `OpenSaleSwitchDialog` (dialog on desktop, bottom sheet on mobile): Hold sale and switch writes a `held_transactions` row for the outgoing branch via `parkOpenSale()` (`lib/pos/park-open-sale.ts`, walk-in customer, same row shape as the POS Hold button via `heldTransactionRow`), Discard clears the cart, Cancel stays. A toast says where the sale went. If the hold fails the branch is not switched. Branches > Open settings does the same, then opens Business info. Users with a fixed `store_id` see the name only.
+- **Shared components** (`components/settings/shared/`): `SettingsCard`, `SettingRow` (rows separated by dividers, `nested` for a dependent row), `SettingsLinkCard`, `EditableSection` plus `ReadOnlyField` (pattern B: Edit, blue border, Cancel / Save changes, registers `useUnsavedEdit`), `SavedPill` with `useSavedFlash` (2 s), `ScopeChip` (`device`, `this-device`, `billing`, `all-branches`, `branch`, `this-branch`), `SegmentedControl` (radio group for single choices) and `RowActions` (edit icon plus a ⋯ menu). `Tabs variant="underline"` is for page-level tabs. `Switch` now reads off with a grey track and a white knob, and has a 44 px hit area.
+- **Scope chips mark real data scope:** the colour theme and Sync automatically are `stores` columns, so they carry "Every device at this branch" inside This device pages; "Let staff request transfers" (`stores.staff_can_request_transfers`) lives on Checkout, whose scope it matches; paper width is device-local.
+- **Data & sync:** `DataSettingsBackups` asks before every restore. A web restore that saved its pre-restore snapshot calls `offerRestoreUndo()` (sessionStorage), and the page shows an "Undo restore" banner until the tab closes. The snapshot itself stays in IndexedDB until the next restore. The desktop app keeps no undo. Unsynced local changes are lost on restore, which the confirm says.
+- **Roles:** `RolesPanel` shows one role at a time (`RoleDetail`, `RolePermissionGroups`), with labels from `role-labels.ts`. Edit permissions saves the whole set in one `setPermissions` write. A role's permissions reach a device when that device next syncs (`auth-context` reloads the group on `syncCompleted`). Compare all roles shows the old `PermissionMatrix`.
+- **Moved:** Currency and VAT to Business info (`TaxCurrencySection`), reseller commission to Checkout (`ResellerCommissionRow`), contact specialist to Billing (and, for every role, to Help & support; `ACCOUNT_MANAGER_ROUTE` is where the help page and Online store send people), storefront and Online payments to Online store, fleet KPIs and Send daily summary to Reports > Branches (`/reports?tab=branches`, `manage_store_settings`). The Subscription & Billing card on App & updates and the staff stat cards were removed; Deleted staff is a Status filter value.
+- **Security:** a Sign-in card (PIN with an inline Cancel / Save changes form; Auto-lock dropdown, pattern A) and a Devices card. Each device row (`device-row.tsx`) shows the server `device_label` (owner nickname or sniffed label, else the UA guess), a "This device" badge, "Works as {branch}" from `GET /sessions` `store_name` (the device's `user_devices.store_id`; the current device uses the active branch), last active as DD/MM/YYYY HH:mm, and ID · IP in monospace. Other devices get a ⋯ menu: Rename (owner only, once the device has synced: `PUT /sessions/{id}/name`, which writes `device_nicknames`) and Sign out. "Sign out all other devices" asks first. Link a new device (owner only) picks the branch when there is more than one; the code is tied to that branch and works only on a device that presents the same `X-Store-Id`.
+- **Follow-up layout fixes (2026-12-10):** the desktop rail is one white bordered card (`rounded-xl`, flat rows, `rounded-lg` active pill, dividers between groups, none before Danger zone). Mobile Roles picks the role from a labelled Select; the role list shows from `lg`. Mobile Receipts puts "Preview · 80 mm roll" first with a Show / Hide button (`ReceiptPreview` `expanded`, `onToggle`); from `lg` the preview always shows. Branch rows show sync status under the name and details. Receiving accounts' + Add account sits under its description. `SettingRow inline` keeps a button on its text's line (Data & sync rows). Staff rows put Edit, Disable sign-in / Turn sign-in back on and Delete in one ⋯ menu (`staffRowMenu`); none for the owner or default-admin. Business type dialogs keep Cancel and the primary action on one row at the bottom right.
+- **Wrap rule (2026-12-10):** a control beside a title or description wraps *under* its text when the row is narrower than 480px, and the text keeps the full width; from 480px it sits beside. One shared pattern does it: `WRAP_ROW` on the flex row (a named `@container/row`) and `WRAP_ROW_TEXT` on the text block (`basis-full`, `@min-[30rem]/row:basis-0`). A row holding a `Switch` keeps it beside at every width (`group-has-[[data-slot=switch]]`). `SettingRow`, `SettingsCardHeader` and `SettingsLinkCard` use it, as do the hand-built rows in Staff, Roles, Branches, Business type, Online store, Billing, Data & sync and the account manager card. Use the constants for any new row rather than a per-page breakpoint.
+- **Branch status:** a Branches row shows Online when the branch's cloud `stores.last_sync_at` is under 30 minutes old (same window as the server's fleet stats), plus "synced N minutes ago", a full date after a day, or "never synced" (`lib/branch-sync-status.ts`). It used to read `store.status`, which on `/stores` is the suspension column ("Active"), so every branch read Offline and the synced text never showed.
+- **Billing links:** `useBillingLink(label)` picks Billing for the owner or a Manage billing holder and "Contact account manager" (`ACCOUNT_MANAGER_ROUTE`) otherwise; use it for every plan or renewal link.
+- **Staff activity log:** `StaffActivitiesTab` reads local `audit_logs` for the active branch, grouped by day (`groupActivityByDay`: TODAY, then "THU 3 DEC"), times as HH:mm with the full DD/MM/YYYY HH:mm on hover, 25 rows at a time with Load more, default range the last 7 days. Action-type chips come from `lib/activity-kinds.ts` (Sale, Stock, Settings, Sign-in, Other); `activityKindCondition` is the SQL twin of `activityKind`, used by `getActivityLog({ kind })`. Without `view_activity_log` the tab keeps showing staff-account changes only and hides the action filter. There is no branch filter or device column: the device pulls only its active branch's logs and `audit_logs` has no device id.

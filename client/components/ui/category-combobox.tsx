@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { HintTooltip } from "@/components/ui/hint-tooltip";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 import { getCategoryList } from "@/lib/db/queries/categories";
 import { queryKeys } from "@/lib/query-keys";
@@ -37,6 +38,7 @@ export function CategoryCombobox({
   const [open, setOpen] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(-1);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
   const listboxId = React.useId();
   const optionId = (index: number) => `${listboxId}-opt-${index}`;
@@ -96,11 +98,19 @@ export function CategoryCombobox({
   };
 
   const minIndex = showCreateRow ? -1 : 0;
+  const canClear = value.length > 0 && !disabled;
+
+  const clear = () => {
+    onValueChange("");
+    inputRef.current?.focus();
+    setOpen(false);
+  };
 
   return (
     <div className="relative w-full" ref={containerRef}>
       <Input
         id={id}
+        ref={inputRef}
         role="combobox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
@@ -112,7 +122,7 @@ export function CategoryCombobox({
         disabled={disabled}
         autoComplete="off"
         placeholder={placeholder}
-        className={cn("w-full", capsClass, className)}
+        className={cn("w-full", canClear && "pr-8", capsClass, className)}
         onChange={(e) => {
           onValueChange(e.target.value);
           setOpen(true);
@@ -147,6 +157,19 @@ export function CategoryCombobox({
           }
         }}
       />
+      {canClear && (
+        <HintTooltip text="Clear category">
+          <button
+            type="button"
+            aria-label="Clear category"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={clear}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm text-muted-foreground hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </HintTooltip>
+      )}
 
       {open && (showCreateRow || filtered.length > 0 || names.length === 0) && (
         <div className="absolute z-[999] w-full mt-1 bg-popover text-popover-foreground shadow-xl rounded-md border border-border outline-none">

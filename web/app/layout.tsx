@@ -44,20 +44,20 @@ export const metadata: Metadata = {
     siteName: "DumosRx",
     images: [
       {
-        url: `${WEB_APP_URL}/og-image.jpg`,
-        width: 1200,
-        height: 630,
-        alt: "DumosRx Dashboard Preview",
+        url: `${WEB_APP_URL}/web-app-manifest-512x512.png`,
+        width: 512,
+        height: 512,
+        alt: "DumosRx Logo",
       },
     ],
   },
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: "DumosRx - NextGen Retail & Store OS",
     description:
       "Professional business management system for retail stores. Offline-first, cloud-synced, and built for growth.",
     creator: "@dumosrx",
-    images: [`${WEB_APP_URL}/og-image.jpg`],
+    images: [`${WEB_APP_URL}/web-app-manifest-512x512.png`],
   },
   robots: {
     index: true,

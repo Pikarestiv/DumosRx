@@ -130,6 +130,18 @@ class PushConflictResolver
             return $conflict;
         }
 
+        if ($tableName === 'product_addons' && ! empty($payload['parent_product_id']) && ! empty($payload['addon_product_id'])) {
+            $conflict = $modelClass::withTrashed()
+                ->where('parent_product_id', $payload['parent_product_id'])
+                ->where('addon_product_id', $payload['addon_product_id'])
+                ->first();
+            if ($conflict) {
+                Log::warning("Sync push resolved duplicate product_addons pair {$payload['parent_product_id']} -> {$payload['addon_product_id']} to {$conflict->id}");
+            }
+
+            return $conflict;
+        }
+
         return null;
     }
 }

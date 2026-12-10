@@ -51,8 +51,30 @@ class StorefrontPaymentIntent extends Model
     {
         $map = [];
         foreach ($items as $item) {
-            $key = empty($item['service_id']) ? (string) ($item['product_id'] ?? '') : 'service:'.$item['service_id'];
-            $map[$key] = ($map[$key] ?? 0) + (int) ($item['quantity'] ?? 0);
+            if (! empty($item['service_id'])) {
+                $key = 'service:'.$item['service_id'];
+                $map[$key] = ($map[$key] ?? 0) + (int) ($item['quantity'] ?? 0);
+
+                continue;
+            }
+
+            $productId = (string) ($item['product_id'] ?? '');
+            $qty = (int) ($item['quantity'] ?? 0);
+            $parentProductId = isset($item['parent_product_id']) && $item['parent_product_id'] !== ''
+                ? (string) $item['parent_product_id']
+                : null;
+
+            $key = $parentProductId !== null ? $parentProductId.'>'.$productId : $productId;
+            $map[$key] = ($map[$key] ?? 0) + $qty;
+
+            foreach ($item['addons'] ?? [] as $addon) {
+                $addonProductId = (string) ($addon['product_id'] ?? '');
+                if ($addonProductId === '') {
+                    continue;
+                }
+                $addonKey = $productId.'>'.$addonProductId;
+                $map[$addonKey] = ($map[$addonKey] ?? 0) + ((int) ($addon['per_unit_quantity'] ?? 0) * $qty);
+            }
         }
         ksort($map);
 

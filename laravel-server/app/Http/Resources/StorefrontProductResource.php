@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Product;
+use App\Models\ProductAddon;
 use App\Services\ProductImages\ProductImageService;
 use Illuminate\Http\Resources\Json\JsonResource;
 use OpenApi\Attributes as OA;
@@ -39,10 +40,12 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'unit_of_measure', type: 'string', nullable: true),
         new OA\Property(property: 'selling_price', type: 'number'),
         new OA\Property(property: 'requires_prescription', type: 'boolean'),
-        new OA\Property(property: 'in_stock', type: 'boolean'),
-        new OA\Property(property: 'stock_quantity', type: 'number', description: 'Units on hand at the selected branch, before pending online orders; absent for a response that predates it'),
+        new OA\Property(property: 'in_stock', type: 'boolean', description: 'Available and (untracked, or stock on hand)'),
+        new OA\Property(property: 'is_available', type: 'boolean', description: 'False when the owner marked it sold out / unavailable'),
+        new OA\Property(property: 'stock_quantity', type: 'number', description: 'Units on hand at the selected branch, before pending online orders; absent for an untracked item or a response that predates it'),
         new OA\Property(property: 'image_url', type: 'string', nullable: true, description: 'Public CDN URL of the product image; null when the product has none or product images are not configured.'),
         new OA\Property(property: 'category', type: 'string', nullable: true),
+        new OA\Property(property: 'addons', type: 'array', items: new OA\Items(type: 'object')),
     ],
     type: 'object',
 )]
@@ -67,17 +70,52 @@ class StorefrontProductResource extends JsonResource
             'selling_price' => $product->selling_price,
             'requires_prescription' => (bool) $product->requires_prescription,
             'image_url' => app(ProductImageService::class)->publicUrl($product->image_key),
-            'stock_quantity' => $this->stockQuantity(),
-            'in_stock' => $this->stockQuantity() > 0,
+            'stock_quantity' => $this->when($product->track_stock !== false, fn () => $this->stockQuantity($product)),
+            'is_available' => $product->is_available !== false,
+            'in_stock' => $this->isInStock($product),
             'category' => $this->whenLoaded('category', fn () => $product->category
                 ? ['id' => $product->category->id, 'name' => $product->category->name]
                 : null),
+            'addons' => $this->whenLoaded('addonLinks', fn () => $this->addonOptions($product)),
         ];
     }
 
-    private function stockQuantity(): float
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function addonOptions(Product $product): array
     {
-        return (float) ($this->product()->getAttributes()['stock_quantity'] ?? 0);
+        return $product->addonLinks
+            ->map(function (ProductAddon $link): ?array {
+                $addon = $link->addonProduct;
+                if (! $addon instanceof Product) {
+                    return null;
+                }
+
+                return [
+                    'id' => $addon->id,
+                    'name' => $addon->name,
+                    'strength' => $addon->strength,
+                    'selling_price' => $addon->selling_price,
+                    'effective_price' => $link->price_override !== null ? $link->price_override : $addon->selling_price,
+                    'is_available' => $addon->is_available !== false,
+                    'in_stock' => $this->isInStock($addon),
+                    'track_stock' => $addon->track_stock !== false,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    private function isInStock(Product $product): bool
+    {
+        return $product->is_available !== false && ($product->track_stock === false || $this->stockQuantity($product) > 0);
+    }
+
+    private function stockQuantity(Product $product): float
+    {
+        return (float) ($product->getAttributes()['stock_quantity'] ?? 0);
     }
 
     private function product(): Product

@@ -180,6 +180,7 @@ export const useUpdateUserProfileMutation = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-store-staff"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-store-detail"] });
     },
   });
 };

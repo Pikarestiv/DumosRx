@@ -1,10 +1,16 @@
 export interface OnlineOrderItem {
   id: string;
   product_id: string;
+  parent_line_id?: string | null;
   quantity: number;
   unit_price: number;
   subtotal: number;
-  product?: { name: string };
+  product?: {
+    name: string;
+    strength?: string | null;
+    track_stock?: boolean | number | null;
+    default_cost_price?: number | string | null;
+  };
 }
 
 export interface OnlineOrderServiceItem {

@@ -33,6 +33,7 @@ describe("usePOSPayment amountPaid & split auto-resynchronization", () => {
           setSelectedCustomer: vi.fn(),
           clearCart: vi.fn(),
           refetchProducts: vi.fn(),
+          storeType: "pharmacy",
           refetchSales: vi.fn(),
         }),
       {
@@ -77,6 +78,7 @@ describe("usePOSPayment amountPaid & split auto-resynchronization", () => {
           setSelectedCustomer: vi.fn(),
           clearCart: vi.fn(),
           refetchProducts: vi.fn(),
+          storeType: "pharmacy",
           refetchSales: vi.fn(),
         }),
       {
@@ -123,6 +125,7 @@ describe("usePOSPayment amountPaid & split auto-resynchronization", () => {
           setSelectedCustomer: vi.fn(),
           clearCart: vi.fn(),
           refetchProducts: vi.fn(),
+          storeType: "pharmacy",
           refetchSales: vi.fn(),
         }),
       {
@@ -157,6 +160,7 @@ describe("usePOSPayment amountPaid & split auto-resynchronization", () => {
           setSelectedCustomer: vi.fn(),
           clearCart: vi.fn(),
           refetchProducts: vi.fn(),
+          storeType: "pharmacy",
           refetchSales: vi.fn(),
         }),
       {

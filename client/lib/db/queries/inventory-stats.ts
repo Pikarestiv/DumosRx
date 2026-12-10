@@ -1,5 +1,6 @@
 import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
+import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import type { FastMoverRow } from "@/lib/types/fast-mover";
 
 export interface StockBatchStatsRow {
@@ -23,8 +24,8 @@ export async function getStockBatchStats(expiryDays: number = 90) {
     `SELECT
       COUNT(p.id) AS total_products,
       COUNT(p.id) AS active_products,
-      SUM(CASE WHEN p.reorder_level > 0 AND COALESCE(sb.total_qty, 0) <= p.reorder_level AND COALESCE(sb.total_qty, 0) > 0 THEN 1 ELSE 0 END) AS low_stock_count,
-      SUM(CASE WHEN p.reorder_level > 0 AND COALESCE(sb.total_qty, 0) = 0 THEN 1 ELSE 0 END) AS critical_stock_count,
+      SUM(CASE WHEN ${TRACKS_STOCK_SQL("p")} AND p.reorder_level > 0 AND COALESCE(sb.total_qty, 0) <= p.reorder_level AND COALESCE(sb.total_qty, 0) > 0 THEN 1 ELSE 0 END) AS low_stock_count,
+      SUM(CASE WHEN ${TRACKS_STOCK_SQL("p")} AND p.reorder_level > 0 AND COALESCE(sb.total_qty, 0) = 0 THEN 1 ELSE 0 END) AS critical_stock_count,
       SUM(COALESCE(sb.expiring_soon, 0)) AS expiring_soon_count,
       SUM(COALESCE(sb.expired, 0)) AS expired_count,
       SUM(COALESCE(sb.missing_expiry, 0)) AS missing_expiry_count,

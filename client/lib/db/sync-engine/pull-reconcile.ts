@@ -42,6 +42,7 @@ export async function reconcileDuplicateNames(
   table: string,
   records: Record<string, unknown>[],
 ): Promise<void> {
+  if (!(await columnExists(table, "name"))) return;
   const serverIds = new Set(records.map((r) => r.id as string));
   // Keyed by store AND name: a header-less pull returns every store
   // the owner has, where a bare name matches the wrong one (A-301).

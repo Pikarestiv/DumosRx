@@ -5,6 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { Card } from "@/components/ui/card";
 import { TrendingUp } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import { SortableHeaderCell } from "@/components/ui/sortable-header-cell";
 import { useSortableData } from "@/lib/hooks/use-sortable-data";
 import { useStore } from "@/lib/context/store-context";
@@ -24,7 +25,7 @@ export interface ProductPerformanceRow {
   revenue: number;
   units: number;
   cost: number;
-  margin: number;
+  margin: number | null;
 }
 
 interface ProductPerformanceTableProps {
@@ -50,7 +51,7 @@ export function ProductPerformanceTable({ products }: ProductPerformanceTablePro
     category: (p) => p.category.toLowerCase(),
     revenue: (p) => p.revenue,
     units: (p) => p.units,
-    margin: (p) => p.margin,
+    margin: (p) => p.margin ?? Number.NEGATIVE_INFINITY,
   });
 
   const rowVirtualizer = useVirtualizer({
@@ -159,9 +160,9 @@ export function ProductPerformanceTable({ products }: ProductPerformanceTablePro
                   </div>
                   <div
                     role="cell"
-                    className={`text-right font-semibold ${p.margin >= 0 ? "text-emerald-600" : "text-destructive"}`}
+                    className={`text-right font-semibold ${p.margin == null ? "text-muted-foreground" : p.margin >= 0 ? "text-emerald-600" : "text-destructive"}`}
                   >
-                    {p.margin.toFixed(0)}%
+                    {p.margin == null ? UNKNOWN_PROFIT_LABEL : `${p.margin.toFixed(0)}%`}
                   </div>
                 </div>
                 );

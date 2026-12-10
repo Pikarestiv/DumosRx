@@ -28,7 +28,7 @@ class StorefrontListingTrimmer
             return 0;
         }
 
-        $unlisted = $this->rankedIds($store, listed: true)->slice($cap)->values();
+        $unlisted = $this->rankedGroups($store, listed: true)->slice($cap)->flatten()->values();
 
         foreach ($unlisted->chunk(500) as $ids) {
             Product::whereIn('id', $ids->all())->toBase()->update(['show_online' => false, ...SyncRowStamp::for('products')]);
@@ -63,7 +63,7 @@ class StorefrontListingTrimmer
 
         $cap = $this->cap->capFor($store);
         $slots = $cap === null ? $remembered->count() : $cap - $this->cap->listedCount($store->id);
-        $relisted = $slots > 0 ? $this->rankedIds($store, listed: false, onlyRemembered: true)->take($slots)->values() : collect();
+        $relisted = $slots > 0 ? $this->rankedGroups($store, listed: false, onlyRemembered: true)->take($slots)->flatten()->values() : collect();
 
         foreach ($relisted->chunk(500) as $ids) {
             Product::whereIn('id', $ids->all())->toBase()->update(['show_online' => true, ...SyncRowStamp::for('products')]);
@@ -104,9 +104,17 @@ class StorefrontListingTrimmer
         return $owner ? $this->entitlements->effectivePlan($owner) : 'free';
     }
 
-    /** @return Collection<int, string> */
-    private function rankedIds(Store $store, bool $listed, bool $onlyRemembered = false): Collection
+    /**
+     * Sellable products, best sellers first, folded into size groups ranked at their best member; a remembered
+     * row brings every member of its group.
+     *
+     * @return Collection<int, Collection<int, string>>
+     */
+    private function rankedGroups(Store $store, bool $listed, bool $onlyRemembered = false): Collection
     {
+        $remembered = DB::table(self::TRIMMED_TABLE)->where('store_id', $store->id)->select('product_id');
+        $rememberedGroups = Product::where('store_id', $store->id)->whereIn('id', $remembered)->whereNotNull('variant_group')->select('variant_group');
+
         $cutoff = now()->utc()->subDays(StorefrontCatalogService::BEST_SELLER_WINDOW_DAYS);
         $sales = DB::table('sale_items')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
@@ -119,12 +127,19 @@ class StorefrontListingTrimmer
 
         return Product::where('products.store_id', $store->id)
             ->where('products.show_online', $listed)
-            ->when($onlyRemembered, fn ($query) => $query->whereIn('products.id', DB::table(self::TRIMMED_TABLE)->where('store_id', $store->id)->select('product_id')))
+            ->where('products.is_controlled', false)
+            ->where(fn ($query) => $query->where('products.is_addon', false)->orWhereNull('products.is_addon'))
+            ->when($onlyRemembered, fn ($query) => $query->where(fn ($query) => $query
+                ->whereIn('products.id', $remembered)
+                ->orWhereIn('products.variant_group', $rememberedGroups)))
             ->leftJoinSub($sales, 'popularity', 'popularity.product_id', '=', 'products.id')
             ->orderByRaw('COALESCE(popularity.units, 0) DESC')
             ->orderByDesc('popularity.last_sold_at')
             ->orderBy('products.name')
             ->orderBy('products.id')
-            ->pluck('products.id');
+            ->get(['products.id', 'products.variant_group'])
+            ->groupBy(fn (Product $product) => $product->variant_group === null ? 'id:'.$product->id : 'group:'.$product->variant_group)
+            ->map(fn (Collection $members) => $members->map(fn (Product $product): string => (string) $product->id)->values())
+            ->values();
     }
 }

@@ -41,6 +41,7 @@ export function DailyCloseReport({ reportDate }: DailyCloseReportProps) {
     profitBreakdown,
     profitAfterExpensesBreakdown,
     topSellingMeds,
+    profitKnown,
     exportToCSV,
   } = useDailyCloseData(reportDate, showProfit);
 
@@ -74,6 +75,7 @@ export function DailyCloseReport({ reportDate }: DailyCloseReportProps) {
           profitAfterExpensesBreakdown={profitAfterExpensesBreakdown}
           openSalesModal={openSalesModal}
           showProfit={showProfit}
+          profitKnown={profitKnown}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

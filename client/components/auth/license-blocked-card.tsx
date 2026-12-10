@@ -20,6 +20,7 @@ import { isTillInspectionSession } from "@/lib/utils/till-inspection";
 import type { LicenseInfo } from "@/lib/licensing/licensing-manager";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { navigateWithFullReload } from "@/lib/utils/full-page-navigate";
+import { useBillingLink } from "@/lib/hooks/use-billing-link";
 
 interface Props {
   license: LicenseInfo | null;
@@ -40,6 +41,7 @@ export function LicenseBlockedCard({
 }: Props) {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const hydrated = useHydrated();
+  const renew = useBillingLink("Renew Subscription");
   const [startedInspection, setStartedInspection] = useState(false);
   const inspecting = startedInspection || (hydrated && isTillInspectionSession());
   const [isOverriding, setIsOverriding] = useState(false);
@@ -138,10 +140,10 @@ export function LicenseBlockedCard({
               <Button
                 variant="outline"
                 className="w-full"
-                onClick={() => navigateWithFullReload("/settings/billing")}
+                onClick={() => navigateWithFullReload(renew.href)}
               >
                 <ExternalLink className="h-4 w-4 mr-2" />
-                Renew Subscription
+                {renew.label}
               </Button>
             </>
           )}

@@ -32,7 +32,7 @@ export function ExpenseInsightsStrip({
 }: ExpenseInsightsStripProps) {
   const rangeLabel = formatRangeLabel(dateRange);
   return (
-    <HorizontalScrollFade className="flex overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-[10px] sm:gap-4 hide-scrollbar snap-x snap-mandatory mb-4">
+    <HorizontalScrollFade className="flex overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-[10px] sm:gap-4 touch-hide-scrollbar snap-x snap-mandatory mb-4">
       <MetricCard
         className="min-w-[180px] sm:min-w-0 shrink-0 snap-start border-border"
         title="Total expenses"

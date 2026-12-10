@@ -1,4 +1,5 @@
 import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
+import { formatKnownMoney } from "@/lib/utils/sale-line-profit";
 import { DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL, DAILY_CLOSE_PROFIT_LABEL } from "@/lib/utils/daily-close-breakdown";
 
 export interface DailyCloseCSVExportParams {
@@ -16,8 +17,8 @@ export interface DailyCloseCSVExportParams {
   cashExpenses: number;
   netCashExpected: number;
   showProfit: boolean;
-  totalProfit: number;
-  profitAfterExpenses: number;
+  totalProfit: number | null;
+  profitAfterExpenses: number | null;
   topSellingMeds: Array<{ name: string; quantity: number; revenue: number }>;
 }
 
@@ -40,8 +41,8 @@ export function exportDailyCloseToCSV({
     ["Transfer / Mobile", aggregatedTotals.transfer.toString()],
     ...(showProfit
       ? [
-          [DAILY_CLOSE_PROFIT_LABEL, totalProfit.toString()],
-          [DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL, profitAfterExpenses.toString()],
+          [DAILY_CLOSE_PROFIT_LABEL, formatKnownMoney(totalProfit, String)],
+          [DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL, formatKnownMoney(profitAfterExpenses, String)],
         ]
       : []),
     [],

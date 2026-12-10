@@ -12,7 +12,7 @@ const store = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/context/store-context", () => ({
-  useStore: () => ({ storeProfile: store.profile, updateStoreProfile: store.updateStoreProfile }),
+  useStore: () => ({ storeProfile: store.profile, updateStoreProfile: store.updateStoreProfile, t: (key: string) => key }),
 }));
 
 vi.mock("@/lib/hooks/use-permissions", () => ({
@@ -25,7 +25,7 @@ vi.mock("@/lib/hooks/use-feature-gate", () => ({
 }));
 
 import { POSProductCard, type GroupedProduct } from "@/components/pos/pos-product-list";
-import { RegisterConfigCard } from "@/components/settings/store/register-config-card";
+import { CheckoutRulesCard } from "@/components/settings/store/checkout-rules-card";
 
 const KEY = "stores/s1/products/p1/abc.webp";
 const ENABLED = { ...PRODUCT_IMAGES_DISABLED, enabled: true, public_base_url: "https://img.example.test" };
@@ -85,11 +85,11 @@ describe("POS tile product image", () => {
   });
 });
 
-describe("Register config: Show product images in POS grid", () => {
+describe("Register config: Show product images at checkout", () => {
   const noop = () => {};
   function renderCard() {
     return render(
-      <RegisterConfigCard
+      <CheckoutRulesCard
         requireSaleNotes={false}
         setRequireSaleNotes={noop}
         displayStockLevels
@@ -111,20 +111,20 @@ describe("Register config: Show product images in POS grid", () => {
 
     renderCard();
 
-    expect(screen.queryByLabelText("Show product images in POS grid")).toBeNull();
+    expect(screen.queryByLabelText("Show product images at checkout")).toBeNull();
   });
 
   it("reads as on for a store that never set it", () => {
     renderCard();
 
-    expect(screen.getByRole("switch", { name: "Show product images in POS grid" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: "Show product images at checkout" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("saves the store setting when switched off", () => {
     store.profile = { pos_show_product_images: 1 };
     renderCard();
 
-    fireEvent.click(screen.getByRole("switch", { name: "Show product images in POS grid" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show product images at checkout" }));
 
     expect(store.updateStoreProfile).toHaveBeenCalledWith({ pos_show_product_images: 0 });
   });

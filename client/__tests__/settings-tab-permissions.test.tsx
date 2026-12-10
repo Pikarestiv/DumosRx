@@ -5,9 +5,11 @@ import { createRoot, type Root } from "react-dom/client";
 import {
   SETTINGS_TAB_PERMISSIONS,
   canAccessSettingsTab,
+  resolveSettingsTabAlias,
   settingsTabPermissionKeysAreInCatalog,
 } from "@/lib/constants/settings-tabs";
-import { ENFORCED_PERMISSION_KEYS } from "@/lib/constants/permissions";
+import { DEFAULT_GROUP_PERMISSIONS, ENFORCED_PERMISSION_KEYS } from "@/lib/constants/permissions";
+import { hasPermission } from "@/lib/hooks/use-permissions";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) =>
@@ -20,16 +22,16 @@ describe("settings tab permission map", () => {
   it("maps each Store & Settings tab to its own key", () => {
     expect(SETTINGS_TAB_PERMISSIONS["business-info"]).toBe("manage_store_settings");
     expect(SETTINGS_TAB_PERMISSIONS["branches"]).toBe("manage_store_settings");
-    expect(SETTINGS_TAB_PERMISSIONS["receipt-settings"]).toBe("manage_store_settings");
-    expect(SETTINGS_TAB_PERMISSIONS["register-configs"]).toBe("manage_store_settings");
+    expect(SETTINGS_TAB_PERMISSIONS["receipts"]).toBe("manage_store_settings");
+    expect(SETTINGS_TAB_PERMISSIONS["checkout"]).toBe("manage_store_settings");
     expect(SETTINGS_TAB_PERMISSIONS["payment-methods"]).toBe("manage_payment_accounts");
-    expect(SETTINGS_TAB_PERMISSIONS["data"]).toBe("backup_restore_data");
-    expect(SETTINGS_TAB_PERMISSIONS["billing"]).toBe("manage_billing");
-    expect(SETTINGS_TAB_PERMISSIONS["system"]).toBe("manage_device_settings");
+    expect(SETTINGS_TAB_PERMISSIONS["online-store"]).toBe("manage_online_store");
+    expect(SETTINGS_TAB_PERMISSIONS["data-sync"]).toBe("backup_restore_data");
+    expect(SETTINGS_TAB_PERMISSIONS["app-updates"]).toBe("manage_device_settings");
   });
 
   it("leaves the tabs owned by other categories on the isAdmin fallback", () => {
-    for (const tab of ["personal-info", "product-units", "categories", "staff", "roles", "danger-zone"]) {
+    for (const tab of ["my-profile", "units", "categories", "staff", "roles", "danger-zone"]) {
       expect(SETTINGS_TAB_PERMISSIONS[tab]).toBeUndefined();
     }
   });
@@ -45,8 +47,27 @@ describe("settings tab permission map", () => {
   });
 
   it("resolves a mapped tab by its key alone, ignoring isAdmin", () => {
+    expect(canAccessSettingsTab("checkout", true, () => false)).toBe(false);
+    expect(canAccessSettingsTab("checkout", false, (k) => k === "manage_store_settings")).toBe(true);
+  });
+
+  it("opens Billing to whoever holds manage_billing, never to isAdmin alone", () => {
     expect(canAccessSettingsTab("billing", true, () => false)).toBe(false);
     expect(canAccessSettingsTab("billing", false, (k) => k === "manage_billing")).toBe(true);
+  });
+
+  it("opens Billing to the owner and not to a default Admin group", () => {
+    const can = (role: string, group: { permissions: string[] } | null) =>
+      canAccessSettingsTab("billing", true, (k) => hasPermission({ role }, group, k));
+    expect(can("store_owner", null)).toBe(true);
+    expect(can("admin", { permissions: DEFAULT_GROUP_PERMISSIONS.admin })).toBe(false);
+    expect(can("admin", null)).toBe(false);
+    expect(can("manager", { permissions: ["manage_billing"] })).toBe(true);
+  });
+
+  it("opens Help & support to every role but not to an on-device inspection", () => {
+    expect(canAccessSettingsTab("help-support", false, () => false)).toBe(true);
+    expect(canAccessSettingsTab("help-support", false, () => false, { inspecting: true })).toBe(false);
   });
 
   it("keeps the isAdmin fallback for unmapped tabs", () => {
@@ -71,14 +92,15 @@ async function renderNav(
 }
 
 const NAV_LABELS: Record<string, string> = {
-  "business-info": "Business Info",
+  "business-info": "Business info",
   branches: "Branches",
-  "payment-methods": "Payment Methods",
-  "receipt-settings": "Receipt Settings",
-  "register-configs": "Register Configs",
-  data: "Data & Sync",
+  "payment-methods": "Payment methods",
+  receipts: "Receipts",
+  checkout: "Checkout",
+  "online-store": "Online store",
+  "data-sync": "Data & sync",
   billing: "Billing",
-  system: "System",
+  "app-updates": "App & updates",
 };
 
 describe("settings navigation honours the per-tab keys", () => {
@@ -98,11 +120,35 @@ describe("settings navigation honours the per-tab keys", () => {
     }
   });
 
-  it("drops only the Billing entry when only manage_billing is withheld", async () => {
+  it("drops only the Billing entry when only Billing is withheld", async () => {
     const { SettingsMobileMenu } = await import("@/components/settings/settings-mobile-menu");
     const container = await renderNav(SettingsMobileMenu, (tab) => tab !== "billing");
     expect(container.querySelector('a[href="/settings/billing"]')).toBeNull();
-    expect(container.querySelector('a[href="/settings/data"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/settings/data-sync"]')).not.toBeNull();
     expect(container.querySelector('a[href="/settings/business-info"]')).not.toBeNull();
+  });
+});
+
+describe("old settings URLs", () => {
+  it.each([
+    ["personal-info", "my-profile"],
+    ["account", "my-profile"],
+    ["store", "business-info"],
+    ["general", "appearance"],
+    ["alerts", "stock-alerts"],
+    ["notifications", "stock-alerts"],
+    ["register-configs", "checkout"],
+    ["product-units", "units"],
+    ["receipt-settings", "receipts"],
+    ["data", "data-sync"],
+    ["cloud", "data-sync"],
+    ["system", "app-updates"],
+  ])("sends /settings/%s to /settings/%s", (oldTab, newTab) => {
+    expect(resolveSettingsTabAlias(oldTab)).toBe(newTab);
+  });
+
+  it("leaves current and unknown tabs alone", () => {
+    expect(resolveSettingsTabAlias("receipts")).toBe("receipts");
+    expect(resolveSettingsTabAlias("nope")).toBe("nope");
   });
 });

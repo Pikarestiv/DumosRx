@@ -14,6 +14,7 @@ import type { SaleItemDetail, SaleServiceDetail } from "@/lib/types/sale";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { LinePriceNote } from "@/components/pos/price-adjustment-badge";
+import { groupParentAndChildLines } from "@/lib/utils/sale-lines-hierarchy";
 
 export function TransactionItemsView({
   items,
@@ -25,9 +26,12 @@ export function TransactionItemsView({
   currencyCode?: string;
 }) {
   const capsClass = useUppercaseDisplayClass();
-  // Conditional, not just CSS-hidden:
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-transaction-items-view-tsx-L25
   const isDesktop = useMediaQuery("(min-width: 640px)");
+  const orderedItems = groupParentAndChildLines(
+    items ?? [],
+    (item) => item.id,
+    (item) => item.parent_line_id,
+  );
   return (
     <>
       {/* Desktop Table View */}
@@ -43,10 +47,10 @@ export function TransactionItemsView({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {items?.map((item: SaleItemDetail) => (
-              <TableRow key={item.id}>
-                <TableCell className={`font-medium ${capsClass}`}>
-                  {item.product_name || "Unknown Item"}
+            {orderedItems.map((item: SaleItemDetail) => (
+              <TableRow key={item.id} className={item.parent_line_id ? "bg-muted/20" : undefined}>
+                <TableCell className={`font-medium ${capsClass} ${item.parent_line_id ? "pl-6 text-muted-foreground" : ""}`}>
+                  {item.parent_line_id ? `+ ${item.product_name || "Unknown Item"}` : item.product_name || "Unknown Item"}
                 </TableCell>
                 <TableCell className="text-right">
                   <span>{item.quantity}</span>
@@ -109,13 +113,13 @@ export function TransactionItemsView({
         <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
           Items
         </h4>
-        {items?.map((item: SaleItemDetail) => (
+        {orderedItems.map((item: SaleItemDetail) => (
           <div
             key={item.id}
-            className="bg-card border border-border rounded-[14px] p-3.5 shadow-sm"
+            className={`bg-card border border-border rounded-[14px] p-3.5 shadow-sm ${item.parent_line_id ? "ml-4 border-l-2 border-l-primary/40" : ""}`}
           >
             <div className={`font-semibold text-[14px] text-foreground mb-2 leading-tight ${capsClass}`}>
-              {item.product_name || "Unknown Item"}
+              {item.parent_line_id ? `+ ${item.product_name || "Unknown Item"}` : item.product_name || "Unknown Item"}
             </div>
             <div className="flex justify-between items-center text-[13px] mb-2.5">
               <span className="text-muted-foreground">

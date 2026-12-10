@@ -10,7 +10,7 @@ final class StoreTypes
 {
     public const FALLBACK = 'general';
 
-    public const IDS = ['pharmacy', 'supermarket', 'grocery', 'general', 'beauty', 'hardware', 'fashion', 'electronics', 'auto_parts', 'stationery', 'agro', 'other'];
+    public const IDS = ['pharmacy', 'supermarket', 'grocery', 'general', 'beauty', 'hardware', 'fashion', 'electronics', 'auto_parts', 'stationery', 'agro', 'restaurant', 'other'];
 
     public const LEGACY_IDS = ['retail'];
 

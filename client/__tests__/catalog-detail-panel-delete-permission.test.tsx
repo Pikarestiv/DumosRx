@@ -130,4 +130,11 @@ describe("Catalog detail panel delete-product permission", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /Delete Product/ }));
     expect(screen.getByTestId("delete-dialog")).toBeTruthy();
   });
+
+  it("hides Adjust stock and Add to order for untracked items", () => {
+    render(<CatalogDetailPanel product={{ ...product, trackStock: false, stockQuantity: 0 }} onEditProduct={vi.fn()} />);
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: /Adjust stock/i })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Add to order/i })).toBeNull();
+  });
 });

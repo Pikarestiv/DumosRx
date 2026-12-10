@@ -58,7 +58,7 @@ export function storefrontUrl(store_slug: string): string {
 }
 
 function storefrontDescription(store: StorefrontStore, locale: StorefrontLocale, storefront?: StorefrontProfile): string {
-  const where = store.location || store.address;
+  const where = (store.location || store.address)?.trim().replace(/\.+$/, "");
   const pay = paymentMetaSentence(locale, paymentWaysOf(storefront, store));
   return where
     ? translate(locale, "meta.description.where", { name: store.name, where, pay })

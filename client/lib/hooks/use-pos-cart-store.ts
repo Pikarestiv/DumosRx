@@ -11,6 +11,9 @@ export interface CartItem extends Omit<Product, "stock"> {
   stock: number | null;
   item_type?: "product" | "service";
   product_id?: string;
+  parent_cart_line_id?: string | null;
+  per_unit_qty?: number;
+  price_override?: number | null;
   quantity: number;
   subtotal: number;
   original_unit_price: number;
@@ -20,7 +23,16 @@ export interface CartItem extends Omit<Product, "stock"> {
   sourcing_partner?: string;
 }
 
+export interface SelectedAddonInput {
+  product: Product;
+  per_unit_qty: number;
+  price_override: number | null;
+}
+
 export interface AddToCartOptions {
+  cartLineId?: string;
+  addons?: SelectedAddonInput[];
+  forceNewInstance?: boolean;
   isSpotSourced?: boolean;
   sourcingCost?: number;
   paymentSource?: "cash_drawer" | "external";
@@ -147,13 +159,32 @@ export function repriceCartFromCatalog(
     const product = products.find((p) => p.id === (item.product_id || item.id));
     if (!product) return item;
 
-    const unitPrice = roundMoney(Math.max(0, product.unit_price + (item.unit_price - item.original_unit_price)));
-    const costPrice = product.cost_price ?? item.cost_price;
+    const costPrice =
+      product.track_stock === false
+        ? product.cost_price ?? null
+        : product.cost_price ?? item.cost_price;
+    const costMoved =
+      (costPrice == null) !== (item.cost_price == null) ||
+      (costPrice != null &&
+        item.cost_price != null &&
+        Math.abs(costPrice - item.cost_price) > PRICE_EPSILON);
 
+    if (item.price_override !== undefined && item.price_override !== null) {
+      if (!costMoved) return item;
+      changed = true;
+      const overridePrice = Math.max(0, item.price_override);
+      return {
+        ...item,
+        original_unit_price: overridePrice,
+        cost_price: costPrice,
+        unit_price: overridePrice,
+        subtotal: roundMoney(overridePrice * item.quantity),
+      };
+    }
+
+    const unitPrice = roundMoney(Math.max(0, product.unit_price + (item.unit_price - item.original_unit_price)));
     const priceMoved =
       Math.abs(product.unit_price - item.original_unit_price) > PRICE_EPSILON;
-    const costMoved =
-      Math.abs((costPrice ?? 0) - (item.cost_price ?? 0)) > PRICE_EPSILON;
     if (!priceMoved && !costMoved) return item;
 
     if (priceMoved) repricedNames.push(product.name);
@@ -182,6 +213,8 @@ export function buildNewCartItem(
       : product.unit_price;
   return {
     ...product,
+    id: options?.cartLineId ?? product.id,
+    product_id: product.id,
     quantity: initialQty,
     unit_price: effectiveUnitPrice,
     subtotal: roundMoney(effectiveUnitPrice * initialQty),
@@ -197,127 +230,11 @@ export function buildNewCartItem(
   };
 }
 
-export function applySpotSourcingConfig(
-  item: CartItem,
-  config: SpotSourcingConfig,
-): CartItem {
-  const nextQty = config.quantity && config.quantity > 0 ? config.quantity : item.quantity;
-  const nextPrice =
-    config.sellingPrice !== undefined
-      ? Math.max(0, config.sellingPrice)
-      : item.unit_price;
-  return {
-    ...item,
-    quantity: nextQty,
-    unit_price: nextPrice,
-    subtotal: roundMoney(nextPrice * nextQty),
-    is_spot_sourced: true,
-    sourcing_cost: config.sourcingCost ?? item.sourcing_cost ?? item.cost_price ?? 0,
-    sourcing_payment_source: config.paymentSource ?? item.sourcing_payment_source ?? "cash_drawer",
-    sourcing_partner: config.partner ?? item.sourcing_partner ?? "",
-  };
-}
-
-export function stripSpotSourcingConfig(
-  item: CartItem,
-  availableStock: number,
-  canSellWithoutStock: boolean,
-  isResellerSale: boolean,
-): CartItem {
-  const { is_spot_sourced: _iss, sourcing_cost: _sc, sourcing_payment_source: _sps, sourcing_partner: _sp, ...rest } = item;
-  const nextQty = !canSellWithoutStock ? Math.min(rest.quantity, availableStock) : rest.quantity;
-  const nextPrice = isResellerSale ? rest.unit_price : rest.original_unit_price;
-  return {
-    ...(rest as CartItem),
-    quantity: nextQty,
-    unit_price: nextPrice,
-    subtotal: roundMoney(nextPrice * nextQty),
-  };
-}
-
-export function updateCartSpotSourcing(
-  cart: CartItem[],
-  id: string,
-  config: SpotSourcingConfig | null,
-  availableStock: number,
-  canSellWithoutStock: boolean,
-  isResellerSale: boolean,
-  splitOptions?: SpotSourcingSplitOptions,
-): { cart: CartItem[]; removedName?: string } {
-  if (!config || !config.isSpotSourced) {
-    if (id.endsWith(":spot_sourced")) {
-      const removed = cart.find((item) => item.id === id);
-      return {
-        cart: cart.filter((item) => item.id !== id),
-        removedName: removed?.name || "Spot-sourced item",
-      };
-    }
-    if (!canSellWithoutStock && availableStock <= 0) {
-      const removed = cart.find((item) => item.id === id);
-      return {
-        cart: cart.filter((item) => item.id !== id),
-        removedName: removed?.name || "Item",
-      };
-    }
-    return {
-      cart: cart.map((item) =>
-        item.id === id
-          ? stripSpotSourcingConfig(item, availableStock, canSellWithoutStock, isResellerSale)
-          : item,
-      ),
-    };
-  }
-
-  if (
-    splitOptions?.isSplit &&
-    (splitOptions.shelfQuantity ?? 0) > 0 &&
-    (splitOptions.spotQuantity ?? 0) > 0
-  ) {
-    const existing = cart.find((item) => item.id === id);
-    if (!existing) return { cart };
-
-    const baseProductId = existing.product_id || existing.id.replace(/:spot_sourced$/, "");
-    const shelfQty = splitOptions.shelfQuantity ?? 0;
-    const spotQty = splitOptions.spotQuantity ?? 0;
-    const sellingPrice =
-      config.sellingPrice !== undefined ? Math.max(0, config.sellingPrice) : existing.unit_price;
-
-    const shelfLine: CartItem = {
-      ...existing,
-      id: baseProductId,
-      product_id: baseProductId,
-      quantity: shelfQty,
-      subtotal: roundMoney(existing.unit_price * shelfQty),
-      is_spot_sourced: undefined, sourcing_cost: undefined,
-      sourcing_payment_source: undefined, sourcing_partner: undefined,
-    };
-
-    const spotLineId = `${baseProductId}:spot_sourced`;
-    const spotLine: CartItem = {
-      ...existing,
-      id: spotLineId,
-      product_id: baseProductId,
-      quantity: spotQty,
-      unit_price: sellingPrice,
-      subtotal: roundMoney(sellingPrice * spotQty),
-      is_spot_sourced: true,
-      sourcing_cost: config.sourcingCost ?? existing.sourcing_cost ?? existing.cost_price ?? 0,
-      sourcing_payment_source: config.paymentSource ?? existing.sourcing_payment_source ?? "cash_drawer",
-      sourcing_partner: config.partner ?? existing.sourcing_partner ?? "",
-    };
-
-    const remainingCart = cart.filter(
-      (item) => item.id !== id && item.id !== baseProductId && item.id !== spotLineId,
-    );
-    return {
-      cart: [...remainingCart, shelfLine, spotLine],
-    };
-  }
-
-  return {
-    cart: cart.map((item) => (item.id === id ? applySpotSourcingConfig(item, config) : item)),
-  };
-}
+export {
+  applySpotSourcingConfig,
+  stripSpotSourcingConfig,
+  updateCartSpotSourcing,
+} from "./pos-cart-helpers";
 
 export function buildNewServiceCartItem(
   service: Service,

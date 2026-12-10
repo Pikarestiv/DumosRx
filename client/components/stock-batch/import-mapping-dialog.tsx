@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive-modal";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Progress } from "@/components/ui/progress";
@@ -201,7 +201,7 @@ export function ImportMappingDialog({
                 </p>
               </div>
             )}
-            <div className="flex flex-col gap-2 max-h-80 overflow-y-auto">
+            <ResponsiveModalBody className="flex-none max-h-80 flex flex-col gap-2">
               {headers.map((header) => (
                 <div
                   key={header}
@@ -222,7 +222,7 @@ export function ImportMappingDialog({
                   />
                 </div>
               ))}
-            </div>
+            </ResponsiveModalBody>
             <p className="text-xs text-muted-foreground">
               {rows.length} row(s) will be imported; rows without a mapped
               Product Name are skipped.

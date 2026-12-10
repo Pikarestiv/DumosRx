@@ -22,7 +22,7 @@ function presetFor(settings: StorefrontSettings): StorefrontPresetId | null {
   if (isStorefrontPreset(settings.theme)) {
     return settings.available_themes.includes(settings.theme) ? settings.theme : null;
   }
-  return settings.store_type === "pharmacy" ? "clinic" : "workshop";
+  return settings.store_type === "pharmacy" ? "clinic" : settings.store_type === "restaurant" ? "market" : "workshop";
 }
 
 function CheckoutWarning({ warning }: { warning?: string | null }) {

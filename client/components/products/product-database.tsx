@@ -12,6 +12,7 @@ import { getProductsWithDetails } from "@/lib/db/queries/products";
 import { useOutstandingBackorders } from "@/lib/hooks/use-outstanding-backorders";
 import { getCategoryList } from "@/lib/db/queries/categories";
 import { useStore } from "@/lib/context/store-context";
+import { terminology } from "@/lib/context/store-terminology";
 import { formatCurrency as formatCurrencyWithCode } from "@/lib/utils";
 import { genericFuzzySearch } from "@/lib/utils/search";
 import { Product, transformProduct } from "./types";
@@ -272,6 +273,7 @@ export function ProductDatabase() {
           />
           )}
           <CatalogList
+            notCountedLabel={terminology(storeType).stock_not_counted}
             isLoading={productsLoading}
             loadFailed={productsLoadFailed}
             onRetryLoad={refetchProducts}

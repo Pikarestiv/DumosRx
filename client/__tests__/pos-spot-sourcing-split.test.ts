@@ -28,6 +28,7 @@ const baseSale = {
   isRefillDispense: false,
   cashierId: "cashier-1",
   earnedPoints: 0,
+  storeType: "pharmacy" as const,
 };
 
 describe("POS Spot Sourcing Split Allocation", () => {
@@ -112,8 +113,10 @@ describe("POS Spot Sourcing Split Allocation", () => {
     expect(shelfLine?.subtotal).toBe(6000);
     expect(shelfLine?.is_spot_sourced).toBeUndefined();
 
-    const spotLine = splitCart.find((i) => i.id === "p2:spot_sourced");
+    const spotLine = splitCart.find((i) => i.product_id === "p2" && i.is_spot_sourced === true);
     expect(spotLine).toBeDefined();
+    expect(spotLine?.id).not.toBe("p2:spot_sourced");
+    expect(spotLine?.id).not.toBe(shelfLine?.id);
     expect(spotLine?.product_id).toBe("p2");
     expect(spotLine?.quantity).toBe(3);
     expect(spotLine?.subtotal).toBe(9000);
@@ -218,7 +221,7 @@ describe("POS Spot Sourcing Split Allocation", () => {
     const { getTransactionDetails } = await import("@/lib/db/queries/sales");
     const { extractSpotSourcedProductIds, isSpotSourcedSaleLine } = await import("@/lib/utils/spot-sourcing");
     const spotIds = extractSpotSourcedProductIds(saleRow[0]);
-    const lines = (await getTransactionDetails(saleId)).items;
+    const lines = (await getTransactionDetails(saleId, "pharmacy")).items;
     const flagged = lines.filter((line) => isSpotSourcedSaleLine(line, spotIds)).map((line) => line.quantity);
     expect(flagged).toEqual([3]);
   });

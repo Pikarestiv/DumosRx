@@ -214,7 +214,7 @@ export function TransferStockDialog({
         </div>
       }
     >
-      <div className="flex flex-col gap-4 pt-3 pb-0.5">
+      <div className="flex flex-col gap-4 pt-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="transfer-source-store">From store</Label>

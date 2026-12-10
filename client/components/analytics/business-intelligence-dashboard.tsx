@@ -38,6 +38,8 @@ export function BusinessIntelligenceDashboard() {
     stockLoss,
     grossProfit,
     netProfit,
+    uncostedRevenue,
+    grossMarginKnown,
     stock_batchAlerts,
     purchasePatterns,
     liveCustomerMetrics,
@@ -64,7 +66,7 @@ export function BusinessIntelligenceDashboard() {
         totalTransactions={totalTransactions}
         stock_batchValue={stock_batchValue}
         activeCustomers={activeCustomers}
-        netProfit={netProfit}
+        netProfit={grossMarginKnown ? netProfit : null}
         canViewFinancialReports={canViewFinancialReports}
       />
 
@@ -88,8 +90,9 @@ export function BusinessIntelligenceDashboard() {
               totalCogs={totalCogs}
               totalExpenses={totalExpenses}
               stockLoss={stockLoss}
-              grossProfit={grossProfit}
-              netProfit={netProfit}
+              grossProfit={grossMarginKnown ? grossProfit : null}
+              netProfit={grossMarginKnown ? netProfit : null}
+              uncostedRevenue={uncostedRevenue}
               monthlySalesData={monthlySalesData}
             />
           </TabsContent>

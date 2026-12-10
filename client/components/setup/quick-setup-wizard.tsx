@@ -3,7 +3,7 @@
 import { useRecordCounts } from "@/lib/hooks/use-setup-data";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive-modal";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,7 +132,7 @@ export function QuickSetupWizard() {
         </DialogFooter>
       }
     >
-      <div className="py-6 min-h-0 overflow-y-auto">
+      <ResponsiveModalBody className="py-6 my-0">
         {step === 1 && (
           <div className="space-y-4">
             <Label className="text-center block mb-4">
@@ -219,7 +219,7 @@ export function QuickSetupWizard() {
             )}
           </div>
         )}
-      </div>
+      </ResponsiveModalBody>
     </ResponsiveModal>
   );
 }

@@ -10,6 +10,7 @@ export const STORE_TYPES = [
   { value: "auto_parts", label: "Auto Parts" },
   { value: "stationery", label: "Stationery & Books" },
   { value: "agro", label: "Agro & Farm Supplies" },
+  { value: "restaurant", label: "Restaurant & Food" },
   { value: "other", label: "Other" },
 ] as const;
 

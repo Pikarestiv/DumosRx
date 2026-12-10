@@ -20,12 +20,17 @@ CREATE TABLE IF NOT EXISTS products (
   side_effects TEXT,
   storage_conditions TEXT,
   selling_price REAL DEFAULT 0,
+  default_cost_price REAL,
   markup_percentage REAL DEFAULT 0,
   reorder_level INTEGER DEFAULT 10,
   requires_prescription INTEGER DEFAULT 0,
   is_controlled INTEGER DEFAULT 0,
   is_active INTEGER DEFAULT 1,
   show_online INTEGER DEFAULT 1,
+  track_stock INTEGER,
+  is_available INTEGER,
+  variant_group TEXT,
+  is_addon INTEGER,
   image_key TEXT,
   barcode TEXT,
   base_unit TEXT DEFAULT 'Unit',
@@ -67,6 +72,22 @@ CREATE TABLE IF NOT EXISTS stock_batches (
 -- aborts the remaining CREATE TABLEs. Fresh installs pick them up from the
 -- migration pass that runs immediately after this.
 CREATE INDEX IF NOT EXISTS idx_stock_batches_product_id ON stock_batches(product_id);
+
+CREATE TABLE IF NOT EXISTS product_addons (
+  id TEXT PRIMARY KEY,
+  store_id TEXT,
+  parent_product_id TEXT NOT NULL,
+  addon_product_id TEXT NOT NULL,
+  price_override REAL,
+  sort_order INTEGER DEFAULT 0,
+  created_at TEXT,
+  updated_at TEXT,
+  _version INTEGER DEFAULT 1,
+  _synced INTEGER DEFAULT 0,
+  _synced_at TEXT,
+  _deleted INTEGER DEFAULT 0,
+  UNIQUE(parent_product_id, addon_product_id)
+);
 
 CREATE TABLE IF NOT EXISTS categories (
   id TEXT PRIMARY KEY,
@@ -155,6 +176,8 @@ CREATE TABLE IF NOT EXISTS sale_items (
   id TEXT PRIMARY KEY,
   sale_id TEXT NOT NULL,
   product_id TEXT NOT NULL,
+  product_name TEXT,
+  parent_line_id TEXT,
   stock_batch_id TEXT,
   quantity INTEGER NOT NULL,
   unit_price REAL NOT NULL,
@@ -250,6 +273,7 @@ CREATE TABLE IF NOT EXISTS returns (
 CREATE TABLE IF NOT EXISTS return_items (
   id TEXT PRIMARY KEY,
   return_id TEXT NOT NULL,
+  sale_item_id TEXT,
   product_id TEXT NOT NULL,
   quantity INTEGER NOT NULL,
   unit_price REAL NOT NULL,

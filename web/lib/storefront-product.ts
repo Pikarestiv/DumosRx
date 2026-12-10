@@ -4,8 +4,16 @@ export const LOW_STOCK_THRESHOLD = 5;
 
 export type StockHint = { kind: "unknown" } | { kind: "in" } | { kind: "low"; left: number } | { kind: "out" };
 
-export function stockHint(product: Pick<StorefrontProduct, "stock_quantity" | "in_stock">): StockHint {
+export const SIZE_SEPARATOR = " – ";
+
+export function nameWithSize(name: string, size: string | null | undefined, storeType: string | null | undefined): string {
+  const trimmed = size?.trim();
+  return storeType === "pharmacy" || !trimmed ? name : `${name}${SIZE_SEPARATOR}${trimmed}`;
+}
+
+export function stockHint(product: Pick<StorefrontProduct, "stock_quantity" | "in_stock" | "is_available">): StockHint {
   const { stock_quantity: quantity, in_stock: inStock } = product;
+  if (product.is_available === false) return { kind: "out" };
   if (typeof quantity === "number") {
     if (quantity <= 0) return { kind: "out" };
     return quantity <= LOW_STOCK_THRESHOLD ? { kind: "low", left: Math.floor(quantity) || 1 } : { kind: "in" };

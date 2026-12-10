@@ -90,6 +90,7 @@ describe("usePOSPayment loyalty gating", () => {
       selectedCustomer: customer,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       canUseLoyaltyProgram: false,
     });
 
@@ -122,6 +123,7 @@ describe("usePOSPayment loyalty gating", () => {
       selectedCustomer: customer,
       clearCart: () => {},
       refetchProducts: () => {},
+      storeType: "pharmacy",
       canUseLoyaltyProgram: true,
     });
 

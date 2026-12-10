@@ -209,6 +209,13 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 3 — sync reliability, observability, latent hazards
 
+#### A-459. `laravel-server/` — `product_addons` is pulled by restaurant tills on builds that predate it, so each pull logs a "missing from local schema" crash
+
+- **Found:** 2026-12-09, vetting PR #416 (dev to main).
+- **What's wrong:** `SyncController::pull()` appends `product_addons` for restaurant stores and super admins with no client-version check. A till on a pre-Phase-1B build has no local `product_addons` table, so `pull.ts` skips it and calls `logCrash("Pull skipped table product_addons: missing from local schema")` once per pull round. No data is lost (the till has no add-on feature to use the rows), but Sentry and the crash log fill with noise from every stale restaurant till.
+- **Why it was not gated in the same PR:** the existing pattern, `LegacyServicesPullGate`, compares `X-App-Version`, but Phase 1B ships under the same `APP_VERSION` (`0.0.43`) as the builds before it, so the server cannot tell an old till from a new one. Gating on `0.0.44` today would also withhold add-ons from new tills.
+- **Fix:** at the next version bump (`0.0.44`), add a `product_addons` gate alongside `LegacyServicesPullGate` that drops the table for `X-App-Version` below `0.0.44`, with a feature test for both sides. Until then, ACT-007 item 2 (update every restaurant till before linking add-ons) keeps the population small.
+
 #### A-392. both — rows the cloud hard-deleted before A-281 stay on devices, so some "device holds more than the cloud" deltas never clear
 
 - **Found:** 2026-11-17, reading the Device Table Agreement panel for two of Cynthia's stores. **Inferred from the code and docs only; production was not queried.**
@@ -486,22 +493,26 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-462. `client/` — "Undo Last Restore" is offered for the current browser session only, although the pre-restore snapshot stays on disk
+
+- **Found:** 2026-12-10, vetting PR #416 (dev to main).
+- **What's wrong:** on `main` the web Data & sync page always showed "Undo Last Restore" while the pre-restore snapshot sat in IndexedDB. Now `data-settings-backups.tsx` (L34, L42) shows it only while the sessionStorage flag from `post-restore-notice.ts` is set. After closing the tab or PWA, or pressing Dismiss, the snapshot still exists but nothing reaches it.
+- **Scenario:** an owner restores the wrong `.drx`, closes the app, reopens it and cannot undo. A lost recovery path, not lost data.
+- **Fix:** key the Undo button on the snapshot's existence rather than the session flag, keeping the banner session-only, with a test that reopens with no flag set.
+
+#### A-461. both — an Admin-role staff member can grant `manage_billing` to themselves, so Billing is not owner-controlled as DEC-015 intends
+
+- **Found:** 2026-12-10, vetting PR #416 (dev to main).
+- **What's wrong:** `SyncPayloadSanitizer` returns a pushed `permission_groups` payload unchecked for `store_owner`, `admin` and `super_admin`, and the client's `UNRESTRICTED_GRANT_ROLES` (`client/lib/permissions/grant-scope.ts`) lets `admin` tick any permission in Roles. An Admin can tick "Manage billing" on their own group and sync; `BillingAccess::allows` then lets them pay, read billing history, use coupons and see referral stats.
+- **Related, mixed-version:** clients on the previous build seed a new store's default Admin group with the full catalog, `manage_billing` included, and the sanitizer's first-time-default-seed path accepts it. The `strip_unused_manage_billing_from_permission_groups` migration runs once, so it does not catch those.
+- **Why it was left:** judged low risk (an Admin is already a trusted role), so PR #416 ships as is.
+- **Fix:** treat `manage_billing` as grantable by the owner only, in both the sanitizer and `canGrantPermission`, and strip it from default-Admin-group INSERTs; a feature test for each.
+
 #### A-453. `client/` + `laravel-server/` — store logos are base64 data URIs, so each storefront page carries the logo inline several times
 - **Found:** 2026-12-04, diagnosing WhatsApp previews (A-452). The share image and tab icon part is fixed (A-456: `GET /storefront/{slug}/logo` serves the data URI as an image).
 - **What's still wrong:** `stores.logo_url` / `storefronts.logo_url` hold an inline `data:` URI of up to 1 MB (`SyncPayloadMapper::MAX_LOGO_BYTES`). The header and footer `<img>` and the RSC payload (`storefront.logo_url`) still carry it, so a store with a large logo ships about three copies of it in every static page (local demo build with a logo: 3 per page). An SVG logo (allowed by the till's `image/*` picker) is never served by the endpoint, so such a store keeps the neutral icon and share image.
 - **Fix, if wanted:** point the header/footer `<img>` at `logo_image_url` and drop `logo_url` from the public payload when `logo_image_url` is set (that puts the header on the API and its 120/min/IP `storefront-read` limit, which shared carrier IPs could reach), or upload logos to R2 like product images (`config/product_images.php`) and backfill.
 
-#### A-454. `web/` — storefront share tags sit about 160 KB into the HTML, behind the inlined CSS
-- **Found:** 2026-12-04, local demo build: `<title>` at byte 161,516 and `og:title` at 162,195 of `out/s/demo/index.html`, after a 158 KB `<style>` from `experimental.inlineCss`.
-- **Why it may matter:** link-preview crawlers read a limited number of bytes; if WhatsApp's limit is below that offset it never sees the tags. Not confirmed: needs the `curl` and Sharing Debugger checks in `web/AGENTS.md` on production.
-- **Fix, if confirmed:** drop `experimental.inlineCss` (CSS ships as a cached `<link>` file; re-check the storefront Lighthouse score, which is why it was turned on) or trim the global CSS.
-
-
-#### A-455. `laravel-server/` — a partial product update resets `pack_size` and `unit_of_measure`
-- **Found:** 2026-12-05, read from source during the restaurant menu-items old-client investigation; not reproduced.
-- **What's wrong:** `PushPayloadNormalizer` (`:147-157`) writes `pack_size = 1` and `unit_of_measure = 'piece'` whenever the payload omits them, and it runs on UPDATE as well as INSERT; `PushRowWriter` (`:57-64`) repeats the reset after the fill. Any edit that sends only some fields, such as `show_online` from `product-visibility.ts`, resets both columns on the server.
-- **Who it affects:** nobody today, because the client never edits those two fields. It becomes real as soon as one of them is editable, and it is the exact failure the new product columns must avoid.
-- **Fix:** apply the defaults on INSERT only, and test that a partial UPDATE leaves every other column unchanged.
 
 #### A-449. `client/` — confirming the setup tab's store switch also runs its cancel handler, which logs out
 - **Found:** 2026-12-04, while reusing the dialog for `/start`. Read from source only, not seen in a browser.
@@ -514,11 +525,10 @@ suggested tackle order rather than a strict ranking.
 - **Who it affects:** only a custom role with `manage_purchase_orders` (or `receive_purchase_orders`) and without `view_cost_fields`; no default role.
 - **Fix, if wanted:** decide whether ordering without cost visibility is a supported combination. If it is, hide Total and the margin cue (and the details/PDF unit costs) without `canViewCost`; if not, have the role editor require `view_cost_fields` alongside the purchase order permissions.
 
-#### A-441. `laravel-server/` — the online listing cap and the trim ranking count controlled products that never display
-- **Found:** 2026-12-02, PR #413 vet.
-- **What's wrong:** `StorefrontListingCap::listedCount()` and `StorefrontListingTrimmer::rankedIds()` count every `show_online = 1` row, including controlled products (`is_controlled = 1`), which the storefront never shows. A pushed product that omits `show_online` takes the MySQL default of true and is not withheld, because `withholdsListing()` reads the model attribute (null). The client's `previewBulkListing` `listed` count is the same.
-- **Effect:** on a capped plan, legacy controlled rows use up listing slots, and a trim can keep invisible controlled products ahead of sellable ones.
-- **Fix:** add `is_controlled = false` to `listedCount()` and `rankedIds()`, and the matching condition to the client count; run the A-440 audit SELECT to see how many rows exist.
+#### A-457. `laravel-server/` — a pushed product INSERT that omits `show_online` is listed online without the cap check
+- **Found:** 2026-12-02, PR #413 vet (the other half of A-441, re-logged 2026-12-05 when A-441's counting half was fixed).
+- **What's wrong:** a pushed product that omits `show_online` takes the MySQL column default of true, but `StorefrontListingCap::withholdsListing()` reads the model attribute (null on the pushed model) and returns early, so the row is listed even past the cap. The client's `previewBulkListing` mirrors the same reading.
+- **Fix, if wanted:** treat a missing `show_online` on INSERT as true in `withholdsListing()` (or default the attribute before the check), and mirror it in the client preview.
 
 #### A-442. `client/` — a keyboard-only user cannot revert an edited purchase order field
 - **Found:** 2026-12-02, PR #413 vet.

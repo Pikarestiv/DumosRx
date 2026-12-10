@@ -6,29 +6,33 @@ import { getSaleStockReconciliation } from "@/lib/db/queries/backorders";
 import { getSaleServices } from "@/lib/db/queries/services";
 import type { Sale, SaleWithDetails, SaleItemDetail, ReturnRecord, ReturnItemDetail, SaleServiceDetail } from "@/lib/types/sale";
 import type { StockBatch } from "@/lib/types/stock-batch";
+import type { StoreType } from "@/lib/constants/store-types";
+import { withResolvedSaleLineNames, type SaleLineNameSource } from "@/lib/utils/sale-line-label";
+import { groupParentAndChildLines } from "@/lib/utils/sale-lines-hierarchy";
+import { attributeReturnedQuantities, type ReturnItemAttributionRow } from "@/lib/utils/returns-attribution";
 
-export async function getSaleItems(saleId: string) {
+export async function getSaleItems(saleId: string, storeType: StoreType) {
   // Products joined unfiltered on purpose, so a deleted product still names the
   // line: client/AGENTS.md, pinned by deleted-product-sales-history.test.ts.
-  return query<SaleItemDetail>(
-    "SELECT si.*, m.name as product_name FROM sale_items si JOIN products m ON si.product_id = m.id WHERE si.sale_id = ?",
+  const rows = await query<SaleItemDetail & SaleLineNameSource>(
+    "SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength FROM sale_items si JOIN products m ON si.product_id = m.id WHERE si.sale_id = ?",
     [saleId]
+  );
+  return groupParentAndChildLines(
+    withResolvedSaleLineNames(rows, storeType),
+    (row) => row.id,
+    (row) => row.parent_line_id,
   );
 }
 
-export async function getTransactionDetails(saleId: string) {
+export async function getTransactionDetails(saleId: string, storeType: StoreType) {
   try {
-    const items = await query<SaleItemDetail & { created_at?: string }>(
+    const items = await query<SaleItemDetail & SaleLineNameSource & { created_at?: string }>(
       `SELECT
         si.*,
-        m.name as product_name,
+        si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength,
         si.cost_price as med_cost_price,
-        COALESCE((
-          SELECT SUM(ri.quantity)
-          FROM return_items ri
-          JOIN returns r ON ri.return_id = r.id
-          WHERE r.sale_id = si.sale_id AND ri.product_id = si.product_id AND (ri._deleted = 0 OR ri._deleted IS NULL) AND (r._deleted = 0 OR r._deleted IS NULL)
-        ), 0) as returned_quantity
+        0 as returned_quantity
        FROM sale_items si
        -- Unfiltered products join on purpose: a deleted product must still name
        -- its history (client/AGENTS.md; deleted-product-sales-history.test.ts).
@@ -38,14 +42,22 @@ export async function getTransactionDetails(saleId: string) {
       [saleId]
     );
 
-    // The query above has no sale_item_id to join return_items against (that column doesn't exist), so it gives every sale_item row for a given pr…
-    // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-sales-ts-L37
-    const returnedByProduct = new Map<string, number>();
+    withResolvedSaleLineNames(items, storeType);
+    const riCols = await query<{ name: string }>("PRAGMA table_info(return_items)");
+    const hasSaleItemId = riCols.some((c) => c.name === "sale_item_id");
+    const returnRows = await query<ReturnItemAttributionRow>(
+      `SELECT ${hasSaleItemId ? "ri.sale_item_id" : "NULL as sale_item_id"}, ri.product_id, ri.quantity
+       FROM return_items ri
+       JOIN returns r ON ri.return_id = r.id
+       WHERE r.sale_id = ?
+         AND (ri._deleted = 0 OR ri._deleted IS NULL)
+         AND (r._deleted = 0 OR r._deleted IS NULL)
+       ORDER BY r.created_at ASC, ri.id ASC`,
+      [saleId],
+    );
+    const attributed = attributeReturnedQuantities(items, returnRows);
     for (const item of items) {
-      const remaining = returnedByProduct.get(item.product_id) ?? (item.returned_quantity || 0);
-      const attributed = Math.min(item.quantity, remaining);
-      item.returned_quantity = attributed;
-      returnedByProduct.set(item.product_id, remaining - attributed);
+      item.returned_quantity = attributed.get(item.id) ?? 0;
     }
 
     const returnsData = await query<{ total_refunded?: number }>(
@@ -66,20 +78,21 @@ export async function getTransactionDetails(saleId: string) {
     }
 
     const services = await getSaleServices(saleId).catch(() => [] as SaleServiceDetail[]);
-    return { items, returnsData, stockReconciliation, services };
+    const orderedItems = groupParentAndChildLines(items, (row) => row.id, (row) => row.parent_line_id);
+    return { items: orderedItems, returnsData, stockReconciliation, services };
   } catch (error) {
     console.error("Failed to fetch transaction details:", error);
     
     // Fallback simple query just in case the complex one fails due to schema issues
     try {
-      const fallbackItems = await query<SaleItemDetail>(
-        `SELECT si.*, m.name as product_name, si.cost_price as med_cost_price, 0 as returned_quantity
+      const fallbackItems = await query<SaleItemDetail & SaleLineNameSource>(
+        `SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength, si.cost_price as med_cost_price, 0 as returned_quantity
          FROM sale_items si 
          LEFT JOIN products m ON si.product_id = m.id 
          WHERE si.sale_id = ? AND (si._deleted = 0 OR si._deleted IS NULL)`,
         [saleId]
       );
-      return { items: fallbackItems, returnsData: [], services: [] };
+      return { items: withResolvedSaleLineNames(fallbackItems, storeType), returnsData: [], services: [] };
     } catch (innerError) {
       console.error("Fallback query also failed:", innerError);
       return { items: [], returnsData: [], services: [] };
@@ -261,7 +274,7 @@ export async function getCommonlySoldProductIds() {
   return data.map((d) => d.product_id);
 }
 
-export async function getDailyCloseData(reportDate: string) {
+export async function getDailyCloseData(reportDate: string, storeType: StoreType) {
   const [year, month, day] = reportDate.split('-').map(Number);
   const startIso = new Date(year, month - 1, day, 0, 0, 0, 0).toISOString();
   const endIso = new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
@@ -277,8 +290,8 @@ export async function getDailyCloseData(reportDate: string) {
 
     // Products joined unfiltered on purpose, so a deleted product still names the
     // line: client/AGENTS.md, pinned by deleted-product-sales-history.test.ts.
-    query<SaleItemDetail>(
-      `SELECT si.*, m.name as product_name, si.cost_price as med_cost_price FROM sale_items si JOIN sales s ON si.sale_id = s.id LEFT JOIN products m ON si.product_id = m.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (si._deleted = 0 OR si._deleted IS NULL) AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}`,
+    query<SaleItemDetail & SaleLineNameSource>(
+      `SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength, si.cost_price as med_cost_price FROM sale_items si JOIN sales s ON si.sale_id = s.id LEFT JOIN products m ON si.product_id = m.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (si._deleted = 0 OR si._deleted IS NULL) AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}`,
       storeId ? [startIso, endIso, storeId] : [startIso, endIso],
     ),
 
@@ -290,16 +303,19 @@ export async function getDailyCloseData(reportDate: string) {
     // Uses the sale-time cost_price (pre-aggregated per (sale_id, product_id) to stay correct when a sale has >1 sale_items row for the same produ…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-sales-ts-L354
     query<ReturnItemDetail & { med_cost_price?: number }>(
-      `SELECT ri.*, IFNULL(si.avg_cost_price, 0) as med_cost_price
+      `SELECT ri.*,
+              CASE WHEN si_exact.id IS NOT NULL THEN si_exact.cost_price ELSE si.avg_cost_price END as exact_cost_price,
+              IFNULL(CASE WHEN si_exact.id IS NOT NULL THEN si_exact.cost_price ELSE si.avg_cost_price END, 0) as med_cost_price
        FROM return_items ri
        JOIN returns r ON ri.return_id = r.id
        LEFT JOIN products m ON ri.product_id = m.id
-       LEFT JOIN (SELECT sale_id, product_id, SUM(cost_price * quantity) * 1.0 / NULLIF(SUM(quantity), 0) as avg_cost_price FROM sale_items GROUP BY sale_id, product_id) si
+       LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL)
+       LEFT JOIN (SELECT sale_id, product_id, SUM(cost_price * quantity) * 1.0 / NULLIF(SUM(quantity), 0) as avg_cost_price FROM sale_items WHERE (_deleted = 0 OR _deleted IS NULL) GROUP BY sale_id, product_id) si
          ON si.sale_id = r.sale_id AND si.product_id = ri.product_id
        WHERE r.created_at >= ? AND r.created_at <= ? AND (ri._deleted = 0 OR ri._deleted IS NULL) AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND ri.store_id = ?" : ""}`,
       storeId ? [startIso, endIso, storeId] : [startIso, endIso],
     ),
   ]);
 
-  return { salesToday, itemsToday, returnsToday, returnItemsToday };
+  return { salesToday, itemsToday: withResolvedSaleLineNames(itemsToday, storeType), returnsToday, returnItemsToday };
 }

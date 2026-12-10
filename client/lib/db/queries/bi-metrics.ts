@@ -5,6 +5,11 @@ import {
   getStockLossTotal,
 } from "@/lib/db/queries/finance";
 import { salesFilterClause, type SalesFilters } from "./report-helpers";
+import {
+  RETURNED_COST_ROLLUP_SQL,
+  RETURNED_UNCOSTED_REVENUE_SQL,
+  UNCOSTED_REVENUE_SQL,
+} from "./uncosted-sql";
 
 // @param dateFilter - inclusive lower bound of the selected period.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-reports-L454
@@ -81,11 +86,11 @@ export async function getBIMetrics(
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L503
     query<{ total: number }>(`SELECT SUM(CASE WHEN s.total_amount IS NOT NULL AND s.total_amount != 0 THEN r.total_refunded * (s.total_amount - IFNULL(s.tax_amount, 0)) / s.total_amount ELSE r.total_refunded END) as total FROM returns r LEFT JOIN sales s ON s.id = r.sale_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, s1CappedJoined),
 
-    query<{ total: number }>(`SELECT SUM(si.cost_price * si.quantity) as total FROM sale_items si JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause}`, s1JoinedCapped),
+    query<{ total: number; uncosted: number }>(`SELECT SUM(si.cost_price * si.quantity) as total, ${UNCOSTED_REVENUE_SQL("si")} as uncosted FROM sale_items si JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause}`, s1JoinedCapped),
 
     // Uses the cost_price recorded on the original sale_items row, not a recomputed current-stock average - the product's cost basis can change be…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L519
-    query<{ total: number }>(`SELECT SUM(COALESCE(ri.quantity * si.avg_cost_price, (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)), 0)) as total FROM return_items ri JOIN returns r ON ri.return_id = r.id LEFT JOIN sales s ON s.id = r.sale_id LEFT JOIN (SELECT sale_id, product_id, SUM(cost_price * quantity) * 1.0 / NULLIF(SUM(quantity), 0) as avg_cost_price FROM sale_items GROUP BY sale_id, product_id) si ON si.sale_id = r.sale_id AND si.product_id = ri.product_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, s1CappedJoined),
+    query<{ total: number; returned_uncosted: number }>(`SELECT SUM(COALESCE(ri.quantity * COALESCE(si_exact.cost_price, si.avg_cost_price), (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)), 0)) as total, ${RETURNED_UNCOSTED_REVENUE_SQL("si_exact", "si")} as returned_uncosted FROM return_items ri JOIN returns r ON ri.return_id = r.id LEFT JOIN sales s ON s.id = r.sale_id LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL) ${RETURNED_COST_ROLLUP_SQL("si")} ON si.sale_id = r.sale_id AND si.product_id = ri.product_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, s1CappedJoined),
 
     // Smoothed, not a raw SUM:
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L534
@@ -147,10 +152,12 @@ export async function getBIMetrics(
       revenue: number;
       units: number;
       cost: number;
+      uncosted: number;
     }>(
       `SELECT m.id, m.name, COALESCE(c.name, 'Uncategorized') as category,
          SUM(si.total_price) as revenue, SUM(si.quantity) as units,
-         SUM(si.cost_price * si.quantity) as cost
+         COALESCE(SUM(si.cost_price * si.quantity), 0) as cost,
+         ${UNCOSTED_REVENUE_SQL("si")} as uncosted
        FROM sale_items si
        -- Unfiltered products join on purpose: a deleted product must still name
        -- its history (client/AGENTS.md; deleted-product-report-history.test.ts).

@@ -116,7 +116,7 @@ class PushPayloadNormalizer
                 }
             }
 
-            if ($change['table_name'] === 'stores') {
+            if ($change['table_name'] === 'stores' && $change['operation'] === 'INSERT') {
                 if (empty($payload['device_id'])) {
                     $payload['device_id'] = $request->header('X-Device-Id') ?? ('web-client-'.$change['record_id']);
                 }
@@ -126,7 +126,12 @@ class PushPayloadNormalizer
         if (in_array($change['table_name'], self::STORE_ID_BACKFILL_TABLES, true)) {
             if (empty($payload['store_id'])) {
                 if ($change['operation'] === 'INSERT') {
-                    if ($currentStoreId && ! ($change['table_name'] === 'products' && ($isSuperAdmin || count($allowedStoreIds) > 1))) {
+                    if ($change['table_name'] === 'product_addons' && ! empty($payload['parent_product_id'])) {
+                        $parentStoreId = \App\Models\Product::withTrashed()->whereKey($payload['parent_product_id'])->value('store_id');
+                        if ($parentStoreId) {
+                            $payload['store_id'] = $parentStoreId;
+                        }
+                    } elseif ($currentStoreId && ! (in_array($change['table_name'], ['products', 'product_addons'], true) && ($isSuperAdmin || count($allowedStoreIds) > 1))) {
                         $payload['store_id'] = $currentStoreId;
                     }
                 } else {
@@ -148,11 +153,20 @@ class PushPayloadNormalizer
             foreach (self::PRODUCT_SYNC_FORBIDDEN_FIELDS as $field) {
                 unset($payload[$field]);
             }
-            if (empty($payload['pack_size'])) {
-                $payload['pack_size'] = 1;
+            if (array_key_exists('default_cost_price', $payload) && $payload['default_cost_price'] === '') {
+                $payload['default_cost_price'] = null;
             }
-            if (empty($payload['unit_of_measure'])) {
-                $payload['unit_of_measure'] = 'piece';
+        }
+
+        if ($change['table_name'] === 'product_addons') {
+            if (array_key_exists('price_override', $payload)) {
+                $rawPrice = $payload['price_override'];
+                $payload['price_override'] = ($rawPrice === '' || $rawPrice === null || ! is_numeric($rawPrice) || (float) $rawPrice < 0)
+                    ? null
+                    : round((float) $rawPrice, 2);
+            }
+            if (array_key_exists('sort_order', $payload) && ($payload['sort_order'] === null || $payload['sort_order'] === '')) {
+                $payload['sort_order'] = 0;
             }
         }
 
@@ -205,6 +219,6 @@ class PushPayloadNormalizer
         'stock_movements', 'supplier_payments', 'audit_logs',
         'permission_groups', 'loyalty_tiers', 'loyalty_redemption_options',
         'stock_audits', 'held_transactions', 'loyalty_transactions',
-        'customer_payments', 'services',
+        'customer_payments', 'services', 'product_addons',
     ];
 }

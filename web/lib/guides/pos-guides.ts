@@ -68,7 +68,7 @@ export const POS_GUIDES: GuideItem[] = [
     summary:
       "Sell above or below normal list price. Mark up items for independent resellers with automated commission tracking, or retain store markups directly into your business revenue.",
     steps: [
-      "Enable 'Allow Price Overrides & Reseller Markups' in Settings > Register Configs.",
+      "Turn on 'Enable markup sales' in Settings > Checkout, and set the reseller commission in the row just below it.",
       "In the POS cart, tap 'Reseller / Store Markup' on the cart options.",
       "Choose whether this is for an independent reseller (with automated commission payout calculation) or store-retained markup.",
       "Enter the marked-up price. Sales receipts print normal prices while internal logs track commissions and list price differences.",
@@ -129,6 +129,7 @@ export const POS_GUIDES: GuideItem[] = [
       "The cart clears immediately, allowing you to ring up the next customer.",
       "When the first customer returns, tap the 'Held Sales' icon in the header.",
       "Tap 'Resume' on their parked cart to restore all items and customer details instantly.",
+      "Switching branch with a sale in progress? DumosRx asks first: Hold sale and switch keeps it under Held sales at the branch you left, or you can discard it or stay.",
     ],
     proTip:
       "Held carts are stored safely in local SQLite on the till and persist even if the computer is restarted or switched off.",
@@ -144,9 +145,10 @@ export const POS_GUIDES: GuideItem[] = [
     summary:
       "Customize thermal receipts with your pharmacy logo, header address, and custom footer slogans. Switch to full-width A4 Tax Invoices for corporate clients.",
     steps: [
-      "Go to Settings > Receipt Settings to upload your store logo and set header/footer texts.",
+      "Go to Settings > Business info and use the profile checklist to add your logo, address, phone number and Tax ID (TIN). Tap Edit, or any '+ Add' link, to fill them in.",
+      "Go to Settings > Receipts. Edit the tagline and the two footer lines under Receipt text, and switch the logo, address, phone and barcode on or off under What's printed. The preview updates as you go.",
       "Choose your layout: Logo above or beside store name, thermal 80mm roll, 58mm roll, or full-width A4 page format.",
-      "Toggle on 'Include Tax/VAT Number' to generate formal Tax Invoices for institutional buyers.",
+      "After a sale, pick 'Tax Invoice' in the receipt dialog to print a formal invoice that carries your TIN for institutional buyers.",
       "Print test receipts directly to your USB, Bluetooth, or network receipt printer.",
     ],
     proTip:
@@ -164,7 +166,7 @@ export const POS_GUIDES: GuideItem[] = [
       "Handle partial or full customer returns with granular disposition control. Return sound products back to inventory while writing off broken, unsealed, or compromised medicines as damage loss in a single transaction.",
     steps: [
       "Find the transaction in Sales History and tap 'Return / Refund'.",
-      "Select the items being returned and set the 'Qty to Return' (the customer receives a full refund for all returned units).",
+      "Select the items being returned and set the 'Qty to Return' (the customer receives a full refund for all returned units). For dishes sold with linked extras, optionally turn on 'Include linked extras when selecting a main item' to select the dish and its attached extras together (the extras' return quantity follows the dish quantity, so returning 1 of 2 burgers returns 1 of 2 cheeses), or pick specific extras individually.",
       "If any units are broken, expired, or unsealed, enter the count under 'Damaged / Discard' and pick the reason.",
       "Review the breakdown: sound units return to stock batches, while damaged units are written off directly as inventory loss without touching shelf stock.",
       "Confirm to process the refund and update inventory and accounting automatically.",
@@ -231,6 +233,43 @@ export const POS_GUIDES: GuideItem[] = [
     proTip:
       "Multiple requests for the same pending product merge automatically, bumping the total requested quantity so your buyer orders enough for everyone waiting.",
     videoPlaceholderText: "Video Walkthrough: Logging customer product requests at POS and receiving arrival call alerts",
+  },
+  {
+    id: "pos-item-availability",
+    title: "Mark Not-Counted Items Unavailable (Sold Out) Right From the POS Grid",
+    category: "Point of Sale",
+    badge: "New",
+    readTime: "1 min read",
+    videoDuration: "1:00",
+    summary:
+      "Temporarily pause an item you do not count stock for directly from the POS grid without deleting it or hiding it from your catalog or online menu.",
+    steps: [
+      "Find the not-counted item on the POS grid and use the availability control on its card to choose 'Mark unavailable' (labelled 'Mark sold out' in restaurant stores). Items counted in stock do not show this control.",
+      "While unavailable, the card stays dimmed on the till and refuses new cart additions or checkouts, and your online storefront shows it as 'Temporarily unavailable'.",
+      "When the item is ready to sell again, tap the control on the same POS card (or edit the product in Catalog) and mark it available.",
+    ],
+    proTip:
+      "Using the availability switch keeps the product's price, category, size group, and online storefront listing intact—customers can see you carry it while ordering is paused. If a tracked item's count looks wrong, correct it with a stock adjustment or an audit instead, so reports and reorder alerts stay right.",
+    videoPlaceholderText: "Video Walkthrough: Toggling an item Sold out and back available from the POS card",
+  },
+  {
+    id: "pos-menu-addons",
+    title: "Selling & Returning Restaurant Dishes With Linked Add-Ons",
+    category: "Point of Sale",
+    badge: "New",
+    readTime: "2 min read",
+    videoDuration: "1:30",
+    summary:
+      "Attach extras like toppings or sides when ringing up a menu item on the till, keep standalone add-on-only items out of orphan sales, and handle paired partial returns cleanly.",
+    steps: [
+      "Click a menu item on the POS grid that has linked add-ons to open the add-on picker, set how many of each extra go on every unit of the dish, and tap 'Add to cart'.",
+      "Same dish with different extras stays on separate cart lines, and increasing or decreasing the dish quantity scales attached add-ons proportionally.",
+      "Items added as an Add-on ('What are you adding?' in the product form) stay hidden from direct standalone sale and are refused on barcode scan or held-cart recall without a parent dish.",
+      "During a return, child extras indent beneath their parent dish line so you can refund either the main dish alone or individual extras up to what remains unreturned.",
+    ],
+    proTip:
+      "Add-on-only items do not take up a catalog slot on your public storefront—customers customize them inside each dish's add-on picker instead.",
+    videoPlaceholderText: "Video Walkthrough: Picking add-ons at the till, scaling cart lines, and processing partial returns",
   },
 ];
 

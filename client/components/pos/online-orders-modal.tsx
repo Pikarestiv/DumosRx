@@ -35,6 +35,7 @@ import type { OnlineOrder } from "@/lib/types/online-order";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 import { useStockVisibility } from "@/lib/hooks/use-stock-visibility";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
+import { groupParentAndChildLines } from "@/lib/utils/sale-lines-hierarchy";
 
 function NoOnlineOrdersFound() {
   return <EmptyState icon={PackageOpen} title="No online orders found" className="py-8" />;
@@ -43,7 +44,7 @@ function NoOnlineOrdersFound() {
 export function OnlineOrdersModal() {
   const { isOpen, onClose } = useOnlineOrdersModal();
   const { user } = useAuth();
-  const { storeProfile } = useStore();
+  const { storeProfile, storeType } = useStore();
   const currencyCode = storeProfile?.currency;
   const capsClass = useUppercaseDisplayClass();
   const { canSeeQuantities } = useStockVisibility();
@@ -90,7 +91,7 @@ export function OnlineOrdersModal() {
     fulfillOrderMutation.mutate(
       // A store OWNER's own users.store_id is always null by design (they "have" a store via stores.user_id), so passing it stra…
       // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-online-orders-modal-tsx-L72
-      { order, storeId: user?.store_id ?? storeProfile?.id, cashierId: user?.id, recordShortfallAsOwed: canSellWithoutStock },
+      { order, storeId: user?.store_id ?? storeProfile?.id, cashierId: user?.id, recordShortfallAsOwed: canSellWithoutStock, storeType },
       {
         onSuccess: () => {
           toast.success("Order fulfilled and recorded locally");
@@ -167,9 +168,15 @@ export function OnlineOrdersModal() {
                     {/* Div-based table; ARIA roles stand in for real <table> semantics */}
                     <div role="table" aria-label="Order items" className="w-full text-sm">
                       <div role="rowgroup">
-                        {order.items.map((item) => (
-                          <div key={item.id} role="row" className="flex items-center gap-2">
-                            <div role="cell" className={`py-1 flex-1 ${capsClass}`}>{item.product?.name || 'Unknown Product'}</div>
+                        {groupParentAndChildLines(
+                          order.items,
+                          (item) => item.id,
+                          (item) => item.parent_line_id,
+                        ).map((item) => (
+                          <div key={item.id} role="row" className={`flex items-center gap-2 ${item.parent_line_id ? "pl-5 text-muted-foreground" : ""}`}>
+                            <div role="cell" className={`py-1 flex-1 ${capsClass}`}>
+                              {item.parent_line_id ? `+ ${item.product?.name || "Unknown Product"}` : item.product?.name || "Unknown Product"}
+                            </div>
                             <div role="cell" className="py-1 text-right w-[60px] shrink-0">x{item.quantity}</div>
                             <div role="cell" className="py-1 text-right w-[100px] shrink-0">{formatCurrency(Number(item.subtotal), currencyCode)}</div>
                           </div>

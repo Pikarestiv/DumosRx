@@ -1,20 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Save, HelpCircle, Pencil, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useStore, type StoreProfile } from "@/lib/context/store-context";
+import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
+import { SavedPill, useSavedFlash } from "@/components/settings/shared/settings-controls";
 
 interface AlertSettingsProps {
   lowStockAlert: boolean;
@@ -23,7 +13,15 @@ interface AlertSettingsProps {
   setExpiryAlert: (val: boolean) => void;
   expiryDays: string;
   setExpiryDays: (val: string) => void;
-  handleSaveAlertSettings: () => void;
+}
+
+export const DEFAULT_EXPIRY_DAYS = 90;
+const MAX_EXPIRY_DAYS = 3650;
+
+export function parseExpiryDays(value: string): number | null {
+  if (!/^\d+$/.test(value.trim())) return null;
+  const days = Number(value);
+  return days >= 1 && days <= MAX_EXPIRY_DAYS ? days : null;
 }
 
 export function AlertSettings({
@@ -33,119 +31,73 @@ export function AlertSettings({
   setExpiryAlert,
   expiryDays,
   setExpiryDays,
-  handleSaveAlertSettings,
 }: AlertSettingsProps) {
-  const [isEditing, setIsEditing] = useState(false);
+  const { storeProfile, updateStoreProfile } = useStore();
+  const { showSaved, flashSaved } = useSavedFlash();
+  const savedDays = storeProfile?.expiry_warning_days ?? DEFAULT_EXPIRY_DAYS;
+
+  const save = (data: Partial<StoreProfile>) => {
+    void updateStoreProfile(data);
+    flashSaved();
+  };
+
+  const commitDays = () => {
+    const days = parseExpiryDays(expiryDays);
+    if (days === null) {
+      setExpiryDays(String(savedDays));
+      return;
+    }
+    setExpiryDays(String(days));
+    if (days !== savedDays) save({ expiry_warning_days: days });
+  };
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
-        <div className="space-y-1.5">
-          <CardTitle>Stock Batch Alerts</CardTitle>
-          <CardDescription>
-            Configure when you want to be warned about stock issues.
-          </CardDescription>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setIsEditing(!isEditing)}
-        >
-          {!!(isEditing) && <X className="h-4 w-4" />}
-                  {!(isEditing) && <Pencil className="h-4 w-4" />}
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Label className="text-base">Low Stock Warning</Label>
-              <TooltipProvider delayDuration={0}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <HelpCircle className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Triggers an alert when a product's stock level falls below its configured minimum threshold.</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Notify when stock hits reorder level
-            </p>
+    <SettingsCard
+      title="Warnings"
+      description="Changes save as soon as you make them. Reorder levels are set on each product."
+      action={<SavedPill show={showSaved} />}
+    >
+      <SettingRow title="Low stock warning" titleId="low-stock-label" description="Warn when a product falls to its reorder level.">
+        <Switch
+          aria-labelledby="low-stock-label"
+          checked={lowStockAlert}
+          onCheckedChange={(checked) => {
+            setLowStockAlert(checked);
+            save({ low_stock_warning: checked ? 1 : 0 });
+          }}
+        />
+      </SettingRow>
+      <SettingRow title="Expiry warning" titleId="expiry-label" description="Warn before a batch reaches its expiry date.">
+        <Switch
+          aria-labelledby="expiry-label"
+          checked={expiryAlert}
+          onCheckedChange={(checked) => {
+            setExpiryAlert(checked);
+            save({ expiry_warning: checked ? 1 : 0 });
+          }}
+        />
+      </SettingRow>
+      {expiryAlert && (
+        <SettingRow nested title="Warn before expiry" titleId="expiry-days-label" description="Saves when you leave the box.">
+          <div className="flex items-center gap-2">
+            <Input
+              aria-labelledby="expiry-days-label"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_EXPIRY_DAYS}
+              value={expiryDays}
+              onChange={(event) => setExpiryDays(event.target.value)}
+              onBlur={commitDays}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+              className="w-24 text-right"
+            />
+            <span className="text-sm text-muted-foreground">days</span>
           </div>
-          {!!(isEditing) && (
-                              <Switch
-                                checked={lowStockAlert}
-                                onCheckedChange={setLowStockAlert}
-                              />
-                            )}
-                  {!(isEditing) && (
-                              <p className="text-sm font-medium">{!!(lowStockAlert) && "Enabled"}
-                      {!(lowStockAlert) && "Disabled"}</p>
-                            )}
-        </div>
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Label className="text-base">Expiry Warning</Label>
-              <TooltipProvider delayDuration={0}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <HelpCircle className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Triggers an alert when a medication batch is approaching its expiration date based on the days set below.</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Notify before products expire
-            </p>
-          </div>
-          {!!(isEditing) && (
-                              <Switch
-                                checked={expiryAlert}
-                                onCheckedChange={setExpiryAlert}
-                              />
-                            )}
-                  {!(isEditing) && (
-                              <p className="text-sm font-medium">{!!(expiryAlert) && "Enabled"}
-                      {!(expiryAlert) && "Disabled"}</p>
-                            )}
-        </div>
-        <div className="grid gap-2 pt-4">
-          <Label>Days before expiry to warn</Label>
-          {!!(isEditing) && (
-                              <Input
-                                type="number"
-                                inputMode="numeric"
-                                value={expiryDays}
-                                onChange={(e) => setExpiryDays(e.target.value)}
-                                className="max-w-[150px]"
-                              />
-                            )}
-                  {!(isEditing) && (
-                              <p className="text-sm font-medium py-2">{expiryDays || "Not set"} days</p>
-                            )}
-        </div>
-      </CardContent>
-      {isEditing && (
-        <CardFooter className="border-t px-6 py-4">
-          <Button
-            onClick={() => {
-              handleSaveAlertSettings();
-              setIsEditing(false);
-            }}
-            className="cursor-pointer"
-          >
-            <Save className="w-4 h-4 mr-2" />
-            Save Alert Preferences
-          </Button>
-        </CardFooter>
+        </SettingRow>
       )}
-    </Card>
+    </SettingsCard>
   );
 }

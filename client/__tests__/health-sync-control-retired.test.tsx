@@ -36,9 +36,9 @@ describe("Settings > Data no longer offers Health Sync", () => {
     });
   }
 
-  it("still offers Force Full Resync", async () => {
+  it("still offers Re-download everything", async () => {
     await render();
-    expect(container.textContent).toContain("Force Full Resync");
+    expect(container.textContent).toContain("Re-download everything");
   });
 
   it("shows no Health Sync card, button or description", async () => {

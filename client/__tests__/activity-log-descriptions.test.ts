@@ -12,6 +12,14 @@ describe("Activity Log descriptions and table labels", () => {
     expect(formatTableLabel(null)).toBe("General");
   });
 
+  it("describes marking a product unavailable and available again", () => {
+    const describe = (action: string) =>
+      describeActivity({ table_name: "products", action, details: JSON.stringify({ name: "chicken pizza" }) });
+
+    expect(describe("MARK_UNAVAILABLE")).toBe('Marked unavailable product "Chicken Pizza"');
+    expect(describe("MARK_AVAILABLE")).toBe('Marked available product "Chicken Pizza"');
+  });
+
   it("describes stock movements with quantity, type, and product or reason", () => {
     expect(
       describeActivity({
@@ -80,7 +88,7 @@ describe("Activity Log descriptions and table labels", () => {
         table_name: null,
         details: JSON.stringify({ description: "Issued till re-link code for Front Till" }),
       }),
-    ).toBe("Issued till re-link code");
+    ).toBe("Issued a code to link a device");
   });
 
   it("summarizes reason and batch number for row subtitles", () => {

@@ -60,7 +60,21 @@ export function useProcessReturnMutation() {
         throw new Error("Cannot process a return without a signed-in user");
       }
 
-      await transaction(async () => {
+      return transaction(async () => {
+        const [storedSale] = await query<Sale>(`SELECT * FROM sales WHERE id = ?`, [sale.id]);
+        const authoritativeSale = storedSale ?? sale;
+        const priorRefundRows = await query<{ total_refunded: number | null }>(
+          `SELECT COALESCE(SUM(total_refunded), 0) as total_refunded FROM returns WHERE sale_id = ? AND (_deleted = 0 OR _deleted IS NULL)`,
+          [sale.id],
+        );
+        const alreadyRefunded = Number(priorRefundRows[0]?.total_refunded || 0);
+        const authoritativeTotal = Number(authoritativeSale.total_amount || 0);
+        const effectiveRefund = roundMoney(
+          Math.min(Math.max(0, totalRefund), Math.max(0, authoritativeTotal - alreadyRefunded)),
+        );
+
+        const capScale = totalRefund > effectiveRefund && totalRefund > 0 ? effectiveRefund / totalRefund : 1;
+
         // 1. Create return record
         const returnId = await insert(
           "returns",
@@ -68,7 +82,7 @@ export function useProcessReturnMutation() {
             sale_id: sale.id,
             user_id: userId,
             reason: reason,
-            total_refunded: totalRefund,
+            total_refunded: effectiveRefund,
             created_at: new Date().toISOString(),
           },
           { action: AUDIT_ACTIONS.SALE_RETURN },
@@ -82,10 +96,11 @@ export function useProcessReturnMutation() {
 
           await insert("return_items", {
             return_id: returnId,
+            sale_item_id: item.id,
             product_id: item.product_id,
             quantity: totalReturnQty,
             unit_price: item.unit_price,
-            subtotal: roundMoney(item.unit_price * totalReturnQty),
+            subtotal: roundMoney(item.unit_price * totalReturnQty * capScale),
           });
 
           await recordReturnDisposition({
@@ -123,9 +138,8 @@ export function useProcessReturnMutation() {
             itemsToReturn.map((i) => ({ id: i.id, returnQuantity: i.returnQuantity })),
           ) &&
           (await getSaleServices(sale.id)).every((s) => getMaxReturnable(s) === 0);
-        const [storedSale] = await query<Sale>(`SELECT * FROM sales WHERE id = ?`, [sale.id]);
         const resellerPatch = resellerPatchAfterReturn(
-          storedSale ?? sale,
+          authoritativeSale,
           saleItems,
           itemsToReturn.map((i) => ({ id: i.id, returnQuantity: i.returnQuantity })),
         );
@@ -136,70 +150,73 @@ export function useProcessReturnMutation() {
 
         // A full return of a prescription-linked sale undoes the dispense or rolls back the refill.
         // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-process-return-mutation-ts-L98
-        if (sale.prescription_id && allItemsReturned) {
+        if (authoritativeSale.prescription_id && allItemsReturned) {
           let isRefill = false;
-          if (sale.payment_details) {
+          if (authoritativeSale.payment_details) {
             try {
               const details =
-                typeof sale.payment_details === "string"
-                  ? JSON.parse(sale.payment_details)
-                  : sale.payment_details;
+                typeof authoritativeSale.payment_details === "string"
+                  ? JSON.parse(authoritativeSale.payment_details)
+                  : authoritativeSale.payment_details;
               isRefill = Boolean(details?.is_refill);
             } catch {
               // Ignore invalid JSON
             }
           }
-          await revertPrescriptionDispense(sale.prescription_id, isRefill);
+          await revertPrescriptionDispense(authoritativeSale.prescription_id, isRefill);
         }
 
         // If any part of this sale was paid on credit, returning goods must also reduce what the customer owes, otherwise they're still on the hook fo…
         // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-process-return-mutation-ts-L106
-        if (sale.customer_id) {
+        const returnCustomerId = authoritativeSale.customer_id;
+        if (returnCustomerId) {
           let creditFraction = 0;
-          if (sale.payment_method === "credit") {
+          if (authoritativeSale.payment_method === "credit") {
             creditFraction = 1;
-          } else if (sale.payment_method === "mixed" && sale.payment_details) {
+          } else if (authoritativeSale.payment_method === "mixed" && authoritativeSale.payment_details) {
             try {
               const details =
-                typeof sale.payment_details === "string"
-                  ? JSON.parse(sale.payment_details)
-                  : sale.payment_details;
+                typeof authoritativeSale.payment_details === "string"
+                  ? JSON.parse(authoritativeSale.payment_details)
+                  : authoritativeSale.payment_details;
               const splits = Array.isArray(details) ? details : details?.splits;
               const creditAmount =
                 splits?.find((s: { method: string; amount: number }) => s.method === "credit")
                   ?.amount || 0;
               creditFraction =
-                sale.total_amount > 0 ? creditAmount / sale.total_amount : 0;
+                (authoritativeSale.total_amount || 0) > 0
+                  ? creditAmount / authoritativeSale.total_amount
+                  : 0;
             } catch {
               // payment_details wasn't valid JSON, no credit portion to reduce
             }
           }
 
           if (creditFraction > 0) {
-            const creditPortionOfRefund = totalRefund * creditFraction;
+            const creditPortionOfRefund = effectiveRefund * creditFraction;
 
             // The credit portion of a return covers debt forgiveness up to what this sale still owes.
             // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-process-return-mutation-ts-L134
             const owed = Math.max(
               0,
-              (sale.total_amount || 0) - (sale.amount_paid || 0),
+              (authoritativeSale.total_amount || 0) - (authoritativeSale.amount_paid || 0),
             );
             const forgiven = Math.min(owed, creditPortionOfRefund);
             const surplusPaid = creditPortionOfRefund - forgiven;
 
-            const balanceRows = await getCustomerBalance(sale.customer_id);
+            const balanceRows = await getCustomerBalance(returnCustomerId);
             const currentBalance = balanceRows[0]?.balance || 0;
             // Any surplus beyond this sale's remaining debt reduces customer balance across other sales
             const additionalForgiven = Math.min(Math.max(0, currentBalance - forgiven), surplusPaid);
             const totalDebtForgiven = forgiven + additionalForgiven;
 
-            await update("customers", sale.customer_id, {
+            await update("customers", returnCustomerId, {
               outstanding_balance: roundMoney(Math.max(0, currentBalance - totalDebtForgiven)),
             });
 
             if (forgiven > 0) {
               await update("sales", sale.id, {
-                amount_paid: roundMoney((sale.amount_paid || 0) + forgiven),
+                amount_paid: roundMoney((authoritativeSale.amount_paid || 0) + forgiven),
               });
             }
           }
@@ -210,18 +227,23 @@ export function useProcessReturnMutation() {
             (sum, i) => sum + (i.unit_price || 0) * i.returnQuantity,
             0,
           );
-          const returnShare = sale.subtotal > 0 ? itemsSubtotal / sale.subtotal : 0;
+          const servicesSubtotal = (servicesToReturn ?? []).reduce(
+            (sum, s) => sum + (s.unitPrice || 0) * s.returnQuantity,
+            0,
+          );
+          const baseSubtotal = authoritativeSale.subtotal || sale.subtotal || 0;
+          const returnShare = baseSubtotal > 0 ? (itemsSubtotal + servicesSubtotal) / baseSubtotal : 0;
           const { clawback: pointsEarnedClawback, refund: pointsRedeemedRefund } =
             calculateReturnPointsAdjustment(
-              sale.points_earned || 0,
-              sale.points_redeemed || 0,
+              authoritativeSale.points_earned || 0,
+              authoritativeSale.points_redeemed || 0,
               returnShare,
             );
 
           if (pointsEarnedClawback > 0 || pointsRedeemedRefund > 0) {
-            const pointsRows = await getCustomerLoyaltyPoints(sale.customer_id);
+            const pointsRows = await getCustomerLoyaltyPoints(returnCustomerId);
             const currentPoints = pointsRows[0]?.loyalty_points || 0;
-            await update("customers", sale.customer_id, {
+            await update("customers", returnCustomerId, {
               loyalty_points: calculateLoyaltyPointsAfterSale(
                 currentPoints,
                 pointsRedeemedRefund,
@@ -231,7 +253,7 @@ export function useProcessReturnMutation() {
 
             if (pointsEarnedClawback > 0) {
               await insert("loyalty_transactions", {
-                customer_id: sale.customer_id,
+                customer_id: returnCustomerId,
                 points: -pointsEarnedClawback,
                 type: "earned",
                 transaction_id: returnId,
@@ -240,7 +262,7 @@ export function useProcessReturnMutation() {
             }
             if (pointsRedeemedRefund > 0) {
               await insert("loyalty_transactions", {
-                customer_id: sale.customer_id,
+                customer_id: returnCustomerId,
                 points: pointsRedeemedRefund,
                 type: "redeemed",
                 transaction_id: returnId,
@@ -249,11 +271,12 @@ export function useProcessReturnMutation() {
             }
           }
         }
+        return effectiveRefund;
       });
     },
-    onSuccess: (_data, { totalRefund, currencyCode }) => {
+    onSuccess: (effectiveRefund, { totalRefund, currencyCode }) => {
       toast.success(
-        `Return processed. Refund amount: ${formatCurrency(totalRefund, currencyCode)}`,
+        `Return processed. Refund amount: ${formatCurrency(effectiveRefund ?? totalRefund, currencyCode)}`,
       );
     },
     onError: (error) => {

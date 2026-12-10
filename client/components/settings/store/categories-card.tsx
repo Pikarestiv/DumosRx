@@ -73,10 +73,10 @@ export function CategoriesCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Categories</CardTitle>
+        <CardTitle>Product categories</CardTitle>
         <CardDescription>
-          Categories used across your catalog, inventory filters, and stock
-          audits.
+          Used across this branch's catalogue, inventory filters and stock
+          counts.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -89,10 +89,10 @@ export function CategoriesCard() {
           />
           <Button
             type="button"
-            size="icon"
             onClick={() => setFormState({ open: true, editingCategory: null })}
           >
             <Plus className="h-4 w-4" />
+            Add category
           </Button>
         </div>
 

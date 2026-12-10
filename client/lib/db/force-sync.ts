@@ -3,6 +3,7 @@ import { serializeRequeuePayload } from "./requeue-payload";
 
 const FORCE_SYNC_TABLES = [
   "products",
+  "product_addons",
   "stock_batches",
   "categories",
   "customers",

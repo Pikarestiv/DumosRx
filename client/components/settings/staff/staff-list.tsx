@@ -7,24 +7,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { RowActions } from "@/components/settings/shared/row-actions";
 import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
-import {
-  Edit2,
-  UserX,
-  Shield,
-  Loader2,
-  Users,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
+import { Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
-import { checkIsAdmin, useAuth } from "@/lib/context/auth-context";
+import { useAuth } from "@/lib/context/auth-context";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { StaffListItem } from "@/lib/types/user";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { NoStaffFoundRow, PinBadge, StaffListMobileCard, staffRoleLabel } from "./staff-list-parts";
+import { NoStaffFoundRow, PinBadge, StaffListMobileCard, staffRoleLabel, staffRowMenu } from "./staff-list-parts";
 
 interface StaffListProps {
   users: StaffListItem[];
@@ -34,6 +25,7 @@ interface StaffListProps {
   onDeactivate?: (id: string, name: string) => void;
   onReactivate: (id: string) => void;
   onAddStaff?: () => void;
+  branchName?: (storeId: string | null | undefined) => string | undefined;
 }
 
 export function StaffList({
@@ -44,6 +36,7 @@ export function StaffList({
   onDeactivate,
   onReactivate,
   onAddStaff,
+  branchName,
 }: StaffListProps) {
   const { isAdmin } = useAuth();
   const handleEditClick = (user: StaffListItem) => {
@@ -76,6 +69,8 @@ export function StaffList({
     onDelete(user.id, name);
   };
 
+  const menuHandlers = { onEdit: handleEditClick, onDeactivate: handleDeactivateClick, onReactivate, onDelete: handleDeleteClick };
+
   const sortedUsers = useMemo(
     () =>
       [...users].sort((a, b) => {
@@ -105,17 +100,16 @@ export function StaffList({
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Username</TableHead>
                 <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Branch</TableHead>
+                <TableHead>Added</TableHead>
+                <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {!!isLoading && (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={5} className="h-24 text-center">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" />
                   </TableCell>
                 </TableRow>
@@ -126,115 +120,48 @@ export function StaffList({
               {!isEmpty &&
                 sortedUsers.map((user) => {
                   const isMainAccount = !user.store_id || user.role === "admin";
+                  const isOwner = user.role === "store_owner";
+                  const label = `${user.first_name || ""} ${user.last_name || ""}`.trim() || user.username || "staff member";
+                  const menu = staffRowMenu(user, isMainAccount, menuHandlers);
                   return (
-                    <TableRow
-                      key={user.id}
-                      className={
-                        isMainAccount
-                          ? "bg-indigo-50/50 dark:bg-indigo-900/10"
-                          : undefined
-                      }
-                    >
+                    <TableRow key={user.id}>
                       <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
                             {user.first_name?.charAt(0).toUpperCase() || "U"}
                           </div>
-                          <span className="font-medium">
-                            {`${user.first_name || ""} ${user.last_name || ""}`.trim()}
-                          </span>
-                          {isMainAccount && (
-                            <Badge className="h-5 px-1.5 text-[10px] bg-primary shrink-0">
-                              Main Account
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-mono text-sm">
-                        <div className="flex items-center gap-2">
-                          {user.username}
-                          <PinBadge hasPin={user.has_pin === 1} />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {checkIsAdmin(user.role) && (
-                            <Shield className="w-3 h-3 text-emerald-500" />
-                          )}
-                          <Badge
-                            variant={
-                              checkIsAdmin(user.role) ? "default" : "secondary"
-                            }
-                            className={user.permission_group_name ? undefined : "capitalize"}
-                          >
-                            {staffRoleLabel(user)}
-                          </Badge>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-medium">{label}</span>
+                              {isOwner && <span className="text-xs font-medium text-primary">Owner</span>}
+                              {user.is_active === 0 && (
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                  Disabled
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <span className="font-mono">{user.username}</span>
+                              <PinBadge hasPin={user.has_pin === 1} />
+                            </div>
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={
-                            user.is_active === 0
-                              ? "bg-slate-50 text-slate-500 border-slate-200"
-                              : "bg-green-50 text-green-700 border-green-200"
-                          }
-                        >
-                          {user.is_active === 0 ? "Inactive" : "Active"}
-                        </Badge>
+                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {staffRoleLabel(user)}
+                        </span>
                       </TableCell>
+                      <TableCell className="text-sm">{branchName?.(user.store_id) ?? (user.store_id ? "This branch" : "All branches")}</TableCell>
                       <TableCell className="text-muted-foreground">
-                        {!!user.created_at &&
-                          formatDateToDDMMYYYY(user.created_at)}
-                        {!user.created_at && "N/A"}
+                        {user.created_at ? formatDateToDDMMYYYY(user.created_at) : "N/A"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEditClick(user)}
-                            aria-label={`Edit ${user.username}`}
-                            className="h-8 w-8 text-muted-foreground hover:text-muted"
-                            disabled={user.id === "default-admin"}
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </Button>
-                          {user.is_active === 0 ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => onReactivate(user.id)}
-                              aria-label={`Reactivate ${user.username}`}
-                              className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
-                            >
-                              <RotateCcw className="w-4 h-4" />
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDeactivateClick(user)}
-                              aria-label={`Deactivate ${user.username}`}
-                              className="h-8 w-8 text-muted-foreground hover:text-amber-600"
-                              disabled={user.id === "default-admin"}
-                            >
-                              <UserX className="w-4 h-4" />
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDeleteClick(user)}
-                            aria-label={`Delete ${user.username}`}
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            disabled={
-                              user.id === "default-admin" || isMainAccount
-                            }
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
+                        {menu.length > 0 && (
+                          <div className="flex justify-end">
+                            <RowActions name={label} menu={menu} />
+                          </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   );
@@ -260,7 +187,7 @@ export function StaffList({
               className="py-6"
               action={
                 isAdmin && onAddStaff
-                  ? { label: "Add Staff Member", onClick: onAddStaff }
+                  ? { label: "Add staff", onClick: onAddStaff }
                   : undefined
               }
             />
@@ -271,10 +198,7 @@ export function StaffList({
                 key={user.id}
                 user={user}
                 isMainAccount={!user.store_id || user.role === "admin"}
-                onEdit={handleEditClick}
-                onDeactivate={handleDeactivateClick}
-                onReactivate={onReactivate}
-                onDelete={handleDeleteClick}
+                menu={staffRowMenu(user, !user.store_id || user.role === "admin", menuHandlers)}
               />
             ))}
         </div>

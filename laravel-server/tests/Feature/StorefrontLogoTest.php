@@ -117,4 +117,30 @@ class StorefrontLogoTest extends TestCase
         $this->logo('data:image/svg+xml;base64,'.base64_encode('<svg/>'));
         $this->assertNull($this->getJson('/api/v1/storefront/divamax')->json('storefront.logo_image_url'));
     }
+
+    public function test_multi_branch_storefront_falls_back_to_branch_logo_with_branch_query_param(): void
+    {
+        $this->logo(null);
+        $branch = Store::create([
+            'user_id' => $this->owner->id,
+            'name' => 'Divamax Lekki',
+            'store_slug' => 'divamax-lekki',
+            'brand_slug' => 'divamax',
+            'device_id' => 'DEV-LEKKI',
+            'status' => 'Active',
+            'online_store_enabled' => true,
+            'logo_url' => 'data:image/gif;base64,'.self::GIF,
+        ]);
+        Storefront::where('slug', 'divamax')->update(['logo_url' => null]);
+
+        $url = $this->getJson("/api/v1/storefront/divamax?branch={$branch->id}")
+            ->assertOk()
+            ->json('storefront.logo_image_url');
+
+        $this->assertNotNull($url);
+        $this->assertStringContainsString("branch={$branch->id}", $url);
+
+        $imageRes = $this->get($url)->assertOk();
+        $this->assertSame('image/gif', $imageRes->headers->get('Content-Type'));
+    }
 }

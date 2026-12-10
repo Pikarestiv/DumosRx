@@ -37,6 +37,10 @@ vi.mock("@/lib/hooks/use-permissions", () => ({
   useHasPermission: () => true,
 }));
 
+vi.mock("@/lib/context/store-context", () => ({
+  useStore: () => ({ storeType: "pharmacy" }),
+}));
+
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => authState,
 }));

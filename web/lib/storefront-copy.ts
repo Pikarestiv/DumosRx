@@ -152,16 +152,45 @@ const HARDWARE_COPY: StorefrontCopy = {
     `${name} supplies tools, building materials and hardware to builders, trades and homeowners in our community. Browse the range online and order for pickup or delivery.`,
 };
 
+const RESTAURANT_COPY: StorefrontCopy = {
+  ...RETAIL_COPY,
+  faqSubtitle: "Everything you need to know about ordering from the menu, pickup, and payments.",
+  faqs: [
+    {
+      q: "How does ordering for pickup work?",
+      a: "Once you place your order online, the kitchen prepares it. The restaurant may contact you on the phone number you gave to confirm it, and you can collect it at your selected branch.",
+    },
+    {
+      q: "Why is an item shown as sold out?",
+      a: "The restaurant marks an item sold out when it cannot make it right now. It can be ordered again as soon as the restaurant marks it available.",
+    },
+    PAYMENTS_FAQ,
+    BRANCHES_FAQ,
+    {
+      q: "Can I cancel or change my order?",
+      a: "Contact the restaurant with your order details as soon as possible. Food that is already being prepared may not be changed or refunded.",
+    },
+  ],
+  aboutSubtitle: "Our menu, freshly prepared and easy to order online.",
+  aboutBody: (name) =>
+    `${name} prepares food to order for our community. Browse the menu online and order for pickup or delivery.`,
+  aboutClosing: "Have a question about the menu or an order? Get in touch and our team will be happy to help.",
+  trackerProcessing: "Being prepared",
+  trackerItemsHeading: "Items Ordered",
+};
+
 const COPY_BY_TYPE = new Map<string, StorefrontCopy>([
   ["pharmacy", PHARMACY_COPY],
   ["beauty", BEAUTY_COPY],
   ["hardware", HARDWARE_COPY],
+  ["restaurant", RESTAURANT_COPY],
 ]);
 
 const TAGLINE_BY_TYPE = new Map<string, MessageKey>([
   ["pharmacy", "tagline.pharmacy"],
   ["beauty", "tagline.beauty"],
   ["hardware", "tagline.hardware"],
+  ["restaurant", "tagline.restaurant"],
 ]);
 
 type StoreTypeHolder = Pick<StorefrontStore, "store_type"> | null | undefined;

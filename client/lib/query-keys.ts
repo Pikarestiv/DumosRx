@@ -1,15 +1,10 @@
 // Query-key factory + table-dependency tagging convention.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#query-keys-L1
 
-import { getActiveStoreId, getCurrentUserId } from "./db/core";
+import { resource } from "./query-key-resource";
+import { biQueryKeys, dailyCloseQueryKeys, expensesQueryKeys } from "./query-keys-finance";
 import { getLocalTodayDate } from "./utils";
 
-function resource<K extends readonly unknown[]>(queryKey: K, tables: string[]) {
-  return {
-    queryKey: [...queryKey, getActiveStoreId(), getCurrentUserId()] as const,
-    meta: { tables },
-  };
-}
 
 export const queryKeys = {
   products: {
@@ -19,6 +14,7 @@ export const queryKeys = {
       resource(["productsWithDetails"] as const, ["products", "categories", "stock_batches"]),
     detail: (id: string) => resource(["products", "detail", id] as const, ["products"]),
     onlineListedCount: () => resource(["products", "onlineListedCount"] as const, ["products"]),
+    onlineListedGroups: () => resource(["products", "onlineListedGroups"] as const, ["products"]),
     basicInfo: (id: string | null) =>
       resource(["products", "basicInfo", id] as const, ["products"]),
     history: (id: string, viewerId?: string) =>
@@ -31,6 +27,14 @@ export const queryKeys = {
         "purchase_orders",
         "purchase_order_items",
       ]),
+    addons: (parentId?: string) =>
+      resource(["productAddons", parentId ?? null] as const, ["product_addons", "products"]),
+    allAddonLinks: () =>
+      resource(["productAddonsAll"] as const, ["product_addons", "products"]),
+    availableAddons: (excludeId?: string) =>
+      resource(["availableAddonProducts", excludeId ?? null] as const, ["products"]),
+    addonTemplates: (excludeId?: string) =>
+      resource(["addonParentTemplates", excludeId ?? null] as const, ["product_addons", "products"]),
   },
   categories: {
     list: () => resource(["categoryList"] as const, ["categories"]),
@@ -151,41 +155,7 @@ export const queryKeys = {
     commissionPendingTotal: () =>
       resource(["resellerCommission", "pendingTotal"] as const, ["sales"]),
   },
-  expenses: {
-    all: () => resource(["expenses"] as const, ["expenses"]),
-    // One page of the ledger.
-    // Rationale: docs/CLIENT_LIB_COMMENTS.md#query-keys-ts-L130
-    page: (
-      viewerId: string | undefined,
-      limit: number,
-      search: string | undefined,
-      category: string | undefined,
-      from?: string,
-      to?: string,
-    ) =>
-      resource(
-        [
-          "expenses",
-          "page",
-          viewerId ?? "all",
-          limit,
-          search ?? "",
-          category ?? "All",
-          from ?? "",
-          to ?? "",
-        ] as const,
-        ["expenses"],
-      ),
-    lifetimeTotal: (viewerId: string | undefined) =>
-      resource(["expenses", "lifetimeTotal", viewerId ?? "all"] as const, [
-        "expenses",
-      ]),
-    monthStats: (viewerId: string | undefined, from: string, to: string) =>
-      resource(
-        ["expenses", "monthStats", viewerId ?? "all", from, to] as const,
-        ["expenses"],
-      ),
-  },
+  expenses: expensesQueryKeys,
   prescriptions: {
     all: () => resource(["prescriptions"] as const, ["prescriptions"]),
     detailItems: (id: string | null) =>
@@ -262,44 +232,8 @@ export const queryKeys = {
         "products",
       ]),
   },
-  bi: {
-    metrics: (dateFilter: string, prevDateFilter: string, staffId?: string, paymentMethod?: string) =>
-      resource(["biMetrics", dateFilter, prevDateFilter, staffId, paymentMethod] as const, [
-        "sales",
-        "sale_items",
-        "returns",
-        "return_items",
-        "expenses",
-        "customers",
-        "stock_batches",
-      ]),
-    purchasePatterns: (dateFilter: string, staffId?: string, paymentMethod?: string) =>
-      resource(["purchasePatterns", dateFilter, staffId, paymentMethod] as const, [
-        "sales",
-        "sale_items",
-        "products",
-        "categories",
-      ]),
-    monthlySales: (dateFilter: string, staffId?: string, paymentMethod?: string) =>
-      resource(["advancedMonthlySalesData", dateFilter, staffId, paymentMethod] as const, [
-        "sales",
-        "returns",
-        "expenses",
-      ]),
-  },
-  dailyClose: {
-    data: (reportDate: string) =>
-      resource(["dailyCloseData", reportDate] as const, [
-        "sales",
-        "sale_items",
-        "returns",
-        "return_items",
-      ]),
-    cashExpenses: (reportDate: string) =>
-      resource(["dailyCloseCashExpenses", reportDate] as const, ["expenses"]),
-    dayExpenses: (reportDate: string) =>
-      resource(["dailyCloseDayExpenses", reportDate] as const, ["expenses"]),
-  },
+  bi: biQueryKeys,
+  dailyClose: dailyCloseQueryKeys,
   activityLog: {
     list: (filtersKey: string) =>
       resource(["activityLog", filtersKey] as const, ["audit_logs"]),

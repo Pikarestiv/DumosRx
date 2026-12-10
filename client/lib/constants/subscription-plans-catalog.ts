@@ -37,6 +37,7 @@ export function getSubscriptionPlans(
   const limitLabel = (tierKey: string, limitKey: string, singular: string, fallback: number) => {
     const value = tiers[tierKey]?.limits?.[limitKey];
     if (value === -1) return `Unlimited ${singular}`;
+    if (value === 0) return `No ${singular.toLowerCase().replace(/(account|device)$/, "$1s")}`;
     return `Up to ${value ?? fallback} ${singular}`;
   };
 
@@ -92,7 +93,7 @@ export function getSubscriptionPlans(
       name: "Enterprise",
       price: priceFor("enterprise") === 0 ? "₦20,000" : formatPrice(priceFor("enterprise")),
       period: isYearly ? "/ year" : "/ month",
-      description: "Custom limits for large pharmacy chains.",
+      description: "Custom limits for large retail chains.",
       features: [
         limitLabel("enterprise", "stores", "Connected Devices", 20),
         limitLabel("enterprise", "staff", "Staff Accounts", 50),

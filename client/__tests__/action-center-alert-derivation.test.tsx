@@ -80,7 +80,16 @@ vi.mock("@/lib/hooks/use-widget-pin-prompt", () => ({
 
 import { useActionCenterAlerts } from "@/lib/hooks/use-action-center-alerts";
 
-const FULL_STORE = { name: "Pharma", address: "1 Road", phone: "080", email: "a@b.c", logo_url: "/l.png", store_type: "supermarket" };
+const FULL_STORE = {
+  name: "Pharma",
+  address: "1 Road",
+  phone: "080",
+  email: "a@b.c",
+  logo_url: "/l.png",
+  registration_number: "RC1",
+  tax_number: "TIN1",
+  store_type: "supermarket",
+};
 const DAY = 24 * 60 * 60 * 1000;
 
 describe("useActionCenterAlerts", () => {
@@ -177,7 +186,7 @@ describe("useActionCenterAlerts", () => {
     expect(alert?.actionRoute).toBe("/settings/staff");
   });
 
-  it("reports the store profile's completion percentage when fields are missing", async () => {
+  it("reports the same completion percentage as the Business Info page", async () => {
     state.storeProfile = {
       name: "Pharma",
       address: "1 Road",
@@ -187,25 +196,24 @@ describe("useActionCenterAlerts", () => {
       store_type: "supermarket",
     };
     const result = await alerts();
-    // 3 of 5 non-pharmacy fields filled
     expect(result.current.find((a) => a.id === "profile-incomplete")?.title).toBe(
-      "Profile 60% Complete",
+      "Profile 43% Complete",
     );
   });
 
   it("counts the pharmacy-only PCN licence field against a pharmacy's completion", async () => {
-    state.storeProfile = {
-      name: "Pharma",
-      address: "1 Road",
-      phone: "080",
-      email: "a@b.c",
-      logo_url: "/l.png",
-      store_type: "pharmacy",
-    };
+    state.storeProfile = { ...FULL_STORE, store_type: "pharmacy" };
     const result = await alerts();
-    // all 5 shared fields filled, but pcn_license is missing: 5 of 6
     expect(result.current.find((a) => a.id === "profile-incomplete")?.title).toBe(
-      "Profile 83% Complete",
+      "Profile 88% Complete",
+    );
+  });
+
+  it("counts the registration number and TIN, and treats blank text as missing", async () => {
+    state.storeProfile = { ...FULL_STORE, registration_number: "  ", tax_number: null };
+    const result = await alerts();
+    expect(result.current.find((a) => a.id === "profile-incomplete")?.title).toBe(
+      "Profile 71% Complete",
     );
   });
 
@@ -231,6 +239,24 @@ describe("useActionCenterAlerts", () => {
     expect(
       result.current.find((a) => a.id === "subscription-expired")?.priority,
     ).toBe("critical");
+  });
+
+  it("sends the owner to Billing to renew, and an Admin without Manage billing to the account manager", async () => {
+    state.license = { isValid: false, tier: "pro", isTrial: false, expiryDate: null };
+    const owner = await alerts();
+    await waitFor(() => expect(ids(owner.current)).toContain("subscription-expired"));
+    expect(owner.current.find((a) => a.id === "subscription-expired")).toMatchObject({
+      actionLabel: "Renew Now",
+      actionRoute: "/settings/billing",
+    });
+
+    state.role = "admin";
+    const admin = await alerts();
+    await waitFor(() => expect(ids(admin.current)).toContain("subscription-expired"));
+    expect(admin.current.find((a) => a.id === "subscription-expired")).toMatchObject({
+      actionLabel: "Contact account manager",
+      actionRoute: "/settings/help-support#contact-specialist",
+    });
   });
 
   it("stays quiet about the subscription for a plain free, non-trial licence", async () => {
@@ -365,11 +391,11 @@ describe("useActionCenterAlerts", () => {
     expect(ids(result.current)).not.toContain("desktop-download");
   });
 
-  it("offers the desktop download, routed to Settings > System, only to an owner on a plain browser tab when its flag is on", async () => {
+  it("offers the desktop download, routed to Settings > App & updates, only to an owner on a plain browser tab when its flag is on", async () => {
     state.showDesktopDownloadCard = true;
     state.isTauri = false;
     let result = await alerts();
-    expect(result.current.find((a) => a.id === "desktop-download")?.actionRoute).toBe("/settings/system");
+    expect(result.current.find((a) => a.id === "desktop-download")?.actionRoute).toBe("/settings/app-updates");
 
     state.isTauri = true;
     result = await alerts();
@@ -393,6 +419,13 @@ describe("useActionCenterAlerts", () => {
     expect(result.current.find((a) => a.id === "pending-sync")?.title).toBe(
       "4 Changes Unsynced",
     );
+  });
+
+  it("sends the unsynced-changes card to Data & sync, a page every owner can open", async () => {
+    state.syncQueueCount = 2;
+    const result = await alerts();
+    await waitFor(() => expect(ids(result.current)).toContain("pending-sync"));
+    expect(result.current.find((a) => a.id === "pending-sync")?.actionRoute).toBe("/settings/data-sync");
   });
 
   it("sorts alerts critical first, then warning, then info", async () => {

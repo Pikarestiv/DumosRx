@@ -1,39 +1,30 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-
-import { Separator } from "@/components/ui/separator";
-import { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
+import { SavedPill, useSavedFlash } from "@/components/settings/shared/settings-controls";
 import { useAutoLockStore } from "@/lib/hooks/use-auto-lock";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { useAuth } from "@/lib/context/auth-context";
 import { updateUserAutoLockDuration } from "@/lib/db/queries/auth";
 
-// Single source of truth for both the dropdown's options and the
-// self-heal check below, so they can't drift out of sync with each other.
 const AUTO_LOCK_OPTIONS = [
-  { value: 0, label: "Off" },
-  { value: 1, label: "1 Minute" },
-  { value: 5, label: "5 Minutes" },
-  { value: 15, label: "15 Minutes" },
-  { value: 30, label: "30 Minutes" },
+  { value: 1, label: "After 1 minute" },
+  { value: 5, label: "After 5 minutes" },
+  { value: 15, label: "After 15 minutes" },
+  { value: 30, label: "After 30 minutes" },
+  { value: 0, label: "Never" },
+] as const;
+
+const PIN_FIELDS = [
+  { id: "current-pin", label: "Current PIN", key: "current" },
+  { id: "new-pin", label: "New PIN", key: "new" },
+  { id: "confirm-pin", label: "Confirm new PIN", key: "confirm" },
 ] as const;
 
 interface SecuritySettingsProps {
@@ -46,23 +37,19 @@ interface SecuritySettingsProps {
   handleUpdateSecurity: () => Promise<boolean | void> | void;
 }
 
-export function SecuritySettings({
-  currentPin,
-  setCurrentPin,
-  newPin,
-  setNewPin,
-  confirmPin,
-  setConfirmPin,
-  handleUpdateSecurity,
-}: SecuritySettingsProps) {
+export function SecuritySettings(props: SecuritySettingsProps) {
   const [isEditingPin, setIsEditingPin] = useState(false);
   const duration = useAutoLockStore((s) => s.duration);
   const setDuration = useAutoLockStore((s) => s.setDuration);
   const { canAutoLock, withRestriction, getUpgradeMessage } = useFeatureGate();
   const { user } = useAuth();
+  const { showSaved, flashSaved } = useSavedFlash();
+  const pins = {
+    current: [props.currentPin, props.setCurrentPin],
+    new: [props.newPin, props.setNewPin],
+    confirm: [props.confirmPin, props.setConfirmPin],
+  } as const;
 
-  // Local zustand state drives the UI/timer immediately; the DB write is what makes the choice follow this staff member's AC…
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-security-settings-tsx-L64
   const setAccountDuration = (val: number) => {
     setDuration(val);
     if (user?.id) {
@@ -72,8 +59,6 @@ export function SecuritySettings({
     }
   };
 
-  // Self-heals a persisted duration that doesn't match any current option (an older app version's value, manual/corrupted lo…
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-security-settings-tsx-L78
   useEffect(() => {
     if (!AUTO_LOCK_OPTIONS.some((opt) => opt.value === duration)) {
       setAccountDuration(5);
@@ -81,121 +66,78 @@ export function SecuritySettings({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [duration]);
 
-  const onSubmit = async () => {
-    const success = await handleUpdateSecurity();
-    if (success) {
-      setIsEditingPin(false);
-    }
+  const savePin = async () => {
+    if (await props.handleUpdateSecurity()) setIsEditingPin(false);
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Security Settings</CardTitle>
-        <CardDescription>Protect your account and session.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {!!!isEditingPin && (
-          <div className="flex items-center justify-between rounded-lg border p-4">
-            <div className="space-y-0.5">
-              <Label className="text-base">Login PIN</Label>
-              <p className="text-sm text-muted-foreground">
-                Your 4-digit PIN used to unlock the POS and dashboard
-              </p>
-            </div>
-            <Button variant="outline" onClick={() => setIsEditingPin(true)}>
-              Change PIN
-            </Button>
-          </div>
+    <SettingsCard title="Sign-in" action={<SavedPill show={showSaved} />}>
+      <SettingRow title="PIN" description="The 4-digit PIN that unlocks DumosRx on any device.">
+        {!isEditingPin && (
+          <Button variant="outline" onClick={() => setIsEditingPin(true)}>
+            Change PIN
+          </Button>
         )}
-        {!!isEditingPin && (
-          <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-semibold text-sm">Update Login PIN</h3>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsEditingPin(false)}
-              >
-                Cancel
-              </Button>
-            </div>
-            <div className="grid gap-2">
-              <Label>Current PIN</Label>
-              <Input
-                type="password"
-                maxLength={4}
-                value={currentPin}
-                onChange={(e) =>
-                  setCurrentPin(e.target.value.replace(/\D/g, ""))
-                }
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label>New PIN</Label>
-              <Input
-                type="password"
-                maxLength={4}
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label>Confirm New PIN</Label>
-              <Input
-                type="password"
-                maxLength={4}
-                value={confirmPin}
-                onChange={(e) =>
-                  setConfirmPin(e.target.value.replace(/\D/g, ""))
-                }
-              />
-            </div>
-            <div className="pt-2">
-              <Button onClick={() => void onSubmit()} className="w-full">
-                Save New PIN
-              </Button>
-            </div>
+      </SettingRow>
+      {isEditingPin && (
+        <div className="space-y-4 border-l-2 border-primary px-5 py-4 sm:px-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {PIN_FIELDS.map((field) => (
+              <div key={field.id} className="grid gap-2">
+                <Label htmlFor={field.id}>{field.label}</Label>
+                <Input
+                  id={field.id}
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={pins[field.key][0]}
+                  onChange={(e) => pins[field.key][1](e.target.value.replace(/\D/g, ""))}
+                />
+              </div>
+            ))}
           </div>
-        )}
-        <Separator className="my-4" />
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label className="text-base flex items-center gap-1.5">
-              Auto-Lock Screen
-              {!canAutoLock && (
-                <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-              )}
-            </Label>
-            <p className="text-sm text-muted-foreground">
-              {canAutoLock
-                ? "Lock dashboard after a period of inactivity"
-                : getUpgradeMessage(
-                    "auto_lock",
-                    "Auto-lock requires a plan upgrade.",
-                  )}
-            </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setIsEditingPin(false)}>Cancel</Button>
+            <Button onClick={() => void savePin()}>Save changes</Button>
           </div>
-          <Select
-            value={duration.toString()}
-            onValueChange={withRestriction(
-              (val: string) => setAccountDuration(Number(val)),
-              { featureAllowed: canAutoLock, featureKey: "auto_lock" },
-            )}
-          >
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Select duration" />
-            </SelectTrigger>
-            <SelectContent>
-              {AUTO_LOCK_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value.toString()}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
-      </CardContent>
-    </Card>
+      )}
+      <SettingRow
+        title={
+          <span className="inline-flex items-center gap-1.5">
+            Auto-lock
+            {!canAutoLock && <Lock className="h-3.5 w-3.5 text-muted-foreground" />}
+          </span>
+        }
+        titleId="auto-lock-label"
+        description={
+          canAutoLock
+            ? "Lock the screen after this long with no activity."
+            : getUpgradeMessage("auto_lock", "Auto-lock requires a plan upgrade.")
+        }
+      >
+        <Select
+          value={duration.toString()}
+          onValueChange={withRestriction(
+            (val: string) => {
+              setAccountDuration(Number(val));
+              flashSaved();
+            },
+            { featureAllowed: canAutoLock, featureKey: "auto_lock" },
+          )}
+        >
+          <SelectTrigger className="w-48" aria-labelledby="auto-lock-label">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {AUTO_LOCK_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value.toString()}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingRow>
+    </SettingsCard>
   );
 }

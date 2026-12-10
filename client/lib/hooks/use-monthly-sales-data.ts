@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAdvancedMonthlySalesData, type SalesFilters } from "@/lib/db/queries/reports";
 import { queryKeys } from "@/lib/query-keys";
 import type { MonthlySalesDataPoint } from "@/lib/types/analytics";
+import { profitIsKnown } from "@/lib/utils/sale-line-profit";
 
 const monthNames = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -55,6 +56,10 @@ export function useMonthlySalesData(dateFilter: string, toFilter?: string, filte
       const rawRevenue = salesItem?.revenue || 0;
       const rawTax = salesItem?.tax || 0;
       const rawCogs = salesItem?.cogs || 0;
+      const uncostedRevenue = Math.max(
+        0,
+        (salesItem?.uncosted || 0) - (returnsItem?.returned_uncosted || 0),
+      );
 
       // Already ex-VAT (see getAdvancedMonthlySalesData's rawMonthlyRefunds) -
       // do not subtract rawTax's share of it again.
@@ -65,14 +70,16 @@ export function useMonthlySalesData(dateFilter: string, toFilter?: string, filte
       // Tax collected is pass-through, not real revenue - see use-bi-data.ts.
       const netRevenue = rawRevenue - rawTax - refundAmount;
       const netCogs = rawCogs - returnedCogs;
-      const grossProfit = netRevenue - netCogs;
-      const netProfit = grossProfit - expenses;
+      const known = profitIsKnown(netRevenue, uncostedRevenue);
+      const grossProfit = known ? netRevenue - uncostedRevenue - netCogs : null;
+      const netProfit = grossProfit == null ? null : grossProfit - expenses;
 
       return {
         month: `${monthNames[m]} ${y.toString().slice(2)}`,
         revenue: netRevenue,
         profit: netProfit,
         grossProfit: grossProfit,
+        uncostedRevenue,
         expenses: expenses,
         transactions: salesItem?.transactions || 0,
       };

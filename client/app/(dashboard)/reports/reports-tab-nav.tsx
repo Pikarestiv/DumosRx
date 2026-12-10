@@ -3,12 +3,13 @@
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResponsiveTabLabel } from "@/components/ui/responsive-tab-label";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { Store } from "lucide-react";
 
 const tabTriggerClass =
   "h-10 px-5 rounded-lg text-[13px] font-semibold gap-1.5 whitespace-nowrap shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=inactive]:text-muted-foreground data-[state=inactive]:bg-transparent shadow-none";
 
 /** Tab nav only. Pairs with sibling <TabsContent> panels owned by the parent, which switches page content on selection. */
-export function ReportsTabNav() {
+export function ReportsTabNav({ canViewBranches = false }: { canViewBranches?: boolean }) {
   const canViewReports = useHasPermission("view_reports");
 
   return (
@@ -52,6 +53,12 @@ export function ReportsTabNav() {
             <path d="M23 6l-9.5 9.5-5-5L1 18" />
           </svg>
           <ResponsiveTabLabel short="Analytics" long="Analytics & Insights" />
+        </TabsTrigger>
+      )}
+      {canViewBranches && (
+        <TabsTrigger value="branches" className={tabTriggerClass}>
+          <Store className="w-3.5 h-3.5" />
+          Branches
         </TabsTrigger>
       )}
     </TabsList>

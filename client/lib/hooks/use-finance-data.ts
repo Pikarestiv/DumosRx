@@ -14,6 +14,7 @@ import {
 import { queryKeys } from '../query-keys';
 import { toQueryRange } from '../utils/date-range';
 import type { DateRangeValue } from '@/components/ui/date-range-picker';
+import { profitIsKnown } from '@/lib/utils/sale-line-profit';
 
 const EMPTY_EXPENSES: Expense[] = [];
 import { useAuth } from '../context/auth-context';
@@ -23,8 +24,9 @@ export interface PnLReportData {
   period: string;
   revenue: number;
   cogs: number;
+  uncostedRevenue: number;
   expenses: number;
-  netProfit: number;
+  netProfit: number | null;
   expenseBreakdown: { category: string; amount: number }[];
 }
 
@@ -40,7 +42,7 @@ export function usePnLReport() {
       const monthStart = startOfMonth(now).toISOString();
       const nextMonthStart = startOfMonth(addMonths(now, 1)).toISOString();
 
-      const [revenue, cogs, expensesResult, totalExpenses] = await Promise.all([
+      const [revenue, { cogs, uncostedRevenue }, expensesResult, totalExpenses] = await Promise.all([
         getCurrentMonthRevenue({ from: monthStart, to: nextMonthStart }),
         getCurrentMonthCOGS({ from: monthStart, to: nextMonthStart }),
         // Smoothed the same way as the headline total below, so the
@@ -53,8 +55,9 @@ export function usePnLReport() {
         period: format(new Date(), "MMMM yyyy"),
         revenue,
         cogs,
+        uncostedRevenue,
         expenses: totalExpenses,
-        netProfit: revenue - cogs - totalExpenses,
+        netProfit: profitIsKnown(revenue, uncostedRevenue) ? revenue - uncostedRevenue - cogs - totalExpenses : null,
         expenseBreakdown: expensesResult.map(e => ({ category: e.category, amount: e.total }))
       });
       setError(null);

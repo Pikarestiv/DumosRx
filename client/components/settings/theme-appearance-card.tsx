@@ -1,3 +1,4 @@
+import { ScopeChip } from "@/components/settings/shared/settings-controls";
 import { Sun, Moon, Globe, Lock } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import {
@@ -66,14 +67,14 @@ export function ThemeAppearanceCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Appearance</CardTitle>
+        <CardTitle>Theme</CardTitle>
         <CardDescription>
-          Customize how {APP_NAME} looks on this device.
+          Choose how {APP_NAME} looks.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-3">
-          <Label>Theme Mode</Label>
+          <Label>Light or dark</Label>
           <div className="grid grid-cols-3 gap-4">
             <button
               onClick={withRestriction(() => handleSetTheme("light"))}
@@ -120,7 +121,10 @@ export function ThemeAppearanceCard({
         </div>
 
         <div className="space-y-3">
-          <Label>Color Themes</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label>Colour theme</Label>
+            <ScopeChip scope="branch" />
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {colorThemes.map((t) => {
               const isLocked = t.id !== "default" && !canCustomizeTheme;

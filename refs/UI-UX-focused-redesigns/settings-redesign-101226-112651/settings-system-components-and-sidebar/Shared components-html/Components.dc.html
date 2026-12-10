@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings components</title>
+<link rel="stylesheet" href="./vendor/google-fonts/fonts.css">
+<script src="./vendor/open-from-disk.js" data-key="6c3a0862-2fcc-4882-831b-a5a289d2cae5" data-page="Components.dc.html" onerror="if(location.protocol==='file:')document.addEventListener('DOMContentLoaded',function(){document.body.textContent='This page needs the files beside it. Extract the whole .zip file first, then open the page from the extracted folder.'})"></script>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D6FD8}a:hover{color:#1559B0}
+</style>
+</helmet>
+<div style="width: 1280px; box-sizing: border-box; padding: 48px; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-direction: column; gap: 28px">
+<div>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.01em">Settings components</h1>
+<p style="margin: 6px 0 0; font-size: 15px; color: #5B6474; max-width: 760px; line-height: 1.5">Every settings page is built from these. Two save patterns only: <b style="color: #111827">A. Preferences save instantly</b> (switches, dropdowns, small numbers). <b style="color: #111827">B. Records use Edit, then Cancel / Save changes</b> (names, addresses, IDs, money).</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start">
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474">SWITCH</h2>
+<div style="display: flex; gap: 28px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #5B6474">
+<span style="display: flex; align-items: center; gap: 10px"><span style="width: 44px; height: 26px; border-radius: 13px; padding: 3px; box-sizing: border-box; background: #1D6FD8; display: flex; justify-content: flex-end"><span style="width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,0.25)"></span></span>On</span>
+<span style="display: flex; align-items: center; gap: 10px"><span style="width: 44px; height: 26px; border-radius: 13px; padding: 3px; box-sizing: border-box; background: #D0D5DD; display: flex; justify-content: flex-start"><span style="width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,0.25)"></span></span>Off</span>
+<span style="display: flex; align-items: center; gap: 10px"><span style="width: 44px; height: 26px; border-radius: 13px; padding: 3px; box-sizing: border-box; background: #A9C6EF; display: flex; justify-content: flex-end"><span style="width: 20px; height: 20px; border-radius: 50%; background: #fff"></span></span>On, locked</span>
+<span style="display: flex; align-items: center; gap: 10px"><span style="width: 44px; height: 26px; border-radius: 13px; padding: 3px; box-sizing: border-box; background: #EEF0F3; display: flex; justify-content: flex-start"><span style="width: 20px; height: 20px; border-radius: 50%; background: #fff"></span></span>Off, locked</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5B6474; line-height: 1.5">Off is a grey track with a white knob. Today the off knob is blue, which reads as on. The knob is always white, and only the track changes colour.</p>
+</section>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474">BUTTONS</h2>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+<button type="button" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #1D6FD8; color: #fff; font: inherit; font-size: 14px; font-weight: 600">Save changes</button>
+<button type="button" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #D0D5DD; background: #fff; color: #344054; font: inherit; font-size: 14px; font-weight: 500">Cancel</button>
+<button type="button" style="height: 40px; padding: 0 8px; border: 0; background: none; color: #1D6FD8; font: inherit; font-size: 14px; font-weight: 500">+ Add address</button>
+<button type="button" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #D92D20; color: #fff; font: inherit; font-size: 14px; font-weight: 600">Reset this device</button>
+<button type="button" aria-label="Edit unit" style="width: 40px; height: 40px; border-radius: 8px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+</div>
+<ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #5B6474; line-height: 1.7">
+<li><b style="color: #344054">One primary button per card</b>, at most. Download or Sync now are secondary.</li>
+<li>Labels are verbs and say the same thing everywhere: <b style="color: #344054">Save changes</b>, never "Save Receipt Settings".</li>
+<li>Red buttons only appear on the Danger zone page.</li>
+<li>Icon-only buttons need an aria-label and a tooltip.</li>
+</ul>
+</section>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div style="padding: 20px 24px; border-bottom: 1px solid #EEF0F3; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div>
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #1D6FD8; margin-bottom: 6px">PATTERN A · SAVES INSTANTLY</div>
+<h3 style="margin: 0; font-size: 17px; font-weight: 600">Stock alerts</h3>
+<p style="margin: 4px 0 0; font-size: 13px; color: #5B6474">Changes save as soon as you make them.</p>
+</div>
+<sc-if value="{{saved}}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #067647; background: #ECFDF3; padding: 4px 10px; border-radius: 999px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>Saved</span></sc-if>
+</div>
+<div style="padding: 16px 24px; border-bottom: 1px solid #EEF0F3; display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<div><div id="c-low" style="font-size: 14px; font-weight: 600">Low stock warning</div><div style="font-size: 13px; color: #5B6474; margin-top: 3px">Warn when a product falls to its reorder level.</div></div>
+<button type="button" role="switch" aria-checked="{{lowOn}}" aria-labelledby="c-low" onClick="{{toggleLow}}" style="width: 48px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; flex-shrink: 0"><span style="width: 44px; height: 26px; border-radius: 13px; padding: 3px; box-sizing: border-box; background: {{lowTrack}}; display: flex; justify-content: {{lowAlign}}"><span style="width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,0.25)"></span></span></button>
+</div>
+<div style="padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<div><label for="c-days" style="font-size: 14px; font-weight: 600">Warn before expiry</label><div style="font-size: 13px; color: #5B6474; margin-top: 3px">Small numbers save on blur. No Save button.</div></div>
+<div style="display: flex; align-items: center; gap: 8px"><input id="c-days" value="90" style="width: 64px; height: 40px; box-sizing: border-box; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; text-align: right"><span style="font-size: 14px; color: #5B6474">days</span></div>
+</div>
+</section>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div style="padding: 20px 24px; border-bottom: 1px solid #EEF0F3; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div>
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #1D6FD8; margin-bottom: 6px">PATTERN B · EDIT, THEN SAVE</div>
+<h3 style="margin: 0; font-size: 17px; font-weight: 600">Tax &amp; currency</h3>
+<p style="margin: 4px 0 0; font-size: 13px; color: #5B6474">Read-only until you press Edit.</p>
+</div>
+<sc-if value="{{viewB}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{editB}}" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #D0D5DD; background: #fff; color: #344054; font: inherit; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>Edit</button></sc-if>
+</div>
+<sc-if value="{{viewB}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 20px 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+<div><div style="font-size: 13px; color: #5B6474">Currency</div><div style="font-size: 15px; font-weight: 500; margin-top: 4px">Nigerian Naira (₦)</div></div>
+<div><div style="font-size: 13px; color: #5B6474">VAT</div><div style="font-size: 15px; font-weight: 500; margin-top: 4px">Not charged</div></div>
+</div>
+</sc-if>
+<sc-if value="{{editingB}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="c-cur" style="font-size: 13px; font-weight: 500; color: #344054">Currency</label><select id="c-cur" style="height: 42px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; background: #fff"><option>Nigerian Naira (₦)</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="c-vat" style="font-size: 13px; font-weight: 500; color: #344054">VAT rate</label><div style="display: flex; height: 42px; border: 1px solid #D0D5DD; border-radius: 8px; overflow: hidden"><input id="c-vat" value="0" style="flex: 1; min-width: 0; border: 0; padding: 0 12px; font: inherit; font-size: 14px"><span style="display: flex; align-items: center; padding: 0 12px; background: #F9FAFB; border-left: 1px solid #D0D5DD; color: #5B6474">%</span></div></div>
+</div>
+<div style="padding: 14px 24px; background: #F9FAFB; border-top: 1px solid #EEF0F3; display: flex; justify-content: flex-end; gap: 10px">
+<button type="button" onClick="{{cancelB}}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #D0D5DD; background: #fff; color: #344054; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Cancel</button>
+<button type="button" onClick="{{cancelB}}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #1D6FD8; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Save changes</button>
+</div>
+</sc-if>
+</section>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div style="padding: 20px 24px; border-bottom: 1px solid #EEF0F3; display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<div><div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #1D6FD8; margin-bottom: 6px">LIST</div><h3 style="margin: 0; font-size: 17px; font-weight: 600">Your units</h3></div>
+<button type="button" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #1D6FD8; color: #fff; font: inherit; font-size: 14px; font-weight: 600">+ Add unit</button>
+</div>
+<div style="padding: 12px 24px; border-bottom: 1px solid #EEF0F3; display: flex; align-items: center; gap: 12px"><span style="flex: 1; font-size: 14px; font-weight: 500">Strip</span><span style="font-size: 13px; color: #5B6474">Used by 14 products</span>
+<button type="button" aria-label="Edit Strip" style="width: 40px; height: 40px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+<button type="button" aria-label="More actions for Strip" style="width: 40px; height: 40px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+<div style="padding: 12px 24px; display: flex; align-items: center; gap: 12px"><span style="flex: 1; font-size: 14px; font-weight: 500">Half carton</span><span style="font-size: 13px; color: #5B6474">Not used yet</span>
+<button type="button" aria-label="Edit Half carton" style="width: 40px; height: 40px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+<button type="button" aria-label="More actions for Half carton" style="width: 40px; height: 40px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+<p style="margin: 0; padding: 12px 24px 18px; font-size: 13px; color: #5B6474; line-height: 1.5; border-top: 1px solid #EEF0F3">"+ Add [thing]" is always labelled and sits top right. Edit is in the row, and Delete lives in the ⋯ menu behind a confirmation. Rows are separated by dividers, never wrapped in their own boxes.</p>
+</section>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474">TABS VS. OPTION SWITCHER</h2>
+<div role="tablist" aria-label="Example tabs" style="display: flex; gap: 24px; border-bottom: 1px solid #E3E6EB">
+<button type="button" role="tab" aria-selected="true" style="height: 40px; padding: 0; border: 0; border-bottom: 2px solid #1D6FD8; background: none; color: #1559B0; font: inherit; font-size: 14px; font-weight: 600">Staff</button>
+<button type="button" role="tab" aria-selected="false" style="height: 40px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: #5B6474; font: inherit; font-size: 14px; font-weight: 500">Activity log</button>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5B6474">Tabs switch between views. Use them as underlines, placed under the page header.</p>
+<div style="display: inline-flex; align-self: flex-start; background: #F2F4F7; border-radius: 10px; padding: 3px">
+<button type="button" aria-pressed="true" style="height: 34px; padding: 0 16px; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,0.12); font: inherit; font-size: 14px; font-weight: 600; color: #111827">Monthly</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 16px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; font-weight: 500; color: #5B6474">Yearly</button>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5B6474">The option switcher picks one value, and it looks nothing like tabs. Today both are blue pills, so they're easy to confuse.</p>
+</section>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474">BADGES &amp; SCOPE</h2>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #F2F4F7; color: #344054">Cashier</span>
+<span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #ECFDF3; color: #067647">Active</span>
+<span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #FEF3E2; color: #93370D">Trial</span>
+<span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #EAF2FD; color: #1559B0">Current plan</span>
+<span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #FEF3F2; color: #B42318">Offline</span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; border: 1px solid #D0D5DD; color: #344054"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"></rect></svg>This device only</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; border: 1px solid #D0D5DD; color: #344054"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4z"></path></svg>All branches</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5B6474; line-height: 1.5">Role badges are always neutral grey, whatever the role. Colour is only for status. A setting whose scope differs from its page gets a scope chip.</p>
+</section>
+
+<section style="background: #fff; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474">TYPE</h2>
+<div style="font-size: 24px; font-weight: 700; letter-spacing: -0.01em">Page title · 24 / 700</div>
+<div style="font-size: 17px; font-weight: 600">Card title · 17 / 600</div>
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474">SECTION LABEL · 12 / 600 CAPS</div>
+<div style="font-size: 14px">Body and setting names · 14 / 400–600</div>
+<div style="font-size: 13px; color: #5B6474">Help text · 13 / 400 · #5B6474</div>
+<div style="font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #344054">IDs and codes · DRX-WX0UHJZL2 · ui-monospace stack</div>
+<p style="margin: 0; font-size: 13px; color: #5B6474; line-height: 1.5">Inter only. Today usernames, device IDs and build numbers fall back to Times New Roman, so give them the monospace stack.</p>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1560}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { low: true, saved: false, editingB: false };
+}
+componentWillUnmount() { clearTimeout(this._t); }
+renderVals() {
+const s = this.state;
+return {
+lowOn: s.low, lowTrack: s.low ? '#1D6FD8' : '#D0D5DD', lowAlign: s.low ? 'flex-end' : 'flex-start',
+toggleLow: () => { this.setState({ low: !s.low, saved: true }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ saved: false }), 1800); },
+saved: s.saved,
+viewB: !s.editingB, editingB: s.editingB,
+editB: () => this.setState({ editingB: true }),
+cancelB: () => this.setState({ editingB: false })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import type { DidYouKnowTipDefinition } from "./did-you-know-tips";
+import { SETTINGS_TIPS } from "./did-you-know-settings-tips";
 
 export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   {
@@ -88,10 +89,10 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "sell-beyond-stock",
     title: "Sell incoming deliveries before paperwork finishes",
     description:
-      "Enable 'Allow sales beyond recorded stock' in Register Configs to sell newly arrived cartons now and auto-settle costs on PO receipt.",
+      "Switch on 'Allow sales beyond recorded stock' in Settings > Checkout to sell newly arrived cartons now and auto-settle costs on PO receipt.",
     permission: "manage_store_settings",
-    href: "/settings/pos",
-    actionLabel: "Register Settings",
+    href: "/settings/checkout",
+    actionLabel: "Open Checkout",
   },
   {
     id: "blind-cycle-count",
@@ -265,41 +266,78 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     gate: { key: "canUseAiAssistant", planLabel: "Pro & Enterprise" },
   },
   {
+    id: "business-profile-checklist",
+    title: "See what your business profile is still missing",
+    description:
+      "Business info counts what is filled in, from logo and address to business registration number and TIN, and Complete profile jumps straight to the first gap. The dashboard checklist counts the same items.",
+    permission: "manage_store_settings",
+    href: "/settings/business-info",
+    actionLabel: "Business info",
+  },
+  {
     id: "custom-receipts-a4",
     title: "Print thermal roll receipts or A4 Tax Invoices",
     description:
-      "Remember 58mm/80mm roll or A4 invoice layouts per device, and use the Print button dropdown for a one-time A4 or Thermal override anytime.",
-    permission: "manage_device_settings",
-    href: "/settings/receipt",
-    actionLabel: "Receipt Settings",
+      "Pick an 80 mm roll or A4 paper for each device under Settings > Receipts > Paper width, and use the Print button's arrow for a one-off switch.",
+    permission: "manage_store_settings",
+    href: "/settings/receipts",
+    actionLabel: "Open Receipts",
   },
   {
     id: "instant-till-relink",
-    title: "Re-link a till in seconds with a single-use code",
+    title: "Link a device in seconds with a single-use code",
     description:
-      "Generate an 8-character re-link code in Sessions & Devices so a new or wiped counter device reconnects without sharing owner passwords.",
+      "The account owner presses Link a new device in Settings > Security for an 8-character code, so a new or wiped counter device reconnects without sharing passwords.",
     permission: "manage_staff",
     href: "/settings/security",
-    actionLabel: "Security Settings",
+    actionLabel: "Open Security",
   },
   {
     id: "custom-permission-groups",
-    title: "Tailor custom permission groups for each staff role",
+    title: "Tailor custom roles for your staff",
     description:
       "Hide exact stock counts or cost margins from front-desk staff while letting managers audit shelves and receive deliveries.",
     permission: "manage_roles_permissions",
-    href: "/settings/staff",
-    actionLabel: "Manage Roles",
+    href: "/settings/roles",
+    actionLabel: "Open Roles",
     gate: { key: "canCreateCustomPermissionGroups", planLabel: "Pro & Enterprise" },
   },
   {
     id: "online-storefront",
-    title: "Publish live inventory to your Online Storefront",
+    title: "Publish live inventory to your online store",
     description:
       "List products online at your own your-store.dumosrx.com address, customize your storefront theme, accept service bookings, and fulfill web orders straight from POS.",
     permission: "manage_online_store",
-    href: "/settings/store",
-    actionLabel: "Storefront Settings",
+    href: "/settings/online-store",
+    actionLabel: "Open Online store",
     gate: { key: "canUseEcommerce", planLabel: "Pro & Enterprise" },
   },
+  {
+    id: "mark-item-unavailable",
+    title: "Pause a not-counted item as Sold out right on POS",
+    description:
+      "Mark a not-counted item unavailable (Sold out in restaurants) straight from its POS tile when prep runs out, keeping it visible online as Temporarily unavailable until you restore it. Items counted in stock have no such button: a count that looks wrong is fixed with a stock adjustment.",
+    permission: "process_sales",
+    href: "/pos",
+    actionLabel: "Open POS",
+  },
+  {
+    id: "restaurant-made-to-order-items",
+    title: "Set up items you do not count in stock",
+    description:
+      "In any non-pharmacy store, choose the not-counted option under Stock, worded Not counted, Made to order in Fashion or Made fresh in Restaurants (restaurants start there), add an optional estimated cost to see the profit per sale, and share one online slot with size groups.",
+    permission: "manage_products",
+    href: "/inventory/catalog",
+    actionLabel: "Open Catalog",
+  },
+  {
+    id: "restaurant-linked-addons",
+    title: "Attach extras & toppings to menu dishes with Linked add-ons",
+    description:
+      "Add extras as an Add-on, then link them to dishes with an optional price on each dish, create a new add-on without leaving the form, or apply one setup across a whole menu section.",
+    permission: "manage_products",
+    href: "/inventory/catalog",
+    actionLabel: "Open Catalog",
+  },
+  ...SETTINGS_TIPS,
 ];

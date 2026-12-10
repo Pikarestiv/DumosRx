@@ -31,7 +31,7 @@ class PermissionGroupSeeder
             'view_dashboard', 'view_financial_reports',
             'record_expenses', 'view_all_expenses',
             'manage_staff', 'manage_roles_permissions',
-            'manage_store_settings', 'manage_payment_accounts', 'manage_online_store', 'manage_billing',
+            'manage_store_settings', 'manage_payment_accounts', 'manage_online_store',
             'backup_restore_data', 'manage_device_settings', 'install_app_updates', 'factory_reset',
             'view_stock_quantities',
             'edit_batch_details',

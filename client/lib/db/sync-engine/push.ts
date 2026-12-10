@@ -17,6 +17,7 @@ import {
   chunkPushQueue,
   coalescePendingUpdates,
   compareCategoriesFirst,
+  comparePushOrder,
   withheldRecordsWithBackedOffSiblingsRemoved,
 } from "./push-queue-prep";
 import { exchangeReportsOnly } from "./push-reports-only";
@@ -33,7 +34,7 @@ import { isExpectedSyncNoise } from "@/lib/utils/error-logger";
 
 const SYNC_BATCH_SIZE = 50;
 
-export { compareCategoriesFirst };
+export { compareCategoriesFirst, comparePushOrder };
 
 export async function pushChanges(
   isManual: boolean = false,
@@ -67,7 +68,7 @@ export async function pushChanges(
 
   // Categories must resolve before any later batch can reference them: the
   // server's id-remap only lives in that one request's in-memory $idMap.
-  pending.sort(compareCategoriesFirst);
+  pending.sort(comparePushOrder);
 
   // Backoff can otherwise split a same-record edit pair that coalescing
   // would have merged; no-op for a manual sync, which bypasses backoff.

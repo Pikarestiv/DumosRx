@@ -31,7 +31,11 @@ class Product extends Model
         'is_controlled' => 'boolean',
         'is_active' => 'boolean',
         'show_online' => 'boolean',
+        'track_stock' => 'boolean',
+        'is_available' => 'boolean',
+        'is_addon' => 'boolean',
         'selling_price' => 'decimal:2',
+        'default_cost_price' => 'decimal:2',
         'markup_percentage' => 'decimal:2',
     ];
 
@@ -45,6 +49,10 @@ class Product extends Model
         'show_online',
         'is_controlled',
         'image_key',
+        'strength',
+        'is_available',
+        'track_stock',
+        'is_addon',
     ];
 
     /** Rationale: laravel-server/AGENTS.md, "What dirties a storefront" and "The stamp is always refreshed". */
@@ -114,16 +122,35 @@ class Product extends Model
     }
 
     /**
+     * @return HasMany<ProductAddon, $this>
+     */
+    public function addonLinks(): HasMany
+    {
+        return $this->hasMany(ProductAddon::class, 'parent_product_id')->orderBy('sort_order');
+    }
+
+    /**
+     * @return HasMany<ProductAddon, $this>
+     */
+    public function parentAddonLinks(): HasMany
+    {
+        return $this->hasMany(ProductAddon::class, 'addon_product_id');
+    }
+
+    /**
      * @param  Builder<Product>  $query
      * @return Builder<Product>
      */
     public function scopeInStockFirstAt(Builder $query, string $storeId): Builder
     {
-        return $query->orderByDesc(
-            DB::table('stock_batches')
-                ->selectRaw('CASE WHEN COALESCE(SUM(quantity), 0) > 0 THEN 1 ELSE 0 END')
-                ->whereColumn('stock_batches.product_id', 'products.id')
-                ->where(fn ($q) => $q->where('stock_batches.store_id', $storeId)->orWhereNull('stock_batches.store_id'))
+        $hasStock = DB::table('stock_batches')
+            ->selectRaw('CASE WHEN COALESCE(SUM(quantity), 0) > 0 THEN 1 ELSE 0 END')
+            ->whereColumn('stock_batches.product_id', 'products.id')
+            ->where(fn ($q) => $q->where('stock_batches.store_id', $storeId)->orWhereNull('stock_batches.store_id'));
+
+        return $query->orderByRaw(
+            'CASE WHEN products.track_stock = 0 THEN 1 ELSE ('.$hasStock->toSql().') END DESC',
+            $hasStock->getBindings(),
         );
     }
 

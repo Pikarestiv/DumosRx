@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Product;
+use App\Models\ProductAddon;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\RequestedProduct;
@@ -19,6 +20,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Sync\LegacyServicesPullGate;
 use App\Services\Sync\PeerSyncFreshnessService;
+use App\Services\Sync\ProductAddonLinkService;
 use App\Services\Sync\PullPager;
 use App\Services\Sync\PullRowMapper;
 use App\Services\Sync\PullTenantScope;
@@ -122,6 +124,7 @@ class SyncController extends Controller
         $restamper = new \App\Services\Sync\PushedRowRestamper;
         $storelessProducts = new \App\Services\Sync\StorelessProductAttributor;
         $listingCap = app(\App\Services\Storefront\StorefrontListingCap::class);
+        $behaviourGuard = app(\App\Services\Sync\ProductBehaviourGuard::class);
         $conflicts = app(PushConflictResolver::class);
         $rowWriter = app(PushRowWriter::class);
         $normalizer = app(PushPayloadNormalizer::class);
@@ -261,13 +264,17 @@ class SyncController extends Controller
                         $conflict = $conflicts->findDuplicateInsertConflict($modelClass, $change['table_name'], $payload, $recordId);
                         if ($conflict) {
                             $exists = true;
-                            if (\method_exists($conflict, 'trashed') && $conflict->trashed()) {
+                            $isTrashed = \method_exists($conflict, 'trashed') && $conflict->trashed();
+                            if ($isTrashed || $change['table_name'] === 'product_addons') {
                                 $rowWriter->reviveConflictTarget($conflict, $change['table_name'], $payload, $hasSyncedAtCache, $now);
                                 $restamper->remember($conflict);
                             }
                             $idMap[$recordId] = $conflict->id;
-                            if ($change['table_name'] === 'categories' || $change['table_name'] === 'suppliers') {
+                            if (in_array($change['table_name'], ['categories', 'suppliers', 'product_addons'], true)) {
                                 $idMapByTable[$change['table_name']][$recordId] = $conflict->id;
+                            }
+                            if ($change['table_name'] === 'product_addons' && $conflict->_version !== null) {
+                                $versions['product_addons'][$conflict->id] = (int) $conflict->_version;
                             }
                         }
 
@@ -317,9 +324,20 @@ class SyncController extends Controller
                                 $model->setAttribute('quantity', 0);
                             }
 
+                            $guardCorrected = $behaviourGuard->corrects($change['table_name'], $model);
                             $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
-                            $model->save();
-                            if ($listingWithheld) {
+                            if ($model instanceof ProductAddon) {
+                                $resolvedWinner = app(ProductAddonLinkService::class)->saveOrRecoverConflict($model, $rowWriter, $payload, $hasSyncedAtCache, $now);
+                                if ($resolvedWinner !== null) {
+                                    $model = $resolvedWinner;
+                                    $idMap[$recordId] = $resolvedWinner->id;
+                                    $idMapByTable['product_addons'][$recordId] = $resolvedWinner->id;
+                                    $versions['product_addons'][$resolvedWinner->id] = (int) $resolvedWinner->_version;
+                                }
+                            } else {
+                                $model->save();
+                            }
+                            if ($listingWithheld || $guardCorrected) {
                                 $listingCap->stampWithheld($model);
                             }
                             $restamper->remember($model);
@@ -498,9 +516,10 @@ class SyncController extends Controller
 
                             $rowWriter->applyNotNullColumnDefaults($request, $change['table_name'], $model);
 
+                            $guardCorrected = $behaviourGuard->corrects($change['table_name'], $model);
                             $listingWithheld = $listingCap->withholdsListing($change['table_name'], $model);
                             $model->save();
-                            if ($listingWithheld) {
+                            if ($listingWithheld || $guardCorrected) {
                                 $listingCap->stampWithheld($model);
                             }
                             $restamper->remember($model);
@@ -515,9 +534,14 @@ class SyncController extends Controller
                                     if ($isDeleted && ! $model->trashed()) {
                                         $model->delete();
                                     } elseif (! $isDeleted && $model->trashed()) {
+                                        if ($change['table_name'] === 'product_addons') {
+                                            $model->setAttribute('_deleted', false);
+                                        }
                                         $model->restore();
                                     }
                                 }
+                            } elseif ($model instanceof ProductAddon) {
+                                app(ProductAddonLinkService::class)->reviveIfDeleted($model);
                             }
                         }
                     } elseif ($change['operation'] === 'DELETE') {
@@ -699,15 +723,21 @@ class SyncController extends Controller
 
         $tables = LegacyServicesPullGate::tables($tables, $request->header('X-App-Version'));
 
-        if (app(SyncGate::class)->isStoresOnlySetupOverridePull($request, $lastSyncedMap)) {
+        $isStoresOnlyOverride = app(SyncGate::class)->isStoresOnlySetupOverridePull($request, $lastSyncedMap);
+        if ($isStoresOnlyOverride) {
             $tables = ['stores'];
         }
 
         $user = $request->user();
         UserDeviceTracker::touch($request, $user, $this->ownership()->resolvePushStoreId($request, $user));
-        $tenantScope = $user->hasRole('super_admin')
+        $isSuperAdmin = $user->hasRole('super_admin');
+        $tenantScope = $isSuperAdmin
             ? null
             : $scoper->resolvePullTenantScope($user, $request);
+
+        if (! $isStoresOnlyOverride && app(ProductAddonLinkService::class)->includeInPull($isSuperAdmin, $tenantScope)) {
+            $tables[] = 'product_addons';
+        }
 
         $refusedStoreId = $tenantScope['refusedStoreId'] ?? null;
         if ($refusedStoreId !== null) {
@@ -897,6 +927,7 @@ class SyncController extends Controller
             'held_transactions' => \App\Models\HeldTransaction::class,
             'loyalty_transactions' => \App\Models\LoyaltyTransaction::class,
             'customer_payments' => \App\Models\CustomerPayment::class,
+            'product_addons' => ProductAddon::class,
         ];
 
         return $map[$tableName] ?? null;

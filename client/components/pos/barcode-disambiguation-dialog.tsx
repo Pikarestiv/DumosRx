@@ -11,6 +11,7 @@ import {
 import { formatCurrency } from "@/lib/utils";
 import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import type { POSProduct } from "@/lib/types/product";
+import { useStore } from "@/lib/context/store-context";
 
 interface BarcodeDisambiguationDialogProps {
   open: boolean;
@@ -30,6 +31,7 @@ export function BarcodeDisambiguationDialog({
   currencyCode,
 }: BarcodeDisambiguationDialogProps) {
   const displayName = useDisplayName();
+  const { t } = useStore();
 
   const handleSelect = (product: POSProduct) => {
     onSelectProduct(product);
@@ -55,6 +57,9 @@ export function BarcodeDisambiguationDialog({
         <div className="space-y-2 py-2 max-h-[320px] overflow-y-auto stable-scrollbar">
           {products.map((product) => {
             const inStock = product.stock ?? 0;
+            const unavailable = product.is_available === false;
+            const untracked = product.track_stock === false;
+            const stockLabel = unavailable ? t("unavailable") : untracked ? t("available") : `${inStock} in stock`;
             return (
               <button
                 key={product.id}
@@ -69,8 +74,8 @@ export function BarcodeDisambiguationDialog({
                   <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
                     <span>{product.category_name || "General"}</span>
                     <span>·</span>
-                    <span className={inStock <= 0 ? "text-destructive font-medium" : ""}>
-                      {inStock} in stock
+                    <span className={unavailable || (!untracked && inStock <= 0) ? "text-destructive font-medium" : ""}>
+                      {stockLabel}
                     </span>
                   </div>
                 </div>

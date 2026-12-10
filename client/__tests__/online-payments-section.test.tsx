@@ -46,15 +46,16 @@ describe("OnlinePaymentsSection", () => {
 
   it("resolves the account name before allowing the owner to confirm and connect", async () => {
     render(<OnlinePaymentsSection storeId="store-1" />, { wrapper });
+    fireEvent.click(screen.getByRole("button", { name: "Connect bank account" }));
 
     await pickOption(/country/i, /nigeria/i);
     await pickOption(/bank/i, /gtbank/i);
     fireEvent.change(screen.getByLabelText(/account number/i), { target: { value: "0123456789" } });
-    fireEvent.click(screen.getByRole("button", { name: /verify/i }));
+    fireEvent.click(screen.getByRole("button", { name: /check account/i }));
 
     expect(await screen.findByText(/JANE M DOE/)).toBeTruthy();
 
-    const connectButton = screen.getByRole("button", { name: /connect/i }) as HTMLButtonElement;
+    const connectButton = screen.getByRole("button", { name: "Connect account" }) as HTMLButtonElement;
     expect(connectButton.disabled).toBe(false);
     fireEvent.click(connectButton);
 
@@ -81,15 +82,16 @@ describe("OnlinePaymentsSection", () => {
     });
 
     render(<OnlinePaymentsSection storeId="store-1" />, { wrapper });
+    fireEvent.click(screen.getByRole("button", { name: "Connect bank account" }));
 
     await pickOption(/country/i, /rwanda/i);
     fireEvent.change(await screen.findByLabelText(/bank name/i), { target: { value: "Bank of Kigali" } });
     fireEvent.change(screen.getByLabelText(/account number/i), { target: { value: "9999999999" } });
-    fireEvent.click(screen.getByRole("button", { name: /verify/i }));
+    fireEvent.click(screen.getByRole("button", { name: /check account/i }));
 
     expect(await screen.findByText(/can.t verify this automatically/i)).toBeTruthy();
 
-    const connectButton = screen.getByRole("button", { name: /connect/i }) as HTMLButtonElement;
+    const connectButton = screen.getByRole("button", { name: "Connect account" }) as HTMLButtonElement;
     expect(connectButton.disabled).toBe(true);
 
     fireEvent.click(screen.getByRole("checkbox", { name: /double.checked/i }));
@@ -115,16 +117,17 @@ describe("OnlinePaymentsSection", () => {
     });
 
     render(<OnlinePaymentsSection storeId="store-1" />, { wrapper });
+    fireEvent.click(screen.getByRole("button", { name: "Connect bank account" }));
 
     await pickOption(/country/i, /nigeria/i);
     await pickOption(/bank/i, /gtbank/i);
     fireEvent.change(screen.getByLabelText(/account number/i), { target: { value: "0000000000" } });
-    fireEvent.click(screen.getByRole("button", { name: /verify/i }));
+    fireEvent.click(screen.getByRole("button", { name: /check account/i }));
 
     expect(await screen.findByText(/couldn.t find that account/i)).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: /double.checked/i })).toBeNull();
 
-    const connectButton = screen.getByRole("button", { name: /connect/i }) as HTMLButtonElement;
+    const connectButton = screen.getByRole("button", { name: "Connect account" }) as HTMLButtonElement;
     expect(connectButton.disabled).toBe(true);
   });
 
@@ -141,8 +144,9 @@ describe("OnlinePaymentsSection", () => {
 
     expect(screen.getByText(/connected/i)).toBeTruthy();
     expect(screen.getByText(/\*\*\*\*6789/)).toBeTruthy();
-    expect(screen.getByText(/contact support/i)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /verify/i })).toBeNull();
+    expect(screen.getByText(/contact your account manager/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Connect bank account" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /check account/i })).toBeNull();
     expect(screen.queryByLabelText(/account number/i)).toBeNull();
   });
 });

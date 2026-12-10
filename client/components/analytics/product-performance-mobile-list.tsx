@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import type { SortDirection } from "@/lib/hooks/use-sortable-data";
 import { ProductName } from "@/components/ui/product-name";
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button";
@@ -36,7 +37,7 @@ export function ProductPerformanceMobileList({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex items-center gap-1.5 overflow-x-auto touch-hide-scrollbar pb-0.5">
         <span className="text-[11px] font-medium text-muted-foreground shrink-0 mr-1">
           Sort:
         </span>
@@ -103,12 +104,14 @@ export function ProductPerformanceMobileList({
                 <span className="text-muted-foreground">Margin</span>
                 <span
                   className={`font-semibold tabular-nums ${
-                    product.margin >= 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-destructive"
+                    product.margin == null
+                      ? "text-muted-foreground"
+                      : product.margin >= 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-destructive"
                   }`}
                 >
-                  {product.margin.toFixed(0)}%
+                  {product.margin == null ? UNKNOWN_PROFIT_LABEL : `${product.margin.toFixed(0)}%`}
                 </span>
               </div>
             </div>

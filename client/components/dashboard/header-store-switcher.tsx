@@ -24,9 +24,10 @@ import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { FleetFormDialog } from "@/components/settings/store/fleet-form-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { hasActiveStockAuditCount } from "@/lib/hooks/use-stock-audit-draft";
-import { hasActiveStockAdjustmentDraft } from "@/lib/hooks/use-stock-adjustment-draft";
+import { useGuardedBranchSwitch } from "@/lib/hooks/use-guarded-branch-switch";
+import { OpenSaleSwitchDialog } from "./open-sale-switch-dialog";
 import type { StoreProfile } from "@/lib/context/store-context";
+import { cn } from "@/lib/utils";
 
 interface HeaderStoreSwitcherProps {
   storeProfile: StoreProfile | null;
@@ -36,6 +37,7 @@ interface HeaderStoreSwitcherProps {
   // Only admins/store owners can create a store, so only they get the dropdown at all — a cashier's plain label is never wor…
   // Rationale: docs/CLIENT_COMMENTS.md#block-components-dashboard-header-store-switcher-tsx-L26
   isAdmin: boolean;
+  triggerClassName?: string;
 }
 
 // The store name in the header's top-left corner:
@@ -46,14 +48,13 @@ export function HeaderStoreSwitcher({
   activeStoreId,
   onSwitchStore,
   isAdmin,
+  triggerClassName,
 }: HeaderStoreSwitcherProps) {
   const queryClient = useQueryClient();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const { canManageMultiStore, getUpgradeMessage } = useFeatureGate();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
-  const [showAuditReminder, setShowAuditReminder] = useState(false);
 
   // availableStores is empty for plenty of legitimate single-store admins (see store-context.tsx's `allStores` query - it on…
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-dashboard-header-store-switcher-tsx-L50
@@ -62,11 +63,17 @@ export function HeaderStoreSwitcher({
     [availableStores, storeProfile],
   );
 
+  const currentStoreId = activeStoreId ?? storeProfile?.id;
+  const currentStoreName = storeProfile?.name || "this branch";
+  const vatPercentage = storeProfile?.vat_percentage ?? 0;
+  const guard = useGuardedBranchSwitch({ currentStoreId, currentStoreName, stores: storesToList, vatPercentage, onSwitchStore });
+  const { hasActiveAudit, hasActiveAdjustment } = guard;
+
   if (!isAdmin) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="flex items-center gap-1 font-medium text-foreground">
+          <div className={cn("flex items-center gap-1 font-medium text-foreground", triggerClassName)}>
             <StoreIcon className="h-3 w-3" />
             <span className="truncate max-w-[40vw] sm:max-w-[200px]">
               {storeProfile?.name || APP_NAME}
@@ -114,9 +121,6 @@ export function HeaderStoreSwitcher({
     }
   };
 
-  const currentStoreId = activeStoreId ?? storeProfile?.id;
-  const hasActiveAudit = hasActiveStockAuditCount(currentStoreId);
-  const hasActiveAdjustment = hasActiveStockAdjustmentDraft(currentStoreId);
 
   const reminderTitle =
     hasActiveAudit && hasActiveAdjustment
@@ -132,37 +136,22 @@ export function HeaderStoreSwitcher({
         ? `You have an unfinished stock adjustment in progress for ${storeProfile?.name || "this store"}. Your in-progress items stay saved locally on this device and will be waiting when you return.`
         : `You have an active stock count in progress for ${storeProfile?.name || "this store"}. Your counted rows stay saved locally on this device and will be waiting when you return.`;
 
-  const handleStoreClick = (targetStoreId: string) => {
-    if (targetStoreId === currentStoreId) return;
-
-    if (hasActiveAudit || hasActiveAdjustment) {
-      setPendingStoreId(targetStoreId);
-      setShowAuditReminder(true);
-      return;
-    }
-
-    onSwitchStore(targetStoreId);
-  };
-
-  const handleConfirmSwitch = () => {
-    if (pendingStoreId) {
-      onSwitchStore(pendingStoreId);
-      setPendingStoreId(null);
-    }
-    setShowAuditReminder(false);
-  };
+  const handleStoreClick = guard.requestSwitch;
 
   const triggerButton = (
     <button
       type="button"
       onClick={!isDesktop ? () => setMobileSheetOpen(true) : undefined}
-      className="flex items-center gap-1 font-medium text-foreground hover:text-primary transition-colors outline-none pointer-coarse:-my-3 pointer-coarse:py-3"
+      className={cn(
+        "flex items-center gap-1 font-medium text-foreground hover:text-primary transition-colors outline-none pointer-coarse:-my-3 pointer-coarse:py-3",
+        triggerClassName,
+      )}
     >
       <StoreIcon className="h-3 w-3" />
       <span className="truncate max-w-[40vw] sm:max-w-[200px]">
         {storeProfile?.name || APP_NAME}
       </span>
-      <ChevronDown className="h-3 w-3 shrink-0" />
+      <ChevronDown className="ml-auto h-3 w-3 shrink-0" />
     </button>
   );
 
@@ -196,7 +185,7 @@ export function HeaderStoreSwitcher({
             >
               {/* DropdownMenuItem's base styles force any icon without its own text-* class to text-muted-foreground permanently (see dro… — docs/CLIENT_COMMENTS.md#block-components-dashboard-header-store-switcher-tsx-L156 */}
               <Plus className="h-3.5 w-3.5 text-primary group-focus:text-accent-foreground" />
-              <span>Create new store</span>
+              <span>Add branch</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -209,8 +198,8 @@ export function HeaderStoreSwitcher({
           <Drawer open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
             <DrawerContent className="bg-card border-border px-4">
               <DrawerHeader className="px-0 pb-3 border-b border-border text-left">
-                <DrawerTitle className="font-serif text-base font-bold">
-                  Switch Store
+                <DrawerTitle className="text-base font-bold">
+                  Switch branch
                 </DrawerTitle>
               </DrawerHeader>
               <div className="py-2 space-y-1 max-h-[60dvh] overflow-y-auto">
@@ -248,7 +237,7 @@ export function HeaderStoreSwitcher({
                     className="w-full flex items-center gap-2.5 px-3 py-3 rounded-xl text-left text-sm font-semibold text-primary hover:bg-primary/5 transition-colors"
                   >
                     <Plus className="h-4 w-4 shrink-0" />
-                    <span>Create new store</span>
+                    <span>Add branch</span>
                   </button>
                 </div>
               </div>
@@ -258,14 +247,23 @@ export function HeaderStoreSwitcher({
       )}
 
       <ConfirmDialog
-        open={showAuditReminder}
-        onOpenChange={setShowAuditReminder}
+        open={guard.auditReminderOpen}
+        onOpenChange={(open) => !open && guard.closeAuditReminder()}
         title={reminderTitle}
         description={reminderDescription}
         confirmLabel="Switch Store"
         cancelLabel="Stay Here"
         variant="default"
-        onConfirm={handleConfirmSwitch}
+        onConfirm={guard.confirmAudit}
+      />
+
+      <OpenSaleSwitchDialog
+        open={guard.saleTarget !== null}
+        currentStoreName={currentStoreName}
+        vatPercentage={vatPercentage}
+        currency={storeProfile?.currency}
+        onChoose={guard.resolveOpenSale}
+        onCancel={guard.cancelOpenSale}
       />
 
       <FleetFormDialog

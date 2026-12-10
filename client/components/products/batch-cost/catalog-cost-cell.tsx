@@ -44,6 +44,17 @@ function CostBreakdownLoader({ product, canEditBatch, canSeeQuantities, formatCu
 export function CatalogCostCell(props: CatalogCostCellProps) {
   const { product, formatCurrency } = props;
   const [open, setOpen] = useState(false);
+  if (product.trackStock === false) {
+    const estText = product.defaultCostPrice != null ? formatCurrency(product.defaultCostPrice) : "-";
+    return (
+      <span className="text-[13px] font-medium text-muted-foreground">
+        {estText}
+        {product.defaultCostPrice != null && (
+          <span className="block text-[10px] font-normal text-muted-foreground/60">Est.</span>
+        )}
+      </span>
+    );
+  }
   const costText = product.costPrice > 0 ? formatCurrency(product.costPrice) : "-";
 
   return (

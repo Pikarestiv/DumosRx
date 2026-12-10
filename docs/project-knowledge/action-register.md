@@ -39,6 +39,47 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Recommendation (not applied):** a 30-60 minute debounce. A longer debounce also delays when a brand-new store's storefront and its `{label}.dumosrx.com` subdomain first go live, because both are prebuilt pages that only exist after a rebuild. Change the schedule only once the owner names the number.
 - **Still to do:** pick the cadence; check read-only in production which store is dirtying the rebuild (needs clearance).
 
+### ACT-008 — Approve the "till" wording list
+- **Source:** Settings follow-up batch (2026-12-10)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** Medium
+- **Items:**
+  1. Review `docs/project-knowledge/till-wording-audit.md` (56 strings across client, server and web) and approve or edit the suggested replacements.
+  2. Decide the cash-drawer term for the rows marked ⚑ (end-of-day and spot-sourcing cash), which "device" does not fit.
+
+### ACT-009 — Settings follow-up release checks
+- **Source:** Settings follow-up batch (2026-12-10, DEC-015)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** High (before the dev → main PR)
+- **Items:**
+  1. Run `php artisan migrate` on deploy: `2026_12_10_000001_strip_unused_manage_billing_from_permission_groups` removes `manage_billing` from every permission group (it granted nothing before). After it runs, only the owner can open Billing until they grant "Manage billing" to a role.
+  2. Browser-test as owner, as an Admin without Manage billing, and as a role with it: Billing visibility, plan purchase as the delegate (lands on the owner's subscription), 403 copy on an older build.
+  3. Browser-test branch switch with items at checkout (Hold / Discard / Cancel, desktop dialog and mobile sheet), Security Devices (rename, sign out, sign out all), Link a new device with two branches, and Staff → Activity log filters and Load more.
+
+### ACT-007 — Pre-Launch Checks for Restaurant Menu Items Phase 1B
+- **Source:** `docs/superpowers/plans/2026-12-05-restaurant-phase-1b-plan.md` Task 18/19 (2026-12-05)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** High (before enabling `is_addon = true` or `product_addons` links on live restaurant stores)
+- **Items:**
+  1. Run production `php artisan migrate` during deploy (`2026_12_06_000001_add_product_addons_and_line_parent_columns` + `2026_12_06_000001_add_default_cost_price_to_products_table`; run `cd client && npm run test:schema` after migrating).
+  2. Confirm every till of target restaurant stores runs the Phase 1B build before linking add-ons (so stale clients do not fail pulling `product_addons` or sell `is_addon` items standalone).
+  3. Verify storefront add-on picker checkout + nested order confirmation + WhatsApp summary on a real browser after deployment.
+
+### ACT-006 — Pre-Launch Checks for Restaurant Menu Items Phase 1A
+- **Source:** `docs/superpowers/plans/2026-12-05-restaurant-phase-1a-plan.md` Task 19 (2026-12-05)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** High (before rolling out `restaurant` store flags to live tills)
+- **Items:**
+  1. Confirm via `user_devices` that every restaurant store's tills run a build carrying Phase 1A before enabling `track_stock = 0` or `is_available = 0`.
+  2. Confirm PWA reload behaviour (`Update now` banner) on target browser tills after deployment.
+  3. Run production `php artisan migrate` during deploy (`2026_12_05_000001_add_menu_item_columns_to_products_and_sale_items` + `cd client && npm run test:schema` already passed on local MySQL `2026-12-05`).
+  4. Verify live `restaurant` storefront ordering in a real browser (`client` permission-gated POS/Catalog/Unknown-profit role flows passed via Playwright Chromium `e2e/restaurant-menu-items.spec.ts` `2026-12-05`).
+  5. **Mixed-version risk (now all non-pharmacy verticals, DEC-012):** a till on a build older than Phase 1A ignores `products.track_stock`, so it treats every new untracked product as tracked with 0 stock on that till. SyncGate minimum-version blocks are deferred (DEC-010), so nothing stops an old till from pulling these products. Until then, check `user_devices` app versions for a store before its first `track_stock = 0` product and ask stragglers to update. **Retire this item** once every active device in `user_devices` reports a Phase 1A+ build, or once SyncGate enforces a minimum client version that includes Phase 1A, whichever comes first.
+
 ### ACT-004 — Targeted Refresh of Stale Documentation
 - **Source:** Documentation audit (2026-12-01)
 - **Owner:** AI Context & Docs Pass

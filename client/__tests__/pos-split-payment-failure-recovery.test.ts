@@ -57,6 +57,7 @@ describe("usePOSPayment split-payment transaction failure and recovery", () => {
         setSelectedCustomer: vi.fn(),
         clearCart,
         refetchProducts,
+        storeType: "pharmacy",
         refetchSales,
       }),
     );

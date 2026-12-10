@@ -15,6 +15,7 @@ class SyncWriteAuthorizer
 {
     private const PARENT_KEYS = [
         'stock_batches' => 'product_id',
+        'product_addons' => 'parent_product_id',
         'sale_items' => 'sale_id',
         'sale_services' => 'sale_id',
         'sale_item_batches' => 'sale_item_id',
@@ -104,6 +105,16 @@ class SyncWriteAuthorizer
 
     public function repointsToForeignParent(string $tableName, array $payload, $model, array $allowedStoreIds): bool
     {
+        if ($tableName === 'product_addons') {
+            $effectiveParent = isset($payload['parent_product_id']) ? (string) $payload['parent_product_id'] : (string) $model->parent_product_id;
+            $effectiveAddon = isset($payload['addon_product_id']) ? (string) $payload['addon_product_id'] : (string) $model->addon_product_id;
+            if ($effectiveParent === (string) $model->parent_product_id && $effectiveAddon === (string) $model->addon_product_id) {
+                return false;
+            }
+
+            return ! $this->validProductAddonEndpoints($effectiveParent, $effectiveAddon, $allowedStoreIds);
+        }
+
         $parentKey = self::PARENT_KEYS[$tableName] ?? null;
         if ($parentKey === null || empty($payload[$parentKey]) || (string) $payload[$parentKey] === (string) $model->{$parentKey}) {
             return false;
@@ -121,6 +132,14 @@ class SyncWriteAuthorizer
         }
         if ($tableName === 'users') {
             return in_array($model->id, $allowedUserIds, true);
+        }
+        if ($tableName === 'product_addons') {
+            $parentStoreId = isset($model->parent_product_id)
+                ? Product::withTrashed()->where('id', $model->parent_product_id)->value('store_id')
+                : null;
+
+            return ($model->store_id === null || in_array($model->store_id, $allowedStoreIds, true))
+                && ($parentStoreId === null || in_array($parentStoreId, $allowedStoreIds, true));
         }
 
         $resolvedStoreId = $this->resolveChangeStoreId($tableName, $model);
@@ -150,7 +169,14 @@ class SyncWriteAuthorizer
             return true;
         }
 
-        if ($this->namesForeignBatch($tableName, $payload, $allowedStoreIds)) {
+        if ($tableName === 'product_addons') {
+            $parentId = is_string($payload['parent_product_id'] ?? null) ? $payload['parent_product_id'] : null;
+            $addonId = is_string($payload['addon_product_id'] ?? null) ? $payload['addon_product_id'] : null;
+
+            return $this->validProductAddonEndpoints($parentId, $addonId, $allowedStoreIds, $payload['store_id'] ?? null);
+        }
+
+        if ($this->namesForeignBatch($tableName, $payload, $allowedStoreIds) || $this->referencesLineOfAnotherSale($tableName, $payload)) {
             return false;
         }
 
@@ -161,6 +187,34 @@ class SyncWriteAuthorizer
         }
 
         return in_array($resolvedStoreId, $allowedStoreIds, true);
+    }
+
+    private function referencesLineOfAnotherSale(string $tableName, array $payload): bool
+    {
+        if ($tableName === 'sale_items') {
+            $parentLineId = $payload['parent_line_id'] ?? null;
+            $saleId = $payload['sale_id'] ?? null;
+            if (! is_string($parentLineId) || $parentLineId === '' || ! is_string($saleId)) {
+                return false;
+            }
+            $parentSaleId = SaleItem::withTrashed()->whereKey($parentLineId)->value('sale_id');
+
+            return $parentSaleId !== null && $parentSaleId !== $saleId;
+        }
+
+        if ($tableName === 'return_items') {
+            $saleItemId = $payload['sale_item_id'] ?? null;
+            $returnId = $payload['return_id'] ?? null;
+            if (! is_string($saleItemId) || $saleItemId === '' || ! is_string($returnId)) {
+                return false;
+            }
+            $lineSaleId = SaleItem::withTrashed()->whereKey($saleItemId)->value('sale_id');
+            $returnSaleId = DB::table('returns')->where('id', $returnId)->value('sale_id');
+
+            return $lineSaleId !== null && $returnSaleId !== null && $lineSaleId !== $returnSaleId;
+        }
+
+        return false;
     }
 
     public function guardedRowStoreId(string $tableName, array $payload, $model = null): ?string
@@ -211,6 +265,9 @@ class SyncWriteAuthorizer
         if ($tableName === 'stock_batches') {
             return isset($model->product_id) ? Product::withTrashed()->where('id', $model->product_id)->value('store_id') : null;
         }
+        if ($tableName === 'product_addons') {
+            return isset($model->parent_product_id) ? Product::withTrashed()->where('id', $model->parent_product_id)->value('store_id') : null;
+        }
         if ($tableName === 'sale_item_batches') {
             if (! isset($model->sale_item_id)) {
                 return null;
@@ -221,5 +278,36 @@ class SyncWriteAuthorizer
         }
 
         return null;
+    }
+
+    /** @param array<int, string> $allowedStoreIds */
+    private function validProductAddonEndpoints(?string $parentProductId, ?string $addonProductId, array $allowedStoreIds, mixed $explicitStoreId = null): bool
+    {
+        if (! $parentProductId || ! $addonProductId || $parentProductId === $addonProductId) {
+            return false;
+        }
+
+        $products = Product::withTrashed()
+            ->whereIn('id', [$parentProductId, $addonProductId])
+            ->get(['id', 'store_id', 'is_addon'])
+            ->keyBy('id');
+
+        $parent = $products->get($parentProductId);
+        $addon = $products->get($addonProductId);
+
+        if (! $parent || ! $addon || ! $parent->store_id || ! $addon->store_id) {
+            return false;
+        }
+
+        if ($explicitStoreId !== null && $explicitStoreId !== '' && $explicitStoreId !== $parent->store_id) {
+            return false;
+        }
+
+        if ((bool) $parent->is_addon || ! (bool) $addon->is_addon) {
+            return false;
+        }
+
+        return $parent->store_id === $addon->store_id
+            && in_array($parent->store_id, $allowedStoreIds, true);
     }
 }

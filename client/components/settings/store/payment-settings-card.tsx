@@ -1,116 +1,50 @@
-import { HelpCircle } from "lucide-react";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useStore } from "@/lib/context/store-context";
+import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
+import { SavedPill, useSavedFlash } from "@/components/settings/shared/settings-controls";
 
 interface PaymentSettingsCardProps {
-  requirePaymentAccount: boolean;
-  setRequirePaymentAccount: (val: boolean) => void;
   enabledPaymentMethods: string[];
   setEnabledPaymentMethods: (val: string[]) => void;
 }
 
-const PAYMENT_METHODS = [
-  { id: "cash", label: "Cash" },
-  { id: "card", label: "Card / POS" },
-  { id: "transfer", label: "Transfer" },
-  { id: "credit", label: "Credit (Debt)" },
-  { id: "mixed", label: "Mixed Payment" },
+export const PAYMENT_METHODS = [
+  { id: "cash", label: "Cash", help: "Notes and coins." },
+  { id: "card", label: "Card (POS machine)", help: "Customer pays with a debit card on your POS machine." },
+  { id: "transfer", label: "Bank transfer", help: "Customer sends money to your account from their phone." },
+  { id: "credit", label: "Credit (pay later)", help: "Customer takes the goods now and pays later. It shows as a balance on their account." },
+  { id: "mixed", label: "Split payment", help: "One sale paid with more than one method, e.g. part cash, part transfer." },
 ];
 
-export function PaymentSettingsCard({
-  requirePaymentAccount,
-  setRequirePaymentAccount,
-  enabledPaymentMethods,
-  setEnabledPaymentMethods,
-}: PaymentSettingsCardProps) {
+export function PaymentSettingsCard({ enabledPaymentMethods, setEnabledPaymentMethods }: PaymentSettingsCardProps) {
   const { updateStoreProfile } = useStore();
+  const { showSaved, flashSaved } = useSavedFlash();
 
   // Each row saves immediately on toggle rather than sitting behind an edit/save mode — matches how the rest of the Payment…
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-settings-store-payment-settings-card-tsx-L37
   const toggleMethod = (id: string, checked: boolean) => {
-    const next = checked
-      ? [...enabledPaymentMethods, id]
-      : enabledPaymentMethods.filter((m) => m !== id);
+    const next = checked ? [...enabledPaymentMethods, id] : enabledPaymentMethods.filter((m) => m !== id);
     setEnabledPaymentMethods(next);
     void updateStoreProfile({ enabled_payment_methods: JSON.stringify(next) });
+    flashSaved();
   };
 
   return (
-    <Card>
-      <CardHeader className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <CardTitle>Payment Methods</CardTitle>
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <HelpCircle className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help" />
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Controls which payment methods appear as options on the POS checkout screen.</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
-        <CardDescription>
-          Toggle which payment methods your cashiers can accept at checkout.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="divide-y rounded-lg border">
-          {PAYMENT_METHODS.map((method) => (
-            <div
-              key={method.id}
-              className="flex items-center justify-between gap-4 p-4"
-            >
-              <Label htmlFor={`method-${method.id}`} className="text-base font-medium cursor-pointer">
-                {method.label}
-              </Label>
-              <Switch
-                id={`method-${method.id}`}
-                checked={enabledPaymentMethods.includes(method.id)}
-                onCheckedChange={(checked) => toggleMethod(method.id, checked)}
-              />
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between rounded-lg border p-4 gap-4">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Label className="text-base">Require Payment Destination Account</Label>
-              <TooltipProvider delayDuration={0}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <HelpCircle className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>When enabled, cashiers must specify exactly which bank account or till the money was paid into during checkout.</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Force cashiers to select which bank/terminal received Transfers or Card payments.
-            </p>
-          </div>
+    <SettingsCard
+      title="Accepted at checkout"
+      description="Cashiers only see the methods you switch on."
+      action={<SavedPill show={showSaved} />}
+    >
+      {PAYMENT_METHODS.map((method) => (
+        <SettingRow key={method.id} title={method.label} titleId={`method-${method.id}-label`} description={method.help}>
           <Switch
-            checked={requirePaymentAccount}
-            onCheckedChange={(checked) => {
-              setRequirePaymentAccount(checked);
-              void updateStoreProfile({ require_payment_account: checked ? 1 : 0 });
-            }}
+            id={`method-${method.id}`}
+            aria-labelledby={`method-${method.id}-label`}
+            checked={enabledPaymentMethods.includes(method.id)}
+            onCheckedChange={(checked) => toggleMethod(method.id, checked)}
           />
-        </div>
-      </CardContent>
-    </Card>
+        </SettingRow>
+      ))}
+    </SettingsCard>
   );
 }

@@ -37,6 +37,12 @@ describe("the storefront page meta description", () => {
       "Browse and order from Divamax in Douala. Pay online or in store.",
     );
   });
+
+  it("strips trailing punctuation from location so descriptions never end in a double period", () => {
+    expect(
+      buildStorefrontMetadata("divamax", { ...starterStore, location: "Awka, Anambra State." }, "en", starterProfile).description,
+    ).toBe("Browse and order from Divamax in Awka, Anambra State. Pay in store.");
+  });
 });
 
 describe("the payments FAQ on the storefront FAQ page", () => {

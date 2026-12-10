@@ -76,6 +76,7 @@ export interface SaleItemDetail {
   id: string;
   sale_id: string;
   product_id: string;
+  parent_line_id?: string | null;
   stock_batch_id?: string;
   quantity: number;
   unit_price: number;
@@ -130,6 +131,7 @@ export interface ReturnItemDetail {
   subtotal: number;
   cost_price?: number;
   med_cost_price?: number;
+  exact_cost_price?: number | null;
 }
 
 export interface StockSettlementRecord {

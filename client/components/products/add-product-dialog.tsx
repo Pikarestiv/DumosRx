@@ -2,20 +2,21 @@
 
 import type React from "react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
-import { DialogFooter } from "@/components/ui/dialog";
-import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive-modal";
 
 import { useStore } from "@/lib/context/store-context";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Product } from "./types";
 import { ProductFormFields } from "./product-form-fields";
+import { AddProductDialogFooter } from "./add-product-dialog-footer";
 import {
   emptyProductForm,
   productFormFromEditing,
   applyProductFormChange,
+  buildProductPayload,
+  toAddonInputs,
+  useProductAddonsState,
   useProductSuggestions,
 } from "./add-product-form-state";
 import type { NewProductPayload } from "@/lib/types/product";
@@ -79,26 +80,29 @@ export function AddProductDialog({
   const [formData, setFormData] = useState<Product>(() =>
     editingProduct && open
       ? productFormFromEditing(editingProduct)
-      : emptyProductForm(initialData),
+      : emptyProductForm(initialData, storeType),
   );
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [missingFieldsWarning, setMissingFieldsWarning] = useState<{
     keepOpen: boolean;
     fields: string[];
   } | null>(null);
-
-  const [formSource, setFormSource] = useState({ open, editingProduct, initialData });
+  const [formSource, setFormSource] = useState({ open, editingProduct, initialData, storeType });
+  const [addonSessionSeq, setAddonSessionSeq] = useState(0);
+  const addonsState = useProductAddonsState(open, editingProduct?.id, storeType, addonSessionSeq);
   if (
     formSource.open !== open ||
     formSource.editingProduct !== editingProduct ||
-    formSource.initialData !== initialData
+    formSource.initialData !== initialData ||
+    formSource.storeType !== storeType
   ) {
-    setFormSource({ open, editingProduct, initialData });
+    setFormSource({ open, editingProduct, initialData, storeType });
     if (open) {
+      setAddonSessionSeq((n) => n + 1);
       setFormData(
         editingProduct
           ? productFormFromEditing(editingProduct)
-          : emptyProductForm(initialData),
+          : emptyProductForm(initialData, storeType),
       );
     }
   }
@@ -106,7 +110,11 @@ export function AddProductDialog({
   useUnsavedWork(open);
 
   const listingCap = useOnlineListingCap();
-  const alreadyListed = Boolean(editingProduct?.showOnline);
+  const normalizedVariantGroup = formData.variantGroup?.trim().toLowerCase() || "";
+  const alreadyListed =
+    Boolean(editingProduct?.showOnline) ||
+    Boolean(formData.isAddon) ||
+    Boolean(normalizedVariantGroup && listingCap.listedVariantGroups?.includes(normalizedVariantGroup));
   if (formData.showOnline && refusesNewListing(listingCap, { turningOn: true, alreadyListed })) {
     setFormData((prev) => ({ ...prev, showOnline: false }));
   }
@@ -152,7 +160,7 @@ export function AddProductDialog({
 
     const missingFields: string[] = [];
     if (!formData.sellingPrice) missingFields.push("Selling Price");
-    if (!formData.reorderLevel) missingFields.push("Reorder Level");
+    if (formData.trackStock !== false && !formData.reorderLevel) missingFields.push("Reorder Level");
     if (missingFields.length > 0) {
       setMissingFieldsWarning({ keepOpen, fields: missingFields });
       return;
@@ -162,34 +170,32 @@ export function AddProductDialog({
   };
 
   const submitProduct = (keepOpen: boolean) => {
-    const payload = {
-      ...(editingProduct?.id ? { id: editingProduct.id } : {}),
-      name: formData.name,
-      generic_name: formData.genericName,
-      category_id: formData.category, // Storing as string name for now
-      nafdac_number: formData.nafdacNumber,
-      strength: formData.strength,
-      dosage_form: formData.dosageForm,
-      manufacturer: formData.manufacturer,
-      location: formData.location?.trim() || null,
-      selling_price: formData.sellingPrice,
-      reorder_level: formData.reorderLevel,
-      barcode: formData.barcode,
-      base_unit: formData.baseUnit,
-      bulk_unit: formData.bulkUnit,
-      units_per_bulk: formData.unitsPerBulk,
-      show_online: formData.showOnline ? 1 : 0,
-      requires_prescription: formData.requiresPrescription ? 1 : 0,
-      is_controlled: formData.isControlled ? 1 : 0,
-    };
+    const payload = buildProductPayload(formData, {
+      id: editingProduct?.id || (storeType === "restaurant" ? addonsState.draftProductId : undefined),
+      addons:
+        storeType === "restaurant" && addonsState.isReady
+          ? formData.isAddon ? [] : toAddonInputs(addonsState.addons)
+          : undefined,
+    });
 
     // Only clear the form once the caller reports the save succeeded — otherwise a failed save would wipe everything the user…
     // Rationale: docs/CLIENT_COMMENTS.md#line-components-products-add-product-dialog-tsx-L246
     onAddProduct(payload, keepOpen, () => {
-      if (!editingProduct) rememberLastCategory(formData.category);
-      setFormData(emptyProductForm({ category: keepOpen ? formData.category : "" }));
+      if (!editingProduct) {
+        rememberLastCategory(formData.category);
+        addonsState.resetForNextCreate();
+      }
+      setFormData(emptyProductForm({ category: keepOpen ? formData.category : "" }, storeType));
     });
   };
+
+  const handleShortcut = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    e.preventDefault();
+    withRestriction(handleSubmit)(undefined, e.shiftKey && !hideAddAnother);
+  };
+
+  const noun = formData.isAddon ? "add-on" : t("product").toLowerCase();
 
   const handleInputChange = (field: keyof Product, value: string | number | boolean | null) => {
     if (field === "showOnline" && refusesNewListing(listingCap, { turningOn: value === true, alreadyListed })) {
@@ -215,10 +221,8 @@ export function AddProductDialog({
             : undefined
         }
         title={
-          <span className="font-serif font-bold text-2xl [[data-keyboard-open]_&]:text-lg">
-            {editingProduct
-              ? `Edit ${t("product")}`
-              : `Add New ${t("product")}`}
+          <span className="font-serif text-2xl font-semibold [[data-keyboard-open]_&]:text-lg">
+            {editingProduct ? `Edit ${noun}` : `New ${noun}`}
           </span>
         }
         description={
@@ -227,57 +231,29 @@ export function AddProductDialog({
                 storeProfile?.uppercase_display_enabled !== 0
                   ? editingProduct.name.toUpperCase()
                   : capitalizeWords(editingProduct.name)
-              }. All fields marked with * are required.`
-            : `Enter the details for the new ${t("product").toLowerCase()}. All fields marked with * are required.`
+              }.`
+            : "Only the name is required. You can fill in the rest later."
         }
-        className="sm:max-w-3xl h-[95vh] sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden px-0 sm:px-6 pb-0 sm:pb-6"
+        className="sm:max-w-3xl h-[95dvh] sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden px-0 sm:px-6 pb-0 sm:pb-6"
         headerClassName="px-4 pt-4 sm:p-0"
         footer={
-          <DialogFooter className="bg-background border-t gap-2 p-4 [[data-keyboard-open]_&]:py-2 sm:p-0 sm:pt-4 flex-shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full sm:w-auto [[data-keyboard-open]_&]:hidden sm:[[data-keyboard-open]_&]:inline-flex"
-              onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </Button>
-            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-              {!hideAddAnother && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="border-accent text-accent hover:bg-accent/10 hover:text-primary w-full sm:w-auto [[data-keyboard-open]_&]:hidden sm:[[data-keyboard-open]_&]:inline-flex"
-                  onClick={withRestriction((e: React.MouseEvent) => handleSubmit(e, true))}
-                  disabled={isSubmitting}
-                >
-                  {editingProduct
-                    ? `Update & Add Another`
-                    : `Save & Add Another`}
-                </Button>
-              )}
-              <Button
-                type="submit"
-                form="add-product-form"
-                className="bg-accent hover:bg-accent/90 w-full sm:w-auto"
-                disabled={isSubmitting}
-              >
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {editingProduct
-                  ? `Update ${t("product")}`
-                  : `Add ${t("product")}`}
-              </Button>
-            </div>
-          </DialogFooter>
+          <AddProductDialogFooter
+            isEditing={Boolean(editingProduct)}
+            noun={noun}
+            hideAddAnother={hideAddAnother}
+            isSubmitting={isSubmitting}
+            onCancel={() => onOpenChange(false)}
+            onAddAnother={withRestriction((e: React.MouseEvent) => handleSubmit(e, true))}
+          />
         }
       >
         <form
           id="add-product-form"
           onSubmit={withRestriction(handleSubmit)}
+          onKeyDown={handleShortcut}
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
-          <div className="flex-1 overflow-y-auto stable-scrollbar px-4 sm:px-0 py-2">
+          <ResponsiveModalBody className="px-4 mx-0 sm:px-1 sm:-mx-1 py-2 my-0">
             {notice && (
               <p role="note" className="mb-3 rounded-xl border border-amber-300 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
                 {notice}
@@ -290,8 +266,10 @@ export function AddProductDialog({
               lastUsedCategory={editingProduct ? undefined : readLastCategory()}
               suggestions={suggestions}
               t={t}
+              addons={addonsState.addons}
+              onAddonsChange={addonsState.setAddons}
             />
-          </div>
+          </ResponsiveModalBody>
         </form>
       </ResponsiveModal>
       <ConfirmDialog

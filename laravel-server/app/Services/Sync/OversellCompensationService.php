@@ -35,6 +35,7 @@ class OversellCompensationService
             ->when(Schema::hasColumn('stock_movements', 'deleted_at'), fn ($q) => $q->whereNull('m.deleted_at'))
             ->when(Schema::hasColumn('stock_batches', 'deleted_at'), fn ($q) => $q->whereNull('b.deleted_at'))
             ->whereNull('p.deleted_at')
+            ->where(fn ($q) => $q->whereNull('p.track_stock')->orWhere('p.track_stock', true))
             ->where('b.is_active', true)
             ->when($storeId, fn ($q) => $q->where('p.store_id', $storeId))
             ->groupBy('b.id', 'b.product_id', 'b.quantity', 'b.cost_price', 'p.name', 'p.store_id')

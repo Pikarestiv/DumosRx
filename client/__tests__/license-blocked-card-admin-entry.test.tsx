@@ -18,6 +18,9 @@ vi.mock("@/lib/licensing/licensing-manager", () => ({
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+const auth = vi.hoisted(() => ({ user: { id: "o1", role: "store_owner" }, permissionGroup: null as null | { permissions: string[] } }));
+vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => auth }));
+
 // The card now mounts TillInspectionBanner, which reads useStore(). In the app
 // StoreProvider sits above LicenseGuard in the root layout; here it does not.
 vi.mock("@/lib/context/store-context", () => ({
@@ -113,6 +116,17 @@ describe("LicenseBlockedCard admin entry", () => {
 
     expect(screen.getByRole("button", { name: /check again/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /renew subscription/i })).toBeTruthy();
+  });
+
+  it("offers staff without Manage billing the account manager instead of Billing", () => {
+    auth.user = { id: "s1", role: "admin" };
+    auth.permissionGroup = { permissions: ["manage_staff"] };
+    renderCard();
+
+    expect(screen.queryByRole("button", { name: /renew subscription/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /contact account manager/i })).toBeTruthy();
+    auth.user = { id: "o1", role: "store_owner" };
+    auth.permissionGroup = null;
   });
 
   it("still names the device so support can identify it", () => {

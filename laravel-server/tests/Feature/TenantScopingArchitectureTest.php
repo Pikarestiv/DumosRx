@@ -31,7 +31,7 @@ class TenantScopingArchitectureTest extends TestCase
      * (app/Models/*.php that carry a user_id or store_id tenant column).
      */
     private const TENANT_OWNED_MODELS = [
-        'Product', 'Category', 'Supplier', 'Customer', 'CustomerPayment',
+        'Product', 'ProductAddon', 'Category', 'Supplier', 'Customer', 'CustomerPayment',
         'StockBatch', 'StockMovement', 'StockAudit',
         'PurchaseOrder', 'PurchaseOrderItem', 'SupplierPayment',
         'Sale', 'SaleItem', 'SaleItemBatch', 'SaleReturn', 'SaleReturnItem',

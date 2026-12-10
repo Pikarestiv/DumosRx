@@ -123,15 +123,15 @@ class ApiClient extends FleetBillingApiClient {
   }
 
   async revokeSession(id: string) {
-    return this.request<{ message: string }>(`/sessions/${id}`, {
-      method: "DELETE",
-    });
+    return this.request<{ message: string }>(`/sessions/${id}`, { method: "DELETE" });
+  }
+
+  async renameSession(id: string, name: string) {
+    return this.request<{ message: string }>(`/sessions/${id}/name`, { method: "PUT", body: JSON.stringify({ name }) });
   }
 
   async revokeAllSessions() {
-    return this.request<{ message: string }>("/sessions/revoke-all", {
-      method: "POST",
-    });
+    return this.request<{ message: string }>("/sessions/revoke-all", { method: "POST" });
   }
 
   // The request body's `token` is the sole credential here; the endpoint does not read the Authorization header at all (see AuthHandoffControlle…

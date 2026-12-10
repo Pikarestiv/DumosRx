@@ -19,6 +19,10 @@ final class StorefrontThemes
     /** Mirrors web resolveStorefrontPreset() over the normalised payload type, and the till's presetFor(). */
     public static function defaultPresetFor(?string $storeType): string
     {
-        return StoreTypes::normalize($storeType) === 'pharmacy' ? 'clinic' : 'workshop';
+        return match (StoreTypes::normalize($storeType)) {
+            'pharmacy' => 'clinic',
+            'restaurant' => 'market',
+            default => 'workshop',
+        };
     }
 }

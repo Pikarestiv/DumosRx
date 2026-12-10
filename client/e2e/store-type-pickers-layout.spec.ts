@@ -51,7 +51,8 @@ for (const size of WIDTHS) {
       await page.goto('/login');
       await page.getByRole('button', { name: 'Create account' }).click();
       const select = page.getByLabel('Store Type');
-      await expect(select.locator('option')).toHaveCount(12);
+      await expect(select.locator('option')).toHaveCount(13);
+      await expect(select.locator('option[value="restaurant"]')).toHaveText('Restaurant & Food');
       await select.selectOption('hardware');
       await expectNoHorizontalOverflow(page);
       const selectBox = await boxOf(select);
@@ -64,7 +65,7 @@ for (const size of WIDTHS) {
       await login(page);
       await page.goto('/settings/business-info');
       const card = page.locator('div.grid', { has: page.getByRole('button', { name: LONGEST_LABEL }) });
-      await expect(card.getByRole('button')).toHaveCount(12);
+      await expect(card.getByRole('button')).toHaveCount(13);
       await expect(card.getByRole('button', { name: 'Pharmacy' })).toHaveAttribute('aria-pressed', 'true');
       for (const option of await card.getByRole('button').all()) {
         await expectFitsInside(option, card);
@@ -82,7 +83,7 @@ for (const size of WIDTHS) {
       const trigger = page.getByRole('combobox', { name: 'Store Type' });
       await trigger.click();
       const listbox = page.getByRole('listbox');
-      await expect(listbox.getByRole('option')).toHaveCount(12);
+      await expect(listbox.getByRole('option')).toHaveCount(13);
       const lastOption = listbox.getByRole('option', { name: 'Other' });
       await lastOption.scrollIntoViewIfNeeded();
       await expect(lastOption).toBeInViewport();
@@ -99,7 +100,7 @@ for (const size of WIDTHS) {
       await expect(dialog).toBeVisible({ timeout: 15000 });
       const grid = dialog.locator('div.grid', { hasText: LONGEST_LABEL });
       const cards = grid.locator(':scope > *');
-      await expect(cards).toHaveCount(12);
+      await expect(cards).toHaveCount(13);
       for (const option of await cards.all()) await expectFitsInside(option, grid);
       await shoot(page, `client-wizard-top-${size.width}`);
       await expect(dialog.getByRole('button', { name: 'Next', exact: true })).toBeInViewport();

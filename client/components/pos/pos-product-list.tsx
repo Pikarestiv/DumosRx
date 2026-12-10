@@ -45,6 +45,16 @@ interface POSProductListProps {
   scrollElementRef: React.RefObject<HTMLDivElement | null>;
 }
 
+export function buildCartQuantityMap(cart: CartItem[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const item of cart) {
+    if (item.item_type === "service") continue;
+    const key = item.product_id || item.id;
+    map.set(key, (map.get(key) ?? 0) + item.quantity);
+  }
+  return map;
+}
+
 export function POSProductList({
   loadingProducts,
   filteredProducts,
@@ -67,10 +77,7 @@ export function POSProductList({
   const [showRequestDialog, setShowRequestDialog] = useState(false);
 
   // O(1) lookups; memoized for a stable reference (see POSProductCard's memo() below).
-  const cartQuantityMap = useMemo(
-    () => new Map(cart.map((item) => [item.id, item.quantity])),
-    [cart],
-  );
+  const cartQuantityMap = useMemo(() => buildCartQuantityMap(cart), [cart]);
 
   // Segment/sort for prioritization - the O(catalog size) part; memoized.
   const {
@@ -225,7 +232,7 @@ export function POSProductList({
                 </button>
               )}
               {canUseSmartSuggestions && suggestionsList.length > 0 && (
-                <HorizontalScrollFade className="flex items-stretch gap-3 overflow-x-auto pb-2 px-4 mx-0 sm:px-0 hide-scrollbar snap-x snap-mandatory">
+                <HorizontalScrollFade className="flex items-stretch gap-3 overflow-x-auto pb-2 px-4 mx-0 sm:px-0 touch-hide-scrollbar snap-x snap-mandatory">
                   {suggestionsList.map((product) => (
                     <div
                       key={product.id}
@@ -256,7 +263,7 @@ export function POSProductList({
                   <Clock className="h-3.5 w-3.5 text-blue-500" />
                   Recently sold
                 </div>
-                <HorizontalScrollFade className="flex items-stretch gap-3 overflow-x-auto pb-2 px-4 mx-0 sm:px-0 hide-scrollbar snap-x snap-mandatory">
+                <HorizontalScrollFade className="flex items-stretch gap-3 overflow-x-auto pb-2 px-4 mx-0 sm:px-0 touch-hide-scrollbar snap-x snap-mandatory">
                   {recentlySoldList.map((product) => (
                     <div
                       key={product.id}

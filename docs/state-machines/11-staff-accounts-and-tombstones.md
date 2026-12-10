@@ -7,7 +7,7 @@ Managing staff lifecycle in DumosRx balances immediate operational security (rev
 
 Key entities:
 - **Staff Accounts**: `users` ([`0001_01_01_000000_create_users_table.php`](file:///Users/admin/Documents/Projects/DumosRx/laravel-server/database/migrations/0001_01_01_000000_create_users_table.php))
-- **Roles & Permissions**: `roles`, `permission_groups`, `permission_user`
+- **Roles**: `roles`, `permission_groups`, `permission_user`
 - **Sync Attribution**: `SyncOwnershipResolver.php` (resolves historical actors using `withTrashed()`)
 - **Staff Deletion Manager**: [`staff-management.tsx`](file:///Users/admin/Documents/Projects/DumosRx/client/components/settings/staff-management.tsx)
 

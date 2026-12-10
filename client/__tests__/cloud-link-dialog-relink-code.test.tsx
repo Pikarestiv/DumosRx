@@ -25,7 +25,7 @@ function renderDialog() {
 
 function submitCode(code: string) {
   fireEvent.change(screen.getByLabelText("Re-link Code"), { target: { value: code } });
-  fireEvent.click(screen.getByRole("button", { name: "Re-link Till" }));
+  fireEvent.click(screen.getByRole("button", { name: "Link this device" }));
 }
 
 describe("CloudLinkDialog re-link code path", () => {

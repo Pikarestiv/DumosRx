@@ -21,6 +21,7 @@ interface FeaturedProductsProps {
   currency?: string | null;
   whatsapp?: string | null;
   phone?: string | null;
+  storeType?: string | null;
   catalogHref: string;
 }
 
@@ -32,7 +33,7 @@ function categoryNames(products: StorefrontProduct[]): string[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
 }
 
-export function FeaturedProducts({ products: builtProducts, productCount: builtCount, storeSlug, currency, whatsapp, phone, catalogHref }: FeaturedProductsProps) {
+export function FeaturedProducts({ products: builtProducts, productCount: builtCount, storeSlug, currency, whatsapp, phone, storeType, catalogHref }: FeaturedProductsProps) {
   const { t, tp, locale } = useStorefrontI18n();
   const { products, productCount } = useLiveFeatured(storeSlug, builtProducts, builtCount);
   const [active, setActive] = useState<string | null>(null);
@@ -73,7 +74,7 @@ export function FeaturedProducts({ products: builtProducts, productCount: builtC
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
         {filtered.slice(0, layout.shownCount).map((product, index) => (
           <div key={product.id} className={cn("h-full", layout.itemClasses[index])}>
-            <ProductCard product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} />
+            <ProductCard product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
           </div>
         ))}
         {layout.moreTile && <HomeGridMoreTile tile={layout.moreTile} label={t("products.more.aria")} href={catalogHref} />}

@@ -41,9 +41,9 @@ describe("configurable domains come from constants.ts (A-104)", () => {
   it("builds the site metadata URLs from WEB_APP_URL", () => {
     expect(metadata.openGraph?.url).toBe(WEB_APP_URL);
     expect(metadata.openGraph?.images).toEqual([
-      expect.objectContaining({ url: `${WEB_APP_URL}/og-image.jpg` }),
+      expect.objectContaining({ url: `${WEB_APP_URL}/web-app-manifest-512x512.png` }),
     ]);
-    expect(metadata.twitter?.images).toEqual([`${WEB_APP_URL}/og-image.jpg`]);
+    expect(metadata.twitter?.images).toEqual([`${WEB_APP_URL}/web-app-manifest-512x512.png`]);
     expect(WEB_APP_URL.startsWith("http")).toBe(true);
   });
 });

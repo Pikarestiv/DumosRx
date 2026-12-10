@@ -1,5 +1,6 @@
 import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
+import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import { getBatchDeficits } from "@/lib/db/batch-quantity";
 import { movementLogIsComplete } from "@/lib/db/sync-engine/stock-auto-heal";
 
@@ -52,7 +53,7 @@ export async function getLowStockAlerts() {
      LEFT JOIN stock_batches inv ON inv.product_id = m.id
        AND (inv._deleted = 0 OR inv._deleted IS NULL) AND (inv.is_active = 1 OR inv.is_active IS NULL)
        AND (inv.expiry_date IS NULL OR inv.expiry_date = '' OR date(inv.expiry_date) > date('now'))${storeId ? " AND inv.store_id = ?" : ""}
-     WHERE (m._deleted = 0 OR m._deleted IS NULL)${storeId ? " AND m.store_id = ?" : ""}
+     WHERE (m._deleted = 0 OR m._deleted IS NULL) AND ${TRACKS_STOCK_SQL("m")}${storeId ? " AND m.store_id = ?" : ""}
      GROUP BY m.id
      HAVING COALESCE(SUM(inv.quantity), 0) <= m.reorder_level AND m.reorder_level > 0
      ORDER BY COALESCE(SUM(inv.quantity), 0) ASC

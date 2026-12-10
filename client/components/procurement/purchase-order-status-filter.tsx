@@ -17,7 +17,7 @@ export function PurchaseOrderStatusFilter({
       className="w-full"
       variant="chips"
     >
-      <TabsList className="w-full md:w-max justify-start overflow-x-auto hide-scrollbar">
+      <TabsList className="w-full md:w-max justify-start overflow-x-auto touch-hide-scrollbar">
         <TabsTrigger
           value="all"
           className="border border-border/50 data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:hover:text-primary data-[state=inactive]:hover:border-primary/50 data-[state=inactive]:hover:bg-primary/10"

@@ -18,7 +18,7 @@ export function ExpenseCategoryFilter({
     <div className="mb-4">
       <div className="md:hidden">
         <Tabs value={value} onValueChange={onChange} variant="chips">
-          <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden hide-scrollbar">
+          <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden touch-hide-scrollbar">
             {categories.map((cat) => (
               <TabsTrigger
                 key={cat}
@@ -33,7 +33,7 @@ export function ExpenseCategoryFilter({
       </div>
       <div className="hidden md:block">
         <Tabs value={value} onValueChange={onChange}>
-          <TabsList className="w-max justify-start overflow-x-auto overflow-y-hidden hide-scrollbar">
+          <TabsList className="w-max justify-start overflow-x-auto overflow-y-hidden touch-hide-scrollbar">
             {categories.map((cat) => (
               <TabsTrigger key={cat} value={cat}>
                 {cat}

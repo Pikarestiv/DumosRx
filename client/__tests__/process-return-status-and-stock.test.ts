@@ -30,6 +30,22 @@ describe("useProcessReturnMutation status, stock and reseller commission", () =>
     expect(scalar(`SELECT subtotal FROM return_items`)).toBe(100);
   });
 
+  it("scales the return line subtotal down when the refund is capped at what the sale still holds", async () => {
+    const { sale, saleItem } = seedSale({ saleId: "s-cap", quantity: 4, unitPrice: 25 });
+
+    await processReturn({
+      sale,
+      userId: "user-1",
+      reason: "Over-claimed",
+      totalRefund: 200,
+      itemsToReturn: [{ ...saleItem, returnQuantity: 4 }],
+      saleItems: [saleItem],
+    });
+
+    expect(scalar(`SELECT total_refunded FROM returns WHERE sale_id = 's-cap'`)).toBe(100);
+    expect(scalar(`SELECT subtotal FROM return_items`)).toBe(50);
+  });
+
   it("marks the sale partially_refunded when a line item still has quantity left to return", async () => {
     const { sale, saleItem } = seedSale({ saleId: "s2", quantity: 4, unitPrice: 25 });
 

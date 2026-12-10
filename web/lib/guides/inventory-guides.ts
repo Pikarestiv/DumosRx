@@ -11,7 +11,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     summary:
       "Sell newly arrived stock immediately while cartons are still unloading on your shop floor, without waiting for staff to finish entering supplier invoices or purchase orders.",
     steps: [
-      "Go to Settings > Register Configs (or Store Settings) and toggle on 'Allow sales beyond recorded stock'.",
+      "Go to Settings > Checkout and switch on 'Allow sales beyond recorded stock'.",
       "Cashiers can now ring up products even when on-screen stock shows zero. A subtle notice reminds staff that units are recorded as owed.",
       "When the delivery is later received on a purchase order, the system automatically clears the owed units first and places the remainder on the shelf.",
       "Past sales lines are automatically re-costed from the true invoice delivery cost, ensuring your reported profits reflect reality.",
@@ -108,7 +108,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     summary:
       "Prevent staff stock theft and pilferage by hiding exact on-hand numbers while still showing 'In stock', 'Low stock', and 'Out of stock' signals.",
     steps: [
-      "Open Settings > Roles & Permissions and select a staff role (e.g. Sales Cashier).",
+      "Open Settings > Roles, pick a role (e.g. Sales) and tap Edit permissions.",
       "Uncheck the 'View Stock Quantities' permission and save changes.",
       "Staff members in that group will now see availability badges without the exact numerical count across POS, catalog, and search.",
       "Staff with count, receiving, or management permissions continue to see full counts as required for their duties.",
@@ -213,7 +213,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "In the Image section at the bottom of the Details tab, tap 'Upload image' and pick a photo, or take one with your phone or tablet camera.",
       "The photo is shrunk on your device before it uploads, so even a large camera photo uploads quickly. You need an internet connection; offline, the buttons are disabled and the rest of the product still saves as normal.",
       "Use 'Replace image' to change the photo, or 'Remove image' to go back to the category icon. Every till picks up the change on its next sync, and your online store on its next refresh.",
-      "On a slower till, turn off 'Show product images in POS grid' in Settings > Register Configs. The POS then shows the category icon instead.",
+      "On a slower device, turn off 'Show product images at checkout' in Settings > Checkout. Checkout then shows the category icon instead.",
     ],
     proTip:
       "Photograph the product on a plain, light background, straight on and filling the frame. The whole photo is shown without cropping, and tapping it on the POS tile or in the catalog opens a larger view.",
@@ -227,12 +227,13 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     readTime: "2 min read",
     videoDuration: "1:45",
     summary:
-      "Stock a whole shelf quickly. The Add Product form asks only for what you need, remembers the category you just used, and every field explains itself on hover. In the catalog, one pencil edits a product and one Product actions menu holds printing, import, export and category tools.",
+      "Stock a whole shelf quickly. Only the name is required in the new product form, it remembers the category you just used, and quick-pick chips fill the category in one tap. In the catalog, one pencil edits a product and one Product actions menu holds printing, import, export and category tools.",
     steps: [
-      "Open Inventory > Catalog and tap 'Add Product'. The form shows name, category, selling price, reorder level and barcode. Put the size or strength in the name if that is how you spot products at a glance.",
-      "Hover a field's question-mark icon (or tap it on a phone) for a plain explanation of what the field is for.",
-      "Need strength, dosage form, generic name, manufacturer or registration number? Open 'Additional Details'. It stays open or closed the way you last left it.",
-      "Adding many products to one shelf? Use 'Save & Add Another': the category stays filled in. Opening the form fresh pins your last used category at the top of the category list.",
+      "Open Inventory > Catalog and tap 'Add Product'. Basics asks for the name, selling price and category; tap one of the category chips under the category box to pick a recent one. The cross at the end of the category box empties it so you can type or tap a different one. Put the size or strength in the name if that is how you spot products at a glance.",
+      "Tap 'Scan barcode' beside the name to scan a pack with the camera. If the barcode is found, the name is filled in and 'Filled from barcode' shows under it.",
+      "Under Stock, set how the item is sold and counted (for example Bottle), what you buy it in (for example Crate, optional) and how many come in one, then 'Warn me when stock falls to' the level you want a low-stock alert at.",
+      "Need barcode, strength, dosage form, generic name, manufacturer, registration number, where it's kept or the online store switch? Open 'More details'. Its header shows whether a barcode is added and whether the item is shown online, and it stays open or closed the way you last left it. Restaurants don't see Manufacturer or Registration No there.",
+      "Adding many products to one shelf? Use 'Save & add another' (or press Shift+Cmd+Enter, Shift+Ctrl+Enter on Windows): the category stays filled in. Cmd+Enter (Ctrl+Enter) saves and closes. Opening the form fresh pins your last used category at the top of the category list.",
       "To change a product, hover its row in the catalog, or a line on a purchase order, and tap the pencil after the name (always visible on phones and tablets). The edit form opens straight away, in the same form you add products with.",
       "To change a price, stock count, reorder level or category without opening the product, tap the value in the catalog row, type the new one and press Enter or tap the tick. Click away without changing anything and it simply closes. If you did change it, it stays open with an amber outline until you save it or cancel with the cross or Escape, so a stray tap never changes your stock or price. If you try to leave the page (a link, the Back button, or closing the tab) with a change still unsaved, you are asked whether to stay or leave without saving.",
       "On desktop, the 'Product actions' menu above the catalog holds Print barcode labels, Import products from a file, Export product list, Online store visibility (list or remove every product in the store), and Manage categories.",
@@ -272,7 +273,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "DumosRx warns you when you add a product that already exists, so your POS grid and stock counts do not end up with two identical rows. Genuine variants are still allowed.",
     steps: [
       "Add a product whose name matches one already in your catalog. A note under the name tells you it already exists and which category it is in.",
-      "If it is really a different product, put the size or strength in the name, or fill in 'Strength / Size' under Additional Details. The warning disappears once the two differ, for example 200ml and 500ml.",
+      "If it is really a different product, put the size or strength in the name, or fill in 'Strength / Size' (or 'Size') under More details. The warning disappears once the two differ, for example 200ml and 500ml.",
       "If it is the same product, close the form and edit the existing one instead, from the pencil beside its name in the catalog.",
       "A barcode can only belong to one product. Typing or scanning a barcode that is already in use stops the save and tells you which product has it.",
       "To clean up products that are already duplicated, open the Inventory filter in the catalog and choose 'Possible Duplicates'. It lists every product that shares a name and size, or a barcode, with another.",
@@ -292,7 +293,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "Pick a service's category from the ones you already use instead of retyping it, so 'Consultation' and 'consultation' never become two categories. Rename or remove a category for all its services at once.",
     steps: [
       "Open Inventory, then Services, and tap Add Service (or the pencil on an existing one).",
-      "Click the Category box. Your existing categories are listed; pick one, or type a new name and choose 'Create' to add it.",
+      "Click the Category box. Your existing categories are listed; pick one, or type a new name and choose 'Create' to add it. The cross at the end of the box clears it; save with it empty to leave the service without a category.",
       "If you type a name that only differs by capital letters from an existing category, DumosRx uses the existing one.",
       "To tidy up, open 'Services actions' beside the search box and choose 'Manage categories'. In Settings, on the Services tab, use the pencil to rename a category on every service that uses it, or the bin to remove it. Removed categories leave those services as Uncategorized.",
       "The same 'Services actions' menu has 'Export services list' to download the services you are looking at as CSV, Excel or PDF.",
@@ -319,5 +320,24 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     proTip:
       "If an icon looks wrong, the category is usually the cause. Moving the product into a better-named category fixes its icon everywhere.",
     videoPlaceholderText: "Video Walkthrough: How categories and names pick a product's icon",
+  },
+  {
+    id: "restaurant-menu-items",
+    title: "Counted or Not Counted Items, Sizes, Add-Ons & Sold-Out Toggles",
+    category: "Inventory",
+    badge: "Updated",
+    readTime: "3 min read",
+    videoDuration: "2:15",
+    summary:
+      "Choose Not counted for items you keep no quantity of in any non-pharmacy store, see the profit per sale from an optional estimated cost, group sizes under one online slot, create and link restaurant add-ons, and toggle Sold out in one tap.",
+    steps: [
+      "The Stock section has two choices, worded for your business type. In most stores they read 'Counted in stock' and 'Not counted'; Fashion shows 'Ready-made' and 'Made to order'; Restaurants show 'Packaged or bottled' and 'Made fresh'. Restaurant items start as not counted (pick the counted choice for bottled drinks or packaged goods). In other non-pharmacy stores items start as counted, and you can switch to not counted once active batch stock is zero. Pharmacies always count stock and do not show the choice.",
+      "With a not-counted item, enter an optional Estimated cost per item (leave blank if unknown, or enter 0). The Profit per sale box shows your price minus that cost and the margin, and sales record the estimated gross profit without inventory batches. Avoid logging the same ingredients or materials under Expenses too, or Net Profit will deduct them twice.",
+      "Enter the portion or size (for example 'Medium' or 'Large') in Size under More details, and give variants the same name in 'A size of which menu item?' so they count as one online listing slot.",
+      "In Restaurant stores, the form first asks 'What are you adding?': pick Menu item for a dish sold on its own, or Add-on for an extra that is only sold on a dish. A menu item's Add-ons section lists its extras with a price on this dish (blank uses the add-on's default). Use 'Link an add-on' for existing extras or 'Create a new add-on' to make one by name and price without leaving the form. Tap 'Mark sold out' (or 'Mark unavailable') on POS cards whenever availability changes.",
+    ],
+    proTip:
+      "Use 'Apply to menu section' after setting up add-ons on one burger or pizza to copy those extras across the whole menu category at once.",
+    videoPlaceholderText: "Video Walkthrough: Counted or not counted, profit per sale, size groups, creating and linking add-ons, and Sold out toggles",
   },
 ];

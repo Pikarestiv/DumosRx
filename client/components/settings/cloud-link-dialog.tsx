@@ -90,7 +90,7 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
             <DialogTitle className="text-center">Link DumosRx Cloud</DialogTitle>
             <DialogDescription className="text-center">
               {useCode
-                ? "Enter the re-link code the store owner generated in Settings > Security > Sessions & Devices."
+                ? "Enter the re-link code the store owner made in Settings > Security > Link a new device."
                 : "Enter your online account credentials to enable automatic cloud backup and synchronization."}
             </DialogDescription>
           </DialogHeader>
@@ -175,7 +175,7 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
             </Button>
             <Button type="submit" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isLoading ? "Connecting..." : useCode ? "Re-link Till" : "Link Account"}
+              {isLoading ? "Connecting..." : useCode ? "Link this device" : "Link account"}
             </Button>
           </DialogFooter>
         </form>

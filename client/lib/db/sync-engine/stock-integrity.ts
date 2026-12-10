@@ -6,6 +6,7 @@ import {
   queueTableInvalidation,
 } from "../core";
 import { onHandFromLog } from "../batch-quantity";
+import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import {
   logTillRepair,
   TILL_REPAIR_ACTIONS,
@@ -96,7 +97,8 @@ export async function verifyStockIntegrity(): Promise<StockIntegrityReport> {
   }>(
     `SELECT sb.id AS batch_id, sb.product_id AS product_id, sb.quantity AS batch_qty
        FROM stock_batches sb
-      WHERE sb._deleted = 0 AND sb.is_active = 1${storeId ? " AND sb.store_id = ?" : ""}`,
+       LEFT JOIN products p ON p.id = sb.product_id
+      WHERE sb._deleted = 0 AND sb.is_active = 1 AND ${TRACKS_STOCK_SQL("p")}${storeId ? " AND sb.store_id = ?" : ""}`,
     storeId ? [storeId] : [],
   );
 

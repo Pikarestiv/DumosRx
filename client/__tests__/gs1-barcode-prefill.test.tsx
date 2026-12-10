@@ -219,7 +219,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
       </QueryClientProvider>,
     );
 
-    const barcodeInput = (await screen.findByLabelText(/Barcode \(Optional\)/i)) as HTMLInputElement;
+    const barcodeInput = (await screen.findByLabelText(/^Barcode$/i)) as HTMLInputElement;
     for (const ch of code) {
       fireEvent.change(barcodeInput, { target: { value: barcodeInput.value + ch } });
     }
@@ -242,7 +242,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
       </QueryClientProvider>,
     );
 
-    const barcodeInput = (await screen.findByLabelText(/Barcode \(Optional\)/i)) as HTMLInputElement;
+    const barcodeInput = (await screen.findByLabelText(/^Barcode$/i)) as HTMLInputElement;
     fireEvent.change(barcodeInput, { target: { value: "5000101054321" } });
     fireEvent.click(screen.getByRole("button", { name: /Lookup product details from barcode/i }));
 
@@ -288,7 +288,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
       </QueryClientProvider>,
     );
 
-    const barcodeInput = await screen.findByLabelText(/Barcode \(Optional\)/i);
+    const barcodeInput = await screen.findByLabelText(/^Barcode$/i);
     fireEvent.change(barcodeInput, {
       target: { value: "(01)05000101054321(17)280531(10)B44" },
     });
@@ -313,5 +313,9 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     expect(manufacturerInput.value).toBe("PZ Cussons");
     expect(strengthInput.value).toBe("200ml");
     expect(categoryInput.value).toBe("Toiletries");
+    expect(screen.getByText("Filled from barcode 5000101054321")).toBeTruthy();
+
+    fireEvent.change(document.getElementById("name") as HTMLInputElement, { target: { value: "Cussons Lotion 200ml" } });
+    expect(screen.queryByText(/filled from barcode/i)).toBeNull();
   });
 });

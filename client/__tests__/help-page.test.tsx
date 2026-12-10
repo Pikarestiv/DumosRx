@@ -14,9 +14,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+const authUser = vi.hoisted(() => ({ role: "store_owner" }));
+
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({
-    user: { id: "user-123", username: "ada_pharmacy" },
+    user: { id: "user-123", username: "ada_pharmacy", role: authUser.role },
   }),
 }));
 
@@ -102,19 +104,20 @@ describe("HelpPage", () => {
     );
   });
 
-  it("navigates to business-info contact specialist anchor when clicked", () => {
+  it.each(["store_owner", "sales_staff"])("sends a %s to the account manager card in Help & support", (role) => {
+    authUser.role = role;
     render(<HelpPage />);
 
-    const specialistButton = screen.getByRole("button", { name: /View your Contact Specialist in Business Info/i });
-    fireEvent.click(specialistButton);
+    fireEvent.click(screen.getByRole("button", { name: /See your account manager in Help & support/i }));
 
-    expect(mockPush).toHaveBeenCalledWith("/settings/business-info#contact-specialist");
+    expect(mockPush).toHaveBeenCalledWith("/settings/help-support#contact-specialist");
+    authUser.role = "store_owner";
   });
 
   it("keeps the contact specialist link flush left even though it holds an icon", () => {
     render(<HelpPage />);
 
-    const specialistButton = screen.getByRole("button", { name: /View your Contact Specialist in Business Info/i });
+    const specialistButton = screen.getByRole("button", { name: /See your account manager in Help & support/i });
 
     expect(specialistButton.className).toContain("has-[>svg]:px-0");
   });

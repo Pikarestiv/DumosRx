@@ -95,4 +95,19 @@ describe("ReceiveItemCategoryEditor", () => {
       }),
     );
   });
+
+  it("moves the product to no category when the current one is cleared with the X", async () => {
+    renderEditor();
+    fireEvent.click(screen.getByLabelText("Edit category for Portland Cement"));
+
+    const input = (await screen.findByRole("combobox")) as HTMLInputElement;
+    expect(input.value).toBe("Cement");
+    fireEvent.click(screen.getByRole("button", { name: "Clear category" }));
+    expect(input.value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: /save category/i }));
+
+    await waitFor(() =>
+      expect(quickEdit).toHaveBeenCalledWith({ id: "p1", category: "" }),
+    );
+  });
 });

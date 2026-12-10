@@ -67,14 +67,14 @@ describe("sales history survives a product delete", () => {
   });
 
   it("still names the deleted product on the sale's line items", async () => {
-    const items = await sales.getSaleItems("s1");
+    const items = await sales.getSaleItems("s1", "pharmacy");
 
     expect(items).toHaveLength(1);
     expect(items[0].product_name).toBe("Amoxicillin 500mg");
   });
 
   it("still names the deleted product in the transaction detail view", async () => {
-    const { items } = await sales.getTransactionDetails("s1");
+    const { items } = await sales.getTransactionDetails("s1", "pharmacy");
 
     expect(items).toHaveLength(1);
     expect(items[0].product_name).toBe("Amoxicillin 500mg");
@@ -88,7 +88,7 @@ describe("sales history survives a product delete", () => {
   });
 
   it("still names the deleted product on the daily close's sold items", async () => {
-    const { itemsToday } = await sales.getDailyCloseData(SALE_DAY);
+    const { itemsToday } = await sales.getDailyCloseData(SALE_DAY, "pharmacy");
 
     expect(itemsToday).toHaveLength(1);
     expect(itemsToday[0].product_name).toBe("Amoxicillin 500mg");

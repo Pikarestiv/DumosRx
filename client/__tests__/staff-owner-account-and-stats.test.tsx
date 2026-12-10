@@ -1,9 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { validateStaffForm, buildStaffUpdatePayload } from "@/components/settings/staff/staff-form-dialog";
-import { StaffStats } from "@/components/settings/staff/staff-stats";
 import { StaffFormFields, type StaffFormData } from "@/components/settings/staff/staff-form-fields";
-import type { StaffListItem } from "@/lib/types/user";
 import { drainInputOtpSyncTimeouts } from "./helpers/input-otp-timers";
 
 drainInputOtpSyncTimeouts();
@@ -36,7 +34,6 @@ function form(overrides: Partial<StaffFormData> = {}): StaffFormData {
   };
 }
 
-const person = (id: string, role: string, is_active = 1) => ({ id, role, is_active }) as unknown as StaffListItem;
 
 describe("editing the store owner's own account", () => {
   it("does not demand a group the owner cannot have", () => {
@@ -86,15 +83,5 @@ describe("editing the store owner's own account", () => {
 
     expect(screen.queryByText(/full access/i)).toBeNull();
     expect(screen.getAllByText("Manager").length).toBeGreaterThan(0);
-  });
-});
-
-describe("staff stat cards", () => {
-  it("counts active accounts the way total staff is counted, without the store owner", () => {
-    const users = [person("o", "store_owner"), person("a", "manager"), person("b", "sales_staff"), person("c", "sales_staff", 0)];
-    render(<StaffStats users={users} totalStaffCount={2} maxStaffAccounts={Infinity} />);
-
-    expect(screen.getByText("Active accounts").parentElement?.textContent).toContain("2");
-    expect(screen.getByText(/excludes the store owner/i)).toBeTruthy();
   });
 });

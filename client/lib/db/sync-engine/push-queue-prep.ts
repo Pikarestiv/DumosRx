@@ -10,6 +10,60 @@ export function compareCategoriesFirst(
   return Number(b.table_name === "categories") - Number(a.table_name === "categories");
 }
 
+function parsePayload(payloadRaw?: string | null): Record<string, unknown> | null {
+  if (!payloadRaw) return null;
+  try {
+    return JSON.parse(payloadRaw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function childSaleItemParentId(item: { table_name: string; payload?: string | null }): string | null {
+  if (item.table_name !== "sale_items") return null;
+  const parent = parsePayload(item.payload)?.parent_line_id;
+  return typeof parent === "string" && parent.length > 0 ? parent : null;
+}
+
+function productAddonEndpoints(item: { table_name: string; payload?: string | null }): string[] {
+  if (item.table_name !== "product_addons") return [];
+  const payload = parsePayload(item.payload);
+  const ids: string[] = [];
+  if (typeof payload?.parent_product_id === "string" && payload.parent_product_id) {
+    ids.push(payload.parent_product_id);
+  }
+  if (typeof payload?.addon_product_id === "string" && payload.addon_product_id) {
+    ids.push(payload.addon_product_id);
+  }
+  return ids;
+}
+
+const PUSH_ORDER_RANK: Record<string, number> = {
+  categories: 0,
+  products: 1,
+  product_addons: 2,
+  sales: 3,
+  sale_services: 4,
+  sale_item_batches: 6,
+  returns: 7,
+  return_items: 8,
+  return_services: 8,
+};
+
+function pushOrderRank(item: { table_name: string; payload?: string | null }): number {
+  if (item.table_name === "sale_items") {
+    return childSaleItemParentId(item) ? 5 : 4;
+  }
+  return PUSH_ORDER_RANK[item.table_name] ?? PUSH_ORDER_RANK.sales;
+}
+
+export function comparePushOrder(
+  a: { table_name: string; payload?: string | null },
+  b: { table_name: string; payload?: string | null },
+): number {
+  return pushOrderRank(a) - pushOrderRank(b);
+}
+
 // MySQL DATETIME rejects the 'T'/'Z' and fractional seconds, so every
 // ISO-shaped string field is rewritten before it's sent.
 const ISO_DATETIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?$/;
@@ -145,6 +199,14 @@ function saleRowIds(items: SyncQueueItem[]): Set<string> {
 // The server floors a batch's quantity per push, so a sale's −Q and its owed +N must share a push (A-342).
 export function chunkPushQueue(items: SyncQueueItem[], size: number): SyncQueueItem[][] {
   const chunks: SyncQueueItem[][] = [];
+  const lastChildByParentLine = new Map<string, number>();
+  const lastAddonByProduct = new Map<string, number>();
+  items.forEach((entry, index) => {
+    const parentLineId = childSaleItemParentId(entry);
+    if (parentLineId) lastChildByParentLine.set(parentLineId, index);
+    for (const productId of productAddonEndpoints(entry)) lastAddonByProduct.set(productId, index);
+  });
+
   let start = 0;
   while (start < items.length) {
     let end = Math.min(start + size, items.length);
@@ -153,6 +215,18 @@ export function chunkPushQueue(items: SyncQueueItem[], size: number): SyncQueueI
       const saleId = owedRowSaleId(items[j]);
       if (saleId && sales.has(saleId)) end = j + 1;
     }
+
+    for (let k = start; k < end; k++) {
+      const entry = items[k];
+      const lastDependent =
+        entry.table_name === "sale_items" && !childSaleItemParentId(entry)
+          ? lastChildByParentLine.get(entry.record_id)
+          : entry.table_name === "products"
+            ? lastAddonByProduct.get(entry.record_id)
+            : undefined;
+      if (lastDependent !== undefined && lastDependent >= end) end = lastDependent + 1;
+    }
+
     chunks.push(items.slice(start, end));
     start = end;
   }

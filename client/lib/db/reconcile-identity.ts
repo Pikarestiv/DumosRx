@@ -14,6 +14,7 @@ export const DUPLICATE_NAME_TABLES: Record<string, { table: string; column: stri
     { table: "purchase_orders", column: "supplier_id" },
     { table: "supplier_payments", column: "supplier_id" },
   ],
+  product_addons: [],
 };
 
 /** Tables + column(s) that can hold a reference to the acting user's id. */

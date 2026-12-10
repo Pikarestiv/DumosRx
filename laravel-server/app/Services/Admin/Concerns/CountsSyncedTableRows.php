@@ -8,6 +8,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SaleReturn;
+use App\Support\StoreTypes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -64,6 +65,7 @@ trait CountsSyncedTableRows
         'loyalty_tiers',
         'loyalty_redemption_options',
         'permission_groups',
+        'product_addons',
     ];
 
     /**
@@ -74,6 +76,13 @@ trait CountsSyncedTableRows
     {
         if (! in_array($table, self::AGREEMENT_TABLES, true)) {
             return null;
+        }
+
+        if ($table === 'product_addons') {
+            $storeType = DB::table('stores')->where('id', $storeId)->value('store_type');
+            if (StoreTypes::normalize($storeType) !== 'restaurant') {
+                return null;
+            }
         }
 
         try {
@@ -95,6 +104,10 @@ trait CountsSyncedTableRows
         return match ($table) {
             'stock_batches' => $query->whereIn(
                 'product_id',
+                Product::withTrashed()->select('id')->where('store_id', $storeId),
+            ),
+            'product_addons' => $query->whereIn(
+                'parent_product_id',
                 Product::withTrashed()->select('id')->where('store_id', $storeId),
             ),
             'sale_items' => $query->whereIn(

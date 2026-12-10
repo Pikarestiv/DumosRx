@@ -223,14 +223,14 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   - **Product card** (`product-card.tsx`): a 4:3 `CategoryTile` (tint hashed
     from the category name over the accent, line icon by keyword in
     `lib/storefront-categories.ts`, neutral box when nothing matches; renders
-    `product.image` instead once the API sends one), name, price in the preset's
-    price font, a stock hint (`stockHint()`: "In stock", "Only N left" at 5 or
-    fewer, "Out of stock" disabling the add button) and one 44px "+" button
+    `product.image` instead once the API sends one), name (with `product.strength`
+    size/portion shown when present via `formatProductDisplayName` / size label), price in the preset's
+    price font, a stock/availability hint (`productAvailability()` / `stockHint()`: `"Temporarily unavailable"` when `is_available === false` disabling the add button; when available and `track_stock === false` shows available without a stock count; otherwise `"In stock"`, `"Only N left"` at 5 or fewer, `"Out of stock"` disabling the add button) and one 44px "+" button
     labelled "Add to cart: {name}". A price of 0 or missing reads "Price on
     request" with an "Ask" WhatsApp link, never a zero. Stock comes from
     `stock_quantity`/`in_stock` on the product payload (units on hand at the
     branch, before pending online orders); an older API without them shows no
-    hint. Known category typos are corrected by `correctCategoryName()`.
+    hint. For `restaurant` stores, copy uses `"Menu"` wording (`storefront-copy.ts`), and dishes with linked extras (`product.addons[]`) open `AddonPickerDialog` (`per_unit_quantity`); `use-cart-store` (v3) assigns distinct `lineId` keys while `useCartRepricing` queries root `productId`s and keeps pure line helpers in `lib/storefront-cart-lines.ts`, and `OrderConfirmation` indents child add-ons in both the web summary and bilingual WhatsApp messages. Known category typos are corrected by `correctCategoryName()`.
   - **Mobile:** 2-column grid, a compact header (name with the open status
     beneath it, a search icon linking to the shop) and `MobileCartBar`, a fixed
     "View cart · count · total" bar rendered by the layout once the cart has
@@ -508,8 +508,7 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   12 sample products, so the home page and shop render something to look at) and
   static export prerendering (`/s/demo`, `/about`, `/locations`, `/faq`,
   `/catalog`, `/track`, `/prescription`, `/checkout`) succeeds without a mock
-  server. `next.config.ts` (which also sets `experimental.inlineCss`, so the CSS ships
-  inside each page's HTML instead of as render-blocking stylesheets) republishes the flag to the browser as
+  server. `next.config.ts` republishes the flag to the browser as
   `NEXT_PUBLIC_STOREFRONT_SANDBOX`, because the shop refetches its products at
   runtime and would otherwise call a real API; `demoCatalog()` answers search and
   category filters from the demo products. `STOREFRONT_DEMO_THEME=<id>` previews the demo store in a theme, and
@@ -597,9 +596,11 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   PCRE lookahead support, `%N` backreferences (the host condition is last in each block on purpose, because
   `%N` comes from the last matched condition), `-f` against the real disk and `DirectoryIndex`. Smoke-test a
   real `{label}.dumosrx.com` after the first deploy.
-- **No force-HTTPS yet.** The wildcard has no certificate (cPanel AutoSSL cannot issue wildcards; plan is
-  Cloudflare Universal SSL plus an Origin CA certificate). Add this block at the top of the `<IfModule>` only
-  after HTTPS is verified on a real `{label}.dumosrx.com`. Behind Cloudflare Full (strict) the origin sees
+- **No force-HTTPS yet.** HTTPS on the wildcard works (checked 2026-12-09 with one read-only request to an
+  unused `{label}.dumosrx.com`: TLS 1.3, served by Cloudflare, certificate for `*.dumosrx.com` issued by
+  Let's Encrypt, expiring 2027-03-04). Which runbook steps below were executed, and whether the origin runs Full
+  (strict), is unrecorded. Add this block at the top of the `<IfModule>` only after HTTPS is verified on a real
+  store `{label}.dumosrx.com` and the SSL mode is confirmed. Behind Cloudflare Full (strict) the origin sees
   HTTPS, so `%{HTTPS} !=on` is safe; under Flexible SSL the origin sees HTTP and this rule would loop:
   ```apache
   RewriteCond %{HTTPS} !=on
@@ -643,7 +644,7 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
      front, Cloudflare (Bot Fight Mode, WAF custom rules, Browser Integrity Check, "Under Attack" mode) blocks the
      crawler; allow both user agents (Cloudflare: skip rule for verified bots).
   2. `curl -s -A "WhatsApp/2.23.20.0" https://dumosrx.com/s/{slug}/ | grep -o '<meta property="og:[^>]*>'` must
-     list the tags; note the byte offset of `og:title` (about 160 KB today, behind the inlined CSS, A-454).
+     list the tags; `og:title` must sit near the top of `<head>` (at ~3.5 KB after dropping `experimental.inlineCss` for A-454; do not re-enable `inlineCss` without ensuring share tags stay ahead of CSS).
   3. `curl -sI https://dumosrx.com/storefront-og.png` must be `200` `image/png` over a valid certificate.
   4. Paste the URL into the Facebook Sharing Debugger (developers.facebook.com/tools/debug), press Scrape Again,
      and read its warnings.
@@ -655,7 +656,7 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
      open the store (subdomain and `/s/{slug}/`), hard-reload (Cmd+Shift+R) to bypass the favicon cache and check
      the tab icon; browsers keep favicons in a separate cache, so a private window is the surer check. Re-run
      check 5 with a fresh `?v=` and expect the logo as a small `summary` preview.
-- **Cloudflare SSL runbook (NOT YET EXECUTED, UNVERIFIED).** Goal: HTTPS for `*.dumosrx.com` without buying a
+- **Cloudflare SSL runbook (partly in place: Cloudflare already fronts `*.dumosrx.com` as of 2026-12-09; step status UNVERIFIED).** Goal: HTTPS for `*.dumosrx.com` without buying a
   wildcard certificate.
   1. In cPanel Zone Editor, export the `dumosrx.com` zone (keep the file as the rollback).
   2. Add the site to Cloudflare (Free) and recreate every record from the export; check MX, TXT (SPF, DKIM,
@@ -1632,11 +1633,9 @@ before rendering it.
 ### Store Details: bounded lists, the storefront switch, separators (2026-10-10)
 
 **Long lists on this page get a max height and their own scroll, using the
-house `stable-scrollbar` utility** — now defined in `app/globals.css`, copied
-verbatim from `client/app/globals.css`, which carries the rationale for every
-declaration. Keep the two copies in step and don't write a second scrollbar
-style; `web/` had none before this, which is the only reason the class was
-added here at all.
+house `stable-scrollbar` utility**, which since DEC-017 only reserves the
+gutter; the scrollbar itself is the native thin one set in `app/globals.css`
+(same block as `client/app/globals.css`, keep them in step).
 
 Which lists are capped is a judgement about the server's own limit, not a
 blanket rule:
@@ -2185,7 +2184,8 @@ stat tiles — fixed chrome — and renders `StoreDetailTabs`. The body is four
 tabs (Overview, Storefront, Sync, Activity), one grid each, in `components/admin/stores/details/`:
 
 - **`overview`** (`store-overview-tab.tsx`) — business and operational metrics,
-  profile, the owner/subscription stack, staff, account manager, storefront,
+  profile (`StoreProfileCard` + `StoreProfileEditDialog` for `super_admin` via `PUT /admin/stores/{id}`),
+  the owner/subscription stack (`StoreOwnerCard` + `StoreOwnerEditDialog` reusing `UserProfileEditForm` with `showRoleField={false}` via `PUT /admin/users/{id}`), staff, account manager, storefront,
   payments.
 - **`sync`** (`store-sync-tab.tsx`) — Device Table Agreement **first**, because
   it is why the tab exists and where the badge lands you, then Device Stock
@@ -2347,8 +2347,9 @@ badge has to be right on the Overview tab too.
 The strip follows `app/admin/activity/page.tsx`'s shape
 (`mb-4 bg-muted w-full flex overflow-x-auto whitespace-nowrap justify-start p-1 h-12 gap-1`;
 `app/admin/communications/page.tsx` uses a different one — follow activity).
-Do **not** copy `no-scrollbar` from anywhere: it is defined nowhere in this
-package and is a dead class. Triggers are `px-4 shrink-0 gap-2 min-h-11`, and
+For a strip like this use `touch-hide-scrollbar` (hidden on touch screens only;
+see `client/AGENTS.md` "Scrollbars are native"), never a class that hides the
+scrollbar for mouse users. Triggers are `px-4 shrink-0 gap-2 min-h-11`, and
 because "Sync · 2 devices disagree" overflows 360px the strip scrolls; a mount
 effect calls `scrollIntoView({ inline: "nearest", block: "nearest" })` on the
 active trigger so a deep link to `?tab=activity` on a phone does not open with

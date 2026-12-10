@@ -63,7 +63,7 @@ export function RefundsListModal({
       title={<>Refunds on {reportDate}</>}
       className="sm:max-w-4xl max-h-[80vh] flex flex-col pt-6"
     >
-      <div className="flex items-center gap-2 mb-4 px-1 pt-1">
+      <div className="flex items-center gap-2 mb-4">
         <div className="relative w-full sm:w-[240px]">
           <Input
             placeholder="Search receipt or reason..."
@@ -74,7 +74,7 @@ export function RefundsListModal({
           {search && <SearchClearButton onClick={() => setSearch("")} />}
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto px-1">
+      <div className="flex-1 overflow-y-auto">
         <Table>
           <TableHeader>
             <TableRow>

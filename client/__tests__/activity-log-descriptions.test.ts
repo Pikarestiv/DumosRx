@@ -88,7 +88,7 @@ describe("Activity Log descriptions and table labels", () => {
         table_name: null,
         details: JSON.stringify({ description: "Issued till re-link code for Front Till" }),
       }),
-    ).toBe("Issued till re-link code");
+    ).toBe("Issued a code to link a device");
   });
 
   it("summarizes reason and batch number for row subtitles", () => {

@@ -138,7 +138,7 @@ function openBell() {
 
 describe("Notification formatting utils", () => {
   it("formats snake-case action titles to human readable Title Case", () => {
-    expect(formatNotificationTitle("TILL_RELINK_CODE_ISSUED")).toBe("Till Relink Code Issued");
+    expect(formatNotificationTitle("TILL_RELINK_CODE_ISSUED")).toBe("Device Link Code Issued");
     expect(formatNotificationTitle("RECEIVE_PO")).toBe("Purchase Order Received");
     expect(formatNotificationTitle("SALE_RETURN")).toBe("Sale Return Processed");
     expect(formatNotificationTitle("STOCK_ADJUSTMENT")).toBe("Stock Adjustment");
@@ -153,7 +153,7 @@ describe("Notification formatting utils", () => {
       "Customer sale return was completed.",
     );
     expect(formatNotificationDescription("Till re-link code issued")).toBe(
-      "A one-time re-link code was generated for your till.",
+      "A one-time code to link a device was generated.",
     );
   });
 
@@ -209,7 +209,7 @@ describe("Notification Bell Redesign UI", () => {
     render(<NotificationBell />, { wrapper });
     openBell();
 
-    expect(await screen.findByText("Till Relink Code Issued")).toBeTruthy();
+    expect(await screen.findByText("Device Link Code Issued")).toBeTruthy();
     expect(screen.queryByText("TILL_RELINK_CODE_ISSUED")).toBeNull();
 
     expect(await screen.findByText("Purchase Order Received")).toBeTruthy();

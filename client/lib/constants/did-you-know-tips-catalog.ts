@@ -88,10 +88,10 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "sell-beyond-stock",
     title: "Sell incoming deliveries before paperwork finishes",
     description:
-      "Enable 'Allow sales beyond recorded stock' in Register Configs to sell newly arrived cartons now and auto-settle costs on PO receipt.",
+      "Switch on 'Allow sales beyond recorded stock' in Settings > Checkout to sell newly arrived cartons now and auto-settle costs on PO receipt.",
     permission: "manage_store_settings",
-    href: "/settings/pos",
-    actionLabel: "Register Settings",
+    href: "/settings/checkout",
+    actionLabel: "Open Checkout",
   },
   {
     id: "blind-cycle-count",
@@ -265,19 +265,37 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     gate: { key: "canUseAiAssistant", planLabel: "Pro & Enterprise" },
   },
   {
+    id: "settings-scopes",
+    title: "Settings is grouped by who a change affects",
+    description:
+      "Account settings apply to every branch, This branch settings to the branch picked at the top of that group, and This device settings only to the device in your hand.",
+    permission: "manage_store_settings",
+    href: "/settings/business-info",
+    actionLabel: "Open Settings",
+  },
+  {
+    id: "undo-restore",
+    title: "Changed your mind after restoring a backup?",
+    description:
+      "In the browser app, Settings > Data & sync offers Undo restore until you close DumosRx. Restoring replaces everything on the device, so sync first.",
+    permission: "backup_restore_data",
+    href: "/settings/data-sync",
+    actionLabel: "Open Data & sync",
+  },
+  {
     id: "business-profile-checklist",
     title: "See what your business profile is still missing",
     description:
-      "Business Info counts what is filled in, from logo and address to business registration number and TIN, and Complete profile jumps straight to the first gap. The dashboard checklist counts the same items.",
+      "Business info counts what is filled in, from logo and address to business registration number and TIN, and Complete profile jumps straight to the first gap. The dashboard checklist counts the same items.",
     permission: "manage_store_settings",
     href: "/settings/business-info",
-    actionLabel: "Business Info",
+    actionLabel: "Business info",
   },
   {
     id: "change-business-type",
-    title: "Switch a store's business type safely",
+    title: "Switch a branch's business type safely",
     description:
-      "Settings > Business Info > Business type shows exactly what a switch changes for this store before you confirm. Products, sales and reports are always kept.",
+      "Settings > Business info > Business type shows exactly what a switch changes for this branch before you confirm. Nothing is deleted: products, sales, customers and reports stay.",
     permission: "manage_store_settings",
     href: "/settings/business-info",
     actionLabel: "Business type",
@@ -286,33 +304,33 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "custom-receipts-a4",
     title: "Print thermal roll receipts or A4 Tax Invoices",
     description:
-      "Remember 58mm/80mm roll or A4 invoice layouts per device, and use the Print button dropdown for a one-time A4 or Thermal override anytime.",
-    permission: "manage_device_settings",
-    href: "/settings/receipt",
-    actionLabel: "Receipt Settings",
+      "Pick an 80 mm roll or A4 paper for each device under Settings > Receipts > Paper width, and use the Print button's arrow for a one-off switch.",
+    permission: "manage_store_settings",
+    href: "/settings/receipts",
+    actionLabel: "Open Receipts",
   },
   {
     id: "instant-till-relink",
-    title: "Re-link a till in seconds with a single-use code",
+    title: "Link a device in seconds with a single-use code",
     description:
-      "Generate an 8-character re-link code in Sessions & Devices so a new or wiped counter device reconnects without sharing owner passwords.",
+      "The account owner presses Link a new device in Settings > Security for an 8-character code, so a new or wiped counter device reconnects without sharing passwords.",
     permission: "manage_staff",
     href: "/settings/security",
-    actionLabel: "Security Settings",
+    actionLabel: "Open Security",
   },
   {
     id: "custom-permission-groups",
-    title: "Tailor custom permission groups for each staff role",
+    title: "Tailor custom roles for your staff",
     description:
       "Hide exact stock counts or cost margins from front-desk staff while letting managers audit shelves and receive deliveries.",
     permission: "manage_roles_permissions",
-    href: "/settings/staff",
-    actionLabel: "Manage Roles",
+    href: "/settings/roles",
+    actionLabel: "Open Roles",
     gate: { key: "canCreateCustomPermissionGroups", planLabel: "Pro & Enterprise" },
   },
   {
     id: "online-storefront",
-    title: "Publish live inventory to your Online Storefront",
+    title: "Publish live inventory to your online store",
     description:
       "List products online at your own your-store.dumosrx.com address, customize your storefront theme, accept service bookings, and fulfill web orders straight from POS.",
     permission: "manage_online_store",

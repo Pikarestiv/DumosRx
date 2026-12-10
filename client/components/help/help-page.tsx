@@ -106,7 +106,7 @@ export function HelpPage() {
             </h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Browse concise guides with video walkthroughs covering POS Spot Sourcing,
-              selling without stock, inter-branch transfers, instant till relinking, cycle counts,
+              selling without stock, inter-branch transfers, instant device relinking, cycle counts,
               and daily closing. Opens in an external browser tab so your active register session stays open.
             </p>
           </div>
@@ -162,7 +162,7 @@ export function HelpPage() {
             </h3>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Need direct help with your pharmacy account, subscription, hardware setup,
-              or till reconnection? Contact our team directly:
+              or device reconnection? Contact our team directly:
             </p>
             <div className="space-y-2 pt-1 text-sm text-foreground">
               <div className="flex items-center gap-2">

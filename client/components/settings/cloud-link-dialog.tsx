@@ -175,7 +175,7 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
             </Button>
             <Button type="submit" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isLoading ? "Connecting..." : useCode ? "Re-link Till" : "Link Account"}
+              {isLoading ? "Connecting..." : useCode ? "Link this device" : "Link account"}
             </Button>
           </DialogFooter>
         </form>

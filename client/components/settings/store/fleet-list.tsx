@@ -20,7 +20,7 @@ function SyncStatus({ store }: { store: FleetStore }) {
   if (!store.status) return null;
   const online = store.status === "online";
   return (
-    <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+    <span className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
       <span className={online ? "h-2 w-2 rounded-full bg-emerald-500" : "h-2 w-2 rounded-full bg-slate-400"} />
       <span className="font-medium text-foreground">{online ? "Online" : "Offline"}</span>
       {store.lastSync && <span>· synced {store.lastSync}</span>}
@@ -79,8 +79,8 @@ export function FleetList({ stores, isLoading, activeStoreId, onEdit, onDelete, 
               "No address"
             )}
           </p>
+          <SyncStatus store={store} />
         </div>
-        <SyncStatus store={store} />
         {onOpenSettings && (
           <Button variant="outline" onClick={() => onOpenSettings(store)}>
             Open settings

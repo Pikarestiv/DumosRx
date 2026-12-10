@@ -323,21 +323,21 @@ export const INVENTORY_GUIDES: GuideItem[] = [
   },
   {
     id: "restaurant-menu-items",
-    title: "Made-to-Order Items, Sizes, Add-Ons & Sold-Out Toggles",
+    title: "Counted or Not Counted Items, Sizes, Add-Ons & Sold-Out Toggles",
     category: "Inventory",
     badge: "Updated",
     readTime: "3 min read",
     videoDuration: "2:15",
     summary:
-      "Choose Made to order for items you prepare when ordered in any non-pharmacy store, see the profit per sale from an optional estimated cost, group sizes under one online slot, create and link restaurant add-ons, and toggle Sold out in one tap.",
+      "Choose Not counted for items you keep no quantity of in any non-pharmacy store, see the profit per sale from an optional estimated cost, group sizes under one online slot, create and link restaurant add-ons, and toggle Sold out in one tap.",
     steps: [
-      "The Stock section has two choices: 'Made to order' and 'Track stock'. Restaurant items start on Made to order (pick Track stock for bottled drinks or packaged goods). In Fashion, Beauty, Grocery, Hardware, General and other non-pharmacy stores items start on Track stock, and you can switch to Made to order once active batch stock is zero. Pharmacies always track stock.",
-      "With Made to order, enter an optional Estimated cost per item (leave blank if unknown, or enter 0). The Profit per sale box shows your price minus that cost and the margin, and sales record the estimated gross profit without inventory batches. Avoid logging the same ingredients or materials under Expenses too, or Net Profit will deduct them twice.",
+      "The Stock section has two choices, worded for your business type. In most stores they read 'Counted in stock' and 'Not counted'; Fashion shows 'Ready-made' and 'Made to order'; Restaurants show 'Packaged or bottled' and 'Made fresh'. Restaurant items start as not counted (pick the counted choice for bottled drinks or packaged goods). In other non-pharmacy stores items start as counted, and you can switch to not counted once active batch stock is zero. Pharmacies always count stock and do not show the choice.",
+      "With a not-counted item, enter an optional Estimated cost per item (leave blank if unknown, or enter 0). The Profit per sale box shows your price minus that cost and the margin, and sales record the estimated gross profit without inventory batches. Avoid logging the same ingredients or materials under Expenses too, or Net Profit will deduct them twice.",
       "Enter the portion or size (for example 'Medium' or 'Large') in Size under More details, and give variants the same name in 'A size of which menu item?' so they count as one online listing slot.",
       "In Restaurant stores, the form first asks 'What are you adding?': pick Menu item for a dish sold on its own, or Add-on for an extra that is only sold on a dish. A menu item's Add-ons section lists its extras with a price on this dish (blank uses the add-on's default). Use 'Link an add-on' for existing extras or 'Create a new add-on' to make one by name and price without leaving the form. Tap 'Mark sold out' (or 'Mark unavailable') on POS cards whenever availability changes.",
     ],
     proTip:
       "Use 'Apply to menu section' after setting up add-ons on one burger or pizza to copy those extras across the whole menu category at once.",
-    videoPlaceholderText: "Video Walkthrough: Made to order or Track stock, profit per sale, size groups, creating and linking add-ons, and Sold out toggles",
+    videoPlaceholderText: "Video Walkthrough: Counted or not counted, profit per sale, size groups, creating and linking add-ons, and Sold out toggles",
   },
 ];

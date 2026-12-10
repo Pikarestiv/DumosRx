@@ -23,19 +23,19 @@ export function describeStoreTypeSwitch(from: StoreType, to: StoreType): string[
   if (from === "pharmacy") {
     lines.push(
       "Prescriptions leaves the menu. Saved prescriptions are kept.",
-      "Products with no stock on hand can be switched to Made to order.",
+      `Products with no stock on hand can be switched to ${after.stock_not_counted}.`,
       "The PCN licence and retail-suggestion settings are hidden. Your licence number stays saved.",
     );
   }
   if (to === "pharmacy") {
     lines.push(
       "Prescriptions appears in the menu.",
-      "Every product tracks stock. A Made to order product goes back to tracking stock the next time it is saved.",
+      `Every product is counted in stock. A ${before.stock_not_counted} product goes back to being counted the next time it is saved.`,
       "Your PCN premises licence number joins the profile checklist.",
     );
   }
   if (to === "restaurant") {
-    lines.push("Menu items can have add-ons, offered at checkout. New menu items start as Made to order.");
+    lines.push(`Menu items can have add-ons, offered at checkout. New menu items start as ${after.stock_not_counted}.`);
   }
   if (from === "restaurant") {
     lines.push(

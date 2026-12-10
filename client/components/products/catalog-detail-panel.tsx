@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Edit, Barcode, Trash2, ArrowLeft, MoreVertical } from "lucide-react";
 import { useStore } from "@/lib/context/store-context";
+import { terminology } from "@/lib/context/store-terminology";
 import { useAuth } from "@/lib/context/auth-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useStockVisibility } from "@/lib/hooks/use-stock-visibility";
@@ -246,6 +247,7 @@ export function CatalogDetailPanel({
               }
               onEditProduct={onEditProduct}
               canViewCost={canViewCost}
+              notCountedLabel={terminology(storeType).stock_not_counted}
               onEditBatch={canEditBatch ? openBatchEditor : undefined}
             />
             <div className="pt-2">

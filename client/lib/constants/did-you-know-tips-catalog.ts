@@ -314,18 +314,18 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   },
   {
     id: "mark-item-unavailable",
-    title: "Pause a made-to-order item as Sold out right on POS",
+    title: "Pause a not-counted item as Sold out right on POS",
     description:
-      "Mark a made-to-order item unavailable (Sold out in restaurants) straight from its POS tile when prep runs out, keeping it visible online as Temporarily unavailable until you restore it. Items you track stock for have no such button: a count that looks wrong is fixed with a stock adjustment.",
+      "Mark a not-counted item unavailable (Sold out in restaurants) straight from its POS tile when prep runs out, keeping it visible online as Temporarily unavailable until you restore it. Items counted in stock have no such button: a count that looks wrong is fixed with a stock adjustment.",
     permission: "process_sales",
     href: "/pos",
     actionLabel: "Open POS",
   },
   {
     id: "restaurant-made-to-order-items",
-    title: "Configure made-to-order items without shelf stock",
+    title: "Set up items you do not count in stock",
     description:
-      "In any non-pharmacy store, choose Made to order under Stock (restaurants start there), add an optional estimated cost to see the profit per sale, and share one online slot with size groups.",
+      "In any non-pharmacy store, choose the not-counted option under Stock, worded Not counted, Made to order in Fashion or Made fresh in Restaurants (restaurants start there), add an optional estimated cost to see the profit per sale, and share one online slot with size groups.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",

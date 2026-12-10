@@ -104,12 +104,12 @@ describe("confirming the switch", () => {
     expect(onSwitch).not.toHaveBeenCalled();
   });
 
-  it("warns a store entering Pharmacy that every product will track stock", () => {
+  it("warns a store entering Pharmacy that every product will be counted in stock", () => {
     renderCard("general");
     openAndChoose("Pharmacy");
 
     const dialog = screen.getByRole("dialog", { name: "Switch from General Store to Pharmacy?" });
-    expect(within(dialog).getByText(/Every product tracks stock/)).toBeTruthy();
+    expect(within(dialog).getByText(/Every product is counted in stock/)).toBeTruthy();
   });
 
   it("opens on the current type again after a finished switch", () => {

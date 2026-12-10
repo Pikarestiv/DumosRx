@@ -129,11 +129,11 @@ describe("product form add-ons, shortcuts and quick picks", () => {
     expect(screen.getByRole("button", { name: /more details/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /save & add another/i })).toBeTruthy();
 
-    const madeToOrder = screen.getByRole("radio", { name: /^made to order$/i }) as HTMLInputElement;
+    const madeToOrder = screen.getByRole("radio", { name: /^(made fresh|made to order|not counted)$/i }) as HTMLInputElement;
     expect(madeToOrder.checked).toBe(true);
     fireEvent.change(screen.getByRole("spinbutton", { name: /estimated cost per item/i }), { target: { value: "200" } });
     expect(screen.getByRole("status", { name: /profit per sale/i }).textContent).toContain("₦300 · 60%");
-    fireEvent.click(screen.getByRole("radio", { name: /^track stock$/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /^(packaged or bottled|ready-made|counted in stock)$/i }));
     expect(screen.getByRole("spinbutton", { name: /warn me when stock falls to/i })).toBeTruthy();
     expect(screen.getByLabelText(/^sold and counted in$/i)).toBeTruthy();
     fireEvent.click(madeToOrder);
@@ -153,7 +153,7 @@ describe("product form add-ons, shortcuts and quick picks", () => {
     expect(addonKind()?.checked).toBe(true);
     expect(screen.queryByRole("heading", { name: /^add-ons$/i })).toBeNull();
     expect(screen.getByText("Default price. Each dish can set its own.")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /^made to order$/i })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^(made fresh|made to order|not counted)$/i })).toBeTruthy();
 
     fireEvent.click(primary("Update add-on"));
 

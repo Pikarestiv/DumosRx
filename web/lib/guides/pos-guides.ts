@@ -236,15 +236,15 @@ export const POS_GUIDES: GuideItem[] = [
   },
   {
     id: "pos-item-availability",
-    title: "Mark Made-to-Order Items Unavailable (Sold Out) Right From the POS Grid",
+    title: "Mark Not-Counted Items Unavailable (Sold Out) Right From the POS Grid",
     category: "Point of Sale",
     badge: "New",
     readTime: "1 min read",
     videoDuration: "1:00",
     summary:
-      "Temporarily pause a made-to-order item directly from the POS grid without deleting it or hiding it from your catalog or online menu.",
+      "Temporarily pause an item you do not count stock for directly from the POS grid without deleting it or hiding it from your catalog or online menu.",
     steps: [
-      "Find the made-to-order item on the POS grid and use the availability control on its card to choose 'Mark unavailable' (labelled 'Mark sold out' in restaurant stores). Items you track stock for do not show this control.",
+      "Find the not-counted item on the POS grid and use the availability control on its card to choose 'Mark unavailable' (labelled 'Mark sold out' in restaurant stores). Items counted in stock do not show this control.",
       "While unavailable, the card stays dimmed on the till and refuses new cart additions or checkouts, and your online storefront shows it as 'Temporarily unavailable'.",
       "When the item is ready to sell again, tap the control on the same POS card (or edit the product in Catalog) and mark it available.",
     ],

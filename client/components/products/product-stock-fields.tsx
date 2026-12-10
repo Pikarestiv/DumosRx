@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { useStore } from "@/lib/context/store-context";
+import { terminology } from "@/lib/context/store-terminology";
 import { cn, formatMetricCurrency, getCurrencySymbol } from "@/lib/utils";
 import { profitPerSale } from "./add-product-form-state";
 import { CurrencyInput } from "./currency-input";
@@ -12,29 +13,27 @@ interface Props {
   onInputChange: (field: keyof Product, value: string | number | boolean | null) => void;
 }
 
-const STOCK_MODES = [
-  { label: "Made to order", tracks: false },
-  { label: "Track stock", tracks: true },
-];
-
 export function ProductStockFields({ formData, onInputChange }: Props) {
   const { storeType } = useStore();
+  const t = (key: string) => terminology(storeType)[key] ?? key;
   const groupName = useId();
+  const stockModes = [
+    { label: t("stock_not_counted"), tracks: false },
+    { label: t("stock_counted"), tracks: true },
+  ];
   const isRestaurant = storeType === "restaurant";
   const tracksStock = formData.trackStock !== false;
   const showModeChoice = storeType !== "pharmacy" || !tracksStock;
   const lockedByStock = tracksStock && formData.stockQuantity > 0;
 
-  const description = tracksStock
-    ? `Count quantities and get low-stock alerts.${isRestaurant ? " Best for bottled drinks and packaged items." : ""}`
-    : `No stock counts. Best for ${isRestaurant ? "dishes cooked" : "items made or prepared"} when ordered.`;
+  const description = t(tracksStock ? "stock_counted_hint" : "stock_not_counted_hint");
 
   return (
     <section className="flex flex-col gap-3.5">
       <h3 className="font-serif text-xl font-semibold">Stock</h3>
       {showModeChoice && (
         <div role="radiogroup" aria-label="Stock" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-          {STOCK_MODES.map((mode) => {
+          {stockModes.map((mode) => {
             const checked = tracksStock === mode.tracks;
             const disabled = !mode.tracks && lockedByStock;
             return (
@@ -69,13 +68,13 @@ export function ProductStockFields({ formData, onInputChange }: Props) {
       {tracksStock ? (
         <ProductPackagingFields formData={formData} onInputChange={onInputChange} />
       ) : (
-        <MadeToOrderFields formData={formData} onInputChange={onInputChange} isRestaurant={isRestaurant} />
+        <UncountedItemFields formData={formData} onInputChange={onInputChange} isRestaurant={isRestaurant} />
       )}
     </section>
   );
 }
 
-function MadeToOrderFields({ formData, onInputChange, isRestaurant }: Props & { isRestaurant: boolean }) {
+function UncountedItemFields({ formData, onInputChange, isRestaurant }: Props & { isRestaurant: boolean }) {
   const { storeProfile } = useStore();
   const currency = storeProfile?.currency;
   const profit = profitPerSale(formData.sellingPrice, formData.defaultCostPrice);

@@ -34,6 +34,7 @@ export const CATALOG_GRID_COLS = {
 } as const;
 
 export interface CatalogRowProps {
+  notCountedLabel?: string;
   product: Product;
   isSelected: boolean;
   // Which of the two layouts to mount.
@@ -64,6 +65,7 @@ export interface CatalogRowProps {
 
 function CatalogRowInner({
   product,
+  notCountedLabel = "Not counted",
   isSelected,
   isDesktop,
   capsClass,
@@ -158,7 +160,7 @@ function CatalogRowInner({
                 }`}
               >
                 {isUntracked
-                  ? "Made to order"
+                  ? notCountedLabel
                   : showStockQuantity
                     ? `${product.stockQuantity} ${product.baseUnit || "unit"}${product.stockQuantity === 1 ? "" : "s"}`
                     : describeStock(product.stockQuantity, product.reorderLevel, false)}
@@ -237,7 +239,7 @@ function CatalogRowInner({
           />
           <div className="flex flex-col items-start gap-0.5 min-w-0">
             {isUntracked ? (
-              <div className="text-[13px] font-medium text-muted-foreground">Made to order</div>
+              <div className="text-[13px] font-medium text-muted-foreground">{notCountedLabel}</div>
             ) : showStockQuantity ? (
               <EditableQuickNumberCell
                 displayValue={`${product.stockQuantity} ${product.baseUnit || "unit"}${product.stockQuantity === 1 ? "" : "s"}`}

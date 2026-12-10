@@ -8,17 +8,17 @@ describe("what a business type switch changes", () => {
     expect(describeStoreTypeSwitch("pharmacy", "supermarket")).toEqual([
       'Labels change: "Category" becomes "Aisle/Category" and "NAFDAC Number" becomes "Reg. Number".',
       "Prescriptions leaves the menu. Saved prescriptions are kept.",
-      "Products with no stock on hand can be switched to Made to order.",
+      "Products with no stock on hand can be switched to Not counted.",
       "The PCN licence and retail-suggestion settings are hidden. Your licence number stays saved.",
       KEPT,
     ]);
   });
 
-  it("entering Pharmacy says every product must track stock", () => {
+  it("entering Pharmacy says every product must be counted in stock", () => {
     const lines = describeStoreTypeSwitch("general", "pharmacy");
     expect(lines).toContain("Prescriptions appears in the menu.");
     expect(lines).toContain(
-      "Every product tracks stock. A Made to order product goes back to tracking stock the next time it is saved.",
+      "Every product is counted in stock. A Not counted product goes back to being counted the next time it is saved.",
     );
     expect(lines).toContain("Your PCN premises licence number joins the profile checklist.");
     expect(lines.at(-1)).toBe(KEPT);
@@ -27,7 +27,7 @@ describe("what a business type switch changes", () => {
   it("entering Restaurant names the menu words and add-ons", () => {
     expect(describeStoreTypeSwitch("general", "restaurant")).toEqual([
       'Labels change: "Products" becomes "Menu items" and "Category" becomes "Menu section".',
-      "Menu items can have add-ons, offered at checkout. New menu items start as Made to order.",
+      "Menu items can have add-ons, offered at checkout. New menu items start as Made fresh.",
       KEPT,
     ]);
   });

@@ -100,8 +100,8 @@ describe("product form menu-item fields", () => {
     return onAddProduct;
   }
 
-  const trackStock = () => screen.queryByRole("radio", { name: /^track stock$/i }) as HTMLInputElement | null;
-  const madeToOrder = () => screen.queryByRole("radio", { name: /^made to order$/i }) as HTMLInputElement | null;
+  const trackStock = () => screen.queryByRole("radio", { name: /^(packaged or bottled|ready-made|counted in stock)$/i }) as HTMLInputElement | null;
+  const madeToOrder = () => screen.queryByRole("radio", { name: /^(made fresh|made to order|not counted)$/i }) as HTMLInputElement | null;
   const menuItemKind = () => screen.queryByRole("radio", { name: /^menu item/i }) as HTMLInputElement | null;
   const addonKind = () => screen.queryByRole("radio", { name: /^add-on/i }) as HTMLInputElement | null;
   const costInput = () => screen.queryByRole("spinbutton", { name: /estimated cost per item/i });
@@ -128,7 +128,7 @@ describe("product form menu-item fields", () => {
     expect(reorderInput()).toBeNull();
     expect(screen.getByRole("heading", { name: /^add-ons$/i })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: /link an add-on/i })).toBeTruthy();
-    expect(screen.queryByRole("switch", { name: /track stock|serve as add-on/i })).toBeNull();
+    expect(screen.queryByRole("switch", { name: /counted in stock|packaged or bottled|ready-made|serve as add-on/i })).toBeNull();
   });
 
   it("shows profit per sale only once a cost is entered, including a zero cost and a loss", async () => {

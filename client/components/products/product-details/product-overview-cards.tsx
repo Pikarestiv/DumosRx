@@ -16,6 +16,7 @@ interface ProductOverviewCardsProps {
   onOpenCostBreakdown: () => void;
   onEditProduct: (product: Product, focusField?: "name" | "sellingPrice") => void;
   canViewCost?: boolean;
+  notCountedLabel?: string;
   onEditBatch?: (batch?: StockBatch) => void;
 }
 
@@ -31,6 +32,7 @@ export function ProductOverviewCards({
   onOpenCostBreakdown,
   onEditProduct,
   canViewCost = true,
+  notCountedLabel = "Not counted",
   onEditBatch,
 }: ProductOverviewCardsProps) {
   const router = useRouter();
@@ -69,11 +71,11 @@ export function ProductOverviewCards({
           </div>
           <div className="text-xl font-bold text-foreground mt-1 tracking-tight">
             {isUntracked
-              ? "Made to order"
+              ? notCountedLabel
               : `${product.stockQuantity} ${product.stockQuantity === 1 ? "unit" : "units"}`}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">
-            {isUntracked ? "Stock tracking off" : `Reorder at ${product.reorderLevel}`}
+            {isUntracked ? "No quantity kept" : `Reorder at ${product.reorderLevel}`}
           </div>
         </div>
 

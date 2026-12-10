@@ -8522,13 +8522,13 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
      <code>" while the name still equals what `useBarcodePrefill` filled; Selling price
      (`CurrencyInput`, add-on default-price helper); category with `CategoryQuickPicks`
      (top 5 categories by product count, last-used first).
-  3. Stock (`product-stock-fields.tsx`): a "Made to order | Track stock" radio segment that
+  3. Stock (`product-stock-fields.tsx`): a radio segment worded by `terminology(storeType)` (`stock_not_counted` | `stock_counted`: "Not counted | Counted in stock", Fashion "Made to order | Ready-made", Restaurant "Made fresh | Packaged or bottled", with shared `stock_*_hint` helper text) that
      sets `trackStock` (`track_stock: 0 | null`). Hidden for tracked pharmacy items (a legacy
-     untracked pharmacy item can switch back once); Made to order is disabled while stock is
-     on hand ("Sell or adjust the remaining stock to zero first."). Made to order shows
+     untracked pharmacy item can switch back once); the not-counted choice is disabled while stock is
+     on hand ("Sell or adjust the remaining stock to zero first."). a not-counted item shows
      Estimated cost per item (`default_cost_price`, blank = `NULL`, 0 kept) plus a Profit per
      sale tile from `profitPerSale()` (hidden for blank cost or zero price) and the Expenses
-     double-count note. Track stock shows `ProductPackagingFields`: Sold and counted in
+     double-count note. a counted item shows `ProductPackagingFields`: Sold and counted in
      (`base_unit`, default "Unit"), Bought in (`bulk_unit`, optional), a pack-size field
      labelled by `perBulkLabel()` (e.g. "Bottles per crate", "Units per bulk" when blank) and
      "Warn me when stock falls to N <units>" (`reorder_level`). Hidden values stay in form

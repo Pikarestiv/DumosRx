@@ -1,18 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, Minus } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { PERMISSION_CATALOG } from "@/lib/constants/permissions";
 import { categoryLabel, permissionLabel } from "./role-labels";
 
-export function permissionCategories() {
+function permissionCategories() {
   const map = new Map<string, typeof PERMISSION_CATALOG>();
   for (const entry of PERMISSION_CATALOG) {
     map.set(entry.category, [...(map.get(entry.category) ?? []), entry]);
   }
   return Array.from(map.entries());
 }
+
+const CATEGORIES = permissionCategories();
 
 export function categorySummary(keys: string[], granted: ReadonlySet<string>) {
   const allowed = keys.filter((key) => granted.has(key)).length;
@@ -29,12 +31,11 @@ interface RolePermissionGroupsProps {
 }
 
 export function RolePermissionGroups({ granted, isEditing, isLocked, onToggle }: RolePermissionGroupsProps) {
-  const categories = useMemo(permissionCategories, []);
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(categories.slice(0, 1).map(([c]) => c)));
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(CATEGORIES.slice(0, 1).map(([c]) => c)));
 
   return (
     <div className="divide-y divide-slate-100 dark:divide-slate-800">
-      {categories.map(([category, entries]) => {
+      {CATEGORIES.map(([category, entries]) => {
         const isOpen = open.has(category);
         const summary = categorySummary(entries.map((e) => e.key), granted);
         return (

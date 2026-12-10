@@ -8,14 +8,14 @@ test.describe('Settings', () => {
     await loginAsPaidTier(page);
 
     await page.goto('/settings/staff');
-    await expect(page.getByRole('heading', { name: 'Staff Management' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Activity log' })).toBeVisible();
 
     // Create a fixture staff account for this test, rather than depending on
     // whatever staff rows happen to already exist in the shared fixture DB.
     const uniqueId = Date.now();
     const username = `e2estaff${uniqueId}`;
 
-    await page.getByRole('button', { name: /^Add$/i }).click();
+    await page.getByRole('button', { name: 'Add staff' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
@@ -59,7 +59,7 @@ test.describe('Settings', () => {
     // Reload and confirm the role change survived — this is the actual
     // persistence assertion; everything above just sets up a real change.
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Staff Management' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Activity log' })).toBeVisible();
     await expect(page.locator('tr', { hasText: username })).toContainText(/manager/i);
   });
 
@@ -67,7 +67,7 @@ test.describe('Settings', () => {
     await loginAsPaidTier(page);
 
     await page.goto('/settings/security');
-    await expect(page.getByText('Security Settings', { exact: true })).toBeVisible();
+    await expect(page.getByText('PIN and auto-lock', { exact: true })).toBeVisible();
 
     // Default duration is 5 minutes (useAutoLockStore's initial state);
     // change it to something else and confirm the new value sticks.
@@ -78,7 +78,7 @@ test.describe('Settings', () => {
     // (no explicit Save button for this field), so a reload is enough to
     // check it stuck.
     await page.reload();
-    await expect(page.getByText('Security Settings', { exact: true })).toBeVisible();
+    await expect(page.getByText('PIN and auto-lock', { exact: true })).toBeVisible();
     await expect(page.getByRole('combobox')).toContainText('15 Minutes');
   });
 
@@ -99,7 +99,8 @@ test.describe('Settings', () => {
     // this test, so a later reload doesn't re-trigger the alias's dialog-open
     // behavior (a real, intentional UX affordance, not something to fight).
     await page.goto('/settings/cloud');
-    await expect(page.getByText('Data Synchronization', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/data-sync/);
+    await expect(page.getByText('Backups', { exact: true })).toBeVisible();
     const cloudLinkDialog = page.getByRole('dialog', { name: 'Link DumosRx Cloud' });
     await expect(cloudLinkDialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -109,14 +110,12 @@ test.describe('Settings', () => {
     await page.waitForTimeout(500);
     await expect(cloudLinkDialog).not.toBeVisible();
 
-    await page.goto('/settings/data');
-    await expect(page.getByText('Data Synchronization', { exact: true })).toBeVisible();
-
-    await page.getByRole('button', { name: /Edit background automation/i }).click();
+    await page.goto('/settings/data-sync');
+    await expect(page.getByText('Backups', { exact: true })).toBeVisible();
 
     // Auto-Sync must be on for the Sync Interval select to render at all
     // (data-settings-auto-sync.tsx only shows it when autoSyncEnabled).
-    const autoSyncSwitch = page.getByRole('switch');
+    const autoSyncSwitch = page.getByRole('switch', { name: 'Sync automatically' });
     if (!(await autoSyncSwitch.isChecked())) {
       await autoSyncSwitch.click();
     }
@@ -128,13 +127,12 @@ test.describe('Settings', () => {
     const intervalSelect = page.getByRole('combobox');
     await expect(intervalSelect).toBeVisible();
     await intervalSelect.click();
-    await page.getByRole('option', { name: 'Every 1 Hour' }).click();
-    await page.getByRole('button', { name: /Save Auto-Sync Settings/i }).click();
-    await expect(page.getByText('Auto-sync preferences updated')).toBeVisible();
+    await page.getByRole('option', { name: 'Every hour' }).click();
+    await expect(page.getByRole('status')).toHaveText('Saved');
 
     await page.reload();
-    await expect(page.getByText('Data Synchronization', { exact: true })).toBeVisible();
-    await expect(page.getByText('Every 1 Hour')).toBeVisible();
+    await expect(page.getByText('Backups', { exact: true })).toBeVisible();
+    await expect(page.getByText('Every hour')).toBeVisible();
   });
 
   test('roles: permission matrix renders with the 5 seeded default groups', async ({ page }) => {
@@ -142,6 +140,7 @@ test.describe('Settings', () => {
     // No elevateToPaidTier needed - this tab is admin-gated, not tier-gated,
     // and the seeded fixture user is the store owner/admin.
     await page.goto('/settings/roles');
+    await page.getByRole('button', { name: 'Compare all roles' }).click();
 
     // Replaces the old RolesPermissionsPlaceholder ("coming soon" static
     // card, since removed) now that the real matrix (components/settings/
@@ -165,6 +164,7 @@ test.describe('Settings', () => {
     await page.goto('/settings/staff');
     await page.getByRole('tab', { name: 'Roles' }).click();
     await expect(page.getByRole('button', { name: 'New role' })).toBeVisible();
+    await page.getByRole('button', { name: 'Compare all roles' }).click();
 
     // Auditor's seeded default set grants reports/expenses only, so this
     // cell starts unticked.
@@ -180,11 +180,12 @@ test.describe('Settings', () => {
     await page.getByRole('button', { name: 'New role' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('e.g. Supervisor').fill(groupName);
-    await dialog.getByRole('button', { name: 'Create' }).click();
+    await dialog.getByRole('button', { name: 'Create role' }).click();
     await expect(dialog).not.toBeVisible();
     await expect(page.getByRole('columnheader', { name: new RegExp(groupName) })).toBeVisible();
 
     await page.reload();
+    await page.getByRole('button', { name: 'Compare all roles' }).click();
     await expect(page.getByLabel('Manage Suppliers - Auditor')).toBeChecked();
     await expect(page.getByRole('columnheader', { name: new RegExp(groupName) })).toBeVisible();
   });

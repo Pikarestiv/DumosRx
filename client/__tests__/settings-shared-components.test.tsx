@@ -104,9 +104,13 @@ describe("useSavedFlash", () => {
     render(<FlashHarness />);
     fireEvent.click(screen.getByText("save"));
     expect(screen.getByRole("status").textContent).toBe("Saved");
-    act(() => vi.advanceTimersByTime(1999));
+    act(() => {
+      vi.advanceTimersByTime(1999);
+    });
     expect(screen.getByRole("status")).toBeTruthy();
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(screen.queryByRole("status")).toBeNull();
   });
 });

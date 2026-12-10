@@ -92,15 +92,16 @@ export function RoleDetail({ group, ownGroupId, grantScope, onSave, onDuplicate,
             </Button>
             <Button
               disabled={!isDirty}
-              onClick={async () => {
+              onClick={() => {
                 if (!draft) return;
-                try {
-                  await onSave(group.id, Array.from(draft));
-                  toast.success(`${group.name} saved`);
-                  setDraft(null);
-                } catch (error) {
-                  toast.error(error instanceof Error ? error.message : "Couldn't save this role");
-                }
+                onSave(group.id, Array.from(draft))
+                  .then(() => {
+                    toast.success(`${group.name} saved`);
+                    setDraft(null);
+                  })
+                  .catch((error: unknown) => {
+                    toast.error(error instanceof Error ? error.message : "Couldn't save this role");
+                  });
               }}
             >
               Save changes

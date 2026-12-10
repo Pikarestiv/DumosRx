@@ -41,12 +41,13 @@ test.describe('Settings', () => {
 
     // Let the "Staff account created successfully" toast (sonner, bottom
     // right, ~4s auto-dismiss) clear before the next click - otherwise it
-    // can intercept the pointer event on the edit button underneath it.
+    // can intercept the pointer event on the row's ⋯ menu underneath it.
     await expect(page.getByText('Staff account created successfully')).toBeVisible();
     await expect(page.getByText('Staff account created successfully')).not.toBeVisible({ timeout: 8000 });
 
     // Now change the role — the "real setting" this test verifies persists.
-    await row.getByRole('button').first().click(); // edit (pencil) button
+    await row.getByRole('button', { name: /^More actions for/ }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     const editDialog = page.getByRole('dialog');
     await expect(editDialog).toBeVisible();
     await editDialog.getByRole('combobox').first().click();

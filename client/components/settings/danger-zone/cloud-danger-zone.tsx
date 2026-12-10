@@ -15,7 +15,7 @@ import {
   useCancelAccountDeletionMutation,
 } from "@/lib/hooks/use-account-danger-zone-mutations";
 import { PasswordConfirmDialog } from "../account/password-confirm-dialog";
-import { checkCanFactoryReset } from "@/lib/context/auth-context";
+import { checkCanResetCloudData } from "@/lib/context/auth-context";
 
 const RESET_TYPES: { type: string; label: string; description: string }[] = [
   { type: "sales", label: "Clear Sales", description: "Permanently deletes every sale record on the server (all devices, all time). Products and stock levels are not touched." },
@@ -30,7 +30,7 @@ const RESET_TYPES: { type: string; label: string; description: string }[] = [
 // Rationale: docs/CLIENT_COMMENTS.md#block-components-settings-danger-zone-cloud-danger-zone-tsx-L29
 export function CloudDangerZone() {
   const { data: user, isLoading: isUserLoading } = useCurrentUser();
-  const canResetCloudData = checkCanFactoryReset(user?.role);
+  const canResetCloudData = checkCanResetCloudData(user?.role);
   const [resetTarget, setResetTarget] = useState<{ type: string; label: string; description: string } | null>(null);
   const [deletionDialogOpen, setDeletionDialogOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -46,7 +46,7 @@ export function CloudDangerZone() {
     // Re-checked here, not just at the button's render gate above: this
     // dialog's open state is otherwise trusting whatever triggered it.
     if (!canResetCloudData) {
-      toast.error("Only the store owner can reset cloud data.");
+      toast.error("Only the account owner can reset cloud data.");
       setResetTarget(null);
       return;
     }

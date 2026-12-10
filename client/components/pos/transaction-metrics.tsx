@@ -23,7 +23,7 @@ export function TransactionMetrics({
 
   return (
     <HorizontalScrollFade
-      className={`flex overflow-x-auto gap-2.5 md:gap-4 md:grid hide-scrollbar snap-x snap-mandatory ${isCashier ? "md:grid-cols-3" : "md:grid-cols-4"}`}
+      className={`flex overflow-x-auto gap-2.5 md:gap-4 md:grid touch-hide-scrollbar snap-x snap-mandatory ${isCashier ? "md:grid-cols-3" : "md:grid-cols-4"}`}
     >
       <MetricCard
         className="min-w-[180px] md:min-w-0 snap-center shrink-0"

@@ -6345,8 +6345,8 @@ same tab session still gets its own fresh one-time retry.
   `components/ui/scroll-to-top-button.tsx`). `ScrollFade` (top/bottom) and
   `HorizontalScrollFade` (left/right) are the house cue for a clipped
   scroll region; the horizontal one exists specifically for the
-  `.hide-scrollbar` metric/card strips, which by design have no scrollbar
-  to give the game away. `ScrollToTopButton` takes the *same* ref the list's
+  `.touch-hide-scrollbar` metric/card strips, which have no scrollbar on
+  touch screens to give the game away (mouse users still get one). `ScrollToTopButton` takes the *same* ref the list's
   `useVirtualizer` holds and portals a fixed button measured off that
   element's bounding rect (the lists sit inside cards with their own
   overflow/transform contexts, which would clip or re-anchor an absolute
@@ -6479,18 +6479,26 @@ same tab session still gets its own fresh one-time retry.
     `CatalogList` tests must stub both dialogs (as they already stub
     `RequestItemDialog`) or they need a `QueryClientProvider`.
 
-- **Scrolling on desktop: two opt-in mechanisms, neither global.**
-  - `.stable-scrollbar` (`app/globals.css`) forces a thin, always-visible,
-    theme-coloured scrollbar with `scrollbar-gutter: stable`. macOS hides
-    overlay scrollbars until a two-finger trackpad gesture reveals them, so
-    on a mouse — or before the first scroll — a scrollable region looked
-    like a clipped one. Applied deliberately to the Catalog list and detail
-    panel, the Movements and Adjustments lists, the Adjust Stock items
-    table, the Add/Edit Product modal body, and the combobox dropdowns it
-    feeds (product, category, strength/size, supplier, transfer picker).
-    This replaced a blanket `* { scrollbar-width: thin; ... }` rule that
-    restyled every scroller in the app, including ones nobody had looked
-    at; add the class to a container rather than widening the selector.
+- **Scrollbars are native (DEC-017, 2026-12-10).**
+  - `app/globals.css` sets one base rule: `* { scrollbar-width: thin;
+    scrollbar-color: <muted-foreground at 45%> transparent }`, plus a slim
+    `::-webkit-scrollbar` fallback (8px, same colour, round thumb) for
+    browsers that ignore the standard properties. No JS scrollbar library,
+    no shadcn `ScrollArea`, no custom thumb behaviour. `web/app/globals.css`
+    holds the same block; keep the two in step.
+  - `.stable-scrollbar` now only reserves the gutter (`scrollbar-gutter:
+    stable`) so content doesn't shift; it no longer paints a thick
+    `--primary` thumb (the settings sidebar looked wrong with it).
+  - Never force-hide a scrollbar. The only exception is `.touch-hide-scrollbar`,
+    which hides it under `(pointer: coarse)` only, for horizontal strips
+    where swiping is the affordance: `TabsList` (clipped last tab),
+    `HorizontalScrollFade` metric strips (edge fades: customers insights,
+    dashboard stats and quick actions, expense insights, POS category/product
+    rows, daily close and stock batch metrics), snap card strips
+    (`bi-key-metrics`, `transaction-metrics`), filter chip rows
+    (`product-performance-mobile-list`, customers directory), the status
+    filter `TabsList`s, the mobile settings header badge strip, and the two
+    web admin tab strips. Mouse and trackpad users always see the native bar.
   - `useArrowKeyScroll(ref)` (`lib/hooks/use-arrow-key-scroll.ts`) makes the
     arrow keys scroll one container the way a browser scrolls a plain page,
     for tabs whose content lives in an `overflow-auto` div rather than the
@@ -7400,14 +7408,10 @@ no host-supplied callback.
   `className` lands on the element that actually scrolls and carries padding.
   Swapping them collapses the message list to zero height inside a flex
   parent.
-- **The message list uses `hover-scrollbar`, not `stable-scrollbar`.** Both
-  live in `app/globals.css` and tint the thumb with `--primary`, but
-  `stable-scrollbar` (used by the 11 other scrollable panels in the app) is
-  always visible; `hover-scrollbar` keeps the same reserved gutter and width
-  so there's no layout shift, but the thumb stays transparent until
-  `:hover`/`:focus-within`. Deliberate: the assistant panel is a small,
-  short-lived overlay where an always-visible scrollbar reads as more
-  chrome than needed, unlike the app's persistent full-page tables.
+- **The message list uses `stable-scrollbar`** (native thin scrollbar with a
+  reserved gutter). The old hover-only `hover-scrollbar` was removed with
+  DEC-017: a scrollbar that appears only on hover hides the affordance from
+  mouse users.
 - **The message list scrolls itself.** `assistant-message-list.tsx` keeps a
   `bottomRef` sentinel `<div>` after the thinking indicator and
   `scrollIntoView({ behavior: "smooth", block: "end" })`s it on every change
@@ -8731,4 +8735,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - **Moved:** Currency and VAT to Business info (`TaxCurrencySection`), reseller commission to Checkout (`ResellerCommissionRow`), contact specialist to Billing (and, for every role, to Help & support; `ACCOUNT_MANAGER_ROUTE` is where the help page and Online store send people), storefront and Online payments to Online store, fleet KPIs and Send daily summary to Reports > Branches (`/reports?tab=branches`, `manage_store_settings`). The Subscription & Billing card on App & updates and the staff stat cards were removed; Deleted staff is a Status filter value.
 - **Security:** a Sign-in card (PIN with an inline Cancel / Save changes form; Auto-lock dropdown, pattern A) and a Devices card. Each device row (`device-row.tsx`) shows the server `device_label` (owner nickname or sniffed label, else the UA guess), a "This device" badge, "Works as {branch}" from `GET /sessions` `store_name` (the device's `user_devices.store_id`; the current device uses the active branch), last active as DD/MM/YYYY HH:mm, and ID · IP in monospace. Other devices get a ⋯ menu: Rename (owner only, once the device has synced: `PUT /sessions/{id}/name`, which writes `device_nicknames`) and Sign out. "Sign out all other devices" asks first. Link a new device (owner only) picks the branch when there is more than one; the code is tied to that branch and works only on a device that presents the same `X-Store-Id`.
 - **Follow-up layout fixes (2026-12-10):** the desktop rail is one white bordered card (`rounded-xl`, flat rows, `rounded-lg` active pill, dividers between groups, none before Danger zone). Mobile Roles picks the role from a labelled Select; the role list shows from `lg`. Mobile Receipts puts "Preview · 80 mm roll" first with a Show / Hide button (`ReceiptPreview` `expanded`, `onToggle`); from `lg` the preview always shows. Branch rows show sync status under the name and details. Receiving accounts' + Add account sits under its description. `SettingRow inline` keeps a button on its text's line (Data & sync rows). Staff rows put Edit, Disable sign-in / Turn sign-in back on and Delete in one ⋯ menu (`staffRowMenu`); none for the owner or default-admin. Business type dialogs keep Cancel and the primary action on one row at the bottom right.
+- **Wrap rule (2026-12-10):** a control beside a title or description wraps *under* its text when the row is narrower than 480px, and the text keeps the full width; from 480px it sits beside. One shared pattern does it: `WRAP_ROW` on the flex row (a named `@container/row`) and `WRAP_ROW_TEXT` on the text block (`basis-full`, `@min-[30rem]/row:basis-0`). A row holding a `Switch` keeps it beside at every width (`group-has-[[data-slot=switch]]`). `SettingRow`, `SettingsCardHeader` and `SettingsLinkCard` use it, as do the hand-built rows in Staff, Roles, Branches, Business type, Online store, Billing, Data & sync and the account manager card. Use the constants for any new row rather than a per-page breakpoint.
+- **Branch status:** a Branches row shows Online when the branch's cloud `stores.last_sync_at` is under 30 minutes old (same window as the server's fleet stats), plus "synced N minutes ago", a full date after a day, or "never synced" (`lib/branch-sync-status.ts`). It used to read `store.status`, which on `/stores` is the suspension column ("Active"), so every branch read Offline and the synced text never showed.
+- **Billing links:** `useBillingLink(label)` picks Billing for the owner or a Manage billing holder and "Contact account manager" (`ACCOUNT_MANAGER_ROUTE`) otherwise; use it for every plan or renewal link.
 - **Staff activity log:** `StaffActivitiesTab` reads local `audit_logs` for the active branch, grouped by day (`groupActivityByDay`: TODAY, then "THU 3 DEC"), times as HH:mm with the full DD/MM/YYYY HH:mm on hover, 25 rows at a time with Load more, default range the last 7 days. Action-type chips come from `lib/activity-kinds.ts` (Sale, Stock, Settings, Sign-in, Other); `activityKindCondition` is the SQL twin of `activityKind`, used by `getActivityLog({ kind })`. Without `view_activity_log` the tab keeps showing staff-account changes only and hides the action filter. There is no branch filter or device column: the device pulls only its active branch's logs and `audit_logs` has no device id.

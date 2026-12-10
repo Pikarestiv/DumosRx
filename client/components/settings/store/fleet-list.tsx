@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/context/auth-context";
 import { normalizeStoreType } from "@/lib/constants/store-types";
@@ -6,6 +7,7 @@ import { storeTypeOption } from "@/lib/store-type-switch";
 import { RowActions, type RowMenuItem } from "@/components/settings/shared/row-actions";
 import { isAccountOwnerRole } from "@/lib/constants/settings-tabs";
 import type { FleetStore } from "@/lib/types/store";
+import { branchSyncStatus } from "@/lib/branch-sync-status";
 
 interface FleetListProps {
   stores: FleetStore[];
@@ -17,13 +19,12 @@ interface FleetListProps {
 }
 
 function SyncStatus({ store }: { store: FleetStore }) {
-  if (!store.status) return null;
-  const online = store.status === "online";
+  const { online, synced } = branchSyncStatus(store.last_sync_at, new Date());
   return (
     <span className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
       <span className={online ? "h-2 w-2 rounded-full bg-emerald-500" : "h-2 w-2 rounded-full bg-slate-400"} />
       <span className="font-medium text-foreground">{online ? "Online" : "Offline"}</span>
-      {store.lastSync && <span>· synced {store.lastSync}</span>}
+      <span>· {synced}</span>
     </span>
   );
 }
@@ -54,11 +55,12 @@ export function FleetList({ stores, isLoading, activeStoreId, onEdit, onDelete, 
     if (!isThisDevice) menu.push({ label: "Delete", destructive: true, onSelect: () => onDelete(store.id, store.name) });
 
     return (
-      <div key={store.id} className="flex flex-wrap items-center gap-4 px-5 py-4 sm:px-6">
+      <div key={store.id} className={`${WRAP_ROW} gap-4 px-5 py-4 sm:px-6`}>
+        <div className={`${WRAP_ROW_TEXT} flex items-start gap-4`}>
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <type.icon className="h-5 w-5" />
         </div>
-        <div className="min-w-0 flex-1 basis-52">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">{store.name}</span>
             {isThisDevice && (
@@ -80,6 +82,7 @@ export function FleetList({ stores, isLoading, activeStoreId, onEdit, onDelete, 
             )}
           </p>
           <SyncStatus store={store} />
+        </div>
         </div>
         {onOpenSettings && (
           <Button variant="outline" onClick={() => onOpenSettings(store)}>

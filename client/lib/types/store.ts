@@ -14,6 +14,7 @@ export interface StoreOption {
 export interface FleetStore extends StoreOption {
   status?: "online" | "offline";
   lastSync?: string;
+  last_sync_at?: string | null;
   sales?: string;
   staff_count?: number;
   low_stock_alerts?: number;

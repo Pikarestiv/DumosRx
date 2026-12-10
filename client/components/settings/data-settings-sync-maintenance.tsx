@@ -15,7 +15,6 @@ export function DataSettingsSyncMaintenance({ handleForceFullResync }: DataSetti
   return (
     <>
       <SettingRow
-        inline
         title="Re-download everything"
         description="Use this if this device shows different data from your other devices after a normal sync. It can take a while on a big catalogue or a slow connection."
       >

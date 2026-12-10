@@ -9,7 +9,7 @@ import { PERMISSION_CATALOG } from "@/lib/constants/permissions";
 import { canGrantPermission, isGroupEditable, type PermissionGrantScope } from "@/lib/permissions/grant-scope";
 import { useUnsavedEdit } from "@/lib/hooks/use-unsaved-edit";
 import type { PermissionGroupRow } from "@/lib/hooks/use-permission-groups";
-import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
+import { SETTINGS_CARD_SURFACE, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { RowActions, type RowMenuItem } from "@/components/settings/shared/row-actions";
 import { cn } from "@/lib/utils";
 import { RolePermissionGroups } from "./role-permission-groups";
@@ -46,8 +46,8 @@ export function RoleDetail({ group, ownGroupId, grantScope, onSave, onDuplicate,
 
   return (
     <section aria-label={group.name} className={cn(SETTINGS_CARD_SURFACE, "min-w-0 overflow-hidden", isEditing && "border-primary ring-1 ring-primary")}>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-5 sm:px-6 dark:border-slate-800">
-        <div className="min-w-0">
+      <div className={`${WRAP_ROW} items-start border-b border-slate-100 px-5 py-5 sm:px-6 dark:border-slate-800`}>
+        <div className={WRAP_ROW_TEXT}>
           <h2 className="text-lg font-semibold">{group.name}</h2>
           <p className="text-sm text-muted-foreground">
             {group.is_default ? "Built-in" : "Custom"} · {allowedCount} of {PERMISSION_CATALOG.length} permissions allowed

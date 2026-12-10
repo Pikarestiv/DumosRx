@@ -3755,6 +3755,8 @@ sent synchronously like `funnel:remind`).
 
 Those five actions act on the owner's account (`SubscriptionController::billingOwner()` via `getSubscriptionOwner()`), so a delegate's payment creates the owner's transaction and subscription, spends the owner's referral credits and shows the owner's history. `manage_billing` is not in the Admin default (`PermissionGroupSeeder`), and migration `2026_12_10_000001_strip_unused_manage_billing_from_permission_groups` removed it from every existing group with a `_version` bump. Danger zone and `/dashboard/reset` do not consult it. See DEC-015 and `tests/Feature/BillingAccessTest.php`.
 
+`/dashboard/reset` (cloud data reset) is owner-only through `BillingAccess::isOwner()` since DEC-016: the staff `admin` role gets 403 "Only the account owner can reset cloud data." `GET /stores` returns raw `Store` rows, so `status` there is the suspension column; the app derives Online / Offline from `last_sync_at` (`tests/Feature/StoreListSyncTimeTest.php`).
+
 ## `POST /subscription/verify-license` is scoped to the caller's own account
 
 The license key is not a secret in the threat model that matters here: `GET

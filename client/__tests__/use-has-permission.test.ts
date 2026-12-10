@@ -26,7 +26,7 @@ describe("hasPermission", () => {
     // Fallback reproduces checkCanProcessSales: manager/specialist/sales_staff/admin/store_owner grant it, auditor doesn't.
     expect(hasPermission({ role: "sales_staff" }, null, "process_sales")).toBe(true);
     expect(hasPermission({ role: "auditor" }, null, "process_sales")).toBe(false);
-    // Fallback reproduces checkCanFactoryReset: only admin/store_owner/super_admin.
+    // Fallback: only admin-tier roles hold factory_reset.
     expect(hasPermission({ role: "manager" }, null, "factory_reset")).toBe(false);
     expect(hasPermission({ role: "admin" }, null, "factory_reset")).toBe(true);
   });

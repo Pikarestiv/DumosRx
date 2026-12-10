@@ -37,7 +37,7 @@ export function ProductPerformanceMobileList({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex items-center gap-1.5 overflow-x-auto touch-hide-scrollbar pb-0.5">
         <span className="text-[11px] font-medium text-muted-foreground shrink-0 mr-1">
           Sort:
         </span>

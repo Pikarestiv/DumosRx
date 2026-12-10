@@ -65,7 +65,7 @@ export function ScrollFade({ children, className, containerClassName }: ScrollFa
 interface HorizontalScrollFadeProps {
   children: ReactNode;
   /** Classes for the scrolling strip itself - the strip's existing
-   * `flex overflow-x-auto ... hide-scrollbar` classes move here. */
+   * `flex overflow-x-auto ... touch-hide-scrollbar` classes move here. */
   className?: string;
   /** Classes for the positioning wrapper. */
   containerClassName?: string;

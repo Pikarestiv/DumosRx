@@ -3,7 +3,7 @@
 import { OnlineStorefrontCard } from "@/components/settings/store/online-storefront-card";
 import { OnlinePaymentsSection } from "@/components/settings/store/online-payments-section";
 import { EnterpriseBadge } from "@/components/settings/store/enterprise-badge";
-import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
+import { SETTINGS_CARD_SURFACE, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import type { SettingsState } from "@/hooks/use-settings";
 
@@ -14,8 +14,8 @@ export function OnlineStorePanel(s: SettingsState) {
     <>
       <OnlineStorefrontCard localStoreSlug={s.localStoreSlug} onlineStoreEnabled={s.onlineStoreEnabled} />
       {s.storeProfile && !storefrontEntitlements.checkout_paystack && (
-        <div className={`flex flex-wrap items-center justify-between gap-2 p-4 text-sm ${SETTINGS_CARD_SURFACE}`}>
-          <span>Taking card payments on your storefront is part of the Enterprise plan.</span>
+        <div className={`${WRAP_ROW} gap-2 p-4 text-sm ${SETTINGS_CARD_SURFACE}`}>
+          <span className={WRAP_ROW_TEXT}>Taking card payments on your storefront is part of the Enterprise plan.</span>
           <EnterpriseBadge />
         </div>
       )}

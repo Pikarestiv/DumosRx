@@ -74,7 +74,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Questions about your plan? Your account manager's details sit at the bottom of the Plan tab, with Call and WhatsApp buttons.",
     ],
     proTip:
-      "Manage billing is off for every role, Admin included, until you turn it on in Settings > Roles. Someone with it pays for your account, not their own, and the Danger zone stays yours.",
+      "Manage billing is off for every role, Admin included, until you turn it on in Settings > Roles. Someone with it pays for your account, not their own, and the Danger zone stays yours. Staff without it see 'Contact account manager' wherever a plan link would be.",
     videoPlaceholderText: "Video Walkthrough: Reading your plan, subscribing and using a coupon",
   },
   {

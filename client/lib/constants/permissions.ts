@@ -112,7 +112,7 @@ export const DEFAULT_GROUP_PERMISSIONS: Record<
     "view_stock_quantities",
     "edit_batch_details",
     // NOT: view_activity_log, manage_roles_permissions, manage_billing, factory_reset
-    // (checkCanViewAllActivity/checkCanFactoryReset both exclude "manager" today)
+    // (checkCanViewAllActivity excludes "manager"; cloud reset is owner-only)
   ],
   specialist: [
     "process_sales",

@@ -117,7 +117,7 @@ export function DashboardQuickActions() {
       </CardHeader>
 
       <CardContent className="p-0">
-        <HorizontalScrollFade className="flex overflow-x-auto sm:grid sm:grid-cols-2 gap-4 pb-0 hide-scrollbar snap-x snap-mandatory -mx-0 sm:mx-0 px-0">
+        <HorizontalScrollFade className="flex overflow-x-auto sm:grid sm:grid-cols-2 gap-4 pb-0 touch-hide-scrollbar snap-x snap-mandatory -mx-0 sm:mx-0 px-0">
           {visibleActions.map((action) => (
             <QuickActionCard key={action.label} action={action} />
           ))}

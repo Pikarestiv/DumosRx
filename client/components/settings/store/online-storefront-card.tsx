@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { SettingsCard } from "@/components/settings/shared/settings-card";
+import { SettingsCard, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { STOREFRONT_BASE_URL } from "@/lib/constants";
 import { ACCOUNT_MANAGER_ROUTE } from "@/lib/constants/settings-tabs";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
@@ -64,8 +64,8 @@ export function OnlineStorefrontCard({
 
   const addressPanel = (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 break-all rounded-xl border bg-slate-50 px-3 py-2 font-mono text-sm dark:bg-slate-800/60">{url}</span>
+      <div className={`${WRAP_ROW} justify-start gap-2`}>
+        <span className={`${WRAP_ROW_TEXT} break-all rounded-xl border bg-slate-50 px-3 py-2 font-mono text-sm dark:bg-slate-800/60`}>{url}</span>
         <Button variant="outline" type="button" onClick={handleCopy}>
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           Copy link
@@ -84,8 +84,8 @@ export function OnlineStorefrontCard({
           <StorefrontAppearance />
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm">
-          <span>Your account manager switches the store on for you.</span>
+        <div className={`${WRAP_ROW} gap-2 rounded-xl bg-primary/5 px-4 py-3 text-sm`}>
+          <span className={WRAP_ROW_TEXT}>Your account manager switches the store on for you.</span>
           <Link href={ACCOUNT_MANAGER_ROUTE} className="font-medium text-primary hover:underline">
             Contact account manager →
           </Link>

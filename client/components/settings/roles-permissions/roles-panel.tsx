@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { usePermissionGroups } from "@/lib/hooks/use-permission-groups";
 import { useHasPermission, useOwnGrantScope, useOwnPermissionGroupId } from "@/lib/hooks/use-permissions";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
-import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
+import { SETTINGS_CARD_SURFACE, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { cn } from "@/lib/utils";
 import { PermissionMatrix } from "./permission-matrix";
 import { NewGroupDialog } from "./new-group-dialog";
@@ -34,8 +34,8 @@ export function RolesPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">What each kind of staff member can do. Roles apply across all branches.</p>
+      <div className={WRAP_ROW}>
+        <p className={`${WRAP_ROW_TEXT} text-sm text-muted-foreground`}>What each kind of staff member can do. Roles apply across all branches.</p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setComparing((value) => !value)}>
             {comparing ? "Back to one role" : "Compare all roles"}

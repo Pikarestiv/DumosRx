@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SegmentedControl } from "@/components/settings/shared/settings-controls";
+import { WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useSystemConfigStore } from "@/lib/store/system-config-store";
@@ -193,8 +194,8 @@ export function SubscriptionPlans() {
         }
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-semibold">Compare plans</h2>
+      <div className={WRAP_ROW}>
+        <h2 className={`${WRAP_ROW_TEXT} text-lg font-semibold`}>Compare plans</h2>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <CouponInput
             couponCode={couponCode}

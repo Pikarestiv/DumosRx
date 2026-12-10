@@ -43,7 +43,7 @@ export function StockBatchMetrics({
 
   return (
     <div className="-mx-4 sm:mx-0 px-4 sm:px-0">
-      <HorizontalScrollFade className="flex overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 pb-4 sm:pb-0 hide-scrollbar snap-x snap-mandatory">
+      <HorizontalScrollFade className="flex overflow-x-auto sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 pb-4 sm:pb-0 touch-hide-scrollbar snap-x snap-mandatory">
 
         {/* Total Stock Value — cashiers don't manage inventory, so this is
          * swapped for a metric that's actually theirs: today's own sales. */}

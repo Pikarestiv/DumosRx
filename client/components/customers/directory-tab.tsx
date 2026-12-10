@@ -137,7 +137,7 @@ export function DirectoryTab({
   ];
 
   const FilterChips = (
-    <div className="flex gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+    <div className="flex gap-2 overflow-x-auto touch-hide-scrollbar">
       {filterChips.map((c) => (
         <button
           key={c.key}

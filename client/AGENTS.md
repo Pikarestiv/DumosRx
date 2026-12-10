@@ -6345,8 +6345,8 @@ same tab session still gets its own fresh one-time retry.
   `components/ui/scroll-to-top-button.tsx`). `ScrollFade` (top/bottom) and
   `HorizontalScrollFade` (left/right) are the house cue for a clipped
   scroll region; the horizontal one exists specifically for the
-  `.hide-scrollbar` metric/card strips, which by design have no scrollbar
-  to give the game away. `ScrollToTopButton` takes the *same* ref the list's
+  `.touch-hide-scrollbar` metric/card strips, which have no scrollbar on
+  touch screens to give the game away (mouse users still get one). `ScrollToTopButton` takes the *same* ref the list's
   `useVirtualizer` holds and portals a fixed button measured off that
   element's bounding rect (the lists sit inside cards with their own
   overflow/transform contexts, which would clip or re-anchor an absolute
@@ -6479,18 +6479,26 @@ same tab session still gets its own fresh one-time retry.
     `CatalogList` tests must stub both dialogs (as they already stub
     `RequestItemDialog`) or they need a `QueryClientProvider`.
 
-- **Scrolling on desktop: two opt-in mechanisms, neither global.**
-  - `.stable-scrollbar` (`app/globals.css`) forces a thin, always-visible,
-    theme-coloured scrollbar with `scrollbar-gutter: stable`. macOS hides
-    overlay scrollbars until a two-finger trackpad gesture reveals them, so
-    on a mouse — or before the first scroll — a scrollable region looked
-    like a clipped one. Applied deliberately to the Catalog list and detail
-    panel, the Movements and Adjustments lists, the Adjust Stock items
-    table, the Add/Edit Product modal body, and the combobox dropdowns it
-    feeds (product, category, strength/size, supplier, transfer picker).
-    This replaced a blanket `* { scrollbar-width: thin; ... }` rule that
-    restyled every scroller in the app, including ones nobody had looked
-    at; add the class to a container rather than widening the selector.
+- **Scrollbars are native (DEC-017, 2026-12-10).**
+  - `app/globals.css` sets one base rule: `* { scrollbar-width: thin;
+    scrollbar-color: <muted-foreground at 45%> transparent }`, plus a slim
+    `::-webkit-scrollbar` fallback (8px, same colour, round thumb) for
+    browsers that ignore the standard properties. No JS scrollbar library,
+    no shadcn `ScrollArea`, no custom thumb behaviour. `web/app/globals.css`
+    holds the same block; keep the two in step.
+  - `.stable-scrollbar` now only reserves the gutter (`scrollbar-gutter:
+    stable`) so content doesn't shift; it no longer paints a thick
+    `--primary` thumb (the settings sidebar looked wrong with it).
+  - Never force-hide a scrollbar. The only exception is `.touch-hide-scrollbar`,
+    which hides it under `(pointer: coarse)` only, for horizontal strips
+    where swiping is the affordance: `TabsList` (clipped last tab),
+    `HorizontalScrollFade` metric strips (edge fades: customers insights,
+    dashboard stats and quick actions, expense insights, POS category/product
+    rows, daily close and stock batch metrics), snap card strips
+    (`bi-key-metrics`, `transaction-metrics`), filter chip rows
+    (`product-performance-mobile-list`, customers directory), the status
+    filter `TabsList`s, the mobile settings header badge strip, and the two
+    web admin tab strips. Mouse and trackpad users always see the native bar.
   - `useArrowKeyScroll(ref)` (`lib/hooks/use-arrow-key-scroll.ts`) makes the
     arrow keys scroll one container the way a browser scrolls a plain page,
     for tabs whose content lives in an `overflow-auto` div rather than the
@@ -7400,14 +7408,10 @@ no host-supplied callback.
   `className` lands on the element that actually scrolls and carries padding.
   Swapping them collapses the message list to zero height inside a flex
   parent.
-- **The message list uses `hover-scrollbar`, not `stable-scrollbar`.** Both
-  live in `app/globals.css` and tint the thumb with `--primary`, but
-  `stable-scrollbar` (used by the 11 other scrollable panels in the app) is
-  always visible; `hover-scrollbar` keeps the same reserved gutter and width
-  so there's no layout shift, but the thumb stays transparent until
-  `:hover`/`:focus-within`. Deliberate: the assistant panel is a small,
-  short-lived overlay where an always-visible scrollbar reads as more
-  chrome than needed, unlike the app's persistent full-page tables.
+- **The message list uses `stable-scrollbar`** (native thin scrollbar with a
+  reserved gutter). The old hover-only `hover-scrollbar` was removed with
+  DEC-017: a scrollbar that appears only on hover hides the affordance from
+  mouse users.
 - **The message list scrolls itself.** `assistant-message-list.tsx` keeps a
   `bottomRef` sentinel `<div>` after the thinking indicator and
   `scrollIntoView({ behavior: "smooth", block: "end" })`s it on every change

@@ -131,7 +131,7 @@ export function DashboardHeader({ onOpenFeedback }: DashboardHeaderProps) {
       <div className="mt-3 flex items-center justify-between w-full gap-2">
         {isSettingsRoute ? (
           <>
-            <div className="flex-1 overflow-x-auto overflow-y-hidden no-scrollbar">
+            <div className="flex-1 overflow-x-auto overflow-y-hidden touch-hide-scrollbar">
               <UserProfileBadge />
             </div>
 

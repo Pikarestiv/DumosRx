@@ -25,7 +25,7 @@ export function PrescriptionStatusFilter({
     <div>
       <div className="lg:hidden">
         <Tabs value={value} onValueChange={onChange} variant="chips">
-          <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden hide-scrollbar">
+          <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden touch-hide-scrollbar">
             {filters.map((f) => (
               <TabsTrigger
                 key={f.value}
@@ -40,7 +40,7 @@ export function PrescriptionStatusFilter({
       </div>
       <div className="hidden lg:block">
         <Tabs value={value} onValueChange={onChange}>
-          <TabsList className="w-max justify-start overflow-x-auto overflow-y-hidden hide-scrollbar">
+          <TabsList className="w-max justify-start overflow-x-auto overflow-y-hidden touch-hide-scrollbar">
             {filters.map((f) => (
               <TabsTrigger key={f.value} value={f.value}>
                 {f.label}

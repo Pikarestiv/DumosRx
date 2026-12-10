@@ -1633,11 +1633,9 @@ before rendering it.
 ### Store Details: bounded lists, the storefront switch, separators (2026-10-10)
 
 **Long lists on this page get a max height and their own scroll, using the
-house `stable-scrollbar` utility** — now defined in `app/globals.css`, copied
-verbatim from `client/app/globals.css`, which carries the rationale for every
-declaration. Keep the two copies in step and don't write a second scrollbar
-style; `web/` had none before this, which is the only reason the class was
-added here at all.
+house `stable-scrollbar` utility**, which since DEC-017 only reserves the
+gutter; the scrollbar itself is the native thin one set in `app/globals.css`
+(same block as `client/app/globals.css`, keep them in step).
 
 Which lists are capped is a judgement about the server's own limit, not a
 blanket rule:
@@ -2349,8 +2347,9 @@ badge has to be right on the Overview tab too.
 The strip follows `app/admin/activity/page.tsx`'s shape
 (`mb-4 bg-muted w-full flex overflow-x-auto whitespace-nowrap justify-start p-1 h-12 gap-1`;
 `app/admin/communications/page.tsx` uses a different one — follow activity).
-Do **not** copy `no-scrollbar` from anywhere: it is defined nowhere in this
-package and is a dead class. Triggers are `px-4 shrink-0 gap-2 min-h-11`, and
+For a strip like this use `touch-hide-scrollbar` (hidden on touch screens only;
+see `client/AGENTS.md` "Scrollbars are native"), never a class that hides the
+scrollbar for mouse users. Triggers are `px-4 shrink-0 gap-2 min-h-11`, and
 because "Sync · 2 devices disagree" overflows 360px the strip scrolls; a mount
 effect calls `scrollIntoView({ inline: "nearest", block: "nearest" })` on the
 active trigger so a deep link to `?tab=activity` on a phone does not open with

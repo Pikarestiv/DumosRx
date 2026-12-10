@@ -37,7 +37,7 @@ export function BIKeyMetrics({
       <div className="-mx-4 sm:mx-0 px-4 sm:px-0">
         <HorizontalScrollFade
           className={cn(
-            "flex overflow-x-auto sm:grid sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-4 pb-4 sm:pb-0 hide-scrollbar snap-x snap-mandatory",
+            "flex overflow-x-auto sm:grid sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-4 pb-4 sm:pb-0 touch-hide-scrollbar snap-x snap-mandatory",
             METRIC_GRID_COLS[canViewFinancialReports ? 5 : 4],
           )}
         >

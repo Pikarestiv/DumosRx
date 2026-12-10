@@ -37,6 +37,7 @@ export function getSubscriptionPlans(
   const limitLabel = (tierKey: string, limitKey: string, singular: string, fallback: number) => {
     const value = tiers[tierKey]?.limits?.[limitKey];
     if (value === -1) return `Unlimited ${singular}`;
+    if (value === 0) return `No ${singular.toLowerCase().replace(/(account|device)$/, "$1s")}`;
     return `Up to ${value ?? fallback} ${singular}`;
   };
 

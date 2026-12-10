@@ -25,4 +25,17 @@ describe('getSubscriptionPlans', () => {
     const enterprise = plans.find((p) => p.id === 'enterprise');
     expect(enterprise?.features).toContain('Unlimited Connected Devices');
   });
+
+  it('says "No staff accounts" for a limit of 0 instead of "Up to 0 Staff Account"', () => {
+    const config = { tiers: { free: { limits: { staff: 0 } } } };
+    const plans = getSubscriptionPlans(config, false, formatPrice);
+    const free = plans.find((p) => p.id === 'free');
+    expect(free?.features).toContain('No staff accounts');
+    expect(free?.features.join(' ')).not.toMatch(/Up to 0/);
+  });
+
+  it('describes Enterprise for retail chains, not only pharmacies', () => {
+    const plans = getSubscriptionPlans(null, false, formatPrice);
+    expect(plans.find((p) => p.id === 'enterprise')?.description).toMatch(/retail chains/);
+  });
 });

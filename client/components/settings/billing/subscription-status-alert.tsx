@@ -1,69 +1,94 @@
 "use client";
 
-import { ShieldAlert, Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
 import type { SubscriptionStatus } from "@/lib/types/subscription-plans";
+import { cn } from "@/lib/utils";
 
-function capitalizeFirstLetter(value: string) {
+const RING_DAYS = 30;
+
+function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-export function SubscriptionStatusAlert({ subStatus }: { subStatus: SubscriptionStatus | undefined }) {
+function DaysRing({ days }: { days: number }) {
+  const r = 26;
+  const circumference = 2 * Math.PI * r;
+  const filled = Math.min(days, RING_DAYS) / RING_DAYS;
+  return (
+    <div className="relative h-16 w-16 shrink-0" aria-hidden>
+      <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
+        <circle cx="32" cy="32" r={r} strokeWidth="6" className="fill-none stroke-amber-100 dark:stroke-amber-950" />
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - filled)}
+          className="fill-none stroke-amber-500"
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-amber-700 dark:text-amber-300">
+        {days}
+      </span>
+    </div>
+  );
+}
+
+interface SubscriptionStatusAlertProps {
+  subStatus: SubscriptionStatus | undefined;
+  onSubscribe?: () => void;
+  subscribeDisabled?: boolean;
+}
+
+export function SubscriptionStatusAlert({ subStatus, onSubscribe, subscribeDisabled }: SubscriptionStatusAlertProps) {
   if (!subStatus) return null;
 
-  if (subStatus.status === "inactive") {
-    return (
-      <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-lg flex items-start gap-3">
-        <ShieldAlert className="h-5 w-5 mt-0.5 shrink-0 text-red-600" />
-        <div className="space-y-1">
-          <p className="font-medium">No Active Subscription / Expired</p>
-          <p className="text-sm">
-            Upgrade or renew your plan below to ensure your cloud data remains protected.
-          </p>
+  const planName = capitalize(subStatus.plan || "Free");
+  const daysLeft = Math.max(0, Math.floor(Number(subStatus.days_remaining ?? 0)));
+  const isInactive = subStatus.status === "inactive";
+  const isTrial = subStatus.status === "active" && subStatus.is_trial === true;
+  const isFreePlan = subStatus.plan?.toLowerCase().includes("free");
+  const isExpiringSoon = subStatus.status === "active" && !isTrial && !isFreePlan && daysLeft < 7;
+  const needsAction = isInactive || isTrial || isExpiringSoon;
+
+  const badge = isInactive ? "Expired" : isTrial ? "Free trial" : "Current plan";
+  const message = isInactive
+    ? "You have no active subscription. Subscribe to keep cloud sync and backups running."
+    : isTrial
+      ? `${daysLeft} days left. Subscribe before it ends to keep cloud sync and backups running.`
+      : isExpiringSoon
+        ? `${daysLeft} days left. Renew to keep cloud sync and backups running.`
+        : isFreePlan
+          ? "Your data stays on this device. Choose a paid plan to sync it to the cloud."
+          : "Your subscription is active.";
+
+  return (
+    <section aria-label="Your plan" className={cn(SETTINGS_CARD_SURFACE, "flex flex-wrap items-center gap-4 px-5 py-5 sm:px-6")}>
+      {(isTrial || isExpiringSoon) && <DaysRing days={daysLeft} />}
+      <div className="min-w-0 flex-1 basis-64">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold">{planName}</h2>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-xs font-medium",
+              isInactive && "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300",
+              isTrial && "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
+              !isInactive && !isTrial && "bg-primary/10 text-primary",
+            )}
+          >
+            {badge}
+          </span>
         </div>
+        <p className="mt-1 text-sm text-muted-foreground">{message}</p>
       </div>
-    );
-  }
-
-  if (subStatus.status === "active") {
-    const daysLeft = Math.floor(Number(subStatus.days_remaining ?? 0));
-    const isTrial = subStatus.is_trial === true;
-    const isFreePlan = subStatus.plan?.toLowerCase().includes("free");
-    const isExpiringSoon = daysLeft < 7 && !isFreePlan;
-
-    if (isTrial || isExpiringSoon) {
-      return (
-        <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-lg flex items-start gap-3">
-          <ShieldAlert className="h-5 w-5 mt-0.5 shrink-0" />
-          <div className="space-y-1">
-            <p className="font-medium">
-              {isTrial
-                ? `You are on the ${capitalizeFirstLetter(subStatus.plan || "Free")} Trial (${daysLeft} Days Remaining)`
-                : `You are on the ${capitalizeFirstLetter(subStatus.plan ?? "")} Plan${isExpiringSoon ? ` (${daysLeft} Days Remaining)` : ""}`}
-            </p>
-            <p className="text-sm">
-              {isTrial
-                ? "Upgrade or subscribe to a paid plan below to ensure your cloud data remains protected."
-                : "Your subscription is expiring soon. Please renew to ensure your cloud data remains protected."}
-            </p>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div className={`${isFreePlan ? "bg-slate-50 border-slate-200 text-slate-800" : "bg-green-50 border-green-200 text-green-800"} border p-4 rounded-lg flex items-start gap-3`}>
-        <Check className={`h-5 w-5 mt-0.5 shrink-0 ${isFreePlan ? "text-slate-600" : "text-green-600"}`} />
-        <div className="space-y-1">
-          <p className="font-medium">You are on the {capitalizeFirstLetter(subStatus.plan ?? "")} Plan</p>
-          <p className="text-sm">
-            {isFreePlan
-              ? "Your local standalone workspace is active and ready. Upgrade to sync your data to the cloud."
-              : "Your subscription is active. Thank you for protecting your cloud data with DumosRx."}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return null;
+      {needsAction && !isFreePlan && onSubscribe && (
+        <Button onClick={onSubscribe} disabled={subscribeDisabled}>
+          Subscribe to {planName}
+        </Button>
+      )}
+    </section>
+  );
 }

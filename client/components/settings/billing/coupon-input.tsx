@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import type { AppliedCoupon } from "@/lib/types/subscription-plans";
@@ -21,12 +22,22 @@ export function CouponInput({
   validatingCoupon,
   handleValidateCoupon,
 }: CouponInputProps) {
+  const [open, setOpen] = useState(false);
+  if (!open && !appliedCoupon) {
+    return (
+      <Button variant="link" className="h-auto p-0" onClick={() => setOpen(true)}>
+        Have a coupon?
+      </Button>
+    );
+  }
   return (
     <div className="flex items-center gap-2 w-full sm:w-auto">
       <div className="flex-1 sm:w-56 relative">
         <input
           type="text"
-          placeholder="Have a coupon code?"
+          placeholder="Coupon code"
+          aria-label="Coupon code"
+          autoFocus
           value={couponCode}
           onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
           disabled={validatingCoupon || appliedCoupon !== null}

@@ -1,4 +1,4 @@
-type ProfileKey =
+export type ProfileKey =
   | "name"
   | "logo_url"
   | "address"

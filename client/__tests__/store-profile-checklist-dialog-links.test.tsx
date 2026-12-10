@@ -29,12 +29,14 @@ describe("Store profile checklist rows", () => {
   });
 
   it.each([
-    [/Business Name/, "/settings/business-info#store-name"],
-    [/Store Address/, "/settings/business-info#address"],
-    [/Phone Number/, "/settings/business-info#phone"],
-    [/Email Address/, "/settings/business-info#email"],
-    [/Store Logo/, "/settings/business-info#business-logo"],
-    [/PCN License/, "/settings/business-info#pcn"],
+    [/^Business name/, "/settings/business-info#store-name"],
+    [/^Logo/, "/settings/business-info#business-logo"],
+    [/^Address/, "/settings/business-info#address"],
+    [/^Phone number/, "/settings/business-info#phone"],
+    [/^Email/, "/settings/business-info#email"],
+    [/^Business registration number/, "/settings/business-info#registration-number"],
+    [/^TIN/, "/settings/business-info#tax-number"],
+    [/^PCN licence number/, "/settings/business-info#pcn"],
   ])("closes the dialog and opens the exact field for %s", (name, url) => {
     const onOpenChange = renderDialog();
 
@@ -44,9 +46,21 @@ describe("Store profile checklist rows", () => {
     expect(routerPush).toHaveBeenCalledWith(url);
   });
 
+  it("counts the same items as the Business Info page", () => {
+    renderDialog();
+    expect(screen.getByText("2 of 8 details provided")).toBeTruthy();
+    expect(screen.getByText("25%")).toBeTruthy();
+  });
+
+  it("treats a store with no saved type as a pharmacy, as the Business Info page does", () => {
+    store.profile = { ...store.profile, store_type: null };
+    renderDialog();
+    expect(screen.getByRole("button", { name: /^PCN licence number/ })).toBeTruthy();
+  });
+
   it("lets a done row be opened too, as a focusable native button", () => {
     renderDialog();
-    const doneRow = screen.getByRole("button", { name: /Business Name.*Done/ });
+    const doneRow = screen.getByRole("button", { name: /^Business name.*Done/ });
 
     expect(doneRow.tagName).toBe("BUTTON");
     expect(doneRow.getAttribute("type")).toBe("button");
@@ -59,7 +73,7 @@ describe("Store profile checklist rows", () => {
   it("has no PCN row for a store that is not a pharmacy", () => {
     store.profile = { ...store.profile, store_type: "supermarket" };
     renderDialog();
-    expect(screen.queryByRole("button", { name: /PCN License/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^PCN licence number/ })).toBeNull();
   });
 
   it("keeps the footer buttons going to the Business Info page and closing", () => {

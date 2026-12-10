@@ -78,7 +78,7 @@ export default function SettingsPage({ isIndex }: { isIndex?: boolean }) {
       <aside
         ref={asideRef}
         onScroll={handleNavScroll}
-        className="hidden md:flex md:flex-col w-full md:w-60 flex-shrink-0 h-full min-h-0 overflow-y-auto stable-scrollbar p-3 pr-2"
+        className="hidden md:flex md:flex-col w-full md:w-70 flex-shrink-0 h-full min-h-0 overflow-y-auto stable-scrollbar p-3 pr-2"
       >
         <SettingsTabNav isAdmin={s.isAdmin} canAccessTab={s.canAccessTab} branchSwitcher={branchSwitcher} />
       </aside>

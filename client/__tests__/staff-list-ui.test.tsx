@@ -102,10 +102,10 @@ describe("StaffList row affordances", () => {
   });
 
   it("never offers Delete on a main account, and no menu at all for the owner or default-admin", () => {
-    expect(labels(staff({ role: "admin", store_id: null }), true)).toEqual(["Edit", "Disable sign-in"]);
+    expect(labels(staff({ role: "admin", store_id: undefined }), true)).toEqual(["Edit", "Disable sign-in"]);
     expect(labels(staff({ id: "default-admin", username: "admin", role: "admin" }))).toEqual([]);
 
-    renderList([staff({ id: "o1", first_name: "Olu", last_name: "Owner", role: "store_owner", store_id: null })]);
+    renderList([staff({ id: "o1", first_name: "Olu", last_name: "Owner", role: "store_owner", store_id: undefined })]);
     expect(screen.queryAllByRole("button", { name: /More actions for Olu Owner/ })).toHaveLength(0);
   });
 });

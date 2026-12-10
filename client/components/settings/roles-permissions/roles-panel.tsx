@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Lock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePermissionGroups } from "@/lib/hooks/use-permission-groups";
 import { useHasPermission, useOwnGrantScope, useOwnPermissionGroupId } from "@/lib/hooks/use-permissions";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
@@ -49,7 +51,22 @@ export function RolesPanel() {
         <PermissionMatrix />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
-          <nav aria-label="Roles" className={cn(SETTINGS_CARD_SURFACE, "h-fit p-2")}>
+          <div className="grid gap-2 lg:hidden">
+            <Label htmlFor="role-picker">Role</Label>
+            <Select value={selected?.id ?? ""} onValueChange={setSelectedId}>
+              <SelectTrigger id="role-picker" className="h-11 w-full bg-white text-base font-semibold dark:bg-slate-900">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {groups.map((group) => (
+                  <SelectItem key={group.id} value={group.id}>
+                    {group.name} · {group.is_default ? "Built-in" : "Custom"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <nav aria-label="Roles" className={cn(SETTINGS_CARD_SURFACE, "hidden h-fit p-2 lg:block")}>
             <div className="flex items-center justify-between rounded-xl px-3 py-2.5">
               <div>
                 <p className="text-sm font-semibold">Store owner</p>

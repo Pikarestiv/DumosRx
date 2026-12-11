@@ -57,6 +57,7 @@ export function ProductBasicInfoFields({
                   onInputChange("manufacturer", option.manufacturer || "");
                   onInputChange("strength", option.strength || "");
                   onInputChange("dosageForm", option.dosageForm || "");
+                  if (option.nafdacNumber) onInputChange("nafdacNumber", option.nafdacNumber);
                   if (option.category) onInputChange("category", option.category);
                 }
               }}

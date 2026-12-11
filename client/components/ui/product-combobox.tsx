@@ -31,6 +31,7 @@ export interface SelectedProduct {
   manufacturer?: string;
   strength?: string;
   dosageForm?: string;
+  nafdacNumber?: string;
   stock_quantity?: number;
   stock_owed?: number;
   reorder_level?: number | null;

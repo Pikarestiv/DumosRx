@@ -19,6 +19,7 @@ export function getGlobalSuggestions(isPharmacy: boolean): SelectedProduct[] {
         manufacturer?: string;
         strength?: string;
         dosageForm?: string;
+        nafdacNumber?: string;
       }[]
     ).forEach((prod) => {
       list.push({
@@ -28,6 +29,7 @@ export function getGlobalSuggestions(isPharmacy: boolean): SelectedProduct[] {
         manufacturer: prod.manufacturer,
         strength: prod.strength,
         dosageForm: prod.dosageForm,
+        nafdacNumber: prod.nafdacNumber,
       });
     });
   }

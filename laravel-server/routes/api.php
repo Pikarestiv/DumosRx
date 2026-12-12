@@ -154,6 +154,7 @@ Route::prefix('v1')->group(function () {
             });
 
             Route::post('/app/relink-code', [\App\Http\Controllers\Api\App\TillRelinkController::class, 'create']);
+            Route::get('/app/catalog/nafdac', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'index']);
 
             Route::prefix('sessions')->group(function () {
                 Route::get('/', [SessionController::class, 'index']);

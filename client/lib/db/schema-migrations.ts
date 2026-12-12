@@ -951,6 +951,34 @@ async function ensureProductAddonTable(adapter: DbAdapter): Promise<void> {
   )`);
 }
 
+async function ensureNafdacCatalogTable(adapter: DbAdapter): Promise<void> {
+  await adapter.run(`CREATE TABLE IF NOT EXISTS nafdac_catalog (
+    greenbook_product_id INTEGER PRIMARY KEY,
+    product_name TEXT NOT NULL,
+    normalized_name TEXT NOT NULL,
+    registration_number TEXT NOT NULL,
+    normalized_nrn TEXT NOT NULL,
+    category TEXT,
+    active_ingredients TEXT,
+    strength TEXT,
+    dosage_form TEXT,
+    route TEXT,
+    pack_size TEXT,
+    manufacturer_name TEXT,
+    applicant_name TEXT,
+    marketing_category TEXT,
+    atc_code TEXT,
+    status TEXT,
+    catalog_version INTEGER DEFAULT 1
+  )`);
+  await adapter.run(
+    `CREATE INDEX IF NOT EXISTS idx_nafdac_catalog_nrn ON nafdac_catalog(normalized_nrn)`,
+  );
+  await adapter.run(
+    `CREATE INDEX IF NOT EXISTS idx_nafdac_catalog_name ON nafdac_catalog(normalized_name)`,
+  );
+}
+
 // The full, ordered migration sequence initDatabase() applies to an existing local database, identical on both backends.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-schema-migrations-ts-L964
 export async function runSchemaMigrations(
@@ -959,6 +987,7 @@ export async function runSchemaMigrations(
 ): Promise<void> {
   await ensureServiceTables(adapter);
   await ensureProductAddonTable(adapter);
+  await ensureNafdacCatalogTable(adapter);
   await runSyncColumnMigrations(adapter, SYNC_COLUMN_MIGRATIONS);
   await backfillStoreIdOnLegacyRows(adapter);
   await backfillReceiptContactVisibility(adapter);

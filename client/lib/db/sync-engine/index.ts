@@ -18,6 +18,7 @@ import { getValidColumns } from "./schema";
 import { getSyncQueueBreakdown } from "@/lib/db/queries/setup";
 import { pruneSyncedAuditLogs } from "../retention";
 import { devLog } from "@/lib/utils/dev-log";
+import { syncNafdacCatalogFromServer } from "@/lib/db/queries/nafdac-catalog";
 import { APP_EVENTS, emitAppEvent } from "@/lib/events";
 import { logCrash } from "@/lib/utils/error-logger";
 import {
@@ -187,6 +188,9 @@ async function runSync(
     if (isWriterTab()) {
       await pruneSyncedAuditLogs().catch((err) =>
         console.error("Failed to prune local audit logs", err),
+      );
+      await syncNafdacCatalogFromServer().catch((err) =>
+        devLog("[Sync] NAFDAC catalog sync skipped:", err),
       );
     }
 

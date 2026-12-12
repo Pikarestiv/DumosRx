@@ -317,6 +317,42 @@ class ApiClient extends FleetBillingApiClient {
     return response.data;
   }
 
+  async getNafdacCatalogPage(params: {
+    since?: number;
+    afterId?: number;
+    perPage?: number;
+  }) {
+    const search = new URLSearchParams();
+    if (params.since && params.since > 0) search.set("since", String(params.since));
+    if (params.afterId && params.afterId > 0) search.set("after_id", String(params.afterId));
+    if (params.perPage && params.perPage > 0) search.set("per_page", String(params.perPage));
+    const qs = search.toString();
+    return this.request<{
+      version: number;
+      has_more: boolean;
+      next_after_id: number | null;
+      items: Array<{
+        greenbook_product_id: number;
+        product_name: string;
+        normalized_name: string;
+        registration_number: string;
+        normalized_nrn: string;
+        category: string | null;
+        active_ingredients: string | null;
+        strength: string | null;
+        dosage_form: string | null;
+        route: string | null;
+        pack_size: string | null;
+        manufacturer_name: string | null;
+        applicant_name: string | null;
+        marketing_category: string | null;
+        atc_code: string | null;
+        status: string | null;
+        catalog_version: number;
+      }>;
+    }>(`/app/catalog/nafdac${qs ? `?${qs}` : ""}`);
+  }
+
   async getProductImageConfig() {
     return this.request<ProductImageServerConfig>("/app/product-images/config", { headers: syncHeaders() });
   }

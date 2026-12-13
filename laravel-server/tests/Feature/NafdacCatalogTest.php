@@ -116,4 +116,42 @@ class NafdacCatalogTest extends TestCase
         $upToDate = $this->actingAs($this->user)->getJson('/api/v1/app/catalog/nafdac?since=1')->assertOk();
         $this->assertCount(0, $upToDate->json('items'));
     }
+
+    public function test_gtin_nafdac_barcode_bridge_records_store_links_and_resolves_consensus_match(): void
+    {
+        $importer = app(NafdacCatalogImportService::class);
+        $importer->importRecords([
+            [
+                'productId' => 10,
+                'productName' => 'Emzor Paracetamol',
+                'registrationNumber' => '04-1234',
+                'category' => 'Drugs',
+                'activeIngredients' => 'Paracetamol',
+                'strength' => '500 mg',
+                'dosageForm' => 'Tablet',
+                'status' => 'Active',
+            ],
+        ]);
+
+        $this->actingAs($this->user)
+            ->getJson('/api/v1/app/catalog/nafdac/barcode/6151234567890')
+            ->assertOk()
+            ->assertJsonPath('match', null);
+
+        $this->actingAs($this->user)
+            ->withHeader('X-Store-Id', 'store-a')
+            ->postJson('/api/v1/app/catalog/nafdac/barcode-link', [
+                'barcode' => '6151234567890',
+                'nafdac_number' => '041234',
+            ])
+            ->assertOk()
+            ->assertJsonPath('linked', true)
+            ->assertJsonPath('greenbook_product_id', 10);
+
+        $this->actingAs($this->user)
+            ->getJson('/api/v1/app/catalog/nafdac/barcode/6151234567890')
+            ->assertOk()
+            ->assertJsonPath('match.product_name', 'Emzor Paracetamol')
+            ->assertJsonPath('match.registration_number', '04-1234');
+    }
 }

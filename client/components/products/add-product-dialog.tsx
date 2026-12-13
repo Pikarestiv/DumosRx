@@ -25,6 +25,8 @@ import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { useDuplicateProducts } from "@/lib/hooks/use-duplicate-products";
 import { useOnlineListingCap } from "@/lib/hooks/use-online-listing-cap";
 import { overCapMessage, refusesNewListing } from "@/lib/utils/storefront-entitlements";
+import { apiClient } from "@/lib/api/client";
+import { normalizeNrn } from "@/lib/db/queries/nafdac-catalog";
 import { toast } from "sonner";
 import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
 
@@ -181,6 +183,15 @@ export function AddProductDialog({
     // Only clear the form once the caller reports the save succeeded — otherwise a failed save would wipe everything the user…
     // Rationale: docs/CLIENT_COMMENTS.md#line-components-products-add-product-dialog-tsx-L246
     onAddProduct(payload, keepOpen, () => {
+      if (
+        isPharmacy &&
+        formData.barcode.trim().length >= 6 &&
+        normalizeNrn(formData.nafdacNumber).length >= 4
+      ) {
+        void apiClient
+          .linkNafdacBarcode(formData.barcode.trim(), formData.nafdacNumber)
+          .catch(() => {});
+      }
       if (!editingProduct) {
         rememberLastCategory(formData.category);
         addonsState.resetForNextCreate();

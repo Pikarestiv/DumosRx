@@ -24,6 +24,16 @@ if (!window.matchMedia) {
   })) as unknown as typeof window.matchMedia;
 }
 
+const { lookupNafdacByBarcodeMock, linkNafdacBarcodeMock } = vi.hoisted(() => ({
+  lookupNafdacByBarcodeMock: vi.fn(),
+  linkNafdacBarcodeMock: vi.fn(),
+}));
+vi.mock("@/lib/api/client", () => ({
+  apiClient: {
+    lookupNafdacByBarcode: lookupNafdacByBarcodeMock,
+    linkNafdacBarcode: linkNafdacBarcodeMock,
+  },
+}));
 vi.mock("idb-keyval", () => ({
   get: vi.fn(() => Promise.resolve(undefined)),
   set: vi.fn(() => Promise.resolve(undefined)),
@@ -88,6 +98,8 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
 
   beforeEach(() => {
     cleanup();
+    lookupNafdacByBarcodeMock.mockReset().mockResolvedValue({ match: null });
+    linkNafdacBarcodeMock.mockReset().mockResolvedValue({ linked: true });
     db.run("DELETE FROM nafdac_catalog; DELETE FROM products;");
     db.run(`
       INSERT INTO nafdac_catalog (
@@ -163,5 +175,32 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
     const continueBtn = await screen.findByRole("button", { name: /continue anyway/i });
     fireEvent.click(continueBtn);
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
+  });
+
+  it("links barcode and NAFDAC number to the GTIN bridge on save", async () => {
+    const onAddProduct = vi.fn((_p, _keepOpen, resetForm) => resetForm?.());
+    renderDialog(onAddProduct);
+
+    fireEvent.change(screen.getByRole("combobox", { name: /^name/i }), {
+      target: { value: "Zinnat Tablet" },
+    });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), {
+      target: { value: "3500" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
+    fireEvent.change(document.getElementById("barcode") as HTMLInputElement, {
+      target: { value: "6159876543210" },
+    });
+    fireEvent.change(await screen.findByLabelText(/nafdac/i), {
+      target: { value: "04-9123" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /add product/i }));
+    const continueBtn = await screen.findByRole("button", { name: /continue anyway/i });
+    fireEvent.click(continueBtn);
+
+    await waitFor(() =>
+      expect(linkNafdacBarcodeMock).toHaveBeenCalledWith("6159876543210", "04-9123"),
+    );
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { parseGs1Barcode } from "@/lib/utils/gs1-parser";
 import { lookupBarcodeMetadata } from "@/lib/utils/barcode-product-lookup";
+import { apiClient } from "@/lib/api/client";
 import type { Product } from "./types";
 
 interface Options {
@@ -41,7 +42,21 @@ export function useBarcodePrefill({ formData, onInputChange, isPharmacy, storeTy
     if (!code || isLookingUpBarcode) return;
     setIsLookingUpBarcode(true);
     try {
-      const hit = await lookupBarcodeMetadata(code);
+      const nafdacRes = isPharmacy
+        ? await apiClient.lookupNafdacByBarcode(code).catch(() => null)
+        : null;
+      const nafdacMatch = nafdacRes?.match ?? null;
+      const hit = nafdacMatch
+        ? {
+            name: nafdacMatch.product_name,
+            category: undefined,
+            manufacturer: nafdacMatch.manufacturer_name || nafdacMatch.applicant_name || undefined,
+            strength: nafdacMatch.strength ?? undefined,
+            genericName: nafdacMatch.active_ingredients ?? undefined,
+            dosageForm: nafdacMatch.dosage_form ?? undefined,
+            nafdacNumber: nafdacMatch.registration_number,
+          }
+        : await lookupBarcodeMetadata(code);
       if (!hit) {
         if (manual) toast.info("No catalog match found for this barcode. Enter product details manually.");
         return;
@@ -78,6 +93,11 @@ export function useBarcodePrefill({ formData, onInputChange, isPharmacy, storeTy
       if (isPharmacy && !latest.dosageForm?.trim() && hit.dosageForm) {
         onInputChange("dosageForm", hit.dosageForm);
         filledLabels.push("dosage form");
+        touchedAdditional = true;
+      }
+      if (isPharmacy && !latest.nafdacNumber?.trim() && "nafdacNumber" in hit && hit.nafdacNumber) {
+        onInputChange("nafdacNumber", hit.nafdacNumber);
+        filledLabels.push("NAFDAC no.");
         touchedAdditional = true;
       }
 

@@ -353,6 +353,29 @@ class ApiClient extends FleetBillingApiClient {
     }>(`/app/catalog/nafdac${qs ? `?${qs}` : ""}`);
   }
 
+  async lookupNafdacByBarcode(barcode: string) {
+    return this.request<{
+      match: {
+        greenbook_product_id: number;
+        product_name: string;
+        registration_number: string;
+        active_ingredients: string | null;
+        strength: string | null;
+        dosage_form: string | null;
+        manufacturer_name: string | null;
+        applicant_name: string | null;
+        status: string | null;
+      } | null;
+    }>(`/app/catalog/nafdac/barcode/${encodeURIComponent(barcode.trim())}`);
+  }
+
+  async linkNafdacBarcode(barcode: string, nafdacNumber: string) {
+    return this.request<{ linked: boolean }>(`/app/catalog/nafdac/barcode-link`, {
+      method: "POST",
+      body: JSON.stringify({ barcode: barcode.trim(), nafdac_number: nafdacNumber.trim() }),
+    });
+  }
+
   async getProductImageConfig() {
     return this.request<ProductImageServerConfig>("/app/product-images/config", { headers: syncHeaders() });
   }

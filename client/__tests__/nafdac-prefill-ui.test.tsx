@@ -1,0 +1,167 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import initSqlJs, { type Database } from "sql.js";
+import type { Product } from "@/components/products/types";
+
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+}
+if (!window.matchMedia) {
+  window.matchMedia = ((query: string) => ({
+    matches: true,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+vi.mock("idb-keyval", () => ({
+  get: vi.fn(() => Promise.resolve(undefined)),
+  set: vi.fn(() => Promise.resolve(undefined)),
+}));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/lib/db/queries/products", () => ({
+  getProductList: () => Promise.resolve([]),
+  getSupplierNames: () => Promise.resolve([]),
+}));
+vi.mock("@/lib/db/queries/categories", () => ({
+  getCategoryList: () => Promise.resolve([]),
+}));
+vi.mock("@/lib/context/store-context", async () => {
+  const { terminology } = await import("@/lib/context/store-terminology");
+  return {
+    useStore: () => ({
+      storeType: "pharmacy",
+      t: (key: string) => terminology("pharmacy")[key] || key,
+      storeProfile: {
+        currency: "NGN",
+        uppercase_display_enabled: 0,
+        store_type: "pharmacy",
+        online_store_enabled: 0,
+      },
+    }),
+  };
+});
+vi.mock("@/lib/hooks/use-feature-gate", () => ({
+  useFeatureGate: () => ({
+    canUseEcommerce: false,
+    storefrontEntitlements: { storefront_enabled: false, max_online_products: null },
+    getUpgradeMessage: () => "",
+    withRestriction: (fn: unknown) => fn,
+  }),
+}));
+vi.mock("@/components/pos/camera-scanner-dialog", () => ({
+  CameraScannerDialog: () => null,
+}));
+
+import { AddProductDialog } from "@/components/products/add-product-dialog";
+
+describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
+  let db: Database;
+
+  beforeAll(async () => {
+    window.HTMLElement.prototype.hasPointerCapture ??= () => false;
+    window.HTMLElement.prototype.scrollIntoView ??= () => {};
+    const core = await import("@/lib/db/core");
+    const { SCHEMA_SQL } = await import("@/lib/db/schema");
+    const SQL = await initSqlJs({
+      locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm"),
+    });
+    db = new SQL.Database();
+    db.run(SCHEMA_SQL);
+    const { runSchemaMigrations, makeSqlJsAdapter } = await import(
+      "@/lib/db/schema-migrations"
+    );
+    await runSchemaMigrations(makeSqlJsAdapter(db));
+    core.__setDatabaseForTesting(db);
+    core.setActiveStoreId("store-1");
+  });
+
+  beforeEach(() => {
+    cleanup();
+    db.run("DELETE FROM nafdac_catalog; DELETE FROM products;");
+    db.run(`
+      INSERT INTO nafdac_catalog (
+        greenbook_product_id, product_name, normalized_name, registration_number,
+        normalized_nrn, category, active_ingredients, strength, dosage_form,
+        manufacturer_name, status, catalog_version
+      ) VALUES
+      (101, 'Zinnat Tablet', 'zinnat tablet', '04-9123', '049123', 'Drugs', 'Cefuroxime', '500 mg', 'Tablet', 'GSK Nigeria', 'Active', 1),
+      (102, 'DuoPack Syrup', 'duopack syrup', 'B4-7788', 'B47788', 'Drugs', 'Amoxicillin', '125 mg/5ml', 'Suspension', 'Maker One', 'Active', 1),
+      (103, 'DuoPack Drops', 'duopack drops', 'B4-7788', 'B47788', 'Drugs', 'Amoxicillin', '100 mg/ml', 'Drops', 'Maker One', 'Expired', 1)
+    `);
+  });
+
+  function renderDialog(onAddProduct = vi.fn(), editingProduct?: Product) {
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
+      >
+        <AddProductDialog
+          open
+          onOpenChange={() => {}}
+          onAddProduct={onAddProduct}
+          editingProduct={editingProduct}
+        />
+      </QueryClientProvider>,
+    );
+    return onAddProduct;
+  }
+
+  it("matches hyphen-free NRN in the Product Name field and prefills details", async () => {
+    renderDialog();
+    const nameInput = screen.getByRole("combobox", { name: /^name/i });
+    fireEvent.focus(nameInput);
+    fireEvent.change(nameInput, { target: { value: "049123" } });
+
+    const option = await screen.findByRole("option", { name: /Zinnat Tablet/i });
+    fireEvent.mouseDown(option, { button: 0 });
+
+    fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
+    expect(((await screen.findByLabelText(/nafdac/i)) as HTMLInputElement).value).toBe("04-9123");
+    expect((document.getElementById("strength") as HTMLInputElement).value).toBe("500 mg");
+  });
+
+  it("shows soft Greenbook status badge in NAFDAC field, supports 1-to-many picker, and preserves typed name", async () => {
+    const onAddProduct = renderDialog();
+    fireEvent.change(screen.getByRole("combobox", { name: /^name/i }), {
+      target: { value: "Custom Brand Name" },
+    });
+    fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), {
+      target: { value: "2500" },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
+    const nrnInput = await screen.findByLabelText(/nafdac/i);
+    fireEvent.change(nrnInput, { target: { value: "b47788" } });
+
+    expect(await screen.findByText(/Active in NAFDAC Greenbook/i)).toBeTruthy();
+    const chooseBtn = await screen.findByRole("button", { name: /choose match \(2\)/i });
+    fireEvent.click(chooseBtn);
+    fireEvent.click(await screen.findByRole("button", { name: /DuoPack Syrup/i }));
+
+    // User's already-typed product name is preserved; empty NRN & strength are filled cleanly.
+    expect((screen.getByRole("combobox", { name: /^name/i }) as HTMLInputElement).value).toBe(
+      "Custom Brand Name",
+    );
+    expect((screen.getByLabelText(/nafdac/i) as HTMLInputElement).value).toBe("B4-7788");
+    expect((document.getElementById("strength") as HTMLInputElement).value).toBe("125 mg/5ml");
+
+    // Unknown NRN shows soft badge but still saves.
+    fireEvent.change(nrnInput, { target: { value: "Z9-9999" } });
+    expect(await screen.findByText(/Not found in Greenbook snapshot/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /add product/i }));
+    const continueBtn = await screen.findByRole("button", { name: /continue anyway/i });
+    fireEvent.click(continueBtn);
+    await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
+  });
+});

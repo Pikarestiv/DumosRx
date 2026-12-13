@@ -10,6 +10,7 @@ import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { toast } from "sonner";
 import { useStore } from "@/lib/context/store-context";
 import { ProductBarcodeField } from "./product-barcode-field";
+import { NafdacNumberField } from "./nafdac-number-field";
 import type { Product } from "./types";
 import type { ProductSuggestions } from "./product-form-fields";
 
@@ -166,20 +167,11 @@ export function ProductAdditionalDetailsFields({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <FieldLabel
-                htmlFor="nafdacNumber"
-                hint="The registration number the regulator prints on the pack, if the product has one."
-              >
-                {t("registration_number")}
-              </FieldLabel>
-              <Input
-                id="nafdacNumber"
-                value={formData.nafdacNumber}
-                onChange={(e) => onInputChange("nafdacNumber", e.target.value)}
-                placeholder="e.g. 04-1234"
-              />
-            </div>
+            <NafdacNumberField
+              formData={formData}
+              onInputChange={onInputChange}
+              label={t("registration_number")}
+            />
           </>
         )}
 

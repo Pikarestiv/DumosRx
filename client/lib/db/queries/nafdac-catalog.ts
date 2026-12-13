@@ -140,6 +140,13 @@ export async function syncNafdacCatalogFromServer(): Promise<{
   return { synced, version: serverVersion };
 }
 
+export async function hasNafdacCatalogData(): Promise<boolean> {
+  const rows = await query<{ greenbook_product_id: number }>(
+    `SELECT greenbook_product_id FROM nafdac_catalog LIMIT 1`,
+  );
+  return rows.length > 0;
+}
+
 const STATUS_ORDER_SQL = `CASE WHEN status = 'Active' THEN 0 WHEN status = 'Ongoing Renewal' THEN 1 ELSE 2 END`;
 
 export async function lookupNafdacByNrn(

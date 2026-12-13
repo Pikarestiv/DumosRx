@@ -10,6 +10,7 @@ import { useProductList } from "@/lib/hooks/use-product-list";
 import { useStore } from "@/lib/context/store-context";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 import { genericFuzzySearch } from "@/lib/utils/search";
+import { useNafdacComboboxMatches } from "@/lib/hooks/use-nafdac-lookup";
 import {
   AddNewProductOption,
   ComboboxSectionHeader,
@@ -114,7 +115,7 @@ export function ProductCombobox({
     return getGlobalSuggestions(isPharmacy);
   }, [isPharmacy, showGlobalSuggestions]);
 
-  const localSuggestions = React.useMemo(() => {
+  const localSuggestions = React.useMemo<SelectedProduct[]>(() => {
     return localProducts.map((p) => {
       const item = p as ComboboxProductItem;
       return {
@@ -140,6 +141,12 @@ export function ProductCombobox({
     return [...localSuggestions, ...unseenGlobals];
   }, [localSuggestions, globalSuggestions]);
   const deferredValue = React.useDeferredValue(value);
+  const nafdacMatches = useNafdacComboboxMatches(
+    open,
+    isPharmacy,
+    showGlobalSuggestions,
+    deferredValue,
+  );
 
   const filteredOptions = React.useMemo(() => {
     if (!deferredValue) {
@@ -149,9 +156,21 @@ export function ProductCombobox({
       "name",
       "generic_name",
       "barcode",
+      "nafdacNumber",
     ]).results;
-    return sortComboboxOptions(results).slice(0, 50);
-  }, [deferredValue, allSuggestions]);
+    const seen = new Set(
+      results.map((r) => `${r.name.trim().toLowerCase()}|${(r.nafdacNumber ?? "").toLowerCase()}`),
+    );
+    const merged = [...results];
+    for (const m of nafdacMatches) {
+      const key = `${m.name.trim().toLowerCase()}|${(m.nafdacNumber ?? "").toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(m);
+      }
+    }
+    return sortComboboxOptions(merged).slice(0, 50);
+  }, [deferredValue, allSuggestions, nafdacMatches]);
 
   const hasRestockSection =
     !deferredValue &&

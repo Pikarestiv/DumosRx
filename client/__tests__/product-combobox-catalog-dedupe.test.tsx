@@ -19,6 +19,13 @@ vi.mock("@/lib/hooks/use-product-list", () => ({
   }),
 }));
 
+vi.mock("@/lib/db/queries/nafdac-catalog", () => ({
+  hasNafdacCatalogData: vi.fn().mockResolvedValue(false),
+  lookupNafdacByNrn: vi.fn().mockResolvedValue([]),
+  normalizeNrn: (v: string) => v.replace(/[^a-zA-Z0-9]/g, "").toUpperCase(),
+  searchNafdacCatalog: vi.fn().mockResolvedValue([]),
+}));
+
 function renderCombobox() {
   render(
     <QueryClientProvider client={new QueryClient()}>

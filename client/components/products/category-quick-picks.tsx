@@ -34,7 +34,7 @@ export function CategoryQuickPicks({ value, lastUsed, onPick }: Props) {
   return (
     <HorizontalScrollFade
       containerClassName="min-w-0"
-      className="flex items-center gap-1.5 overflow-x-auto touch-hide-scrollbar whitespace-nowrap"
+      className="flex items-center gap-1.5 overflow-x-auto touch-hide-scrollbar whitespace-nowrap pb-2 [scrollbar-width:auto] [&::-webkit-scrollbar]:h-1"
     >
       {picks.map((name) => {
         const selected = name.toLowerCase() === selectedKey;

@@ -68,8 +68,8 @@ export function NafdacNumberField({ formData, onInputChange, label }: NafdacNumb
           <Button
             type="button"
             variant="secondary"
-            size="sm"
-            className="shrink-0 gap-1 text-xs"
+            size="field"
+            className="shrink-0 gap-1.5 text-xs"
             onClick={() => applyNafdacMatchToEmptyFields(formData, matches[0], onInputChange)}
           >
             <Sparkles className="size-3.5" aria-hidden="true" />
@@ -80,8 +80,8 @@ export function NafdacNumberField({ formData, onInputChange, label }: NafdacNumb
           <Button
             type="button"
             variant="secondary"
-            size="sm"
-            className="shrink-0 gap-1 text-xs"
+            size="field"
+            className="shrink-0 gap-1.5 text-xs"
             onClick={() => setPickerKey((prev) => (prev === normalized ? null : normalized))}
           >
             <Sparkles className="size-3.5" aria-hidden="true" />
@@ -120,27 +120,41 @@ export function NafdacNumberField({ formData, onInputChange, label }: NafdacNumb
       )}
 
       {showPicker && matches.length > 1 && (
-        <div className="rounded-lg border border-border bg-background p-1.5 space-y-1">
-          {matches.map((match) => (
-            <button
-              key={match.greenbook_product_id}
-              type="button"
-              className="w-full text-left rounded-md px-2.5 py-1.5 text-xs hover:bg-accent transition-colors"
-              onClick={() => {
-                applyNafdacMatchToEmptyFields(formData, match, onInputChange);
-                setPickerKey(null);
-              }}
-            >
-              <span className="font-medium">{match.product_name}</span>
-              <span className="text-muted-foreground">
-                {[match.strength, match.dosage_form, match.pack_size, match.status]
-                  .filter(Boolean)
-                  .join(" · ")
-                  ? ` — ${[match.strength, match.dosage_form, match.pack_size, match.status].filter(Boolean).join(" · ")}`
-                  : ""}
-              </span>
-            </button>
-          ))}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 space-y-1 shadow-sm">
+          {matches.map((match) => {
+            const details = [match.strength, match.dosage_form, match.pack_size]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <button
+                key={match.greenbook_product_id}
+                type="button"
+                className="w-full text-left rounded-lg px-2.5 py-2 text-xs text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+                onClick={() => {
+                  applyNafdacMatchToEmptyFields(formData, match, onInputChange);
+                  setPickerKey(null);
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground">{match.product_name}</span>
+                  {match.status && (
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                        match.status === "Active"
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      }`}
+                    >
+                      {match.status}
+                    </span>
+                  )}
+                </div>
+                {details && (
+                  <p className="mt-0.5 text-muted-foreground">{details}</p>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

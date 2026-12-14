@@ -50,8 +50,8 @@ class NafdacCatalogImportService
                 'registration_number' => $nrn,
                 'normalized_nrn' => Str::limit($normalizedNrn, 64, ''),
                 'category' => $this->cleanText($record['category'] ?? ($record['productCategory'] ?? null), 80),
-                'active_ingredients' => $this->cleanText($record['activeIngredients'] ?? null, 255),
-                'strength' => $this->cleanText($record['strength'] ?? null, 120),
+                'active_ingredients' => $this->cleanText($record['activeIngredients'] ?? null, 2000),
+                'strength' => $this->cleanText($record['strength'] ?? null, 255),
                 'dosage_form' => $this->cleanText($record['dosageForm'] ?? null, 120),
                 'route' => $this->cleanText($record['route'] ?? null, 80),
                 'pack_size' => $this->cleanText($record['packSize'] ?? null, 160),
@@ -106,7 +106,12 @@ class NafdacCatalogImportService
             return null;
         }
         $trimmed = trim((string) preg_replace('/\s+/', ' ', $value));
+        if ($trimmed === '') {
+            return null;
+        }
 
-        return $trimmed === '' ? null : Str::limit($trimmed, $maxLen, '');
+        return mb_strlen($trimmed, 'UTF-8') > $maxLen
+            ? mb_substr($trimmed, 0, $maxLen, 'UTF-8')
+            : $trimmed;
     }
 }

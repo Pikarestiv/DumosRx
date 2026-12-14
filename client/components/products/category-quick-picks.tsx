@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { HorizontalScrollFade } from "@/components/ui/scroll-fade";
 import { getCategoryList } from "@/lib/db/queries/categories";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,10 @@ export function CategoryQuickPicks({ value, lastUsed, onPick }: Props) {
 
   const selectedKey = value.trim().toLowerCase();
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <HorizontalScrollFade
+      containerClassName="min-w-0"
+      className="flex items-center gap-1.5 overflow-x-auto touch-hide-scrollbar whitespace-nowrap"
+    >
       {picks.map((name) => {
         const selected = name.toLowerCase() === selectedKey;
         return (
@@ -41,7 +45,7 @@ export function CategoryQuickPicks({ value, lastUsed, onPick }: Props) {
             aria-pressed={selected}
             onClick={() => onPick(name)}
             className={cn(
-              "h-8 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "h-8 shrink-0 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               selected
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-slate-200 bg-white hover:border-primary dark:border-slate-700 dark:bg-slate-900",
@@ -51,6 +55,6 @@ export function CategoryQuickPicks({ value, lastUsed, onPick }: Props) {
           </button>
         );
       })}
-    </div>
+    </HorizontalScrollFade>
   );
 }

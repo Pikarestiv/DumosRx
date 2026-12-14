@@ -51,10 +51,26 @@ class NafdacCatalogTest extends TestCase
             ],
         ]);
 
-        $this->assertSame(['imported' => 1, 'skipped' => 1, 'version' => 1], $first);
+        $this->assertSame(['imported' => 1, 'unchanged' => 0, 'skipped' => 1, 'version' => 1], $first);
         $row = NafdacProduct::findOrFail(2);
         $this->assertSame('A4100160', $row->normalized_nrn);
         $this->assertSame('ag spironolactone', $row->normalized_name);
+
+        // Re-running identical records is a no-op and does not bump catalog version.
+        $noOp = $importer->importRecords([
+            [
+                'productId' => 2,
+                'productName' => 'AG Spironolactone',
+                'registrationNumber' => 'A4-100160',
+                'category' => 'Drugs',
+                'activeIngredients' => 'Spironolactone',
+                'strength' => '25 mg',
+                'dosageForm' => 'Tablet',
+                'manufacturerName' => 'Alpa Laboratories Limited',
+                'status' => 'Active',
+            ],
+        ]);
+        $this->assertSame(['imported' => 0, 'unchanged' => 1, 'skipped' => 0, 'version' => 1], $noOp);
 
         $second = $importer->importRecords([
             [
@@ -66,7 +82,7 @@ class NafdacCatalogTest extends TestCase
             ],
         ]);
 
-        $this->assertSame(['imported' => 1, 'skipped' => 0, 'version' => 2], $second);
+        $this->assertSame(['imported' => 1, 'unchanged' => 0, 'skipped' => 0, 'version' => 2], $second);
         $this->assertSame(1, NafdacProduct::count());
         $this->assertSame('Ongoing Renewal', $row->fresh()->status);
         $this->assertSame(2, $row->fresh()->catalog_version);

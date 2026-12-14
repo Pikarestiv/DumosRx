@@ -13,7 +13,7 @@ class NafdacCatalogImportService
 
     /**
      * @param  array<int, array<string, mixed>>  $records
-     * @return array{imported: int, skipped: int, version: int}
+     * @return array{imported: int, unchanged: int, skipped: int, version: int}
      */
     public function importRecords(array $records): array
     {
@@ -21,7 +21,7 @@ class NafdacCatalogImportService
         $nextVersion = $currentVersion + 1;
         $now = now()->utc()->format('Y-m-d H:i:s');
 
-        $rows = [];
+        $candidates = [];
         $skipped = 0;
 
         foreach ($records as $record) {
@@ -43,7 +43,7 @@ class NafdacCatalogImportService
                 continue;
             }
 
-            $rows[] = [
+            $candidates[$id] = [
                 'greenbook_product_id' => $id,
                 'product_name' => $name,
                 'normalized_name' => $normalizedName,
@@ -60,17 +60,14 @@ class NafdacCatalogImportService
                 'marketing_category' => $this->cleanText($record['marketingCategory'] ?? null, 120),
                 'atc_code' => $this->cleanText($record['atcCode'] ?? null, 32),
                 'status' => $this->cleanText($record['status'] ?? null, 64),
-                'catalog_version' => $nextVersion,
-                'created_at' => $now,
-                'updated_at' => $now,
             ];
         }
 
-        if ($rows === []) {
-            return ['imported' => 0, 'skipped' => $skipped, 'version' => $currentVersion];
+        if ($candidates === []) {
+            return ['imported' => 0, 'unchanged' => 0, 'skipped' => $skipped, 'version' => $currentVersion];
         }
 
-        $updateColumns = [
+        $compareFields = [
             'product_name',
             'normalized_name',
             'registration_number',
@@ -86,9 +83,36 @@ class NafdacCatalogImportService
             'marketing_category',
             'atc_code',
             'status',
-            'catalog_version',
-            'updated_at',
         ];
+
+        $existingById = NafdacProduct::query()
+            ->select(['greenbook_product_id', ...$compareFields])
+            ->get()
+            ->keyBy('greenbook_product_id');
+
+        $rows = [];
+        $unchanged = 0;
+
+        foreach ($candidates as $id => $row) {
+            $existing = $existingById->get($id);
+            if ($existing !== null && ! $this->hasChanged($existing, $row, $compareFields)) {
+                $unchanged++;
+
+                continue;
+            }
+            $rows[] = [
+                ...$row,
+                'catalog_version' => $nextVersion,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if ($rows === []) {
+            return ['imported' => 0, 'unchanged' => $unchanged, 'skipped' => $skipped, 'version' => $currentVersion];
+        }
+
+        $updateColumns = [...$compareFields, 'catalog_version', 'updated_at'];
 
         DB::transaction(function () use ($rows, $updateColumns, $nextVersion) {
             foreach (array_chunk($rows, 500) as $chunk) {
@@ -97,7 +121,22 @@ class NafdacCatalogImportService
             SystemConfig::setVal(self::VERSION_CONFIG_KEY, $nextVersion);
         });
 
-        return ['imported' => count($rows), 'skipped' => $skipped, 'version' => $nextVersion];
+        return ['imported' => count($rows), 'unchanged' => $unchanged, 'skipped' => $skipped, 'version' => $nextVersion];
+    }
+
+    /**
+     * @param  array<string, mixed>  $incoming
+     * @param  array<int, string>  $fields
+     */
+    private function hasChanged(NafdacProduct $existing, array $incoming, array $fields): bool
+    {
+        foreach ($fields as $field) {
+            if ($existing->getAttribute($field) !== $incoming[$field]) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function cleanText(mixed $value, int $maxLen): ?string

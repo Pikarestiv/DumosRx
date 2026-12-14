@@ -35,7 +35,7 @@ class ImportNafdacCatalog extends Command
         }
 
         $result = $importer->importRecords($decoded);
-        $this->info("Imported {$result['imported']} NAFDAC records (skipped {$result['skipped']}), version {$result['version']}.");
+        $this->info("Imported {$result['imported']} NAFDAC records ({$result['unchanged']} unchanged, {$result['skipped']} skipped), version {$result['version']}.");
 
         return self::SUCCESS;
     }

@@ -31,7 +31,7 @@ class AdminSubscriptionLifecycleService
 
     public function trialsEnding(int $days, int $page = 1): array
     {
-        return $this->endingWithin($days, $page, true, ['trialing', 'in_grace']);
+        return $this->endingWithin($days, $page, true, ['trialing']);
     }
 
     public function lapsed(int $page = 1): array
@@ -155,7 +155,7 @@ class AdminSubscriptionLifecycleService
     {
         $candidates = Subscription::query()
             ->where('is_trial', $trial)
-            ->whereBetween('end_date', [$this->graceFloor(), now()->addDays($days)])
+            ->whereBetween('end_date', [$trial ? now() : $this->graceFloor(), now()->addDays($days)])
             ->orderBy('end_date')
             ->limit(self::CANDIDATE_LIMIT)
             ->get()

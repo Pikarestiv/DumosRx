@@ -3625,6 +3625,14 @@ account's lifecycle state. It is built *on top of*
 live traffic on — so the admin panel and the application can never disagree
 about who is subscribed. `SyncGate::validateSync()` also uses `resolveEffectiveSubscription()`, exempts initial device sync (`setup=1` / empty `last_synced`) from the interval throttle once `cloud_sync` is allowed, and sync routes use dedicated `throttle:sync` (`300/min`) instead of the general `60/min` API limit.
 
+- **Trials get no grace.** The grace branch of `resolveEffectiveSubscription()`
+  filters `is_trial = false`, so an ended trial resolves to `free` (no
+  `cloud_sync`) the instant `end_date` passes. `subscriptions:expire` closes
+  trial rows at `end_date` rather than after grace, and
+  `subscriptions:remind` also reads `expired` trial rows so the trial-ended
+  email still goes out after the 02:00 expire run. `trialsEnding()` accepts
+  only `trialing`; an ended trial shows under `lapsed`. Default
+  `grace_period_days` is 1 (the stored `subscription_plans` row overrides it).
 - **Never re-derive the grace window.** `subscriptionState()` reads `end_date`
   only to *classify* the row `resolveEffectiveSubscription()` already chose. If
   that method's grace logic changes, this follows automatically. A second source
@@ -3679,8 +3687,8 @@ reported 7 for a single account.
 - **`subscriptions:expire`** (`ExpireLapsedSubscriptions`, scheduled daily at
   02:00) now closes the gap. Its first run is also the backfill for historical
   rows.
-- **It deliberately expires only past `end_date` + `grace_period_days`, not past
-  `end_date`.** `resolveEffectiveSubscription()` finds the grace-window row with
+- **It deliberately expires paid rows only past `end_date` + `grace_period_days`, not past
+  `end_date` (trials are the exception and expire at `end_date`).** `resolveEffectiveSubscription()` finds the grace-window row with
   a `status = 'active'` filter in *both* of its branches, so expiring a row the
   moment `end_date` passed would silently cut the grace period to zero — which
   is the failure that previously deactivated staff and sent suspension

@@ -27,7 +27,7 @@ class SendSubscriptionReminders extends Command
 
         Subscription::query()
             ->with('user')
-            ->where('status', 'active')
+            ->where(fn ($q) => $q->where('status', 'active')->orWhere(fn ($q) => $q->where('is_trial', true)->where('status', 'expired')))
             ->whereRaw('LOWER(plan_name) != ?', ['free'])
             ->where('end_date', '>', $now->copy()->subDays($graceDays))
             ->where('end_date', '<=', $now->copy()->addDays($maxLead + 1))

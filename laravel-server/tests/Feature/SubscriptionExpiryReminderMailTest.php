@@ -132,7 +132,7 @@ class SubscriptionExpiryReminderMailTest extends TestCase
     {
         $text = $this->text($this->mail($plan, true, 3));
 
-        $this->assertStringContainsString('If you do not choose a paid plan, your account moves to the Free plan after a short grace period. On the Free plan:', $text);
+        $this->assertStringContainsString('If you do not choose a paid plan, your account moves to the Free plan as soon as the trial ends. On the Free plan:', $text);
         $this->assertStringContainsString('Cloud sync stops', $text);
         $this->assertStringContainsString('Only one staff account stays active', $text);
         $this->assertStringContainsString('Procurement and Expenses', $text);

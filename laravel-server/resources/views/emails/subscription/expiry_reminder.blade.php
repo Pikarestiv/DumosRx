@@ -12,7 +12,11 @@
     <p>Hi {{ $owner->first_name ?: 'there' }},</p>
 
     @if ($expired)
-        <p>Your DumosRx {{ $planName }} {{ $product }} {{ $lapsedVerb }} on <strong>{{ $expiresAt }}</strong>. {{ $planName }} features keep working until <strong>{{ $graceEndsAt }}</strong>. After that, your account moves to the Free plan.</p>
+        @if ($isTrial)
+            <p>Your DumosRx {{ $planName }} trial {{ $lapsedVerb }} on <strong>{{ $expiresAt }}</strong>, and your account is now on the Free plan.</p>
+        @else
+            <p>Your DumosRx {{ $planName }} {{ $product }} {{ $lapsedVerb }} on <strong>{{ $expiresAt }}</strong>. {{ $planName }} features keep working until <strong>{{ $graceEndsAt }}</strong>. After that, your account moves to the Free plan.</p>
+        @endif
     @elseif ($daysLeft <= 0)
         <p>Your DumosRx {{ $planName }} {{ $product }} {{ $verb }} today, <strong>{{ $expiresAt }}</strong>.</p>
     @elseif ($daysLeft === 1)
@@ -24,7 +28,7 @@
     @endif
 
     @unless ($expired)
-        <p>{{ $isTrial ? 'If you do not choose a paid plan' : 'If it is not renewed' }}, your account moves to the Free plan after a short grace period.</p>
+        <p>{{ $isTrial ? 'If you do not choose a paid plan, your account moves to the Free plan as soon as the trial ends.' : 'If it is not renewed, your account moves to the Free plan after a short grace period.' }}</p>
     @endunless
 
     @if ($lostOnFree)

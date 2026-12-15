@@ -8,7 +8,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatReportMoney } from "@/lib/utils/report-cell-format";
+import { formatReportMoney, shortReceiptNumber } from "@/lib/utils/report-cell-format";
+import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { Input } from "@/components/ui/input";
 import { SearchClearButton } from "@/components/ui/search-input";
 import { Undo2 } from "lucide-react";
@@ -60,7 +61,7 @@ export function RefundsListModal({
     <ResponsiveModal
       open={isOpen}
       onOpenChange={onOpenChange}
-      title={<>Refunds on {reportDate}</>}
+      title={<>Refunds on {formatDateSafe(parseLocalDateOnly(reportDate), "dd/MM/yyyy", reportDate)}</>}
       className="sm:max-w-4xl max-h-[80vh] flex flex-col pt-6"
     >
       <div className="flex items-center gap-2 mb-4">
@@ -93,15 +94,10 @@ export function RefundsListModal({
                 onClick={() => void handleRowClick(ret)}
               >
                 <TableCell>
-                  {ret.created_at
-                    ? new Date(ret.created_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : ""}
+                  {formatDateSafe(ret.created_at, "HH:mm", "")}
                 </TableCell>
                 <TableCell className="font-medium">
-                  {ret.transaction_number}
+                  {ret.transaction_number ? shortReceiptNumber(ret.transaction_number) : ""}
                 </TableCell>
                 <TableCell>{ret.reason || "—"}</TableCell>
                 <TableCell className="text-right font-bold text-destructive">

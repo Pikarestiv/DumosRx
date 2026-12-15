@@ -18,8 +18,13 @@ const summaries = vi.fn();
 vi.mock("@/lib/db/queries/day-close-summaries", () => ({
   getDayCloseSummaries: (...args: unknown[]) => summaries(...args),
 }));
-vi.mock("@/components/reports/daily-close-report", () => ({
-  DailyCloseReport: ({ reportDate }: { reportDate: string }) => <div>full summary for {reportDate}</div>,
+vi.mock("@/components/reports/daily-close/day-page", () => ({
+  DayPage: ({ day, onBack }: { day: string; onBack: () => void }) => (
+    <div>
+      full summary for {day}
+      <button onClick={onBack}>All days</button>
+    </div>
+  ),
 }));
 
 import { DayClosesView } from "@/components/reports/daily-close/day-closes-view";
@@ -40,22 +45,31 @@ describe("DayClosesView", () => {
     searchParams = new URLSearchParams("tab=daily_close");
     push.mockClear();
     summaries.mockResolvedValue([
-      { day: "2026-12-15", transactions: 3, totalSales: 2500, cashTaken: 1700, refunds: 0, staff: ["Ada Obi", "Bola Ade"] },
-      { day: "2026-12-12", transactions: 1, totalSales: 200, cashTaken: 200, refunds: 150, staff: ["Bola Ade"] },
+      { day: "2026-12-15", transactions: 3, totalSales: 2500, cash: 1700, transfer: 300, card: 500, credit: 0, refunds: 0, paidOut: 200 },
+      { day: "2026-12-14", transactions: 0, totalSales: 0, cash: 0, transfer: 0, card: 0, credit: 0, refunds: 0, paidOut: 0 },
+      { day: "2026-12-12", transactions: 1, totalSales: 200, cash: 200, transfer: 0, card: 0, credit: 0, refunds: 150, paidOut: 0 },
     ]);
   });
   afterEach(cleanup);
 
-  it("lists each day with its totals and who sold, and totals the period", async () => {
+  it("lists every day by payment method, quiet days included, and totals the period", async () => {
     renderView();
-    await waitFor(() => expect(screen.getByText(/3 sales · Ada Obi, Bola Ade/)).toBeTruthy());
-    expect(screen.getByText("Days with activity")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Days with sales (of 3)")).toBeTruthy());
+    expect(screen.getAllByText("No sales").length).toBeGreaterThan(0);
+    expect(screen.getByText("Cash taken, before refunds")).toBeTruthy();
     expect(screen.getAllByText("₦2,700").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /View Monday 14\/12\/2026/ })).toBeTruthy();
+  });
+
+  it("opens today from View today", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "View today" }));
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(/day=\d{4}-\d{2}-\d{2}/), { scroll: false });
   });
 
   it("opens a day's full summary and comes back to the list", async () => {
     const { rerender } = renderView();
-    const day = await screen.findByRole("button", { name: /Open Saturday 12\/12\/2026/ });
+    const day = await screen.findByRole("button", { name: /View Saturday 12\/12\/2026/ });
     fireEvent.click(day);
     expect(push).toHaveBeenCalledWith("/reports?tab=daily_close&day=2026-12-12", { scroll: false });
     rerender();

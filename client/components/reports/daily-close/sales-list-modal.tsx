@@ -1,7 +1,9 @@
 import { useState, useMemo } from "react";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatReportMoney } from "@/lib/utils/report-cell-format";
+import { formatReportMoney, shortReceiptNumber } from "@/lib/utils/report-cell-format";
+import { saleUsesMethod } from "@/lib/utils/sale-payment-parts";
+import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { SearchClearButton } from "@/components/ui/search-input";
@@ -52,15 +54,13 @@ export function SalesListModal({
       searched = salesToday.filter((s) => matchedIds.has(s.id));
     }
 
-    return searched.filter(
-      (s) =>
-        paymentFilter === "all" ||
-        s.payment_method?.toLowerCase() === paymentFilter,
+    return searched.filter((s) =>
+      paymentFilter === "mixed" ? s.payment_method?.toLowerCase() === "mixed" : saleUsesMethod(s, paymentFilter),
     );
   }, [salesToday, salesSearch, paymentFilter]);
 
   return (
-    <ResponsiveModal open={isOpen} onOpenChange={onOpenChange} title={<>Sales on {reportDate}</>}  className="sm:max-w-4xl max-h-[80vh] flex flex-col pt-6">
+    <ResponsiveModal open={isOpen} onOpenChange={onOpenChange} title={<>Sales on {formatDateSafe(parseLocalDateOnly(reportDate), "dd/MM/yyyy", reportDate)}</>}  className="sm:max-w-4xl max-h-[80vh] flex flex-col pt-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <Select value={paymentFilter} onValueChange={setPaymentFilter}>
@@ -68,12 +68,12 @@ export function SalesListModal({
                 <SelectValue placeholder="Payment Method" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Methods</SelectItem>
+                <SelectItem value="all">All methods</SelectItem>
                 <SelectItem value="cash">Cash</SelectItem>
                 <SelectItem value="card">POS / Card</SelectItem>
                 <SelectItem value="transfer">Transfer</SelectItem>
-                <SelectItem value="credit">Credit</SelectItem>
-                <SelectItem value="mixed">Mixed</SelectItem>
+                <SelectItem value="credit">On credit</SelectItem>
+                <SelectItem value="mixed">Split</SelectItem>
               </SelectContent>
             </Select>
             <div className="relative w-full sm:w-[200px]">
@@ -106,13 +106,10 @@ export function SalesListModal({
                   onClick={() => setSelectedSale(sale)}
                 >
                   <TableCell>
-                    {new Date(sale.transaction_date || 0).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {formatDateSafe(sale.transaction_date, "HH:mm", "")}
                   </TableCell>
                   <TableCell className="font-medium">
-                    {sale.transaction_number}
+                    {shortReceiptNumber(sale.transaction_number)}
                     <span className="ml-2 inline-flex gap-1 align-middle">
                       <PriceAdjustmentBadge markup={sale.price_markup_total} cut={sale.price_cut_total} currencyCode={currencyCode} />
                     </span>

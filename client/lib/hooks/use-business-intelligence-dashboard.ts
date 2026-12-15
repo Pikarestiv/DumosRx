@@ -2,11 +2,14 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useBIData } from "@/lib/hooks/use-bi-data";
 import { useReportExport } from "@/lib/hooks/use-report-export";
+import { REPORT_CONFIG, type ReportId } from "@/lib/constants/report-config";
 import { defaultReportRange, toQueryRange } from "@/lib/utils/date-range";
 import type { ReportFiltersValue } from "@/components/reports/report-filters-bar";
 
 // All business logic for the Analytics/BI dashboard:
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-business-intelligence-dashboard-ts-L9
+const EXPORTABLE_TABS: ReportId[] = ["sales", "profit-loss", "stock_batches", "customers"];
+
 export function useBusinessIntelligenceDashboard(initialTab = "sales") {
   const [filters, setFilters] = useState<ReportFiltersValue>(() => ({ dateRange: defaultReportRange() }));
   // Owned here rather than left to Tabs' own defaultValue, so the data layer
@@ -15,13 +18,17 @@ export function useBusinessIntelligenceDashboard(initialTab = "sales") {
   const [exporting, setExporting] = useState(false);
   const { exportReportCsv } = useReportExport();
 
+  const exportReportId = EXPORTABLE_TABS.find((id) => id === activeTab);
+  const exportLabel = exportReportId ? REPORT_CONFIG[exportReportId].label : null;
+
   const handleExportReports = async () => {
+    if (!exportReportId) return;
     setExporting(true);
     try {
       // toQueryRange(), not manual "T00:00:00.000Z"/"T23:59:59.999Z" string concatenation:
       // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-business-intelligence-dashboard-ts-L27
       const { from, to } = toQueryRange(filters.dateRange);
-      await exportReportCsv("profit-loss", from, to, {
+      await exportReportCsv(exportReportId, from, to, {
         staffId: filters.staffId,
         paymentMethod: filters.paymentMethod,
       });
@@ -54,6 +61,7 @@ export function useBusinessIntelligenceDashboard(initialTab = "sales") {
     activeTab,
     setActiveTab,
     exporting,
+    exportLabel,
     handleExportReports,
   };
 }

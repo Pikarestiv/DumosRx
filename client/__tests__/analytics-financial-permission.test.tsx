@@ -41,6 +41,7 @@ vi.mock("@/lib/hooks/use-business-intelligence-dashboard", () => ({
     activeTab: "sales",
     setActiveTab: vi.fn(),
     exporting: false,
+    exportLabel: "Sales Report",
     handleExportReports: vi.fn(async () => {}),
     grossSales: 0,
     netSales: 0,
@@ -80,18 +81,23 @@ describe("Analytics dashboard view_financial_reports permission", () => {
     expect(hasPermission).toHaveBeenCalledWith("view_financial_reports");
   });
 
-  it("offers the Profit & Loss tab and the export with the key", () => {
+  it("offers the Profit & Loss tab and an export named after the active tab's report with the key", () => {
     render(<BusinessIntelligenceDashboard />);
     expect(screen.queryByText("Profit & Loss")).not.toBeNull();
-    expect(screen.queryByText("Export Reports")).not.toBeNull();
+    expect(screen.queryByText("Export Sales Report")).not.toBeNull();
   });
 
-  it("hides the Profit & Loss tab and the export without the key", () => {
+  it("hides the Profit & Loss tab without the key", () => {
     deny("view_financial_reports");
     render(<BusinessIntelligenceDashboard />);
     expect(screen.queryByText("Profit & Loss")).toBeNull();
     expect(screen.queryByText("profit-loss-panel")).toBeNull();
-    expect(screen.queryByText("Export Reports")).toBeNull();
+  });
+
+  it("hides the export without export_reports", () => {
+    deny("export_reports");
+    render(<BusinessIntelligenceDashboard />);
+    expect(screen.queryByText("Export Sales Report")).toBeNull();
   });
 
   it("keeps the operational sub-tabs without the key", () => {

@@ -5844,7 +5844,13 @@ used to sit under every tab). Analytics shows for `view_reports` **or**
 `manage_store_settings`, each part behind its own key; a branch manager
 without `view_reports` gets `FleetOverview` on its own. `resolveReportsTab`
 maps old `?tab=branches` links to `analytics`, and the page passes
-`initialTab="branches"` so they open that sub-tab. `FleetStatsTable` never shows
+`initialTab="branches"` so they open that sub-tab.
+
+The Analytics export button exports the report that matches the active
+sub-tab (Sales Report, Profit & Loss, Inventory Valuation Report or Customer
+Report, named on the button) and needs `export_reports`; Staff and Branches
+have no matching report, so the button is hidden there. It used to export
+Profit & Loss from every tab. `FleetStatsTable` never shows
 an offline branch's figure without "as of its last sync" ("Not synced" when
 there is none).
 

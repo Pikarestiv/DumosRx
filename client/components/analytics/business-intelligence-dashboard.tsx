@@ -27,11 +27,12 @@ interface BusinessIntelligenceDashboardProps {
 export function BusinessIntelligenceDashboard({ branches, initialTab }: BusinessIntelligenceDashboardProps) {
   const canViewFinancialReports = useHasPermission("view_financial_reports");
   const canViewCost = useHasPermission("view_cost_fields");
+  const canExport = useHasPermission("export_reports");
   const { storeProfile } = useStore();
   const currencyCode = storeProfile?.currency;
   const money = (value: number) => formatReportMoney(value, currencyCode);
   const bi = useBusinessIntelligenceDashboard(initialTab);
-  const { filters, setFilters, activeTab, setActiveTab, exporting, handleExportReports } = bi;
+  const { filters, setFilters, activeTab, setActiveTab, exporting, exportLabel, handleExportReports } = bi;
   const insights = useAnalyticsInsights(bi.dateFilter, bi.toFilter, activeTab);
   const grossProfit = bi.grossMarginKnown ? bi.grossProfit : null;
   const netProfit = bi.grossMarginKnown ? bi.netProfit : null;
@@ -42,14 +43,14 @@ export function BusinessIntelligenceDashboard({ branches, initialTab }: Business
     <div className="space-y-5 p-1">
       {!onBranches && <div className="flex flex-col md:flex-row md:items-center gap-2.5">
         <ReportFiltersBar value={filters} onChange={setFilters} />
-        {canViewFinancialReports && (
+        {canExport && exportLabel && (
           <button
             onClick={() => void handleExportReports()}
             disabled={exporting}
             className="flex items-center gap-1.5 border bg-background text-foreground text-[13px] font-semibold px-4 py-2.5 rounded-[10px] cursor-pointer hover:bg-primary/10 hover:text-primary transition-colors disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
-            {exporting ? "Exporting..." : "Export Reports"}
+            {exporting ? "Exporting..." : `Export ${exportLabel}`}
           </button>
         )}
       </div>}

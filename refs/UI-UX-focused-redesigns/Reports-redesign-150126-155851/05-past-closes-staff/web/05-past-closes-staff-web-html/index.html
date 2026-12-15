@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DumosRx · Past closes (sales staff) · web</title>
+<style>
+@font-face{font-family:'Source Serif 4';src:url(fonts/source-serif-4-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
+body{margin:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/x-dc-template" data-name="CloseDay">
+<div style="width: {{rootW}}; height: {{rootH}}; min-height: {{rootMinH}}; position: relative; overflow: hidden; display: flex; flex-wrap: {{wrap}}; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827">
+
+<sc-if value="{{desk}}" hint-placeholder-val="{{ true }}">
+<aside style="flex: 1 1 232px; background: #FFFFFF; border-right: 1px solid #E3E6EB; padding: 24px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+<div style="font-weight: 700; font-size: 22px; color: #1D6FD8; padding: 0 12px; letter-spacing: -0.01em">DumosRx</div>
+<nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px; font-size: 15px">
+<button type="button" onClick="{{goHome}}" style="text-align: left; border: 0; padding: 10px 12px; border-radius: 8px; background: {{navHomeBg}}; color: {{navHomeFg}}; font-weight: {{navHomeFw}}">Dashboard</button>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Point of Sale</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Customers</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Prescriptions</a>
+<button type="button" onClick="{{goReview}}" style="text-align: left; border: 0; padding: 10px 12px; border-radius: 8px; background: {{navCloseBg}}; color: {{navCloseFg}}; font-weight: {{navCloseFw}}">Close today</button>
+</nav>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px">
+<div style="border: 1px solid #FEDF89; background: #FFFAEB; border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.45; color: #93370D"><div style="font-weight: 600">2 sales waiting to sync</div><div>Last synced 2:43 PM</div></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px"><div style="width: 36px; height: 36px; border-radius: 50%; background: #1D6FD8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600">S</div><div style="font-size: 14px; line-height: 1.3"><div style="font-weight: 600">Store1 Cashier1</div><div style="color: #5B6474">Sales staff</div></div></div>
+</div>
+</aside>
+</sc-if>
+
+<div style="flex: {{mainFlex}}; min-width: 0; display: flex; flex-direction: column">
+
+<sc-if value="{{mBar}}" hint-placeholder-val="{{ false }}">
+<div style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 8px; border-bottom: 1px solid #E3E6EB">
+<button type="button" aria-label="Back" onClick="{{backStep}}" style="width: 44px; height: 44px; border: 0; background: none; color: #344054; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="flex: 1; margin: 0; font-size: 17px; font-weight: 600">{{barTitle}}</h1>
+<span style="padding-right: 12px; font-size: 13px; color: #5B6474">{{barRight}}</span>
+</div>
+</sc-if>
+
+<sc-if value="{{mTabs}}" hint-placeholder-val="{{ false }}">
+<header style="flex-shrink: 0; background: #fff; border-bottom: 1px solid #E3E6EB; padding: 8px 16px 10px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<div style="display: flex; align-items: center; gap: 6px; height: 44px; font-size: 15px; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM10 20v-4h4v4"></path></svg>Pikalocal Store</div>
+<div style="display: flex; gap: 8px; align-items: center">
+<button type="button" aria-label="Notifications" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid #E3E6EB; background: #fff; color: #111827; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></button>
+<button type="button" aria-label="Your account" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid #D5E5FB; background: #EAF2FD; color: #1D6FD8; font-weight: 600; font-size: 14px">SC</button>
+</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px">
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">Home</h1>
+<span style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #FEDF89; background: #FFFAEB; color: #93370D; font-size: 13px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"></path></svg>2 waiting to sync</span>
+</div>
+</header>
+</sc-if>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: {{pad}}; box-sizing: border-box">
+<div style="max-width: {{maxW}}; margin: 0 auto; display: flex; flex-direction: column; gap: 16px">
+
+<sc-if value="{{deskHead}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 14px; color: #5B6474"><button type="button" onClick="{{goHome}}" style="border: 0; background: none; padding: 0; color: #1D6FD8; font-weight: 500">Dashboard</button> / {{barTitle}}</div>
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 32px">{{barTitle}}</h1>
+<div style="font-size: 15px; color: #5B6474">Store1 Cashier1’s till · Pikalocal Store · Tue, 15 Dec</div>
+<sc-if value="{{showSteps}}" hint-placeholder-val="{{ true }}"><ol aria-label="Steps" style="list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px">
+<sc-for list="{{steps}}" as="sp" hint-placeholder-count="3"><li aria-current="{{sp.cur}}" style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: {{sp.lfg}}"><span style="width: 26px; height: 26px; border-radius: 50%; background: {{sp.bg}}; color: {{sp.fg}}; display: flex; align-items: center; justify-content: center; font-size: 13px">{{sp.mark}}</span>{{sp.label}}</li></sc-for>
+</ol></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isHome}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 4px; padding-top: {{homeTop}}">
+<div style="font-size: 14px; color: #5B6474">Tue, 15 Dec</div>
+<h2 style="margin: 0; font-size: {{homeH1}}; font-weight: 700">Good afternoon, Cashier1</h2>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px">
+<div class="card" style="padding: 14px 16px"><div style="font-size: 13px; color: #5B6474">Your sales today</div><div style="font-size: 22px; font-weight: 700; margin-top: 4px">₦18,100</div><div style="font-size: 13px; color: #5B6474; margin-top: 2px">6 sales</div></div>
+<div class="card" style="padding: 14px 16px"><div style="font-size: 13px; color: #5B6474">Cash in your drawer</div><div style="font-size: 22px; font-weight: 700; margin-top: 4px">₦11,900</div><div style="font-size: 13px; color: #5B6474; margin-top: 2px">expected</div></div>
+</div>
+<sc-if value="{{tillOpen}}" hint-placeholder-val="{{ true }}">
+<div class="card" style="padding: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; border-color: #C8DDF8; background: #F3F8FE">
+<span style="width: 44px; height: 44px; border-radius: 12px; background: #1D6FD8; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16v8H4zM6 12V8h12v4M9 4h6v4H9z"></path></svg></span>
+<div style="flex: 1 1 200px; min-width: 0"><div style="font-size: 16px; font-weight: 600">Close today</div><div style="font-size: 14px; color: #475467; margin-top: 2px; line-height: 1.4">Count your cash and close your till before you leave.</div></div>
+<button type="button" onClick="{{goReview}}" style="flex: 1 1 140px; height: 48px; border: 0; border-radius: 10px; background: #1D6FD8; color: #fff; font-size: 15px; font-weight: 600">Start closing</button>
+</div>
+</sc-if>
+<sc-if value="{{closed}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; border-color: #ABEFC6; background: #F6FEF9">
+<span style="width: 44px; height: 44px; border-radius: 50%; background: #DCFAE6; color: #067647; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+<div style="flex: 1 1 200px; min-width: 0"><div style="font-size: 16px; font-weight: 600">Till closed for today</div><div style="font-size: 14px; color: #475467; margin-top: 2px; line-height: 1.4">Counted {{countedT}} · {{statusLabel}}. Sales you make now count toward tomorrow.</div></div>
+<button type="button" onClick="{{goDone}}" style="flex: 0 1 auto; height: 44px; padding: 0 16px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 14px; font-weight: 600">View summary</button>
+</div>
+</sc-if>
+<button type="button" onClick="{{goHistory}}" style="display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 14px; border: 1px solid #E3E6EB; border-radius: 12px; background: #fff; text-align: left; font: inherit; color: #111827"><span style="width: 36px; height: 36px; border-radius: 9px; background: #EAF2FD; color: #1D6FD8; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">Past closes</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">How your earlier days closed</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M9 6l6 6-6 6"></path></svg></button>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Today’s sales</h2><a href="#" style="font-size: 14px; font-weight: 500">See all</a></div>
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{recentSales}}" as="rs" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px; padding: 12px 14px; background: #fff; align-items: center"><div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{rs.items}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 2px">{{rs.meta}}</div></div><div style="font-size: 15px; font-weight: 600">{{rs.total}}</div></div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isReview}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 10px; align-items: flex-start; background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.45; color: #93370D"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span>2 sales haven’t synced yet. You can still close; they’re included below and will sync when you’re back online.</span></div>
+<div class="card">
+<h2 class="h">CASH IN THE DRAWER</h2>
+<div class="ln"><span>Opening float</span><span>₦5,000</span></div>
+<div class="ln"><span>Cash sales <span style="color: #5B6474">· 3</span></span><span>₦8,400</span></div>
+<div class="ln"><span>Paid out <span style="color: #5B6474">· Generator fuel</span></span><span>−₦1,500</span></div>
+<div class="ln" style="background: #F9FAFB; font-weight: 700"><span>Should be in the drawer</span><span>₦11,900</span></div>
+</div>
+<div class="card">
+<h2 class="h">PAID OTHER WAYS · NOT IN THE DRAWER</h2>
+<div class="ln"><span>Transfer <span style="color: #5B6474">· 1</span></span><span>₦3,500</span></div>
+<div class="ln"><span>POS / Card <span style="color: #5B6474">· 1</span></span><span>₦5,200</span></div>
+<div class="ln"><span>On credit <span style="color: #5B6474">· 1</span></span><span>₦1,000</span></div>
+</div>
+<div class="card">
+<div class="ln" style="font-weight: 700"><span>Sales today <span style="color: #5B6474; font-weight: 500">· 6</span></span><span>₦18,100</span></div>
+<div class="ln"><span>Refunds</span><span>₦0</span></div>
+</div>
+<sc-if value="{{desk}}" hint-placeholder-val="{{ true }}"><div style="display: flex; justify-content: flex-end"><button type="button" onClick="{{goCount}}" style="height: 48px; padding: 0 28px; border: 0; border-radius: 10px; background: #1D6FD8; color: #fff; font-size: 15px; font-weight: 600">Count cash</button></div></sc-if>
+</sc-if>
+
+<sc-if value="{{isCount}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div style="flex: 999 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div role="tablist" aria-label="How to count" style="display: flex; padding: 3px; background: #E9ECF0; border-radius: 10px">
+<button type="button" role="tab" aria-selected="{{byNotes}}" onClick="{{modeNotes}}" style="flex: 1; height: 38px; border: 0; border-radius: 8px; background: {{segNBg}}; box-shadow: {{segNSh}}; font-size: 14px; font-weight: 600; color: {{segNFg}}">Count notes</button>
+<button type="button" role="tab" aria-selected="{{byTotal}}" onClick="{{modeTotal}}" style="flex: 1; height: 38px; border: 0; border-radius: 8px; background: {{segTBg}}; box-shadow: {{segTSh}}; font-size: 14px; font-weight: 600; color: {{segTFg}}">Enter total</button>
+</div>
+<sc-if value="{{byNotes}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{dens}}" as="d" hint-placeholder-count="8">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 16px; background: #fff">
+<span style="flex: 1 1 60px; font-size: 15px; font-weight: 600">{{d.label}}</span>
+<button type="button" class="step" aria-label="{{d.decLabel}}" onClick="{{d.dec}}" disabled="{{d.zero}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span aria-live="polite" style="width: 36px; text-align: center; font-size: 17px; font-weight: 700">{{d.count}}</span>
+<button type="button" class="step" aria-label="{{d.incLabel}}" onClick="{{d.inc}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<span style="flex: 1 1 70px; text-align: right; font-size: 14px; color: #5B6474">{{d.sub}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{byTotal}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<label for="ctotal" style="font-size: 14px; font-weight: 600">Total cash in the drawer</label>
+<div style="display: flex; align-items: center; gap: 6px; height: 52px; border: 1px solid #D0D5DD; border-radius: 10px; padding: 0 14px; font-size: 20px; font-weight: 600"><span style="color: #5B6474">₦</span><input id="ctotal" type="text" inputMode="numeric" value="{{total}}" onInput="{{setTotal}}" placeholder="0" style="border: 0; outline: 0; width: 100%; font: inherit; color: #111827; background: transparent"></div>
+<div style="font-size: 13px; color: #5B6474">Include the opening float.</div>
+</div>
+</sc-if>
+</div>
+
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div class="card">
+<div class="ln"><span>Should be in the drawer</span><span>₦11,900</span></div>
+<div class="ln" style="font-weight: 700"><span>You counted</span><span>{{countedT}}</span></div>
+<div class="ln" style="align-items: center"><span>Difference</span><span class="chip" style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: {{statusBg}}; color: {{statusFg}}">{{statusLabel}}</span></div>
+</div>
+<sc-if value="{{needNote}}" hint-placeholder-val="{{ true }}">
+<div class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<label for="cnote" style="font-size: 14px; font-weight: 600">What happened? <span style="font-weight: 400; color: #5B6474">Required when the count is off</span></label>
+<textarea id="cnote" rows="3" value="{{note}}" onInput="{{setNote}}" placeholder="e.g. Gave ₦50 change and forgot to record it" style="border: 1px solid #D0D5DD; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 15px; resize: vertical; color: #111827"></textarea>
+</div>
+</sc-if>
+<div class="card" style="overflow: hidden">
+<h2 class="h" style="padding-bottom: 10px">BEFORE YOU CLOSE</h2>
+<label class="chk"><input type="checkbox" checked="{{chkT}}" onChange="{{togT}}"><span>I’ve seen the <b>₦3,500</b> transfer in the bank app</span></label>
+<label class="chk"><input type="checkbox" checked="{{chkP}}" onChange="{{togP}}"><span>The POS terminal’s end-of-day slip shows <b>₦5,200</b></span></label>
+</div>
+<sc-if value="{{desk}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{askClose}}" disabled="{{cantClose}}" style="height: 48px; border: 0; border-radius: 10px; background: {{ctaBg}}; color: {{ctaFg}}; font-size: 15px; font-weight: 600">Close till</button>
+<sc-if value="{{hasHint}}" hint-placeholder-val="{{ true }}"><div style="font-size: 13px; color: #5B6474; text-align: center">{{hint}}</div></sc-if>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isHistory}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #5B6474">Your till only. The owner sees every till under Reports › Day closes.</p>
+<div class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<label for="hdate" style="font-size: 14px; font-weight: 600">Jump to a day</label>
+<input id="hdate" type="date" min="2026-01-01" max="2026-12-15" value="{{pickVal}}" onChange="{{pickDay}}" style="height: 48px; border: 1px solid #D0D5DD; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 16px; color: #111827; background: #fff">
+<sc-if value="{{noClose}}" hint-placeholder-val="{{ false }}"><div style="font-size: 14px; line-height: 1.5; color: #475467; background: #F9FAFB; border-radius: 8px; padding: 10px 12px">No close on {{pickLabel}}. You didn’t sell on this till that day, so there was nothing to close.</div></sc-if>
+</div>
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474; padding: 4px 4px 0">RECENT</div>
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{past}}" as="pc" hint-placeholder-count="4">
+<button type="button" onClick="{{pc.go}}" style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 10px 10px 14px; border: 0; background: #fff; text-align: left; font: inherit; color: #111827">
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">{{pc.date}}</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">{{pc.sub}}</span></span>
+<span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: {{pc.cbg}}; color: {{pc.cfg}}; white-space: nowrap">{{pc.status}}</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M9 6l6 6-6 6"></path></svg>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isPast}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: {{pd.cbg}}; color: {{pd.cfg}}">{{pd.status}}</span><span style="font-size: 14px; color: #5B6474">Closed at {{pd.time}} by you</span></div>
+<div class="card">
+<div class="ln"><span>Sales <span style="color: #5B6474">· {{pd.n}}</span></span><span>{{pd.total}}</span></div>
+<div class="ln"><span style="color: #475467">Paid by</span><span>{{pd.pays}}</span></div>
+<div class="ln"><span style="color: #475467">Opening float</span><span>₦5,000</span></div>
+<div class="ln" style="background: #F9FAFB; font-weight: 700"><span>Cash expected</span><span>{{pd.exp}}</span></div>
+<div class="ln" style="background: #F9FAFB; font-weight: 700"><span>Cash counted</span><span>{{pd.cnt}}</span></div>
+</div>
+<sc-if value="{{pd.hasNote}}" hint-placeholder-val="{{ false }}"><div class="card" style="padding: 12px 16px; font-size: 15px; line-height: 1.5"><div style="font-size: 12px; font-weight: 600; letter-spacing: .06em; color: #5B6474; margin-bottom: 4px">YOUR NOTE</div>“{{pd.note}}”</div></sc-if>
+<div style="font-size: 14px; color: #5B6474; line-height: 1.5">Closed days can’t be edited. If something’s wrong, ask the owner to reopen it.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{doPrint}}" style="flex: 1 1 150px; height: 48px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600">Print summary</button>
+<button type="button" onClick="{{goHistory}}" style="flex: 1 1 150px; height: 48px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600">All past closes</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 12px 0 4px">
+<span style="width: 64px; height: 64px; border-radius: 50%; background: #DCFAE6; color: #067647; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+<h2 style="margin: 8px 0 0; font-size: 22px; font-weight: 700">Till closed</h2>
+<div style="font-size: 15px; color: #5B6474">Tue, 15 Dec · Store1 Cashier1 · Pikalocal Store</div>
+</div>
+<div class="card">
+<div class="ln"><span>Sales today <span style="color: #5B6474">· 6</span></span><span>₦18,100</span></div>
+<div class="ln"><span>Cash expected</span><span>₦11,900</span></div>
+<div class="ln"><span>Cash counted</span><span>{{countedT}}</span></div>
+<div class="ln" style="align-items: center"><span>Difference</span><span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: {{statusBg}}; color: {{statusFg}}">{{statusLabel}}</span></div>
+<div class="ln"><span>Transfers and POS</span><span>Checked</span></div>
+<sc-if value="{{hasNoteText}}" hint-placeholder-val="{{ false }}"><div class="ln" style="flex-direction: column; gap: 4px"><span style="color: #5B6474; font-size: 13px">Note</span><span style="white-space: normal">{{note}}</span></div></sc-if>
+</div>
+<div style="font-size: 14px; line-height: 1.5; color: #5B6474; text-align: center">Saved on this device. The owner sees it under Reports › Day closes once it syncs. Only the owner can reopen a closed day.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{doPrint}}" style="flex: 1 1 150px; height: 48px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600">Print summary</button>
+<button type="button" onClick="{{doWa}}" style="flex: 1 1 150px; height: 48px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600">Send on WhatsApp</button>
+<button type="button" onClick="{{goHome}}" style="flex: 1 1 100%; height: 48px; border: 0; border-radius: 10px; background: #1D6FD8; color: #fff; font-size: 15px; font-weight: 600">Back to dashboard</button>
+<button type="button" onClick="{{goHistory}}" style="flex: 1 1 100%; height: 44px; border: 0; background: none; color: #1D6FD8; font-size: 15px; font-weight: 600">See past closes</button>
+</div>
+</sc-if>
+
+</div>
+</div>
+
+<sc-if value="{{mCta}}" hint-placeholder-val="{{ false }}">
+<div style="flex-shrink: 0; padding: 12px 16px 20px; background: #fff; border-top: 1px solid #E3E6EB; display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{isReview}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{goCount}}" style="height: 50px; border: 0; border-radius: 12px; background: #1D6FD8; color: #fff; font-size: 16px; font-weight: 600">Count cash</button></sc-if>
+<sc-if value="{{isCount}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{hasHint}}" hint-placeholder-val="{{ true }}"><div style="font-size: 13px; color: #5B6474; text-align: center">{{hint}}</div></sc-if>
+<button type="button" onClick="{{askClose}}" disabled="{{cantClose}}" style="height: 50px; border: 0; border-radius: 12px; background: {{ctaBg}}; color: {{ctaFg}}; font-size: 16px; font-weight: 600">Close till · {{countedT}}</button>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{mTabs}}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Main" style="flex-shrink: 0; position: relative; display: flex; height: 70px; background: #fff; border-top: 1px solid #E3E6EB; padding-bottom: 4px">
+<a href="#" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #1D6FD8"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Home</a>
+<a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; color: #5B6474"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 4.5l9 9a4.2 4.2 0 01-6 6l-9-9a4.2 4.2 0 016-6zM7.5 13.5l6-6"></path></svg>Inventory</a>
+<div style="flex: 1; position: relative"><a href="#" aria-label="New sale" style="position: absolute; left: 50%; top: -28px; transform: translateX(-50%); width: 64px; height: 64px; border-radius: 50%; background: #1D6FD8; color: #fff; border: 5px solid #fff; box-sizing: border-box; box-shadow: 0 8px 20px rgba(29,111,216,.35); display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 10.5h10.2L20 7H6.2"></path><circle cx="9" cy="19" r="1.4"></circle><circle cx="17" cy="19" r="1.4"></circle></svg></a></div>
+<a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; color: #5B6474"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3"></circle><path d="M3 19c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5M16 6a3 3 0 010 6M18 15c1.5.6 2.5 2 3 4"></path></svg>Customers</a>
+<a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; color: #5B6474"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"></rect><rect x="13" y="4" width="7" height="7" rx="2"></rect><rect x="4" y="13" width="7" height="7" rx="2"></rect><rect x="13" y="13" width="7" height="7" rx="2"></rect></svg>More</a>
+</nav>
+</sc-if>
+</div>
+
+<sc-if value="{{confirm}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: {{ovAlign}}; padding-top: {{ovTop}}">
+<button type="button" aria-label="Not yet" onClick="{{cancelClose}}" style="position: absolute; inset: 0; border: 0; background: rgba(16, 24, 40, 0.45); cursor: default"></button>
+<div role="dialog" aria-modal="true" aria-labelledby="cc-title" style="position: relative; width: {{dlgW}}; background: #fff; border-radius: {{dlgRadius}}; box-shadow: 0 20px 40px rgba(16, 24, 40, 0.2); padding: {{dlgPad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{mob}}" hint-placeholder-val="{{ false }}"><div style="width: 36px; height: 4px; border-radius: 2px; background: #D0D5DD; margin: -8px auto 0"></div></sc-if>
+<div><h2 id="cc-title" style="margin: 0; font-size: 18px; font-weight: 600">Close today’s till?</h2><p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: #5B6474">Sales on this till after closing count toward tomorrow. Only the owner can reopen a closed day.</p></div>
+<div style="border: 1px solid #E3E6EB; border-radius: 10px">
+<div class="ln"><span>Sales today</span><span>₦18,100</span></div>
+<div class="ln"><span>Cash counted</span><span>{{countedT}}</span></div>
+<div class="ln"><span>Difference</span><span style="font-weight: 600; color: {{statusFg}}">{{statusLabel}}</span></div>
+</div>
+<div style="display: flex; flex-direction: {{btnDir}}; gap: 10px">
+<button type="button" onClick="{{cancelClose}}" style="flex: {{btnFlex}}; height: 48px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600">Not yet</button>
+<button type="button" onClick="{{confirmClose}}" style="flex: {{btnFlex}}; height: 48px; border: 0; border-radius: 10px; background: #1D6FD8; color: #fff; font-size: 15px; font-weight: 600">Close till</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 50%; top: 16px; transform: translateX(-50%); width: {{toastW}}; box-sizing: border-box; z-index: 40; background: #111827; color: #fff; border-radius: 12px; padding: 12px 16px; font-size: 14px; display: flex; gap: 10px; align-items: center; box-shadow: 0 12px 30px rgba(16,24,40,.25)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6CE9A6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M5 12l5 5 9-10"></path></svg>{{toast}}</div>
+</sc-if>
+</div>
+</script>
+<script type="text/x-dc-helmet" data-name="CloseDay">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D6FD8;text-decoration:none}
+button{font:inherit;cursor:pointer;color:inherit}
+button:disabled{cursor:not-allowed}
+.card{background:#fff;border:1px solid #E3E6EB;border-radius:12px;box-sizing:border-box}
+.ln{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;font-size:15px;border-top:1px solid #EEF0F3}
+.ln:first-child{border-top:0}
+.ln span:last-child{white-space:nowrap}
+.h{margin:0;padding:14px 16px 4px;font-size:12px;font-weight:600;letter-spacing:.06em;color:#5B6474}
+.step{width:44px;height:44px;border:1px solid #D0D5DD;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#344054}
+.step:disabled{opacity:.4}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;font-size:15px;line-height:1.4;cursor:pointer;border-top:1px solid #EEF0F3}
+.chk input{width:20px;height:20px;margin:1px 0 0;accent-color:#1D6FD8;flex-shrink:0}
+</style>
+</script>
+<script type="text/x-dc-logic" data-name="CloseDay">
+const DEN = [1000, 500, 200, 100, 50, 20, 10, 5];
+const N = (x) => (x < 0 ? '−₦' : '₦') + Math.abs(Math.round(x)).toLocaleString('en-US');
+const EXP = 11900;
+const MONS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dayLabel = (ago) => { const d = new Date(2026, 11, 15 - ago); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONS[d.getMonth()]; };
+const PAST = [[1, '8:52 PM', 1, 6000, 11000, 11000, '', 'Cash ₦6,000'], [6, '9:05 PM', 1, 200, 5200, 5150, 'Gave change from the till and forgot to record it', 'Cash ₦200'], [17, '8:40 PM', 1, 2000, 7000, 7000, '', 'Cash ₦2,000'], [27, '9:11 PM', 1, 3000, 6500, 6600, 'Customer left their change', 'Cash ₦1,500 + Transfer ₦1,500']];
+const pstat = (e, c) => c === e ? ['Balanced', '#067647', '#DCFAE6'] : c < e ? ['Short ' + N(e - c), '#B42318', '#FEE4E2'] : ['Over ' + N(c - e), '#93370D', '#FEF0C7'];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const step = props.startStep || 'home';
+    this.state = { pick: '', pastAgo: 1, step, counts: { 1000: 9, 500: 4, 200: 3, 100: 2, 50: 1, 20: 0, 10: 0, 5: 0 }, mode: 'notes', total: '', note: '', chkT: false, chkP: false, confirm: false, closed: step === 'done', toast: '' };
+  }
+  toastMsg(msg) { this.setState({ toast: msg }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 2600); }
+  renderVals() {
+    const s = this.state, m = !!this.props.mobile;
+    const counted = s.mode === 'notes' ? DEN.reduce((a, d) => a + d * s.counts[d], 0) : (parseInt(String(s.total).replace(/[^0-9]/g, ''), 10) || 0);
+    const diff = counted - EXP;
+    const st = diff === 0 ? ['Balanced', '#067647', '#DCFAE6'] : diff < 0 ? ['Short by ' + N(-diff), '#B42318', '#FEE4E2'] : ['Over by ' + N(diff), '#93370D', '#FEF0C7'];
+    const needNote = diff !== 0, noteOk = !needNote || s.note.trim().length >= 3;
+    const canClose = counted > 0 && s.chkT && s.chkP && noteOk;
+    const hint = counted === 0 ? 'Count the cash in the drawer first.' : !noteOk ? 'Add a note about the ' + N(Math.abs(diff)) + ' difference.' : !(s.chkT && s.chkP) ? 'Tick both checks to continue.' : '';
+    const idx = { review: 0, count: 1, done: 3 }[s.step];
+    const steps = ['Review', 'Count cash', 'Close'].map((label, i) => ({ label, cur: i === idx ? 'step' : 'false',
+      bg: i < idx ? '#DCFAE6' : i === idx ? '#1D6FD8' : '#F2F4F7', fg: i < idx ? '#067647' : i === idx ? '#fff' : '#5B6474', lfg: i <= idx ? '#111827' : '#5B6474', mark: i < idx ? '✓' : String(i + 1) }));
+    const seg = (on) => ({ bg: on ? '#fff' : 'transparent', sh: on ? '0 1px 2px rgba(16,24,40,.12)' : 'none', fg: on ? '#111827' : '#5B6474' });
+    const sn = seg(s.mode === 'notes'), stt = seg(s.mode === 'total');
+    const isHome = s.step === 'home', inFlow = s.step === 'review' || s.step === 'count';
+    const setCount = (d, v) => this.setState({ counts: { ...this.state.counts, [d]: Math.max(0, v) } });
+    const recentSales = [['Viva Omo 180g ×2', '2:48 PM · On credit · not synced', '₦1,000'], ['Visita Soap Big ×3, 3ml Naked Oil Perfume ×1, 5ml Syringe ×4', '2:47 PM · POS / Card · not synced', '₦5,200'], ['Visita Soap Big ×1, 5ml Syringe ×6', '11:15 AM · Cash', '₦1,800'], ['5ml Syringe ×20, Centre Fresh ×4', '10:40 AM · Cash', '₦1,100']].map(([items, meta, total]) => ({ items, meta, total }));
+    const nav = (on) => ({ bg: on ? '#EAF2FD' : 'transparent', fg: on ? '#1D6FD8' : '#344054', fw: on ? '600' : '400' });
+    const nh = nav(isHome || s.step === 'history' || s.step === 'past'), nc = nav(!(isHome || s.step === 'history' || s.step === 'past'));
+    const isHistory = s.step === 'history', isPast = s.step === 'past';
+    const pe = PAST.find((x) => x[0] === s.pastAgo) || PAST[0], ps = pstat(pe[4], pe[5]);
+    const pickAgo = s.pick ? Math.round((new Date(2026, 11, 15) - new Date(s.pick + 'T00:00:00')) / 864e5) : null;
+    return {
+      mob: m, desk: !m, wrap: m ? 'nowrap' : 'wrap', mainFlex: m ? '1' : '999 1 560px',
+      rootW: m ? '390px' : '100%', rootH: m ? '844px' : 'auto', rootMinH: m ? '844px' : '960px',
+      pad: m ? (isHome ? '14px 16px 44px' : '16px 16px 24px') : '32px 40px 48px', maxW: m ? 'none' : '920px',
+      homeTop: '0', homeH1: m ? '20px' : '30px',
+      mBar: m && !isHome && s.step !== 'done', mCta: m && inFlow, mTabs: m && isHome, deskHead: !m && !isHome && s.step !== 'done',
+      stepNo: s.step === 'count' ? 2 : 1, steps,
+      barTitle: isHistory ? 'Past closes' : isPast ? dayLabel(pe[0]) : 'Close today', barRight: inFlow ? 'Step ' + (s.step === 'count' ? 2 : 1) + ' of 3' : '', showSteps: inFlow,
+      isHistory, isPast, goHistory: () => this.setState({ step: 'history', pick: '' }),
+      past: PAST.map((p) => { const t = pstat(p[4], p[5]); return { date: dayLabel(p[0]), sub: p[2] + ' sale · ' + N(p[3]) + ' · counted ' + N(p[5]), status: t[0], cfg: t[1], cbg: t[2], go: () => this.setState({ step: 'past', pastAgo: p[0] }) }; }),
+      pickVal: s.pick || '', pickLabel: pickAgo == null ? '' : dayLabel(pickAgo), noClose: pickAgo != null && !PAST.some((p) => p[0] === pickAgo) && pickAgo !== 0,
+      pickDay: (e) => { const v = e.target.value; if (!v) return; const a = Math.round((new Date(2026, 11, 15) - new Date(v + 'T00:00:00')) / 864e5); if (PAST.some((p) => p[0] === a)) this.setState({ step: 'past', pastAgo: a, pick: '' }); else if (a === 0) this.setState({ step: this.state.closed ? 'done' : 'review', pick: '' }); else this.setState({ pick: v }); },
+      pd: { status: ps[0], cfg: ps[1], cbg: ps[2], time: pe[1], n: pe[2], total: N(pe[3]), pays: pe[7], exp: N(pe[4]), cnt: N(pe[5]), hasNote: !!pe[6], note: pe[6] },
+      navHomeBg: nh.bg, navHomeFg: nh.fg, navHomeFw: nh.fw, navCloseBg: nc.bg, navCloseFg: nc.fg, navCloseFw: nc.fw,
+      isHome, isReview: s.step === 'review', isCount: s.step === 'count', isDone: s.step === 'done',
+      tillOpen: !s.closed, closed: s.closed, recentSales,
+      goHome: () => this.setState({ step: 'home', confirm: false }),
+      goReview: () => this.setState({ step: s.closed ? 'done' : 'review' }),
+      goCount: () => this.setState({ step: 'count' }), goDone: () => this.setState({ step: 'done' }),
+      backStep: () => this.setState({ step: s.step === 'count' ? 'review' : s.step === 'past' ? 'history' : 'home' }),
+      byNotes: s.mode === 'notes', byTotal: s.mode === 'total',
+      segNBg: sn.bg, segNSh: sn.sh, segNFg: sn.fg, segTBg: stt.bg, segTSh: stt.sh, segTFg: stt.fg,
+      modeNotes: () => this.setState({ mode: 'notes' }),
+      modeTotal: () => this.setState({ mode: 'total', total: s.total || String(DEN.reduce((a, d) => a + d * s.counts[d], 0)) }),
+      dens: DEN.map((d) => ({ label: N(d), count: s.counts[d], sub: N(d * s.counts[d]), zero: s.counts[d] === 0,
+        decLabel: 'One less ' + N(d) + ' note', incLabel: 'One more ' + N(d) + ' note',
+        dec: () => setCount(d, this.state.counts[d] - 1), inc: () => setCount(d, this.state.counts[d] + 1) })),
+      total: s.total, setTotal: (e) => this.setState({ total: e.target.value }),
+      countedT: N(counted), statusLabel: st[0], statusFg: st[1], statusBg: st[2],
+      needNote, note: s.note, setNote: (e) => this.setState({ note: e.target.value }), hasNoteText: s.note.trim().length > 0,
+      chkT: s.chkT, chkP: s.chkP, togT: () => this.setState({ chkT: !this.state.chkT }), togP: () => this.setState({ chkP: !this.state.chkP }),
+      cantClose: !canClose, ctaBg: canClose ? '#1D6FD8' : '#E4E7EC', ctaFg: canClose ? '#FFFFFF' : '#667085', hint, hasHint: !!hint,
+      askClose: () => { if (canClose) this.setState({ confirm: true }); },
+      confirm: s.confirm, cancelClose: () => this.setState({ confirm: false }),
+      confirmClose: () => this.setState({ confirm: false, step: 'done', closed: true }),
+      ovAlign: m ? 'flex-end' : 'flex-start', ovTop: m ? '0' : '160px', dlgW: m ? '100%' : '440px', dlgRadius: m ? '16px 16px 0 0' : '14px', dlgPad: m ? '20px 16px 24px' : '24px', btnDir: m ? 'column-reverse' : 'row', btnFlex: m ? '0 0 48px' : '1',
+      doPrint: () => this.toastMsg('Summary sent to the printer'), doWa: () => this.toastMsg('Opening WhatsApp with the summary'),
+      hasToast: !!s.toast, toast: s.toast, toastW: m ? '358px' : '420px'
+    };
+  }
+}
+</script>
+<script src="dc-lite.js"></script>
+<script>
+if (location.search.indexOf('shot') > -1) document.body.classList.add('shot');
+dcLite.registerFromScripts();
+dcLite.mount(document.getElementById('app'), "CloseDay", {"startStep": "history"}, null);
+</script>
+</body>
+</html>

@@ -56,10 +56,10 @@ export function ProductPackagingFields({ formData, onInputChange }: Props) {
           type="number"
           inputMode="numeric"
           min="0"
-          className="w-22 bg-white dark:bg-slate-900"
+          className="w-22 bg-white placeholder:text-muted-foreground/60 dark:bg-slate-900"
           value={formData.reorderLevel || ""}
           onChange={(e) => onInputChange("reorderLevel", parseInt(e.target.value) || 0)}
-          placeholder="10"
+          placeholder="e.g. 10"
         />
         <span className="text-sm text-muted-foreground">{unitPlural(baseUnit)}</span>
       </div>

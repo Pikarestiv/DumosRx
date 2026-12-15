@@ -8,6 +8,8 @@ import {
 } from "@/lib/db/queries/nafdac-catalog";
 import type { SelectedProduct } from "@/components/ui/product-combobox";
 
+export const NAFDAC_SEARCH_DEBOUNCE_MS = 150;
+
 export function useNafdacNrnLookup(rawNrn: string, enabled = true) {
   const normalized = normalizeNrn(rawNrn);
   const canLookup = enabled && normalized.length >= 4 && /\d/.test(normalized);
@@ -55,7 +57,7 @@ export function useNafdacComboboxMatches(
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
-    void searchNafdacCatalog(trimmed, 12)
+    const timer = setTimeout(() => void searchNafdacCatalog(trimmed, 12)
       .then((rows) => {
         if (cancelled) return;
         setState({
@@ -74,9 +76,10 @@ export function useNafdacComboboxMatches(
       })
       .catch(() => {
         if (!cancelled) setState({ key: trimmed, items: [] });
-      });
+      }), NAFDAC_SEARCH_DEBOUNCE_MS);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [active, trimmed]);
 

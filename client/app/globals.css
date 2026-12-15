@@ -626,6 +626,18 @@ textarea,
 .animate-attention-shake {
   animation: attention-shake 0.45s ease-in-out;
 }
+@keyframes autofill-flash {
+  0%,
+  40% {
+    background-color: color-mix(in srgb, var(--color-emerald-500) 16%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.autofill-flash {
+  animation: autofill-flash 1.5s ease-out;
+}
 @media (prefers-reduced-motion: reduce) {
   .animate-attention-shake {
     animation: none;

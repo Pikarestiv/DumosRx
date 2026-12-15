@@ -1,4 +1,4 @@
-import { Check, ScanLine } from "lucide-react";
+import { ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CategoryCombobox } from "@/components/ui/category-combobox";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,8 @@ import { useDuplicateProducts } from "@/lib/hooks/use-duplicate-products";
 import { getCurrencySymbol } from "@/lib/utils";
 import { CategoryQuickPicks } from "./category-quick-picks";
 import { CurrencyInput } from "./currency-input";
+import { NameFieldStatus } from "./name-field-status";
+import type { useIdentifierEntry } from "./use-identifier-entry";
 import type { Product } from "./types";
 
 interface Props {
@@ -15,22 +17,24 @@ interface Props {
   onInputChange: (field: keyof Product, value: string | number | boolean | null) => void;
   t: (key: string) => string;
   onScanClick: () => void;
-  filledFromBarcode?: string;
+  entry: ReturnType<typeof useIdentifierEntry>;
+  onOpenExisting: () => void;
   lastUsedCategory?: string;
 }
 
 const NAME_EXAMPLES = new Map([
-  ["restaurant", { placeholder: "Jollof rice with chicken", sized: "Chapman (Large)" }],
-  ["pharmacy", { placeholder: "Panadol Extra", sized: "Panadol Extra 500mg" }],
+  ["restaurant", { placeholder: "e.g. Jollof rice with chicken", sized: "Chapman (Large)" }],
+  ["pharmacy", { placeholder: "Name, NAFDAC no. or barcode", sized: "Panadol Extra 500mg" }],
 ]);
-const DEFAULT_NAME_EXAMPLE = { placeholder: "Cussons Baby Lotion", sized: "Cussons Baby Lotion 200ml" };
+const DEFAULT_NAME_EXAMPLE = { placeholder: "Name or barcode", sized: "Cussons Baby Lotion 200ml" };
 
 export function ProductBasicInfoFields({
   formData,
   onInputChange,
   t,
   onScanClick,
-  filledFromBarcode,
+  entry,
+  onOpenExisting,
   lastUsedCategory,
 }: Props) {
   const { storeProfile, storeType } = useStore();
@@ -50,27 +54,18 @@ export function ProductBasicInfoFields({
               id="name"
               value={formData.name}
               showCreateNewOption={false}
+              suggestOnEmpty={false}
+              extraOptions={entry.nameOptions}
               onChange={(option) => {
-                onInputChange("name", option.name);
-                if (option.source === "local" || option.source === "global") {
-                  onInputChange("genericName", option.generic_name || "");
-                  onInputChange("manufacturer", option.manufacturer || "");
-                  onInputChange("strength", option.strength || "");
-                  onInputChange("dosageForm", option.dosageForm || "");
-                  onInputChange("nafdacNumber", option.nafdacNumber || "");
-                  onInputChange("greenbookProductId", option.greenbookProductId ?? null);
-                  if (option.category) onInputChange("category", option.category);
+                if (option.source !== "new") {
+                  entry.pickOption(option, "name");
+                  return;
                 }
+                onInputChange("name", option.name);
+                entry.onNameTyped(option.name);
               }}
-              onClear={() => {
-                onInputChange("genericName", "");
-                onInputChange("manufacturer", "");
-                onInputChange("strength", "");
-                onInputChange("dosageForm", "");
-                onInputChange("nafdacNumber", "");
-                onInputChange("greenbookProductId", null);
-              }}
-              placeholder={`e.g. ${example.placeholder}`}
+              onClear={entry.clearName}
+              placeholder={example.placeholder}
             />
           </div>
           <Button type="button" variant="secondary" size="field" className="shrink-0 gap-1.5" onClick={onScanClick} aria-label="Scan barcode">
@@ -78,14 +73,11 @@ export function ProductBasicInfoFields({
             <span className="hidden sm:inline">Scan barcode</span>
           </Button>
         </div>
-        {filledFromBarcode ? (
-          <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
-            <Check className="size-3.5" aria-hidden="true" />
-            Filled from barcode {filledFromBarcode}
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">Include the size if it matters, e.g. {example.sized}.</p>
-        )}
+        <NameFieldStatus
+          entry={entry}
+          hint={`Include the size if it matters, e.g. ${example.sized}.`}
+          onOpenExisting={onOpenExisting}
+        />
         {sameName && (
           <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
             &ldquo;{sameName.name}&rdquo; already exists
@@ -103,7 +95,8 @@ export function ProductBasicInfoFields({
             symbol={getCurrencySymbol(storeProfile?.currency)}
             value={formData.sellingPrice || ""}
             onChange={(e) => onInputChange("sellingPrice", parseFloat(e.target.value) || 0)}
-            placeholder="1500"
+            placeholder="e.g. 1500"
+            className="placeholder:text-muted-foreground/60"
           />
           {formData.isAddon && (
             <p className="text-sm text-muted-foreground">

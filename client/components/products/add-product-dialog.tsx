@@ -219,7 +219,11 @@ export function AddProductDialog({
   };
 
   const handleShortcut = (e: React.KeyboardEvent) => {
-    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    if (e.key !== "Enter") return;
+    if (!(e.metaKey || e.ctrlKey)) {
+      if (e.target instanceof HTMLInputElement) e.preventDefault();
+      return;
+    }
     e.preventDefault();
     withRestriction(handleSubmit)(undefined, e.shiftKey && !hideAddAnother);
   };
@@ -297,6 +301,7 @@ export function AddProductDialog({
               t={t}
               addons={addonsState.addons}
               onAddonsChange={addonsState.setAddons}
+              onOpenExisting={() => onOpenChange(false)}
             />
           </ResponsiveModalBody>
         </form>

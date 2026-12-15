@@ -13,6 +13,7 @@ import { ProductBarcodeField } from "./product-barcode-field";
 import { NafdacNumberField } from "./nafdac-number-field";
 import type { Product } from "./types";
 import type { ProductSuggestions } from "./product-form-fields";
+import type { SelectedProduct } from "@/components/ui/product-combobox";
 
 type BarcodeProps = Omit<ComponentProps<typeof ProductBarcodeField>, "formData" | "onInputChange" | "t">;
 
@@ -25,6 +26,8 @@ interface Props {
   isOpen: boolean;
   onToggle: () => void;
   barcode: BarcodeProps;
+  onNafdacPick: (option: SelectedProduct) => void;
+  filledCount: number;
 }
 
 const SIZE_GROUP_STORE_TYPES = new Set(["restaurant", "fashion", "beauty", "general"]);
@@ -44,10 +47,16 @@ export function ProductAdditionalDetailsFields({
   isOpen,
   onToggle,
   barcode,
+  onNafdacPick,
+  filledCount,
 }: Props) {
   const { canUseEcommerce, getUpgradeMessage } = useFeatureGate();
   const { storeType } = useStore();
-  const status = [formData.barcode?.trim() ? "Barcode added" : null, `Online: ${formData.showOnline ? "shown" : "hidden"}`]
+  const status = [
+    filledCount > 0 ? `${filledCount} filled` : null,
+    formData.barcode?.trim() ? "Barcode added" : null,
+    `Online: ${formData.showOnline ? "shown" : "hidden"}`,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -133,7 +142,7 @@ export function ProductAdditionalDetailsFields({
         )}
 
         {isPharmacy && (
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 md:col-span-2">
             <FieldLabel
               htmlFor="genericName"
               hint="The active ingredient, e.g. Paracetamol. Helps staff find alternatives when a brand is out of stock."
@@ -170,6 +179,7 @@ export function ProductAdditionalDetailsFields({
             <NafdacNumberField
               formData={formData}
               onInputChange={onInputChange}
+              onPick={onNafdacPick}
               label={t("registration_number")}
               isPharmacy={isPharmacy}
             />

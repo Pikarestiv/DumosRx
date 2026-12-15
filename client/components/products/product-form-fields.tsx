@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
-import { useStore } from "@/lib/context/store-context";
 import { CameraScannerDialog } from "@/components/pos/camera-scanner-dialog";
 import type { EditableAddonRow } from "./add-product-form-state";
 import type { Product } from "./types";
@@ -10,7 +9,7 @@ import { ProductBasicInfoFields } from "./product-basic-info-fields";
 import { ProductStockFields } from "./product-stock-fields";
 import { MenuItemAddonFields } from "./product-menu-item-fields";
 import { ProductAdditionalDetailsFields } from "./product-additional-details-fields";
-import { useBarcodePrefill } from "./use-barcode-prefill";
+import { useIdentifierEntry } from "./use-identifier-entry";
 
 export interface ProductSuggestions {
   names: string[];
@@ -31,6 +30,7 @@ interface ProductFormFieldsProps {
   t: (key: string) => string;
   addons?: EditableAddonRow[];
   onAddonsChange?: (next: EditableAddonRow[]) => void;
+  onOpenExisting?: () => void;
 }
 
 function readDetailsOpen(): boolean {
@@ -50,17 +50,12 @@ export function ProductFormFields({
   t,
   addons = [],
   onAddonsChange,
+  onOpenExisting = () => {},
 }: ProductFormFieldsProps) {
-  const { storeType } = useStore();
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(readDetailsOpen);
-  const prefill = useBarcodePrefill({
-    formData,
-    onInputChange,
-    isPharmacy,
-    storeType,
-    onAdditionalFieldsFilled: () => setIsDetailsOpen(true),
-  });
+  const entry = useIdentifierEntry(formData, onInputChange, isPharmacy);
+  const { lookup } = entry;
 
   const toggleDetails = () => {
     const next = !isDetailsOpen;
@@ -71,7 +66,7 @@ export function ProductFormFields({
   };
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-7" onKeyDownCapture={entry.onKeyDownCapture}>
       <ProductKindPicker formData={formData} onInputChange={onInputChange} isAddonLocked={addons.length > 0} />
 
       <ProductBasicInfoFields
@@ -80,7 +75,8 @@ export function ProductFormFields({
         t={t}
         lastUsedCategory={lastUsedCategory}
         onScanClick={() => setIsScannerOpen(true)}
-        filledFromBarcode={prefill.filledFromBarcode}
+        entry={entry}
+        onOpenExisting={onOpenExisting}
       />
 
       <ProductStockFields formData={formData} onInputChange={onInputChange} />
@@ -99,11 +95,17 @@ export function ProductFormFields({
         t={t}
         isOpen={isDetailsOpen}
         onToggle={toggleDetails}
+        filledCount={entry.autofill.summary?.detailsFilled ?? 0}
+        onNafdacPick={(option) => entry.pickOption(option, "nafdacNumber")}
         barcode={{
           onScanClick: () => setIsScannerOpen(true),
-          onBarcodeCommit: prefill.applyBarcodeOrGs1,
-          onBarcodeLookupClick: () => void prefill.runOptionalPrefill(formData.barcode, true),
-          isLookingUpBarcode: prefill.isLookingUpBarcode,
+          onBarcodeCommit: (raw, lookupNow) => {
+            lookup.schedule(lookup.applyBarcodeOrGs1(raw), "barcode", lookupNow);
+          },
+          onBarcodeTyped: (raw) => lookup.schedule(raw, "barcode"),
+          onRetryLookup: () => void lookup.retry(),
+          onOpenExisting,
+          lookup: lookup.state,
         }}
       />
 
@@ -111,10 +113,10 @@ export function ProductFormFields({
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={(barcode) => {
-          const normalized = prefill.applyBarcodeOrGs1(barcode);
+          const normalized = lookup.applyBarcodeOrGs1(barcode);
           setIsScannerOpen(false);
           toast.success("Barcode scanned successfully");
-          if (!prefill.hasName()) void prefill.runOptionalPrefill(normalized, false);
+          lookup.schedule(normalized, "scan", true);
         }}
       />
     </div>

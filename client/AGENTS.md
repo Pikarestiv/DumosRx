@@ -8380,6 +8380,35 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
   `greenbookProductId` lives on the form `Product` only; `buildProductPayload()`
   whitelists fields, so it is never saved or synced with the product.
 
+### New product smart detection (2026-12-16)
+
+- **Detector:** `detectIdentifier()` in `lib/utils/detect-identifier.ts` is the
+  one classifier for Name, NAFDAC Number and Barcode. A barcode is 8/12/13/14
+  digits with a valid GS1 mod-10 check digit; anything else is not a barcode
+  (an 11-digit phone number, a bad check digit). NRNs match `A4-1234`,
+  `04-1234`, `A41234`, `A10-0907`.
+- **Hooks:** `use-identifier-entry.ts` wires picks, scans and notices;
+  `use-product-autofill.ts` applies `planAutofill()` (`product-autofill.ts`):
+  only empty fields, plus the field the search was typed in; it keeps the
+  previous values for Undo and flashes filled inputs (`.autofill-flash`).
+  `use-barcode-prefill.ts` runs the debounced (300 ms), abortable barcode
+  lookup (other stores, NAFDAC barcode bridge, Open Food Facts) and drops a
+  result whose source field changed meanwhile.
+- **Name field:** the same `ProductCombobox`; `suggestOnEmpty={false}`, so it
+  opens only once something is typed. A barcode with no match moves to the
+  Barcode field and Name is cleared. "In Catalog" picks never copy into the new
+  product: `NameFieldStatus` shows "Already in your catalog" with
+  `OpenProductLink` (`/inventory/catalog?productId=`), which closes the modal.
+- **NAFDAC field:** `ProductCombobox` with `nrnOnly` (no fuzzy name matches,
+  Greenbook rows filtered to the typed NRN prefix). Rows put the NRN first with
+  the matched part in a `<mark>` (`nrn-match-label.tsx`).
+- **Scanner:** `useScanBurst()` (`lib/hooks/use-scan-burst.ts`) reuses the POS
+  wedge calibration (`SCAN_BURST_MAX_KEY_GAP_MS = WEDGE_MAX_KEY_GAP_MS`, 50 ms).
+  `ProductFormFields` listens in the capture phase, so a burst ending in Enter
+  never reaches a combobox's Enter (no row pick) or the form (no submit). Plain
+  Enter in any `<input>` is swallowed by `AddProductDialog`; only Ctrl/Cmd+Enter
+  and Shift+Ctrl/Cmd+Enter submit.
+
 ## POS Payment Amount Resynchronization & Quick Cash Tender
 
 - **Automatic Total Resynchronization (`usePOSPayment`):** When the POS cart changes (e.g. items added, removed, swapped, or discounted), if `amountPaid` matched the previous total, was 0, or was blank, `usePOSPayment` automatically resynchronizes `amountPaid` to the new cart total. If `paymentSplits` has a single split that matched the previous total (or 0), that split amount is also automatically updated to the new total. Intentionally custom partial amounts typed by cashiers are preserved. When the cart is emptied, `prevTotalRef.current` resets to 0.
@@ -8580,8 +8609,9 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
      sets `isAddon`, saved as `is_addon: 1 | null`). Shown only for restaurants or items already
      `is_addon`; the Add-on card is disabled while linked add-ons exist (save also blocks it).
   2. Basics (`product-basic-info-fields.tsx`): Name (`ProductCombobox`) with a Scan barcode
-     button beside it (opens `CameraScannerDialog`), a size helper, and "Filled from barcode
-     <code>" while the name still equals what `useBarcodePrefill` filled; Selling price
+     button beside it (opens `CameraScannerDialog`) and `NameFieldStatus` under it (size helper,
+     or the autofill summary with Undo, or the in-catalog / barcode-owner notice; see "New
+     product smart detection"); Selling price (placeholder "e.g. 1500", lighter than a value)
      (`CurrencyInput`, add-on default-price helper); category with `CategoryQuickPicks`
      (top 5 categories by product count, last-used first).
   3. Stock (`product-stock-fields.tsx`): a radio segment worded by `terminology(storeType)` (`stock_not_counted` | `stock_counted`: "Not counted | Counted in stock", Fashion "Made to order | Ready-made", Restaurant "Made fresh | Packaged or bottled", with shared `stock_*_hint` helper text; an add-on always uses the neutral General wording, in the form, the catalog row and the detail card) that
@@ -8604,9 +8634,10 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
      section". Links save atomically with the parent's pre-generated UUID.
   5. More details (`product-additional-details-fields.tsx`): a collapsed card (`inert` while
      collapsed, state in `STORAGE_KEYS.productFormDetailsOpen`) whose header shows a status
-     chip ("Barcode added · Online: shown/hidden"). It holds Size or Strength / Size, the size
+     chip ("N filled · Barcode added · Online: shown/hidden", N = autofilled More details fields). It holds Size or Strength / Size, the size
      group (`variant_group`, restaurant/fashion/beauty/general), pharmacy Dosage Form and
-     Generic Name, `ProductBarcodeField` (Look up + camera), Manufacturer and Reg. No (hidden
+     Generic Name (full width), `ProductBarcodeField` (automatic lookup, "Look up again" only after a
+     failed or empty lookup, camera), Manufacturer and Reg. No (hidden
      for restaurants, values kept), Where it's kept (`location`), pharmacy Rx/controlled
      switches and Show on online store. Storefront listing-cap checks reserve slots
      atomically by distinct `variant_group` + ungrouped items (`useSaveProductMutation`,
@@ -8659,9 +8690,9 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 ## Barcode metadata lookup is an outbound call (2026-12-01)
 
 `lookupBarcodeMetadata()` (`lib/utils/barcode-product-lookup.ts`) first checks other stores' products in local SQLite, then calls the public Open Beauty Facts and Open Food Facts product APIs (`BARCODE_LOOKUP_ENDPOINTS` in `lib/constants/barcode-lookup.ts`, overridable with `NEXT_PUBLIC_BARCODE_LOOKUP_URL`). Only the barcode digits leave the device. It must never slow or break scanning:
-- It runs only from the product form: the camera scan fires it without awaiting (and only while the name is empty), and the Lookup button runs it on demand. A wedge scan into the Barcode box never calls it.
+- It runs only from the product form, through `useBarcodePrefill`: automatically (debounced) once Name or Barcode holds a valid GTIN, at once after a camera or wedge scan, and from "Look up again" after a failed lookup. It fills only empty fields.
 - One `BARCODE_LOOKUP_TIMEOUT_MS` (3s) deadline covers every endpoint and candidate code together, raced against the fetches, so a registry that ignores the abort still cannot hold it.
-- Offline (`navigator.onLine === false`), an empty or malformed code, a network error, a non-200 or unparseable answer all return `null`; the Lookup button then says to enter details manually and the automatic path stays silent. Pinned by `__tests__/barcode-lookup-resilience.test.ts`.
+- Offline (`navigator.onLine === false`), an empty or malformed code, a network error, a non-200 or unparseable answer all return `null`; the Barcode field then says "No match found — you can still save" (or "Couldn’t look up — you can still save" offline). Pinned by `__tests__/barcode-lookup-resilience.test.ts`.
 
 ## Duplicate products (2026-11-17)
 

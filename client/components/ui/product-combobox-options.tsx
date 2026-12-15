@@ -8,6 +8,7 @@ import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 import { genericFuzzySearch } from "@/lib/utils/search";
 import { normalizeNrn } from "@/lib/db/queries/nafdac-catalog";
 import type { SelectedProduct } from "@/components/ui/product-combobox";
+import { NrnMatchLabel, nrnQueryMatch } from "@/components/ui/nrn-match-label";
 
 export function optionIdentityKey(item: SelectedProduct): string {
   return `${item.name.trim().toLowerCase()}|${normalizeNrn(item.nafdacNumber)}|${(item.strength ?? "").trim().toLowerCase()}`;
@@ -18,9 +19,10 @@ export function buildFilteredComboboxOptions(
   allSuggestions: SelectedProduct[],
   nafdacMatches: SelectedProduct[],
   ownNames: Set<string>,
+  nrnOnly = false,
 ): SelectedProduct[] {
   if (!deferredValue) return sortComboboxOptions(allSuggestions).slice(0, 50);
-  const fuzzy = genericFuzzySearch(deferredValue, allSuggestions, ["name", "generic_name", "barcode"]).results;
+  const fuzzy = nrnOnly ? [] : genericFuzzySearch(deferredValue, allSuggestions, ["name", "generic_name", "barcode"]).results;
 
   const merged: SelectedProduct[] = [];
   const seen = new Set<string>();
@@ -42,6 +44,7 @@ export function buildFilteredComboboxOptions(
   for (const item of fuzzy) pushUnique(item);
   for (const m of nafdacMatches) {
     if (ownNames.has(m.name.trim().toLowerCase())) continue;
+    if (nrnOnly && !normalizeNrn(m.nafdacNumber).startsWith(queryNrn)) continue;
     pushUnique(m);
   }
 
@@ -213,17 +216,20 @@ export function ComboboxSectionHeader({ label }: { label: string }) {
 export function ProductComboboxItem({
   id,
   option,
+  query = "",
   isSelected,
   isActive,
   onSelect,
 }: {
   id: string;
   option: SelectedProduct;
+  query?: string;
   isSelected: boolean;
   isActive: boolean;
   onSelect: () => void;
 }) {
   const capsClass = useUppercaseDisplayClass();
+  const nrnMatch = nrnQueryMatch(option.nafdacNumber, query);
 
   return (
     <div
@@ -247,6 +253,7 @@ export function ProductComboboxItem({
             isSelected ? "opacity-100" : "opacity-0",
           )}
         />
+        {nrnMatch && <NrnMatchLabel match={nrnMatch} />}
         <span className={cn("truncate flex-1 font-medium", capsClass)}>
           {option.name}
         </span>
@@ -277,7 +284,7 @@ export function ProductComboboxItem({
               option.generic_name || option.category,
               option.strength,
               option.dosageForm,
-              option.nafdacNumber ? `NRN ${option.nafdacNumber}` : null,
+              option.nafdacNumber && !nrnMatch ? `NRN ${option.nafdacNumber}` : null,
             ]
               .filter(Boolean)
               .join(" · ")}

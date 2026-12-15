@@ -69,18 +69,8 @@ vi.mock("@/components/ui/date-range-picker", () => ({
   ),
 }));
 
-const reportExport = {
-  getRows: vi.fn().mockResolvedValue([]),
-  exportReportCsv: vi.fn(),
-  downloadReportPdf: vi.fn(),
-  printReport: vi.fn(),
-  getRecentDownloads: () => [],
-};
-vi.mock("@/lib/hooks/use-report-export", () => ({
-  useReportExport: () => reportExport,
-  getReportNote: () => undefined,
-  getReportHeaders: () => [],
-}));
+
+vi.mock("@/lib/db/queries/setup", () => ({ getSyncQueueCount: () => Promise.resolve(0) }));
 
 const mockExpiringBatches = [
   { id: "batch-exp", product_id: "prod-exp", name: "Augmentin 625mg", batch_number: "AUGM-2026", expiry_date: "2026-09-05", stock_quantity: 238, base_unit: "Cards" },
@@ -304,15 +294,13 @@ describe("iOS & mobile UX follow-up fixes", () => {
     expect(container.querySelector(".overflow-y-auto")).not.toBeNull();
   });
 
-  it("renders ReportCenter cleanly without mobile wrapper card chrome and renders NewPrescription without error", () => {
+  it("renders ReportCenter's list without card chrome on mobile and renders NewPrescription without error", () => {
     const wrapper = createQueryWrapper();
     const { container: reportContainer } = render(<ReportCenter />, { wrapper });
-    const wrapperCard = reportContainer.querySelector('[data-slot="card"]') as HTMLElement;
-    expect(wrapperCard).not.toBeNull();
-    expect(wrapperCard.className).toContain("bg-transparent");
-    const subtitle = within(reportContainer).getByText("Generate and download structured data exports");
-    expect(subtitle.closest(".hidden")).not.toBeNull();
-    expect(within(reportContainer).getByText("Detailed Sales Report")).toBeTruthy();
+    const list = within(reportContainer).getByRole("navigation", { name: "Reports" }).parentElement as HTMLElement;
+    const unprefixed = list.className.split(" ").filter((c) => !c.includes(":"));
+    expect(unprefixed.some((c) => c.startsWith("bg-") || c.startsWith("border") || c.startsWith("shadow"))).toBe(false);
+    expect(within(reportContainer).getByRole("button", { name: "Detailed sales" })).toBeTruthy();
 
     const { container: rxContainer } = render(<NewPrescription />, { wrapper });
     expect(within(rxContainer).getByText("Patient Information")).toBeTruthy();

@@ -249,14 +249,14 @@ export async function getCurrentMonthExpensesByCategory({
   return Array.from(totalsByCategory.entries()).map(([category, total]) => ({ category, total }));
 }
 
-export async function getCashExpensesForDate(reportDate: string): Promise<number> {
+export async function getCashExpensesForDate(reportDate: string, userId?: string): Promise<number> {
   const storeId = getActiveStoreId();
   const result = await query<{ total: number }>(
     `SELECT SUM(amount) as total FROM expenses
      WHERE _deleted = 0 AND date(date) = date(?)
        AND (lower(payment_method) = 'cash' OR payment_method IS NULL OR payment_method = '')
-     ${storeId ? " AND store_id = ?" : ""}`,
-    storeId ? [reportDate, storeId] : [reportDate],
+     ${storeId ? " AND store_id = ?" : ""}${userId ? " AND user_id = ?" : ""}`,
+    [reportDate, ...(storeId ? [storeId] : []), ...(userId ? [userId] : [])],
   );
   return result[0]?.total || 0;
 }

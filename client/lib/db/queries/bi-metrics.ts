@@ -72,25 +72,25 @@ export async function getBIMetrics(
     cashierPerformance,
   ] = await Promise.all([
     // Current Period
-    query<{ total: number }>(`SELECT SUM(total_amount) as total FROM sales WHERE transaction_date >= ? AND transaction_date <= ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, s1BareCapped),
+    query<{ total: number }>(`SELECT SUM(total_amount * ${bare.share}) as total FROM sales WHERE transaction_date >= ? AND transaction_date <= ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, s1BareCapped),
 
     // Gross Sales: list-price total before any discount, tax, or refund - subtotal is captured pre-discount at sale time (see pos-calculations.ts:
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L493
-    query<{ total: number }>(`SELECT SUM(subtotal) as total FROM sales WHERE transaction_date >= ? AND transaction_date <= ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, s1BareCapped),
+    query<{ total: number }>(`SELECT SUM(subtotal * ${bare.share}) as total FROM sales WHERE transaction_date >= ? AND transaction_date <= ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, s1BareCapped),
 
     // Tax collected is pass-through, not real business revenue - subtracted out of total_amount to get Net Sales (see getBIMetrics's totalRevenue…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L498
-    query<{ total: number }>(`SELECT SUM(tax_amount) as total FROM sales WHERE transaction_date >= ? AND transaction_date <= ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, s1BareCapped),
+    query<{ total: number }>(`SELECT SUM(tax_amount * ${bare.share}) as total FROM sales WHERE transaction_date >= ? AND transaction_date <= ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, s1BareCapped),
 
     // EX-VAT refunds. r.total_refunded is VAT-INCLUSIVE (calculateProportionalRefund in pos-calculations.ts bakes the refunded line's tax share in…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L503
-    query<{ total: number }>(`SELECT SUM(CASE WHEN s.total_amount IS NOT NULL AND s.total_amount != 0 THEN r.total_refunded * (s.total_amount - IFNULL(s.tax_amount, 0)) / s.total_amount ELSE r.total_refunded END) as total FROM returns r LEFT JOIN sales s ON s.id = r.sale_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, s1CappedJoined),
+    query<{ total: number }>(`SELECT SUM(CASE WHEN s.total_amount IS NOT NULL AND s.total_amount != 0 THEN r.total_refunded * (s.total_amount - IFNULL(s.tax_amount, 0)) / s.total_amount ELSE r.total_refunded END * ${joined.share}) as total FROM returns r LEFT JOIN sales s ON s.id = r.sale_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, s1CappedJoined),
 
-    query<{ total: number; uncosted: number }>(`SELECT SUM(si.cost_price * si.quantity) as total, ${UNCOSTED_REVENUE_SQL("si")} as uncosted FROM sale_items si JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause}`, s1JoinedCapped),
+    query<{ total: number; uncosted: number }>(`SELECT SUM(si.cost_price * si.quantity * ${joined.share}) as total, ${UNCOSTED_REVENUE_SQL("si", joined.share)} as uncosted FROM sale_items si JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause}`, s1JoinedCapped),
 
     // Uses the cost_price recorded on the original sale_items row, not a recomputed current-stock average - the product's cost basis can change be…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L519
-    query<{ total: number; returned_uncosted: number }>(`SELECT SUM(COALESCE(ri.quantity * COALESCE(si_exact.cost_price, si.avg_cost_price), (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)), 0)) as total, ${RETURNED_UNCOSTED_REVENUE_SQL("si_exact", "si")} as returned_uncosted FROM return_items ri JOIN returns r ON ri.return_id = r.id LEFT JOIN sales s ON s.id = r.sale_id LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL) ${RETURNED_COST_ROLLUP_SQL("si")} ON si.sale_id = r.sale_id AND si.product_id = ri.product_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, s1CappedJoined),
+    query<{ total: number; returned_uncosted: number }>(`SELECT SUM(COALESCE(ri.quantity * COALESCE(si_exact.cost_price, si.avg_cost_price), (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)), 0) * ${joined.share}) as total, ${RETURNED_UNCOSTED_REVENUE_SQL("si_exact", "si", joined.share)} as returned_uncosted FROM return_items ri JOIN returns r ON ri.return_id = r.id LEFT JOIN sales s ON s.id = r.sale_id LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL) ${RETURNED_COST_ROLLUP_SQL("si")} ON si.sale_id = r.sale_id AND si.product_id = ri.product_id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, s1CappedJoined),
 
     // Smoothed, not a raw SUM:
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L534
@@ -119,15 +119,15 @@ export async function getBIMetrics(
     query<{ returning_count: number; total: number }>(`SELECT COUNT(DISTINCT CASE WHEN cnt > 1 THEN customer_id END) as returning_count, COUNT(DISTINCT customer_id) as total FROM (SELECT customer_id, COUNT(*) as cnt FROM sales WHERE transaction_date >= ? AND transaction_date <= ? AND (_deleted = 0 OR _deleted IS NULL) AND customer_id IS NOT NULL${storeId ? " AND store_id = ?" : ""} GROUP BY customer_id)`, s1Capped),
 
     // Previous Period
-    query<{ total: number }>(`SELECT SUM(total_amount) as total FROM sales WHERE transaction_date >= ? AND transaction_date < ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, sPrevBare),
+    query<{ total: number }>(`SELECT SUM(total_amount * ${bare.share}) as total FROM sales WHERE transaction_date >= ? AND transaction_date < ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, sPrevBare),
 
     // The previous period's tax and refunds, so the revenue-change and avg-transaction-change percentages compare like with like.
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L566
-    query<{ total: number }>(`SELECT SUM(tax_amount) as total FROM sales WHERE transaction_date >= ? AND transaction_date < ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, sPrevBare),
+    query<{ total: number }>(`SELECT SUM(tax_amount * ${bare.share}) as total FROM sales WHERE transaction_date >= ? AND transaction_date < ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, sPrevBare),
 
     // Ex-VAT, exactly like totalRefundsData above - the baseline has to be the
     // same definition as the current period's netSales it's compared against.
-    query<{ total: number }>(`SELECT SUM(CASE WHEN s.total_amount IS NOT NULL AND s.total_amount != 0 THEN r.total_refunded * (s.total_amount - IFNULL(s.tax_amount, 0)) / s.total_amount ELSE r.total_refunded END) as total FROM returns r LEFT JOIN sales s ON s.id = r.sale_id WHERE r.created_at >= ? AND r.created_at < ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, sPrevJoined),
+    query<{ total: number }>(`SELECT SUM(CASE WHEN s.total_amount IS NOT NULL AND s.total_amount != 0 THEN r.total_refunded * (s.total_amount - IFNULL(s.tax_amount, 0)) / s.total_amount ELSE r.total_refunded END * ${joined.share}) as total FROM returns r LEFT JOIN sales s ON s.id = r.sale_id WHERE r.created_at >= ? AND r.created_at < ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${joined.clause}`, sPrevJoined),
 
     query<{ count: number }>(`SELECT COUNT(*) as count FROM sales WHERE transaction_date >= ? AND transaction_date < ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}${bare.clause}`, sPrevBare),
 
@@ -137,11 +137,11 @@ export async function getBIMetrics(
 
     // Top Selling Products & Categories. Products joined unfiltered on purpose:
     // client/AGENTS.md, pinned by deleted-product-report-history.test.ts.
-    query<{ name: string; sales: number; units: number; category: string; }>(`SELECT m.name, SUM(si.total_price) as sales, SUM(si.quantity) as units, COALESCE(c.name, 'Uncategorized') as category FROM sale_items si JOIN products m ON si.product_id = m.id LEFT JOIN categories c ON m.category_id = c.id JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY m.id ORDER BY sales DESC LIMIT 5`, s1JoinedCapped),
+    query<{ name: string; sales: number; units: number; category: string; }>(`SELECT m.name, SUM(si.total_price * ${joined.share}) as sales, SUM(si.quantity) as units, COALESCE(c.name, 'Uncategorized') as category FROM sale_items si JOIN products m ON si.product_id = m.id LEFT JOIN categories c ON m.category_id = c.id JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY m.id ORDER BY sales DESC LIMIT 5`, s1JoinedCapped),
 
-    query<{ name: string; sales: number; units: number; category: string; }>(`SELECT m.name, SUM(si.total_price) as sales, SUM(si.quantity) as units, COALESCE(c.name, 'Uncategorized') as category FROM sale_items si JOIN products m ON si.product_id = m.id LEFT JOIN categories c ON m.category_id = c.id JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY m.id ORDER BY units DESC LIMIT 5`, s1JoinedCapped),
+    query<{ name: string; sales: number; units: number; category: string; }>(`SELECT m.name, SUM(si.total_price * ${joined.share}) as sales, SUM(si.quantity) as units, COALESCE(c.name, 'Uncategorized') as category FROM sale_items si JOIN products m ON si.product_id = m.id LEFT JOIN categories c ON m.category_id = c.id JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY m.id ORDER BY units DESC LIMIT 5`, s1JoinedCapped),
 
-    query<{ name: string; value: number; }>(`SELECT COALESCE(c.name, 'Uncategorized') as name, SUM(si.total_price) as value FROM sale_items si JOIN products m ON si.product_id = m.id LEFT JOIN categories c ON m.category_id = c.id JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY COALESCE(c.name, 'Uncategorized')`, s1JoinedCapped),
+    query<{ name: string; value: number; }>(`SELECT COALESCE(c.name, 'Uncategorized') as name, SUM(si.total_price * ${joined.share}) as value FROM sale_items si JOIN products m ON si.product_id = m.id LEFT JOIN categories c ON m.category_id = c.id JOIN sales s ON si.sale_id = s.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY COALESCE(c.name, 'Uncategorized')`, s1JoinedCapped),
 
     // Full product performance (not top-N):
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L596
@@ -155,9 +155,9 @@ export async function getBIMetrics(
       uncosted: number;
     }>(
       `SELECT m.id, m.name, COALESCE(c.name, 'Uncategorized') as category,
-         SUM(si.total_price) as revenue, SUM(si.quantity) as units,
-         COALESCE(SUM(si.cost_price * si.quantity), 0) as cost,
-         ${UNCOSTED_REVENUE_SQL("si")} as uncosted
+         SUM(si.total_price * ${joined.share}) as revenue, SUM(si.quantity) as units,
+         COALESCE(SUM(si.cost_price * si.quantity * ${joined.share}), 0) as cost,
+         ${UNCOSTED_REVENUE_SQL("si", joined.share)} as uncosted
        FROM sale_items si
        -- Unfiltered products join on purpose: a deleted product must still name
        -- its history (client/AGENTS.md; deleted-product-report-history.test.ts).
@@ -179,7 +179,7 @@ export async function getBIMetrics(
       totalSales: number;
     }>(
       `SELECT u.id, TRIM(u.first_name || ' ' || u.last_name) as name,
-         COUNT(*) as transactionCount, SUM(s.total_amount) as totalSales
+         COUNT(*) as transactionCount, SUM(s.total_amount * ${joined.share}) as totalSales
        FROM sales s
        JOIN users u ON u.id = s.user_id
        WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause}

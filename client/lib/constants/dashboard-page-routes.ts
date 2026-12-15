@@ -165,6 +165,11 @@ export const PAGE_ROUTES: PageRoute[] = [
     actionPermission: "record_expenses",
   },
   {
+    path: "/my-day",
+    title: "Daily close",
+    desc: "Your own sales for the day, what you took by method and the cash to hand in.",
+  },
+  {
     path: "/reports",
     title: "Reporting Center",
     desc: "View performance metrics and generate detailed reports.",

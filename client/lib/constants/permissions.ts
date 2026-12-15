@@ -237,7 +237,7 @@ export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
   "hold_sales", // pos-cart.tsx, held-transactions-dialog.tsx
   "view_sales_history", // pos-main-tab-nav.tsx, pos-system.tsx
   "reprint_receipt", // transaction-details-dialog.tsx
-  "run_daily_close", // reports/daily-close/daily-close-header.tsx; assistant "Run daily close" help topic
+  "run_daily_close", // the staff My day page (app/(dashboard)/my-day); assistant "Run daily close" help topic
   "manage_products", // transfer-stock-dialog.tsx, auth-context.tsx (canManageStockBatch), services-database.tsx (add/edit services); assistant "Add a product" help topic
   "adjust_stock_counts", // catalog-row.tsx, catalog-list.tsx, stock-adjustments-ledger.tsx, dashboard-page-routes.ts; assistant "Adjust stock" help topic
   "manage_purchase_orders", // purchase-order-details.tsx, procurement/new + /edit routes, dashboard-page-routes.ts; assistant "Create a purchase order" help topic
@@ -271,7 +271,7 @@ export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
   "view_all_expenses", // use-finance-data.ts (useExpenseList, useExpenseTotals)
   "manage_staff", // pos-layout-header.tsx, auth-context.tsx (isAdmin); assistant "Add a staff member" help topic
   "manage_roles_permissions", // permission-matrix.tsx
-  "manage_store_settings", // settings-tabs.ts (Business info, Branches, Receipts, Checkout), reports Branches tab; assistant "Change receipt settings" help topic
+  "manage_store_settings", // settings-tabs.ts (Business info, Branches, Receipts, Checkout), Branches section of the reports Analytics tab; assistant "Change receipt settings" help topic
   "manage_payment_accounts", // settings-tabs.ts (Payment methods page)
   "manage_online_store", // settings-tabs.ts (Online store page), online-storefront-card.tsx, payment-methods-panel.tsx
   "manage_billing", // settings-tabs.ts (Billing page, with the owner); server CanManageBilling middleware on /subscription/*

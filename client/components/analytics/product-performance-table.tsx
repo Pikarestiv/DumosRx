@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Card } from "@/components/ui/card";
 import { TrendingUp } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import { SortableHeaderCell } from "@/components/ui/sortable-header-cell";
 import { useSortableData } from "@/lib/hooks/use-sortable-data";
@@ -153,7 +153,7 @@ export function ProductPerformanceTable({ products }: ProductPerformanceTablePro
                     {p.category}
                   </div>
                   <div role="cell" className="text-right font-semibold">
-                    {formatCurrency(p.revenue, currencyCode)}
+                    {formatReportMoney(p.revenue, currencyCode)}
                   </div>
                   <div role="cell" className="text-right text-muted-foreground">
                     {p.units}

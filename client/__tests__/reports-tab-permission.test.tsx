@@ -26,17 +26,14 @@ vi.mock("@/lib/context/store-context", () => ({
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({ isAdmin: false }),
 }));
-vi.mock("@/components/ui/date-picker-input", () => ({
-  DatePickerInput: () => <input aria-label="report date" />,
-}));
 vi.mock("@/components/dashboard/locked-module-overlay", () => ({
   LockedModuleOverlay: () => null,
 }));
 vi.mock("@/components/reports/report-center", () => ({
   ReportCenter: () => <div>report-center-panel</div>,
 }));
-vi.mock("@/components/reports/daily-close-report", () => ({
-  DailyCloseReport: () => <div>daily-close-panel</div>,
+vi.mock("@/components/reports/daily-close/day-closes-view", () => ({
+  DayClosesView: () => <div>daily-close-panel</div>,
 }));
 
 import ReportsPage from "@/app/(dashboard)/reports/page";
@@ -58,18 +55,18 @@ describe("Reports page view_reports permission", () => {
     expect(hasPermission).toHaveBeenCalledWith("view_reports");
   });
 
-  it("offers Operational Reports and Analytics with the key", () => {
+  it("offers All reports and Analytics with the key", () => {
     render(<ReportsPage />);
-    expect(screen.queryByText("Operational Reports")).not.toBeNull();
-    expect(screen.queryByText("Analytics & Insights")).not.toBeNull();
+    expect(screen.queryByText("All reports")).not.toBeNull();
+    expect(screen.queryByText("Analytics")).not.toBeNull();
     expect(screen.queryByText("report-center-panel")).not.toBeNull();
   });
 
   it("hides both tabs without view_reports, keeping Daily Close", () => {
-    deny("view_reports");
+    deny("view_reports", "manage_store_settings");
     render(<ReportsPage />);
-    expect(screen.queryByText("Operational Reports")).toBeNull();
-    expect(screen.queryByText("Analytics & Insights")).toBeNull();
+    expect(screen.queryByText("All reports")).toBeNull();
+    expect(screen.queryByText("Analytics")).toBeNull();
     expect(screen.queryByText("Daily Close")).not.toBeNull();
     expect(screen.queryByText("daily-close-panel")).not.toBeNull();
   });
@@ -83,7 +80,7 @@ describe("Reports page view_reports permission", () => {
   });
 
   it("falls back to Daily Close on ?tab=analytics without the key", () => {
-    deny("view_reports");
+    deny("view_reports", "manage_store_settings");
     tabParam = "analytics";
     render(<ReportsPage />);
     expect(screen.queryByText("analytics-panel")).toBeNull();
@@ -93,6 +90,30 @@ describe("Reports page view_reports permission", () => {
   it("opens Analytics on ?tab=analytics with the key", () => {
     tabParam = "analytics";
     render(<ReportsPage />);
-    expect(screen.queryByText("analytics-panel")).not.toBeNull();
+    expect(screen.queryAllByText("analytics-panel").length).toBeGreaterThan(0);
+  });
+
+  it("opens an old ?tab=branches bookmark on Analytics, where Branches now lives", () => {
+    tabParam = "branches";
+    render(<ReportsPage />);
+    expect(screen.queryByText("Branches")).toBeNull();
+    expect(screen.getByRole("tab", { name: /Analytics/ }).getAttribute("data-state")).toBe("active");
+    expect(screen.getAllByText("analytics-panel")).toHaveLength(1);
+  });
+
+  it("keeps Branches reachable for a branch manager without view_reports", () => {
+    deny("view_reports");
+    tabParam = "branches";
+    render(<ReportsPage />);
+    expect(screen.getByRole("tab", { name: /Analytics/ }).getAttribute("data-state")).toBe("active");
+    expect(screen.getAllByText("analytics-panel")).toHaveLength(1);
+  });
+
+  it("drops Analytics entirely for a role with neither key", () => {
+    deny("view_reports", "manage_store_settings");
+    tabParam = "branches";
+    render(<ReportsPage />);
+    expect(screen.queryByRole("tab", { name: /Analytics/ })).toBeNull();
+    expect(screen.queryByText("daily-close-panel")).not.toBeNull();
   });
 });

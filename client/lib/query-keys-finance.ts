@@ -78,18 +78,38 @@ export const biQueryKeys = {
       ["advancedMonthlySalesData", dateFilter, staffId, paymentMethod] as const,
       ["sales", "returns", "expenses"],
     ),
+  insight: (name: string, from: string, to: string) =>
+    resource(["analyticsInsight", name, from, to] as const, ["sales", "returns", "customers", "users", "expenses", "products", "stock_batches"]),
+  paymentBreakdown: (from: string, to: string, staffId?: string) =>
+    resource(["paymentMethodBreakdown", from, to, staffId] as const, ["sales"]),
+  dailySales: (from: string, to: string, staffId?: string, paymentMethod?: string) =>
+    resource(["dailySalesTotals", from, to, staffId, paymentMethod] as const, ["sales"]),
+  reportRows: (
+    reportId: string,
+    from: string | undefined,
+    to: string | undefined,
+    staffId: string | undefined,
+    paymentMethod: string | undefined,
+    canViewCost: boolean,
+  ) =>
+    resource(
+      ["reportRows", reportId, from, to, staffId, paymentMethod, canViewCost] as const,
+      ["sales", "sale_items", "returns", "return_items", "customers", "expenses", "stock_batches", "products", "users"],
+    ),
 };
 
 export const dailyCloseQueryKeys = {
-  data: (reportDate: string) =>
-    resource(["dailyCloseData", reportDate] as const, [
+  summaries: (from: string, to: string) =>
+    resource(["dailyCloseSummaries", from, to] as const, ["sales", "returns", "users"]),
+  data: (reportDate: string, userId?: string) =>
+    resource(["dailyCloseData", reportDate, userId ?? "all"] as const, [
       "sales",
       "sale_items",
       "returns",
       "return_items",
     ]),
-  cashExpenses: (reportDate: string) =>
-    resource(["dailyCloseCashExpenses", reportDate] as const, ["expenses"]),
+  cashExpenses: (reportDate: string, userId?: string) =>
+    resource(["dailyCloseCashExpenses", reportDate, userId ?? "all"] as const, ["expenses"]),
   dayExpenses: (reportDate: string) =>
     resource(["dailyCloseDayExpenses", reportDate] as const, ["expenses"]),
 };

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useStore } from "@/lib/context/store-context";
 import { useAuth } from "@/lib/context/auth-context";
+import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { SyncIndicator } from "./sync-indicator";
 import { UserNav } from "@/components/dashboard/user-nav";
 import {
@@ -58,6 +59,7 @@ export function DashboardSidebar({
   const isPosRoute = pathname.startsWith("/pos");
   const { storeType } = useStore();
   const { isAdmin, canManageStockBatch } = useAuth();
+  const canViewReports = useHasPermission("view_reports");
   const { currentTier } = useFeatureGate();
 
   const stockStats = useStockBatchStats();
@@ -97,8 +99,8 @@ export function DashboardSidebar({
       : [
           { name: "Expenses", href: "/expenses", icon: Wallet },
           {
-            name: "Daily Close",
-            href: "/reports?tab=daily_close",
+            name: "Daily close",
+            href: canViewReports ? "/reports?tab=daily_close" : "/my-day",
             icon: BarChart3,
           },
         ]),

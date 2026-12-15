@@ -18,3 +18,4 @@ export const SUPPORT_EMAIL = "support@dumosrx.com";
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.dumosrx.com/api/v1";
 export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || "https://downloads.dumosrx.com";
 export const UPDATER_JSON_URL = `${DOWNLOAD_URL}/updater.json`;
+export const WHATSAPP_SHARE_URL = "https://wa.me/";

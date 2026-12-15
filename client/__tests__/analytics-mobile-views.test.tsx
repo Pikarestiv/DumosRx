@@ -97,37 +97,27 @@ describe("Analytics & Report mobile UI layouts", () => {
     expect(container.querySelector("[data-product-performance-card-mobile]")).toBeNull();
   });
 
-  it("renders mobile cards instead of the 4-column grid table for CustomerBehaviorTab below lg", () => {
-    const { container, rerender } = render(
-      <CustomerBehaviorTab
-        customerMetrics={[]}
-        purchasePatterns={[
-          { slot: "Morning", transactions: 1, avgValue: 6300, topCategory: "Antihypertensives" },
-          { slot: "Night", transactions: 2, avgValue: 4100, topCategory: "Antihistamines" },
-        ]}
-      />,
-    );
+  it("renders top-customer cards below lg and a table at lg and above, and says plainly when sales are mostly walk-ins", () => {
+    const summary = {
+      transactions: 10,
+      namedTransactions: 2,
+      walkInTotal: 8000,
+      customersWhoBought: 1,
+      topCustomers: [{ name: "[Customer A]", sales: 2, spent: 3000, owes: 500 }],
+    };
+    const { container, rerender } = render(<CustomerBehaviorTab summary={summary} currencyCode="NGN" />);
 
     expect(container.querySelector('[role="table"]')).toBeNull();
-    const cards = container.querySelectorAll("[data-purchase-pattern-card-mobile]");
-    expect(cards.length).toBe(2);
-    expect(cards[0].textContent).toContain("Morning");
-    expect(cards[0].textContent).toContain("1 transaction");
-    expect(cards[0].textContent).toContain("Antihypertensives");
-    expect(cards[1].textContent).toContain("2 transactions");
+    const cards = container.querySelectorAll("[data-top-customer-card-mobile]");
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain("Owes ₦500");
+    expect(screen.getByText(/Most sales are walk-ins/)).toBeTruthy();
+    expect(screen.queryByText("0% of sales")).toBeNull();
 
     mediaState.isDesktop = true;
-    rerender(
-      <CustomerBehaviorTab
-        customerMetrics={[]}
-        purchasePatterns={[
-          { slot: "Morning", transactions: 1, avgValue: 6300, topCategory: "Antihypertensives" },
-        ]}
-      />,
-    );
-
-    expect(container.querySelector('[role="table"][aria-label="Customer purchase patterns"]')).not.toBeNull();
-    expect(container.querySelector("[data-purchase-pattern-card-mobile]")).toBeNull();
+    rerender(<CustomerBehaviorTab summary={summary} currencyCode="NGN" />);
+    expect(container.querySelector('[role="table"][aria-label="Top customers"]')).not.toBeNull();
+    expect(container.querySelector("[data-top-customer-card-mobile]")).toBeNull();
   });
 
   it("places staff and payment method selectors side-by-side on mobile when both are visible", () => {

@@ -119,6 +119,7 @@ export interface ReturnRecord {
   created_at?: string;
   payment_method?: string;
   payment_details?: string;
+  change_given?: number | null;
   transaction_number?: string;
 }
 

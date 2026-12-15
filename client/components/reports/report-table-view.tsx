@@ -20,6 +20,13 @@ interface ReportTableViewProps {
   /** Given only for a report whose rows open a record of their own; without
    * it rows stay plain text and are neither focusable nor hoverable. */
   onRowClick?: (row: ReportRow) => void;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  formatCell?: (column: string, value: unknown) => string;
+  rightAligned?: string[];
+  wideColumns?: string[];
+  mediumColumns?: string[];
+  totals?: Record<string, string>;
 }
 
 function cellText(value: unknown): string {
@@ -41,7 +48,18 @@ function comparableValue(value: unknown): string | number {
 
 // One generic on-screen renderer for every Report Center report:
 // Rationale: docs/CLIENT_COMMENTS.md#block-components-reports-report-table-view-tsx-L40
-export function ReportTableView({ rows, headers, onRowClick }: ReportTableViewProps) {
+export function ReportTableView({
+  rows,
+  headers,
+  onRowClick,
+  emptyTitle,
+  emptyDescription,
+  formatCell = (_column, value) => cellText(value),
+  rightAligned = [],
+  wideColumns = [],
+  mediumColumns = [],
+  totals,
+}: ReportTableViewProps) {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const columns = useMemo(
     () => headers ?? (rows.length > 0 ? Object.keys(rows[0]) : []),
@@ -65,8 +83,8 @@ export function ReportTableView({ rows, headers, onRowClick }: ReportTableViewPr
     return (
       <EmptyState
         icon={FileText}
-        title="Nothing to show"
-        description="No rows matched the selected date range and filters."
+        title={emptyTitle ?? "Nothing to show"}
+        description={emptyDescription ?? "No rows matched the selected date range and filters."}
       />
     );
   }
@@ -81,11 +99,19 @@ export function ReportTableView({ rows, headers, onRowClick }: ReportTableViewPr
         onSelectSort={(column) => toggleSort(column)}
         onToggleDirection={() => sortKey && toggleSort(sortKey)}
         onRowClick={onRowClick}
+        formatCell={formatCell}
+        totals={totals}
       />
     );
   }
 
-  const gridTemplate = `repeat(${columns.length}, minmax(120px, 1fr))`;
+  const gridTemplate = columns
+    .map((column) =>
+      wideColumns.includes(column) ? "minmax(220px, 2fr)" : mediumColumns.includes(column) ? "minmax(150px, 1fr)" : "minmax(110px, 1fr)",
+    )
+    .join(" ");
+  const alignFor = (column: string) => (rightAligned.includes(column) ? "text-right justify-end" : "");
+  const hasTotals = totals && Object.keys(totals).length > 0;
 
   return (
     <div className="border border-border rounded-xl overflow-x-auto">
@@ -97,12 +123,13 @@ export function ReportTableView({ rows, headers, onRowClick }: ReportTableViewPr
             style={{ gridTemplateColumns: gridTemplate }}
           >
             {columns.map((column) => (
-              <div key={column} role="columnheader" className="px-3 py-2">
+              <div key={column} role="columnheader" className={cn("px-3 py-2 flex whitespace-nowrap", alignFor(column))}>
                 <SortableHeaderCell
                   label={column}
                   active={sortKey === column}
                   direction={direction}
                   onClick={() => toggleSort(column)}
+                  className="whitespace-nowrap"
                 />
               </div>
             ))}
@@ -137,15 +164,38 @@ export function ReportTableView({ rows, headers, onRowClick }: ReportTableViewPr
                 <div
                   key={column}
                   role="cell"
-                  className="px-3 py-2 truncate"
+                  className={cn(
+                    "px-3 py-2",
+                    wideColumns.includes(column) ? "line-clamp-2" : "truncate",
+                    rightAligned.includes(column) && "text-right tabular-nums",
+                  )}
                   title={cellText(row[column])}
                 >
-                  {cellText(row[column])}
+                  {formatCell(column, row[column])}
                 </div>
               ))}
             </div>
           ))}
         </div>
+        {hasTotals && (
+          <div role="rowgroup">
+            <div
+              role="row"
+              className="grid border-t border-border bg-muted/40 font-semibold"
+              style={{ gridTemplateColumns: gridTemplate }}
+            >
+              {columns.map((column, index) => (
+                <div
+                  key={column}
+                  role="cell"
+                  className={cn("px-3 py-2 truncate", rightAligned.includes(column) && "text-right tabular-nums")}
+                >
+                  {index === 0 ? `Total · ${rows.length} row${rows.length === 1 ? "" : "s"}` : totals[column] ?? ""}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

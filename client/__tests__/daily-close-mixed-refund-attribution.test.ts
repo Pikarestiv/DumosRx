@@ -142,4 +142,24 @@ describe("useDailyCloseData mixed-payment refund attribution", () => {
     expect(result.current.aggregatedTotals.cash).toBe(3000);
     expect(result.current.aggregatedTotals.card).toBe(2000);
   });
+  it("keeps the change handed back on an over-tendered split sale out of cash expected", async () => {
+    const paymentDetails = JSON.stringify({
+      splits: [
+        { method: "cash", amount: 800 },
+        { method: "transfer", amount: 300 },
+      ],
+    });
+    db.run(
+      `INSERT INTO sales (id, transaction_number, subtotal, total_amount, change_given, payment_method, payment_details, transaction_date)
+       VALUES ('s1', 'TXN1', 1000, 1000, 100, 'mixed', ?, '2026-09-18T10:00:00.000Z')`,
+      [paymentDetails],
+    );
+
+    const { result } = renderData();
+    await waitFor(() => expect(result.current.salesToday.length).toBe(1));
+
+    expect(result.current.aggregatedTotals.cash).toBe(700);
+    expect(result.current.aggregatedTotals.transfer).toBe(300);
+    expect(result.current.aggregatedTotals.total).toBe(1000);
+  });
 });

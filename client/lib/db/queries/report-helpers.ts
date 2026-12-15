@@ -3,26 +3,32 @@ import { getActiveStoreId } from "@/lib/db/core";
 import { addMonths, startOfMonth, endOfMonth } from "date-fns";
 import { getSmoothedAmountInWindow, SPOT_SOURCING_EXPENSE_CATEGORY } from "@/lib/db/queries/finance";
 import { parseLocalDateOnly } from "@/lib/utils/date-utils";
+import { isSplitMethod, paymentMethodShareSql } from "./payment-method-share-sql";
 
 export interface SalesFilters {
   staffId?: string;
   paymentMethod?: string;
 }
 
-// Builds the " AND alias.user_id = ? AND alias.payment_method = ?" tail (plus matching params, in the same order) shared by every report/BI qu…
+// Builds the staff/payment-method WHERE tail and `share`, the part of each sale paid by the filtered method (1.0 unfiltered).
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-reports-ts-L24
 export function salesFilterClause(filters: SalesFilters | undefined, alias: "" | "s.") {
   let clause = "";
+  let share = "1.0";
   const params: string[] = [];
   if (filters?.staffId) {
     clause += ` AND ${alias}user_id = ?`;
     params.push(filters.staffId);
   }
-  if (filters?.paymentMethod) {
+  const method = filters?.paymentMethod;
+  if (isSplitMethod(method)) {
+    share = paymentMethodShareSql(alias, method);
+    clause += ` AND ${share} > 0`;
+  } else if (method) {
     clause += ` AND ${alias}payment_method = ?`;
-    params.push(filters.paymentMethod);
+    params.push(method);
   }
-  return { clause, params };
+  return { clause, params, share };
 }
 
 // Expenses per calendar month for a report window, SMOOTHED the same way getSmoothedExpensesTotal/getCurrentMonthExpensesByCategory smooth the…

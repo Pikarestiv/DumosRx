@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { buildNetCashBreakdown, buildProfitBreakdown } from "@/lib/utils/daily-close-breakdown";
 import { exportDailyCloseToCSV } from "@/lib/utils/daily-close-csv";
 import { profitIsKnown } from "@/lib/utils/sale-line-profit";
+import { roundMoney } from "@/lib/utils/pos-calculations";
 import { useDailyCloseProfitAfterExpenses } from "@/lib/hooks/use-daily-close-profit-after-expenses";
 import type { PaymentAccount } from "@/lib/types/payment-account";
 
@@ -17,13 +18,23 @@ interface PaymentSplitEntry {
   accountId?: string;
 }
 
-export function useDailyCloseData(reportDate: string, showProfit = true) {
+function splitsNetOfChange(splits: PaymentSplitEntry[], change: number | null | undefined): PaymentSplitEntry[] {
+  let remaining = Math.max(0, change || 0);
+  return splits.map((split) => {
+    if (remaining <= 0 || split.method?.toLowerCase() !== "cash") return split;
+    const taken = Math.min(remaining, Math.max(0, split.amount));
+    remaining -= taken;
+    return { ...split, amount: roundMoney(split.amount - taken) };
+  });
+}
+
+export function useDailyCloseData(reportDate: string, showProfit = true, userId?: string) {
   const { storeProfile, storeType } = useStore();
   const currencyCode = storeProfile?.currency;
 
   const { data: dailyCloseData } = useQuery({
-    ...queryKeys.dailyClose.data(reportDate),
-    queryFn: () => getDailyCloseData(reportDate, storeType)
+    ...queryKeys.dailyClose.data(reportDate, userId),
+    queryFn: () => getDailyCloseData(reportDate, storeType, userId)
   });
 
   const salesToday = useMemo(() => dailyCloseData?.salesToday || [], [dailyCloseData?.salesToday]);
@@ -32,8 +43,8 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
   const returnItemsToday = useMemo(() => dailyCloseData?.returnItemsToday || [], [dailyCloseData?.returnItemsToday]);
 
   const { data: cashExpenses = 0 } = useQuery({
-    ...queryKeys.dailyClose.cashExpenses(reportDate),
-    queryFn: () => getCashExpensesForDate(reportDate),
+    ...queryKeys.dailyClose.cashExpenses(reportDate, userId),
+    queryFn: () => getCashExpensesForDate(reportDate, userId),
   });
 
   const { data: paymentAccountsData } = useQuery({
@@ -86,7 +97,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
       }
 
       if (method === "mixed" && parsedDetails?.splits && Array.isArray(parsedDetails.splits)) {
-        parsedDetails.splits.forEach((split) => {
+        splitsNetOfChange(parsedDetails.splits, sale.change_given).forEach((split) => {
           const splitMethod = split.method?.toLowerCase();
           const key: TotalsKey = totals[splitMethod as keyof typeof totals] !== undefined
             ? (splitMethod as TotalsKey)
@@ -140,7 +151,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
       if (method === "mixed") {
         // The return flow has no way to record which specific method(s) a refund actually came back out of (no payment-method picker on a return), but…
         // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-daily-close-data-ts-L161
-        const splits = (returnDetails?.splits || []).filter((s) => s.amount > 0);
+        const splits = splitsNetOfChange(returnDetails?.splits || [], ret.change_given).filter((s) => s.amount > 0);
         const splitsTotal = splits.reduce((sum, s) => sum + s.amount, 0);
         if (splitsTotal > 0) {
           splits.forEach((split) => {

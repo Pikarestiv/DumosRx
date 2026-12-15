@@ -5,7 +5,7 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "daily-close-reconcile",
     title: "Reconcile your cash drawer with Daily Close",
     description:
-      "Review Net Cash Expected (after cash refunds, cash expenses, and drawer spot sourcing) plus payment account totals in one view.",
+      "See every day's sales, cash taken and refunds in one list, then open a day for Net Cash Expected (after cash refunds, cash expenses, and drawer spot sourcing) and payment account totals.",
     permission: "run_daily_close",
     href: "/reports?tab=daily_close",
     actionLabel: "Open Daily Close",
@@ -18,6 +18,16 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     permission: "view_reports",
     href: "/reports?tab=reports",
     actionLabel: "Open Reports",
+    gate: { key: "canUseAdvancedReports", planLabel: "Pro & Enterprise" },
+  },
+  {
+    id: "analytics-how-customers-paid",
+    title: "See how customers paid, split sales included",
+    description:
+      "Analytics shows sales by cash, POS, transfer and credit for any period. A split sale counts under each method it used, and filtering a report by Cash counts only the cash part.",
+    permission: "view_reports",
+    href: "/reports?tab=analytics",
+    actionLabel: "Open Analytics",
     gate: { key: "canUseAdvancedReports", planLabel: "Pro & Enterprise" },
   },
 ];

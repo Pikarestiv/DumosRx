@@ -5798,6 +5798,54 @@ day in the range gets a bar, zero where nothing sold. The daily figure is
 gross `total_amount` per local day (`getDailySalesTotals`), before refunds,
 and the card says so; the monthly bars stay net of VAT and refunds.
 
+### Payment method filters and split sales (2026-12-15)
+
+`salesFilterClause()` (`lib/db/queries/report-helpers.ts`) returns a `share`
+SQL expression next to `clause`/`params`: the part of each sale paid by the
+filtered method, built by `paymentMethodShareSql()`
+(`payment-method-share-sql.ts`). It is `1.0` for a sale paid wholly that way,
+the method's share of `payment_details.splits` for a `mixed` sale (with
+`change_given` taken off the cash splits, because splits record what was
+tendered), and `1.0` everywhere when no method is chosen. The method is a
+whitelisted literal (`cash`/`card`/`transfer`/`credit`), never user text;
+any other value ("mixed", legacy values) falls back to an exact match.
+**Every sale-level money aggregate in a filterable query must be multiplied
+by `share`** (revenue, tax, COGS, refunds, uncosted revenue via the `weight`
+argument of `UNCOSTED_REVENUE_SQL` / `RETURNED_UNCOSTED_REVENUE_SQL`); counts
+are not. `transfer` also matches legacy `mobile`. Detailed Sales adds a
+"Paid by Method" column (`PAID_BY_METHOD_COLUMN`) only when filtered, and its
+summary uses it. `getPaymentMethodBreakdown()` uses the same share for the
+Analytics "How customers paid" card, so its buckets add up to total sales.
+Pinned by `__tests__/split-payment-method-filter.test.ts`.
+
+### Report config and the newer reports (2026-12-15)
+
+`REPORT_CONFIG` moved to `lib/constants/report-config.ts`. Per-report
+`costColumns` (stripped from rows and headers without `view_cost_fields`),
+`nameColumns` (uppercase-display), `dateColumns` (DD/MM/YYYY) and
+`dateTimeColumns` (DD/MM/YYYY HH:mm) replace the old hard-coded lists. The
+six reports added on 2026-12-15 live in `lib/db/queries/reports-extended.ts`:
+near-expiry (90 days, `NEAR_EXPIRY_WINDOW_DAYS`), low stock (same rules as
+`getLowStockAlerts`, no LIMIT), stock adjustments (`stock_adjustment` and
+`stock_audit` movements only), returns & refunds, VAT summary, prescriptions
+dispensed (catalog shows it only when `storeType === "pharmacy"`). Pinned by
+`__tests__/new-report-queries.test.ts`. The controlled drugs register is
+deliberately not built (see `docs/FEATURE_ROADMAP_SPEC.md`).
+
+### Daily Close is a list of days; Branches lives in Analytics (2026-12-15)
+
+`DayClosesView` (`components/reports/daily-close/`) lists days from
+`getDayCloseSummaries()` (sales, cash taken via the cash share, refunds, who
+sold) for a period, and opens a day's existing `DailyCloseReport` through
+`?tab=daily_close&day=YYYY-MM-DD` (`useDayCloses`, `parseDayParam` rejects
+malformed and future days). The page no longer has its own date picker.
+The Branches tab is gone: `FleetOverview` renders as a section of the
+Analytics tab, which shows for `view_reports` **or**
+`manage_store_settings`, each part behind its own key; `resolveReportsTab`
+maps old `?tab=branches` links to `analytics`. `FleetStatsTable` never shows
+an offline branch's figure without "as of its last sync" ("Not synced" when
+there is none).
+
 ### Report row drill-down: a row opens its own record (2026-10-14)
 
 A row in the Detailed Sales Report opens that sale's line items, the same
@@ -8797,7 +8845,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - **Scope chips mark real data scope:** the colour theme and Sync automatically are `stores` columns, so they carry "Every device at this branch" inside This device pages; "Let staff request transfers" (`stores.staff_can_request_transfers`) lives on Checkout, whose scope it matches; paper width is device-local.
 - **Data & sync:** `DataSettingsBackups` asks before every restore. A web restore that saved its pre-restore snapshot calls `offerRestoreUndo()` (sessionStorage), and the page shows an "Undo restore" banner until the tab closes. The snapshot itself stays in IndexedDB until the next restore. The desktop app keeps no undo. Unsynced local changes are lost on restore, which the confirm says.
 - **Roles:** `RolesPanel` shows one role at a time (`RoleDetail`, `RolePermissionGroups`), with labels from `role-labels.ts`. Edit permissions saves the whole set in one `setPermissions` write. A role's permissions reach a device when that device next syncs (`auth-context` reloads the group on `syncCompleted`). Compare all roles shows the old `PermissionMatrix`.
-- **Moved:** Currency and VAT to Business info (`TaxCurrencySection`), reseller commission to Checkout (`ResellerCommissionRow`), contact specialist to Billing (and, for every role, to Help & support; `ACCOUNT_MANAGER_ROUTE` is where the help page and Online store send people), storefront and Online payments to Online store, fleet KPIs and Send daily summary to Reports > Branches (`/reports?tab=branches`, `manage_store_settings`). The Subscription & Billing card on App & updates and the staff stat cards were removed; Deleted staff is a Status filter value.
+- **Moved:** Currency and VAT to Business info (`TaxCurrencySection`), reseller commission to Checkout (`ResellerCommissionRow`), contact specialist to Billing (and, for every role, to Help & support; `ACCOUNT_MANAGER_ROUTE` is where the help page and Online store send people), storefront and Online payments to Online store, fleet KPIs and Send daily summary to Reports > Branches (`/reports?tab=branches`, `manage_store_settings`; since 2026-12-15 a section of the Analytics tab, and that link opens it). The Subscription & Billing card on App & updates and the staff stat cards were removed; Deleted staff is a Status filter value.
 - **Security:** a Sign-in card (PIN with an inline Cancel / Save changes form; Auto-lock dropdown, pattern A) and a Devices card. Each device row (`device-row.tsx`) shows the server `device_label` (owner nickname or sniffed label, else the UA guess), a "This device" badge, "Works as {branch}" from `GET /sessions` `store_name` (the device's `user_devices.store_id`; the current device uses the active branch), last active as DD/MM/YYYY HH:mm, and ID · IP in monospace. Other devices get a ⋯ menu: Rename (owner only, once the device has synced: `PUT /sessions/{id}/name`, which writes `device_nicknames`) and Sign out. "Sign out all other devices" asks first. Link a new device (owner only) picks the branch when there is more than one; the code is tied to that branch and works only on a device that presents the same `X-Store-Id`.
 - **Follow-up layout fixes (2026-12-10):** the desktop rail is one white bordered card (`rounded-xl`, flat rows, `rounded-lg` active pill, dividers between groups, none before Danger zone). Mobile Roles picks the role from a labelled Select; the role list shows from `lg`. Mobile Receipts puts "Preview · 80 mm roll" first with a Show / Hide button (`ReceiptPreview` `expanded`, `onToggle`); from `lg` the preview always shows. Branch rows show sync status under the name and details. Receiving accounts' + Add account sits under its description. `SettingRow inline` keeps a button on its text's line (Data & sync rows). Staff rows put Edit, Disable sign-in / Turn sign-in back on and Delete in one ⋯ menu (`staffRowMenu`); none for the owner or default-admin. Business type dialogs keep Cancel and the primary action on one row at the bottom right.
 - **Wrap rule (2026-12-10):** a control beside a title or description wraps *under* its text when the row is narrower than 480px, and the text keeps the full width; from 480px it sits beside. One shared pattern does it: `WRAP_ROW` on the flex row (a named `@container/row`) and `WRAP_ROW_TEXT` on the text block (`basis-full`, `@min-[30rem]/row:basis-0`). A row holding a `Switch` keeps it beside at every width (`group-has-[[data-slot=switch]]`). `SettingRow`, `SettingsCardHeader` and `SettingsLinkCard` use it, as do the hand-built rows in Staff, Roles, Branches, Business type, Online store, Billing, Data & sync and the account manager card. Use the constants for any new row rather than a per-page breakpoint.

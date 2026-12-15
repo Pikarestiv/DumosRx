@@ -271,7 +271,7 @@ export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
   "view_all_expenses", // use-finance-data.ts (useExpenseList, useExpenseTotals)
   "manage_staff", // pos-layout-header.tsx, auth-context.tsx (isAdmin); assistant "Add a staff member" help topic
   "manage_roles_permissions", // permission-matrix.tsx
-  "manage_store_settings", // settings-tabs.ts (Business info, Branches, Receipts, Checkout), reports Branches tab; assistant "Change receipt settings" help topic
+  "manage_store_settings", // settings-tabs.ts (Business info, Branches, Receipts, Checkout), Branches section of the reports Analytics tab; assistant "Change receipt settings" help topic
   "manage_payment_accounts", // settings-tabs.ts (Payment methods page)
   "manage_online_store", // settings-tabs.ts (Online store page), online-storefront-card.tsx, payment-methods-panel.tsx
   "manage_billing", // settings-tabs.ts (Billing page, with the owner); server CanManageBilling middleware on /subscription/*

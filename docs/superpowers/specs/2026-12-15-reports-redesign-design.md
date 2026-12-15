@@ -85,3 +85,47 @@ and what waits for backend work. Branch: `feat/reports-redesign`.
   prorating totals per split in every report query; a change to report semantics, not layout.
 - **Payment method breakdown on Analytics** (see table above).
 - **"Sync now" inside the note:** the global sync indicator already owns triggering a sync.
+
+## Round 2 (2026-12-15, after the user's decisions)
+
+The "Deferred" list above is superseded where this section says so.
+
+### The eight "New" reports: opinion and outcome
+
+| Report | Verdict | Why |
+|---|---|---|
+| Near-expiry & expired | Built (snapshot) | `stock_batches.expiry_date` and quantity. Expired plus the next 90 days, soonest first, "Expired" / "Expires in N days", value at cost hidden without `view_cost_fields`. Batches without an expiry date are not listed (said in the empty state). |
+| Low stock & reorder | Built (snapshot) | Same population and on-hand rules as the dashboard's low-stock alert (`getLowStockAlerts`): tracked products, reorder level > 0, expired stock not counted. Shows "Short by". |
+| Stock adjustments | Built | `stock_movements` with `reference_type` `stock_adjustment` (manual) or `stock_audit` (stock counts): date and time, product, change, value at cost, reason, who. Sale, transfer, backorder and oversell movements are left out on purpose. |
+| Returns, refunds & voids | Built as "Returns & refunds" | `returns` + `return_items` + the sale: items, amount, reason, who processed it. Voids are dropped: the POS never voids a sale (only a purchase-order receipt can be voided), so a "voids" column would always be empty. Date range only; staff and method filters would describe the original sale, not the return, so they are not offered. |
+| Day closes | Folded into the Daily Close tab | It is the same data as the Daily Close tab; a second copy in the report list would be two ways to see one thing. |
+| VAT summary | Built | `sales.tax_amount` per month, minus the VAT share of refunds (`total_refunded × tax / total`), "Sales incl. VAT" alongside. Months with no VAT are left out; the empty state says how to set the VAT rate. |
+| Controlled drugs register | Deferred | Regulatory; the data can't produce an accurate register. Exact gap in `docs/FEATURE_ROADMAP_SPEC.md` ("Controlled drugs register"). |
+| Prescriptions dispensed | Built (pharmacy stores only) | `prescriptions` with status dispensed/completed and `dispensed_at` in the period, patient, doctor, items, total. The person column is "Entered by" (`prescriptions.user_id`) because nothing records who dispensed. |
+
+### Split payments
+
+- A method filter includes a split sale under every method it used, and counts only that method's part. The part is `method splits / all splits`, with `change_given` taken off the cash splits first (splits record what was tendered). That share weights every sale-level money figure in every report and Analytics query (revenue, tax, COGS, refunds, returned COGS, uncosted revenue, top sellers revenue, cashier totals, daily and monthly bars). Counts are not weighted: a split sale is one transaction that used cash.
+- No filter means a share of 1.0 for every sale, so totals are exactly what they were; no double counting.
+- Detailed Sales keeps each sale's own Total (it is a list of sales) and adds a "Paid by Method" column only when a method is chosen; its summary totals use that column, and its Refunded total is prorated the same way.
+- Top Sellers weights revenue but not units sold. Avg Price stays the real unit price.
+- "Transfer" now also matches legacy `mobile` sales. "Split" still means sales paid more than one way.
+- The same share logic fixed A-468: Daily Close counted the change handed back on an over-tendered split sale as cash in the drawer.
+
+### How customers paid (Analytics)
+
+Gross sales by method for the period, with split sales divided by the share above, so the buckets add up to total sales. Unknown or blank methods go under "Other or not recorded". It follows the staff filter but not the method filter (the card says so when one is set). It reads only this device's synced data, and Analytics now carries the same freshness note as the reports.
+
+### Daily Close
+
+The tab is a list of days for the period (default last 7 days, presets or a single day on the calendar): sales count, total, cash taken (split-aware, net of change), refunds and who sold. Opening a day shows the existing Daily Close summary for that day (`?tab=daily_close&day=YYYY-MM-DD`), with "All days" to go back and "Open today" as a shortcut. Counted cash, float, checks, notes and reopen are deferred: see `docs/FEATURE_ROADMAP_SPEC.md` ("Register configurations") and ACT-010.
+
+### Tabs and Branches
+
+Recommendation: three tabs, not two. Daily Close stays a tab because it is the only Reports surface sales staff see, and their path should not change shape for them. Branches moved into Analytics as a section, reusing the existing `/dashboard/stats` endpoint (status, last sync, total sales per branch); an offline branch's figure now reads "as of its last sync", or "Not synced" when there is none, never a bare number. The Analytics tab shows for `view_reports` or `manage_store_settings`, each part behind its own key. Old `?tab=branches` links open Analytics and scroll to Branches. Nothing new needs the server.
+
+### Still deferred
+
+- Recorded till closes (03 counted parts, 04, 05).
+- Controlled drugs register.
+- Excel and WhatsApp export, a "Sync now" button inside the note.

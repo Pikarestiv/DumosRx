@@ -203,6 +203,14 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Current state:** No cash-drawer/session concept exists. The dashboard's "End of Day" quick action opens Daily Close (`daily-close-report.tsx`), a **read-only report**: no opening float, no cash-count input, no discrepancy tracking, no session lock/unlock.
 - **Action:** Decide whether real register-session management (open register with a starting float, log cash in/out during the shift, close with a counted-vs-expected reconciliation) is worth building, or whether the reporting-only version is intentional for this market.
 - **Effort:** ~1 week+: new session state machine, cash-count UI, discrepancy reporting, and offline-sync implications (register sessions need to reconcile like everything else in the sync engine).
+- **Design reference (2026-12-15):** `refs/UI-UX-focused-redesigns/Reports-redesign-150126-155851/` designs 03 (owner day closes with counted cash and reopen), 04 (staff close-today flow: review, count by note or total, transfer and POS-slip checks, note when off, works offline) and 05 (staff past closes, read-only). The read-only Daily Close tab was redesigned on 2026-12-15 as a list of days using only stored data; the recorded close is deferred until the open questions in `docs/project-knowledge/action-register.md` (ACT-010) are answered.
+- **Backend needed:** a synced `till_closes` table (store, device, user, business day, opening float, expected cash, counted cash, per-denomination counts, check flags, note, closed_at, reopened_by/at) in `client/lib/db/schema.ts`, a Laravel migration and sync push/pull, plus a permission for reopen. Old clients must tolerate the table not existing.
+
+### Controlled drugs register (logged 2026-12-15)
+
+- **Current state:** `products.is_controlled` exists and sales, sale lines and stock movements are stored, but that is not enough for a register a regulator would accept.
+- **Missing data:** for each issue, the patient's name and address, the prescriber's name, address and registration number, and the prescription reference (a sale's `prescription_id` is optional, `prescriptions` has `patient_name` and `doctor_name`/`doctor_license` but no addresses, and nothing forces a controlled product through a prescription); for each receipt, the supplier and invoice reference on the movement itself; a running balance per drug and form that cannot be edited or deleted after entry (today rows can be updated and soft-deleted, and stock is corrected by adjustments).
+- **Action:** confirm the NAFDAC/PCN register format with a pharmacist customer, then add the missing fields and an append-only register table. Until then, the Reports list does not show a controlled drugs register.
 
 ### Staff who work in more than one store (logged 2026-11-19)
 

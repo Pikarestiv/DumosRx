@@ -9,10 +9,10 @@ export const FINANCE_GUIDES: GuideItem[] = [
     readTime: "2 min read",
     videoDuration: "1:40",
     summary:
-      "Every report sits in one list grouped by Sales, Inventory, Customers and Finance. Open one to see its figures on screen, with only the filters that report uses and a note saying how fresh the data is.",
+      "Every report sits in one list grouped by Sales, Inventory, Customers and Finance: sales, top sellers, returns, stock value, near-expiry, low stock, stock adjustments, loyalty, profit & loss, expenses and VAT (pharmacies also get Prescriptions dispensed). Open one to see its figures on screen, with only the filters that report uses and a note saying how fresh the data is.",
     steps: [
       "Open Reports > Operational Reports and pick a report from the list (on a phone, tap it to open it on its own screen).",
-      "Set the period with a preset like Last 7 days, or pick a single day on the calendar. Sales reports also filter by staff and payment method; stock and customer reports show what's on hand right now.",
+      "Set the period with a preset like Last 7 days, or pick a single day on the calendar. Sales reports also filter by staff and payment method; a split sale counts under each method it used, for that method's part only. Stock and customer reports show what's on hand right now.",
       "Read the totals above the table, search the rows, and tap a sale to see what was in it.",
       "Use Print / Export to print or download a PDF or CSV. The 'Generated' line under the table records when it was run and with which filters.",
     ],
@@ -30,7 +30,7 @@ export const FINANCE_GUIDES: GuideItem[] = [
     summary:
       "Close the register at the end of each shift or business day. The system subtracts cash expenses from gross cash sales, showing the exact physical cash you should find in the drawer.",
     steps: [
-      "At shift end, navigate to Reports > Daily Close.",
+      "At shift end, navigate to Reports > Daily Close. You see a list of days with sales, cash taken, refunds and who sold; tap Open today, or any day in the list.",
       "Review the financial summary: Total Sales, Cash Collected, Card/Transfers, Refunds, and Cash Expenses.",
       "Inspect 'Net Cash Expected' to see the exact cash that should remain physically in the till drawer.",
       "Count the drawer and compare it with Net Cash Expected, then Print or Export the day (PDF or CSV) to keep a record of the close.",

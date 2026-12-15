@@ -1,4 +1,4 @@
-import { InsightCard } from "./kpi-row";
+import { InsightCard, InsightEmpty } from "./kpi-row";
 
 interface WhereEachHundredCardProps {
   split: { costOfGoods: number; expenses: number; kept: number } | null;
@@ -15,7 +15,7 @@ export function WhereEachHundredCard({ split, currencySymbol }: WhereEachHundred
   return (
     <InsightCard title={`Where each ${currencySymbol}100 of sales went`} sub="Cost of the goods, running costs, and what you kept. Sales without a cost price are left out.">
       {!split ? (
-        <p className="py-6 text-center text-[13px] text-muted-foreground">No sales with a cost price in this period.</p>
+        <InsightEmpty>No sales with a cost price in this period.</InsightEmpty>
       ) : (
         <>
           <div className="flex h-4 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label="Share of each sale">

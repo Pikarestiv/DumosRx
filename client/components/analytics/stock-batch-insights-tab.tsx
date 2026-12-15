@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import type { CategoryDistributionItem } from "@/lib/types/analytics";
 import { cn } from "@/lib/utils";
 import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
-import { InsightCard, KpiRow, isAllUncategorized, type Kpi } from "./kpi-row";
+import { InsightCard, InsightEmpty, KpiRow, ReportLink, isAllUncategorized, type Kpi } from "./kpi-row";
 
 type Row = Record<string, unknown>;
 
@@ -51,9 +50,13 @@ export function StockBatchInsightsTab({ kpis, restock, expiringSoon, salesByCate
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <KpiRow kpis={kpis} />
-      <InsightCard title="Needs restocking" sub="Out of stock, or at the reorder level.">
+      <InsightCard
+        title="Needs restocking"
+        sub="Out of stock, or at the reorder level."
+        footer={<ReportLink href="/reports?tab=reports&report=low_stock">Low stock & reorder report</ReportLink>}
+      >
         {restock.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted-foreground">Nothing is out of stock or at its reorder level.</p>
+          <InsightEmpty>Nothing is out of stock or at its reorder level.</InsightEmpty>
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {restock.slice(0, 8).map((row) => (
@@ -61,13 +64,14 @@ export function StockBatchInsightsTab({ kpis, restock, expiringSoon, salesByCate
             ))}
           </ul>
         )}
-        <Link href="/reports?tab=reports&report=low_stock" className="mt-2 inline-block text-[12.5px] font-medium text-primary hover:underline">
-          Low stock & reorder report
-        </Link>
       </InsightCard>
-      <InsightCard title="Expiring soon" sub="Sell, return or write these off first.">
+      <InsightCard
+        title="Expiring soon"
+        sub="Sell, return or write these off first."
+        footer={<ReportLink href="/reports?tab=reports&report=near_expiry">Near-expiry report</ReportLink>}
+      >
         {expiringSoon.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted-foreground">Nothing in stock expires in the next 60 days.</p>
+          <InsightEmpty>Nothing in stock expires in the next 60 days.</InsightEmpty>
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {expiringSoon.slice(0, 8).map((row) => {
@@ -84,9 +88,6 @@ export function StockBatchInsightsTab({ kpis, restock, expiringSoon, salesByCate
             })}
           </ul>
         )}
-        <Link href="/reports?tab=reports&report=near_expiry" className="mt-2 inline-block text-[12.5px] font-medium text-primary hover:underline">
-          Near-expiry report
-        </Link>
       </InsightCard>
       <InsightCard title="Sales by category" className="lg:col-span-2">
         {showCategories ? (

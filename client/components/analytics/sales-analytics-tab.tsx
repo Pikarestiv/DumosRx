@@ -9,7 +9,7 @@ import { ProductPerformanceTable, type ProductPerformanceRow } from "./product-p
 import { EmptyState } from "@/components/ui/empty-state";
 import { SalesTrendCard } from "./sales-trend-card";
 import { PaymentMethodsCard } from "./payment-methods-card";
-import { InsightCard, KpiRow, isAllUncategorized, type Kpi } from "./kpi-row";
+import { InsightCard, InsightEmpty, KpiRow, isAllUncategorized, type Kpi } from "./kpi-row";
 import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import type { PaymentMethodBreakdown } from "@/lib/db/queries/reports";
 
@@ -56,7 +56,7 @@ export function SalesAnalyticsTab({
       <PaymentMethodsCard breakdown={paymentBreakdown} methodFiltered={methodFiltered} />
       <InsightCard title="Busiest times" sub="Number of sales in each three-hour window of the day.">
         {busiest.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted-foreground">No sales in this period.</p>
+          <InsightEmpty>No sales in this period.</InsightEmpty>
         ) : (
           <ul className="space-y-3">
             {busiest.map((window) => (

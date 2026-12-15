@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import type { CustomerSalesSummary } from "@/lib/db/queries/analytics-insights";
 import { formatReportMoney } from "@/lib/utils/report-cell-format";
-import { InsightCard, KpiRow } from "./kpi-row";
+import { InsightCard, InsightEmpty, KpiRow, ReportLink } from "./kpi-row";
 
 const WALK_IN_MAJORITY = 0.5;
 
@@ -42,9 +41,14 @@ export function CustomerBehaviorTab({ summary, currencyCode }: CustomerBehaviorT
             : `${repeaters} of ${summary.customersWhoBought} named customers bought more than once in this period.`}
         </p>
       </InsightCard>
-      <InsightCard title="Top customers" sub="Who bought the most in this period." className="lg:col-span-2">
+      <InsightCard
+        title="Top customers"
+        sub="Who bought the most in this period."
+        className="lg:col-span-2"
+        footer={<ReportLink href="/reports?tab=reports&report=customers">Loyalty & balances report</ReportLink>}
+      >
         {summary.topCustomers.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted-foreground">No sale in this period had a customer on it.</p>
+          <InsightEmpty>No sale in this period had a customer on it.</InsightEmpty>
         ) : isDesktop ? (
           <div role="table" aria-label="Top customers" className="text-[13px]">
             <div role="row" className="grid grid-cols-[2fr_1fr_1fr_1fr] gap-3 border-b border-slate-200 dark:border-slate-800 pb-2 text-[11px] font-semibold uppercase text-muted-foreground">
@@ -75,9 +79,6 @@ export function CustomerBehaviorTab({ summary, currencyCode }: CustomerBehaviorT
             ))}
           </ul>
         )}
-        <Link href="/reports?tab=reports&report=customers" className="mt-3 inline-block text-[12.5px] font-medium text-primary hover:underline">
-          Loyalty & balances report
-        </Link>
       </InsightCard>
     </div>
   );

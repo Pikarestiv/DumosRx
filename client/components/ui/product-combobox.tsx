@@ -4,19 +4,19 @@ import * as React from "react";
 import { Search, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-
 import { Input } from "@/components/ui/input";
 import { useProductList } from "@/lib/hooks/use-product-list";
 import { useStore } from "@/lib/context/store-context";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
-import { genericFuzzySearch } from "@/lib/utils/search";
+import { useNafdacComboboxMatches } from "@/lib/hooks/use-nafdac-lookup";
 import {
   AddNewProductOption,
+  buildFilteredComboboxOptions,
   ComboboxSectionHeader,
   getGlobalSuggestions,
   getProductStockPriority,
+  optionIdentityKey,
   ProductComboboxItem,
-  sortComboboxOptions,
 } from "@/components/ui/product-combobox-options";
 
 export type ProductSource = "local" | "global" | "new";
@@ -31,6 +31,8 @@ export interface SelectedProduct {
   manufacturer?: string;
   strength?: string;
   dosageForm?: string;
+  nafdacNumber?: string;
+  greenbookProductId?: number;
   stock_quantity?: number;
   stock_owed?: number;
   reorder_level?: number | null;
@@ -45,6 +47,7 @@ export interface ComboboxProductItem {
   manufacturer?: string | null;
   strength?: string | null;
   dosage_form?: string | null;
+  nafdac_number?: string | null;
   stock_quantity?: number;
   stock_owed?: number;
   reorder_level?: number | null;
@@ -103,9 +106,7 @@ export function ProductCombobox({
   const isPharmacy = storeProfile?.store_type === "pharmacy";
   const capsClass = useUppercaseDisplayClass();
 
-  const { data: queriedProducts = [] } = useProductList({
-    enabled: !products,
-  });
+  const { data: queriedProducts = [] } = useProductList({ enabled: !products });
   const localProducts = products ?? queriedProducts;
 
   const globalSuggestions = React.useMemo(() => {
@@ -113,7 +114,7 @@ export function ProductCombobox({
     return getGlobalSuggestions(isPharmacy);
   }, [isPharmacy, showGlobalSuggestions]);
 
-  const localSuggestions = React.useMemo(() => {
+  const localSuggestions = React.useMemo<SelectedProduct[]>(() => {
     return localProducts.map((p) => {
       const item = p as ComboboxProductItem;
       return {
@@ -126,6 +127,7 @@ export function ProductCombobox({
         manufacturer: item.manufacturer ?? undefined,
         strength: item.strength ?? undefined,
         dosageForm: item.dosage_form ?? undefined,
+        nafdacNumber: item.nafdac_number ?? undefined,
         stock_quantity: item.stock_quantity,
         stock_owed: item.stock_owed,
         reorder_level: item.reorder_level,
@@ -133,44 +135,47 @@ export function ProductCombobox({
     });
   }, [localProducts]);
 
-  const allSuggestions = React.useMemo(() => {
-    const ownNames = new Set(localSuggestions.map((p) => p.name.trim().toLowerCase()));
-    const unseenGlobals = globalSuggestions.filter((p) => !ownNames.has(p.name.trim().toLowerCase()));
-    return [...localSuggestions, ...unseenGlobals];
-  }, [localSuggestions, globalSuggestions]);
-  const deferredValue = React.useDeferredValue(value);
+  const ownNames = React.useMemo(
+    () => new Set(localSuggestions.map((p) => p.name.trim().toLowerCase())),
+    [localSuggestions],
+  );
 
-  const filteredOptions = React.useMemo(() => {
-    if (!deferredValue) {
-      return sortComboboxOptions(allSuggestions).slice(0, 50);
-    }
-    const results = genericFuzzySearch(deferredValue, allSuggestions, [
-      "name",
-      "generic_name",
-      "barcode",
-    ]).results;
-    return sortComboboxOptions(results).slice(0, 50);
-  }, [deferredValue, allSuggestions]);
+  const allSuggestions = React.useMemo(() => {
+    const unseenGlobals = globalSuggestions.filter(
+      (p) => !ownNames.has(p.name.trim().toLowerCase()),
+    );
+    return [...localSuggestions, ...unseenGlobals];
+  }, [localSuggestions, globalSuggestions, ownNames]);
+
+  const deferredValue = React.useDeferredValue(value);
+  const nafdacMatches = useNafdacComboboxMatches(
+    open,
+    isPharmacy,
+    showGlobalSuggestions,
+    deferredValue,
+  );
+
+  const filteredOptions = React.useMemo(
+    () => buildFilteredComboboxOptions(deferredValue, allSuggestions, nafdacMatches, ownNames),
+    [deferredValue, allSuggestions, nafdacMatches, ownNames],
+  );
 
   const hasRestockSection =
-    !deferredValue &&
-    filteredOptions.some((o) => getProductStockPriority(o) < 3);
+    !deferredValue && filteredOptions.some((o) => getProductStockPriority(o) < 3);
 
   React.useEffect(() => {
     if (!open) return;
-    const safeId = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(optionId(activeIndex)) : optionId(activeIndex);
-    const el = listRef.current?.querySelector<HTMLElement>(`#${safeId}`);
-    el?.scrollIntoView({ block: "nearest" });
+    const safeId =
+      typeof CSS !== "undefined" && CSS.escape
+        ? CSS.escape(optionId(activeIndex))
+        : optionId(activeIndex);
+    listRef.current?.querySelector<HTMLElement>(`#${safeId}`)?.scrollIntoView({ block: "nearest" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, open]);
 
-  // Handle clicks outside to close the menu
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
     };
@@ -200,43 +205,34 @@ export function ProductCombobox({
           onFocus={() => setOpen(true)}
           onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
             if (e.key === "Escape") {
-              setOpen(false);
+              if (open) {
+                e.preventDefault();
+                e.stopPropagation();
+                setOpen(false);
+              }
             } else if (e.key === "ArrowDown") {
               e.preventDefault();
               if (!open) setOpen(true);
-              setActiveIndex((prev) =>
-                Math.min(prev + 1, filteredOptions.length - 1),
-              );
+              setActiveIndex((prev) => Math.min(prev + 1, filteredOptions.length - 1));
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               if (!open) setOpen(true);
-              setActiveIndex((prev) =>
-                Math.max(prev - 1, showCreateNewOption ? -1 : 0),
-              );
-            } else if (e.key === "Home") {
-              if (open) {
-                e.preventDefault();
-                setActiveIndex(showCreateNewOption ? -1 : 0);
+              setActiveIndex((prev) => Math.max(prev - 1, showCreateNewOption ? -1 : 0));
+            } else if (e.key === "Home" && open) {
+              e.preventDefault();
+              setActiveIndex(showCreateNewOption ? -1 : 0);
+            } else if (e.key === "End" && open) {
+              e.preventDefault();
+              setActiveIndex(filteredOptions.length - 1);
+            } else if (e.key === "Enter" && open) {
+              e.preventDefault();
+              if (activeIndex >= 0 && activeIndex < filteredOptions.length) {
+                onChange(filteredOptions[activeIndex]);
+              } else if (activeIndex === -1 && showCreateNewOption) {
+                if (onCreateNew) onCreateNew(value);
+                else onChange({ name: value, source: "new" });
               }
-            } else if (e.key === "End") {
-              if (open) {
-                e.preventDefault();
-                setActiveIndex(filteredOptions.length - 1);
-              }
-            } else if (e.key === "Enter") {
-              if (open) {
-                e.preventDefault();
-                if (activeIndex >= 0 && activeIndex < filteredOptions.length) {
-                  onChange(filteredOptions[activeIndex]);
-                } else if (activeIndex === -1 && showCreateNewOption) {
-                  if (onCreateNew) {
-                    onCreateNew(value);
-                  } else {
-                    onChange({ name: value, source: "new" });
-                  }
-                }
-                setOpen(false);
-              }
+              setOpen(false);
             } else if (e.key === "Tab") {
               setOpen(false);
             }
@@ -283,33 +279,24 @@ export function ProductCombobox({
                 value={value}
                 isActive={activeIndex === -1}
                 onSelect={() => {
-                  if (onCreateNew) {
-                    onCreateNew(value);
-                  } else {
-                    onChange({ name: value, source: "new" });
-                  }
+                  if (onCreateNew) onCreateNew(value);
+                  else onChange({ name: value, source: "new" });
                   setOpen(false);
                 }}
               />
             )}
             {filteredOptions.map((option, idx) => {
               const showRestockHeader =
-                hasRestockSection &&
-                idx === 0 &&
-                getProductStockPriority(option) < 3;
+                hasRestockSection && idx === 0 && getProductStockPriority(option) < 3;
               const showAllHeader =
                 hasRestockSection &&
                 getProductStockPriority(option) === 3 &&
                 (idx === 0 || getProductStockPriority(filteredOptions[idx - 1]) < 3);
 
               return (
-                <React.Fragment key={`${option.source}_${option.name}_${idx}`}>
-                  {showRestockHeader && (
-                    <ComboboxSectionHeader label="Needs Restocking" />
-                  )}
-                  {showAllHeader && (
-                    <ComboboxSectionHeader label="All Products" />
-                  )}
+                <React.Fragment key={`${option.source}_${optionIdentityKey(option)}_${idx}`}>
+                  {showRestockHeader && <ComboboxSectionHeader label="Needs Restocking" />}
+                  {showAllHeader && <ComboboxSectionHeader label="All Products" />}
                   <ProductComboboxItem
                     id={optionId(idx)}
                     option={option}

@@ -2,7 +2,7 @@
 
 import type React from "react";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { isTillInspectionSession } from "@/lib/utils/till-inspection";
 import { useRouter, usePathname } from "next/navigation";
@@ -16,6 +16,7 @@ import { UnsavedEditsGuard } from "./unsaved-edits-guard";
 import { DashboardHeader } from "./dashboard-header";
 import { DashboardSidebar } from "./dashboard-sidebar";
 import { MobileBottomNav } from "./mobile-bottom-nav";
+import { ScrollEndSpacer } from "./scroll-end-spacer";
 import { DashboardLockOverlay } from "./dashboard-lock-overlay";
 import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
@@ -189,6 +190,7 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
   const shouldAnimate = mainLayoutKind === "default";
 
   const getRegisteredHandler = usePullToRefreshDispatcher();
+  const mainRef = useRef<HTMLElement>(null);
   const { scrollRef, pullDistance, isRefreshing, threshold } =
     usePullToRefresh<HTMLDivElement>({
       disabled: !shouldAnimate,
@@ -294,6 +296,7 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
             threshold={threshold}
           />
           <main
+            ref={mainRef}
             id="main-content"
             tabIndex={-1}
             className={cn(
@@ -318,6 +321,7 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
               {!isLocked && children}
             </div>
           </main>
+          {mainLayoutKind === "default" && <ScrollEndSpacer mainRef={mainRef} />}
         </div>
       </div>
       {tourEligible && <DashboardTour />}

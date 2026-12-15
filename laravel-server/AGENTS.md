@@ -3625,6 +3625,22 @@ account's lifecycle state. It is built *on top of*
 live traffic on — so the admin panel and the application can never disagree
 about who is subscribed. `SyncGate::validateSync()` also uses `resolveEffectiveSubscription()`, exempts initial device sync (`setup=1` / empty `last_synced`) from the interval throttle once `cloud_sync` is allowed, and sync routes use dedicated `throttle:sync` (`300/min`) instead of the general `60/min` API limit.
 
+- **Trials get no grace.** The grace branch of `resolveEffectiveSubscription()`
+  filters `is_trial = false`, so an ended trial resolves to `free` (no
+  `cloud_sync`) the instant `end_date` passes. `subscriptions:expire` closes
+  trial rows at `end_date` rather than after grace, and
+  `subscriptions:remind` also reads `expired` trial rows so the trial-ended
+  email still goes out after the 02:00 expire run. `trialsEnding()` accepts
+  only `trialing`; an ended trial shows under `lapsed`. Default
+  `grace_period_days` is 1 (the stored `subscription_plans` row overrides it).
+- **`SubscriptionStateMatrixTest` pins every surface to one answer.** For live
+  paid, live trial, paid in grace, paid past grace, ended trial, never
+  subscribed, and an expired row beside a current one, it checks the resolver,
+  `subscriptionState()`, `hasFeature('cloud_sync')`, `SyncGate`, the admin store
+  card's `status`, the three worklists and `subscriptions:remind` together. Add
+  a row there when a new state or surface appears. The admin card shows
+  `expired` for an `active` row past `end_date` that the resolver no longer
+  picks, so it does not wait for the 02:00 expire run (A-466).
 - **Never re-derive the grace window.** `subscriptionState()` reads `end_date`
   only to *classify* the row `resolveEffectiveSubscription()` already chose. If
   that method's grace logic changes, this follows automatically. A second source
@@ -3679,8 +3695,8 @@ reported 7 for a single account.
 - **`subscriptions:expire`** (`ExpireLapsedSubscriptions`, scheduled daily at
   02:00) now closes the gap. Its first run is also the backfill for historical
   rows.
-- **It deliberately expires only past `end_date` + `grace_period_days`, not past
-  `end_date`.** `resolveEffectiveSubscription()` finds the grace-window row with
+- **It deliberately expires paid rows only past `end_date` + `grace_period_days`, not past
+  `end_date` (trials are the exception and expire at `end_date`).** `resolveEffectiveSubscription()` finds the grace-window row with
   a `status = 'active'` filter in *both* of its branches, so expiring a row the
   moment `end_date` passed would silently cut the grace period to zero — which
   is the failure that previously deactivated staff and sent suspension
@@ -5743,3 +5759,23 @@ Whole-database disaster recovery, separate from the per-store manual backups
 - **Structured `SuperAdminAlertMail` (`app/Mail/SuperAdminAlertMail.php`, `resources/views/emails/super-admin-alert.blade.php`) & `AdminAlertService::send()`:** Accepts optional `$details` (`severity`, `badge`, `subject`, `meta`, `metrics`, `sections`, `action`) while staying backward-compatible with `($title, $messageLines)`. Every alert renders environment badge (`APP_ENV`), `Africa/Lagos` (`WAT`) and `UTC` timestamps, server host, grouped Key/Value tables parsed from `"Label: Value"` lines, XSS-safe line escaping (callers pass plain strings; `FeedbackController` no longer pre-applies `nl2br(e())`), and an admin CTA link. Do not add `ShouldQueue`.
 - **PWA-era daily brief (`SendAdminDailySummary`, `AdminDailySummaryService`, `AdminDailyMetricsCollector`):** Replaced the `DownloadLog`-only `"Total Downloads: 0"` alert with an `Africa/Lagos` yesterday platform digest (`startOfDay()->utc()`..`endOfDay()->utc()`, excluding `is_demo` stores and soft-deleted `sales`/`online_orders`). Summarizes synced stores, distinct PWA/Web vs Desktop (`Desktop App ...` label) devices, active `app_version`/`build_sha` counts, multi-currency POS & storefront totals (`CurrencyTotals::fromPairs()`), subscription cash & 7-day expirations, `SyncHealthDaily` acceptance, `SyncFailure` counts, pending `Feedback` tickets, and security events; `DownloadLog` counts appear only when `> 0`.
 
+## NAFDAC Greenbook catalog (`catalog:import-nafdac`, `NafdacCatalogService`)
+
+- **Tables:** `nafdac_products` (reference data, `catalog_version` per row) and
+  `nafdac_barcode_links` (`{barcode, store_id, greenbook_product_id}`).
+  `AppServiceProvider` sets `defaultStringLength(191)`, so text columns that
+  must hold up to 255 characters are widened explicitly
+  (`2026_12_14_000002_widen_nafdac_products_text_columns`). SQLite tests ignore
+  length, so this only fails on real MySQL.
+- **Endpoints** (`/api/v1/app/catalog/nafdac`, `throttle:sync`): paged catalog
+  (`since`, `after_id`, `snapshot_version`, `reset` when the client is ahead of
+  the server), `POST barcode-link`, `GET barcode-lookup`. `linkBarcode()`
+  verifies the store belongs to the caller (never trust `X-Store-Id` alone),
+  needs `manage_products`, and refuses impersonation and demo stores.
+- **Import:** `catalog:import-nafdac [path]` is partial by default. `--full`
+  marks products missing from the file `Withdrawn`; it refuses a file holding
+  under 80% of the active catalog unless `--force` is added. Rows with an
+  invalid NRN are marked `Withdrawn` and version-bumped (so tills drop them)
+  instead of deleted. Every change bumps `nafdac_catalog_version`.
+- **Deploy:** run the migrations, then the import, on production. An empty
+  catalog gives every till nothing to search.

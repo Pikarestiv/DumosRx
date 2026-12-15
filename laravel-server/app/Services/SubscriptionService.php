@@ -58,7 +58,8 @@ class SubscriptionService
      * The subscription row that governs $owner's account RIGHT NOW: their
      * current active+not-expired subscription, or — if none — the most
      * recently active one PROVIDED it's still within the configured grace
-     * period past its end_date. Returns null (meaning: treat as 'free')
+     * period past its end_date (trials get no grace and drop to free the
+     * moment they end). Returns null (meaning: treat as 'free')
      * only once even the grace window has elapsed.
      *
      * Shared by hasFeature()/checkLimit()/enforceStaffLimits()/
@@ -78,8 +79,8 @@ class SubscriptionService
 
         if (! $sub) {
             $systemConfig = SystemConfig::getVal('subscription_plans', []);
-            $graceDays = $systemConfig['grace_period_days'] ?? 3;
-            $sub = $owner->subscriptions()->where('status', 'active')->where('end_date', '>', now()->subDays($graceDays))->latest()->first();
+            $graceDays = $systemConfig['grace_period_days'] ?? 1;
+            $sub = $owner->subscriptions()->where('status', 'active')->where('is_trial', false)->where('end_date', '>', now()->subDays($graceDays))->latest()->first();
         }
 
         return $sub;

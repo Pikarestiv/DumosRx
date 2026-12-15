@@ -20,14 +20,14 @@ class SendSubscriptionReminders extends Command
     public function handle(): int
     {
         $now = now();
-        $graceDays = (int) (SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 3);
+        $graceDays = (int) (SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 1);
         $maxLead = max(array_merge(...array_values(SubscriptionReminderCadence::DAYS_BEFORE_END)));
         $dryRun = (bool) $this->option('dry-run');
         $sent = 0;
 
         Subscription::query()
             ->with('user')
-            ->where('status', 'active')
+            ->where(fn ($q) => $q->where('status', 'active')->orWhere(fn ($q) => $q->where('is_trial', true)->where('status', 'expired')))
             ->whereRaw('LOWER(plan_name) != ?', ['free'])
             ->where('end_date', '>', $now->copy()->subDays($graceDays))
             ->where('end_date', '<=', $now->copy()->addDays($maxLead + 1))

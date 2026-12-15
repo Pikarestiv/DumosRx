@@ -333,7 +333,7 @@ export default function DownloadsPage() {
       <footer className="py-12 border-t">
         <div className="container px-6 mx-auto text-center">
           <p className="text-sm text-muted-foreground">
-            © {new Date().getFullYear()} Dumos Technologies. All rights
+            © {new Date().getFullYear()} DumosRx. All rights
             reserved.
           </p>
         </div>

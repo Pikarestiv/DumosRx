@@ -95,6 +95,7 @@ export function emptyProductForm(initialData?: Partial<Product>, storeType?: str
     defaultCostPrice: initialData?.defaultCostPrice ?? null,
     variantGroup: initialData?.variantGroup || "",
     isAddon: initialData?.isAddon ?? false,
+    greenbookProductId: initialData?.greenbookProductId ?? null,
     costPrice: 0,
     stockQuantity: 0,
     batchNumber: "",
@@ -109,6 +110,7 @@ export function applyProductFormChange(
 ): Product {
   const next = { ...prev, [field]: value };
   if (field === "isControlled" && value === true) next.showOnline = false;
+  if (field === "nafdacNumber") next.greenbookProductId = null;
   return next;
 }
 
@@ -190,6 +192,7 @@ export function productFormFromEditing(editingProduct: Product): Product {
     defaultCostPrice: editingProduct.defaultCostPrice ?? null,
     variantGroup: editingProduct.variantGroup || "",
     isAddon: editingProduct.isAddon === true,
+    greenbookProductId: editingProduct.greenbookProductId ?? null,
     costPrice: editingProduct.costPrice || 0,
     stockQuantity: editingProduct.stockQuantity || 0,
     batchNumber: editingProduct.batchNumber || "",

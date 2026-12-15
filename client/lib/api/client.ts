@@ -1,41 +1,11 @@
-import { FleetBillingApiClient } from "./client-fleet-billing";
+import { CatalogApiClient } from "./client-catalog";
+import { syncHeaders } from "./sync-headers";
 import type { Broadcast } from "@/lib/types/broadcast";
 import type { SyncChange } from "@/lib/types/sync";
 import type { CurrentUser, Session } from "@/lib/types/user";
-import type { ProductImagePresign, ProductImageResult, ProductImageServerConfig } from "@/lib/product-images/types";
 import { getDeviceId } from "@/lib/utils/device-id";
-import { getDeviceLabel } from "@/lib/utils/device-label";
-import { getStoredActiveStoreId, getStoredUser } from "@/lib/storage-keys";
-import { APP_VERSION, BUILD_SHA } from "@/lib/constants";
 
-// The device/store/actor stamp every sync call carries.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#api-client-L10
-function syncHeaders(runStoreId?: string | null): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (typeof window === "undefined") {
-    return headers;
-  }
-
-  // A sync run resolves its store once and passes it here, so a store switch
-  // mid-run cannot relabel a later batch (A-304).
-  const activeStoreId = runStoreId ?? getStoredActiveStoreId();
-  if (activeStoreId) {
-    headers["X-Store-Id"] = activeStoreId;
-  }
-  headers["X-Device-Id"] = getDeviceId();
-  headers["X-Device-Label"] = getDeviceLabel();
-  headers["X-App-Version"] = APP_VERSION;
-  headers["X-Build-Sha"] = BUILD_SHA;
-
-  const actingUserId = getStoredUser()?.id;
-  if (actingUserId) {
-    headers["X-Acting-User-Id"] = actingUserId;
-  }
-
-  return headers;
-}
-
-class ApiClient extends FleetBillingApiClient {
+class ApiClient extends CatalogApiClient {
   // Auth endpoints
   async login(email: string, password: string) {
     return this.request<{
@@ -316,34 +286,6 @@ class ApiClient extends FleetBillingApiClient {
     const response = await this.request<{ data: T }>(`/system-configs/${key}`);
     return response.data;
   }
-
-  async getProductImageConfig() {
-    return this.request<ProductImageServerConfig>("/app/product-images/config", { headers: syncHeaders() });
-  }
-
-  async presignProductImage(productId: string, contentType: string, contentLength: number) {
-    return this.request<ProductImagePresign>(`/app/products/${encodeURIComponent(productId)}/image/presign`, {
-      method: "POST",
-      headers: syncHeaders(),
-      body: JSON.stringify({ content_type: contentType, content_length: contentLength }),
-    });
-  }
-
-  async confirmProductImage(productId: string, key: string) {
-    return this.request<ProductImageResult>(`/app/products/${encodeURIComponent(productId)}/image/confirm`, {
-      method: "POST",
-      headers: syncHeaders(),
-      body: JSON.stringify({ key }),
-    });
-  }
-
-  async deleteProductImage(productId: string) {
-    return this.request<ProductImageResult>(`/app/products/${encodeURIComponent(productId)}/image`, {
-      method: "DELETE",
-      headers: syncHeaders(),
-    });
-  }
-
 }
 
 export const apiClient = new ApiClient();

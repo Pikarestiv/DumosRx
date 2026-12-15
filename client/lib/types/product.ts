@@ -142,4 +142,5 @@ export interface ProductViewModel {
   trackStock?: boolean;
   variantGroup?: string;
   isAddon?: boolean;
+  greenbookProductId?: number | null;
 }

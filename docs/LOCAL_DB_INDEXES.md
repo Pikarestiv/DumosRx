@@ -51,6 +51,8 @@ database does not take the other eighteen with it.
 | `idx_sync_queue_table_name_record_id` | `pull.ts`'s per-pulled-record queue probe; `reconcile-identity.ts`'s boot-time orphan scan |
 | `idx_sale_services_sale_id` | service line lookups by sale (`sale_services`) |
 | `idx_return_services_return_id` | returned service line lookups by return (`return_services`) |
+| `idx_nafdac_catalog_nrn` | `lookupNafdacByNrn()` and the NAFDAC Number field's exact and prefix match on `normalized_nrn` |
+| `idx_nafdac_catalog_name` | `searchNafdacCatalog()`'s name search on `normalized_name` (created with the `nafdac_catalog` table in `schema-migrations.ts`, not in `runSchemaMigrations()`'s index list) |
 
 ## Decision: none of these are `UNIQUE`
 

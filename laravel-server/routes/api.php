@@ -403,6 +403,13 @@ Route::prefix('v1')->group(function () {
             });
         });
 
+        Route::prefix('app/catalog/nafdac')->middleware('throttle:sync')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'index']);
+            Route::get('/barcode-lookup', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'lookupBarcodeQuery']);
+            Route::get('/barcode/{barcode}', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'lookupBarcode'])->where('barcode', '.*');
+            Route::post('/barcode-link', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'linkBarcode']);
+        });
+
         Route::prefix('app/sync')->middleware(['subscription', 'throttle:sync'])->group(function () {
             Route::post('/push', [SyncController::class, 'push']);
             Route::post('/pull', [SyncController::class, 'pull']);

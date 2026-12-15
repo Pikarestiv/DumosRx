@@ -35,7 +35,7 @@ Source of truth is the `subscription_plans` row in `system_configs` (read-only `
 | Pro | ₦8,000 | ₦80,000 | 3 | 10 | every 30 min | adds mobile app, smart POS, loyalty, AI assistant, daily close report, advanced reports |
 | Enterprise | ₦15,000 | ₦150,000 | unlimited | unlimited | instant | adds multi-store, custom branding, data export, unrestricted storefront |
 
-* **Free trial:** 14 days on the Pro plan (`trial_days: 14`, `trial_plan: pro`), 3-day grace period. The "7-Day Free Trial" section above and the `config/plans.php` defaults (7 days, Starter ₦5,000/₦50,000, Pro ₦96,000/yr) are stale and are only fallbacks when the database row is absent.
+* **Free trial:** 14 days on the Pro plan (`trial_days: 14`, `trial_plan: pro`), 1-day grace period. The "7-Day Free Trial" section above and the `config/plans.php` defaults (7 days, Starter ₦5,000/₦50,000, Pro ₦96,000/yr) are stale and are only fallbacks when the database row is absent.
 * **Storefront caps by plan:** `laravel-server/config/storefront_entitlements.php` (Starter 50 products, Pro 300, Enterprise unlimited); see DEC-002.
 
 ### Post-Trial Conversion Lifecycle

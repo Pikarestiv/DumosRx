@@ -1942,6 +1942,14 @@ in `pull-round-end.ts`.
   attempt gives every queued item a "Failed to fetch", burning the 5-attempt
   backoff (~15 minutes) and firing a "stuck sync" crash report when nothing
   is broken.
+- **Identity and cache notes (moved from inline comments).** `forceFullResync()`
+  clears pull cursors only for the store being resynced; the other store's
+  windows must survive an escape hatch pulled for this one (A-305). The
+  `onCriticalTablesReady` callback is setup-only: it fires once the store/user
+  identity is pulled, with whether the pull succeeded (see `pullChanges`). The
+  React Query invalidation after a sync matches on `meta.tables` like
+  `base-helpers.ts`; untagged queries always invalidate, so it is safe
+  pre-migration. `forceFullResync()` also calls `resetNafdacCatalogWatermark()`.
 - **`runId`** is minted once per `sync()` (`newSyncRunId()`, which falls back
   off `crypto.randomUUID` since it is unavailable on insecure origins and
   some older webviews — only per-device uniqueness within a short window
@@ -6692,10 +6700,15 @@ deploy path is unaffected; only the redundant standalone copy skips, and only
 for a `dev` head. A PR from any other branch still gets it, since
 `deploy-dev.yml` never runs for those.
 
-**`main`'s branch protection requires the prefixed contexts**
-(`checks / Server — phpunit`, `checks / Client — tsc + vitest`, `checks / Web — tsc + vitest`, `checks / Client — e2e smoke`), which only a
+**`main`'s branch protection requires the prefixed contexts**, which only a
 *called* run produces. That is why the standalone copy is the one that gives
-way. It also means a branch that never pushes to `dev` — a hotfix opened
+way. So on a `dev -> main` PR the four unprefixed `Checks` jobs always show
+"skipped" after a second or two; that is expected, and the real results are the
+`checks / ...` rows from `Deploy Dev Environment` on the same PR. As of
+2026-12-15 the protection list holds only `checks / Server — phpunit` and
+`checks / Client — tsc + vitest`; `checks / Web — tsc + vitest` and
+`checks / Client — e2e smoke` run but a red one does not block the merge until
+they are added in the repo's branch protection settings. It also means a branch that never pushes to `dev` — a hotfix opened
 straight against `main` — produces only the unprefixed contexts and cannot
 satisfy protection. Fix the protection list, not this file, if that comes up.
 
@@ -8317,6 +8330,55 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
 - **Sync & Authorization:**
   - `laravel-server/app/Services/Sync/SyncOwnershipResolver.php` includes `User::withTrashed()` when querying tenant-scoped user IDs. Without `withTrashed()`, soft-deleted users were omitted from tenant authorization scopes, causing push updates for soft-delete and restoration to fail with `"forbidden"`.
   - Pushed restore payloads include `_deleted: 0` and the record's current base `_version` to permit atomic server incrementation without version conflicts.
+
+## Dashboard scroll container and the bottom gap (lg+)
+
+- At `lg+` `<main>` is `lg:flex-1 lg:min-h-0`, so it is bounded to the viewport.
+  Pages with an internal scroller rely on that. A page that scrolls as a whole
+  overflows `<main>`, and `<main>`'s own `pb` sits at its box bottom, underneath
+  the overflow, so the content ran flush to the window edge.
+- `ScrollEndSpacer` (`components/dashboard/scroll-end-spacer.tsx`) fixes this
+  without changing either kind of page: when `main.scrollHeight > clientHeight`
+  it renders an absolutely positioned 1rem (+ safe-area) block at
+  `offsetTop + scrollHeight` inside the scroll container, extending the
+  scrollable area. Internal-scroll pages never overflow, so they get no spacer.
+- Padding on the scroll container does not work: Chromium does not add end
+  padding after overflow coming from a nested flex item. Removing `lg:min-h-0`
+  from `<main>` also fails, because it makes internal-scroll pages (activity
+  log, ledger, adjustments) grow with their rows and scroll as a whole.
+- Default layout only; POS, settings and create-PO manage their own padding.
+- `e2e/layout-bottom-gap.spec.ts` guards it at 1440x500 on twelve dashboard
+  routes: scrolled to the end, the scroll container's bottom must sit at least
+  10px below the lowest in-flow content of `#main-content` (fixed elements and
+  content inside an internal scroller are ignored). Without the spacer the
+  pages that scroll as a whole fail; ledger, adjustments, prescriptions and
+  activity log scroll internally and pass either way. Add new default-layout
+  routes to its list.
+
+## NAFDAC Greenbook catalog and barcode bridge (pharmacy)
+
+- **Local table:** `nafdac_catalog` (SQLite, read-only reference data; indexes
+  `idx_nafdac_catalog_nrn` / `_name` live in `schema-migrations.ts`, see
+  `docs/LOCAL_DB_INDEXES.md`). It is not a synced store table and has no
+  `_version`/`store_id`.
+- **Download:** `syncNafdacCatalogFromServer()` (`lib/db/queries/nafdac-catalog.ts`)
+  runs fire-and-forget from the sync engine, writer tab only, and only when
+  `hasLocalPharmacyStore()`. It pages `GET /api/v1/app/catalog/nafdac` at 1000
+  rows, pinned to a `snapshotVersion`, with a resumable cursor in
+  `localStorage`. A stored version is trusted only after
+  `resolveVerifiedLocalSince()` checks it against the table, so wiped SQLite
+  with surviving `localStorage` re-downloads. A server `reset` or a lower
+  server version deletes the table and starts again. Force Full Resync resets
+  the watermark.
+- **Lookup:** `lookupNafdacByNrn()` / `searchNafdacCatalog()` normalise input
+  with `normalizeNrn()` / `normalizeNafdacName()` (hyphens, spaces and
+  `NAFDAC REG. NO.` stripped). The status badge in `nafdac-number-field.tsx`
+  matches the **exact** normalised number only; a prefix match must never name
+  a product.
+- **Barcode bridge:** `linkNafdacBarcode()` (`client-catalog.ts`) posts after a
+  product save, never while impersonating, offline, or without a token.
+  `greenbookProductId` lives on the form `Product` only; `buildProductPayload()`
+  whitelists fields, so it is never saved or synced with the product.
 
 ## POS Payment Amount Resynchronization & Quick Cash Tender
 

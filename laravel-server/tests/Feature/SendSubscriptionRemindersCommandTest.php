@@ -272,4 +272,19 @@ class SendSubscriptionRemindersCommandTest extends TestCase
         $mail->assertSeeInHtml('23/01/2027');
         $mail->assertDontSeeInHtml('UTC');
     }
+
+    public function test_a_trial_already_expired_by_the_nightly_job_still_gets_its_ended_notice(): void
+    {
+        Mail::fake();
+        $this->subscribe($this->owner(), 14, true, ['status' => 'expired']);
+        Carbon::setTestNow(Carbon::parse(self::END)->addHours(18));
+
+        $this->artisan('subscriptions:remind')->assertSuccessful();
+
+        $mail = Mail::sent(SubscriptionExpiryReminderMail::class)->first();
+        $this->assertNotNull($mail);
+        $text = $mail->render();
+        $this->assertStringContainsString('now on the Free plan', $text);
+        $this->assertStringNotContainsString('grace', $text);
+    }
 }

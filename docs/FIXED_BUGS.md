@@ -1,3 +1,9 @@
+### A-466 — the admin store card showed a paid subscription past its grace window as "Active"
+- **Fixed:** 2026-12-15, server (`AdminStoreDetailService::subscriptionPayload`), TDD. Found by the new subscription state matrix.
+- **Was:** the card's `status` was the raw `subscriptions.status` column (with a trial-only patch). A paid row stays `active` in the column until the 02:00 `subscriptions:expire` run, so for up to a day after grace ended the card read "Active" while the resolver, `hasFeature`, `SyncGate` and the Lapsed worklist all treated the owner as lapsed on Free.
+- **Now:** an `active` row whose `end_date` has passed shows `expired` unless `resolveEffectiveSubscription()` still picks it (paid inside grace). This also covers ended trials, so the trial-only patch is gone.
+- **Coverage:** `laravel-server/tests/Feature/SubscriptionStateMatrixTest.php` ("paid past grace" fails on the old code).
+
 ### A-460 — unsaved Business Info edits were replaced when the store profile was refetched
 - **Fixed:** 2026-12-10, client only, TDD, commit `52d515b1`.
 - **Was:** `useSettingsForm` re-seeded every `local*` field from `storeProfile` whenever the object identity changed, so a sync-completion refetch or a logo upload/remove during an edit put the stored values back over the owner's unsaved text without a prompt. Every settings panel that reads `useSettingsForm` was exposed, not only Business Info.

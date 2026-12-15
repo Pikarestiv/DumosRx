@@ -283,6 +283,8 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Description:** Aggregate anonymized, de-duplicated product metadata (GTIN/EAN barcode, canonical name, generic name, strength, dosage form, pack size, NAFDAC number, manufacturer, category) across onboarded DumosRx stores into a curated cloud **Master Product Directory** (syncing read-only snapshots or API lookups).
 - **Value:** Turns every new store's barcode scans into instant, zero-typing onboarding (filling the coverage gap left by global food/beauty databases), standardizes product naming across branches, powers anonymized regional demand/price-band benchmarks, and enables future B2B supplier/distributor catalog matching.
 - **Guardrails:** Strictly strip store-specific pricing, stock quantities, and supplier invoices; require consensus/verification thresholds before promoting crowd-contributed edits to the master directory.
+- **Phase 2 — Narrow-Guide-Box NAFDAC OCR (`Idea`, `PO-014`):** Follow-up after Phase 1 text-based NAFDAC Greenbook prefill (`DEC-018`, shipped): guided camera crop box + NRN regex extraction so cashiers/pharmacists can scan printed `NRN` lines off packs when no barcode is available.
+- **Phase 3 — Broader Retail Barcode & Pharma Enrichment (`Idea`):** Expand beyond NAFDAC Greenbook with universal barcode lookup (Open Food Facts / Open Beauty Facts / Open Products Facts / Open Pet Food Facts), commercial Nigerian pharma licensing (EMDEX), and clinical enrichment (DailyMed, RxNorm, PubChem, openFDA).
 
 ### Public Store Directory ("Stores Near You")
 

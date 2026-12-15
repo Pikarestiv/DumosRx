@@ -820,5 +820,25 @@ CREATE TABLE IF NOT EXISTS return_services (
   _deleted INTEGER DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS nafdac_catalog (
+  greenbook_product_id INTEGER PRIMARY KEY,
+  product_name TEXT NOT NULL,
+  normalized_name TEXT NOT NULL,
+  registration_number TEXT NOT NULL,
+  normalized_nrn TEXT NOT NULL,
+  category TEXT,
+  active_ingredients TEXT,
+  strength TEXT,
+  dosage_form TEXT,
+  route TEXT,
+  pack_size TEXT,
+  manufacturer_name TEXT,
+  applicant_name TEXT,
+  marketing_category TEXT,
+  atc_code TEXT,
+  status TEXT,
+  catalog_version INTEGER DEFAULT 1
+);
+
 `;
 

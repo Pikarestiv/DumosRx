@@ -18,6 +18,11 @@ import { getValidColumns } from "./schema";
 import { getSyncQueueBreakdown } from "@/lib/db/queries/setup";
 import { pruneSyncedAuditLogs } from "../retention";
 import { devLog } from "@/lib/utils/dev-log";
+import {
+  hasLocalPharmacyStore,
+  resetNafdacCatalogWatermark,
+  syncNafdacCatalogFromServer,
+} from "@/lib/db/queries/nafdac-catalog";
 import { APP_EVENTS, emitAppEvent } from "@/lib/events";
 import { logCrash } from "@/lib/utils/error-logger";
 import {
@@ -36,24 +41,17 @@ export function isSyncing(): boolean {
   return isSyncInProgress;
 }
 
-// Opaque per-sync-run token.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-index-ts-L42
-/** Returned instead of a real failure when another sync already holds the
- * mutex. Callers must treat it as a no-op, not an error (see SyncIndicator). */
 export { SYNC_IN_PROGRESS_ERROR } from "./sync-outcome";
 
-// Escape hatch for a device whose pull cursor has drifted ahead of rows it never received:
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-index-ts-L49
 export async function forceFullResync(): Promise<SyncResult> {
   if (isSyncInProgress) {
     return { success: false, pushed: 0, pulled: 0, error: SYNC_IN_PROGRESS_ERROR };
   }
 
-  // Scoped to the store being resynced: the other store's windows must
-  // survive an escape hatch pulled for this one (A-305).
   const run = resolveSyncRun();
   const windowStoreId = run.storeId ?? "";
   const stashed = await clearPullWindows(windowStoreId);
+  resetNafdacCatalogWatermark();
   try {
     return await sync(true);
   } finally {
@@ -61,8 +59,6 @@ export async function forceFullResync(): Promise<SyncResult> {
   }
 }
 
-// See reconcile-quantities.ts for the implementation; re-exported here so every other sync-engine entry point (including the `window.*` DevToo…
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-index-ts-L73
 export async function reconcileStockQuantities(): Promise<{
   reconciled: number;
   checked: number;
@@ -70,12 +66,8 @@ export async function reconcileStockQuantities(): Promise<{
   return reconcileStockQuantitiesImpl(sync);
 }
 
-// DevTools support hooks, kept out of this file so it stays under the
-// 350-line limit. Imported for its side effect.
 import "./devtools-hooks";
 
-// Records every attempt's outcome, then returns it.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-index-ts-L87
 export async function sync(
   isManual: boolean = false,
   isSetup: boolean = false,
@@ -87,15 +79,9 @@ export async function sync(
   return result;
 }
 
-/**
- * One push-then-pull cycle; every guard it applies is documented in
- * client/AGENTS.md, "`sync()` and friends".
- */
 async function runSync(
   isManual: boolean = false,
   isSetup: boolean = false,
-  // Setup-only: fires once store/user identity is pulled, with whether the
-  // pull actually succeeded. See pullChanges and client/AGENTS.md.
   onCriticalTablesReady?: (pullSucceeded: boolean) => void,
 ): Promise<SyncResult> {
   if (isSyncInProgress) {
@@ -191,8 +177,6 @@ async function runSync(
     }
 
     if (typeof window !== "undefined") {
-      // Matches on meta.tables like base-helpers.ts; untagged queries still
-      // always invalidate, so this is safe pre-migration.
       if (pullResult.updatedTables && pullResult.updatedTables.length > 0) {
         const updated = pullResult.updatedTables;
         void queryClient.invalidateQueries({
@@ -209,6 +193,12 @@ async function runSync(
       emitAppEvent(APP_EVENTS.syncCompleted, {
         updatedTables: pullResult.updatedTables || [],
       });
+    }
+
+    if (!isSetup && isWriterTab() && (await hasLocalPharmacyStore().catch(() => false))) {
+      void syncNafdacCatalogFromServer().catch((err) =>
+        devLog("[Sync] NAFDAC catalog sync skipped:", err),
+      );
     }
 
     if (pullResult.refusal) return await refusedRound(pushResult.pushed, pullResult.pulled, pullResult.refusal);

@@ -57,7 +57,7 @@ class SubscriptionExpiryReminderMail extends Mailable
 
     public function __construct(public Subscription $subscription, public User $owner, public int $daysLeft)
     {
-        $graceDays = (int) (SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 3);
+        $graceDays = (int) (SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 1);
         $end = $subscription->end_date->copy()->utc();
 
         $this->planName = ucfirst($subscription->plan_name);
@@ -65,7 +65,7 @@ class SubscriptionExpiryReminderMail extends Mailable
         $this->product = $this->isTrial ? 'trial' : 'subscription';
         $this->expired = $end->lte(now());
         $this->expiresAt = $end->format('d/m/Y');
-        $this->graceEndsAt = $end->copy()->addDays($graceDays)->format('d/m/Y');
+        $this->graceEndsAt = $this->isTrial ? $this->expiresAt : $end->copy()->addDays($graceDays)->format('d/m/Y');
         $this->billingUrl = rtrim((string) config('app.client_app_url'), '/').'/settings/billing';
         $this->pricingUrl = rtrim((string) config('app.frontend_url'), '/').'/#pricing';
         $this->whatsappUrl = self::whatsappLink(AccountManagerController::resolveFor($owner)?->phone);

@@ -115,4 +115,20 @@ class SubscriptionExpiryCommandTest extends TestCase
 
         $this->assertSame('active', $sub->fresh()->status);
     }
+
+    public function test_it_expires_a_trial_the_moment_it_ends_with_no_grace(): void
+    {
+        $trial = $this->subscribe(['is_trial' => true, 'end_date' => now()->subHour()]);
+
+        $this->artisan('subscriptions:expire')->assertSuccessful();
+
+        $this->assertSame('expired', $trial->fresh()->status);
+    }
+
+    public function test_an_ended_trial_resolves_to_free_even_before_the_command_runs(): void
+    {
+        $trial = $this->subscribe(['is_trial' => true, 'plan_name' => 'enterprise', 'end_date' => now()->subHour()]);
+
+        $this->assertSame('free', app(\App\Services\SubscriptionService::class)->resolveEffectivePlan($trial->user));
+    }
 }

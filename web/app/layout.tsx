@@ -31,9 +31,9 @@ export const metadata: Metadata = {
     "inventory management",
     "DumosRx",
   ],
-  authors: [{ name: "Dumos Technologies" }],
-  creator: "Dumos Technologies",
-  publisher: "Dumos Technologies",
+  authors: [{ name: "DumosRx" }],
+  creator: "DumosRx",
+  publisher: "DumosRx",
   openGraph: {
     type: "website",
     locale: "en_US",

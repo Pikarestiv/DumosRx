@@ -82,7 +82,7 @@ Enterprise at ₦20,000). Values read from prod on 2026-11-17, in ₦:
 
 Yearly is ten months' price on every paid tier. Enterprise adds multi-store,
 e-commerce storefront, custom branding, data export and reseller commission.
-Signup trial is 14 days on Pro, with a 3-day grace period.
+Signup trial is 14 days on Pro, with a 1-day grace period.
 
 Re-read the live value with:
 

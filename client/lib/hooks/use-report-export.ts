@@ -89,6 +89,11 @@ const REPORT_CONFIG = {
 
 export type ReportId = keyof typeof REPORT_CONFIG;
 
+const REPORT_LIST = Object.entries(REPORT_CONFIG).map(([id, c]) => ({
+  id: id as ReportId,
+  label: c.label,
+}));
+
 /** The column order a report's rows are presented in - shared by the CSV,
  * the PDF and the on-screen view so all three read the same. */
 export function getReportHeaders(reportId: ReportId, canViewCost = true): string[] {
@@ -323,9 +328,6 @@ export function useReportExport(options?: UseReportExportOptions) {
     downloadReportPdf,
     printReport,
     getRecentDownloads,
-    reportList: Object.entries(REPORT_CONFIG).map(([id, c]) => ({
-      id: id as ReportId,
-      label: c.label,
-    })),
+    reportList: REPORT_LIST,
   };
 }

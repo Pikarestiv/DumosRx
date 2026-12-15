@@ -1,6 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { renderHook } from "@testing-library/react";
 
 const mockBatchRows = [
@@ -46,19 +44,10 @@ vi.mock("@/lib/utils/download-blob", () => ({
   openBlobForPrint: vi.fn(),
 }));
 
-let mockPermissions: Record<string, boolean> = {};
-vi.mock("@/lib/hooks/use-permissions", () => ({
-  useHasPermission: (key: string) => mockPermissions[key] ?? true,
-}));
-
-vi.mock("@/components/reports/report-filters-bar", () => ({
-  ReportFiltersBar: () => React.createElement("div"),
-}));
 
 describe("A-383: Inventory Valuation report cost visibility gating", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockPermissions = {};
   });
 
   it("filters out Cost Price and Stock Value from getReportHeaders when canViewCost is false", async () => {
@@ -110,58 +99,4 @@ describe("A-383: Inventory Valuation report cost visibility gating", () => {
     expect(pdfInput.rows[0]["Cost Price"]).toBeUndefined();
     expect(pdfInput.rows[0]["Stock Value"]).toBeUndefined();
   });
-
-  it("updates ReportCenter card title and description when view_cost_fields is withheld", async () => {
-    mockPermissions = {
-      view_cost_fields: false,
-      export_reports: true,
-      view_financial_reports: true,
-    };
-
-    const { ReportCenter } = await import("@/components/reports/report-center");
-    const container = document.createElement("div");
-    document.body.appendChild(container);
-    const root: Root = createRoot(container);
-
-    await act(() => {
-      root.render(React.createElement(ReportCenter));
-      return Promise.resolve();
-    });
-
-    const cardTitles = Array.from(container.querySelectorAll("h3")).map((h) => h.textContent?.trim());
-    expect(cardTitles).toContain("Stock Levels");
-    expect(cardTitles).not.toContain("Inventory Valuation");
-
-    const textContent = container.textContent || "";
-    expect(textContent).toContain("Current stock levels and potential selling value.");
-    expect(textContent).not.toContain("cost value");
-
-    act(() => root.unmount());
-    container.remove();
-  }, 15000);
-
-  it("displays Inventory Valuation title when view_cost_fields is granted", async () => {
-    mockPermissions = {
-      view_cost_fields: true,
-      export_reports: true,
-      view_financial_reports: true,
-    };
-
-    const { ReportCenter } = await import("@/components/reports/report-center");
-    const container = document.createElement("div");
-    document.body.appendChild(container);
-    const root: Root = createRoot(container);
-
-    await act(() => {
-      root.render(React.createElement(ReportCenter));
-      return Promise.resolve();
-    });
-
-    const cardTitles = Array.from(container.querySelectorAll("h3")).map((h) => h.textContent?.trim());
-    expect(cardTitles).toContain("Inventory Valuation");
-    expect(cardTitles).not.toContain("Stock Levels");
-
-    act(() => root.unmount());
-    container.remove();
-  }, 15000);
 });

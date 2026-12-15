@@ -78,6 +78,20 @@ export const biQueryKeys = {
       ["advancedMonthlySalesData", dateFilter, staffId, paymentMethod] as const,
       ["sales", "returns", "expenses"],
     ),
+  dailySales: (from: string, to: string, staffId?: string, paymentMethod?: string) =>
+    resource(["dailySalesTotals", from, to, staffId, paymentMethod] as const, ["sales"]),
+  reportRows: (
+    reportId: string,
+    from: string | undefined,
+    to: string | undefined,
+    staffId: string | undefined,
+    paymentMethod: string | undefined,
+    canViewCost: boolean,
+  ) =>
+    resource(
+      ["reportRows", reportId, from, to, staffId, paymentMethod, canViewCost] as const,
+      ["sales", "sale_items", "returns", "return_items", "customers", "expenses", "stock_batches", "products", "users"],
+    ),
 };
 
 export const dailyCloseQueryKeys = {

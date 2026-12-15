@@ -1,8 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { Download } from "lucide-react";
 import { useBusinessIntelligenceDashboard } from "@/lib/hooks/use-business-intelligence-dashboard";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { ReportFiltersBar } from "@/components/reports/report-filters-bar";
@@ -16,6 +15,9 @@ import { profitKpis, salesKpis, stockKpis } from "./tab-kpis";
 import { useStore } from "@/lib/context/store-context";
 import { useAnalyticsInsights } from "@/lib/hooks/use-analytics-insights";
 import { formatReportMoney } from "@/lib/utils/report-cell-format";
+import { ReportExportMenu } from "@/components/reports/report-export-menu";
+import { TableExportMenu } from "@/components/reports/table-export-menu";
+import { STAFF_EXPORT_HEADERS, staffExportRows } from "@/lib/utils/table-export";
 import { ReportFreshnessNote } from "@/components/reports/report-freshness-note";
 import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 
@@ -38,20 +40,23 @@ export function BusinessIntelligenceDashboard({ branches, initialTab }: Business
   const netProfit = bi.grossMarginKnown ? bi.netProfit : null;
   const freshness = useReportFreshness();
   const onBranches = activeTab === "branches";
+  const staffRef = useRef<HTMLDivElement>(null);
 
   return (
     <div className="space-y-5 p-1">
       {!onBranches && <div className="flex flex-col md:flex-row md:items-center gap-2.5">
         <ReportFiltersBar value={filters} onChange={setFilters} />
-        {canExport && exportLabel && (
-          <button
-            onClick={() => void handleExportReports()}
-            disabled={exporting}
-            className="flex items-center gap-1.5 border bg-background text-foreground text-[13px] font-semibold px-4 py-2.5 rounded-[10px] cursor-pointer hover:bg-primary/10 hover:text-primary transition-colors disabled:opacity-50"
-          >
-            <Download className="w-4 h-4" />
-            {exporting ? "Exporting..." : `Export ${exportLabel}`}
-          </button>
+        {canExport && exportLabel && <ReportExportMenu isExporting={exporting} onExport={(action) => void handleExportReports(action)} />}
+        {canExport && activeTab === "staff" && insights.staffSummary.length > 0 && (
+          <TableExportMenu
+            title="Staff performance"
+            storeName={storeProfile?.name || "Store"}
+            filename="StaffPerformance"
+            headers={STAFF_EXPORT_HEADERS}
+            pdfRows={staffExportRows(insights.staffSummary, money)}
+            csvRows={staffExportRows(insights.staffSummary, (value) => value)}
+            printRef={staffRef}
+          />
         )}
       </div>}
 
@@ -113,7 +118,9 @@ export function BusinessIntelligenceDashboard({ branches, initialTab }: Business
         </TabsContent>
 
         <TabsContent value="staff" className="space-y-6 mt-0">
-          <StaffPerformanceTab staff={insights.staffSummary} currencyCode={currencyCode} />
+          <div ref={staffRef}>
+            <StaffPerformanceTab staff={insights.staffSummary} currencyCode={currencyCode} />
+          </div>
         </TabsContent>
 
         {branches && (

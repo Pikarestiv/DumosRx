@@ -1,17 +1,11 @@
 import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { formatReportMoney } from "@/lib/utils/report-cell-format";
+import { rowsToCsv, type ExportCell } from "@/lib/utils/table-export";
 import type { DayCloseSummary } from "@/lib/db/queries/day-close-summaries";
 
 export const DAY_CLOSES_HEADERS = ["Day", "Sales", "Total", "Cash", "Transfer", "POS / Card", "On credit", "Refunds", "Paid out"];
 
-type Cell = string | number;
-
-function escapeCsv(value: Cell) {
-  const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-export function dayClosesRows(days: DayCloseSummary[], money: (value: number) => Cell): Record<string, Cell>[] {
+export function dayClosesRows(days: DayCloseSummary[], money: (value: number) => ExportCell): Record<string, ExportCell>[] {
   return days.map((d) => ({
     Day: formatDateSafe(parseLocalDateOnly(d.day), "EEE dd/MM/yyyy", d.day),
     Sales: d.transactions,
@@ -26,10 +20,7 @@ export function dayClosesRows(days: DayCloseSummary[], money: (value: number) =>
 }
 
 export function dayClosesCsv(days: DayCloseSummary[]): string {
-  const rows = dayClosesRows(days, (value) => value);
-  return [DAY_CLOSES_HEADERS, ...rows.map((row) => DAY_CLOSES_HEADERS.map((h) => row[h]))]
-    .map((line) => line.map(escapeCsv).join(","))
-    .join("\n");
+  return rowsToCsv(DAY_CLOSES_HEADERS, dayClosesRows(days, (value) => value));
 }
 
 export function dayClosesPdfRows(days: DayCloseSummary[], currencyCode?: string) {

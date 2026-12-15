@@ -4885,14 +4885,10 @@ picture rather than two halves:
   `report-view-dialog.tsx` as `canExport` so the in-dialog copies of those
   actions can't be the way round it. The "View" action is deliberately *not*
   gated on it — reading a report on screen is `view_reports`, taking a copy
-  off the device is `export_reports`. **Known gap**: the Analytics
-  dashboard's own "Export Reports" button
-  (`business-intelligence-dashboard.tsx`) downloads the profit-loss CSV and
-  has never been under `export_reports`; it is now under
-  `view_financial_reports`, which is the narrower of the two for that
-  button, but a role with the P&L right and no export right can still take
-  that one CSV. Add `export_reports` to it in whatever change next touches
-  that toolbar.
+  off the device is `export_reports`. The Analytics dashboard's own
+Print / Export menu (`business-intelligence-dashboard.tsx`) is under
+`export_reports` too (it was an ungated profit-loss CSV button until
+2026-12-16).
 - `view_financial_reports` ("View Financial Reports (P&L, Margins)") — the
   **margin-revealing slice** of everything `view_reports` opens, and the
   reports-side extension of `view_cost_fields`: a role that may not see a
@@ -4902,7 +4898,7 @@ picture rather than two halves:
   tagged "Financial", are operational and stay);
   `components/analytics/analytics-tab-nav.tsx` drops the "Profit & Loss"
   sub-tab; `business-intelligence-dashboard.tsx` drops its `<TabsContent>`
-  and the "Export Reports" button; and `components/analytics/bi-key-metrics.tsx`
+  and the export on that tab; and `components/analytics/bi-key-metrics.tsx`
   drops the "Net Profit" card, which is the same figure condensed, taking
   its column with it via `METRIC_GRID_COLS` (a literal-class lookup, same
   mechanism as `CATALOG_GRID_COLS`) rather than leaving a gap. No `?tab=`
@@ -5846,11 +5842,16 @@ without `view_reports` gets `FleetOverview` on its own. `resolveReportsTab`
 maps old `?tab=branches` links to `analytics`, and the page passes
 `initialTab="branches"` so they open that sub-tab.
 
-The Analytics export button exports the report that matches the active
-sub-tab (Sales Report, Profit & Loss, Inventory Valuation Report or Customer
-Report, named on the button) and needs `export_reports`; Staff and Branches
-have no matching report, so the button is hidden there. It used to export
-Profit & Loss from every tab. `FleetStatsTable` never shows
+Analytics has the same Print / Export menu as the reports (`ReportExportMenu`:
+Print, Download PDF, Download CSV) on every sub-tab, gated by `export_reports`.
+Sales, Profit & Loss, Stock and Customers export the matching report
+(`sales`, `profit-loss`, `stock_batches`, `customers`) through
+`useReportExport`; Staff and Branches have no report, so they use
+`TableExportMenu` (`components/reports/table-export-menu.tsx`, helpers in
+`lib/utils/table-export.ts`), which prints the on-screen table or builds a PDF
+or CSV from display rows (CSV keeps plain numbers). The Daily Close day list
+uses the same component. The button used to export Profit & Loss from every
+tab. `FleetStatsTable` never shows
 an offline branch's figure without "as of its last sync" ("Not synced" when
 there is none).
 

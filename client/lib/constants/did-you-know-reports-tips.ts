@@ -24,7 +24,7 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "analytics-how-customers-paid",
     title: "See how customers paid, split sales included",
     description:
-      "Analytics shows sales by cash, POS, transfer and credit for any period. A split sale counts under each method it used, and filtering a report by Cash counts only the cash part.",
+      "Analytics shows sales by cash, POS, transfer and credit for any period. A split sale counts under each method it used, and filtering a report by Cash counts only the cash part. Every Analytics tab has its own Print / Export menu, and branch owners get a Branches tab.",
     permission: "view_reports",
     href: "/reports?tab=analytics",
     actionLabel: "Open Analytics",

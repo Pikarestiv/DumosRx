@@ -81,10 +81,10 @@ describe("Analytics dashboard view_financial_reports permission", () => {
     expect(hasPermission).toHaveBeenCalledWith("view_financial_reports");
   });
 
-  it("offers the Profit & Loss tab and an export named after the active tab's report with the key", () => {
+  it("offers the Profit & Loss tab and the Print / Export menu with the key", () => {
     render(<BusinessIntelligenceDashboard />);
     expect(screen.queryByText("Profit & Loss")).not.toBeNull();
-    expect(screen.queryByText("Export Sales Report")).not.toBeNull();
+    expect(screen.queryByText("Print / Export")).not.toBeNull();
   });
 
   it("hides the Profit & Loss tab without the key", () => {
@@ -97,7 +97,7 @@ describe("Analytics dashboard view_financial_reports permission", () => {
   it("hides the export without export_reports", () => {
     deny("export_reports");
     render(<BusinessIntelligenceDashboard />);
-    expect(screen.queryByText("Export Sales Report")).toBeNull();
+    expect(screen.queryByText("Print / Export")).toBeNull();
   });
 
   it("keeps the operational sub-tabs without the key", () => {

@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { buildNetCashBreakdown, buildProfitBreakdown } from "@/lib/utils/daily-close-breakdown";
 import { exportDailyCloseToCSV } from "@/lib/utils/daily-close-csv";
 import { profitIsKnown } from "@/lib/utils/sale-line-profit";
+import { roundMoney } from "@/lib/utils/pos-calculations";
 import { useDailyCloseProfitAfterExpenses } from "@/lib/hooks/use-daily-close-profit-after-expenses";
 import type { PaymentAccount } from "@/lib/types/payment-account";
 
@@ -23,7 +24,7 @@ function splitsNetOfChange(splits: PaymentSplitEntry[], change: number | null | 
     if (remaining <= 0 || split.method?.toLowerCase() !== "cash") return split;
     const taken = Math.min(remaining, Math.max(0, split.amount));
     remaining -= taken;
-    return { ...split, amount: split.amount - taken };
+    return { ...split, amount: roundMoney(split.amount - taken) };
   });
 }
 

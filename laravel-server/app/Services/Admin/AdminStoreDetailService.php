@@ -9,6 +9,7 @@ use App\Models\Storefront;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
+use App\Services\SubscriptionService;
 use App\Services\Storefront\StorefrontEntitlements;
 use App\Support\StorefrontLocales;
 use App\Support\StorefrontThemes;
@@ -180,12 +181,19 @@ class AdminStoreDetailService
 
         return [
             'plan' => $subscription->plan_name,
-            'status' => $subscription->is_trial && $subscription->end_date->isPast() ? 'expired' : $subscription->status,
+            'status' => $this->lifecycleStatus($owner, $subscription),
             'is_trial' => (bool) $subscription->is_trial,
             'start_date' => $subscription->start_date->format('M d, Y'),
             'end_date' => $subscription->end_date->format('M d, Y'),
             'days_remaining' => (int) max(0, ceil(now()->diffInDays($subscription->end_date, false))),
         ];
+    }
+
+    private function lifecycleStatus(User $owner, Subscription $subscription): string
+    {
+        $governs = app(SubscriptionService::class)->resolveEffectiveSubscription($owner)?->id === $subscription->id;
+
+        return $subscription->status === 'active' && $subscription->end_date->isPast() && ! $governs ? 'expired' : $subscription->status;
     }
 
     /**

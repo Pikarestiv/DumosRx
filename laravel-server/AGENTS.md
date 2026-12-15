@@ -3633,6 +3633,14 @@ about who is subscribed. `SyncGate::validateSync()` also uses `resolveEffectiveS
   email still goes out after the 02:00 expire run. `trialsEnding()` accepts
   only `trialing`; an ended trial shows under `lapsed`. Default
   `grace_period_days` is 1 (the stored `subscription_plans` row overrides it).
+- **`SubscriptionStateMatrixTest` pins every surface to one answer.** For live
+  paid, live trial, paid in grace, paid past grace, ended trial, never
+  subscribed, and an expired row beside a current one, it checks the resolver,
+  `subscriptionState()`, `hasFeature('cloud_sync')`, `SyncGate`, the admin store
+  card's `status`, the three worklists and `subscriptions:remind` together. Add
+  a row there when a new state or surface appears. The admin card shows
+  `expired` for an `active` row past `end_date` that the resolver no longer
+  picks, so it does not wait for the 02:00 expire run (A-466).
 - **Never re-derive the grace window.** `subscriptionState()` reads `end_date`
   only to *classify* the row `resolveEffectiveSubscription()` already chose. If
   that method's grace logic changes, this follows automatically. A second source

@@ -3,13 +3,13 @@ import { test, expect, login } from './fixtures';
 // Reports (app/(dashboard)/reports/page.tsx) has no plan-tier gate at all — confirmed by reading lib/hooks/use-feature-gat…
 // Rationale: docs/CLIENT_COMMENTS.md#block-e2e-reports-spec-ts-L3
 test.describe('Reports Module', () => {
-  test('should log in and render Operational Reports, Daily Close and Analytics & Insights', async ({ page }) => {
+  test('should log in and render All reports, Daily Close and Analytics', async ({ page }) => {
     await login(page);
 
     await page.locator('a[href="/reports"]').first().click();
     await expect(page.locator('header').getByText('Reporting Center', { exact: true })).toBeVisible();
 
-    // Default tab (no ?tab= param) is Operational Reports for admins (isAdmin ? "reports" :
+    // Default tab (no ?tab= param) is All reports for admins (isAdmin ? "reports" :
     // Rationale: docs/CLIENT_COMMENTS.md#line-e2e-reports-spec-ts-L20
     await expect(page.getByRole('heading', { name: 'Detailed sales' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Inventory valuation' })).toBeVisible();

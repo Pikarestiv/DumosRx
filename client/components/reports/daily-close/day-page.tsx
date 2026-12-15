@@ -127,20 +127,7 @@ export function DayPage({ day, today, onDayChange, onBack }: { day: string; toda
           <Button variant="outline" size="icon" aria-label="Next day" disabled={day >= today} onClick={() => shift(1)}>
             <ChevronRight className="h-4 w-4" />
           </Button>
-        </div>
-      </header>
-      <DailyCloseSyncNote />
-      <ReportFreshnessNote freshness={freshness} />
-      <div ref={printRef} className="space-y-4">
-        <p className="text-[12.5px] text-muted-foreground">Tap any number to see what&apos;s behind it.</p>
-        <DayMetricGrid metrics={metrics} />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-          <DayBarCard title="How customers paid" format={money} items={METHODS.map((m) => ({ label: m.label, value: byMethod[m.key] })).concat([{ label: "Other or not recorded", value: byMethod.other }])} />
-          <DayBarCard title="Sold by" format={money} items={soldBy} />
-          <DayBarCard title="Top products" format={money} items={data.topSellingMeds.map((m) => ({ label: displayName(m.name), value: m.revenue }))} />
-        </div>
-      </div>
-      <DailyCloseActions
+          <DailyCloseActions
         exportToCSV={data.exportToCSV}
         printRef={printRef}
         pdfInput={{
@@ -155,7 +142,20 @@ export function DayPage({ day, today, onDayChange, onBack }: { day: string; toda
           topSellingMeds: data.topSellingMeds.map((m) => ({ ...m, name: displayName(m.name) })),
           showProfit,
         }}
-      />
+          />
+        </div>
+      </header>
+      <DailyCloseSyncNote />
+      <ReportFreshnessNote freshness={freshness} />
+      <div ref={printRef} className="space-y-4">
+        <p className="text-[12.5px] text-muted-foreground">Tap any number to see what&apos;s behind it.</p>
+        <DayMetricGrid metrics={metrics} />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <DayBarCard title="How customers paid" format={money} items={METHODS.map((m) => ({ label: m.label, value: byMethod[m.key] })).concat([{ label: "Other or not recorded", value: byMethod.other }])} />
+          <DayBarCard title="Sold by" format={money} items={soldBy} />
+          <DayBarCard title="Top products" format={money} items={data.topSellingMeds.map((m) => ({ label: displayName(m.name), value: m.revenue }))} />
+        </div>
+      </div>
       <SalesListModal isOpen={salesOpen} onOpenChange={setSalesOpen} reportDate={day} salesToday={data.salesToday} paymentFilter={paymentFilter} setPaymentFilter={setPaymentFilter} setSelectedSale={setSelectedSale} currencyCode={data.currencyCode} />
       <RefundsListModal isOpen={refundsOpen} onOpenChange={setRefundsOpen} reportDate={day} returnsToday={data.returnsToday} setSelectedSale={setSelectedSale} currencyCode={data.currencyCode} />
       <FigureBreakdownModal

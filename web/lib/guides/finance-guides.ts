@@ -11,7 +11,7 @@ export const FINANCE_GUIDES: GuideItem[] = [
     summary:
       "Every report sits in one list grouped by Sales, Inventory, Customers and Finance: sales, top sellers, returns, stock value, near-expiry, low stock, stock adjustments, loyalty, profit & loss, expenses and VAT (pharmacies also get Prescriptions dispensed). Open one to see its figures on screen, with only the filters that report uses and a note saying how fresh the data is.",
     steps: [
-      "Open Reports > Operational Reports and pick a report from the list (on a phone, tap it to open it on its own screen).",
+      "Open Reports > All reports and pick a report from the list (on a phone, tap it to open it on its own screen).",
       "Set the period with a preset like Last 7 days, or pick a single day on the calendar. Sales reports also filter by staff and payment method; a split sale counts under each method it used, for that method's part only. Stock and customer reports show what's on hand right now.",
       "Read the totals above the table, search the rows, and tap a sale to see what was in it.",
       "Use Print / Export to print or download a PDF or CSV. The 'Generated' line under the table records when it was run and with which filters.",

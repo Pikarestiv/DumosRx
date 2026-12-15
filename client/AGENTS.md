@@ -4859,8 +4859,8 @@ picture rather than two halves:
 
 - `view_reports` ("View Reports & Analytics") — **does the Report Center /
   Analytics half of the Reports page exist for this role at all**.
-  `app/(dashboard)/reports/reports-tab-nav.tsx` gates the "Operational
-  Reports" and "Analytics & Insights" triggers and
+  `app/(dashboard)/reports/reports-tab-nav.tsx` gates the "All
+  reports" and "Analytics" triggers and
   `app/(dashboard)/reports/page.tsx` gates both `<TabsContent>` panels
   **and** the `?tab=` resolution, which is the real gate — `/reports?tab=reports`
   is typeable, so hiding the trigger alone is not one. Without the key the

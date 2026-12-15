@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { CalendarDays, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
@@ -11,6 +12,7 @@ import { getLocalTodayDate } from "@/lib/utils";
 import { ReportFreshnessNote } from "../report-freshness-note";
 import { ReportSummaryStrip } from "../report-summary-strip";
 import { DayCloseRows, dayTotals } from "./day-close-rows";
+import { DayClosesActions } from "./day-closes-actions";
 import { DayPage } from "./day-page";
 
 export function DayClosesView() {
@@ -18,6 +20,7 @@ export function DayClosesView() {
   const freshness = useReportFreshness();
   const { range, setRange, selectedDay, selectDay, days, isLoading } = useDayCloses();
   const today = getLocalTodayDate();
+  const printRef = useRef<HTMLDivElement>(null);
 
   if (selectedDay) {
     return <DayPage day={selectedDay} today={today} onDayChange={selectDay} onBack={() => selectDay(null)} />;
@@ -32,11 +35,21 @@ export function DayClosesView() {
       className="lg:bg-white lg:dark:bg-slate-900 lg:rounded-3xl lg:border lg:border-slate-200 lg:dark:border-slate-800 lg:shadow-sm"
     >
       <header className="space-y-3 pb-4 lg:px-6 lg:pt-5">
-        <div>
-          <h2 id="day-closes-title" className="font-serif text-xl font-bold leading-tight">Daily close</h2>
-          <p className="text-[13px] text-muted-foreground mt-0.5">
-            What each day took in, by payment method. Open a day for its full summary.
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="day-closes-title" className="font-serif text-xl font-bold leading-tight">Daily close</h2>
+            <p className="text-[13px] text-muted-foreground mt-0.5">
+              What each day took in, by payment method. Open a day for its full summary.
+            </p>
+          </div>
+          {anyActivity && (
+            <DayClosesActions
+              days={days}
+              printRef={printRef}
+              storeName={storeProfile?.name || "Store"}
+              currencyCode={storeProfile?.currency}
+            />
+          )}
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <DateRangePicker value={range} onChange={setRange} className="w-full sm:w-auto" />
@@ -59,7 +72,7 @@ export function DayClosesView() {
         />
       )}
 
-      <div className="py-4 lg:px-6">
+      <div ref={printRef} className="py-4 lg:px-6">
         {isLoading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground text-[13px]">
             <Loader2 className="h-4 w-4 animate-spin" />

@@ -3,13 +3,15 @@
 namespace App\Console\Commands;
 
 use App\Services\Catalog\NafdacCatalogImportService;
+use App\Models\NafdacProduct;
 use Illuminate\Console\Command;
 
 class ImportNafdacCatalog extends Command
 {
     protected $signature = 'catalog:import-nafdac
         {path? : Path to the Greenbook JSON export}
-        {--partial : Import a partial batch without marking missing products Withdrawn}';
+        {--full : Mark every product missing from the file Withdrawn}
+        {--force : Allow --full when the file holds under 80% of the current catalog}';
 
     protected $description = 'Import or refresh the NAFDAC Greenbook reference catalog from JSON';
 
@@ -44,7 +46,14 @@ class ImportNafdacCatalog extends Command
             return self::FAILURE;
         }
 
-        $markMissingWithdrawn = ! (bool) $this->option('partial');
+        $markMissingWithdrawn = (bool) $this->option('full');
+        $existing = NafdacProduct::where('status', '!=', 'Withdrawn')->count();
+        if ($markMissingWithdrawn && ! $this->option('force') && count($decoded) < $existing * 0.8) {
+            $this->error('File has '.count($decoded)." records against {$existing} active products; --full would withdraw too many. Re-run with --force if intended.");
+
+            return self::FAILURE;
+        }
+
         $result = $importer->importRecords($decoded, $markMissingWithdrawn);
         $this->info("Imported {$result['imported']} NAFDAC records ({$result['unchanged']} unchanged, {$result['skipped']} skipped), version {$result['version']}.");
 

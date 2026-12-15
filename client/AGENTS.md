@@ -1942,6 +1942,14 @@ in `pull-round-end.ts`.
   attempt gives every queued item a "Failed to fetch", burning the 5-attempt
   backoff (~15 minutes) and firing a "stuck sync" crash report when nothing
   is broken.
+- **Identity and cache notes (moved from inline comments).** `forceFullResync()`
+  clears pull cursors only for the store being resynced; the other store's
+  windows must survive an escape hatch pulled for this one (A-305). The
+  `onCriticalTablesReady` callback is setup-only: it fires once the store/user
+  identity is pulled, with whether the pull succeeded (see `pullChanges`). The
+  React Query invalidation after a sync matches on `meta.tables` like
+  `base-helpers.ts`; untagged queries always invalidate, so it is safe
+  pre-migration. `forceFullResync()` also calls `resetNafdacCatalogWatermark()`.
 - **`runId`** is minted once per `sync()` (`newSyncRunId()`, which falls back
   off `crypto.randomUUID` since it is unavailable on insecure origins and
   some older webviews — only per-device uniqueness within a short window
@@ -8317,6 +8325,31 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
 - **Sync & Authorization:**
   - `laravel-server/app/Services/Sync/SyncOwnershipResolver.php` includes `User::withTrashed()` when querying tenant-scoped user IDs. Without `withTrashed()`, soft-deleted users were omitted from tenant authorization scopes, causing push updates for soft-delete and restoration to fail with `"forbidden"`.
   - Pushed restore payloads include `_deleted: 0` and the record's current base `_version` to permit atomic server incrementation without version conflicts.
+
+## NAFDAC Greenbook catalog and barcode bridge (pharmacy)
+
+- **Local table:** `nafdac_catalog` (SQLite, read-only reference data; indexes
+  `idx_nafdac_catalog_nrn` / `_name` live in `schema-migrations.ts`, see
+  `docs/LOCAL_DB_INDEXES.md`). It is not a synced store table and has no
+  `_version`/`store_id`.
+- **Download:** `syncNafdacCatalogFromServer()` (`lib/db/queries/nafdac-catalog.ts`)
+  runs fire-and-forget from the sync engine, writer tab only, and only when
+  `hasLocalPharmacyStore()`. It pages `GET /api/v1/app/catalog/nafdac` at 1000
+  rows, pinned to a `snapshotVersion`, with a resumable cursor in
+  `localStorage`. A stored version is trusted only after
+  `resolveVerifiedLocalSince()` checks it against the table, so wiped SQLite
+  with surviving `localStorage` re-downloads. A server `reset` or a lower
+  server version deletes the table and starts again. Force Full Resync resets
+  the watermark.
+- **Lookup:** `lookupNafdacByNrn()` / `searchNafdacCatalog()` normalise input
+  with `normalizeNrn()` / `normalizeNafdacName()` (hyphens, spaces and
+  `NAFDAC REG. NO.` stripped). The status badge in `nafdac-number-field.tsx`
+  matches the **exact** normalised number only; a prefix match must never name
+  a product.
+- **Barcode bridge:** `linkNafdacBarcode()` (`client-catalog.ts`) posts after a
+  product save, never while impersonating, offline, or without a token.
+  `greenbookProductId` lives on the form `Product` only; `buildProductPayload()`
+  whitelists fields, so it is never saved or synced with the product.
 
 ## POS Payment Amount Resynchronization & Quick Cash Tender
 

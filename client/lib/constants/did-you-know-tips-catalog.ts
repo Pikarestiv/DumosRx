@@ -208,6 +208,16 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     gate: { key: "canManageMultiStore", planLabel: "Enterprise" },
   },
   {
+    id: "nafdac-greenbook-prefill",
+    title: "Fill in drug details from the NAFDAC Greenbook",
+    description:
+      "Type a product name or NAFDAC number when adding a product to prefill strength, form and manufacturer offline, and see whether the registration is Active or Expired.",
+    permission: "manage_products",
+    pharmacyOnly: true,
+    href: "/inventory/catalog",
+    actionLabel: "Add a Product",
+  },
+  {
     id: "prescriptions-refills",
     title: "Track prescriptions and chronic refill reminders",
     description:

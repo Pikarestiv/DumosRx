@@ -5751,3 +5751,23 @@ Whole-database disaster recovery, separate from the per-store manual backups
 - **Structured `SuperAdminAlertMail` (`app/Mail/SuperAdminAlertMail.php`, `resources/views/emails/super-admin-alert.blade.php`) & `AdminAlertService::send()`:** Accepts optional `$details` (`severity`, `badge`, `subject`, `meta`, `metrics`, `sections`, `action`) while staying backward-compatible with `($title, $messageLines)`. Every alert renders environment badge (`APP_ENV`), `Africa/Lagos` (`WAT`) and `UTC` timestamps, server host, grouped Key/Value tables parsed from `"Label: Value"` lines, XSS-safe line escaping (callers pass plain strings; `FeedbackController` no longer pre-applies `nl2br(e())`), and an admin CTA link. Do not add `ShouldQueue`.
 - **PWA-era daily brief (`SendAdminDailySummary`, `AdminDailySummaryService`, `AdminDailyMetricsCollector`):** Replaced the `DownloadLog`-only `"Total Downloads: 0"` alert with an `Africa/Lagos` yesterday platform digest (`startOfDay()->utc()`..`endOfDay()->utc()`, excluding `is_demo` stores and soft-deleted `sales`/`online_orders`). Summarizes synced stores, distinct PWA/Web vs Desktop (`Desktop App ...` label) devices, active `app_version`/`build_sha` counts, multi-currency POS & storefront totals (`CurrencyTotals::fromPairs()`), subscription cash & 7-day expirations, `SyncHealthDaily` acceptance, `SyncFailure` counts, pending `Feedback` tickets, and security events; `DownloadLog` counts appear only when `> 0`.
 
+## NAFDAC Greenbook catalog (`catalog:import-nafdac`, `NafdacCatalogService`)
+
+- **Tables:** `nafdac_products` (reference data, `catalog_version` per row) and
+  `nafdac_barcode_links` (`{barcode, store_id, greenbook_product_id}`).
+  `AppServiceProvider` sets `defaultStringLength(191)`, so text columns that
+  must hold up to 255 characters are widened explicitly
+  (`2026_12_14_000002_widen_nafdac_products_text_columns`). SQLite tests ignore
+  length, so this only fails on real MySQL.
+- **Endpoints** (`/api/v1/app/catalog/nafdac`, `throttle:sync`): paged catalog
+  (`since`, `after_id`, `snapshot_version`, `reset` when the client is ahead of
+  the server), `POST barcode-link`, `GET barcode-lookup`. `linkBarcode()`
+  verifies the store belongs to the caller (never trust `X-Store-Id` alone),
+  needs `manage_products`, and refuses impersonation and demo stores.
+- **Import:** `catalog:import-nafdac [path]` is partial by default. `--full`
+  marks products missing from the file `Withdrawn`; it refuses a file holding
+  under 80% of the active catalog unless `--force` is added. Rows with an
+  invalid NRN are marked `Withdrawn` and version-bumped (so tills drop them)
+  instead of deleted. Every change bumps `nafdac_catalog_version`.
+- **Deploy:** run the migrations, then the import, on production. An empty
+  catalog gives every till nothing to search.

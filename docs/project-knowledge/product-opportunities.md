@@ -98,7 +98,7 @@ Allowed statuses: `Idea` | `To Investigate` | `Under Evaluation` | `Approved` | 
 - **Decision Note:** Hold off on catalog-wide batch auto-fill for now; focus on per-product on-demand + shared curated R2 assets for `suggestions.ts`.
 - **Dependencies:** `laravel-server/app/Services/ProductImages/ProductImageService.php`, `client/lib/constants/suggestions.ts`, `client/components/products/product-details/product-image-section.tsx`.
 
-### PO-012 — Narrow-Guide-Box OCR Scanner for NAFDAC Registration Numbers
+### PO-014 — Narrow-Guide-Box OCR Scanner for NAFDAC Registration Numbers
 - **Status:** `Idea` (logged 2026-12-08; Phase 1 text-based NAFDAC Greenbook prefill & GTIN ↔ NAFDAC bridge shipped 2026-12-14 via `DEC-018`)
 - **Problem:** Typing a NAFDAC number manually works fast offline, but pharmacy staff onboarding shelves of loose/un-barcoded packs still benefit from pointing the camera at the `NAFDAC Reg. No.` line. Full-frame offline OCR (`Tesseract.js`) struggles with glossy blister foil and curved bottles and adds ~10–15 MB to the client bundle.
 - **Idea:** Ship text-based NAFDAC lookup/prefill first (`normalized_nrn` matching in both Product Name and NAFDAC No. fields), then add a **narrow horizontal guide-box OCR scanner** (plus regex filtering for NRN formats) or an optional online Vision pack-snap fallback.

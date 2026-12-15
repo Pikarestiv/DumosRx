@@ -340,4 +340,23 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "Use 'Apply to menu section' after setting up add-ons on one burger or pizza to copy those extras across the whole menu category at once.",
     videoPlaceholderText: "Video Walkthrough: Counted or not counted, profit per sale, size groups, creating and linking add-ons, and Sold out toggles",
   },
+  {
+    id: "nafdac-greenbook-prefill",
+    title: "NAFDAC Greenbook Lookup & Barcode Prefill for Pharmacy Products",
+    category: "Inventory",
+    badge: "Pharmacy",
+    readTime: "2 min read",
+    videoDuration: "1:45",
+    summary:
+      "Add pharmacy products faster. DumosRx keeps the NAFDAC Greenbook on your device, so you can search by name or registration number offline, fill in the details, and let a scanned barcode remember which NAFDAC product it belongs to.",
+    steps: [
+      "Open Inventory > Add Product in a pharmacy store. Type a product name, or a NAFDAC number in the NAFDAC Number box. Hyphens, spaces and 'NAFDAC REG. NO.' prefixes are ignored, so A41234 finds A4-1234.",
+      "Pick the right pack or strength when several Greenbook entries match. DumosRx fills only the empty fields and never overwrites what you already typed.",
+      "Check the status badge beside the NAFDAC number: Active, Ongoing Renewal, Expired, Withdrawn, or Not found in Greenbook snapshot. It is a warning only and never stops you saving.",
+      "Scan or type the barcode before saving. When you pick a Greenbook entry for it, DumosRx remembers the pairing, and the next store to scan that barcode gets the NAFDAC details filled in automatically.",
+    ],
+    proTip:
+      "The Greenbook downloads in the background the first time a pharmacy device syncs and then only fetches changes. Use Force Full Resync in Settings if lookups look out of date.",
+    videoPlaceholderText: "Video Walkthrough: NAFDAC number lookup, status badge, and barcode prefill",
+  },
 ];

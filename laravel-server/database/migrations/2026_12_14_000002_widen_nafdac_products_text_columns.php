@@ -17,5 +17,14 @@ return new class extends Migration
         });
     }
 
-    public function down(): void {}
+    public function down(): void
+    {
+        Schema::table('nafdac_products', function (Blueprint $table) {
+            $table->string('product_name')->change();
+            $table->string('normalized_name')->change();
+            $table->string('registration_number')->change();
+            $table->string('manufacturer_name')->nullable()->change();
+            $table->string('applicant_name')->nullable()->change();
+        });
+    }
 };

@@ -122,6 +122,40 @@ class NafdacCatalogTest extends TestCase
         $this->assertSame(2, $delisted->catalog_version);
     }
 
+    public function test_a_row_with_an_invalid_nrn_is_withdrawn_and_versioned_instead_of_deleted(): void
+    {
+        NafdacProduct::create([
+            'greenbook_product_id' => 90, 'product_name' => 'Junk Row', 'normalized_name' => 'junk row',
+            'registration_number' => 'Status', 'normalized_nrn' => 'STATUS', 'status' => 'Active', 'catalog_version' => 1,
+        ]);
+        $keep = ['productId' => 2, 'productName' => 'AG Spironolactone', 'registrationNumber' => 'A4-100160', 'status' => 'Active'];
+
+        $result = app(NafdacCatalogImportService::class)->importRecords([$keep]);
+
+        $junk = NafdacProduct::findOrFail(90);
+        $this->assertSame('Withdrawn', $junk->status);
+        $this->assertSame($result['version'], $junk->catalog_version);
+    }
+
+    public function test_full_import_refuses_a_file_far_smaller_than_the_catalog_unless_forced(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'greenbook');
+        file_put_contents($path, json_encode([['productId' => 1, 'productName' => 'Only One', 'registrationNumber' => 'A4-100160']]));
+        foreach (range(10, 14) as $id) {
+            NafdacProduct::create([
+                'greenbook_product_id' => $id, 'product_name' => "P{$id}", 'normalized_name' => "p{$id}",
+                'registration_number' => "A4-{$id}000", 'normalized_nrn' => "A4{$id}000", 'status' => 'Active', 'catalog_version' => 1,
+            ]);
+        }
+
+        $this->artisan('catalog:import-nafdac', ['path' => $path, '--full' => true])->assertFailed();
+        $this->assertSame('Active', NafdacProduct::findOrFail(10)->status);
+
+        $this->artisan('catalog:import-nafdac', ['path' => $path, '--full' => true, '--force' => true])->assertSuccessful();
+        $this->assertSame('Withdrawn', NafdacProduct::findOrFail(10)->status);
+        unlink($path);
+    }
+
     public function test_catalog_endpoint_supports_snapshot_pinned_pagination_version_reset_and_query_guards(): void
     {
         $this->getJson('/api/v1/app/catalog/nafdac')->assertStatus(401);

@@ -128,6 +128,9 @@ class NafdacCatalogImportService
                     $existingNrn = (string) ($rowArr['normalized_nrn'] ?? '');
                     if (! NafdacProduct::isValidNormalizedNrn($existingNrn)) {
                         $invalidIdsToPurge[] = $existingId;
+                        if (($rowArr['status'] ?? null) !== 'Withdrawn') {
+                            $withdrawnIds[] = $existingId;
+                        }
                     } elseif ($markMissingWithdrawn && ($rowArr['status'] ?? null) !== 'Withdrawn') {
                         $withdrawnIds[] = $existingId;
                     }
@@ -157,7 +160,6 @@ class NafdacCatalogImportService
 
             if ($invalidIdsToPurge !== []) {
                 foreach (array_chunk($invalidIdsToPurge, 500) as $idChunk) {
-                    NafdacProduct::query()->whereIn('greenbook_product_id', $idChunk)->delete();
                     if (Schema::hasTable('nafdac_barcode_links')) {
                         NafdacBarcodeLink::query()->whereIn('greenbook_product_id', $idChunk)->delete();
                     }

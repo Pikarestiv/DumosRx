@@ -42,9 +42,11 @@ export function CategoryQuickPicks({ value, lastUsed, onPick }: Props) {
   const picksKey = picks.join("\0");
   const selectedKey = value.trim().toLowerCase();
 
+  const pickNames = useMemo(() => (picksKey ? picksKey.split("\0") : []), [picksKey]);
+
   const pillButtons = useMemo(
     () =>
-      picks.map((name) => {
+      pickNames.map((name) => {
         const selected = name.toLowerCase() === selectedKey;
         return (
           <button
@@ -63,8 +65,7 @@ export function CategoryQuickPicks({ value, lastUsed, onPick }: Props) {
           </button>
         );
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [picksKey, selectedKey],
+    [pickNames, selectedKey],
   );
 
   if (picks.length === 0) return null;

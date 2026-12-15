@@ -171,3 +171,10 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Decision:** One money formatter and rounding rule (`formatReportMoney`) and one "Last 30 days" default (`defaultReportRange`) across reports, Analytics and Daily Close. Daily Close is read-only: a day list with quiet days and a day page with nine tappable numbers; profit there follows `view_financial_reports`. Staff get a read-only `/my-day` page gated by the existing `run_daily_close` key, showing only their own sales; no float is shown because none is stored. The Reporting Center keeps its filled pill tabs (the design's underline tabs were not adopted, at the user's request).
 - **Why:** consistent numbers between screens, and no screen showing a figure the app doesn't store.
 - **Canonical Docs:** `docs/superpowers/specs/2026-12-15-reports-redesign-design.md` (Round 3), `client/AGENTS.md` ("Reports: on-screen view").
+
+### DEC-022 — Daily Close opens on today's close
+- **Date:** 2026-12-15
+- **Status:** Accepted (branch `feat/reports-redesign`, not merged)
+- **Decision:** the owner Daily Close tab lands on today's day page; the list of days is one tap away ("All days", `view=days`). Supersedes the round-2/3 list-first landing in DEC-020/DEC-021.
+- **Why:** most visits ask "how did today go?"; the arrows cover yesterday; the list is for scanning a period.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-15-reports-redesign-design.md` (Round 4), `client/AGENTS.md` ("Daily Close lands on today").

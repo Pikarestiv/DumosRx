@@ -16,11 +16,24 @@ export function parseDayParam(value: string | null, today: string): string | nul
   return value <= today ? value : null;
 }
 
+export type DailyCloseView = { mode: "day"; day: string } | { mode: "list" };
+
+export function resolveDailyCloseView(params: URLSearchParams, today: string): DailyCloseView {
+  if (params.get("view") === "days") return { mode: "list" };
+  return { mode: "day", day: parseDayParam(params.get("day"), today) ?? today };
+}
+
+export function dailyCloseHref(target: { day: string } | "list", today: string): string {
+  if (target === "list") return "/reports?tab=daily_close&view=days";
+  return target.day === today ? "/reports?tab=daily_close" : `/reports?tab=daily_close&day=${target.day}`;
+}
+
 export function useDayCloses() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const today = getLocalTodayDate();
-  const selectedDay = parseDayParam(searchParams.get("day"), today);
+  const view = resolveDailyCloseView(new URLSearchParams(searchParams.toString()), today);
+  const selectedDay = view.mode === "day" ? view.day : null;
   const [range, setRange] = useState<DateRangeValue>(() => defaultReportRange());
 
   const { from, to } = toQueryRange(range);
@@ -33,13 +46,7 @@ export function useDayCloses() {
   });
 
   const selectDay = (day: string | null) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("tab", "daily_close");
-    if (day) params.set("day", day);
-    else params.delete("day");
-    const href = `/reports?${params.toString()}`;
-    if (day) router.push(href, { scroll: false });
-    else router.replace(href, { scroll: false });
+    router.push(dailyCloseHref(day ? { day } : "list", today), { scroll: false });
   };
 
   return {

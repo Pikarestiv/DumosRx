@@ -5,7 +5,7 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "daily-close-reconcile",
     title: "Reconcile your cash drawer with Daily Close",
     description:
-      "See every day's sales, cash taken and refunds in one list, then open a day for Net Cash Expected (after cash refunds, cash expenses, and drawer spot sourcing) and payment account totals.",
+      "Daily Close opens on today: tap any number to see what's behind it, step back a day with the arrows, or open All days to scan the whole period.",
     permission: "run_daily_close",
     href: "/reports?tab=daily_close",
     actionLabel: "Open Daily Close",

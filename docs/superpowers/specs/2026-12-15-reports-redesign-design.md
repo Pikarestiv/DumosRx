@@ -166,3 +166,9 @@ Recommendation: three tabs, not two. Daily Close stays a tab because it is the o
 
 - **Inventory's 99+ badge** is intended: it counts low-stock, expired and expiring-soon items, capped at "99+". A store with more than 99 such items sees 99+.
 - **"Smoke test return"** in a live store's refunds list is test data, not code. Nothing touched.
+
+## Round 4 (2026-12-15)
+
+- **Daily Close opens on today's close.** `/reports?tab=daily_close` shows today's day page (nine tappable numbers, previous/next arrows); "All days" opens the list (`&view=days`), which keeps its period picker, greyed quiet days and totals row, and has "Back to today" instead of "View today". `&day=YYYY-MM-DD` still opens that day; a future or malformed day falls back to today. Every move is a history push, so back/forward walk today → other days → list as visited. Reason: most visits ask "how did today go?", the arrows cover yesterday, and the list is for scanning a period. Old links and the dashboard End of Day action land on today without change. Staff `/my-day` already landed on today.
+- **Product names follow the till's capitalisation rule everywhere they show on screen in the Reporting Center** (Analytics stock lists, top products, Daily Close day page and sales list, report tables). Exports keep their existing behaviour.
+- **Analytics card footers:** the report link sits pinned to the bottom of every card, empty or not; an empty message centres in the space above it.

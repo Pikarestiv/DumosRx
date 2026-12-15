@@ -5836,9 +5836,7 @@ deliberately not built (see `docs/FEATURE_ROADMAP_SPEC.md`).
 
 `DayClosesView` (`components/reports/daily-close/`) lists days from
 `getDayCloseSummaries()` (sales, cash taken via the cash share, refunds, who
-sold) for a period, and opens a day's existing `DailyCloseReport` through
-`?tab=daily_close&day=YYYY-MM-DD` (`useDayCloses`, `parseDayParam` rejects
-malformed and future days). The page no longer has its own date picker.
+sold) for a period, and opens a day through `?tab=daily_close&day=YYYY-MM-DD`. The page no longer has its own date picker.
 The Branches tab is gone: `FleetOverview` renders as a section of the
 Analytics tab, which shows for `view_reports` **or**
 `manage_store_settings`, each part behind its own key; `resolveReportsTab`
@@ -5879,6 +5877,16 @@ and `getCashExpensesForDate(reportDate, userId?)` take an optional staff id;
 `run_daily_close`, never shows profit, and shares a text summary through
 `WHATSAPP_SHARE_URL`. The sidebar and End of Day quick action send users
 without `view_reports` there.
+
+### Daily Close lands on today (2026-12-15, round 4)
+
+`resolveDailyCloseView` (`lib/hooks/use-day-closes.ts`) decides what
+`/reports?tab=daily_close` shows: today's day page by default, the day in
+`day=YYYY-MM-DD` (future or malformed falls back to today), or the list when
+`view=days`. `dailyCloseHref` builds every link (today has no `day` param so a
+bookmarked link follows the calendar) and every move is a `router.push`, so
+browser back/forward retrace the visits. Pinned by
+`__tests__/daily-close-landing.test.ts`.
 
 ### Analytics tabs have their own numbers (2026-12-15, round 3)
 

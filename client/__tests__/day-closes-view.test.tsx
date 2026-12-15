@@ -42,7 +42,8 @@ function renderView() {
 
 describe("DayClosesView", () => {
   beforeEach(() => {
-    searchParams = new URLSearchParams("tab=daily_close");
+    summaries.mockClear();
+    searchParams = new URLSearchParams("tab=daily_close&view=days");
     push.mockClear();
     summaries.mockResolvedValue([
       { day: "2026-12-15", transactions: 3, totalSales: 2500, cash: 1700, transfer: 300, card: 500, credit: 0, refunds: 0, paidOut: 200 },
@@ -61,10 +62,17 @@ describe("DayClosesView", () => {
     expect(screen.getByRole("button", { name: /View Monday 14\/12\/2026/ })).toBeTruthy();
   });
 
-  it("opens today from View today", async () => {
+  it("lands on today's close, not the list", () => {
+    searchParams = new URLSearchParams("tab=daily_close");
     renderView();
-    fireEvent.click(await screen.findByRole("button", { name: "View today" }));
-    expect(push).toHaveBeenCalledWith(expect.stringMatching(/day=\d{4}-\d{2}-\d{2}/), { scroll: false });
+    expect(screen.getByText(/full summary for \d{4}-\d{2}-\d{2}/)).toBeTruthy();
+    expect(summaries).not.toHaveBeenCalled();
+  });
+
+  it("goes back to today from the list", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "Back to today" }));
+    expect(push).toHaveBeenCalledWith("/reports?tab=daily_close", { scroll: false });
   });
 
   it("opens a day's full summary and comes back to the list", async () => {
@@ -75,6 +83,7 @@ describe("DayClosesView", () => {
     rerender();
     expect(screen.getByText("full summary for 2026-12-12")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /All days/ }));
+    expect(push).toHaveBeenLastCalledWith("/reports?tab=daily_close&view=days", { scroll: false });
     rerender();
     expect(screen.queryByText(/full summary for/)).toBeNull();
   });

@@ -23,10 +23,12 @@ test.describe('Reports Module', () => {
 
     await page.getByRole('tab', { name: /Daily Close/i }).click();
     await expect(page).toHaveURL(/tab=daily_close/);
-    await expect(page.getByRole('heading', { name: 'Daily close' })).toBeVisible();
-    await page.getByRole('button', { name: 'View today' }).click();
-    await expect(page).toHaveURL(/day=\d{4}-\d{2}-\d{2}/);
     await expect(page.getByRole('button', { name: /^Total sales ₦/ })).toBeVisible();
+    await page.getByRole('button', { name: 'All days' }).click();
+    await expect(page).toHaveURL(/view=days/);
+    await expect(page.getByRole('heading', { name: 'Daily close' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to today' }).click();
+    await expect(page).not.toHaveURL(/view=days/);
     await expect(page.getByRole('button', { name: /^Cash expected in tills ₦/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Previous day' })).toBeVisible();
 

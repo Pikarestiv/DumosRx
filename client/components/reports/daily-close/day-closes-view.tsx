@@ -41,7 +41,7 @@ export function DayClosesView() {
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <DateRangePicker value={range} onChange={setRange} className="w-full sm:w-auto" />
           <Button variant="outline" size="sm" onClick={() => selectDay(today)}>
-            View today
+            Back to today
           </Button>
         </div>
         <ReportFreshnessNote freshness={freshness} />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
-import { formatCurrency } from "@/lib/utils";
+import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import type { FigureBreakdown } from "@/lib/utils/daily-close-breakdown";
 
 interface FigureBreakdownModalProps {
@@ -19,7 +19,7 @@ function SignedAmount({ amount, currencyCode }: { amount: number; currencyCode?:
   return (
     <span className="tabular-nums whitespace-nowrap">
       {sign}
-      {formatCurrency(Math.abs(amount), currencyCode)}
+      {formatReportMoney(Math.abs(amount), currencyCode)}
     </span>
   );
 }

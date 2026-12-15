@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatCurrency } from "@/lib/utils";
+import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { SearchClearButton } from "@/components/ui/search-input";
@@ -121,7 +121,7 @@ export function SalesListModal({
                     {sale.payment_method}
                   </TableCell>
                   <TableCell className="text-right font-bold">
-                    {formatCurrency(sale.total_amount, currencyCode)}
+                    {formatReportMoney(sale.total_amount, currencyCode)}
                   </TableCell>
                 </TableRow>
               ))}

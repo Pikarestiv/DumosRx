@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency } from "@/lib/utils";
+import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 
 interface HighestSellingProductsCardProps {
@@ -56,7 +56,7 @@ export function HighestSellingProductsCard({
                 </TableCell>
                 <TableCell className="text-right">{med.quantity}</TableCell>
                 <TableCell className="text-right">
-                  {formatCurrency(med.revenue, currencyCode)}
+                  {formatReportMoney(med.revenue, currencyCode)}
                 </TableCell>
               </TableRow>
             ))}

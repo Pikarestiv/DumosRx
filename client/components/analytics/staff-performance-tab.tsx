@@ -2,7 +2,7 @@
 
 import { Card } from "@/components/ui/card";
 import { Users } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { SortableHeaderCell } from "@/components/ui/sortable-header-cell";
 import { useSortableData } from "@/lib/hooks/use-sortable-data";
 import { useStore } from "@/lib/context/store-context";
@@ -101,10 +101,10 @@ export function StaffPerformanceTab({ cashierPerformance }: StaffPerformanceTabP
                     {c.transactionCount}
                   </div>
                   <div role="cell" className="text-right font-semibold">
-                    {formatCurrency(c.totalSales, currencyCode)}
+                    {formatReportMoney(c.totalSales, currencyCode)}
                   </div>
                   <div role="cell" className="text-right text-muted-foreground">
-                    {formatCurrency(c.avgTransaction, currencyCode)}
+                    {formatReportMoney(c.avgTransaction, currencyCode)}
                   </div>
                 </div>
               ))}

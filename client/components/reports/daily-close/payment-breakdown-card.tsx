@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency } from "@/lib/utils";
+import { formatReportMoney } from "@/lib/utils/report-cell-format";
 
 interface PaymentBreakdownCardProps {
   currencyCode?: string;
@@ -33,7 +33,7 @@ export function PaymentBreakdownCard({
           <div className="flex justify-between items-center border-b pb-2">
             <span className="font-medium text-muted-foreground">Cash</span>
             <span className="font-bold">
-              {formatCurrency(aggregatedTotals.cash, currencyCode)}
+              {formatReportMoney(aggregatedTotals.cash, currencyCode)}
             </span>
           </div>
 
@@ -41,7 +41,7 @@ export function PaymentBreakdownCard({
             <div className="flex justify-between items-center mb-1">
               <span className="font-medium text-muted-foreground">Card / POS</span>
               <span className="font-bold">
-                {formatCurrency(aggregatedTotals.card, currencyCode)}
+                {formatReportMoney(aggregatedTotals.card, currencyCode)}
               </span>
             </div>
             {cardAccounts.length > 0 && (
@@ -49,7 +49,7 @@ export function PaymentBreakdownCard({
                 {cardAccounts.map((acc, i) => (
                   <div key={i} className="flex justify-between items-center text-xs text-muted-foreground">
                     <span>↳ {acc.name}</span>
-                    <span>{formatCurrency(acc.total, currencyCode)}</span>
+                    <span>{formatReportMoney(acc.total, currencyCode)}</span>
                   </div>
                 ))}
               </div>
@@ -60,7 +60,7 @@ export function PaymentBreakdownCard({
             <div className="flex justify-between items-center mb-1">
               <span className="font-medium text-muted-foreground">Transfer / Mobile</span>
               <span className="font-bold">
-                {formatCurrency(aggregatedTotals.transfer, currencyCode)}
+                {formatReportMoney(aggregatedTotals.transfer, currencyCode)}
               </span>
             </div>
             {transferAccounts.length > 0 && (
@@ -68,7 +68,7 @@ export function PaymentBreakdownCard({
                 {transferAccounts.map((acc, i) => (
                   <div key={i} className="flex justify-between items-center text-xs text-muted-foreground">
                     <span>↳ {acc.name}</span>
-                    <span>{formatCurrency(acc.total, currencyCode)}</span>
+                    <span>{formatReportMoney(acc.total, currencyCode)}</span>
                   </div>
                 ))}
               </div>
@@ -78,7 +78,7 @@ export function PaymentBreakdownCard({
           <div className="flex justify-between items-center pb-2">
             <span className="font-medium text-muted-foreground">Credit Sales</span>
             <span className="font-bold">
-              {formatCurrency(aggregatedTotals.credit, currencyCode)}
+              {formatReportMoney(aggregatedTotals.credit, currencyCode)}
             </span>
           </div>
 
@@ -86,7 +86,7 @@ export function PaymentBreakdownCard({
             <div className="flex justify-between items-center pb-2">
               <span className="font-medium text-muted-foreground">Other (uncategorized)</span>
               <span className="font-bold">
-                {formatCurrency(aggregatedTotals.other, currencyCode)}
+                {formatReportMoney(aggregatedTotals.other, currencyCode)}
               </span>
             </div>
           )}

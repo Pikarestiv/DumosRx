@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency } from "@/lib/utils";
+import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { Input } from "@/components/ui/input";
 import { SearchClearButton } from "@/components/ui/search-input";
 import { Undo2 } from "lucide-react";
@@ -105,7 +105,7 @@ export function RefundsListModal({
                 </TableCell>
                 <TableCell>{ret.reason || "—"}</TableCell>
                 <TableCell className="text-right font-bold text-destructive">
-                  {formatCurrency(ret.total_refunded, currencyCode)}
+                  {formatReportMoney(ret.total_refunded, currencyCode)}
                 </TableCell>
               </TableRow>
             ))}

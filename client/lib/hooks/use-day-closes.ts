@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { format, subDays } from "date-fns";
 import { getDayCloseSummaries } from "@/lib/db/queries/day-close-summaries";
 import { queryKeys } from "@/lib/query-keys";
-import { toQueryRange } from "@/lib/utils/date-range";
+import { defaultReportRange, toQueryRange } from "@/lib/utils/date-range";
 import { getLocalTodayDate } from "@/lib/utils";
 import type { DateRangeValue } from "@/components/ui/date-range-picker";
 
@@ -22,10 +21,7 @@ export function useDayCloses() {
   const searchParams = useSearchParams();
   const today = getLocalTodayDate();
   const selectedDay = parseDayParam(searchParams.get("day"), today);
-  const [range, setRange] = useState<DateRangeValue>(() => ({
-    from: format(subDays(new Date(), 6), "yyyy-MM-dd"),
-    to: today,
-  }));
+  const [range, setRange] = useState<DateRangeValue>(() => defaultReportRange());
 
   const { from, to } = toQueryRange(range);
   const queryFrom = from ?? new Date(0).toISOString();

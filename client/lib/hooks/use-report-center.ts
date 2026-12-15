@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { format, subDays } from "date-fns";
 import { toast } from "sonner";
 import {
   reportSupportsDateRange,
@@ -17,7 +16,7 @@ import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 import { findReportEntry, getReportCatalog } from "@/lib/constants/report-catalog";
 import { queryKeys } from "@/lib/query-keys";
 import { useStore } from "@/lib/context/store-context";
-import { toQueryRange } from "@/lib/utils/date-range";
+import { defaultReportRange, toQueryRange } from "@/lib/utils/date-range";
 import type { ReportFiltersValue } from "@/components/reports/report-filters-bar";
 
 export type ReportAction = "csv" | "pdf" | "print";
@@ -25,12 +24,7 @@ export type ReportAction = "csv" | "pdf" | "print";
 const RECENT_CHIP_LIMIT = 3;
 
 export function defaultReportFilters(): ReportFiltersValue {
-  return {
-    dateRange: {
-      from: format(subDays(new Date(), 29), "yyyy-MM-dd"),
-      to: format(new Date(), "yyyy-MM-dd"),
-    },
-  };
+  return { dateRange: defaultReportRange() };
 }
 
 export function useReportCenter({ preferFirstReport }: { preferFirstReport: boolean }) {

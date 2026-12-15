@@ -1,20 +1,14 @@
 import { useState } from "react";
-import { format, subDays } from "date-fns";
 import { toast } from "sonner";
 import { useBIData } from "@/lib/hooks/use-bi-data";
 import { useReportExport } from "@/lib/hooks/use-report-export";
-import { toQueryRange } from "@/lib/utils/date-range";
+import { defaultReportRange, toQueryRange } from "@/lib/utils/date-range";
 import type { ReportFiltersValue } from "@/components/reports/report-filters-bar";
 
 // All business logic for the Analytics/BI dashboard:
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-business-intelligence-dashboard-ts-L9
 export function useBusinessIntelligenceDashboard() {
-  const [filters, setFilters] = useState<ReportFiltersValue>({
-    dateRange: {
-      from: format(subDays(new Date(), 30), "yyyy-MM-dd"),
-      to: format(new Date(), "yyyy-MM-dd"),
-    },
-  });
+  const [filters, setFilters] = useState<ReportFiltersValue>(() => ({ dateRange: defaultReportRange() }));
   // Owned here rather than left to Tabs' own defaultValue, so the data layer
   // can gate the reads that only feed one tab - see useBIData.
   const [activeTab, setActiveTab] = useState("sales");

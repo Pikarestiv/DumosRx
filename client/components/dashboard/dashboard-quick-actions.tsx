@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/lib/context/auth-context";
+import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { HorizontalScrollFade } from "@/components/ui/scroll-fade";
 
 interface QuickAction {
@@ -103,10 +104,11 @@ function QuickActionCard({ action }: { action: QuickAction }) {
 
 export function DashboardQuickActions() {
   const { isAdmin, canManageStockBatch } = useAuth();
+  const canViewReports = useHasPermission("view_reports");
 
-  const visibleActions = quickActionsConfig.filter(
-    (action) => !action.adminOnly || isAdmin || canManageStockBatch,
-  );
+  const visibleActions = quickActionsConfig
+    .filter((action) => !action.adminOnly || isAdmin || canManageStockBatch)
+    .map((action) => (action.label === "End of Day" && !canViewReports ? { ...action, href: "/my-day" } : action));
 
   return (
     <Card className="overflow-hidden h-full p-0 sm:p-5 gap-1 sm:gap-5 flex flex-col border-none shadow-none bg-transparent sm:border-solid sm:border-border sm:shadow-sm sm:bg-card">

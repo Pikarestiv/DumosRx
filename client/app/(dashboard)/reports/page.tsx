@@ -13,6 +13,7 @@ import { getLocalTodayDate } from "@/lib/utils";
 
 import { DailyCloseReport } from "@/components/reports/daily-close-report";
 import { ReportsTabNav } from "./reports-tab-nav";
+import { resolveReportsTab } from "./resolve-reports-tab";
 import { LockedModuleOverlay } from "@/components/dashboard/locked-module-overlay";
 
 // All of recharts rides along with this dashboard, and only one Radix tab's content renders at a time — so the Analytics t…
@@ -27,19 +28,6 @@ const FleetOverview = dynamic(
   () => import("@/components/settings/store/fleet-overview").then((m) => m.FleetOverview),
   { ssr: false },
 );
-
-function resolveReportsTab(
-  tabParam: string,
-  canViewReports: boolean,
-  defaultTab: string,
-  canViewBranches = false,
-): string {
-  if (tabParam === "daily_close") return "daily_close";
-  if (canViewBranches && tabParam === "branches") return "branches";
-  if (canViewReports && tabParam === "analytics") return "analytics";
-  if (canViewReports && tabParam === "reports") return "reports";
-  return defaultTab;
-}
 
 export default function ReportsPage() {
   const { t: _t, storeType: _storeType } = useStore();

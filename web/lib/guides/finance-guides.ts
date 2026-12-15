@@ -2,6 +2,25 @@ import type { GuideItem } from "./types";
 
 export const FINANCE_GUIDES: GuideItem[] = [
   {
+    id: "reports-center",
+    title: "Reports: Pick a Report, Set Its Filters, Print or Export",
+    category: "Reports & Finance",
+    badge: "Reporting",
+    readTime: "2 min read",
+    videoDuration: "1:40",
+    summary:
+      "Every report sits in one list grouped by Sales, Inventory, Customers and Finance. Open one to see its figures on screen, with only the filters that report uses and a note saying how fresh the data is.",
+    steps: [
+      "Open Reports > Operational Reports and pick a report from the list (on a phone, tap it to open it on its own screen).",
+      "Set the period with a preset like Last 7 days, or pick a single day on the calendar. Sales reports also filter by staff and payment method; stock and customer reports show what's on hand right now.",
+      "Read the totals above the table, search the rows, and tap a sale to see what was in it.",
+      "Use Print / Export to print or download a PDF or CSV. The 'Generated' line under the table records when it was run and with which filters.",
+    ],
+    proTip:
+      "An amber note means this device still has changes waiting to sync, so other tills won't see them yet. Reports you exported recently show as chips at the top of the list.",
+    videoPlaceholderText: "Video Walkthrough: Opening a report, filtering by period and staff, and exporting it",
+  },
+  {
     id: "daily-close",
     title: "Daily Close & Shift Reconciliation: Calculate Exact Net Cash Expected",
     category: "Reports & Finance",
@@ -14,7 +33,7 @@ export const FINANCE_GUIDES: GuideItem[] = [
       "At shift end, navigate to Reports > Daily Close.",
       "Review the financial summary: Total Sales, Cash Collected, Card/Transfers, Refunds, and Cash Expenses.",
       "Inspect 'Net Cash Expected' to see the exact cash that should remain physically in the till drawer.",
-      "Enter your counted physical cash. DumosRx calculates any variance (balanced, overage, or shortage) and archives the signed Z-report.",
+      "Count the drawer and compare it with Net Cash Expected, then Print or Export the day (PDF or CSV) to keep a record of the close.",
     ],
     proTip:
       "Tap 'Net Cash Expected' or 'Profit after expenses' to view an itemized breakdown of every single transaction and payout that went into that figure.",

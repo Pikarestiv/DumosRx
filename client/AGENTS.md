@@ -5737,63 +5737,66 @@ caller may not be able to grant, and would hit the same silent
 ## Reports: on-screen view
 
 Every Report Center report returns the same pre-labelled
-`Record<string, unknown>[]` from `useReportExport`'s `getRows()`, so one
+`Record<string, unknown>[]` from `useReportExport`'s `getRows()`, and one
 generic `components/reports/report-table-view.tsx` (column-driven, wired to
-`useSortableData` + `SortableHeaderCell`) renders all six on screen behind
-the card's "View" action, with Export/Print repeated inside the view.
-Column order comes from `getReportHeaders(reportId)` so the view, the CSV
-and the PDF can't drift. `fetchSalesReportData` now also selects a
-"Cashier" column (`LEFT JOIN users`), which the export formats already
-carried a *filter* for but never showed.
+`useSortableData` + `SortableHeaderCell`) renders all six. Column order comes
+from `getReportHeaders(reportId)` so the view, the CSV and the PDF can't
+drift. `fetchSalesReportData` also selects a "Cashier" column (`LEFT JOIN
+users`).
 
-### Searching and re-filtering from inside the view (2026-09-29)
+### Report list and inline panel (2026-12-15 redesign)
 
-The filters used to live only on the Report Center card: they were captured
-in a closure when "View" was clicked and baked into the one `getRows()` call
-behind the modal, so changing anything meant closing the modal, changing the
-card, and clicking View again. `report-view-dialog.tsx` now carries both
-kinds of control itself, and the distinction between them is the thing to
-preserve:
+Spec: `docs/superpowers/specs/2026-12-15-reports-redesign-design.md`. The card
+grid, the View dialog and the Recent Downloads card are gone.
 
-- **Search filters the rows already on screen.** One `SearchInput` over
-  `genericFuzzySearch` (`lib/utils/search.ts`, the same utility the product
-  catalog and customer directory use), across every visible column, with no
-  query behind it. It renders for **every** report, including the two that
-  take no parameters at all.
-- **Date range / staff / payment method re-fetch.** They call the *same*
-  `getRows()` machinery the card's exports use: the dialog raises
-  `onFiltersChange`, and `report-center.tsx`'s `loadViewRows(reportId,
-  filters)` — which `openView` also calls — does the fetch and flips the
-  existing `isLoading`, so a re-fetch shows the same spinner the first load
-  does. The filter controls stay mounted while it runs; only the table is
-  replaced.
+- **The list is `lib/constants/report-catalog.ts`.** `getReportCatalog()`
+  groups reports by area (Sales, Inventory, Customers, Finance) and applies
+  the permission rules: Profit & loss only with `view_financial_reports`;
+  the stock report is titled "Stock levels" without `view_cost_fields`.
+  `findReportEntry()` resolves the URL's `report` param **through** the
+  catalog, so a shared link can't open a report the viewer can't see. Each
+  entry carries its own `emptyHint`, shown when the report has no rows.
+- **State lives in `lib/hooks/use-report-center.ts`.** The open report is in
+  the URL (`/reports?tab=reports&report=sales`); below `lg` there is no
+  default, so the list and the report are separate screens and the panel's
+  back button clears the param (`router.replace`). Rows load through
+  TanStack Query (`queryKeys.bi.reportRows`), so a filter change re-fetches
+  and a sync invalidates them. Filters are kept per report in a `Map` for the
+  session: switching reports doesn't carry one report's staff filter into
+  another.
+- **Which filters render is still `REPORT_CONFIG`.**
+  `reportSupportsDateRange()` / `reportSupportsSalesFilters()` decide; the
+  period control is the existing `DateRangePicker` (presets plus a calendar,
+  where a single day is a valid range).
+- **Search filters the rows already on screen** (`genericFuzzySearch`), with
+  no query behind it.
+- **Freshness note and "Generated" line** come from
+  `lib/utils/report-run-description.ts`. The note reads the last sync time
+  and the sync queue count (`useSyncQueueCount`, now exported from
+  `use-sync-indicator-state.ts`); the queue holds every pending change, not
+  just sales, so the copy says "changes". The "Generated" line uses the
+  query's `dataUpdatedAt`, not render time.
+- **Summary totals** come from `lib/utils/report-summary.ts`, computed from
+  the rows on screen. A Profit & Loss month whose profit is "Unknown" makes
+  the summed net profit Unknown rather than a partial sum. Detailed sales'
+  "Refunded" is what was refunded *on these sales*, at any time, because that
+  is what the row's Refunded column holds.
+- **Recent chips** are built from the existing recent-downloads list in
+  localStorage (matched by the export label), so they open a report the
+  viewer exported recently, with fresh data and default filters.
+- **Payment method labels** come from `PAYMENT_METHOD_OPTIONS`
+  (`payment-method-select.tsx`): "On credit (owed)" and "Split" instead of
+  "Credit" and "Mixed". The values sent to the query are unchanged, and
+  filtering by Cash still excludes split sales (deferred, see the spec).
 
-**Which controls render is read from `REPORT_CONFIG`, not a second list.**
-`reportSupportsDateRange()` / `reportSupportsSalesFilters()`
-(`lib/hooks/use-report-export.ts`) expose the `takesDateRange` /
-`takesSalesFilters` flags that the export path already ran on, so the view
-cannot drift from what the query actually accepts. Today that means: Detailed
-Sales, Top Sellers and Profit & Loss get date + staff + payment; Expense
-Categories gets date only; Inventory Valuation and Customer Loyalty (pure
-point-in-time snapshots) get neither, only the search box. A report whose
-query gains or loses a dimension gets the right controls by changing that one
-config entry. `ReportFiltersBar` grew `showDateRange`/`showStaff`/
-`showPaymentMethod` (default `true`, so the card and Analytics are untouched)
-plus a `compact` variant for the narrower modal row.
+### Analytics: daily sales bars (2026-12-15)
 
-**The modal's filters are independent of the card's, seeded from them.** It
-opens pre-populated with whatever the card had when "View" was clicked and
-owns its state from then on: adjusting inside the modal never moves the card
-behind it, and the card re-rendering never resets the modal. The seeding is a
-`key={viewing.id}` remount in `report-center.tsx`, not a sync effect — an
-effect that copied the prop back into state would undo the user's in-modal
-change on any unrelated parent render. The reasoning: the card's filters are
-"what the next export will use" and are shared by six reports at once, while
-the modal's are "what I'm looking at right now" in one of them; silently
-rewriting the card from a modal would change what the other five reports'
-Export buttons do. The amber Profit & Loss note is computed from the
-**modal's** filters while it is open, so the banner always describes the rows
-actually on screen.
+`SalesTrendCard` shows one bar per day when the period is 92 days or fewer
+(`buildDailySeries` in `lib/utils/daily-sales-series.ts` returns `null`
+beyond that, and the query is not run), and the monthly bars otherwise. Every
+day in the range gets a bar, zero where nothing sold. The daily figure is
+gross `total_amount` per local day (`getDailySalesTotals`), before refunds,
+and the card says so; the monthly bars stay net of VAT and refunds.
 
 ### Report row drill-down: a row opens its own record (2026-10-14)
 

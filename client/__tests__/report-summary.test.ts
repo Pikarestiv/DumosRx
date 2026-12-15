@@ -94,4 +94,32 @@ describe("getReportSummary", () => {
       ),
     ).toEqual({ Revenue: 350, "Units sold": 4, Products: 2 });
   });
+  it("counts expired batches apart from those still sellable", () => {
+    const rows = [
+      { "Days Left": -3, Qty: 2, "Cost Value": 100 },
+      { "Days Left": 20, Qty: 3, "Cost Value": 150 },
+    ];
+    expect(byLabel(getReportSummary("near_expiry", rows))).toEqual({
+      Batches: 2,
+      Expired: 1,
+      Units: 5,
+      "Value at cost": 250,
+    });
+    expect(byLabel(getReportSummary("near_expiry", [{ "Days Left": 1, Qty: 1 }]))).toEqual({ Batches: 1, Expired: 0, Units: 1 });
+  });
+
+  it("totals low stock, adjustments, returns, VAT and prescriptions", () => {
+    expect(byLabel(getReportSummary("low_stock", [{ "Short By": 3 }, { "Short By": 0 }]))).toEqual({ Products: 2, "Units short": 3 });
+    expect(
+      byLabel(getReportSummary("stock_adjustments", [{ Change: -2, Value: -100 }, { Change: 5, Value: 250 }])),
+    ).toEqual({ Adjustments: 2, "Units removed": 2, "Units added": 5, "Net value": 150 });
+    expect(byLabel(getReportSummary("returns", [{ Refunded: 500 }, { Refunded: 100 }]))).toEqual({ Returns: 2, Refunded: 600 });
+    expect(
+      byLabel(getReportSummary("vat", [{ "VAT Collected": 225, "VAT Refunded": 75, "Net VAT": 150 }])),
+    ).toEqual({ "VAT collected": 225, "VAT refunded": 75, "Net VAT": 150 });
+    expect(byLabel(getReportSummary("prescriptions_dispensed", [{ Total: 2500 }, { Total: null }]))).toEqual({
+      Prescriptions: 2,
+      "Total value": 2500,
+    });
+  });
 });

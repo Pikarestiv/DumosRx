@@ -67,6 +67,37 @@ export function getReportSummary(reportId: ReportId, rows: Row[]): ReportSummary
       ];
     case "expenses":
       return [money("Total spent", sumColumn(rows, "Amount")), count("Expenses", rows.length)];
+    case "near_expiry": {
+      const items = [
+        count("Batches", rows.length),
+        count("Expired", rows.filter((row) => toNumber(row["Days Left"]) < 0).length),
+        count("Units", sumColumn(rows, "Qty")),
+      ];
+      const hasCost = rows.some((row) => "Cost Value" in row);
+      return hasCost ? [...items, money("Value at cost", sumColumn(rows, "Cost Value"))] : items;
+    }
+    case "low_stock":
+      return [count("Products", rows.length), count("Units short", sumColumn(rows, "Short By"))];
+    case "stock_adjustments": {
+      const changes = rows.map((row) => toNumber(row.Change));
+      const items = [
+        count("Adjustments", rows.length),
+        count("Units removed", changes.filter((c) => c < 0).reduce((sum, c) => sum - c, 0)),
+        count("Units added", changes.filter((c) => c > 0).reduce((sum, c) => sum + c, 0)),
+      ];
+      const hasCost = rows.some((row) => "Value" in row);
+      return hasCost ? [...items, money("Net value", sumColumn(rows, "Value"))] : items;
+    }
+    case "returns":
+      return [count("Returns", rows.length), money("Refunded", sumColumn(rows, "Refunded"))];
+    case "vat":
+      return [
+        money("VAT collected", sumColumn(rows, "VAT Collected")),
+        money("VAT refunded", sumColumn(rows, "VAT Refunded")),
+        money("Net VAT", sumColumn(rows, "Net VAT")),
+      ];
+    case "prescriptions_dispensed":
+      return [count("Prescriptions", rows.length), money("Total value", sumColumn(rows, "Total"))];
     case "profit-loss":
       return [
         money("Revenue", sumColumn(rows, "Revenue")),

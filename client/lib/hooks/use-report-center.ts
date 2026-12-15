@@ -16,6 +16,7 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 import { findReportEntry, getReportCatalog } from "@/lib/constants/report-catalog";
 import { queryKeys } from "@/lib/query-keys";
+import { useStore } from "@/lib/context/store-context";
 import { toQueryRange } from "@/lib/utils/date-range";
 import type { ReportFiltersValue } from "@/components/reports/report-filters-bar";
 
@@ -40,9 +41,11 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
   const searchParams = useSearchParams();
   const hydrated = useHydrated();
 
+  const { storeType } = useStore();
+  const showPrescriptions = storeType === "pharmacy";
   const catalog = useMemo(
-    () => getReportCatalog({ canViewFinancialReports, canViewCost }),
-    [canViewFinancialReports, canViewCost],
+    () => getReportCatalog({ canViewFinancialReports, canViewCost, showPrescriptions }),
+    [canViewFinancialReports, canViewCost, showPrescriptions],
   );
   const requested = findReportEntry(catalog, searchParams.get("report"));
   const selected = requested ?? (preferFirstReport ? catalog[0].reports[0] : undefined);

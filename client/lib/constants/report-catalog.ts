@@ -1,4 +1,5 @@
-import type { ReportId } from "@/lib/hooks/use-report-export";
+import type { ReportId } from "@/lib/constants/report-config";
+import { NEAR_EXPIRY_WINDOW_DAYS } from "@/lib/db/queries/reports-extended";
 
 export interface ReportCatalogEntry {
   id: ReportId;
@@ -15,15 +16,22 @@ export interface ReportCatalogGroup {
 export interface ReportCatalogAccess {
   canViewFinancialReports: boolean;
   canViewCost: boolean;
+  showPrescriptions?: boolean;
 }
 
-export function getReportCatalog({ canViewFinancialReports, canViewCost }: ReportCatalogAccess): ReportCatalogGroup[] {
+export function getReportCatalog({ canViewFinancialReports, canViewCost, showPrescriptions = false }: ReportCatalogAccess): ReportCatalogGroup[] {
   const finance: ReportCatalogEntry[] = [
     {
       id: "expenses",
       title: "Expenses by category",
       description: "Every expense in the period with its category, vendor and how it was paid.",
       emptyHint: "No expenses were recorded in this period. Log one under Expenses, or pick a longer period.",
+    },
+    {
+      id: "vat",
+      title: "VAT summary",
+      description: "VAT charged on sales each month, less the VAT share of refunds.",
+      emptyHint: "No VAT was charged in this period. If you charge VAT, set the rate under Settings > Business info.",
     },
   ];
   if (canViewFinancialReports) {
@@ -50,6 +58,12 @@ export function getReportCatalog({ canViewFinancialReports, canViewCost }: Repor
           description: "Products ranked by revenue in the period.",
           emptyHint: "Nothing was sold in this period. Try a longer period or clear the staff and method filters.",
         },
+        {
+          id: "returns",
+          title: "Returns & refunds",
+          description: "Every return in the period: the sale, the items, the amount refunded and why.",
+          emptyHint: "No returns in this period. Pick a longer period if you expected some.",
+        },
       ],
     },
     {
@@ -62,6 +76,24 @@ export function getReportCatalog({ canViewFinancialReports, canViewCost }: Repor
             ? "Stock on hand right now, what it cost and what it would sell for."
             : "Stock on hand right now and what it would sell for.",
           emptyHint: "No stock is recorded yet. Add products and receive stock under Inventory.",
+        },
+        {
+          id: "near_expiry",
+          title: "Near-expiry & expired",
+          description: `Batches with stock that have expired or expire in the next ${NEAR_EXPIRY_WINDOW_DAYS} days, soonest first.`,
+          emptyHint: `Nothing in stock expires in the next ${NEAR_EXPIRY_WINDOW_DAYS} days. Batches without an expiry date aren't listed.`,
+        },
+        {
+          id: "low_stock",
+          title: "Low stock & reorder",
+          description: "Products at or below their reorder level, with how many you're short. Expired stock doesn't count.",
+          emptyHint: "Nothing is at or below its reorder level. Products with a reorder level of 0 aren't checked.",
+        },
+        {
+          id: "stock_adjustments",
+          title: "Stock adjustments",
+          description: "Manual stock corrections and stock counts in the period, who made them and why.",
+          emptyHint: "No adjustments or stock counts in this period. Pick a longer period if you expected some.",
         },
       ],
     },
@@ -77,6 +109,21 @@ export function getReportCatalog({ canViewFinancialReports, canViewCost }: Repor
       ],
     },
     { area: "Finance", reports: finance },
+    ...(showPrescriptions
+      ? [
+          {
+            area: "Compliance",
+            reports: [
+              {
+                id: "prescriptions_dispensed" as const,
+                title: "Prescriptions dispensed",
+                description: "Prescriptions marked dispensed in the period, with patient, doctor and items.",
+                emptyHint: "No prescriptions were dispensed in this period.",
+              },
+            ],
+          },
+        ]
+      : []),
   ];
 }
 

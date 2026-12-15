@@ -5846,6 +5846,53 @@ maps old `?tab=branches` links to `analytics`. `FleetStatsTable` never shows
 an offline branch's figure without "as of its last sync" ("Not synced" when
 there is none).
 
+### Report table formatting, totals and shared period (2026-12-15, round 3)
+
+`lib/utils/report-cell-format.ts` owns on-screen cell text: `formatReportMoney`
+(the one rounding rule for every Reporting Center surface, whole naira for
+NGN), `shortReceiptNumber` (display only; drill-down and exports keep the full
+`transaction_number`) and `reportTotals` (sums a report's `totalColumns`,
+"Unknown" when any value is non-numeric). Per-report `moneyColumns`,
+`totalColumns` and `wideColumns` live in `REPORT_CONFIG`;
+`getReportLayout(reportId, headers)` filters them to the visible headers so a
+cost column hidden by `view_cost_fields` never reaches the totals. PDFs get
+formatted money (`formatMoneyForPrint`), CSVs keep raw numbers. Detailed Sales
+selects the full `transaction_date` (shown DD/MM/YYYY HH:mm) and an `Items`
+column (correlated `GROUP_CONCAT` over `sale_items`). Every default period is
+`defaultReportRange()` (`lib/utils/date-range.ts`, last 30 days counting today),
+which the date-range picker's "Last 30 days" preset also uses.
+
+### Daily Close day page and the staff My day page (2026-12-15, round 3)
+
+`getDayCloseSummaries` returns every day of a period of 92 days or fewer
+(quiet days included; longer periods list active days only) with split-aware
+cash/transfer/card/credit, refunds and cash paid out (cash or blank-method
+expenses). `DayPage` (`components/reports/daily-close/day-page.tsx`) replaces
+`DailyCloseReport`, its header banner (Backup / Cloud Sync buttons) and the
+metric cards: nine tappable numbers computed with `salePaymentParts`
+(`lib/utils/sale-payment-parts.ts`, the JS twin of the SQL share: change comes
+off the cash splits, parts always add up to the sale). Profit there follows
+`view_financial_reports`. `SalesListModal` filters with `saleUsesMethod`, so
+"Cash" includes split sales. `getDailyCloseData(reportDate, storeType, userId?)`
+and `getCashExpensesForDate(reportDate, userId?)` take an optional staff id;
+`/my-day` (`components/reports/my-day/`) passes the signed-in user, is gated by
+`run_daily_close`, never shows profit, and shares a text summary through
+`WHATSAPP_SHARE_URL`. The sidebar and End of Day quick action send users
+without `view_reports` there.
+
+### Analytics tabs have their own numbers (2026-12-15, round 3)
+
+`BIKeyMetrics` is gone. Each tab renders a `KpiRow` built by
+`components/analytics/tab-kpis.ts`; tab-only reads come from
+`useAnalyticsInsights` (gated by the active tab): hours
+(`busiestWindows`, three-hour clock ranges), customer summary, staff summary
+(refunds by the person who processed them, discounts, cash they paid out; no
+voids because none exist), restock list (`fetchLowStockReportData`, which now
+includes any tracked product with nothing on hand) and expiring-soon (60 days).
+`useStockBatchAlerts` and `usePurchasePatterns` were removed with the old
+tabs. The P&L trend chart needs 3+ months; category cards hide while every
+category is Uncategorized.
+
 ### Report row drill-down: a row opens its own record (2026-10-14)
 
 A row in the Detailed Sales Report opens that sale's line items, the same

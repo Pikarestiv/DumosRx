@@ -134,3 +134,35 @@ Recommendation: three tabs, not two. Daily Close stays a tab because it is the o
 - Recorded till closes (first-revision 03 counted parts, 04, 05; removed from the design in revision 2).
 - Controlled drugs register.
 - Excel and WhatsApp export, a "Sync now" button inside the note.
+
+## Round 3 (2026-12-15): revision 2 of the design and the vetting fixes
+
+### Built
+
+- **Report tables:** money shows with the currency sign and separators, right-aligned, rounded by one shared rule (`formatReportMoney`, whole naira for NGN); a totals row (on mobile, a totals card) sums each report's total columns and says "Unknown" rather than a partial sum. Receipt numbers show short (`TXN-0EE664AB12CD` → `0EE664AB`; numeric `TXN-…` keeps its last 8 digits) on screen, full in CSV and PDF; the row still drills down on the full number. Detailed Sales shows date and time (DD/MM/YYYY HH:mm) and an Items column (per-sale join). Headers no longer wrap. PDFs carry formatted money; CSV keeps plain numbers for spreadsheets.
+- **One period default:** `defaultReportRange()` (last 30 days, today counted) is shared by All reports, Analytics, Daily close and the date-range picker's "Last 30 days" preset.
+- **Money rounding:** every Reporting Center surface (reports, Analytics, Daily Close and its lists) uses `formatReportMoney`.
+- **Daily close (owner, design 02):** every day in the period, quiet days greyed with "No sales"; columns Day, Sales, Total, Cash, Transfer, POS / Card, On credit, Refunds, Paid out, plus a totals row; "View today"; summary says "Cash taken, before refunds". Opening a day shows the rebuilt day page: nine tappable numbers (total sales, cash, transfer, POS / card, on credit, refunds, cash expected in tills, profit before and after expenses), cards for how customers paid, sold by and top products, previous/next day arrows, DD/MM/YYYY headings, Print / Export. Sales numbers open the sales list filtered by method (split sales included), Refunds opens the refunds list, cash expected and both profits open the line-by-line calculation. The legacy "Daily Close Ready" banner with Backup / Cloud Sync buttons and the decorative card bars are gone (backup and sync live in Settings and the sync indicator). Cash expected leaves opening floats out (they are not stored).
+- **Profit visibility on the day page** now follows `view_financial_reports` (was "everyone but sales_staff"). Managers and auditors hold that key by default, so they keep seeing profit; a custom group without it no longer does. Open question logged as ACT-011.
+- **Analytics (design 03):** the repeated five-card row is gone; each tab has its own headline numbers. Sales: net sales, average sale, best day, refunds; busiest times as three-hour clock ranges (e.g. 12:00–15:00); the category card hides while everything is Uncategorized. Profit: P&L statement plus "Where each ₦100 of sales went" (no donut); the trend chart is hidden with fewer than 3 months. Stock: stock value at cost (cost permission) and at selling price, out of stock (+ running low), expiring in 60 days, "Needs restocking" with "Out of stock" / "Low" / "Oversold" labels, and "Expiring soon". Customers: who bought, sales to named customers, walk-in sales, owed; says plainly when most sales are walk-ins, no red 0% or period arrows. Staff: sales, total, average, refunds given, discounts, cash paid out.
+- **Low stock & reorder** now lists every tracked product with nothing on hand, even with a reorder level of 0, with a Status column.
+- **Header and sidebar:** the clock shows HH:mm and ticks every 15 s; the sidebar's "Last synced" uses a compact age ("5 min ago") with the full time on hover.
+- **Staff Daily Close (design 04):** a read-only `/my-day` page gated by the existing `run_daily_close` permission (sales staff hold it by default; permission groups already sync it, so no server change). It shows only the signed-in person's sales, refunds on those sales and cash they paid out: takings by method, cash from their sales to hand in, their sales list, previous/next day plus a date picker, Print, and "Send to owner on WhatsApp" (a `wa.me/?text=` link built from `WHATSAPP_SHARE_URL`). Staff without `view_reports` reach it from the sidebar and the dashboard's End of Day action; owners keep the Reporting Center tab. Old `/reports?tab=daily_close` links still work.
+
+### Deviations from revision 2, and why
+
+| Design | Build | Why |
+|---|---|---|
+| Underline tab style for the Reporting Center | Kept the existing filled pill tabs and their labels | Not adopted at the user's request. |
+| Staff drawer figure adds a ₦5,000 float | Shows "cash from your sales" and says the float isn't recorded | No float is stored anywhere; inventing ₦5,000 would be wrong for most stores. |
+| Daily close list Staff and Branch filters | Not added | The day data isn't staff-filterable for the owner view yet, and branch is the store switcher. |
+| Daily close list Print / Export | Day page has Print / Export; the list doesn't | The existing export is per day. |
+| Staff table "Voids" column | Omitted, and the card says why | The POS never voids a sale, so it would always be 0. |
+| Sold by in the day list | On the day page only | Matches the design; the list stays one row per day. |
+| "Send to owner on WhatsApp" attaches a PDF | Sends a text summary | `wa.me` links carry text only. |
+| Excel export, Branch section in the sales tab | Not built | No xlsx writer; Branches lives at the bottom of Analytics. |
+
+### Vetting points checked and left as they are
+
+- **Inventory's 99+ badge** is intended: it counts low-stock, expired and expiring-soon items, capped at "99+". A store with more than 99 such items sees 99+.
+- **"Smoke test return"** in a live store's refunds list is test data, not code. Nothing touched.

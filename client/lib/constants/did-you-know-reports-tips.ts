@@ -30,4 +30,13 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Open Analytics",
     gate: { key: "canUseAdvancedReports", planLabel: "Pro & Enterprise" },
   },
+  {
+    id: "my-day-staff-close",
+    title: "See your own day and send it to the owner",
+    description:
+      "My day shows only your sales, what you took by cash, transfer, POS and credit, and the cash to hand in. Send it to the owner on WhatsApp in one tap.",
+    permission: "run_daily_close",
+    href: "/my-day",
+    actionLabel: "Open My day",
+  },
 ];

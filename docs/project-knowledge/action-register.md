@@ -4,6 +4,15 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-011 — Decide who sees profit on Daily Close, and whether staff keep the store-wide day view
+- **Source:** Reports redesign round 3 (2026-12-15)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** Medium
+- **Items:**
+  1. The day page now shows profit to anyone with `view_financial_reports` (owner, manager and auditor by default). Should managers see profit, or only the owner?
+  2. Sales staff now land on their own `/my-day` page, but `/reports?tab=daily_close` still shows them the whole store's day. Keep that, or limit staff to their own sales?
+
 ### ACT-010 — Decide how a recorded till close should work before it is built
 - **Source:** Reports redesign round 2 (2026-12-15), `docs/superpowers/specs/2026-12-15-reports-redesign-design.md`
 - **Owner:** Founder

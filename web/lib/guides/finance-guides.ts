@@ -30,13 +30,13 @@ export const FINANCE_GUIDES: GuideItem[] = [
     summary:
       "Close the register at the end of each shift or business day. The system subtracts cash expenses from gross cash sales, showing the exact physical cash you should find in the drawer.",
     steps: [
-      "At shift end, navigate to Reports > Daily Close. You see a list of days with sales, cash taken, refunds and who sold; tap Open today, or any day in the list.",
+      "At shift end, owners open Reports > Daily Close and tap View today (or any day in the list; quiet days show as No sales). Sales staff open Daily close from the menu to see My day: only their own sales and the cash from them to hand in.",
       "Review the financial summary: Total Sales, Cash Collected, Card/Transfers, Refunds, and Cash Expenses.",
       "Inspect 'Net Cash Expected' to see the exact cash that should remain physically in the till drawer.",
       "Count the drawer and compare it with Net Cash Expected, then Print or Export the day (PDF or CSV) to keep a record of the close.",
     ],
     proTip:
-      "Tap 'Net Cash Expected' or 'Profit after expenses' to view an itemized breakdown of every single transaction and payout that went into that figure.",
+      "Every number on a day is tappable: Cash opens the cash sales (split sales included), Cash expected in tills and both profit figures open the calculation line by line. Staff can send their day to the owner on WhatsApp.",
     videoPlaceholderText: "Video Walkthrough: Running daily close, reconciling drawer cash, and generating Z-reports",
   },
   {

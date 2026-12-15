@@ -8326,6 +8326,23 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
   - `laravel-server/app/Services/Sync/SyncOwnershipResolver.php` includes `User::withTrashed()` when querying tenant-scoped user IDs. Without `withTrashed()`, soft-deleted users were omitted from tenant authorization scopes, causing push updates for soft-delete and restoration to fail with `"forbidden"`.
   - Pushed restore payloads include `_deleted: 0` and the record's current base `_version` to permit atomic server incrementation without version conflicts.
 
+## Dashboard scroll container and the bottom gap (lg+)
+
+- At `lg+` `<main>` is `lg:flex-1 lg:min-h-0`, so it is bounded to the viewport.
+  Pages with an internal scroller rely on that. A page that scrolls as a whole
+  overflows `<main>`, and `<main>`'s own `pb` sits at its box bottom, underneath
+  the overflow, so the content ran flush to the window edge.
+- `ScrollEndSpacer` (`components/dashboard/scroll-end-spacer.tsx`) fixes this
+  without changing either kind of page: when `main.scrollHeight > clientHeight`
+  it renders an absolutely positioned 1rem (+ safe-area) block at
+  `offsetTop + scrollHeight` inside the scroll container, extending the
+  scrollable area. Internal-scroll pages never overflow, so they get no spacer.
+- Padding on the scroll container does not work: Chromium does not add end
+  padding after overflow coming from a nested flex item. Removing `lg:min-h-0`
+  from `<main>` also fails, because it makes internal-scroll pages (activity
+  log, ledger, adjustments) grow with their rows and scroll as a whole.
+- Default layout only; POS, settings and create-PO manage their own padding.
+
 ## NAFDAC Greenbook catalog and barcode bridge (pharmacy)
 
 - **Local table:** `nafdac_catalog` (SQLite, read-only reference data; indexes

@@ -1,7 +1,12 @@
 # Reports section redesign (2026-12-15)
 
 Source: `refs/UI-UX-focused-redesigns/Reports-redesign-150126-155851/` (Claude Chat design, made without
-knowledge of this codebase). This spec records what the client build takes from it, what it changes,
+knowledge of this codebase). The folder now holds **revision 2** (filed 2026-12-15): `01-reports`,
+`02-daily-close-owner`, `03-analytics`, `04-daily-close-staff`. Revision 1's `02-analytics`,
+`03-day-closes-owner`, `04-close-today-staff` and `05-past-closes-staff` were removed: counting cash and
+closing a till are out of scope, and a read-only Daily Close replaces them (owner view in `02`, a
+read-only staff page reached from the staff dashboard in `04`). References below to "first-revision"
+designs point at that removed set; git history still has them. This spec records what the client build takes from it, what it changes,
 and what waits for backend work. Branch: `feat/reports-redesign`.
 
 ## What exists today (the baseline the design was drawn without)
@@ -42,14 +47,14 @@ and what waits for backend work. Branch: `feat/reports-redesign`.
 - Payment method labels: "Credit" reads "On credit" and "Mixed" reads "Split", so a customer debt is
   never mistaken for a card.
 
-### 02 Analytics
+### 03 Analytics (numbered 02 in the first revision)
 
 - Existing tab structure stays (Sales, P&L, Stock, Customers, Staff).
 - Sales over time shows **daily** totals when the selected period is 92 days or shorter, and the
   existing monthly bars otherwise. Every day in the range gets a bar, so an empty day shows as
   zero sales, not a missing day.
 
-### 03 / 04 / 05 Day closes
+### Day closes (first-revision designs 03 / 04 / 05, since replaced)
 
 - Nothing new is built beyond keeping the existing Daily Close tab. See "Deferred".
 
@@ -70,7 +75,7 @@ and what waits for backend work. Branch: `feat/reports-redesign`.
 
 ## Deferred (and why)
 
-- **Recorded till closes (03, 04, 05):** counted cash by denomination, opening float, the transfer
+- **Recorded till closes (first-revision designs 03, 04, 05):** counted cash by denomination, opening float, the transfer
   and POS-slip checks, a variance note, per-cashier closes, owner-only reopen, staff past-closes
   list. All of it needs a new synced table (client schema, Laravel migration, push/pull), new
   permissions and backward-compatible handling for shipped clients. The README's assumptions
@@ -126,6 +131,6 @@ Recommendation: three tabs, not two. Daily Close stays a tab because it is the o
 
 ### Still deferred
 
-- Recorded till closes (03 counted parts, 04, 05).
+- Recorded till closes (first-revision 03 counted parts, 04, 05; removed from the design in revision 2).
 - Controlled drugs register.
 - Excel and WhatsApp export, a "Sync now" button inside the note.

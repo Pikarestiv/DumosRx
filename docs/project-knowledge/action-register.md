@@ -14,7 +14,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   2. Opening float: a fixed store setting (the design assumes ₦5,000), entered each morning, or none?
   3. Who may close (every role with `run_daily_close`, or a new permission) and who may reopen a closed day (the design says owner only).
   4. Whether a counted close must lock the day's sales from edits and refunds, or only record the count.
-  5. What staff see of past closes: only their own till (design 05) or the whole store.
+  5. What staff see of past closes: only their own sales (revision-2 design `04-daily-close-staff` assumes this) or the whole store.
 
 ### ACT-001 — Post-Merge Production Verification for PR #407 (Storefront Tiers & Audit Locking)
 - **Source:** Release vetting (2026-11-27 / 2026-11-28)

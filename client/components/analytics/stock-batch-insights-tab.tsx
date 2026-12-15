@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { CategoryDistributionItem } from "@/lib/types/analytics";
 import { cn } from "@/lib/utils";
+import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { InsightCard, KpiRow, isAllUncategorized, type Kpi } from "./kpi-row";
@@ -44,6 +45,7 @@ function ListRow({ title, detail, chip, tone }: { title: string; detail: string;
 }
 
 export function StockBatchInsightsTab({ kpis, restock, expiringSoon, salesByCategory, currencyCode }: StockBatchInsightsTabProps) {
+  const displayName = useDisplayName();
   const categories = salesByCategory.filter((c) => c.value > 0);
   const showCategories = categories.length > 0 && !isAllUncategorized(categories.map((c) => c.name));
   return (
@@ -55,7 +57,7 @@ export function StockBatchInsightsTab({ kpis, restock, expiringSoon, salesByCate
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {restock.slice(0, 8).map((row) => (
-              <ListRow key={String(row.Product)} title={String(row.Product)} {...restockLine(row)} />
+              <ListRow key={String(row.Product)} title={displayName(String(row.Product))} {...restockLine(row)} />
             ))}
           </ul>
         )}
@@ -73,7 +75,7 @@ export function StockBatchInsightsTab({ kpis, restock, expiringSoon, salesByCate
               return (
                 <ListRow
                   key={`${row.Product}-${row.Batch}`}
-                  title={String(row.Product)}
+                  title={displayName(String(row.Product))}
                   detail={`Batch ${row.Batch ?? "—"} · ${row.Qty} units · ${formatDateSafe(parseLocalDateOnly(String(row["Expiry Date"])), "dd/MM/yyyy", "")}`}
                   chip={days < 0 ? "Expired" : `${days} day${days === 1 ? "" : "s"}`}
                   tone={days < 30 ? "bad" : "warn"}

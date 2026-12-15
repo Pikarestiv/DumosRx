@@ -5888,6 +5888,17 @@ bookmarked link follows the calendar) and every move is a `router.push`, so
 browser back/forward retrace the visits. Pinned by
 `__tests__/daily-close-landing.test.ts`.
 
+### Product names follow the till's capitalisation rule (2026-12-15, round 4)
+
+Product and category names are stored lowercase; the till shows them through
+`useUppercaseDisplayClass` / `useDisplayName` (`lib/hooks/use-uppercase-display.ts`).
+Every Reporting Center surface that prints a name uses the same rule:
+`REPORT_CONFIG.nameColumns` (now also the `Items` column of Detailed Sales,
+Returns & refunds and Prescriptions dispensed, which applies to their CSV/PDF
+exactly as it already did for Product columns), `useDisplayName` on the
+Analytics Stock lists, the Daily Close day page, its sales list and My day.
+Pinned by `__tests__/reports-till-capitalisation.test.tsx`.
+
 ### Analytics tabs have their own numbers (2026-12-15, round 3)
 
 `BIKeyMetrics` is gone. Each tab renders a `KpiRow` built by

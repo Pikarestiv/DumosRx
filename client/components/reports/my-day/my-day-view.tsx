@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { useStore } from "@/lib/context/store-context";
 import { useDailyCloseData } from "@/lib/hooks/use-daily-close-data";
 import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
+import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { getLocalTodayDate } from "@/lib/utils";
 import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { buildMyDayMessage, myDayWhatsAppLink } from "@/lib/utils/my-day-summary";
@@ -33,6 +34,7 @@ const METHODS: [Exclude<PaymentBucket, "other">, string][] = [
 export function MyDayView({ initialDay }: { initialDay: string }) {
   const { user } = useAuth();
   const { storeProfile } = useStore();
+  const displayName = useDisplayName();
   const freshness = useReportFreshness();
   const today = getLocalTodayDate();
   const [day, setDay] = useState(initialDay);
@@ -127,7 +129,7 @@ export function MyDayView({ initialDay }: { initialDay: string }) {
                 <li key={sale.id}>
                   <button type="button" onClick={() => setSelectedSale(sale)} className="flex w-full items-start justify-between gap-3 py-2.5 text-left text-[13px] hover:bg-muted/40">
                     <span className="min-w-0">
-                      <span className="block truncate">{sale.item_names?.replace(/\|\|/g, ", ") || "Sale"}</span>
+                      <span className="block truncate">{sale.item_names ? displayName(sale.item_names.replace(/\|\|/g, ", ")) : "Sale"}</span>
                       <span className="text-[12px] text-muted-foreground">
                         {formatDateSafe(sale.transaction_date, "HH:mm", "")} · {shortReceiptNumber(sale.transaction_number)}
                       </span>

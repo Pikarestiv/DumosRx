@@ -6,7 +6,7 @@ let canRun = true;
 vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => canRun }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("day=2026-12-14") }));
 vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", first_name: "Store1", last_name: "Cashier1" } }) }));
-vi.mock("@/lib/context/store-context", () => ({ useStore: () => ({ storeProfile: { name: "Pikalocal Store", currency: "NGN" } }) }));
+vi.mock("@/lib/context/store-context", () => ({ useStore: () => ({ storeProfile: { name: "Pikalocal Store", currency: "NGN", uppercase_display_enabled: 0 } }) }));
 vi.mock("@/lib/hooks/use-report-freshness", () => ({ useReportFreshness: () => null }));
 vi.mock("@/components/reports/daily-close/daily-close-sync-note", () => ({ DailyCloseSyncNote: () => null }));
 vi.mock("@/components/pos/transaction-details-dialog", () => ({ TransactionDetailsDialog: () => null }));

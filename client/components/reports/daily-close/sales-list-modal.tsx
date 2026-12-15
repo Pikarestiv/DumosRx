@@ -3,6 +3,8 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatReportMoney, shortReceiptNumber } from "@/lib/utils/report-cell-format";
 import { saleUsesMethod } from "@/lib/utils/sale-payment-parts";
+import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
+import { paymentMethodLabel } from "../payment-method-select";
 import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -34,6 +36,7 @@ export function SalesListModal({
   setSelectedSale,
   currencyCode,
 }: SalesListModalProps) {
+  const displayName = useDisplayName();
   const [salesSearch, setSalesSearch] = useState("");
 
   const filteredSales = useMemo(() => {
@@ -113,9 +116,14 @@ export function SalesListModal({
                     <span className="ml-2 inline-flex gap-1 align-middle">
                       <PriceAdjustmentBadge markup={sale.price_markup_total} cut={sale.price_cut_total} currencyCode={currencyCode} />
                     </span>
+                    {sale.item_names && (
+                      <span className="block text-[12px] font-normal text-muted-foreground">
+                        {displayName(sale.item_names.replace(/\|\|/g, ", "))}
+                      </span>
+                    )}
                   </TableCell>
-                  <TableCell className="capitalize">
-                    {sale.payment_method}
+                  <TableCell>
+                    {paymentMethodLabel(sale.payment_method?.toLowerCase()) ?? sale.payment_method}
                   </TableCell>
                   <TableCell className="text-right font-bold">
                     {formatReportMoney(sale.total_amount, currencyCode)}

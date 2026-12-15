@@ -55,19 +55,19 @@ describe("Reports page view_reports permission", () => {
     expect(hasPermission).toHaveBeenCalledWith("view_reports");
   });
 
-  it("offers Operational Reports and Analytics with the key", () => {
+  it("offers All reports and Analytics with the key", () => {
     render(<ReportsPage />);
-    expect(screen.queryByText("Operational Reports")).not.toBeNull();
-    expect(screen.queryByText("Analytics & Insights")).not.toBeNull();
+    expect(screen.queryByRole("tab", { name: "All reports" })).not.toBeNull();
+    expect(screen.queryByRole("tab", { name: "Analytics" })).not.toBeNull();
     expect(screen.queryByText("report-center-panel")).not.toBeNull();
   });
 
   it("hides both tabs without view_reports, keeping Daily Close", () => {
     deny("view_reports", "manage_store_settings");
     render(<ReportsPage />);
-    expect(screen.queryByText("Operational Reports")).toBeNull();
-    expect(screen.queryByText("Analytics & Insights")).toBeNull();
-    expect(screen.queryByText("Daily Close")).not.toBeNull();
+    expect(screen.queryByRole("tab", { name: "All reports" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Analytics" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Daily close" })).not.toBeNull();
     expect(screen.queryByText("daily-close-panel")).not.toBeNull();
   });
 

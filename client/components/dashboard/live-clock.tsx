@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 export function LiveClock() {
   const hydrated = useHydrated();
@@ -10,7 +11,7 @@ export function LiveClock() {
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentTime(new Date());
-    }, 1000);
+    }, 15_000);
     return () => clearInterval(interval);
   }, []);
 
@@ -18,7 +19,7 @@ export function LiveClock() {
 
   return (
     <span className="text-sm text-muted-foreground hidden md:inline-flex bg-accent/10 px-3 py-1 rounded-full items-center font-mono">
-      {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+      {formatDateSafe(currentTime, "HH:mm", "")}
     </span>
   );
 }

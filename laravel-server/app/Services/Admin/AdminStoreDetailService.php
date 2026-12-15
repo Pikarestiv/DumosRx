@@ -180,11 +180,11 @@ class AdminStoreDetailService
 
         return [
             'plan' => $subscription->plan_name,
-            'status' => $subscription->is_trial && $subscription->end_date?->isPast() ? 'expired' : $subscription->status,
+            'status' => $subscription->is_trial && $subscription->end_date->isPast() ? 'expired' : $subscription->status,
             'is_trial' => (bool) $subscription->is_trial,
-            'start_date' => $subscription->start_date?->format('M d, Y'),
-            'end_date' => $subscription->end_date?->format('M d, Y'),
-            'days_remaining' => $subscription->end_date ? (int) max(0, ceil(now()->diffInDays($subscription->end_date, false))) : 0,
+            'start_date' => $subscription->start_date->format('M d, Y'),
+            'end_date' => $subscription->end_date->format('M d, Y'),
+            'days_remaining' => (int) max(0, ceil(now()->diffInDays($subscription->end_date, false))),
         ];
     }
 

@@ -19,6 +19,11 @@ vi.mock("@/lib/db/retention", () => ({
   pruneSyncedAuditLogs: vi.fn(() => Promise.resolve(0)),
 }));
 vi.mock("@/lib/utils/dev-log", () => ({ devLog: vi.fn() }));
+vi.mock("@/lib/db/queries/nafdac-catalog", () => ({
+  hasLocalPharmacyStore: vi.fn().mockResolvedValue(false),
+  resetNafdacCatalogWatermark: vi.fn(),
+  syncNafdacCatalogFromServer: vi.fn().mockResolvedValue({ synced: 0, version: 0 }),
+}));
 vi.mock("@/lib/utils/error-logger", () => ({ logCrash: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: { getSystemConfig: vi.fn(() => Promise.resolve(null)), pullChanges: vi.fn() },

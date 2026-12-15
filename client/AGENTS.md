@@ -8347,6 +8347,13 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
   from `<main>` also fails, because it makes internal-scroll pages (activity
   log, ledger, adjustments) grow with their rows and scroll as a whole.
 - Default layout only; POS, settings and create-PO manage their own padding.
+- `e2e/layout-bottom-gap.spec.ts` guards it at 1440x500 on twelve dashboard
+  routes: scrolled to the end, the scroll container's bottom must sit at least
+  10px below the lowest in-flow content of `#main-content` (fixed elements and
+  content inside an internal scroller are ignored). Without the spacer the
+  pages that scroll as a whole fail; ledger, adjustments, prescriptions and
+  activity log scroll internally and pass either way. Add new default-layout
+  routes to its list.
 
 ## NAFDAC Greenbook catalog and barcode bridge (pharmacy)
 

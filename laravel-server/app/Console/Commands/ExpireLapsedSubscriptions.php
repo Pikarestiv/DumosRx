@@ -11,7 +11,7 @@ class ExpireLapsedSubscriptions extends Command
 {
     protected $signature = 'subscriptions:expire';
 
-    protected $description = 'Mark active subscriptions whose end_date and grace window have both elapsed as expired';
+    protected $description = 'Mark active subscriptions whose end_date and grace window have both elapsed (trials have no grace) as expired';
 
     public function handle(): int
     {
@@ -21,7 +21,8 @@ class ExpireLapsedSubscriptions extends Command
         $expired = 0;
 
         Subscription::where('status', 'active')
-            ->where('end_date', '<', $cutoff)
+            ->where(fn ($q) => $q->where('end_date', '<', $cutoff)
+                ->orWhere(fn ($q) => $q->where('is_trial', true)->where('end_date', '<', now())))
             ->chunkById(500, function ($subscriptions) use (&$expired) {
                 foreach ($subscriptions as $subscription) {
                     $subscription->update(['status' => 'expired']);

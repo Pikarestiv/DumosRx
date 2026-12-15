@@ -79,7 +79,7 @@ class SubscriptionService
         if (! $sub) {
             $systemConfig = SystemConfig::getVal('subscription_plans', []);
             $graceDays = $systemConfig['grace_period_days'] ?? 3;
-            $sub = $owner->subscriptions()->where('status', 'active')->where('end_date', '>', now()->subDays($graceDays))->latest()->first();
+            $sub = $owner->subscriptions()->where('status', 'active')->where('is_trial', false)->where('end_date', '>', now()->subDays($graceDays))->latest()->first();
         }
 
         return $sub;

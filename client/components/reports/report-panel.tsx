@@ -141,6 +141,7 @@ export function ReportPanel({
             formatCell={(column, value) => formatReportCell(column, value, layout, currencyCode)}
             rightAligned={layout.rightAligned}
             wideColumns={layout.wideColumns}
+            mediumColumns={layout.mediumColumns}
             totals={reportTotals(visibleRows, layout, currencyCode)}
             onRowClick={onRowClick}
             emptyTitle={rows.length > 0 ? "No rows match your search" : "Nothing in this report yet"}

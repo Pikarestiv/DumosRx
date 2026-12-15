@@ -25,6 +25,7 @@ interface ReportTableViewProps {
   formatCell?: (column: string, value: unknown) => string;
   rightAligned?: string[];
   wideColumns?: string[];
+  mediumColumns?: string[];
   totals?: Record<string, string>;
 }
 
@@ -56,6 +57,7 @@ export function ReportTableView({
   formatCell = (_column, value) => cellText(value),
   rightAligned = [],
   wideColumns = [],
+  mediumColumns = [],
   totals,
 }: ReportTableViewProps) {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
@@ -104,7 +106,9 @@ export function ReportTableView({
   }
 
   const gridTemplate = columns
-    .map((column) => (wideColumns.includes(column) ? "minmax(220px, 2fr)" : "minmax(110px, 1fr)"))
+    .map((column) =>
+      wideColumns.includes(column) ? "minmax(220px, 2fr)" : mediumColumns.includes(column) ? "minmax(150px, 1fr)" : "minmax(110px, 1fr)",
+    )
     .join(" ");
   const alignFor = (column: string) => (rightAligned.includes(column) ? "text-right justify-end" : "");
   const hasTotals = totals && Object.keys(totals).length > 0;

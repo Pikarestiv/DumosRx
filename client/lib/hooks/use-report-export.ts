@@ -49,7 +49,10 @@ export function getReportHeaders(reportId: ReportId, canViewCost = true, filters
 
 const RIGHT_ALIGNED_COUNT_COLUMNS = ["Qty", "Qty Sold", "Stock Qty", "In Stock", "Reorder Level", "Short By", "Change", "Loyalty Points", "Total Purchases", "Margin %"];
 
-export function getReportLayout(reportId: ReportId, headers: string[]): ReportColumnLayout & { wideColumns: string[]; rightAligned: string[] } {
+export function getReportLayout(
+  reportId: ReportId,
+  headers: string[],
+): ReportColumnLayout & { wideColumns: string[]; mediumColumns: string[]; rightAligned: string[] } {
   const entry = config(reportId);
   const visible = (columns: string[] | undefined) => (columns ?? []).filter((c) => headers.includes(c));
   const moneyColumns = visible(entry.moneyColumns);
@@ -58,6 +61,7 @@ export function getReportLayout(reportId: ReportId, headers: string[]): ReportCo
     totalColumns: visible(entry.totalColumns),
     receiptColumn: reportId === "sales" ? SALES_TRANSACTION_COLUMN : undefined,
     wideColumns: visible(entry.wideColumns),
+    mediumColumns: [...visible(entry.dateTimeColumns), ...headers.filter((h) => ["Cashier", "Processed By", "Payment Method", "Customer"].includes(h))],
     rightAligned: [...moneyColumns, ...headers.filter((h) => RIGHT_ALIGNED_COUNT_COLUMNS.includes(h))],
   };
 }

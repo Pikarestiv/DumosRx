@@ -15,7 +15,8 @@ import {
 export { getDashboardOverviewData } from "./dashboard-overview";
 export type { SalesFilters } from "./report-helpers";
 export { getBIMetrics } from "./bi-metrics";
-export { getAdvancedMonthlySalesData, getPurchasePatterns, getDailySalesTotals } from "./report-trends";
+export { getAdvancedMonthlySalesData, getPurchasePatterns, getDailySalesTotals, getPaymentMethodBreakdown } from "./report-trends";
+export type { PaymentMethodBreakdown } from "./report-trends";
 
 export async function fetchSalesReportData(dateFrom?: string, dateTo?: string, filters?: SalesFilters) {
   const params: string[] = [];
@@ -38,6 +39,7 @@ export async function fetchSalesReportData(dateFrom?: string, dateTo?: string, f
       s.tax_amount as "Tax",
       s.discount_total as "Discount",
       s.total_amount as "Total",
+      ROUND(s.total_amount * ${extra.share}, 2) as "Paid by Method",
       COALESCE(r.refunded, 0) as "Refunded",
       s.total_amount - COALESCE(r.refunded, 0) as "Net Total",
       s.payment_status as "Status"
@@ -96,7 +98,7 @@ export async function fetchTopSellersReportData(dateFrom?: string, dateTo?: stri
       p.name as "Product",
       c.name as "Category",
       SUM(si.quantity) as "Qty Sold",
-      SUM(si.total_price) as "Revenue",
+      SUM(si.total_price * ${extra.share}) as "Revenue",
       ROUND(SUM(si.total_price) * 1.0 / NULLIF(SUM(si.quantity), 0), 2) as "Avg Price"
      FROM sale_items si
      JOIN sales s ON si.sale_id = s.id
@@ -129,7 +131,7 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
   const revenueRows = await query<Record<string, unknown>>(
     `SELECT
       strftime('%Y-%m', s.transaction_date, 'localtime') as "Month",
-      SUM(s.total_amount - IFNULL(s.tax_amount, 0)) as "Revenue"
+      SUM((s.total_amount - IFNULL(s.tax_amount, 0)) * ${extra.share}) as "Revenue"
      FROM sales s
      WHERE ${where}
      GROUP BY strftime('%Y-%m', s.transaction_date, 'localtime')
@@ -139,8 +141,8 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
   const cogsRows = await query<{ Month: string; COGS: number; uncosted: number }>(
     `SELECT
       strftime('%Y-%m', s.transaction_date, 'localtime') as "Month",
-      SUM(si.cost_price * si.quantity) as "COGS",
-      ${UNCOSTED_REVENUE_SQL("si")} as uncosted
+      SUM(si.cost_price * si.quantity * ${extra.share}) as "COGS",
+      ${UNCOSTED_REVENUE_SQL("si", extra.share)} as uncosted
      FROM sale_items si
      JOIN sales s ON s.id = si.sale_id
      WHERE ${where}
@@ -166,7 +168,7 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
          CASE WHEN s.total_amount IS NOT NULL AND s.total_amount != 0
            THEN r.total_refunded * (s.total_amount - IFNULL(s.tax_amount, 0)) / s.total_amount
            ELSE r.total_refunded
-         END
+         END * ${extra.share}
        ) as refunds
      FROM returns r
      LEFT JOIN sales s ON s.id = r.sale_id
@@ -183,9 +185,9 @@ export async function fetchProfitLossReportData(dateFrom?: string, dateTo?: stri
            ri.quantity * COALESCE(si_exact.cost_price, sic.avg_cost_price),
            (SELECT SUM(sm.total_cost) FROM stock_movements sm WHERE sm.reference_id = r.id AND sm.reference_type = 'return' AND sm.product_id = ri.product_id AND (sm._deleted = 0 OR sm._deleted IS NULL)),
            0
-         )
+         ) * ${extra.share}
        ) as returned_cogs,
-       ${RETURNED_UNCOSTED_REVENUE_SQL("si_exact", "sic")} as returned_uncosted
+       ${RETURNED_UNCOSTED_REVENUE_SQL("si_exact", "sic", extra.share)} as returned_uncosted
      FROM return_items ri
      JOIN returns r ON ri.return_id = r.id
      LEFT JOIN sales s ON s.id = r.sale_id

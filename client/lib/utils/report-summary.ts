@@ -1,4 +1,4 @@
-import type { ReportId } from "@/lib/hooks/use-report-export";
+import { PAID_BY_METHOD_COLUMN, type ReportId } from "@/lib/hooks/use-report-export";
 
 export interface ReportSummaryItem {
   label: string;
@@ -20,18 +20,32 @@ function sumColumn(rows: Row[], column: string): number | null {
   return total;
 }
 
+function toNumber(raw: unknown): number {
+  const value = typeof raw === "number" ? raw : Number(raw);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function paidPart(row: Row): number {
+  return PAID_BY_METHOD_COLUMN in row ? toNumber(row[PAID_BY_METHOD_COLUMN]) : toNumber(row.Total);
+}
+
 const money = (label: string, value: number | null): ReportSummaryItem => ({ label, value, format: "money" });
 const count = (label: string, value: number | null): ReportSummaryItem => ({ label, value, format: "count" });
 
 export function getReportSummary(reportId: ReportId, rows: Row[]): ReportSummaryItem[] {
   switch (reportId) {
     case "sales": {
-      const gross = sumColumn(rows, "Total") ?? 0;
+      const gross = rows.reduce((sum, row) => sum + paidPart(row), 0);
+      const refunded = rows.reduce((sum, row) => {
+        const total = toNumber(row.Total);
+        const refund = toNumber(row.Refunded);
+        return sum + (total > 0 ? (refund * paidPart(row)) / total : refund);
+      }, 0);
       return [
         money("Gross sales", gross),
         count("Transactions", rows.length),
         money("Average sale", rows.length > 0 ? gross / rows.length : 0),
-        money("Refunded", sumColumn(rows, "Refunded")),
+        money("Refunded", refunded),
       ];
     }
     case "top_sellers":

@@ -21,6 +21,18 @@ describe("getReportSummary", () => {
     });
   });
 
+  it("counts only the filtered method's part of a split sale, refunds included", () => {
+    const summary = byLabel(
+      getReportSummary("sales", [
+        { Total: 1000, "Paid by Method": 1000, Refunded: 0 },
+        { Total: 1000, "Paid by Method": 700, Refunded: 500 },
+      ]),
+    );
+    expect(summary["Gross sales"]).toBe(1700);
+    expect(summary["Average sale"]).toBe(850);
+    expect(summary.Refunded).toBe(350);
+  });
+
   it("reports a zero average rather than NaN when no sales match", () => {
     const summary = byLabel(getReportSummary("sales", []));
     expect(summary["Average sale"]).toBe(0);

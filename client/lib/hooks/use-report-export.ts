@@ -96,8 +96,14 @@ const REPORT_LIST = Object.entries(REPORT_CONFIG).map(([id, c]) => ({
 
 /** The column order a report's rows are presented in - shared by the CSV,
  * the PDF and the on-screen view so all three read the same. */
-export function getReportHeaders(reportId: ReportId, canViewCost = true): string[] {
+export const PAID_BY_METHOD_COLUMN = "Paid by Method";
+
+export function getReportHeaders(reportId: ReportId, canViewCost = true, filters?: SalesFilters): string[] {
   const headers = REPORT_CONFIG[reportId].headers as unknown as string[];
+  if (reportId === "sales" && filters?.paymentMethod) {
+    const at = headers.indexOf("Total") + 1;
+    return [...headers.slice(0, at), PAID_BY_METHOD_COLUMN, ...headers.slice(at)];
+  }
   if (reportId === "stock_batches" && !canViewCost) {
     return headers.filter((h) => h !== "Cost Price" && h !== "Stock Value");
   }
@@ -254,7 +260,7 @@ export function useReportExport(options?: UseReportExportOptions) {
     async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {
       const config = REPORT_CONFIG[reportId];
       const rows = await getRows(reportId, dateFrom, dateTo, filters);
-      const headers = getReportHeaders(reportId, canViewCost);
+      const headers = getReportHeaders(reportId, canViewCost, filters);
       const csv = formatCsv(
         headers,
         rows,
@@ -272,7 +278,7 @@ export function useReportExport(options?: UseReportExportOptions) {
     async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {
       const config = REPORT_CONFIG[reportId];
       const rows = await getRows(reportId, dateFrom, dateTo, filters);
-      const headers = getReportHeaders(reportId, canViewCost);
+      const headers = getReportHeaders(reportId, canViewCost, filters);
       // Reports configured takesDateRange:
       // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-report-export-ts-L256
       const subtitle =

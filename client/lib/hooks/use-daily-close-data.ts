@@ -17,6 +17,16 @@ interface PaymentSplitEntry {
   accountId?: string;
 }
 
+function splitsNetOfChange(splits: PaymentSplitEntry[], change: number | null | undefined): PaymentSplitEntry[] {
+  let remaining = Math.max(0, change || 0);
+  return splits.map((split) => {
+    if (remaining <= 0 || split.method?.toLowerCase() !== "cash") return split;
+    const taken = Math.min(remaining, Math.max(0, split.amount));
+    remaining -= taken;
+    return { ...split, amount: split.amount - taken };
+  });
+}
+
 export function useDailyCloseData(reportDate: string, showProfit = true) {
   const { storeProfile, storeType } = useStore();
   const currencyCode = storeProfile?.currency;
@@ -86,7 +96,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
       }
 
       if (method === "mixed" && parsedDetails?.splits && Array.isArray(parsedDetails.splits)) {
-        parsedDetails.splits.forEach((split) => {
+        splitsNetOfChange(parsedDetails.splits, sale.change_given).forEach((split) => {
           const splitMethod = split.method?.toLowerCase();
           const key: TotalsKey = totals[splitMethod as keyof typeof totals] !== undefined
             ? (splitMethod as TotalsKey)
@@ -140,7 +150,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true) {
       if (method === "mixed") {
         // The return flow has no way to record which specific method(s) a refund actually came back out of (no payment-method picker on a return), but…
         // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-daily-close-data-ts-L161
-        const splits = (returnDetails?.splits || []).filter((s) => s.amount > 0);
+        const splits = splitsNetOfChange(returnDetails?.splits || [], ret.change_given).filter((s) => s.amount > 0);
         const splitsTotal = splits.reduce((sum, s) => sum + s.amount, 0);
         if (splitsTotal > 0) {
           splits.forEach((split) => {

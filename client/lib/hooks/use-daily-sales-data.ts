@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getDailySalesTotals, type SalesFilters } from "@/lib/db/queries/reports";
+import { getDailySalesTotals, getPaymentMethodBreakdown, type SalesFilters } from "@/lib/db/queries/reports";
 import { queryKeys } from "@/lib/query-keys";
 import { buildDailySeries, type DailySalesPoint } from "@/lib/utils/daily-sales-series";
 
@@ -17,4 +17,13 @@ export function useDailySalesData(
     enabled: enabled && fitsDaily,
   });
   return useMemo(() => (fitsDaily ? buildDailySeries(from, to, data ?? []) : null), [fitsDaily, from, to, data]);
+}
+
+export function usePaymentMethodBreakdown(from: string, to: string, staffId?: string, enabled = true) {
+  const { data } = useQuery({
+    ...queryKeys.bi.paymentBreakdown(from, to, staffId),
+    queryFn: () => getPaymentMethodBreakdown(from, to, staffId),
+    enabled,
+  });
+  return data;
 }

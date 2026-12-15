@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useStockBatchAlerts } from "./use-stock-batch-alerts";
 import { usePurchasePatterns } from "./use-purchase-patterns";
 import { useMonthlySalesData } from "./use-monthly-sales-data";
-import { useDailySalesData } from "./use-daily-sales-data";
+import { useDailySalesData, usePaymentMethodBreakdown } from "./use-daily-sales-data";
 import { getBIMetrics, type SalesFilters } from "@/lib/db/queries/reports";
 import { queryKeys } from "@/lib/query-keys";
 import { formatCurrency } from "@/lib/utils";
@@ -141,6 +141,12 @@ export function useBIData(
     filters,
     activeTab === undefined || activeTab === "sales",
   );
+  const paymentBreakdown = usePaymentMethodBreakdown(
+    dateFilter,
+    toFilter,
+    filters?.staffId,
+    activeTab === undefined || activeTab === "sales",
+  );
 
   const topSellingProducts = useMemo(
     () => ({
@@ -266,6 +272,7 @@ export function useBIData(
     retentionRate,
     monthlySalesData,
     dailySalesData,
+    paymentBreakdown,
     topSellingProducts,
     productPerformance,
     cashierPerformance,

@@ -8,10 +8,14 @@ import type { DailySalesPoint } from "@/lib/utils/daily-sales-series";
 import { ProductPerformanceTable, type ProductPerformanceRow } from "./product-performance-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SalesTrendCard } from "./sales-trend-card";
+import { PaymentMethodsCard } from "./payment-methods-card";
+import type { PaymentMethodBreakdown } from "@/lib/db/queries/reports";
 
 interface SalesAnalyticsTabProps {
   monthlySalesData: MonthlySalesDataPoint[];
   dailySalesData: DailySalesPoint[] | null;
+  paymentBreakdown: PaymentMethodBreakdown | undefined;
+  methodFiltered: boolean;
   productPerformance: ProductPerformanceRow[];
   formattedCategoryData: CategoryDistributionItem[];
 }
@@ -19,6 +23,8 @@ interface SalesAnalyticsTabProps {
 export function SalesAnalyticsTab({
   monthlySalesData,
   dailySalesData,
+  paymentBreakdown,
+  methodFiltered,
   productPerformance,
   formattedCategoryData,
 }: SalesAnalyticsTabProps) {
@@ -36,6 +42,7 @@ export function SalesAnalyticsTab({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <SalesTrendCard monthlySalesData={monthlySalesData} dailySalesData={dailySalesData} />
+      <PaymentMethodsCard breakdown={paymentBreakdown} methodFiltered={methodFiltered} />
 
       <ProductPerformanceTable products={productPerformance} />
 

@@ -12,6 +12,7 @@ vi.mock("@/lib/hooks/use-permissions", () => ({
 vi.mock("@/lib/context/store-context", () => ({
   useStore: () => ({ storeProfile: { currency: "NGN" } }),
 }));
+vi.mock("@/lib/hooks/use-report-freshness", () => ({ useReportFreshness: () => null }));
 vi.mock("@/components/reports/report-filters-bar", () => ({
   ReportFiltersBar: () => <div>filters-bar</div>,
 }));

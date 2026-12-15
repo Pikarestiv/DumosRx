@@ -1,10 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, Clock, Info, Loader2 } from "lucide-react";
+import { ArrowLeft, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
-import { cn } from "@/lib/utils";
 import { genericFuzzySearch } from "@/lib/utils/search";
 import { getReportHeaders, getReportNote, type ReportId } from "@/lib/hooks/use-report-export";
 import type { ReportAction } from "@/lib/hooks/use-report-center";
@@ -15,6 +14,7 @@ import { ReportFiltersBar, type ReportFiltersValue } from "./report-filters-bar"
 import { ReportTableView, type ReportRow } from "./report-table-view";
 import { ReportExportMenu } from "./report-export-menu";
 import { ReportSummaryStrip } from "./report-summary-strip";
+import { ReportFreshnessNote } from "./report-freshness-note";
 
 interface ReportPanelProps {
   report: ReportCatalogEntry;
@@ -101,20 +101,7 @@ export function ReportPanel({
             showPaymentMethod={takesSalesFilters}
           />
         )}
-        {freshness && (
-          <div
-            role="note"
-            className={cn(
-              "flex items-start gap-2 rounded-xl border px-3 py-2 text-[12.5px]",
-              freshness.tone === "warning"
-                ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-400"
-                : "border-slate-200 dark:border-slate-800 text-muted-foreground",
-            )}
-          >
-            <Clock className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-            <span>{freshness.text}</span>
-          </div>
-        )}
+        <ReportFreshnessNote freshness={freshness} />
         {note && (
           <div role="note" className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12.5px] text-amber-800 dark:text-amber-400">
             <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />

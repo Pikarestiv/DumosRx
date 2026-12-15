@@ -12,6 +12,8 @@ import { StockBatchInsightsTab } from "./stock-batch-insights-tab";
 import { CustomerBehaviorTab } from "./customer-behavior-tab";
 import { StaffPerformanceTab } from "./staff-performance-tab";
 import { AnalyticsTabNav } from "./analytics-tab-nav";
+import { ReportFreshnessNote } from "@/components/reports/report-freshness-note";
+import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 
 export function BusinessIntelligenceDashboard() {
   const canViewFinancialReports = useHasPermission("view_financial_reports");
@@ -30,6 +32,7 @@ export function BusinessIntelligenceDashboard() {
     activeCustomers,
     monthlySalesData,
     dailySalesData,
+    paymentBreakdown,
     productPerformance,
     cashierPerformance,
     salesByCategory,
@@ -45,6 +48,7 @@ export function BusinessIntelligenceDashboard() {
     purchasePatterns,
     liveCustomerMetrics,
   } = useBusinessIntelligenceDashboard();
+  const freshness = useReportFreshness();
 
   return (
     <div className="space-y-5 p-1">
@@ -61,6 +65,8 @@ export function BusinessIntelligenceDashboard() {
           </button>
         )}
       </div>
+
+      <ReportFreshnessNote freshness={freshness} />
 
       <BIKeyMetrics
         totalRevenue={totalRevenue}
@@ -79,6 +85,8 @@ export function BusinessIntelligenceDashboard() {
           <SalesAnalyticsTab
             monthlySalesData={monthlySalesData}
             dailySalesData={dailySalesData}
+            paymentBreakdown={paymentBreakdown}
+            methodFiltered={!!filters.paymentMethod}
             productPerformance={productPerformance}
             formattedCategoryData={formattedCategoryData}
           />

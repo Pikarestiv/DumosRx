@@ -13,12 +13,10 @@ import {
 } from "@/lib/hooks/use-report-export";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
-import { useSyncQueueCount } from "@/lib/hooks/use-sync-indicator-state";
+import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 import { findReportEntry, getReportCatalog } from "@/lib/constants/report-catalog";
 import { queryKeys } from "@/lib/query-keys";
 import { toQueryRange } from "@/lib/utils/date-range";
-import { describeReportFreshness } from "@/lib/utils/report-run-description";
-import { getLastSyncTime } from "@/lib/storage-keys";
 import type { ReportFiltersValue } from "@/components/reports/report-filters-bar";
 
 export type ReportAction = "csv" | "pdf" | "print";
@@ -41,7 +39,6 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
   const router = useRouter();
   const searchParams = useSearchParams();
   const hydrated = useHydrated();
-  const pendingCount = useSyncQueueCount();
 
   const catalog = useMemo(
     () => getReportCatalog({ canViewFinancialReports, canViewCost }),
@@ -130,10 +127,7 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
     return chips;
   }, [hydrated, catalog, getRecentDownloads, reportList, recentVersion]);
 
-  const freshness = describeReportFreshness({
-    lastSyncAt: hydrated ? getLastSyncTime() : null,
-    pendingCount,
-  });
+  const freshness = useReportFreshness();
 
   return {
     catalog,
@@ -152,7 +146,7 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
     canExport,
     canViewCost,
     recentReports,
-    freshness: hydrated ? freshness : null,
+    freshness,
   };
 }
 

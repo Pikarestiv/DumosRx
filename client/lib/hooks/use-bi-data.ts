@@ -3,15 +3,11 @@
 import { useMemo } from "react";
 import { subDays } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
-import { useStockBatchAlerts } from "./use-stock-batch-alerts";
-import { usePurchasePatterns } from "./use-purchase-patterns";
 import { useMonthlySalesData } from "./use-monthly-sales-data";
 import { useDailySalesData, usePaymentMethodBreakdown } from "./use-daily-sales-data";
 import { getBIMetrics, type SalesFilters } from "@/lib/db/queries/reports";
 import { queryKeys } from "@/lib/query-keys";
-import { formatCurrency } from "@/lib/utils";
 import { toQueryRange } from "@/lib/utils/date-range";
-import { useStore } from "@/lib/context/store-context";
 import { profitIsKnown } from "@/lib/utils/sale-line-profit";
 import type { DateRangeValue } from "@/components/ui/date-range-picker";
 
@@ -26,9 +22,6 @@ export function useBIData(
    * feed one tab. Undefined means "no tab gating". */
   activeTab?: string,
 ) {
-  const { storeProfile } = useStore();
-  const currencyCode = storeProfile?.currency;
-
   const { dateFilter, toFilter, prevDateFilter } = useMemo(() => {
     const now = new Date();
     // toQueryRange() widens the picker's date-only values to LOCAL midnight / end-of-day, which is the calendar every report query buckets against…
@@ -190,67 +183,11 @@ export function useBIData(
     }));
   }, [categoryDistribution]);
 
-  // Gated on their own tab:
-  // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-bi-data-ts-L180
-  const stock_batchAlerts = useStockBatchAlerts(
-    activeTab === undefined || activeTab === "stock_batches",
-  );
-  const purchasePatterns = usePurchasePatterns(
-    dateFilter,
-    filters,
-    activeTab === undefined || activeTab === "customers",
-  );
-
-  const liveCustomerMetrics = useMemo(
-    () => [
-      {
-        metric: "Total Customers",
-        value: activeCustomers.toLocaleString(),
-        change: `${customerChange >= 0 ? "+" : ""}${customerChange}%`,
-        trend: customerChange >= 0 ? "up" : "down",
-        // Only the rows whose `change` really is a previous-period ratio get
-        // the card's "vs last period" suffix (see customer-behavior-tab.tsx).
-        isPeriodComparison: true,
-      },
-      {
-        metric: "Loyalty Members",
-        value: loyaltyMembers.toLocaleString(),
-        change:
-          loyaltyMembers > 0
-            ? `${Math.round((loyaltyMembers / Math.max(activeCustomers, 1)) * 100)}% of total`
-            : "0%",
-        trend: "up",
-        isPeriodComparison: false,
-      },
-      {
-        metric: "Avg. Transaction",
-        value: formatCurrency(Math.floor(avgTransactionValue), currencyCode),
-        change: `${avgTransactionChange >= 0 ? "+" : ""}${avgTransactionChange}%`,
-        trend: avgTransactionChange >= 0 ? "up" : "down",
-        isPeriodComparison: true,
-      },
-      {
-        // Labelled for what the number actually is:
-        // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-bi-data-ts-L222
-        metric: "Repeat Purchase Rate",
-        value: `${retentionRate}%`,
-        change: retentionRate >= 50 ? "Healthy" : "Needs attention",
-        trend: retentionRate >= 50 ? "up" : "down",
-        isPeriodComparison: false,
-      },
-    ],
-    [
-      activeCustomers,
-      loyaltyMembers,
-      avgTransactionValue,
-      avgTransactionChange,
-      customerChange,
-      retentionRate,
-      currencyCode,
-    ],
-  );
 
   return {
+    dateFilter,
+    toFilter,
+    totalRefunds,
     grossSales,
     netSales,
     totalRevenue,
@@ -278,8 +215,5 @@ export function useBIData(
     cashierPerformance,
     formattedCategoryData,
     salesByCategory: categoryDistribution,
-    stock_batchAlerts,
-    purchasePatterns,
-    liveCustomerMetrics,
   };
 }

@@ -41,7 +41,7 @@ describe("whereEachHundredWent", () => {
   });
 
   it("keeps nothing when costs exceed sales, and nothing at all without sales", () => {
-    expect(whereEachHundredWent({ sales: 100, costOfGoods: 80, expenses: 40 }).kept).toBe(0);
+    expect(whereEachHundredWent({ sales: 100, costOfGoods: 80, expenses: 40 })?.kept).toBe(0);
     expect(whereEachHundredWent({ sales: 0, costOfGoods: 10, expenses: 0 })).toBeNull();
   });
 });

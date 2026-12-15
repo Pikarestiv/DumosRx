@@ -12,6 +12,9 @@ vi.mock("@/lib/hooks/use-permissions", () => ({
 vi.mock("@/lib/context/store-context", () => ({
   useStore: () => ({ storeProfile: { currency: "NGN" } }),
 }));
+vi.mock("@/lib/hooks/use-analytics-insights", () => ({
+  useAnalyticsInsights: () => ({ busiest: [], customerSummary: undefined, staffSummary: [], restock: [], expiringSoon: [], stockValueAtPrice: 0 }),
+}));
 vi.mock("@/lib/hooks/use-report-freshness", () => ({ useReportFreshness: () => null }));
 vi.mock("@/components/reports/report-filters-bar", () => ({
   ReportFiltersBar: () => <div>filters-bar</div>,
@@ -77,30 +80,26 @@ describe("Analytics dashboard view_financial_reports permission", () => {
     expect(hasPermission).toHaveBeenCalledWith("view_financial_reports");
   });
 
-  it("offers the P&L tab, Net Profit and the export with the key", () => {
+  it("offers the Profit tab and the export with the key", () => {
     render(<BusinessIntelligenceDashboard />);
-    expect(screen.queryByText("Profit & Loss")).not.toBeNull();
-    expect(screen.queryByText("Net Profit")).not.toBeNull();
+    expect(screen.queryByRole("tab", { name: "Profit" })).not.toBeNull();
     expect(screen.queryByText("Export Reports")).not.toBeNull();
   });
 
-  it("hides the P&L tab, Net Profit and the export without the key", () => {
+  it("hides the Profit tab and the export without the key", () => {
     deny("view_financial_reports");
     render(<BusinessIntelligenceDashboard />);
-    expect(screen.queryByText("Profit & Loss")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Profit" })).toBeNull();
     expect(screen.queryByText("profit-loss-panel")).toBeNull();
-    expect(screen.queryByText("Net Profit")).toBeNull();
     expect(screen.queryByText("Export Reports")).toBeNull();
   });
 
-  it("keeps the operational sub-tabs and metrics without the key", () => {
+  it("keeps the operational sub-tabs without the key", () => {
     deny("view_financial_reports");
     render(<BusinessIntelligenceDashboard />);
-    expect(screen.queryByText("Sales Analytics")).not.toBeNull();
-    expect(screen.queryByText("Stock Batch Insights")).not.toBeNull();
-    expect(screen.queryByText("Customer Behaviour")).not.toBeNull();
-    expect(screen.queryByText("Staff Performance")).not.toBeNull();
-    expect(screen.queryByText("Net Sales")).not.toBeNull();
-    expect(screen.queryByText("Transactions")).not.toBeNull();
+    for (const name of ["Sales", "Stock", "Customers", "Staff"]) {
+      expect(screen.queryByRole("tab", { name })).not.toBeNull();
+    }
+    expect(screen.queryByText("sales-panel")).not.toBeNull();
   });
 });

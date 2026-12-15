@@ -78,6 +78,8 @@ export const biQueryKeys = {
       ["advancedMonthlySalesData", dateFilter, staffId, paymentMethod] as const,
       ["sales", "returns", "expenses"],
     ),
+  insight: (name: string, from: string, to: string) =>
+    resource(["analyticsInsight", name, from, to] as const, ["sales", "returns", "customers", "users", "expenses", "products", "stock_batches"]),
   paymentBreakdown: (from: string, to: string, staffId?: string) =>
     resource(["paymentMethodBreakdown", from, to, staffId] as const, ["sales"]),
   dailySales: (from: string, to: string, staffId?: string, paymentMethod?: string) =>

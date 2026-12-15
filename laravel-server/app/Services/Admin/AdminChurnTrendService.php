@@ -37,7 +37,7 @@ class AdminChurnTrendService
             ->get(['id', 'user_id', 'start_date', 'end_date'])
             ->groupBy('user_id');
 
-        $graceDays = SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 3;
+        $graceDays = SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 1;
         $byBucket = [];
 
         foreach ($candidates as $candidate) {

@@ -2,7 +2,7 @@
 
 return [
     'trial_days' => 7,
-    'grace_period_days' => 3,
+    'grace_period_days' => 1,
 
     'tiers' => [
         'starter' => [

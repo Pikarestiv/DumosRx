@@ -57,7 +57,7 @@ class SubscriptionExpiryReminderMail extends Mailable
 
     public function __construct(public Subscription $subscription, public User $owner, public int $daysLeft)
     {
-        $graceDays = (int) (SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 3);
+        $graceDays = (int) (SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 1);
         $end = $subscription->end_date->copy()->utc();
 
         $this->planName = ucfirst($subscription->plan_name);

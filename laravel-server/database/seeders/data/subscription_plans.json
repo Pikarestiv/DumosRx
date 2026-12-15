@@ -1,7 +1,7 @@
 {
   "trial_days": 14,
   "trial_plan": "pro",
-  "grace_period_days": 3,
+  "grace_period_days": 1,
   "enable_paystack": true,
   "enable_flutterwave": true,
   "enable_manual_payment": true,

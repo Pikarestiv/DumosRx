@@ -20,7 +20,7 @@ class SendSubscriptionReminders extends Command
     public function handle(): int
     {
         $now = now();
-        $graceDays = (int) (SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 3);
+        $graceDays = (int) (SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 1);
         $maxLead = max(array_merge(...array_values(SubscriptionReminderCadence::DAYS_BEFORE_END)));
         $dryRun = (bool) $this->option('dry-run');
         $sent = 0;

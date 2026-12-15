@@ -176,7 +176,7 @@ class AdminSubscriptionLifecycleService
      */
     private function graceFloor(): \Illuminate\Support\Carbon
     {
-        $graceDays = SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 3;
+        $graceDays = SystemConfig::getVal('subscription_plans', [])['grace_period_days'] ?? 1;
 
         return now()->subDays($graceDays);
     }

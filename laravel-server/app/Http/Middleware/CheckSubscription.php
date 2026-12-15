@@ -46,7 +46,7 @@ class CheckSubscription
             if (! $sub) {
                 // Check grace period
                 $systemConfig = SystemConfig::getVal('subscription_plans', []);
-                $graceDays = $systemConfig['grace_period_days'] ?? 3;
+                $graceDays = $systemConfig['grace_period_days'] ?? 1;
                 $expiredSub = $owner->subscriptions()->where('status', 'active')->where('end_date', '>', now()->subDays($graceDays))->latest()->first();
 
                 if (! $expiredSub) {

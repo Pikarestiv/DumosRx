@@ -131,7 +131,7 @@ export const DEFAULT_TIER_CONFIGS: SubscriptionConfig["tiers"] = {
 export const DEFAULT_SUBSCRIPTION_CONFIG: SubscriptionConfig = {
   trial_days: 14,
   trial_plan: "pro",
-  grace_period_days: 3,
+  grace_period_days: 1,
   enable_paystack: true,
   enable_flutterwave: true,
   enable_manual_payment: true,

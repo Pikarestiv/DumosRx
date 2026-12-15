@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useStockBatchAlerts } from "./use-stock-batch-alerts";
 import { usePurchasePatterns } from "./use-purchase-patterns";
 import { useMonthlySalesData } from "./use-monthly-sales-data";
+import { useDailySalesData } from "./use-daily-sales-data";
 import { getBIMetrics, type SalesFilters } from "@/lib/db/queries/reports";
 import { queryKeys } from "@/lib/query-keys";
 import { formatCurrency } from "@/lib/utils";
@@ -134,6 +135,12 @@ export function useBIData(
   );
 
   const monthlySalesData = useMonthlySalesData(dateFilter, toFilter, filters);
+  const dailySalesData = useDailySalesData(
+    dateFilter,
+    toFilter,
+    filters,
+    activeTab === undefined || activeTab === "sales",
+  );
 
   const topSellingProducts = useMemo(
     () => ({
@@ -258,6 +265,7 @@ export function useBIData(
     loyaltyMembers,
     retentionRate,
     monthlySalesData,
+    dailySalesData,
     topSellingProducts,
     productPerformance,
     cashierPerformance,

@@ -15,7 +15,7 @@ import {
 export { getDashboardOverviewData } from "./dashboard-overview";
 export type { SalesFilters } from "./report-helpers";
 export { getBIMetrics } from "./bi-metrics";
-export { getAdvancedMonthlySalesData, getPurchasePatterns } from "./report-trends";
+export { getAdvancedMonthlySalesData, getPurchasePatterns, getDailySalesTotals } from "./report-trends";
 
 export async function fetchSalesReportData(dateFrom?: string, dateTo?: string, filters?: SalesFilters) {
   const params: string[] = [];

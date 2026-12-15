@@ -97,3 +97,13 @@ export async function getPurchasePatterns(dateFilter: string, filters?: SalesFil
 
   return { timeSlotData, slotCategoryData };
 }
+
+export async function getDailySalesTotals(from: string, to: string, filters?: SalesFilters) {
+  const storeId = getActiveStoreId();
+  const joined = salesFilterClause(filters, "s.");
+  const params = [from, to, ...(storeId ? [storeId] : []), ...joined.params];
+  return query<{ day: string; total: number; transactions: number }>(
+    `SELECT date(s.transaction_date, 'localtime') as day, SUM(s.total_amount) as total, COUNT(*) as transactions FROM sales s WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${joined.clause} GROUP BY day ORDER BY day ASC`,
+    params,
+  );
+}

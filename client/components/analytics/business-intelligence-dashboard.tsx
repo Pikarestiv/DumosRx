@@ -29,6 +29,7 @@ export function BusinessIntelligenceDashboard() {
     stock_batchValue,
     activeCustomers,
     monthlySalesData,
+    dailySalesData,
     productPerformance,
     cashierPerformance,
     salesByCategory,
@@ -77,6 +78,7 @@ export function BusinessIntelligenceDashboard() {
         <TabsContent value="sales" className="space-y-6 mt-0">
           <SalesAnalyticsTab
             monthlySalesData={monthlySalesData}
+            dailySalesData={dailySalesData}
             productPerformance={productPerformance}
             formattedCategoryData={formattedCategoryData}
           />

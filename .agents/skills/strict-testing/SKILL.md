@@ -134,6 +134,10 @@ Before pushing code or creating a pull request, enforce the 3 quality layers:
    - Client typecheck: `cd client && npx tsc --noEmit`
    - Web typecheck: `cd web && npx tsc --noEmit`
    - Server static analysis: `cd laravel-server && composer run analyse`
+   - Affected tests only, from the files the push changes (diffed against the remote ref, or `merge-base` with `origin/dev` for a new branch):
+     - `client/` and `web/`: `npx vitest related --run --passWithNoTests <changed .ts/.tsx/.js files>` (skipped when the package has none; `client/e2e/` is excluded).
+     - `laravel-server/`: `php artisan test` on changed `tests/**/*Test.php` files plus any `tests/**/*<Stem>*Test.php`, where `<Stem>` is the basename of a changed `app/Services/**` or `app/Http/Controllers/**` file with a trailing `Controller`/`Service` stripped (`SubscriptionService.php` -> `*Subscription*Test.php`). A changed model, job or command with no matching test name runs nothing; CI's full suite covers it.
+   - Enable once per clone with `git config core.hooksPath .githooks`.
 2. **Targeted Test Execution by Subsystem:**
    - **POS Checkout & Calculations:** `cd client && npx vitest run __tests__/pos-*`
    - **Stock & Inventory Transfers:** `cd client && npx vitest run __tests__/stock-*`

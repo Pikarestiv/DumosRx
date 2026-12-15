@@ -6700,10 +6700,15 @@ deploy path is unaffected; only the redundant standalone copy skips, and only
 for a `dev` head. A PR from any other branch still gets it, since
 `deploy-dev.yml` never runs for those.
 
-**`main`'s branch protection requires the prefixed contexts**
-(`checks / Server — phpunit`, `checks / Client — tsc + vitest`, `checks / Web — tsc + vitest`, `checks / Client — e2e smoke`), which only a
+**`main`'s branch protection requires the prefixed contexts**, which only a
 *called* run produces. That is why the standalone copy is the one that gives
-way. It also means a branch that never pushes to `dev` — a hotfix opened
+way. So on a `dev -> main` PR the four unprefixed `Checks` jobs always show
+"skipped" after a second or two; that is expected, and the real results are the
+`checks / ...` rows from `Deploy Dev Environment` on the same PR. As of
+2026-12-15 the protection list holds only `checks / Server — phpunit` and
+`checks / Client — tsc + vitest`; `checks / Web — tsc + vitest` and
+`checks / Client — e2e smoke` run but a red one does not block the merge until
+they are added in the repo's branch protection settings. It also means a branch that never pushes to `dev` — a hotfix opened
 straight against `main` — produces only the unprefixed contexts and cannot
 satisfy protection. Fix the protection list, not this file, if that comes up.
 

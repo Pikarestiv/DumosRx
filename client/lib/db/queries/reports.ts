@@ -34,7 +34,7 @@ export async function fetchSalesReportData(dateFrom?: string, dateTo?: string, f
       date(s.transaction_date, 'localtime') as "Date",
       COALESCE(c.first_name || ' ' || COALESCE(c.last_name, ''), 'Walk-in') as "Customer",
       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) as "Cashier",
-      s.payment_method as "Payment Method",
+      CASE lower(s.payment_method) WHEN 'cash' THEN 'Cash' WHEN 'card' THEN 'POS / Card' WHEN 'transfer' THEN 'Transfer' WHEN 'mobile' THEN 'Transfer' WHEN 'credit' THEN 'On credit' WHEN 'mixed' THEN 'Split' ELSE s.payment_method END as "Payment Method",
       s.subtotal as "Subtotal",
       s.tax_amount as "Tax",
       s.discount_total as "Discount",

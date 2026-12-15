@@ -53,7 +53,7 @@ export function PaymentMethodsCard({ breakdown, methodFiltered = false }: Paymen
                     <span className="text-muted-foreground">{percent.toFixed(1)}%</span>
                   </span>
                 </div>
-                <div className="h-2 bg-secondary rounded-full overflow-hidden">
+                <div className="h-2 bg-muted rounded-full overflow-hidden">
                   <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
                 </div>
               </li>

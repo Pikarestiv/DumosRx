@@ -82,6 +82,7 @@ describe("payment method filters count split sales under each method they used",
     expect(byId["TXN-split"].Total).toBe(1000);
     expect(byId["TXN-split"]["Paid by Method"]).toBe(700);
     expect(byId["TXN-cash"]["Paid by Method"]).toBe(1000);
+    expect(byId["TXN-split"]["Payment Method"]).toBe("Split");
   });
 
   it("weights Top Sellers revenue by the method's share", async () => {

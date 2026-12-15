@@ -20,7 +20,9 @@ describe("LiveClock", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 16, 54, 24));
     render(<LiveClock />);
-    act(() => vi.advanceTimersByTime(0));
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
     const text = screen.getByText(/16:54|04:54/).textContent ?? "";
     expect(text).not.toMatch(/:24/);
   });

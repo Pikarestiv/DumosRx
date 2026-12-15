@@ -57,10 +57,11 @@ export function ReportPanel({
   onBack,
 }: ReportPanelProps) {
   const [search, setSearch] = useState("");
-  const headers = getReportHeaders(report.id as ReportId, canViewCost, {
-    staffId: filters.staffId,
-    paymentMethod: takesSalesFilters ? filters.paymentMethod : undefined,
-  });
+  const filteredMethod = takesSalesFilters ? filters.paymentMethod : undefined;
+  const headers = useMemo(
+    () => getReportHeaders(report.id as ReportId, canViewCost, { paymentMethod: filteredMethod }),
+    [report.id, canViewCost, filteredMethod],
+  );
   const note = getReportNote(report.id, { staffId: filters.staffId, paymentMethod: filters.paymentMethod });
   const layout = getReportLayout(report.id, headers);
   const summary = useMemo(() => getReportSummary(report.id, rows), [report.id, rows]);

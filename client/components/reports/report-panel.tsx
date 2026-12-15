@@ -5,7 +5,8 @@ import { ArrowLeft, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { genericFuzzySearch } from "@/lib/utils/search";
-import { getReportHeaders, getReportNote, type ReportId } from "@/lib/hooks/use-report-export";
+import { getReportHeaders, getReportLayout, getReportNote, type ReportId } from "@/lib/hooks/use-report-export";
+import { formatReportCell, reportTotals } from "@/lib/utils/report-cell-format";
 import type { ReportAction } from "@/lib/hooks/use-report-center";
 import type { ReportCatalogEntry } from "@/lib/constants/report-catalog";
 import type { ReportFreshness } from "@/lib/utils/report-run-description";
@@ -61,6 +62,7 @@ export function ReportPanel({
     paymentMethod: takesSalesFilters ? filters.paymentMethod : undefined,
   });
   const note = getReportNote(report.id, { staffId: filters.staffId, paymentMethod: filters.paymentMethod });
+  const layout = getReportLayout(report.id, headers);
   const summary = useMemo(() => getReportSummary(report.id, rows), [report.id, rows]);
   const visibleRows = useMemo(
     () => (search.trim() ? genericFuzzySearch(search, rows, headers as (keyof ReportRow)[]).results : rows),
@@ -136,6 +138,10 @@ export function ReportPanel({
           <ReportTableView
             rows={visibleRows}
             headers={headers}
+            formatCell={(column, value) => formatReportCell(column, value, layout, currencyCode)}
+            rightAligned={layout.rightAligned}
+            wideColumns={layout.wideColumns}
+            totals={reportTotals(visibleRows, layout, currencyCode)}
             onRowClick={onRowClick}
             emptyTitle={rows.length > 0 ? "No rows match your search" : "Nothing in this report yet"}
             emptyDescription={rows.length > 0 ? "Clear the search box to see every row." : report.emptyHint}

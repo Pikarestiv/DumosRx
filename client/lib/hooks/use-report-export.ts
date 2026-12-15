@@ -7,6 +7,7 @@ import { useStore } from "@/lib/context/store-context";
 import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
 import { formatDateSafe, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { generateReportPdfBlob } from "@/lib/utils/report-pdf";
+import { formatReportCell, type ReportColumnLayout } from "@/lib/utils/report-cell-format";
 import { downloadBlob, openBlobForPrint } from "@/lib/utils/download-blob";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 
@@ -44,6 +45,21 @@ export function getReportHeaders(reportId: ReportId, canViewCost = true, filters
   }
   const costColumns = config(reportId).costColumns ?? [];
   return canViewCost ? headers : headers.filter((h) => !costColumns.includes(h));
+}
+
+const RIGHT_ALIGNED_COUNT_COLUMNS = ["Qty", "Qty Sold", "Stock Qty", "In Stock", "Reorder Level", "Short By", "Change", "Loyalty Points", "Total Purchases", "Margin %"];
+
+export function getReportLayout(reportId: ReportId, headers: string[]): ReportColumnLayout & { wideColumns: string[]; rightAligned: string[] } {
+  const entry = config(reportId);
+  const visible = (columns: string[] | undefined) => (columns ?? []).filter((c) => headers.includes(c));
+  const moneyColumns = visible(entry.moneyColumns);
+  return {
+    moneyColumns,
+    totalColumns: visible(entry.totalColumns),
+    receiptColumn: reportId === "sales" ? SALES_TRANSACTION_COLUMN : undefined,
+    wideColumns: visible(entry.wideColumns),
+    rightAligned: [...moneyColumns, ...headers.filter((h) => RIGHT_ALIGNED_COUNT_COLUMNS.includes(h))],
+  };
 }
 
 // Whether a report's query takes dateFrom/dateTo at all - Inventory Valuation and Customer Loyalty are point-in-time snapshots, so the report…
@@ -126,6 +142,15 @@ function saveToRecent(name: string, type: string, bytes: number) {
   const updated = [entry, ...existing].slice(0, 10);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   return entry;
+}
+
+function formatMoneyForPrint(rows: Record<string, unknown>[], layout: ReportColumnLayout, currencyCode?: string) {
+  if (layout.moneyColumns.length === 0) return rows;
+  return rows.map((row) => {
+    const formatted = { ...row };
+    for (const column of layout.moneyColumns) formatted[column] = formatReportCell(column, row[column], layout, currencyCode);
+    return formatted;
+  });
 }
 
 export interface UseReportExportOptions {
@@ -227,11 +252,11 @@ export function useReportExport(options?: UseReportExportOptions) {
         // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-report-export-ts-L269
         note: getReportNote(reportId, filters),
         headers,
-        rows,
+        rows: formatMoneyForPrint(rows, getReportLayout(reportId, headers), storeProfile?.currency),
         columnFlex: (config as ReportConfigEntry).columnFlex,
       });
     },
-    [getRows, storeProfile?.name, canViewCost],
+    [getRows, storeProfile?.name, storeProfile?.currency, canViewCost],
   );
 
   const downloadReportPdf = useCallback(

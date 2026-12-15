@@ -31,7 +31,10 @@ export async function fetchSalesReportData(dateFrom?: string, dateTo?: string, f
   return query<Record<string, unknown>>(
     `SELECT
       s.transaction_number as "Transaction #",
-      date(s.transaction_date, 'localtime') as "Date",
+      s.transaction_date as "Date",
+      (SELECT GROUP_CONCAT(COALESCE(si.product_name, p.name, 'Item') || ' ×' || si.quantity, ', ')
+         FROM sale_items si LEFT JOIN products p ON p.id = si.product_id
+        WHERE si.sale_id = s.id AND (si._deleted = 0 OR si._deleted IS NULL)) as "Items",
       COALESCE(c.first_name || ' ' || COALESCE(c.last_name, ''), 'Walk-in') as "Customer",
       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) as "Cashier",
       CASE lower(s.payment_method) WHEN 'cash' THEN 'Cash' WHEN 'card' THEN 'POS / Card' WHEN 'transfer' THEN 'Transfer' WHEN 'mobile' THEN 'Transfer' WHEN 'credit' THEN 'On credit' WHEN 'mixed' THEN 'Split' ELSE s.payment_method END as "Payment Method",

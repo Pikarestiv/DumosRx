@@ -81,10 +81,18 @@ describe("ReportCenter", () => {
   it("opens Detailed sales beside the list on desktop and totals its rows", async () => {
     renderCenter();
     expect(screen.getByRole("heading", { name: "Detailed sales" })).toBeTruthy();
-    await waitFor(() => expect(screen.getByText("₦6,000")).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText("₦6,000").length).toBeGreaterThan(0));
     expect(screen.getByText("Gross sales")).toBeTruthy();
     expect(screen.getByText("₦3,000")).toBeTruthy();
-    expect(screen.getByText("₦500")).toBeTruthy();
+    expect(screen.getAllByText("₦500").length).toBeGreaterThan(0);
+  });
+
+  it("shows money with the currency, short receipt numbers and a totals row in the table", async () => {
+    renderCenter();
+    await waitFor(() => expect(screen.getByText("Total · 2 rows")).toBeTruthy());
+    expect(screen.getAllByText("₦6,000").length).toBeGreaterThan(0);
+    expect(screen.getByText("…1")).toBeTruthy();
+    expect(screen.queryByText("5000")).toBeNull();
   });
 
   it("hides Profit & loss from the list and from a shared link without view_financial_reports", () => {

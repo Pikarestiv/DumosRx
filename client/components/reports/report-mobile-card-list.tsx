@@ -18,6 +18,8 @@ interface ReportMobileCardListProps {
   onSelectSort: (column: string) => void;
   onToggleDirection: () => void;
   onRowClick?: (row: ReportRow) => void;
+  formatCell?: (column: string, value: unknown) => string;
+  totals?: Record<string, string>;
 }
 
 function cellText(value: unknown): string {
@@ -33,6 +35,8 @@ export function ReportMobileCardList({
   onSelectSort,
   onToggleDirection,
   onRowClick,
+  formatCell = (_column, value) => cellText(value),
+  totals,
 }: ReportMobileCardListProps) {
   const primaryCol = columns[0];
   const secondaryCols = columns.slice(1);
@@ -89,7 +93,7 @@ export function ReportMobileCardList({
                     {primaryCol}
                   </div>
                   <div className="text-[13.5px] font-semibold text-foreground break-words">
-                    {cellText(row[primaryCol]) || "—"}
+                    {formatCell(primaryCol, row[primaryCol]) || "—"}
                   </div>
                 </div>
                 {onRowClick && (
@@ -107,7 +111,7 @@ export function ReportMobileCardList({
                         {col}
                       </div>
                       <div className="text-[12.5px] font-medium text-foreground break-words">
-                        {cellText(row[col]) || "—"}
+                        {formatCell(col, row[col]) || "—"}
                       </div>
                     </div>
                   ))}
@@ -138,6 +142,19 @@ export function ReportMobileCardList({
             </div>
           );
         })}
+        {totals && Object.keys(totals).length > 0 && (
+          <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-[12.5px]">
+            <div className="font-semibold mb-1.5">Total · {rows.length} row{rows.length === 1 ? "" : "s"}</div>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+              {Object.entries(totals).map(([column, value]) => (
+                <div key={column} className="contents">
+                  <dt className="text-muted-foreground">{column}</dt>
+                  <dd className="text-right font-semibold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
       </div>
     </div>
   );

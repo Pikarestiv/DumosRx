@@ -24,6 +24,9 @@ test.describe('Reports Module', () => {
     // Daily Close - visible to every role.
     await page.getByRole('tab', { name: /Daily Close/i }).click();
     await expect(page).toHaveURL(/tab=daily_close/);
+    await expect(page.getByRole('heading', { name: 'Day closes' })).toBeVisible();
+    await page.getByRole('button', { name: 'Open today' }).click();
+    await expect(page).toHaveURL(/day=\d{4}-\d{2}-\d{2}/);
     await expect(page.getByText(/Total Sales/i).first()).toBeVisible();
     // Exact, because "Net Cash Expected" (cash sales less the day's cash expenses) now sits below the payment-method row and a…
     // Rationale: docs/CLIENT_COMMENTS.md#line-e2e-reports-spec-ts-L32

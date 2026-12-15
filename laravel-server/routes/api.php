@@ -154,9 +154,6 @@ Route::prefix('v1')->group(function () {
             });
 
             Route::post('/app/relink-code', [\App\Http\Controllers\Api\App\TillRelinkController::class, 'create']);
-            Route::get('/app/catalog/nafdac', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'index']);
-            Route::get('/app/catalog/nafdac/barcode/{barcode}', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'lookupBarcode']);
-            Route::post('/app/catalog/nafdac/barcode-link', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'linkBarcode']);
 
             Route::prefix('sessions')->group(function () {
                 Route::get('/', [SessionController::class, 'index']);
@@ -404,6 +401,13 @@ Route::prefix('v1')->group(function () {
                     Route::delete('/products/{product}/image', [\App\Http\Controllers\Api\App\ProductImageController::class, 'destroy']);
                 });
             });
+        });
+
+        Route::prefix('app/catalog/nafdac')->middleware('throttle:sync')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'index']);
+            Route::get('/barcode-lookup', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'lookupBarcodeQuery']);
+            Route::get('/barcode/{barcode}', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'lookupBarcode'])->where('barcode', '.*');
+            Route::post('/barcode-link', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'linkBarcode']);
         });
 
         Route::prefix('app/sync')->middleware(['subscription', 'throttle:sync'])->group(function () {

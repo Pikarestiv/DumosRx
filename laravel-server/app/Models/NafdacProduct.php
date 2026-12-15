@@ -60,9 +60,18 @@ class NafdacProduct extends Model
 
     public static function normalizeNrn(?string $raw): string
     {
-        $stripped = preg_replace('/^(?:NRN|NAFDAC)\s*[:#-]?\s*/i', '', trim((string) $raw)) ?? '';
+        $stripped = preg_replace(
+            '/^(?:NAFDAC\s*(?:REG(?:ISTRATION)?\.?\s*)?(?:NO\.?|NUMBER)?|REG(?:ISTRATION)?\.?\s*(?:NO\.?|NUMBER)|NRN)\s*[:#-]?\s*/i',
+            '',
+            trim((string) $raw),
+        ) ?? '';
 
         return strtoupper((string) (preg_replace('/[^A-Z0-9]/i', '', $stripped) ?? ''));
+    }
+
+    public static function isValidNormalizedNrn(string $normalizedNrn): bool
+    {
+        return strlen($normalizedNrn) >= 4 && preg_match('/\d/', $normalizedNrn) === 1;
     }
 
     public static function normalizeName(?string $raw): string

@@ -84,7 +84,7 @@ export class BaseApiClient {
 
   protected async request<T>(
     endpoint: string,
-    options: RequestInit = {},
+    options: RequestInit & { suppressErrorReport?: boolean } = {},
     isRetry: boolean = false,
   ): Promise<T> {
     // Intercept to silently refresh token if it's older than 7 days
@@ -105,7 +105,11 @@ export class BaseApiClient {
     const url = `${this.baseURL}${endpoint}`;
     const currentToken = getToken();
 
-    const { headers: customHeaders, ...restOptions } = options;
+    const {
+      headers: customHeaders,
+      suppressErrorReport = false,
+      ...restOptions
+    } = options;
     const config: RequestInit = {
       headers: {
         "Content-Type": "application/json",
@@ -179,7 +183,11 @@ export class BaseApiClient {
             );
           }
 
-          if (!UNREPORTED_STATUSES.has(response.status) && !url.includes("/logs/client-error")) {
+          if (
+            !suppressErrorReport &&
+            !UNREPORTED_STATUSES.has(response.status) &&
+            !url.includes("/logs/client-error")
+          ) {
             reportClientError(
               method,
               url,
@@ -298,6 +306,7 @@ export class BaseApiClient {
         });
 
         if (
+          !suppressErrorReport &&
           typeof window !== "undefined" &&
           !url.includes("/logs/client-error")
         ) {

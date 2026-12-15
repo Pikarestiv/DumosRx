@@ -8,8 +8,9 @@ import {
 } from "@/lib/db/queries/nafdac-catalog";
 import type { SelectedProduct } from "@/components/ui/product-combobox";
 
-export function useNafdacNrnLookup(rawNrn: string) {
+export function useNafdacNrnLookup(rawNrn: string, enabled = true) {
   const normalized = normalizeNrn(rawNrn);
+  const canLookup = enabled && normalized.length >= 4 && /\d/.test(normalized);
   const [state, setState] = useState<{
     key: string;
     matches: NafdacCatalogItem[];
@@ -17,7 +18,7 @@ export function useNafdacNrnLookup(rawNrn: string) {
   }>({ key: "", matches: [], hasCatalog: false });
 
   useEffect(() => {
-    if (normalized.length < 4) return;
+    if (!canLookup) return;
     let cancelled = false;
     void Promise.all([
       lookupNafdacByNrn(rawNrn, 8).catch(() => [] as NafdacCatalogItem[]),
@@ -28,9 +29,9 @@ export function useNafdacNrnLookup(rawNrn: string) {
     return () => {
       cancelled = true;
     };
-  }, [rawNrn, normalized]);
+  }, [rawNrn, normalized, canLookup]);
 
-  const ready = normalized.length >= 4 && state.key === normalized;
+  const ready = canLookup && state.key === normalized;
   return {
     normalized,
     matches: ready ? state.matches : [],
@@ -67,6 +68,7 @@ export function useNafdacComboboxMatches(
             strength: r.strength ?? undefined,
             dosageForm: r.dosage_form ?? undefined,
             nafdacNumber: r.registration_number,
+            greenbookProductId: r.greenbook_product_id,
           })),
         });
       })

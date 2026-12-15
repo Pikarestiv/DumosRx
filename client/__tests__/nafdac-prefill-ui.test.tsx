@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 import type { Product } from "@/components/products/types";
+import { STORAGE_KEYS } from "@/lib/storage-keys";
 
 if (!globalThis.ResizeObserver) {
   globalThis.ResizeObserver = class {
@@ -38,7 +39,7 @@ vi.mock("idb-keyval", () => ({
   get: vi.fn(() => Promise.resolve(undefined)),
   set: vi.fn(() => Promise.resolve(undefined)),
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/db/queries/products", () => ({
   getProductList: () => Promise.resolve([]),
   getSupplierNames: () => Promise.resolve([]),
@@ -98,6 +99,7 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
 
   beforeEach(() => {
     cleanup();
+    localStorage.clear();
     lookupNafdacByBarcodeMock.mockReset().mockResolvedValue({ match: null });
     linkNafdacBarcodeMock.mockReset().mockResolvedValue({ linked: true });
     db.run("DELETE FROM nafdac_catalog; DELETE FROM products;");
@@ -113,23 +115,27 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
     `);
   });
 
-  function renderDialog(onAddProduct = vi.fn(), editingProduct?: Product) {
+  function renderDialog(
+    onAddProduct = vi.fn(),
+    editingProduct?: Product,
+    onOpenChange = vi.fn(),
+  ) {
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
       >
         <AddProductDialog
           open
-          onOpenChange={() => {}}
+          onOpenChange={onOpenChange}
           onAddProduct={onAddProduct}
           editingProduct={editingProduct}
         />
       </QueryClientProvider>,
     );
-    return onAddProduct;
+    return { onAddProduct, onOpenChange };
   }
 
-  it("matches hyphen-free NRN in the Product Name field and prefills details", async () => {
+  it("matches hyphen-free NRN in Product Name field, prefills details, and clears NRN when Name is cleared", async () => {
     renderDialog();
     const nameInput = screen.getByRole("combobox", { name: /^name/i });
     fireEvent.focus(nameInput);
@@ -141,10 +147,15 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
     fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
     expect(((await screen.findByLabelText(/nafdac/i)) as HTMLInputElement).value).toBe("04-9123");
     expect((document.getElementById("strength") as HTMLInputElement).value).toBe("500 mg");
+
+    fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
+    expect((screen.getByLabelText(/nafdac/i) as HTMLInputElement).value).toBe("");
+    expect((document.getElementById("strength") as HTMLInputElement).value).toBe("");
   });
 
-  it("shows soft Greenbook status badge in NAFDAC field, supports 1-to-many picker, and preserves typed name", async () => {
-    const onAddProduct = renderDialog();
+  it("distinguishes prefix hints from exact Active badges, closes picker on Escape without closing modal, and saves unknown NRNs", async () => {
+    const onOpenChange = vi.fn();
+    const { onAddProduct } = renderDialog(vi.fn(), undefined, onOpenChange);
     fireEvent.change(screen.getByRole("combobox", { name: /^name/i }), {
       target: { value: "Custom Brand Name" },
     });
@@ -154,21 +165,31 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
     const nrnInput = await screen.findByLabelText(/nafdac/i);
-    fireEvent.change(nrnInput, { target: { value: "b47788" } });
 
+    fireEvent.change(nrnInput, { target: { value: "04-91" } });
+    expect(await screen.findByText(/1 Greenbook match starting with 0491/i)).toBeTruthy();
+    expect(screen.queryByText(/Active in NAFDAC Greenbook/i)).toBeNull();
+
+    fireEvent.change(nrnInput, { target: { value: "b47788" } });
     expect(await screen.findByText(/Active in NAFDAC Greenbook/i)).toBeTruthy();
     const chooseBtn = await screen.findByRole("button", { name: /choose match \(2\)/i });
     fireEvent.click(chooseBtn);
+    expect(chooseBtn.getAttribute("aria-expanded")).toBe("true");
+
+    const syrupOption = await screen.findByRole("button", { name: /DuoPack Syrup/i });
+    fireEvent.keyDown(syrupOption, { key: "Escape" });
+    expect(chooseBtn.getAttribute("aria-expanded")).toBe("false");
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+
+    fireEvent.click(chooseBtn);
     fireEvent.click(await screen.findByRole("button", { name: /DuoPack Syrup/i }));
 
-    // User's already-typed product name is preserved; empty NRN & strength are filled cleanly.
     expect((screen.getByRole("combobox", { name: /^name/i }) as HTMLInputElement).value).toBe(
       "Custom Brand Name",
     );
     expect((screen.getByLabelText(/nafdac/i) as HTMLInputElement).value).toBe("B4-7788");
     expect((document.getElementById("strength") as HTMLInputElement).value).toBe("125 mg/5ml");
 
-    // Unknown NRN shows soft badge but still saves.
     fireEvent.change(nrnInput, { target: { value: "Z9-9999" } });
     expect(await screen.findByText(/Not found in Greenbook snapshot/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /add product/i }));
@@ -177,30 +198,52 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
     await waitFor(() => expect(onAddProduct).toHaveBeenCalled());
   });
 
-  it("links barcode and NAFDAC number to the GTIN bridge on save", async () => {
+  it("links barcode with disambiguated greenbookProductId only when authenticated and not impersonated", async () => {
     const onAddProduct = vi.fn((_p, _keepOpen, resetForm) => resetForm?.());
     renderDialog(onAddProduct);
 
-    fireEvent.change(screen.getByRole("combobox", { name: /^name/i }), {
-      target: { value: "Zinnat Tablet" },
-    });
-    fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), {
-      target: { value: "3500" },
-    });
-    fireEvent.click(await screen.findByRole("button", { name: /more details/i }));
-    fireEvent.change(document.getElementById("barcode") as HTMLInputElement, {
-      target: { value: "6159876543210" },
-    });
-    fireEvent.change(await screen.findByLabelText(/nafdac/i), {
-      target: { value: "04-9123" },
-    });
+    let saveCalls = 0;
+    const fillAndSave = async () => {
+      const nameInput = await screen.findByRole("combobox", { name: /^name/i });
+      fireEvent.focus(nameInput);
+      fireEvent.change(nameInput, { target: { value: "049123" } });
+      fireEvent.mouseDown(await screen.findByRole("option", { name: /Zinnat Tablet/i }), {
+        button: 0,
+      });
+      fireEvent.change(screen.getByRole("spinbutton", { name: /selling price/i }), {
+        target: { value: "3500" },
+      });
+      const detailsBtn = await screen.findByRole("button", { name: /more details/i });
+      if (detailsBtn.getAttribute("aria-expanded") !== "true") {
+        fireEvent.click(detailsBtn);
+      }
+      fireEvent.change(document.getElementById("barcode") as HTMLInputElement, {
+        target: { value: "6159876543210" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /add product/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /continue anyway/i }));
+      saveCalls += 1;
+      await waitFor(() => expect(onAddProduct).toHaveBeenCalledTimes(saveCalls));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: /missing details/i })).toBeNull());
+    };
 
-    fireEvent.click(screen.getByRole("button", { name: /add product/i }));
-    const continueBtn = await screen.findByRole("button", { name: /continue anyway/i });
-    fireEvent.click(continueBtn);
+    await fillAndSave();
+    expect(linkNafdacBarcodeMock).not.toHaveBeenCalled();
 
+    localStorage.setItem(STORAGE_KEYS.authToken, "valid-token");
+    localStorage.setItem(STORAGE_KEYS.impersonatedUser, JSON.stringify({ id: "u1" }));
+    await fillAndSave();
+    expect(linkNafdacBarcodeMock).not.toHaveBeenCalled();
+
+    localStorage.removeItem(STORAGE_KEYS.impersonatedUser);
+    await fillAndSave();
     await waitFor(() =>
-      expect(linkNafdacBarcodeMock).toHaveBeenCalledWith("6159876543210", "04-9123"),
+      expect(linkNafdacBarcodeMock).toHaveBeenCalledWith({
+        barcode: "6159876543210",
+        nafdacNumber: "04-9123",
+        greenbookProductId: 101,
+        productName: "Zinnat Tablet",
+      }),
     );
   });
 });

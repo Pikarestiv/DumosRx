@@ -57,7 +57,8 @@ export function ProductBasicInfoFields({
                   onInputChange("manufacturer", option.manufacturer || "");
                   onInputChange("strength", option.strength || "");
                   onInputChange("dosageForm", option.dosageForm || "");
-                  if (option.nafdacNumber) onInputChange("nafdacNumber", option.nafdacNumber);
+                  onInputChange("nafdacNumber", option.nafdacNumber || "");
+                  onInputChange("greenbookProductId", option.greenbookProductId ?? null);
                   if (option.category) onInputChange("category", option.category);
                 }
               }}
@@ -66,6 +67,8 @@ export function ProductBasicInfoFields({
                 onInputChange("manufacturer", "");
                 onInputChange("strength", "");
                 onInputChange("dosageForm", "");
+                onInputChange("nafdacNumber", "");
+                onInputChange("greenbookProductId", null);
               }}
               placeholder={`e.g. ${example.placeholder}`}
             />

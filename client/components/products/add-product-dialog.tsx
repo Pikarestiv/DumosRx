@@ -21,7 +21,8 @@ import {
 } from "./add-product-form-state";
 import type { NewProductPayload } from "@/lib/types/product";
 import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
-import { STORAGE_KEYS } from "@/lib/storage-keys";
+import { getAuthToken, STORAGE_KEYS } from "@/lib/storage-keys";
+import { isImpersonatedSession } from "@/lib/utils/impersonation";
 import { useDuplicateProducts } from "@/lib/hooks/use-duplicate-products";
 import { useOnlineListingCap } from "@/lib/hooks/use-online-listing-cap";
 import { overCapMessage, refusesNewListing } from "@/lib/utils/storefront-entitlements";
@@ -180,23 +181,40 @@ export function AddProductDialog({
           : undefined,
     });
 
-    // Only clear the form once the caller reports the save succeeded — otherwise a failed save would wipe everything the user…
-    // Rationale: docs/CLIENT_COMMENTS.md#line-components-products-add-product-dialog-tsx-L246
+    const savedSnapshot = {
+      barcode: formData.barcode.trim(),
+      nafdacNumber: formData.nafdacNumber,
+      greenbookProductId: formData.greenbookProductId ?? undefined,
+      productName: formData.name.trim() || undefined,
+      category: formData.category,
+    };
+
     onAddProduct(payload, keepOpen, () => {
-      if (
+      const normalizedNrn = normalizeNrn(savedSnapshot.nafdacNumber);
+      const canLinkBarcode =
         isPharmacy &&
-        formData.barcode.trim().length >= 6 &&
-        normalizeNrn(formData.nafdacNumber).length >= 4
-      ) {
+        !isImpersonatedSession() &&
+        Boolean(getAuthToken()) &&
+        (typeof navigator === "undefined" || navigator.onLine !== false) &&
+        savedSnapshot.barcode.length >= 6 &&
+        normalizedNrn.length >= 4 &&
+        /\d/.test(normalizedNrn);
+
+      if (canLinkBarcode) {
         void apiClient
-          .linkNafdacBarcode(formData.barcode.trim(), formData.nafdacNumber)
+          .linkNafdacBarcode({
+            barcode: savedSnapshot.barcode,
+            nafdacNumber: savedSnapshot.nafdacNumber,
+            greenbookProductId: savedSnapshot.greenbookProductId,
+            productName: savedSnapshot.productName,
+          })
           .catch(() => {});
       }
       if (!editingProduct) {
-        rememberLastCategory(formData.category);
+        rememberLastCategory(savedSnapshot.category);
         addonsState.resetForNextCreate();
       }
-      setFormData(emptyProductForm({ category: keepOpen ? formData.category : "" }, storeType));
+      setFormData(emptyProductForm({ category: keepOpen ? savedSnapshot.category : "" }, storeType));
     });
   };
 

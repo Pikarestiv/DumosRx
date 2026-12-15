@@ -1,41 +1,11 @@
-import { FleetBillingApiClient } from "./client-fleet-billing";
+import { CatalogApiClient } from "./client-catalog";
+import { syncHeaders } from "./sync-headers";
 import type { Broadcast } from "@/lib/types/broadcast";
 import type { SyncChange } from "@/lib/types/sync";
 import type { CurrentUser, Session } from "@/lib/types/user";
-import type { ProductImagePresign, ProductImageResult, ProductImageServerConfig } from "@/lib/product-images/types";
 import { getDeviceId } from "@/lib/utils/device-id";
-import { getDeviceLabel } from "@/lib/utils/device-label";
-import { getStoredActiveStoreId, getStoredUser } from "@/lib/storage-keys";
-import { APP_VERSION, BUILD_SHA } from "@/lib/constants";
 
-// The device/store/actor stamp every sync call carries.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#api-client-L10
-function syncHeaders(runStoreId?: string | null): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (typeof window === "undefined") {
-    return headers;
-  }
-
-  // A sync run resolves its store once and passes it here, so a store switch
-  // mid-run cannot relabel a later batch (A-304).
-  const activeStoreId = runStoreId ?? getStoredActiveStoreId();
-  if (activeStoreId) {
-    headers["X-Store-Id"] = activeStoreId;
-  }
-  headers["X-Device-Id"] = getDeviceId();
-  headers["X-Device-Label"] = getDeviceLabel();
-  headers["X-App-Version"] = APP_VERSION;
-  headers["X-Build-Sha"] = BUILD_SHA;
-
-  const actingUserId = getStoredUser()?.id;
-  if (actingUserId) {
-    headers["X-Acting-User-Id"] = actingUserId;
-  }
-
-  return headers;
-}
-
-class ApiClient extends FleetBillingApiClient {
+class ApiClient extends CatalogApiClient {
   // Auth endpoints
   async login(email: string, password: string) {
     return this.request<{
@@ -316,93 +286,6 @@ class ApiClient extends FleetBillingApiClient {
     const response = await this.request<{ data: T }>(`/system-configs/${key}`);
     return response.data;
   }
-
-  async getNafdacCatalogPage(params: {
-    since?: number;
-    afterId?: number;
-    perPage?: number;
-  }) {
-    const search = new URLSearchParams();
-    if (params.since && params.since > 0) search.set("since", String(params.since));
-    if (params.afterId && params.afterId > 0) search.set("after_id", String(params.afterId));
-    if (params.perPage && params.perPage > 0) search.set("per_page", String(params.perPage));
-    const qs = search.toString();
-    return this.request<{
-      version: number;
-      has_more: boolean;
-      next_after_id: number | null;
-      items: Array<{
-        greenbook_product_id: number;
-        product_name: string;
-        normalized_name: string;
-        registration_number: string;
-        normalized_nrn: string;
-        category: string | null;
-        active_ingredients: string | null;
-        strength: string | null;
-        dosage_form: string | null;
-        route: string | null;
-        pack_size: string | null;
-        manufacturer_name: string | null;
-        applicant_name: string | null;
-        marketing_category: string | null;
-        atc_code: string | null;
-        status: string | null;
-        catalog_version: number;
-      }>;
-    }>(`/app/catalog/nafdac${qs ? `?${qs}` : ""}`);
-  }
-
-  async lookupNafdacByBarcode(barcode: string) {
-    return this.request<{
-      match: {
-        greenbook_product_id: number;
-        product_name: string;
-        registration_number: string;
-        active_ingredients: string | null;
-        strength: string | null;
-        dosage_form: string | null;
-        manufacturer_name: string | null;
-        applicant_name: string | null;
-        status: string | null;
-      } | null;
-    }>(`/app/catalog/nafdac/barcode/${encodeURIComponent(barcode.trim())}`);
-  }
-
-  async linkNafdacBarcode(barcode: string, nafdacNumber: string) {
-    return this.request<{ linked: boolean }>(`/app/catalog/nafdac/barcode-link`, {
-      method: "POST",
-      body: JSON.stringify({ barcode: barcode.trim(), nafdac_number: nafdacNumber.trim() }),
-    });
-  }
-
-  async getProductImageConfig() {
-    return this.request<ProductImageServerConfig>("/app/product-images/config", { headers: syncHeaders() });
-  }
-
-  async presignProductImage(productId: string, contentType: string, contentLength: number) {
-    return this.request<ProductImagePresign>(`/app/products/${encodeURIComponent(productId)}/image/presign`, {
-      method: "POST",
-      headers: syncHeaders(),
-      body: JSON.stringify({ content_type: contentType, content_length: contentLength }),
-    });
-  }
-
-  async confirmProductImage(productId: string, key: string) {
-    return this.request<ProductImageResult>(`/app/products/${encodeURIComponent(productId)}/image/confirm`, {
-      method: "POST",
-      headers: syncHeaders(),
-      body: JSON.stringify({ key }),
-    });
-  }
-
-  async deleteProductImage(productId: string) {
-    return this.request<ProductImageResult>(`/app/products/${encodeURIComponent(productId)}/image`, {
-      method: "DELETE",
-      headers: syncHeaders(),
-    });
-  }
-
 }
 
 export const apiClient = new ApiClient();

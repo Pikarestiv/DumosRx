@@ -5,35 +5,61 @@ import { cn } from "@/lib/utils";
 import { FORM_SUGGESTIONS } from "@/lib/constants/suggestions";
 import { lowStockThreshold } from "@/lib/utils/stock-status";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
+import { genericFuzzySearch } from "@/lib/utils/search";
+import { normalizeNrn } from "@/lib/db/queries/nafdac-catalog";
 import type { SelectedProduct } from "@/components/ui/product-combobox";
 
-export function getGlobalSuggestions(isPharmacy: boolean): SelectedProduct[] {
-  const list: SelectedProduct[] = [];
-  const source = isPharmacy ? FORM_SUGGESTIONS.store : FORM_SUGGESTIONS.retail;
+export function optionIdentityKey(item: SelectedProduct): string {
+  return `${item.name.trim().toLowerCase()}|${normalizeNrn(item.nafdacNumber)}|${(item.strength ?? "").trim().toLowerCase()}`;
+}
 
-  if (source && source.products) {
-    (
-      source.products as {
-        name: string;
-        genericName?: string;
-        manufacturer?: string;
-        strength?: string;
-        dosageForm?: string;
-        nafdacNumber?: string;
-      }[]
-    ).forEach((prod) => {
-      list.push({
-        name: prod.name,
-        source: "global",
-        generic_name: prod.genericName,
-        manufacturer: prod.manufacturer,
-        strength: prod.strength,
-        dosageForm: prod.dosageForm,
-        nafdacNumber: prod.nafdacNumber,
-      });
-    });
+export function buildFilteredComboboxOptions(
+  deferredValue: string,
+  allSuggestions: SelectedProduct[],
+  nafdacMatches: SelectedProduct[],
+  ownNames: Set<string>,
+): SelectedProduct[] {
+  if (!deferredValue) return sortComboboxOptions(allSuggestions).slice(0, 50);
+  const fuzzy = genericFuzzySearch(deferredValue, allSuggestions, ["name", "generic_name", "barcode"]).results;
+
+  const merged: SelectedProduct[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (item: SelectedProduct) => {
+    const key = optionIdentityKey(item);
+    if (seen.has(key)) return;
+    seen.add(key);
+    merged.push(item);
+  };
+
+  const queryNrn = normalizeNrn(deferredValue);
+  if (queryNrn.length >= 3 && /\d/.test(queryNrn)) {
+    for (const item of allSuggestions) {
+      const itemNrn = normalizeNrn(item.nafdacNumber);
+      if (itemNrn && itemNrn.startsWith(queryNrn)) pushUnique(item);
+    }
   }
-  return list;
+
+  for (const item of fuzzy) pushUnique(item);
+  for (const m of nafdacMatches) {
+    if (ownNames.has(m.name.trim().toLowerCase())) continue;
+    pushUnique(m);
+  }
+
+  return sortComboboxOptions(merged).slice(0, 50);
+}
+
+export function getGlobalSuggestions(isPharmacy: boolean): SelectedProduct[] {
+  const source = isPharmacy ? FORM_SUGGESTIONS.store : FORM_SUGGESTIONS.retail;
+  type RawSuggestion = { name: string; genericName?: string; manufacturer?: string; strength?: string; dosageForm?: string; nafdacNumber?: string };
+  return ((source?.products ?? []) as readonly RawSuggestion[]).map((prod) => ({
+    name: prod.name,
+    source: "global",
+    generic_name: prod.genericName,
+    manufacturer: prod.manufacturer,
+    strength: prod.strength,
+    dosageForm: prod.dosageForm,
+    nafdacNumber: prod.nafdacNumber,
+  }));
 }
 
 export function getProductStockPriority(item: SelectedProduct): number {
@@ -234,7 +260,11 @@ export function ProductComboboxItem({
           <SourceBadge source="global" active={isActive} />
         )}
       </div>
-      {(option.generic_name || option.category) && (
+      {(option.generic_name ||
+        option.category ||
+        option.strength ||
+        option.dosageForm ||
+        option.nafdacNumber) && (
         <div className="pl-6 text-xs text-muted-foreground group-hover:text-accent-foreground/80 mt-0.5 w-full truncate">
           <span
             className={cn(
@@ -243,7 +273,14 @@ export function ProductComboboxItem({
               isActive && "text-accent-foreground/80",
             )}
           >
-            {option.generic_name || option.category}
+            {[
+              option.generic_name || option.category,
+              option.strength,
+              option.dosageForm,
+              option.nafdacNumber ? `NRN ${option.nafdacNumber}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </div>
       )}

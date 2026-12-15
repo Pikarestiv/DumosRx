@@ -134,6 +134,19 @@ async function fetchOpenFactsEndpoint(
   }
 }
 
+export async function lookupLocalBarcodeMetadata(
+  rawBarcode: string,
+): Promise<BarcodePrefillMetadata | null> {
+  const trimmed = rawBarcode.trim();
+  if (!trimmed) return null;
+  const gs1 = parseGs1Barcode(trimmed);
+  const primaryCode = gs1?.ean13 ?? gs1?.gtin ?? trimmed;
+  const candidates = Array.from(
+    new Set([primaryCode, gs1?.gtin, gs1?.ean13].filter((v): v is string => Boolean(v))),
+  );
+  return lookupInLocalSqliteCatalog(candidates);
+}
+
 export async function lookupBarcodeMetadata(
   rawBarcode: string,
   signal?: AbortSignal,

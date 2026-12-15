@@ -14,11 +14,5 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        Schema::table('nafdac_products', function (Blueprint $table) {
-            $table->string('active_ingredients')->nullable()->change();
-            $table->string('strength', 120)->nullable()->change();
-        });
-    }
+    public function down(): void {}
 };

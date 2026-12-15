@@ -171,6 +171,7 @@ export function ProductAdditionalDetailsFields({
               formData={formData}
               onInputChange={onInputChange}
               label={t("registration_number")}
+              isPharmacy={isPharmacy}
             />
           </>
         )}

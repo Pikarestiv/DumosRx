@@ -86,8 +86,8 @@ export function getReportCatalog({ canViewFinancialReports, canViewCost, showPre
         {
           id: "low_stock",
           title: "Low stock & reorder",
-          description: "Products at or below their reorder level, with how many you're short. Expired stock doesn't count.",
-          emptyHint: "Nothing is at or below its reorder level. Products with a reorder level of 0 aren't checked.",
+          description: "Products that are out of stock or at or below their reorder level, with how many you're short. Expired stock doesn't count.",
+          emptyHint: "Nothing is out of stock or at its reorder level. Products you don't track stock for aren't checked.",
         },
         {
           id: "stock_adjustments",

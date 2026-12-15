@@ -44,16 +44,17 @@ export async function fetchNearExpiryReportData(): Promise<Row[]> {
 export async function fetchLowStockReportData(): Promise<Row[]> {
   const storeId = getActiveStoreId();
   return query<Row>(
-    `SELECT m.name as "Product", COALESCE(SUM(inv.quantity), 0) as "In Stock", m.reorder_level as "Reorder Level",
-       m.reorder_level - COALESCE(SUM(inv.quantity), 0) as "Short By", m.base_unit as "Unit"
+    `SELECT m.name as "Product", COALESCE(SUM(inv.quantity), 0) as "In Stock", COALESCE(m.reorder_level, 0) as "Reorder Level",
+       MAX(0, COALESCE(m.reorder_level, 0) - COALESCE(SUM(inv.quantity), 0)) as "Short By", m.base_unit as "Unit",
+       CASE WHEN COALESCE(SUM(inv.quantity), 0) <= 0 THEN 'Out of stock' ELSE 'Low' END as "Status"
      FROM products m
      LEFT JOIN stock_batches inv ON inv.product_id = m.id
        AND (inv._deleted = 0 OR inv._deleted IS NULL) AND (inv.is_active = 1 OR inv.is_active IS NULL)
        AND (inv.expiry_date IS NULL OR inv.expiry_date = '' OR date(inv.expiry_date) > date('now'))${storeId ? " AND inv.store_id = ?" : ""}
      WHERE (m._deleted = 0 OR m._deleted IS NULL) AND ${TRACKS_STOCK_SQL("m")}${storeId ? " AND m.store_id = ?" : ""}
      GROUP BY m.id
-     HAVING COALESCE(SUM(inv.quantity), 0) <= m.reorder_level AND m.reorder_level > 0
-     ORDER BY "Short By" DESC, m.name ASC`,
+     HAVING COALESCE(SUM(inv.quantity), 0) <= 0 OR (COALESCE(SUM(inv.quantity), 0) <= m.reorder_level AND m.reorder_level > 0)
+     ORDER BY CASE WHEN COALESCE(SUM(inv.quantity), 0) <= 0 THEN 0 ELSE 1 END, "Short By" DESC, m.name ASC`,
     storeId ? [storeId, storeId] : [],
   );
 }

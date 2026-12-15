@@ -64,7 +64,7 @@ describe("report queries built on local data", () => {
   });
 
   describe("low stock & reorder", () => {
-    it("lists tracked products at or under their reorder level, not counting expired stock", async () => {
+    it("lists tracked products that are out of stock or at their reorder level, not counting expired stock", async () => {
       batch("a", "p1", 3, dayFromNow(30));
       batch("b", "p1", 4, null);
       batch("c", "p1", 50, dayFromNow(-1));
@@ -72,7 +72,10 @@ describe("report queries built on local data", () => {
       batch("e", "p3", 0, null);
 
       const rows = await q.fetchLowStockReportData();
-      expect(rows).toEqual([{ Product: "Amoxil 500mg", "In Stock": 7, "Reorder Level": 10, "Short By": 3, Unit: "Caps" }]);
+      expect(rows).toEqual([
+        { Product: "No reorder level", "In Stock": 0, "Reorder Level": 0, "Short By": 0, Unit: "Unit", Status: "Out of stock" },
+        { Product: "Amoxil 500mg", "In Stock": 7, "Reorder Level": 10, "Short By": 3, Unit: "Caps", Status: "Low" },
+      ]);
     });
   });
 

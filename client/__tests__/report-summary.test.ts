@@ -109,7 +109,9 @@ describe("getReportSummary", () => {
   });
 
   it("totals low stock, adjustments, returns, VAT and prescriptions", () => {
-    expect(byLabel(getReportSummary("low_stock", [{ "Short By": 3 }, { "Short By": 0 }]))).toEqual({ Products: 2, "Units short": 3 });
+    expect(
+      byLabel(getReportSummary("low_stock", [{ "Short By": 3, Status: "Low" }, { "Short By": 0, Status: "Out of stock" }])),
+    ).toEqual({ Products: 2, "Out of stock": 1, "Units short": 3 });
     expect(
       byLabel(getReportSummary("stock_adjustments", [{ Change: -2, Value: -100 }, { Change: 5, Value: 250 }])),
     ).toEqual({ Adjustments: 2, "Units removed": 2, "Units added": 5, "Net value": 150 });

@@ -77,7 +77,11 @@ export function getReportSummary(reportId: ReportId, rows: Row[]): ReportSummary
       return hasCost ? [...items, money("Value at cost", sumColumn(rows, "Cost Value"))] : items;
     }
     case "low_stock":
-      return [count("Products", rows.length), count("Units short", sumColumn(rows, "Short By"))];
+      return [
+        count("Products", rows.length),
+        count("Out of stock", rows.filter((row) => row.Status === "Out of stock").length),
+        count("Units short", sumColumn(rows, "Short By")),
+      ];
     case "stock_adjustments": {
       const changes = rows.map((row) => toNumber(row.Change));
       const items = [

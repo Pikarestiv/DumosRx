@@ -126,7 +126,7 @@ export const REPORT_CONFIG = config({
     label: "Low Stock & Reorder Report",
     filenamePrefix: "Low_Stock",
     fetch: () => fetchLowStockReportData(),
-    headers: ["Product", "In Stock", "Reorder Level", "Short By", "Unit"],
+    headers: ["Product", "Status", "In Stock", "Reorder Level", "Short By", "Unit"],
     dateColumns: [],
     totalColumns: ["Short By"],
     nameColumns: ["Product"],

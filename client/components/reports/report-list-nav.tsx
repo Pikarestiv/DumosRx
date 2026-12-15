@@ -34,7 +34,7 @@ export function ReportListNav({ catalog, selectedId, recentReports, onSelect }: 
       <SearchInput
         value={search}
         onChange={setSearch}
-        placeholder="Find a report: sales, stock, expenses..."
+        placeholder="Sales, stock, expenses..."
         aria-label="Find a report"
       />
 

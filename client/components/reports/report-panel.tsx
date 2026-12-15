@@ -143,7 +143,13 @@ export function ReportPanel({
             This report couldn&apos;t be read from this device. Try again, or restart the app if it keeps happening.
           </p>
         ) : (
-          <ReportTableView rows={visibleRows} headers={headers} onRowClick={onRowClick} />
+          <ReportTableView
+            rows={visibleRows}
+            headers={headers}
+            onRowClick={onRowClick}
+            emptyTitle={rows.length > 0 ? "No rows match your search" : "Nothing in this report yet"}
+            emptyDescription={rows.length > 0 ? "Clear the search box to see every row." : report.emptyHint}
+          />
         )}
       </div>
 

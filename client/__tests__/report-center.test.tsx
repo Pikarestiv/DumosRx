@@ -145,6 +145,14 @@ describe("ReportCenter", () => {
     expect(screen.queryByRole("heading", { name: "Top sellers" })).toBeNull();
   });
 
+  it("explains an empty report and what to try next", async () => {
+    fetchSalesReportData.mockResolvedValueOnce([]);
+    renderCenter();
+    await waitFor(() => expect(screen.getByText("Nothing in this report yet")).toBeTruthy());
+    expect(screen.getByText(/Try a longer period, All staff or All methods/)).toBeTruthy();
+    expect(screen.queryByText("Gross sales")).toBeNull();
+  });
+
   it("turns recent exports into chips that reopen the report", () => {
     localStorage.setItem(
       STORAGE_KEYS.recentDownloads,

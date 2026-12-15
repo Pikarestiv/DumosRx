@@ -11,9 +11,15 @@ test.describe('Reports Module', () => {
 
     // Default tab (no ?tab= param) is Operational Reports for admins (isAdmin ? "reports" :
     // Rationale: docs/CLIENT_COMMENTS.md#line-e2e-reports-spec-ts-L20
-    await expect(page.getByText('Detailed Sales Report', { exact: true })).toBeVisible();
-    await expect(page.getByText('Inventory Valuation', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Export$/i }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Detailed sales' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Inventory valuation' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Print \/ Export/i })).toBeVisible();
+    await expect(page.getByText(/^Generated \d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · /)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Inventory valuation' }).click();
+    await expect(page).toHaveURL(/report=stock_batches/);
+    await expect(page.getByRole('heading', { name: 'Inventory valuation' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /payment method/i })).toHaveCount(0);
 
     // Daily Close - visible to every role.
     await page.getByRole('tab', { name: /Daily Close/i }).click();

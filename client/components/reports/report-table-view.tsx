@@ -20,6 +20,8 @@ interface ReportTableViewProps {
   /** Given only for a report whose rows open a record of their own; without
    * it rows stay plain text and are neither focusable nor hoverable. */
   onRowClick?: (row: ReportRow) => void;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
 function cellText(value: unknown): string {
@@ -41,7 +43,7 @@ function comparableValue(value: unknown): string | number {
 
 // One generic on-screen renderer for every Report Center report:
 // Rationale: docs/CLIENT_COMMENTS.md#block-components-reports-report-table-view-tsx-L40
-export function ReportTableView({ rows, headers, onRowClick }: ReportTableViewProps) {
+export function ReportTableView({ rows, headers, onRowClick, emptyTitle, emptyDescription }: ReportTableViewProps) {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const columns = useMemo(
     () => headers ?? (rows.length > 0 ? Object.keys(rows[0]) : []),
@@ -65,8 +67,8 @@ export function ReportTableView({ rows, headers, onRowClick }: ReportTableViewPr
     return (
       <EmptyState
         icon={FileText}
-        title="Nothing to show"
-        description="No rows matched the selected date range and filters."
+        title={emptyTitle ?? "Nothing to show"}
+        description={emptyDescription ?? "No rows matched the selected date range and filters."}
       />
     );
   }

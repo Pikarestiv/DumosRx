@@ -98,7 +98,7 @@ describe("Reports page view_reports permission", () => {
     render(<ReportsPage />);
     expect(screen.queryByText("Branches")).toBeNull();
     expect(screen.getByRole("tab", { name: /Analytics/ }).getAttribute("data-state")).toBe("active");
-    expect(screen.getAllByText("analytics-panel")).toHaveLength(2);
+    expect(screen.getAllByText("analytics-panel")).toHaveLength(1);
   });
 
   it("keeps Branches reachable for a branch manager without view_reports", () => {

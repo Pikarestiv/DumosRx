@@ -7,11 +7,11 @@ import type { ReportFiltersValue } from "@/components/reports/report-filters-bar
 
 // All business logic for the Analytics/BI dashboard:
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-business-intelligence-dashboard-ts-L9
-export function useBusinessIntelligenceDashboard() {
+export function useBusinessIntelligenceDashboard(initialTab = "sales") {
   const [filters, setFilters] = useState<ReportFiltersValue>(() => ({ dateRange: defaultReportRange() }));
   // Owned here rather than left to Tabs' own defaultValue, so the data layer
   // can gate the reads that only feed one tab - see useBIData.
-  const [activeTab, setActiveTab] = useState("sales");
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [exporting, setExporting] = useState(false);
   const { exportReportCsv } = useReportExport();
 

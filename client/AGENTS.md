@@ -5837,10 +5837,14 @@ deliberately not built (see `docs/FEATURE_ROADMAP_SPEC.md`).
 `DayClosesView` (`components/reports/daily-close/`) lists days from
 `getDayCloseSummaries()` (sales, cash taken via the cash share, refunds, who
 sold) for a period, and opens a day through `?tab=daily_close&day=YYYY-MM-DD`. The page no longer has its own date picker.
-The Branches tab is gone: `FleetOverview` renders as a section of the
-Analytics tab, which shows for `view_reports` **or**
-`manage_store_settings`, each part behind its own key; `resolveReportsTab`
-maps old `?tab=branches` links to `analytics`. `FleetStatsTable` never shows
+The Branches tab is gone: `FleetOverview` is a **Branches sub-tab** of
+Analytics (the `branches` slot of `BusinessIntelligenceDashboard`, hiding the
+period filters and freshness note because the snapshot is account-wide; it
+used to sit under every tab). Analytics shows for `view_reports` **or**
+`manage_store_settings`, each part behind its own key; a branch manager
+without `view_reports` gets `FleetOverview` on its own. `resolveReportsTab`
+maps old `?tab=branches` links to `analytics`, and the page passes
+`initialTab="branches"` so they open that sub-tab. `FleetStatsTable` never shows
 an offline branch's figure without "as of its last sync" ("Not synced" when
 there is none).
 

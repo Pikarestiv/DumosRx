@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Download } from "lucide-react";
 import { useBusinessIntelligenceDashboard } from "@/lib/hooks/use-business-intelligence-dashboard";
@@ -18,22 +19,28 @@ import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { ReportFreshnessNote } from "@/components/reports/report-freshness-note";
 import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 
-export function BusinessIntelligenceDashboard() {
+interface BusinessIntelligenceDashboardProps {
+  branches?: ReactNode;
+  initialTab?: string;
+}
+
+export function BusinessIntelligenceDashboard({ branches, initialTab }: BusinessIntelligenceDashboardProps) {
   const canViewFinancialReports = useHasPermission("view_financial_reports");
   const canViewCost = useHasPermission("view_cost_fields");
   const { storeProfile } = useStore();
   const currencyCode = storeProfile?.currency;
   const money = (value: number) => formatReportMoney(value, currencyCode);
-  const bi = useBusinessIntelligenceDashboard();
+  const bi = useBusinessIntelligenceDashboard(initialTab);
   const { filters, setFilters, activeTab, setActiveTab, exporting, handleExportReports } = bi;
   const insights = useAnalyticsInsights(bi.dateFilter, bi.toFilter, activeTab);
   const grossProfit = bi.grossMarginKnown ? bi.grossProfit : null;
   const netProfit = bi.grossMarginKnown ? bi.netProfit : null;
   const freshness = useReportFreshness();
+  const onBranches = activeTab === "branches";
 
   return (
     <div className="space-y-5 p-1">
-      <div className="flex flex-col md:flex-row md:items-center gap-2.5">
+      {!onBranches && <div className="flex flex-col md:flex-row md:items-center gap-2.5">
         <ReportFiltersBar value={filters} onChange={setFilters} />
         {canViewFinancialReports && (
           <button
@@ -45,15 +52,13 @@ export function BusinessIntelligenceDashboard() {
             {exporting ? "Exporting..." : "Export Reports"}
           </button>
         )}
-      </div>
+      </div>}
 
-      <ReportFreshnessNote freshness={freshness} />
-
-
+      {!onBranches && <ReportFreshnessNote freshness={freshness} />}
 
       {/* Main Analytics Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-        <AnalyticsTabNav canViewFinancialReports={canViewFinancialReports} />
+        <AnalyticsTabNav canViewFinancialReports={canViewFinancialReports} showBranches={!!branches} />
 
         <TabsContent value="sales" className="space-y-6 mt-0">
           <SalesAnalyticsTab
@@ -109,6 +114,12 @@ export function BusinessIntelligenceDashboard() {
         <TabsContent value="staff" className="space-y-6 mt-0">
           <StaffPerformanceTab staff={insights.staffSummary} currencyCode={currencyCode} />
         </TabsContent>
+
+        {branches && (
+          <TabsContent value="branches" className="mt-0">
+            {branches}
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

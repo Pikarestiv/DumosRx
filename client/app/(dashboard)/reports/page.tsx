@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ReportCenter } from "@/components/reports/report-center";
 import dynamic from "next/dynamic";
@@ -47,12 +47,6 @@ export default function ReportsPage() {
 
   const canViewAnalytics = canViewReports || canViewBranches;
 
-  useEffect(() => {
-    if (tabParam !== "branches" || !canViewBranches) return;
-    const timer = setTimeout(() => document.getElementById("branches")?.scrollIntoView({ block: "start" }), 300);
-    return () => clearTimeout(timer);
-  }, [tabParam, canViewBranches]);
-
   const handleTabChange = (value: string) => {
     setActiveTab(value);
     router.push(`/reports?tab=${value}`, { scroll: false });
@@ -85,14 +79,16 @@ export default function ReportsPage() {
 
       {canViewAnalytics && (
         <TabsContent value="analytics" className="mt-0 border-none p-0 space-y-6">
-          {canViewReports && (
+          {canViewReports ? (
             <div className="relative w-full h-full min-h-[500px]">
               <LockedModuleOverlay featureName="Advanced Reports" featureKey="advanced_reports" />
-              <BusinessIntelligenceDashboard />
+              <BusinessIntelligenceDashboard
+                initialTab={tabParam === "branches" && canViewBranches ? "branches" : undefined}
+                branches={canViewBranches ? <FleetOverview /> : undefined}
+              />
             </div>
-          )}
-          {canViewBranches && (
-            <section id="branches" aria-label="Branches">
+          ) : (
+            <section aria-label="Branches">
               <FleetOverview />
             </section>
           )}

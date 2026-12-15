@@ -80,16 +80,16 @@ describe("Analytics dashboard view_financial_reports permission", () => {
     expect(hasPermission).toHaveBeenCalledWith("view_financial_reports");
   });
 
-  it("offers the Profit tab and the export with the key", () => {
+  it("offers the Profit & Loss tab and the export with the key", () => {
     render(<BusinessIntelligenceDashboard />);
-    expect(screen.queryByRole("tab", { name: "Profit" })).not.toBeNull();
+    expect(screen.queryByText("Profit & Loss")).not.toBeNull();
     expect(screen.queryByText("Export Reports")).not.toBeNull();
   });
 
-  it("hides the Profit tab and the export without the key", () => {
+  it("hides the Profit & Loss tab and the export without the key", () => {
     deny("view_financial_reports");
     render(<BusinessIntelligenceDashboard />);
-    expect(screen.queryByRole("tab", { name: "Profit" })).toBeNull();
+    expect(screen.queryByText("Profit & Loss")).toBeNull();
     expect(screen.queryByText("profit-loss-panel")).toBeNull();
     expect(screen.queryByText("Export Reports")).toBeNull();
   });
@@ -97,8 +97,8 @@ describe("Analytics dashboard view_financial_reports permission", () => {
   it("keeps the operational sub-tabs without the key", () => {
     deny("view_financial_reports");
     render(<BusinessIntelligenceDashboard />);
-    for (const name of ["Sales", "Stock", "Customers", "Staff"]) {
-      expect(screen.queryByRole("tab", { name })).not.toBeNull();
+    for (const name of ["Sales Analytics", "Stock Batch Insights", "Customer Behaviour", "Staff Performance"]) {
+      expect(screen.queryByText(name)).not.toBeNull();
     }
     expect(screen.queryByText("sales-panel")).not.toBeNull();
   });

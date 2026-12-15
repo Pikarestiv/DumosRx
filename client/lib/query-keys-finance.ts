@@ -97,6 +97,8 @@ export const biQueryKeys = {
 };
 
 export const dailyCloseQueryKeys = {
+  summaries: (from: string, to: string) =>
+    resource(["dailyCloseSummaries", from, to] as const, ["sales", "returns", "users"]),
   data: (reportDate: string) =>
     resource(["dailyCloseData", reportDate] as const, [
       "sales",

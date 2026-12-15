@@ -18,4 +18,9 @@ describe("in-app links into Reports", () => {
     expect(tab).toBeTruthy();
     expect(resolveReportsTab(tab ?? "", true, "reports", true)).toBe(tab);
   });
+
+  it("sends the retired Branches tab to Analytics for a user who may see it", () => {
+    expect(resolveReportsTab("branches", false, "daily_close", true)).toBe("analytics");
+    expect(resolveReportsTab("branches", true, "reports", false)).toBe("reports");
+  });
 });

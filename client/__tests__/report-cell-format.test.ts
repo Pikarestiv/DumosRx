@@ -16,9 +16,15 @@ describe("formatReportCell", () => {
   });
 
   it("shortens a receipt number to what people read off a receipt", () => {
-    expect(formatReportCell("Transaction #", "TXN-0EE664AB12CD", layout, "NGN")).toBe("0EE664AB");
+    expect(formatReportCell("Transaction #", "TXN-0EE664AB12CD", layout, "NGN")).toBe("…64AB12CD");
     expect(shortReceiptNumber("R-0101")).toBe("R-0101");
     expect(shortReceiptNumber("TXN-1734274567890")).toBe("…74567890");
+    expect(shortReceiptNumber("TXN-AB12")).toBe("…AB12");
+  });
+
+  it("keeps the end of a long receipt number so receipts sharing a prefix stay distinct", () => {
+    expect(shortReceiptNumber("TXN-ABCD1234-0001")).not.toBe(shortReceiptNumber("TXN-ABCD1234-0002"));
+    expect(shortReceiptNumber("TXN-ABCD1234-0002")).toBe("…234-0002");
   });
 
   it("passes other columns through as text", () => {

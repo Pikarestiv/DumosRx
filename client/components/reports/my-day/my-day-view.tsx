@@ -40,7 +40,7 @@ export function MyDayView({ initialDay }: { initialDay: string }) {
   const [day, setDay] = useState(initialDay);
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
-  const data = useDailyCloseData(day, false, user?.id);
+  const data = useDailyCloseData(day, false, user?.id, !!user?.id);
   const money = (n: number) => formatReportMoney(n, data.currencyCode);
   const staffName = user ? `${user.first_name} ${user.last_name ?? ""}`.trim() : "Me";
   const { salesToday } = data;

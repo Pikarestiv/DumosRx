@@ -86,10 +86,10 @@ describe("DayPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /^Cash ₦/ }));
     expect(screen.getByText("Sales on 14/12/2026")).toBeTruthy();
-    expect(screen.getByText("AAAA1111")).toBeTruthy();
+    expect(screen.getByText("…AAAA1111")).toBeTruthy();
     expect(screen.getByText("VISITA SOAP BIG, 5ML SYRINGE")).toBeTruthy();
     expect(screen.getAllByText("Split").length).toBeGreaterThan(0);
-    expect(screen.getByText("BBBB2222")).toBeTruthy();
+    expect(screen.getByText("…BBBB2222")).toBeTruthy();
     expect(screen.queryByText("CCCC3333")).toBeNull();
   });
 

@@ -36,9 +36,9 @@ export function useDayCloses() {
   const selectedDay = view.mode === "day" ? view.day : null;
   const [range, setRange] = useState<DateRangeValue>(() => defaultReportRange());
 
-  const { from, to } = toQueryRange(range);
+  const { from, to } = toQueryRange({ from: range.from, to: range.to ?? today });
   const queryFrom = from ?? new Date(0).toISOString();
-  const queryTo = to ?? new Date().toISOString();
+  const queryTo = to as string;
   const summaries = useQuery({
     ...queryKeys.dailyClose.summaries(queryFrom, queryTo),
     queryFn: () => getDayCloseSummaries(queryFrom, queryTo),

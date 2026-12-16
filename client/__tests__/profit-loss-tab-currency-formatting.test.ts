@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 
-// Regression test for a formatting inconsistency found while smoke-testing Reports > Analytics & Insights > Profit & Loss:
+// Regression test for a formatting inconsistency found while smoke-testing Reports > Analytics > Profit & Loss:
 // Rationale: docs/CLIENT_COMMENTS.md#line-__tests__-profit-loss-tab-currency-formatting-test-ts-L5
 
 describe('Profit & Loss tab currency formatting', () => {

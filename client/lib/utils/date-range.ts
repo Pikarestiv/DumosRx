@@ -16,3 +16,16 @@ export function toQueryRange(range: DateRangeValue): { from?: string; to?: strin
     to: range.to ? endOfLocalDay(range.to) : undefined,
   };
 }
+
+export const DEFAULT_REPORT_RANGE_DAYS = 30;
+
+export function lastDaysRange(days: number, today: Date = new Date()): DateRangeValue {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1));
+  return { from: iso(start), to: iso(today) };
+}
+
+export function defaultReportRange(today: Date = new Date()): DateRangeValue {
+  return lastDaysRange(DEFAULT_REPORT_RANGE_DAYS, today);
+}

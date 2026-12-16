@@ -29,7 +29,7 @@ const SYNC_OVERDUE_MS = 30 * 60 * 1000;
 
 export type SyncConnectionStatus = "online" | "offline" | "syncing" | "error";
 
-function useSyncQueueCount() {
+export function useSyncQueueCount() {
   const { data, refetch } = useQuery({
     ...queryKeys.sync.queueCount(),
     queryFn: () => getSyncQueueCount(),

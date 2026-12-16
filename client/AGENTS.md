@@ -4859,8 +4859,8 @@ picture rather than two halves:
 
 - `view_reports` ("View Reports & Analytics") — **does the Report Center /
   Analytics half of the Reports page exist for this role at all**.
-  `app/(dashboard)/reports/reports-tab-nav.tsx` gates the "Operational
-  Reports" and "Analytics & Insights" triggers and
+  `app/(dashboard)/reports/reports-tab-nav.tsx` gates the "All
+  reports" and "Analytics" triggers and
   `app/(dashboard)/reports/page.tsx` gates both `<TabsContent>` panels
   **and** the `?tab=` resolution, which is the real gate — `/reports?tab=reports`
   is typeable, so hiding the trigger alone is not one. Without the key the
@@ -4885,14 +4885,10 @@ picture rather than two halves:
   `report-view-dialog.tsx` as `canExport` so the in-dialog copies of those
   actions can't be the way round it. The "View" action is deliberately *not*
   gated on it — reading a report on screen is `view_reports`, taking a copy
-  off the device is `export_reports`. **Known gap**: the Analytics
-  dashboard's own "Export Reports" button
-  (`business-intelligence-dashboard.tsx`) downloads the profit-loss CSV and
-  has never been under `export_reports`; it is now under
-  `view_financial_reports`, which is the narrower of the two for that
-  button, but a role with the P&L right and no export right can still take
-  that one CSV. Add `export_reports` to it in whatever change next touches
-  that toolbar.
+  off the device is `export_reports`. The Analytics dashboard's own
+Print / Export menu (`business-intelligence-dashboard.tsx`) is under
+`export_reports` too (it was an ungated profit-loss CSV button until
+2026-12-16).
 - `view_financial_reports` ("View Financial Reports (P&L, Margins)") — the
   **margin-revealing slice** of everything `view_reports` opens, and the
   reports-side extension of `view_cost_fields`: a role that may not see a
@@ -4902,7 +4898,7 @@ picture rather than two halves:
   tagged "Financial", are operational and stay);
   `components/analytics/analytics-tab-nav.tsx` drops the "Profit & Loss"
   sub-tab; `business-intelligence-dashboard.tsx` drops its `<TabsContent>`
-  and the "Export Reports" button; and `components/analytics/bi-key-metrics.tsx`
+  and the export on that tab; and `components/analytics/bi-key-metrics.tsx`
   drops the "Net Profit" card, which is the same figure condensed, taking
   its column with it via `METRIC_GRID_COLS` (a literal-class lookup, same
   mechanism as `CATALOG_GRID_COLS`) rather than leaving a gap. No `?tab=`
@@ -5737,63 +5733,201 @@ caller may not be able to grant, and would hit the same silent
 ## Reports: on-screen view
 
 Every Report Center report returns the same pre-labelled
-`Record<string, unknown>[]` from `useReportExport`'s `getRows()`, so one
+`Record<string, unknown>[]` from `useReportExport`'s `getRows()`, and one
 generic `components/reports/report-table-view.tsx` (column-driven, wired to
-`useSortableData` + `SortableHeaderCell`) renders all six on screen behind
-the card's "View" action, with Export/Print repeated inside the view.
-Column order comes from `getReportHeaders(reportId)` so the view, the CSV
-and the PDF can't drift. `fetchSalesReportData` now also selects a
-"Cashier" column (`LEFT JOIN users`), which the export formats already
-carried a *filter* for but never showed.
+`useSortableData` + `SortableHeaderCell`) renders all six. Column order comes
+from `getReportHeaders(reportId)` so the view, the CSV and the PDF can't
+drift. `fetchSalesReportData` also selects a "Cashier" column (`LEFT JOIN
+users`).
 
-### Searching and re-filtering from inside the view (2026-09-29)
+### Report list and inline panel (2026-12-15 redesign)
 
-The filters used to live only on the Report Center card: they were captured
-in a closure when "View" was clicked and baked into the one `getRows()` call
-behind the modal, so changing anything meant closing the modal, changing the
-card, and clicking View again. `report-view-dialog.tsx` now carries both
-kinds of control itself, and the distinction between them is the thing to
-preserve:
+Spec: `docs/superpowers/specs/2026-12-15-reports-redesign-design.md`. The card
+grid, the View dialog and the Recent Downloads card are gone.
 
-- **Search filters the rows already on screen.** One `SearchInput` over
-  `genericFuzzySearch` (`lib/utils/search.ts`, the same utility the product
-  catalog and customer directory use), across every visible column, with no
-  query behind it. It renders for **every** report, including the two that
-  take no parameters at all.
-- **Date range / staff / payment method re-fetch.** They call the *same*
-  `getRows()` machinery the card's exports use: the dialog raises
-  `onFiltersChange`, and `report-center.tsx`'s `loadViewRows(reportId,
-  filters)` — which `openView` also calls — does the fetch and flips the
-  existing `isLoading`, so a re-fetch shows the same spinner the first load
-  does. The filter controls stay mounted while it runs; only the table is
-  replaced.
+- **The list is `lib/constants/report-catalog.ts`.** `getReportCatalog()`
+  groups reports by area (Sales, Inventory, Customers, Finance) and applies
+  the permission rules: Profit & loss only with `view_financial_reports`;
+  the stock report is titled "Stock levels" without `view_cost_fields`.
+  `findReportEntry()` resolves the URL's `report` param **through** the
+  catalog, so a shared link can't open a report the viewer can't see. Each
+  entry carries its own `emptyHint`, shown when the report has no rows.
+- **State lives in `lib/hooks/use-report-center.ts`.** The open report is in
+  the URL (`/reports?tab=reports&report=sales`); below `lg` there is no
+  default, so the list and the report are separate screens and the panel's
+  back button clears the param (`router.replace`). Rows load through
+  TanStack Query (`queryKeys.bi.reportRows`), so a filter change re-fetches
+  and a sync invalidates them. Filters are kept per report in a `Map` for the
+  session: switching reports doesn't carry one report's staff filter into
+  another.
+- **Which filters render is still `REPORT_CONFIG`.**
+  `reportSupportsDateRange()` / `reportSupportsSalesFilters()` decide; the
+  period control is the existing `DateRangePicker` (presets plus a calendar,
+  where a single day is a valid range).
+- **Search filters the rows already on screen** (`genericFuzzySearch`), with
+  no query behind it.
+- **Freshness note and "Generated" line** come from
+  `lib/utils/report-run-description.ts`. The note reads the last sync time
+  and the sync queue count (`useSyncQueueCount`, now exported from
+  `use-sync-indicator-state.ts`); the queue holds every pending change, not
+  just sales, so the copy says "changes". The "Generated" line uses the
+  query's `dataUpdatedAt`, not render time.
+- **Summary totals** come from `lib/utils/report-summary.ts`, computed from
+  the rows on screen. A Profit & Loss month whose profit is "Unknown" makes
+  the summed net profit Unknown rather than a partial sum. Detailed sales'
+  "Refunded" is what was refunded *on these sales*, at any time, because that
+  is what the row's Refunded column holds.
+- **Recent chips** are built from the existing recent-downloads list in
+  localStorage (matched by the export label), so they open a report the
+  viewer exported recently, with fresh data and default filters.
+- **Payment method labels** come from `PAYMENT_METHOD_OPTIONS`
+  (`payment-method-select.tsx`): "On credit (owed)" and "Split" instead of
+  "Credit" and "Mixed". The values sent to the query are unchanged, and
+  filtering by Cash still excludes split sales (deferred, see the spec).
 
-**Which controls render is read from `REPORT_CONFIG`, not a second list.**
-`reportSupportsDateRange()` / `reportSupportsSalesFilters()`
-(`lib/hooks/use-report-export.ts`) expose the `takesDateRange` /
-`takesSalesFilters` flags that the export path already ran on, so the view
-cannot drift from what the query actually accepts. Today that means: Detailed
-Sales, Top Sellers and Profit & Loss get date + staff + payment; Expense
-Categories gets date only; Inventory Valuation and Customer Loyalty (pure
-point-in-time snapshots) get neither, only the search box. A report whose
-query gains or loses a dimension gets the right controls by changing that one
-config entry. `ReportFiltersBar` grew `showDateRange`/`showStaff`/
-`showPaymentMethod` (default `true`, so the card and Analytics are untouched)
-plus a `compact` variant for the narrower modal row.
+### Analytics: daily sales bars (2026-12-15)
 
-**The modal's filters are independent of the card's, seeded from them.** It
-opens pre-populated with whatever the card had when "View" was clicked and
-owns its state from then on: adjusting inside the modal never moves the card
-behind it, and the card re-rendering never resets the modal. The seeding is a
-`key={viewing.id}` remount in `report-center.tsx`, not a sync effect — an
-effect that copied the prop back into state would undo the user's in-modal
-change on any unrelated parent render. The reasoning: the card's filters are
-"what the next export will use" and are shared by six reports at once, while
-the modal's are "what I'm looking at right now" in one of them; silently
-rewriting the card from a modal would change what the other five reports'
-Export buttons do. The amber Profit & Loss note is computed from the
-**modal's** filters while it is open, so the banner always describes the rows
-actually on screen.
+`SalesTrendCard` shows one bar per day when the period is 92 days or fewer
+(`buildDailySeries` in `lib/utils/daily-sales-series.ts` returns `null`
+beyond that, and the query is not run), and the monthly bars otherwise. Every
+day in the range gets a bar, zero where nothing sold. The daily figure is
+gross `total_amount` per local day (`getDailySalesTotals`), before refunds,
+and the card says so; the monthly bars stay net of VAT and refunds.
+
+### Payment method filters and split sales (2026-12-15)
+
+`salesFilterClause()` (`lib/db/queries/report-helpers.ts`) returns a `share`
+SQL expression next to `clause`/`params`: the part of each sale paid by the
+filtered method, built by `paymentMethodShareSql()`
+(`payment-method-share-sql.ts`). It is `1.0` for a sale paid wholly that way,
+the method's share of `payment_details.splits` for a `mixed` sale (with
+`change_given` taken off the cash splits, because splits record what was
+tendered), and `1.0` everywhere when no method is chosen. The method is a
+whitelisted literal (`cash`/`card`/`transfer`/`credit`), never user text;
+any other value ("mixed", legacy values) falls back to an exact match.
+**Every sale-level money aggregate in a filterable query must be multiplied
+by `share`** (revenue, tax, COGS, refunds, uncosted revenue via the `weight`
+argument of `UNCOSTED_REVENUE_SQL` / `RETURNED_UNCOSTED_REVENUE_SQL`); counts
+are not. `transfer` also matches legacy `mobile`. Detailed Sales adds a
+"Paid by Method" column (`PAID_BY_METHOD_COLUMN`) only when filtered, and its
+summary uses it. `getPaymentMethodBreakdown()` uses the same share for the
+Analytics "How customers paid" card, so its buckets add up to total sales.
+Pinned by `__tests__/split-payment-method-filter.test.ts`.
+
+### Report config and the newer reports (2026-12-15)
+
+`REPORT_CONFIG` moved to `lib/constants/report-config.ts`. Per-report
+`costColumns` (stripped from rows and headers without `view_cost_fields`),
+`nameColumns` (uppercase-display), `dateColumns` (DD/MM/YYYY) and
+`dateTimeColumns` (DD/MM/YYYY HH:mm) replace the old hard-coded lists. The
+six reports added on 2026-12-15 live in `lib/db/queries/reports-extended.ts`:
+near-expiry (90 days, `NEAR_EXPIRY_WINDOW_DAYS`), low stock (same rules as
+`getLowStockAlerts`, no LIMIT), stock adjustments (`stock_adjustment` and
+`stock_audit` movements only), returns & refunds, VAT summary, prescriptions
+dispensed (catalog shows it only when `storeType === "pharmacy"`). Pinned by
+`__tests__/new-report-queries.test.ts`. The controlled drugs register is
+deliberately not built (see `docs/FEATURE_ROADMAP_SPEC.md`).
+
+### Daily Close is a list of days; Branches lives in Analytics (2026-12-15)
+
+`DayClosesView` (`components/reports/daily-close/`) lists days from
+`getDayCloseSummaries()` (sales, cash taken via the cash share, refunds, who
+sold) for a period, and opens a day through `?tab=daily_close&day=YYYY-MM-DD`. The page no longer has its own date picker.
+The Branches tab is gone: `FleetOverview` is a **Branches sub-tab** of
+Analytics (the `branches` slot of `BusinessIntelligenceDashboard`, hiding the
+period filters and freshness note because the snapshot is account-wide; it
+used to sit under every tab). Analytics shows for `view_reports` **or**
+`manage_store_settings`, each part behind its own key; a branch manager
+without `view_reports` gets `FleetOverview` on its own. `resolveReportsTab`
+maps old `?tab=branches` links to `analytics`, and the page passes
+`initialTab="branches"` so they open that sub-tab.
+
+Analytics has the same Print / Export menu as the reports (`ReportExportMenu`:
+Print, Download PDF, Download CSV) on every sub-tab, gated by `export_reports`.
+Sales, Profit & Loss, Stock and Customers export the matching report
+(`sales`, `profit-loss`, `stock_batches`, `customers`) through
+`useReportExport`; Staff and Branches have no report, so they use
+`TableExportMenu` (`components/reports/table-export-menu.tsx`, helpers in
+`lib/utils/table-export.ts`), which prints the on-screen table or builds a PDF
+or CSV from display rows (CSV keeps plain numbers). The Daily Close day list
+uses the same component. The button used to export Profit & Loss from every
+tab. `FleetStatsTable` never shows
+an offline branch's figure without "as of its last sync" ("Not synced" when
+there is none).
+
+### Report table formatting, totals and shared period (2026-12-15, round 3)
+
+`lib/utils/report-cell-format.ts` owns on-screen cell text: `formatReportMoney`
+(the one rounding rule for every Reporting Center surface, whole naira for
+NGN), `shortReceiptNumber` (display only, `…` plus the last 8 characters of a
+`TXN-` reference; drill-down and exports keep the full
+`transaction_number`) and `reportTotals` (sums a report's `totalColumns`,
+"Unknown" when any value is non-numeric). Per-report `moneyColumns`,
+`totalColumns` and `wideColumns` live in `REPORT_CONFIG`;
+`getReportLayout(reportId, headers)` filters them to the visible headers so a
+cost column hidden by `view_cost_fields` never reaches the totals. PDFs get
+formatted money (`formatMoneyForPrint`), CSVs keep raw numbers. Every report and
+table CSV (`formatCsv`, `rowsToCsv`) escapes cells with `csvEscapeField`
+(`lib/utils/spreadsheet-io.ts`): quotes on `,` `"` CR or LF, and a `'` before a
+text cell starting `=` `+` `-` `@` (numbers, negatives included, pass through).
+Report exports default to `canViewCost: false`; Report Center and Analytics pass
+`view_cost_fields`. Detailed Sales
+selects the full `transaction_date` (shown DD/MM/YYYY HH:mm) and an `Items`
+column (correlated `GROUP_CONCAT` over `sale_items`). Every default period is
+`defaultReportRange()` (`lib/utils/date-range.ts`, last 30 days counting today),
+which the date-range picker's "Last 30 days" preset also uses.
+
+### Daily Close day page and the staff My day page (2026-12-15, round 3)
+
+`getDayCloseSummaries` returns every day of a period of 92 days or fewer
+(quiet days included; longer periods list active days only) with split-aware
+cash/transfer/card/credit, refunds and cash paid out (cash or blank-method
+expenses). `DayPage` (`components/reports/daily-close/day-page.tsx`) replaces
+`DailyCloseReport`, its header banner (Backup / Cloud Sync buttons) and the
+metric cards: nine tappable numbers computed with `salePaymentParts`
+(`lib/utils/sale-payment-parts.ts`, the JS twin of the SQL share: change comes
+off the cash splits, parts always add up to the sale). Profit there follows
+`view_financial_reports`. `SalesListModal` filters with `saleUsesMethod`, so
+"Cash" includes split sales. `getDailyCloseData(reportDate, storeType, userId?)`
+and `getCashExpensesForDate(reportDate, userId?)` take an optional staff id;
+`/my-day` (`components/reports/my-day/`) passes the signed-in user, is gated by
+`run_daily_close`, never shows profit, and shares a text summary through
+`WHATSAPP_SHARE_URL`. The sidebar and End of Day quick action send users
+without `view_reports` there.
+
+### Daily Close lands on today (2026-12-15, round 4)
+
+`resolveDailyCloseView` (`lib/hooks/use-day-closes.ts`) decides what
+`/reports?tab=daily_close` shows: today's day page by default, the day in
+`day=YYYY-MM-DD` (future or malformed falls back to today), or the list when
+`view=days`. `dailyCloseHref` builds every link (today has no `day` param so a
+bookmarked link follows the calendar) and every move is a `router.push`, so
+browser back/forward retrace the visits. Pinned by
+`__tests__/daily-close-landing.test.ts`.
+
+### Product names follow the till's capitalisation rule (2026-12-15, round 4)
+
+Product and category names are stored lowercase; the till shows them through
+`useUppercaseDisplayClass` / `useDisplayName` (`lib/hooks/use-uppercase-display.ts`).
+Every Reporting Center surface that prints a name uses the same rule:
+`REPORT_CONFIG.nameColumns` (now also the `Items` column of Detailed Sales,
+Returns & refunds and Prescriptions dispensed, which applies to their CSV/PDF
+exactly as it already did for Product columns), `useDisplayName` on the
+Analytics Stock lists, the Daily Close day page, its sales list and My day.
+Pinned by `__tests__/reports-till-capitalisation.test.tsx`.
+
+### Analytics tabs have their own numbers (2026-12-15, round 3)
+
+`BIKeyMetrics` is gone. Each tab renders a `KpiRow` built by
+`components/analytics/tab-kpis.ts`; tab-only reads come from
+`useAnalyticsInsights` (gated by the active tab): hours
+(`busiestWindows`, three-hour clock ranges), customer summary, staff summary
+(refunds by the person who processed them, discounts, cash they paid out; no
+voids because none exist), restock list (`fetchLowStockReportData`, which now
+includes any tracked product with nothing on hand) and expiring-soon (60 days).
+`useStockBatchAlerts` and `usePurchasePatterns` were removed with the old
+tabs. The P&L trend chart needs 3+ months; category cards hide while every
+category is Uncategorized.
 
 ### Report row drill-down: a row opens its own record (2026-10-14)
 
@@ -8794,7 +8928,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - **Scope chips mark real data scope:** the colour theme and Sync automatically are `stores` columns, so they carry "Every device at this branch" inside This device pages; "Let staff request transfers" (`stores.staff_can_request_transfers`) lives on Checkout, whose scope it matches; paper width is device-local.
 - **Data & sync:** `DataSettingsBackups` asks before every restore. A web restore that saved its pre-restore snapshot calls `offerRestoreUndo()` (sessionStorage), and the page shows an "Undo restore" banner until the tab closes. The snapshot itself stays in IndexedDB until the next restore. The desktop app keeps no undo. Unsynced local changes are lost on restore, which the confirm says.
 - **Roles:** `RolesPanel` shows one role at a time (`RoleDetail`, `RolePermissionGroups`), with labels from `role-labels.ts`. Edit permissions saves the whole set in one `setPermissions` write. A role's permissions reach a device when that device next syncs (`auth-context` reloads the group on `syncCompleted`). Compare all roles shows the old `PermissionMatrix`.
-- **Moved:** Currency and VAT to Business info (`TaxCurrencySection`), reseller commission to Checkout (`ResellerCommissionRow`), contact specialist to Billing (and, for every role, to Help & support; `ACCOUNT_MANAGER_ROUTE` is where the help page and Online store send people), storefront and Online payments to Online store, fleet KPIs and Send daily summary to Reports > Branches (`/reports?tab=branches`, `manage_store_settings`). The Subscription & Billing card on App & updates and the staff stat cards were removed; Deleted staff is a Status filter value.
+- **Moved:** Currency and VAT to Business info (`TaxCurrencySection`), reseller commission to Checkout (`ResellerCommissionRow`), contact specialist to Billing (and, for every role, to Help & support; `ACCOUNT_MANAGER_ROUTE` is where the help page and Online store send people), storefront and Online payments to Online store, fleet KPIs and Send daily summary to Reports > Branches (`/reports?tab=branches`, `manage_store_settings`; since 2026-12-15 a section of the Analytics tab, and that link opens it). The Subscription & Billing card on App & updates and the staff stat cards were removed; Deleted staff is a Status filter value.
 - **Security:** a Sign-in card (PIN with an inline Cancel / Save changes form; Auto-lock dropdown, pattern A) and a Devices card. Each device row (`device-row.tsx`) shows the server `device_label` (owner nickname or sniffed label, else the UA guess), a "This device" badge, "Works as {branch}" from `GET /sessions` `store_name` (the device's `user_devices.store_id`; the current device uses the active branch), last active as DD/MM/YYYY HH:mm, and ID · IP in monospace. Other devices get a ⋯ menu: Rename (owner only, once the device has synced: `PUT /sessions/{id}/name`, which writes `device_nicknames`) and Sign out. "Sign out all other devices" asks first. Link a new device (owner only) picks the branch when there is more than one; the code is tied to that branch and works only on a device that presents the same `X-Store-Id`.
 - **Follow-up layout fixes (2026-12-10):** the desktop rail is one white bordered card (`rounded-xl`, flat rows, `rounded-lg` active pill, dividers between groups, none before Danger zone). Mobile Roles picks the role from a labelled Select; the role list shows from `lg`. Mobile Receipts puts "Preview · 80 mm roll" first with a Show / Hide button (`ReceiptPreview` `expanded`, `onToggle`); from `lg` the preview always shows. Branch rows show sync status under the name and details. Receiving accounts' + Add account sits under its description. `SettingRow inline` keeps a button on its text's line (Data & sync rows). Staff rows put Edit, Disable sign-in / Turn sign-in back on and Delete in one ⋯ menu (`staffRowMenu`); none for the owner or default-admin. Business type dialogs keep Cancel and the primary action on one row at the bottom right.
 - **Wrap rule (2026-12-10):** a control beside a title or description wraps *under* its text when the row is narrower than 480px, and the text keeps the full width; from 480px it sits beside. One shared pattern does it: `WRAP_ROW` on the flex row (a named `@container/row`) and `WRAP_ROW_TEXT` on the text block (`basis-full`, `@min-[30rem]/row:basis-0`). A row holding a `Switch` keeps it beside at every width (`group-has-[[data-slot=switch]]`). `SettingRow`, `SettingsCardHeader` and `SettingsLinkCard` use it, as do the hand-built rows in Staff, Roles, Branches, Business type, Online store, Billing, Data & sync and the account manager card. Use the constants for any new row rather than a per-page breakpoint.

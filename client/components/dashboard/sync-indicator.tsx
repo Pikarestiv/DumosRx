@@ -9,7 +9,7 @@ import {
 } from "../ui/tooltip";
 import { AuthModal } from "./auth-modal";
 import { cn } from "@/lib/utils";
-import { formatDistanceSafe } from "@/lib/utils/date-utils";
+import { compactSyncAge, formatDateSafe, formatDistanceSafe } from "@/lib/utils/date-utils";
 import { useSyncIndicatorState } from "@/lib/hooks/use-sync-indicator-state";
 import { getSyncStatusConfig } from "./sync-indicator-status-config";
 
@@ -178,8 +178,8 @@ export function SyncIndicator({ collapsed = false, isMobileHeader = false }: { c
                     collapsed ? "max-h-0 opacity-0" : "max-h-5 opacity-100",
                   )}
                 >
-                  <p className="text-[10px] text-sidebar-foreground/70 font-medium whitespace-nowrap">
-                    Last synced {!!(lastSync) && formatDistanceSafe(lastSync).replace('about ', '').replace('less than a minute', '1 min') + " ago"}
+                  <p className="text-[10px] text-sidebar-foreground/70 font-medium truncate" title={lastSync ? formatDateSafe(lastSync, "dd/MM/yyyy HH:mm", "") : undefined}>
+                    Last synced {!!(lastSync) && `${compactSyncAge(formatDistanceSafe(lastSync))} ago`}
                     {!(lastSync) && "never"}
                   </p>
                 </div>

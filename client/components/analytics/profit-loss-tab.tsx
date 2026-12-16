@@ -5,12 +5,8 @@ import {
   Calculator, 
   ArrowDownRight,
   PackageX,
-  PieChart as PieChartIcon
 } from "lucide-react";
 import { 
-  PieChart, 
-  Pie, 
-  Cell, 
   XAxis, 
   YAxis, 
   CartesianGrid, 
@@ -27,6 +23,11 @@ import { formatMetricCurrency, getCurrencySymbol, isCfaSuffixCurrency } from "@/
 import { formatKnownMoney, UNCOSTED_NOTE, UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import { useStore } from "@/lib/context/store-context";
 import type { MonthlySalesDataPoint } from "@/lib/types/analytics";
+import { whereEachHundredWent } from "@/lib/utils/analytics-insights";
+import { KpiRow, type Kpi } from "./kpi-row";
+import { WhereEachHundredCard } from "./where-each-hundred-card";
+
+const MIN_TREND_POINTS = 3;
 
 interface ProfitLossTabProps {
   grossSales: number;
@@ -38,6 +39,7 @@ interface ProfitLossTabProps {
   netProfit: number | null;
   uncostedRevenue: number;
   monthlySalesData: MonthlySalesDataPoint[];
+  kpis: Kpi[];
 }
 
 const chartConfig = {
@@ -64,7 +66,8 @@ export function ProfitLossTab({
   grossProfit,
   netProfit,
   uncostedRevenue,
-  monthlySalesData
+  monthlySalesData,
+  kpis,
 }: ProfitLossTabProps) {
   const { storeProfile } = useStore();
   const currencyCode = storeProfile?.currency;
@@ -76,6 +79,7 @@ export function ProfitLossTab({
   const currencyIsSuffix = isCfaSuffixCurrency(currencyCode);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5">
+      <KpiRow kpis={kpis} />
       <Card className="p-5 border shadow-sm rounded-2xl">
         <div>
           <div className="flex items-center gap-2 mb-0.5">
@@ -149,60 +153,12 @@ export function ProfitLossTab({
         </div>
       </Card>
 
-      <Card className="p-5 border shadow-sm rounded-2xl">
-        <div className="flex items-center gap-2 mb-5">
-          <PieChartIcon className="w-4 h-4 text-primary" />
-          <div className="text-[13.5px] font-bold uppercase tracking-wide">Burn Distribution</div>
-        </div>
-        <div className="h-[180px] w-full mb-4">
-          <ChartContainer config={chartConfig} className="h-full w-full">
-            <PieChart>
-              <Pie
-                data={[
-                  { name: 'COGS', value: totalCogs },
-                  { name: 'Expenses', value: totalExpenses },
-                  { name: 'Net Profit', value: Math.max(0, netProfit ?? 0) }
-                ]}
-                cx="50%"
-                cy="50%"
-                innerRadius={50}
-                outerRadius={70}
-                paddingAngle={5}
-                dataKey="value"
-              >
-                <Cell key="cell-0" fill="#0ea5e9" className="stroke-transparent" />
-                <Cell key="cell-1" fill="#f59e0b" className="stroke-transparent" />
-                <Cell key="cell-2" fill="#10b981" className="stroke-transparent" />
-              </Pie>
-              <ChartTooltip content={<ChartTooltipContent />} />
-            </PieChart>
-          </ChartContainer>
-        </div>
-        <div className="flex flex-col gap-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-sky-500"></div>
-              <div className="text-[12px] text-muted-foreground">Stock Batch Cost</div>
-            </div>
-            <div className="text-[12.5px] font-semibold">{share(totalCogs)}</div>
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-amber-500"></div>
-              <div className="text-[12px] text-muted-foreground">Operating Exp.</div>
-            </div>
-            <div className="text-[12.5px] font-semibold">{share(totalExpenses)}</div>
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
-              <div className="text-[12px] font-semibold text-emerald-600">NET PROFIT</div>
-            </div>
-            <div className="text-[12.5px] font-bold text-emerald-600">{share(netProfit)}</div>
-          </div>
-        </div>
-      </Card>
+      <WhereEachHundredCard
+        split={whereEachHundredWent({ sales: costedSales, costOfGoods: totalCogs, expenses: totalExpenses })}
+        currencySymbol={currencySymbol}
+      />
 
+      {monthlySalesData.length >= MIN_TREND_POINTS && (
       <Card className="p-5 border shadow-sm rounded-2xl lg:col-span-2">
         <div className="text-[14.5px] font-semibold mb-0.5">Financial Health Over Time</div>
         <div className="text-[12px] text-muted-foreground mb-5">Revenue vs. net profit across recent months</div>
@@ -252,6 +208,7 @@ export function ProfitLossTab({
           </ChartContainer>
         </div>
       </Card>
+      )}
     </div>
   );
 }

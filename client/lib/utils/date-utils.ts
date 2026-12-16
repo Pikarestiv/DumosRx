@@ -154,3 +154,10 @@ export const parseDDMMYYYYToDate = (dateStr: string): Date | null => {
   }
   return null;
 };
+
+export const compactSyncAge = (distance: string): string =>
+  distance
+    .replace(/^about /, "")
+    .replace(/^less than a minute$/, "1 min")
+    .replace(/ minutes?$/, " min")
+    .replace(/ hours?$/, " h");

@@ -1,0 +1,156 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  reportSupportsDateRange,
+  reportSupportsSalesFilters,
+  useReportExport,
+  type RecentDownload,
+  type ReportId,
+} from "@/lib/hooks/use-report-export";
+import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
+import { findReportEntry, getReportCatalog } from "@/lib/constants/report-catalog";
+import { queryKeys } from "@/lib/query-keys";
+import { useStore } from "@/lib/context/store-context";
+import { defaultReportRange, toQueryRange } from "@/lib/utils/date-range";
+import type { ReportFiltersValue } from "@/components/reports/report-filters-bar";
+
+export type ReportAction = "csv" | "pdf" | "print";
+
+const RECENT_CHIP_LIMIT = 3;
+
+export function defaultReportFilters(): ReportFiltersValue {
+  return { dateRange: defaultReportRange() };
+}
+
+type CatalogEntry = ReturnType<typeof getReportCatalog>[number]["reports"][number];
+
+function recentReportChips(
+  catalog: ReturnType<typeof getReportCatalog>,
+  reportList: { id: ReportId; label: string }[],
+  downloads: RecentDownload[],
+) {
+  const entries = catalog.flatMap((group) => group.reports);
+  const byLabel = new Map<string, CatalogEntry>(
+    reportList.flatMap(({ id, label }) => {
+      const entry = entries.find((e) => e.id === id);
+      return entry ? [[label, entry] as const] : [];
+    }),
+  );
+  const seen = new Set<ReportId>();
+  const chips: { id: ReportId; title: string; generatedAt: string }[] = [];
+  for (const download of downloads) {
+    const entry = byLabel.get(download.type);
+    if (!entry || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    chips.push({ id: entry.id, title: entry.title, generatedAt: download.generatedAt });
+    if (chips.length === RECENT_CHIP_LIMIT) break;
+  }
+  return chips;
+}
+
+export function useReportCenter({ preferFirstReport }: { preferFirstReport: boolean }) {
+  const canExport = useHasPermission("export_reports");
+  const canViewFinancialReports = useHasPermission("view_financial_reports");
+  const canViewCost = useHasPermission("view_cost_fields");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const hydrated = useHydrated();
+
+  const { storeType, storeProfile } = useStore();
+  const showPrescriptions = storeType === "pharmacy";
+  const catalog = useMemo(
+    () => getReportCatalog({ canViewFinancialReports, canViewCost, showPrescriptions }),
+    [canViewFinancialReports, canViewCost, showPrescriptions],
+  );
+  const requested = findReportEntry(catalog, searchParams.get("report"));
+  const selected = requested ?? (preferFirstReport ? catalog[0].reports[0] : undefined);
+
+  const [filtersById, setFiltersById] = useState<Map<ReportId, ReportFiltersValue>>(new Map());
+  const [exporting, setExporting] = useState(false);
+  const { getRows, exportReportCsv, downloadReportPdf, printReport, getRecentDownloads, reportList } =
+    useReportExport({ canViewCost });
+
+  const filters = (selected && filtersById.get(selected.id)) || defaultReportFilters();
+  const takesDateRange = selected ? reportSupportsDateRange(selected.id) : false;
+  const takesSalesFilters = selected ? reportSupportsSalesFilters(selected.id) : false;
+  const salesFilters = takesSalesFilters
+    ? { staffId: filters.staffId, paymentMethod: filters.paymentMethod }
+    : {};
+  const range = takesDateRange ? toQueryRange(filters.dateRange) : { from: undefined, to: undefined };
+
+  const rowsQuery = useQuery({
+    ...queryKeys.bi.reportRows(
+      selected?.id ?? "none",
+      range.from,
+      range.to,
+      salesFilters.staffId,
+      salesFilters.paymentMethod,
+      canViewCost,
+      storeProfile?.uppercase_display_enabled !== 0,
+    ),
+    queryFn: () => (selected ? getRows(selected.id, range.from, range.to, salesFilters) : Promise.resolve([])),
+    enabled: !!selected,
+  });
+
+  const selectReport = (id: ReportId | null) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", "reports");
+    if (id) params.set("report", id);
+    else params.delete("report");
+    const href = `/reports?${params.toString()}`;
+    if (id) router.push(href, { scroll: false });
+    else router.replace(href, { scroll: false });
+  };
+
+  const setFilters = (next: ReportFiltersValue) => {
+    if (!selected) return;
+    setFiltersById((prev) => new Map(prev).set(selected.id, next));
+  };
+
+  const runExport = async (action: ReportAction) => {
+    if (!selected) return;
+    setExporting(true);
+    try {
+      if (action === "csv") await exportReportCsv(selected.id, range.from, range.to, salesFilters);
+      else if (action === "pdf") await downloadReportPdf(selected.id, range.from, range.to, salesFilters);
+      else await printReport(selected.id, range.from, range.to, salesFilters);
+      if (action !== "print") toast.success("Export successful", { description: "Your file has been downloaded." });
+    } catch (err) {
+      console.error(err);
+      toast.error("Export failed", { description: "Something went wrong generating the report." });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const recentReports = hydrated ? recentReportChips(catalog, reportList, getRecentDownloads()) : [];
+
+  const freshness = useReportFreshness();
+
+  return {
+    catalog,
+    selected,
+    selectReport,
+    filters,
+    setFilters,
+    takesDateRange,
+    takesSalesFilters,
+    rows: rowsQuery.data ?? [],
+    isLoading: rowsQuery.isLoading,
+    loadFailed: rowsQuery.isError,
+    generatedAt: rowsQuery.dataUpdatedAt,
+    exporting,
+    runExport,
+    canExport,
+    canViewCost,
+    recentReports,
+    freshness,
+  };
+}
+

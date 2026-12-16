@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { formatReportMoney } from "@/lib/utils/report-cell-format";
 import { UNKNOWN_PROFIT_LABEL } from "@/lib/utils/sale-line-profit";
 import type { SortDirection } from "@/lib/hooks/use-sortable-data";
 import { ProductName } from "@/components/ui/product-name";
@@ -88,7 +88,7 @@ export function ProductPerformanceMobileList({
               </div>
               <div className="text-right shrink-0">
                 <div className="text-[14.5px] font-bold text-foreground tabular-nums">
-                  {formatCurrency(product.revenue, currencyCode)}
+                  {formatReportMoney(product.revenue, currencyCode)}
                 </div>
               </div>
             </div>

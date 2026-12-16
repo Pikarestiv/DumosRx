@@ -27,7 +27,7 @@ interface ReportFiltersBarProps {
   compact?: boolean;
 }
 
-/** Single filter row shared by Operational Reports, Analytics & Insights and
+/** Single filter row shared by All reports, Analytics and
  * the Report Center's on-screen report view. **/
 export function ReportFiltersBar({
   value,

@@ -1,0 +1,1204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analytics</title>
+<style>
+@font-face{font-family:'Source Serif 4';src:url(fonts/source-serif-4-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:block}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
+body{margin:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/x-dc-template" data-name="Main">
+
+<sc-if value="{{desk}}" hint-placeholder-val="{{ true }}">
+<div style="width: 100%; min-height: 1520px; display: flex; flex-wrap: wrap; position: relative; font-family: Inter, system-ui, sans-serif; color: #111827; background: #F5F6F8">
+<sc-if value="{{anyOpen}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="Close menu" onClick="{{closeAll}}" style="position: fixed; inset: 0; z-index: 15; border: 0; background: transparent; cursor: default"></button></sc-if>
+
+<aside style="flex: 1 1 232px; background: #FFFFFF; border-right: 1px solid #E3E6EB; padding: 24px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+<div style="font-weight: 700; font-size: 22px; color: #1D6FD8; padding: 0 12px; letter-spacing: -0.01em">DumosRx</div>
+<nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px; font-size: 15px">
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Dashboard</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Inventory</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Point of Sale</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Prescriptions</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Customers</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Procurement</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Expenses</a>
+<a href="#" aria-current="page" style="padding: 10px 12px; border-radius: 8px; background: #EAF2FD; color: #1D6FD8; font-weight: 600">Reports</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Activity Log</a>
+<a href="#" style="padding: 10px 12px; border-radius: 8px; color: #344054">Settings</a>
+</nav>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px">
+<div style="border: 1px solid {{noteBd}}; background: {{noteBg}}; border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.45; color: {{noteFg}}"><div style="font-weight: 600">{{sideSyncT}}</div><div>{{sideSyncS}}</div><sc-if value="{{canSync}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{doSync}}" style="margin-top: 6px; border: 0; background: none; padding: 0; font-weight: 600; font-size: 13px; color: {{noteFg}}; text-decoration: underline">Sync now</button></sc-if></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px">
+<div style="width: 36px; height: 36px; border-radius: 50%; background: #111827; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600">N</div>
+<div style="font-size: 14px; line-height: 1.3; min-width: 0"><div style="font-weight: 600">Pikalocal Restiv</div><div style="color: #5B6474">Store owner</div></div>
+</div>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; color: #5B6474">
+<button type="button" style="display: flex; align-items: center; gap: 6px; border: 1px solid #D0D5DD; background: #FFFFFF; border-radius: 8px; padding: 8px 12px; color: #111827; font-weight: 500"><span style="width: 8px; height: 8px; border-radius: 50%; background: #12B76A"></span>Pikalocal Store<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<span>Tue, 15 Dec 2026</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<button type="button" style="display: flex; align-items: center; gap: 8px; border: 1px solid #D0D5DD; background: #FFFFFF; border-radius: 8px; padding: 8px 14px; color: #1D6FD8; font-weight: 600; font-size: 14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>Ask AI</button>
+<button type="button" aria-label="Notifications, 1 unread" style="position: relative; width: 40px; height: 40px; border: 1px solid #D0D5DD; background: #FFFFFF; border-radius: 8px; color: #344054; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position: absolute; top: 6px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #D92D20"></span></button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 1px solid #E3E6EB">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 32px; letter-spacing: -0.01em">Reports</h1>
+<div role="tablist" aria-label="Reports sections" style="display: flex; gap: 24px; font-size: 15px">
+<button type="button" role="tab" aria-selected="{{isReports}}" onClick="{{toReports}}" style="border: 0; background: none; padding: 0 2px 12px; border-bottom: 2px solid {{tabRepLine}}; color: {{tabRepFg}}; font-weight: 600">All reports</button>
+<button type="button" role="tab" aria-selected="{{isDaily}}" onClick="{{toDaily}}" style="border: 0; background: none; padding: 0 2px 12px; border-bottom: 2px solid {{tabDayLine}}; color: {{tabDayFg}}; font-weight: 600">Daily close</button>
+<button type="button" role="tab" aria-selected="{{isAnalytics}}" onClick="{{toAnalytics}}" style="border: 0; background: none; padding: 0 2px 12px; border-bottom: 2px solid {{tabAnaLine}}; color: {{tabAnaFg}}; font-weight: 600">Analytics</button>
+</div>
+</div>
+</div>
+
+<sc-if value="{{isReports}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section aria-label="Report list" class="card" style="flex: 1 1 270px; padding: 16px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="find" class="lbl">Find a report</label>
+<div style="display: flex; align-items: center; gap: 8px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 10px; color: #5B6474"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input id="find" type="search" value="{{q}}" onInput="{{setQ}}" placeholder="Sales, expiry, VAT…" style="border: 0; outline: 0; padding: 10px 0; font: inherit; font-size: 14px; width: 100%; background: transparent; color: #111827"></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div class="lbl">Recent · runs again with fresh data</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{recent}}" as="rc" hint-placeholder-count="2"><button type="button" onClick="{{rc.go}}" style="border: 1px solid #E3E6EB; background: #F9FAFB; border-radius: 999px; padding: 6px 10px; font-size: 13px; color: #344054">{{rc.label}}</button></sc-for>
+</div>
+</div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 12px; font-weight: 600; color: #5B6474; letter-spacing: .05em; padding: 0 10px 6px">{{g.label}}</div>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<button type="button" onClick="{{it.pick}}" class="{{it.cls}}">{{it.name}}<sc-if value="{{it.hasTag}}" hint-placeholder-val="{{ false }}"><span class="tag">{{it.tag}}</span></sc-if></button>
+</sc-for>
+</div>
+</sc-for>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><div style="font-size: 14px; color: #5B6474; padding: 0 10px">No report matches “{{q}}”.</div></sc-if>
+</section>
+
+<section aria-label="Report preview" class="card" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 20px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid #EEF0F3">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 300px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 700">{{rep.name}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5B6474">{{rep.desc}}</p>
+</div>
+<div style="position: relative">
+<button type="button" aria-haspopup="menu" aria-expanded="{{menu}}" onClick="{{toggleMenu}}" style="display: flex; align-items: center; gap: 8px; border: 0; background: #1D6FD8; border-radius: 8px; height: 40px; padding: 0 12px 0 14px; color: #FFFFFF; font-weight: 600; font-size: 14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>Print / Export<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}">
+<div role="menu" class="menu" style="right: 0; width: 280px">
+<button type="button" role="menuitem" class="mi" onClick="{{doPrint}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M6 14h12v7H6z"></path></svg><span>Print<small>Receipt printer or A4</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doPdf}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4M9 13h6M9 17h6"></path></svg><span>Download PDF<small>Laid out for reading and filing</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doXlsx}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M9 4v16"></path></svg><span>Download Excel<small>.xlsx, keeps the totals</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doCsv}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg><span>Download CSV<small>Plain rows for your accountant</small></span></button>
+<div style="height: 1px; background: #EEF0F3; margin: 4px 6px"></div>
+<button type="button" role="menuitem" class="mi" onClick="{{doWa}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"></path></svg><span>Share on WhatsApp<small>Sends the PDF</small></span></button>
+</div>
+</sc-if>
+</div>
+</div>
+
+<div style="padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid #EEF0F3">
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<sc-for list="{{params}}" as="p" hint-placeholder-count="4">
+<div style="flex: {{p.flex}}; position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<div class="lbl">{{p.label}}</div>
+<button type="button" aria-haspopup="listbox" aria-expanded="{{p.open}}" onClick="{{p.toggle}}" class="fld"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0"><span style="font-weight: 500">{{p.value}}</span><sc-if value="{{p.hasSub}}" hint-placeholder-val="{{ false }}"> <span class="m">{{p.sub}}</span></sc-if></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{p.open}}" hint-placeholder-val="{{ false }}">
+<div role="listbox" aria-label="{{p.label}}" class="menu" style="left: 0; min-width: 100%; width: 240px">
+<sc-for list="{{p.opts}}" as="o" hint-placeholder-count="4">
+<button type="button" role="option" aria-selected="{{o.on}}" onClick="{{o.pick}}" class="mi"><span style="flex: 1">{{o.label}}<sc-if value="{{o.hasSub}}" hint-placeholder-val="{{ false }}"><small>{{o.sub}}</small></sc-if></span><sc-if value="{{o.on}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1D6FD8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button>
+</sc-for>
+<sc-if value="{{p.isPer}}" hint-placeholder-val="{{ false }}"><div style="border-top: 1px solid #EEF0F3; margin-top: 4px; padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 6px"><label for="{{p.dateId}}" class="lbl">Or pick a day</label><input id="{{p.dateId}}" type="date" min="2026-01-01" max="2026-12-15" value="{{p.dateVal}}" onChange="{{p.pickDate}}" style="height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: #111827"></div></sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{rep.hasNote}}" hint-placeholder-val="{{ false }}"><div style="font-size: 13px; color: #5B6474">{{rep.note}}</div></sc-if>
+<sc-if value="{{rep.hasInfo}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: #F3F8FE; border: 1px solid #C8DDF8; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: #1D3F6E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span style="flex: 1 1 300px">{{rep.info}}</span><a href="#" style="font-weight: 600; text-decoration: underline">{{rep.infoAction}}</a></div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: {{noteBg}}; border: 1px solid {{noteBd}}; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: {{noteFg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span style="flex: 1 1 300px">{{rep.sync}}</span><sc-if value="{{canSync}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{doSync}}" style="border: 0; background: none; padding: 0; font-weight: 600; font-size: 13px; color: {{noteFg}}; text-decoration: underline">Sync now</button></sc-if></div>
+</div>
+
+<sc-if value="{{rep.hasData}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; border-bottom: 1px solid #EEF0F3">
+<sc-for list="{{rep.stats}}" as="st" hint-placeholder-count="4">
+<div style="flex: 1 1 160px; padding: 16px 24px; display: flex; flex-direction: column; gap: 4px; box-shadow: inset -1px 0 0 #EEF0F3"><div style="font-size: 13px; color: #5B6474">{{st.label}}</div><div style="font-size: 22px; font-weight: 700; color: {{st.fg}}">{{st.value}}</div></div>
+</sc-for>
+</div>
+<div style="overflow-x: auto">
+<table class="t">
+<thead><tr><sc-for list="{{rep.cols}}" as="c" hint-placeholder-count="5"><th scope="col" class="{{c.cls}}">{{c.label}}</th></sc-for></tr></thead>
+<tbody>
+<sc-for list="{{rep.rows}}" as="row" hint-placeholder-count="5">
+<tr><sc-for list="{{row}}" as="c" hint-placeholder-count="5"><td class="{{c.cls}}"><sc-if value="{{c.plain}}" hint-placeholder-val="{{ true }}">{{c.text}}</sc-if><sc-if value="{{c.chip}}" hint-placeholder-val="{{ false }}"><span class="chip" style="background: {{c.cbg}}; color: {{c.cfg}}">{{c.text}}</span></sc-if><sc-if value="{{c.hasSub}}" hint-placeholder-val="{{ false }}"><div class="sub">{{c.sub}}</div></sc-if><sc-if value="{{c.btn}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{c.go}}" aria-label="{{c.aria}}" style="height: 32px; padding: 0 12px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; color: #1D6FD8">View</button></sc-if></td></sc-for></tr>
+</sc-for>
+</tbody>
+<sc-if value="{{rep.hasFoot}}" hint-placeholder-val="{{ true }}">
+<tfoot><tr><sc-for list="{{rep.foot}}" as="c" hint-placeholder-count="5"><td class="{{c.cls}}">{{c.text}}</td></sc-for></tr></tfoot>
+</sc-if>
+</table>
+</div>
+<div style="padding: 14px 24px; font-size: 13px; color: #5B6474">{{rep.gen}}</div>
+</sc-if>
+
+<sc-if value="{{rep.isEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 56px 24px 64px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px">
+<span style="width: 48px; height: 48px; border-radius: 50%; background: #F2F4F7; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4z"></path><path d="M4 7l2-3h12l2 3M9 12h6"></path></svg></span>
+<h3 style="margin: 6px 0 0; font-size: 16px; font-weight: 600">{{rep.emptyTitle}}</h3>
+<p style="margin: 0; max-width: 420px; font-size: 14px; line-height: 1.5; color: #5B6474">{{rep.emptyText}}</p>
+<sc-if value="{{rep.hasAction}}" hint-placeholder-val="{{ false }}"><a href="#" style="margin-top: 6px; font-size: 14px; font-weight: 600">{{rep.action}}</a></sc-if>
+</div>
+</sc-if>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{dailyList}}" hint-placeholder-val="{{ false }}">
+<section aria-label="Daily close" class="card" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 20px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid #EEF0F3">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 300px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 700">{{daily.name}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5B6474">{{daily.desc}}</p>
+</div>
+<div style="position: relative">
+<button type="button" aria-haspopup="menu" aria-expanded="{{menu}}" onClick="{{toggleMenu}}" style="display: flex; align-items: center; gap: 8px; border: 0; background: #1D6FD8; border-radius: 8px; height: 40px; padding: 0 12px 0 14px; color: #FFFFFF; font-weight: 600; font-size: 14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>Print / Export<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}">
+<div role="menu" class="menu" style="right: 0; width: 280px">
+<button type="button" role="menuitem" class="mi" onClick="{{doPrint}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M6 14h12v7H6z"></path></svg><span>Print<small>Receipt printer or A4</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doPdf}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4M9 13h6M9 17h6"></path></svg><span>Download PDF<small>Laid out for reading and filing</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doXlsx}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M9 4v16"></path></svg><span>Download Excel<small>.xlsx, keeps the totals</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doCsv}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg><span>Download CSV<small>Plain rows for your accountant</small></span></button>
+<div style="height: 1px; background: #EEF0F3; margin: 4px 6px"></div>
+<button type="button" role="menuitem" class="mi" onClick="{{doWa}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"></path></svg><span>Share on WhatsApp<small>Sends the PDF</small></span></button>
+</div>
+</sc-if>
+</div>
+</div>
+
+<div style="padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid #EEF0F3">
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<sc-for list="{{dParams}}" as="p" hint-placeholder-count="4">
+<div style="flex: {{p.flex}}; position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<div class="lbl">{{p.label}}</div>
+<button type="button" aria-haspopup="listbox" aria-expanded="{{p.open}}" onClick="{{p.toggle}}" class="fld"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0"><span style="font-weight: 500">{{p.value}}</span><sc-if value="{{p.hasSub}}" hint-placeholder-val="{{ false }}"> <span class="m">{{p.sub}}</span></sc-if></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{p.open}}" hint-placeholder-val="{{ false }}">
+<div role="listbox" aria-label="{{p.label}}" class="menu" style="left: 0; min-width: 100%; width: 240px">
+<sc-for list="{{p.opts}}" as="o" hint-placeholder-count="4">
+<button type="button" role="option" aria-selected="{{o.on}}" onClick="{{o.pick}}" class="mi"><span style="flex: 1">{{o.label}}<sc-if value="{{o.hasSub}}" hint-placeholder-val="{{ false }}"><small>{{o.sub}}</small></sc-if></span><sc-if value="{{o.on}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1D6FD8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button>
+</sc-for>
+<sc-if value="{{p.isPer}}" hint-placeholder-val="{{ false }}"><div style="border-top: 1px solid #EEF0F3; margin-top: 4px; padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 6px"><label for="{{p.dateId}}" class="lbl">Or pick a day</label><input id="{{p.dateId}}" type="date" min="2026-01-01" max="2026-12-15" value="{{p.dateVal}}" onChange="{{p.pickDate}}" style="height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: #111827"></div></sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{daily.hasNote}}" hint-placeholder-val="{{ false }}"><div style="font-size: 13px; color: #5B6474">{{daily.note}}</div></sc-if>
+<sc-if value="{{daily.hasInfo}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: #F3F8FE; border: 1px solid #C8DDF8; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: #1D3F6E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span style="flex: 1 1 300px">{{daily.info}}</span><a href="#" style="font-weight: 600; text-decoration: underline">{{daily.infoAction}}</a></div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: {{noteBg}}; border: 1px solid {{noteBd}}; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: {{noteFg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span style="flex: 1 1 300px">{{daily.sync}}</span><sc-if value="{{canSync}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{doSync}}" style="border: 0; background: none; padding: 0; font-weight: 600; font-size: 13px; color: {{noteFg}}; text-decoration: underline">Sync now</button></sc-if></div>
+</div>
+
+<sc-if value="{{daily.hasData}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; border-bottom: 1px solid #EEF0F3">
+<sc-for list="{{daily.stats}}" as="st" hint-placeholder-count="4">
+<div style="flex: 1 1 160px; padding: 16px 24px; display: flex; flex-direction: column; gap: 4px; box-shadow: inset -1px 0 0 #EEF0F3"><div style="font-size: 13px; color: #5B6474">{{st.label}}</div><div style="font-size: 22px; font-weight: 700; color: {{st.fg}}">{{st.value}}</div></div>
+</sc-for>
+</div>
+<div style="overflow-x: auto">
+<table class="t">
+<thead><tr><sc-for list="{{daily.cols}}" as="c" hint-placeholder-count="5"><th scope="col" class="{{c.cls}}">{{c.label}}</th></sc-for></tr></thead>
+<tbody>
+<sc-for list="{{daily.rows}}" as="row" hint-placeholder-count="5">
+<tr><sc-for list="{{row}}" as="c" hint-placeholder-count="5"><td class="{{c.cls}}"><sc-if value="{{c.plain}}" hint-placeholder-val="{{ true }}">{{c.text}}</sc-if><sc-if value="{{c.chip}}" hint-placeholder-val="{{ false }}"><span class="chip" style="background: {{c.cbg}}; color: {{c.cfg}}">{{c.text}}</span></sc-if><sc-if value="{{c.hasSub}}" hint-placeholder-val="{{ false }}"><div class="sub">{{c.sub}}</div></sc-if><sc-if value="{{c.btn}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{c.go}}" aria-label="{{c.aria}}" style="height: 32px; padding: 0 12px; border: 1px solid #D0D5DD; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; color: #1D6FD8">View</button></sc-if></td></sc-for></tr>
+</sc-for>
+</tbody>
+<sc-if value="{{daily.hasFoot}}" hint-placeholder-val="{{ true }}">
+<tfoot><tr><sc-for list="{{daily.foot}}" as="c" hint-placeholder-count="5"><td class="{{c.cls}}">{{c.text}}</td></sc-for></tr></tfoot>
+</sc-if>
+</table>
+</div>
+<div style="padding: 14px 24px; font-size: 13px; color: #5B6474">{{daily.gen}}</div>
+</sc-if>
+
+<sc-if value="{{daily.isEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 56px 24px 64px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px">
+<span style="width: 48px; height: 48px; border-radius: 50%; background: #F2F4F7; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4z"></path><path d="M4 7l2-3h12l2 3M9 12h6"></path></svg></span>
+<h3 style="margin: 6px 0 0; font-size: 16px; font-weight: 600">{{daily.emptyTitle}}</h3>
+<p style="margin: 0; max-width: 420px; font-size: 14px; line-height: 1.5; color: #5B6474">{{daily.emptyText}}</p>
+<sc-if value="{{daily.hasAction}}" hint-placeholder-val="{{ false }}"><a href="#" style="margin-top: 6px; font-size: 14px; font-weight: 600">{{daily.action}}</a></sc-if>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{dailyDay}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<button type="button" onClick="{{dv.back}}" style="align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 44px; margin-left: -6px; padding: 0 6px; border: 0; background: none; color: #1D6FD8; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>All days</button>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div style="min-width: 0"><h2 style="margin: 0; font-size: 22px; font-weight: 700">{{dv.title}}</h2><div style="margin-top: 4px; font-size: 14px; color: #5B6474">{{dv.sub}}</div></div>
+<div style="display: flex; gap: 8px">
+<button type="button" aria-label="Previous day" onClick="{{dv.prev}}" style="width: 44px; height: 44px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; color: #344054; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<button type="button" aria-label="Next day" onClick="{{dv.next}}" disabled="{{dv.isToday}}" style="width: 44px; height: 44px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; color: #344054; display: flex; align-items: center; justify-content: center; opacity: {{dv.nextOp}}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button>
+<div style="position: relative"><button type="button" aria-haspopup="menu" onClick="{{dayExportGo}}" style="height: 44px; padding: 0 14px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; color: #1D6FD8; font-size: 14px; font-weight: 600; white-space: nowrap">Print / Export</button><sc-if value="{{dayMenu}}" hint-placeholder-val="{{ false }}"><div role="menu" class="menu" style="right: 0; width: 280px">
+<button type="button" role="menuitem" class="mi" onClick="{{doPrint}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M6 14h12v7H6z"></path></svg><span>Print<small>Receipt printer or A4</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doPdf}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4M9 13h6M9 17h6"></path></svg><span>Download PDF<small>Laid out for reading and filing</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doXlsx}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M9 4v16"></path></svg><span>Download Excel<small>.xlsx, keeps the totals</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doCsv}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg><span>Download CSV<small>Plain rows for your accountant</small></span></button>
+<div style="height: 1px; background: #EEF0F3; margin: 4px 6px"></div>
+<button type="button" role="menuitem" class="mi" onClick="{{doWa}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"></path></svg><span>Share on WhatsApp<small>Sends the PDF</small></span></button>
+</div></sc-if></div>
+</div>
+</div>
+<sc-if value="{{dv.isToday}}" hint-placeholder-val="{{ false }}"><div style="background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: #93370D">Still selling, so these numbers keep growing. Includes 2 sales from this device that haven’t synced yet.</div></sc-if>
+<sc-if value="{{dv.has}}" hint-placeholder-val="{{ true }}">
+<div style="font-size: 13px; color: #5B6474">Tap any number to see what’s behind it.</div>
+<div style="display: grid; grid-template-columns: {{metricCols}}; gap: {{blockGap}}">
+<sc-for list="{{dv.metrics}}" as="mt" hint-placeholder-count="9"><button type="button" onClick="{{mt.go}}" class="card" style="text-align: left; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; font: inherit; color: #111827; min-width: 0"><span style="display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; font-size: 13px; color: #5B6474">{{mt.label}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M9 6l6 6-6 6"></path></svg></span><span style="font-size: 21px; font-weight: 700; color: {{mt.fg}}">{{mt.value}}</span><span style="font-size: 12px; color: #5B6474">{{mt.sub}}</span></button></sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: {{blockGap}}">
+<sc-for list="{{dv.cards}}" as="dc" hint-placeholder-count="3">
+<div class="card" style="flex: {{dayCardFlex}}; min-width: 0; padding: {{blockPad}}; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 16px; font-weight: 600">{{dc.title}}</h3>
+<sc-for list="{{dc.items}}" as="x" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.label}}</span><span style="font-weight: 600; white-space: nowrap">{{x.value}}</span></div><div style="height: 8px; background: #EEF0F3; border-radius: 4px; overflow: hidden"><div style="height: 100%; width: {{x.w}}; background: #1D6FD8; border-radius: 4px"></div></div></div></sc-for>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{dv.none}}" hint-placeholder-val="{{ false }}"><div class="card" style="padding: 40px 20px; text-align: center"><h3 style="margin: 0; font-size: 16px; font-weight: 600">No sales on {{dv.title}}</h3><p style="margin: 8px auto 0; max-width: 380px; font-size: 14px; line-height: 1.5; color: #5B6474">Use the arrows to check another day.</p></div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isAnalytics}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
+<sc-for list="{{aParams}}" as="p" hint-placeholder-count="2">
+<div style="flex: 0 1 260px; position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<div class="lbl">{{p.label}}</div>
+<button type="button" aria-haspopup="listbox" aria-expanded="{{p.open}}" onClick="{{p.toggle}}" class="fld"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0"><span style="font-weight: 500">{{p.value}}</span><sc-if value="{{p.hasSub}}" hint-placeholder-val="{{ false }}"> <span class="m">{{p.sub}}</span></sc-if></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{p.open}}" hint-placeholder-val="{{ false }}">
+<div role="listbox" aria-label="{{p.label}}" class="menu" style="left: 0; min-width: 100%; width: 240px">
+<sc-for list="{{p.opts}}" as="o" hint-placeholder-count="4">
+<button type="button" role="option" aria-selected="{{o.on}}" onClick="{{o.pick}}" class="mi"><span style="flex: 1">{{o.label}}<sc-if value="{{o.hasSub}}" hint-placeholder-val="{{ false }}"><small>{{o.sub}}</small></sc-if></span><sc-if value="{{o.on}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1D6FD8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button>
+</sc-for>
+<sc-if value="{{p.isPer}}" hint-placeholder-val="{{ false }}"><div style="border-top: 1px solid #EEF0F3; margin-top: 4px; padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 6px"><label for="{{p.dateId}}" class="lbl">Or pick a day</label><input id="{{p.dateId}}" type="date" min="2026-01-01" max="2026-12-15" value="{{p.dateVal}}" onChange="{{p.pickDate}}" style="height: 40px; border: 1px solid #D0D5DD; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: #111827"></div></sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+<div style="flex: 1 1 200px; font-size: 13px; color: #5B6474; padding-bottom: 10px">Trends for the whole shop. For line-by-line detail, open a report.</div>
+<div style="position: relative">
+<button type="button" aria-haspopup="menu" aria-expanded="{{menu}}" onClick="{{toggleMenu}}" style="display: flex; align-items: center; gap: 8px; border: 1px solid #D0D5DD; background: #FFFFFF; border-radius: 8px; height: 40px; padding: 0 12px 0 14px; color: #111827; font-weight: 600; font-size: 14px">Print / Export<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}">
+<div role="menu" class="menu" style="right: 0; width: 260px">
+<button type="button" role="menuitem" class="mi" onClick="{{doPrint}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M6 14h12v7H6z"></path></svg><span>Print</span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doPdf}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4M9 13h6M9 17h6"></path></svg><span>Download PDF</span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doWa}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"></path></svg><span>Share on WhatsApp</span></button>
+</div>
+</sc-if>
+</div>
+</div>
+
+<div role="tablist" aria-label="Analytics sections" class="hs" style="{{subPad}}">
+<sc-for list="{{an.subs}}" as="sb" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{sb.on}}" onClick="{{sb.go}}" style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid {{sb.bd}}; background: {{sb.bg}}; color: {{sb.fg}}; font-size: 14px; font-weight: 600; white-space: nowrap">{{sb.label}}</button></sc-for>
+</div>
+<sc-if value="{{an.hasData}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px">
+<sc-for list="{{an.kpis}}" as="k" hint-placeholder-count="4">
+<div class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 13px; color: #5B6474">{{k.label}}</div><div style="font-size: 26px; font-weight: 700; letter-spacing: -0.01em; color: {{k.fg}}">{{k.value}}</div><div style="font-size: 13px; color: #5B6474">{{k.sub}}</div></div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: {{blockGap}}">
+<sc-for list="{{blocks}}" as="bk" hint-placeholder-count="3">
+<div class="card" style="flex: {{bk.flex}}; min-width: 0; padding: {{blockPad}}; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px"><div style="min-width: 0"><h2 style="margin: 0; font-size: 16px; font-weight: 600">{{bk.title}}</h2><sc-if value="{{bk.hasSub}}" hint-placeholder-val="{{ true }}"><p style="margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: #5B6474">{{bk.sub}}</p></sc-if></div><sc-if value="{{bk.hasLink}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{bk.go}}" style="flex-shrink: 0; border: 0; background: none; padding: 2px 0; color: #1D6FD8; font-size: 14px; font-weight: 600; white-space: nowrap">{{bk.link}}</button></sc-if></div>
+<sc-if value="{{bk.isChart}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 10px">
+<div style="display: flex; flex-direction: column; justify-content: space-between; height: {{chartH}}; font-size: 12px; color: #5B6474; text-align: right; min-width: 52px"><span>{{bk.max}}</span><span>{{bk.half}}</span><span>₦0</span></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="height: {{chartH}}; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid #D0D5DD; border-top: 1px dashed #EEF0F3">
+<sc-for list="{{bk.bars}}" as="bar" hint-placeholder-count="30"><div title="{{bar.tip}}" style="flex: 1; min-width: 0; height: {{bar.h}}; background: {{bar.bg}}; border-radius: 3px 3px 0 0"></div></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5B6474"><sc-for list="{{bk.labels}}" as="l" hint-placeholder-count="3"><span>{{l}}</span></sc-for></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{bk.isBars}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{bk.items}}" as="x" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.label}}</span><span style="font-weight: 600; white-space: nowrap">{{x.value}} <span style="color: #5B6474; font-weight: 400">{{x.share}}</span></span></div><div style="height: 8px; background: #EEF0F3; border-radius: 4px; overflow: hidden"><div style="height: 100%; width: {{x.w}}; background: #1D6FD8; border-radius: 4px"></div></div></div>
+</sc-for>
+</sc-if>
+<sc-if value="{{bk.isStack}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; height: 16px; border-radius: 8px; overflow: hidden; gap: 2px"><sc-for list="{{bk.segs}}" as="sg" hint-placeholder-count="3"><div title="{{sg.label}}" style="width: {{sg.w}}; background: {{sg.color}}"></div></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{bk.segs}}" as="sg" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{sg.color}}; flex-shrink: 0"></span><span style="flex: 1">{{sg.label}}</span><span style="font-weight: 600">{{sg.value}}</span></div></sc-for></div>
+</sc-if>
+<sc-if value="{{bk.isLines}}" hint-placeholder-val="{{ false }}">
+<div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden"><sc-for list="{{bk.lines}}" as="ln" hint-placeholder-count="6"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 14px; border-top: 1px solid #EEF0F3; background: {{ln.bg}}; font-weight: {{ln.fw}}"><span style="color: {{ln.lfg}}">{{ln.label}}</span><span style="text-align: right; color: {{ln.vfg}}">{{ln.value}}</span></div></sc-for></div>
+</sc-if>
+<sc-if value="{{bk.showList}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden"><sc-for list="{{bk.items}}" as="it" hint-placeholder-count="4"><div style="display: flex; gap: 12px; padding: 10px 14px; background: #fff; align-items: center"><div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 600">{{it.title}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 2px">{{it.sub}}</div></div><div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px"><sc-if value="{{it.hasValue}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; font-weight: 600">{{it.value}}</span></sc-if><sc-if value="{{it.chip}}" hint-placeholder-val="{{ true }}"><span class="chip" style="background: {{it.cbg}}; color: {{it.cfg}}">{{it.chipText}}</span></sc-if></div></div></sc-for></div>
+</sc-if>
+<sc-if value="{{bk.showTable}}" hint-placeholder-val="{{ false }}">
+<div style="overflow-x: auto; border: 1px solid #E3E6EB; border-radius: 10px">
+<table class="t" style="min-width: 560px">
+<thead><tr><sc-for list="{{bk.cols}}" as="c" hint-placeholder-count="5"><th scope="col" class="{{c.cls}}">{{c.label}}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{bk.rows}}" as="row" hint-placeholder-count="3"><tr><sc-for list="{{row}}" as="c" hint-placeholder-count="5"><td class="{{c.cls}}">{{c.text}}</td></sc-for></tr></sc-for></tbody>
+</table>
+</div>
+</sc-if>
+<sc-if value="{{bk.isInfo}}" hint-placeholder-val="{{ false }}"><div style="background: #F3F8FE; border: 1px solid #C8DDF8; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #1D3F6E">{{bk.info}} <sc-if value="{{bk.hasAction}}" hint-placeholder-val="{{ false }}"><a href="#" style="font-weight: 600; text-decoration: underline">{{bk.action}}</a></sc-if></div></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{an.isEmpty}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 56px 24px; text-align: center"><h3 style="margin: 0; font-size: 16px; font-weight: 600">{{an.emptyTitle}}</h3><p style="margin: 8px auto 0; max-width: 420px; font-size: 14px; line-height: 1.5; color: #5B6474">{{an.emptyText}}</p></div>
+</sc-if>
+
+<sc-if value="{{an.showBranches}}" hint-placeholder-val="{{ true }}"><div class="card" style="display: flex; flex-direction: column">
+<div style="padding: 18px 24px 6px; display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Branches</h2><p style="margin: 0; font-size: 14px; color: #5B6474">Numbers above only include what each branch has synced.</p></div>
+<sc-for list="{{branchRows}}" as="br" hint-placeholder-count="2">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 24px; border-top: 1px solid #EEF0F3"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{br.dot}}"></span><span style="flex: 1 1 160px; font-weight: 600; font-size: 14px">{{br.name}}</span><span style="flex: 1 1 200px; font-size: 14px; color: {{br.syncFg}}">{{br.sync}}</span><span style="font-size: 14px; font-weight: 600; min-width: 100px; text-align: right">{{br.value}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</main>
+
+<sc-if value="{{isCloseSheet}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; padding-top: 96px">
+<button type="button" aria-label="Close" onClick="{{closeAll}}" style="position: absolute; inset: 0; border: 0; background: rgba(16, 24, 40, 0.45); cursor: default"></button>
+<div role="dialog" aria-modal="true" aria-labelledby="cd-title" style="position: relative; width: 600px; max-width: calc(100% - 32px); max-height: calc(100vh - 140px); overflow-y: auto; background: #fff; border-radius: 14px; box-shadow: 0 20px 40px rgba(16,24,40,.2); padding: 22px 24px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px"><h2 id="cd-title" style="margin: 0; font-size: 18px; font-weight: 600">{{sheetTitle}}</h2><button type="button" aria-label="Close" onClick="{{closeAll}}" style="width: 36px; height: 36px; margin: -6px -8px 0 0; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<sc-if value="{{cd.hasStatus}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span class="chip" style="font-size: 13px; padding: 4px 10px; background: {{cd.cbg}}; color: {{cd.cfg}}">{{cd.status}}</span><span style="font-size: 14px; color: #5B6474">{{cd.by}}</span></div></sc-if>
+<sc-if value="{{cd.hasLines}}" hint-placeholder-val="{{ true }}"><div style="border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{cd.lines}}" as="ln" hint-placeholder-count="6"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; font-size: 15px; border-top: 1px solid #EEF0F3; background: {{ln.bg}}; font-weight: {{ln.fw}}"><span style="color: {{ln.lfg}}">{{ln.label}}</span><span style="text-align: right">{{ln.value}}</span></div></sc-for>
+</div></sc-if>
+<sc-if value="{{cd.hasChips}}" hint-placeholder-val="{{ false }}"><div class="hs" role="tablist" aria-label="Payment method"><sc-for list="{{cd.chips}}" as="ch" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{ch.on}}" onClick="{{ch.go}}" style="flex-shrink: 0; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid {{ch.bd}}; background: {{ch.bg}}; color: {{ch.fg}}; font-size: 13px; font-weight: 600; white-space: nowrap">{{ch.label}}</button></sc-for></div></sc-if>
+<sc-if value="{{cd.hasRows}}" hint-placeholder-val="{{ false }}"><div style="max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px"><sc-for list="{{cd.rows}}" as="r" hint-placeholder-count="4"><div style="display: flex; gap: 12px; padding: 11px 14px; background: #fff; align-items: flex-start"><div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 500; line-height: 1.35">{{r.title}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 3px">{{r.sub}}</div></div><div style="font-size: 15px; font-weight: 600; white-space: nowrap; color: {{r.vfg}}">{{r.value}}</div></div></sc-for></div></sc-if>
+<sc-if value="{{cd.noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 24px 12px; text-align: center; font-size: 14px; color: #5B6474; background: #F9FAFB; border-radius: 12px">{{cd.noRowsText}}</div></sc-if>
+<sc-if value="{{cd.hasFoot}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 13px; line-height: 1.5; color: #5B6474">{{cd.foot}}</p></sc-if>
+<sc-if value="{{cd.hasNote}}" hint-placeholder-val="{{ false }}"><div style="background: #F9FAFB; border: 1px solid #E3E6EB; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5"><div style="font-size: 12px; font-weight: 600; color: #5B6474; margin-bottom: 4px">NOTE FROM {{cd.byUpper}}</div>“{{cd.note}}”</div></sc-if>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button type="button" onClick="{{doPrint}}" style="flex: 1 1 140px; height: 46px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600">Print</button>
+<sc-if value="{{cd.closed}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{cd.reopen}}" style="flex: 1 1 140px; height: 46px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600; color: #B42318">Reopen day</button></sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 40; background: #111827; color: #fff; border-radius: 12px; padding: 12px 16px; font-size: 14px; display: flex; gap: 10px; align-items: center; box-shadow: 0 12px 30px rgba(16,24,40,.25)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6CE9A6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{toast}}</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{mob}}" hint-placeholder-val="{{ false }}">
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-direction: column">
+
+<sc-if value="{{mList}}" hint-placeholder-val="{{ true }}">
+<header style="flex-shrink: 0; background: #fff; border-bottom: 1px solid #E3E6EB; padding: 8px 16px 10px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<button type="button" aria-label="Switch branch, current: Pikalocal Store" style="display: flex; align-items: center; gap: 6px; height: 44px; margin-left: -4px; padding: 0 4px; border: 0; background: none; font-size: 15px; font-weight: 500; color: #111827"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM10 20v-4h4v4"></path></svg>Pikalocal Store<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<div style="display: flex; gap: 8px; align-items: center">
+<button type="button" aria-label="Ask AI" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #3D8BEF; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(29,111,216,.3)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg></button>
+<button type="button" aria-label="Notifications, 1 unread" style="position: relative; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #E3E6EB; background: #fff; color: #111827; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; border-radius: 9px; background: #D92D20; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span></button>
+<button type="button" aria-label="Your account" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid #D5E5FB; background: #EAF2FD; color: #1D6FD8; font-weight: 600; font-size: 14px">PR</button>
+</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">Reports</h1>
+<button type="button" onClick="{{openSync}}" aria-label="{{syncAria}}" style="height: 44px; margin-right: -4px; padding: 0 4px; border: 0; background: none; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid {{pillBd}}; background: {{pillBg}}; color: {{pillFg}}; font-size: 13px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"></path></svg>{{pillText}}</span></button>
+</div>
+</header>
+<div class="sc" style="flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 44px; display: flex; flex-direction: column; gap: 14px">
+<div role="tablist" aria-label="Reports sections" style="display: flex; padding: 3px; background: #E9ECF0; border-radius: 10px">
+<button type="button" role="tab" aria-selected="{{isReports}}" onClick="{{toReports}}" style="flex: 1; height: 36px; border: 0; border-radius: 8px; background: {{segRepBg}}; box-shadow: {{segRepSh}}; font-size: 14px; font-weight: 600; color: {{segRepFg}}">Reports</button>
+<button type="button" role="tab" aria-selected="{{isDaily}}" onClick="{{toDaily}}" style="flex: 1; height: 36px; border: 0; border-radius: 8px; background: {{segDayBg}}; box-shadow: {{segDaySh}}; font-size: 14px; font-weight: 600; color: {{segDayFg}}">Daily close</button>
+<button type="button" role="tab" aria-selected="{{isAnalytics}}" onClick="{{toAnalytics}}" style="flex: 1; height: 36px; border: 0; border-radius: 8px; background: {{segAnaBg}}; box-shadow: {{segAnaSh}}; font-size: 14px; font-weight: 600; color: {{segAnaFg}}">Analytics</button>
+</div>
+
+<sc-if value="{{isReports}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 8px; height: 44px; border: 1px solid #D0D5DD; border-radius: 10px; padding: 0 12px; background: #fff; color: #5B6474"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input type="search" aria-label="Find a report" value="{{q}}" onInput="{{setQ}}" placeholder="Find a report" style="border: 0; outline: 0; font: inherit; font-size: 15px; width: 100%; background: transparent; color: #111827"></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474; padding: 0 4px">RECENT</div>
+<div class="hs" style="margin: 0 -16px; padding: 0 16px">
+<sc-for list="{{recent}}" as="rc" hint-placeholder-count="2"><button type="button" onClick="{{rc.go}}" style="flex-shrink: 0; height: 40px; padding: 0 14px; border: 1px solid #E3E6EB; background: #fff; border-radius: 999px; font-size: 14px; color: #344054; white-space: nowrap">{{rc.label}}</button></sc-for>
+</div>
+</div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474; padding: 0 4px">{{g.label}}</div>
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<button type="button" onClick="{{it.open}}" class="mrow"><span style="flex: 1; min-width: 0; font-weight: 500">{{it.name}}</span><sc-if value="{{it.hasTag}}" hint-placeholder-val="{{ false }}"><span class="tag">{{it.tag}}</span></sc-if><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M9 6l6 6-6 6"></path></svg></button>
+</sc-for>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><div style="font-size: 15px; color: #5B6474; padding: 8px 4px">No report matches “{{q}}”.</div></sc-if>
+</sc-if>
+
+<sc-if value="{{dailyList}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 14px; line-height: 1.45; color: #5B6474">{{daily.desc}}</p>
+<div style="display: flex; align-items: center; gap: 8px; margin-left: -16px">
+<div class="hs" style="flex: 1; min-width: 0; padding-left: 16px">
+<sc-for list="{{dParams}}" as="p" hint-placeholder-count="3"><button type="button" aria-label="{{p.aria}}" onClick="{{p.sheet}}" style="flex-shrink: 0; height: 40px; padding: 0 12px 0 14px; border-radius: 999px; border: 1px solid {{p.cbd}}; background: {{p.cbg}}; color: {{p.cfg}}; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; white-space: nowrap">{{p.value}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></sc-for>
+</div>
+<button type="button" aria-label="Print or export daily close" onClick="{{openExport}}" style="flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #D0D5DD; background: #fff; color: #1D6FD8; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"></path><path d="M5 12v8h14v-8"></path></svg></button>
+</div>
+<div style="display: flex; gap: 8px; align-items: flex-start; background: {{noteBg}}; border: 1px solid {{noteBd}}; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: {{noteFg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span>{{daily.sync}}</span></div>
+<sc-if value="{{daily.hasData}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{daily.stats}}" as="st" hint-placeholder-count="4"><div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 12px; color: #5B6474">{{st.label}}</div><div style="font-size: 18px; font-weight: 700; color: {{st.fg}}; overflow-wrap: anywhere">{{st.value}}</div></div></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{daily.mrows}}" as="mr" hint-placeholder-count="5">
+<sc-if value="{{mr.tap}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{mr.go}}" style="display: flex; gap: 12px; width: 100%; padding: 12px 10px 12px 14px; border: 0; background: #fff; align-items: flex-start; text-align: left; font: inherit; color: #111827">
+<div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600; line-height: 1.35">{{mr.title}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 3px; line-height: 1.4">{{mr.sub}}</div></div>
+<div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px"><div style="font-size: 15px; font-weight: 600; color: {{mr.vfg}}">{{mr.value}}</div><sc-if value="{{mr.chip}}" hint-placeholder-val="{{ false }}"><span class="chip" style="background: {{mr.cbg}}; color: {{mr.cfg}}">{{mr.chipText}}</span></sc-if></div>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
+<sc-if value="{{mr.still}}" hint-placeholder-val="{{ true }}"><div style="display: flex; gap: 12px; padding: 12px 14px; background: #fff; align-items: flex-start">
+<div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600; line-height: 1.35">{{mr.title}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 3px; line-height: 1.4">{{mr.sub}}</div></div>
+<div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px"><div style="font-size: 15px; font-weight: 600; color: {{mr.vfg}}">{{mr.value}}</div><sc-if value="{{mr.chip}}" hint-placeholder-val="{{ false }}"><span class="chip" style="background: {{mr.cbg}}; color: {{mr.cfg}}">{{mr.chipText}}</span></sc-if></div>
+</div></sc-if>
+</sc-for>
+<sc-if value="{{daily.hasFoot}}" hint-placeholder-val="{{ true }}"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #F9FAFB; font-size: 15px; font-weight: 700"><span>{{daily.mfootLabel}}</span><span>{{daily.mfootValue}}</span></div></sc-if>
+</div>
+<div style="font-size: 12px; line-height: 1.5; color: #5B6474; padding: 0 4px">{{daily.gen}}</div>
+</sc-if>
+<sc-if value="{{daily.isEmpty}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 32px 18px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px"><h3 style="margin: 0; font-size: 16px; font-weight: 600">{{daily.emptyTitle}}</h3><p style="margin: 0; font-size: 14px; line-height: 1.5; color: #5B6474">{{daily.emptyText}}</p><sc-if value="{{daily.hasAction}}" hint-placeholder-val="{{ false }}"><a href="#" style="margin-top: 4px; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600">{{daily.action}}</a></sc-if></div>
+</sc-if>
+</sc-if>
+<sc-if value="{{dailyDay}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<button type="button" onClick="{{dv.back}}" style="align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 44px; margin-left: -6px; padding: 0 6px; border: 0; background: none; color: #1D6FD8; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>All days</button>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div style="min-width: 0"><h2 style="margin: 0; font-size: 22px; font-weight: 700">{{dv.title}}</h2><div style="margin-top: 4px; font-size: 14px; color: #5B6474">{{dv.sub}}</div></div>
+<div style="display: flex; gap: 8px">
+<button type="button" aria-label="Previous day" onClick="{{dv.prev}}" style="width: 44px; height: 44px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; color: #344054; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<button type="button" aria-label="Next day" onClick="{{dv.next}}" disabled="{{dv.isToday}}" style="width: 44px; height: 44px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; color: #344054; display: flex; align-items: center; justify-content: center; opacity: {{dv.nextOp}}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button>
+<div style="position: relative"><button type="button" aria-haspopup="menu" onClick="{{dayExportGo}}" style="height: 44px; padding: 0 14px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; color: #1D6FD8; font-size: 14px; font-weight: 600; white-space: nowrap">Print / Export</button><sc-if value="{{dayMenu}}" hint-placeholder-val="{{ false }}"><div role="menu" class="menu" style="right: 0; width: 280px">
+<button type="button" role="menuitem" class="mi" onClick="{{doPrint}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M6 14h12v7H6z"></path></svg><span>Print<small>Receipt printer or A4</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doPdf}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4M9 13h6M9 17h6"></path></svg><span>Download PDF<small>Laid out for reading and filing</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doXlsx}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M9 4v16"></path></svg><span>Download Excel<small>.xlsx, keeps the totals</small></span></button>
+<button type="button" role="menuitem" class="mi" onClick="{{doCsv}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg><span>Download CSV<small>Plain rows for your accountant</small></span></button>
+<div style="height: 1px; background: #EEF0F3; margin: 4px 6px"></div>
+<button type="button" role="menuitem" class="mi" onClick="{{doWa}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#344054" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"></path></svg><span>Share on WhatsApp<small>Sends the PDF</small></span></button>
+</div></sc-if></div>
+</div>
+</div>
+<sc-if value="{{dv.isToday}}" hint-placeholder-val="{{ false }}"><div style="background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: #93370D">Still selling, so these numbers keep growing. Includes 2 sales from this device that haven’t synced yet.</div></sc-if>
+<sc-if value="{{dv.has}}" hint-placeholder-val="{{ true }}">
+<div style="font-size: 13px; color: #5B6474">Tap any number to see what’s behind it.</div>
+<div style="display: grid; grid-template-columns: {{metricCols}}; gap: {{blockGap}}">
+<sc-for list="{{dv.metrics}}" as="mt" hint-placeholder-count="9"><button type="button" onClick="{{mt.go}}" class="card" style="text-align: left; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; font: inherit; color: #111827; min-width: 0"><span style="display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; font-size: 13px; color: #5B6474">{{mt.label}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M9 6l6 6-6 6"></path></svg></span><span style="font-size: 21px; font-weight: 700; color: {{mt.fg}}">{{mt.value}}</span><span style="font-size: 12px; color: #5B6474">{{mt.sub}}</span></button></sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: {{blockGap}}">
+<sc-for list="{{dv.cards}}" as="dc" hint-placeholder-count="3">
+<div class="card" style="flex: {{dayCardFlex}}; min-width: 0; padding: {{blockPad}}; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 16px; font-weight: 600">{{dc.title}}</h3>
+<sc-for list="{{dc.items}}" as="x" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.label}}</span><span style="font-weight: 600; white-space: nowrap">{{x.value}}</span></div><div style="height: 8px; background: #EEF0F3; border-radius: 4px; overflow: hidden"><div style="height: 100%; width: {{x.w}}; background: #1D6FD8; border-radius: 4px"></div></div></div></sc-for>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{dv.none}}" hint-placeholder-val="{{ false }}"><div class="card" style="padding: 40px 20px; text-align: center"><h3 style="margin: 0; font-size: 16px; font-weight: 600">No sales on {{dv.title}}</h3><p style="margin: 8px auto 0; max-width: 380px; font-size: 14px; line-height: 1.5; color: #5B6474">Use the arrows to check another day.</p></div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isAnalytics}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; margin-left: -16px">
+<div class="hs" style="flex: 1; min-width: 0; padding-left: 16px">
+<sc-for list="{{aParams}}" as="p" hint-placeholder-count="2"><button type="button" aria-label="{{p.aria}}" onClick="{{p.sheet}}" style="flex-shrink: 0; height: 40px; padding: 0 12px 0 14px; border-radius: 999px; border: 1px solid {{p.cbd}}; background: {{p.cbg}}; color: {{p.cfg}}; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; white-space: nowrap">{{p.value}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></sc-for>
+</div>
+<button type="button" aria-label="Print or export analytics" onClick="{{openExport}}" style="flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #D0D5DD; background: #fff; color: #1D6FD8; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"></path><path d="M5 12v8h14v-8"></path></svg></button>
+</div>
+<div role="tablist" aria-label="Analytics sections" class="hs" style="{{subPad}}">
+<sc-for list="{{an.subs}}" as="sb" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{sb.on}}" onClick="{{sb.go}}" style="flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid {{sb.bd}}; background: {{sb.bg}}; color: {{sb.fg}}; font-size: 14px; font-weight: 600; white-space: nowrap">{{sb.label}}</button></sc-for>
+</div>
+<sc-if value="{{an.hasData}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{an.kpis}}" as="k" hint-placeholder-count="4"><div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 12px; color: #5B6474">{{k.label}}</div><div style="font-size: 19px; font-weight: 700; color: {{k.fg}}; overflow-wrap: anywhere">{{k.value}}</div><div style="font-size: 12px; color: #5B6474">{{k.sub}}</div></div></sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: {{blockGap}}">
+<sc-for list="{{blocks}}" as="bk" hint-placeholder-count="3">
+<div class="card" style="flex: {{bk.flex}}; min-width: 0; padding: {{blockPad}}; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px"><div style="min-width: 0"><h2 style="margin: 0; font-size: 16px; font-weight: 600">{{bk.title}}</h2><sc-if value="{{bk.hasSub}}" hint-placeholder-val="{{ true }}"><p style="margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: #5B6474">{{bk.sub}}</p></sc-if></div><sc-if value="{{bk.hasLink}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{bk.go}}" style="flex-shrink: 0; border: 0; background: none; padding: 2px 0; color: #1D6FD8; font-size: 14px; font-weight: 600; white-space: nowrap">{{bk.link}}</button></sc-if></div>
+<sc-if value="{{bk.isChart}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 10px">
+<div style="display: flex; flex-direction: column; justify-content: space-between; height: {{chartH}}; font-size: 12px; color: #5B6474; text-align: right; min-width: 52px"><span>{{bk.max}}</span><span>{{bk.half}}</span><span>₦0</span></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="height: {{chartH}}; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid #D0D5DD; border-top: 1px dashed #EEF0F3">
+<sc-for list="{{bk.bars}}" as="bar" hint-placeholder-count="30"><div title="{{bar.tip}}" style="flex: 1; min-width: 0; height: {{bar.h}}; background: {{bar.bg}}; border-radius: 3px 3px 0 0"></div></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5B6474"><sc-for list="{{bk.labels}}" as="l" hint-placeholder-count="3"><span>{{l}}</span></sc-for></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{bk.isBars}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{bk.items}}" as="x" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.label}}</span><span style="font-weight: 600; white-space: nowrap">{{x.value}} <span style="color: #5B6474; font-weight: 400">{{x.share}}</span></span></div><div style="height: 8px; background: #EEF0F3; border-radius: 4px; overflow: hidden"><div style="height: 100%; width: {{x.w}}; background: #1D6FD8; border-radius: 4px"></div></div></div>
+</sc-for>
+</sc-if>
+<sc-if value="{{bk.isStack}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; height: 16px; border-radius: 8px; overflow: hidden; gap: 2px"><sc-for list="{{bk.segs}}" as="sg" hint-placeholder-count="3"><div title="{{sg.label}}" style="width: {{sg.w}}; background: {{sg.color}}"></div></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{bk.segs}}" as="sg" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{sg.color}}; flex-shrink: 0"></span><span style="flex: 1">{{sg.label}}</span><span style="font-weight: 600">{{sg.value}}</span></div></sc-for></div>
+</sc-if>
+<sc-if value="{{bk.isLines}}" hint-placeholder-val="{{ false }}">
+<div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden"><sc-for list="{{bk.lines}}" as="ln" hint-placeholder-count="6"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 14px; border-top: 1px solid #EEF0F3; background: {{ln.bg}}; font-weight: {{ln.fw}}"><span style="color: {{ln.lfg}}">{{ln.label}}</span><span style="text-align: right; color: {{ln.vfg}}">{{ln.value}}</span></div></sc-for></div>
+</sc-if>
+<sc-if value="{{bk.showList}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden"><sc-for list="{{bk.items}}" as="it" hint-placeholder-count="4"><div style="display: flex; gap: 12px; padding: 10px 14px; background: #fff; align-items: center"><div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 600">{{it.title}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 2px">{{it.sub}}</div></div><div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px"><sc-if value="{{it.hasValue}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; font-weight: 600">{{it.value}}</span></sc-if><sc-if value="{{it.chip}}" hint-placeholder-val="{{ true }}"><span class="chip" style="background: {{it.cbg}}; color: {{it.cfg}}">{{it.chipText}}</span></sc-if></div></div></sc-for></div>
+</sc-if>
+<sc-if value="{{bk.showTable}}" hint-placeholder-val="{{ false }}">
+<div style="overflow-x: auto; border: 1px solid #E3E6EB; border-radius: 10px">
+<table class="t" style="min-width: 560px">
+<thead><tr><sc-for list="{{bk.cols}}" as="c" hint-placeholder-count="5"><th scope="col" class="{{c.cls}}">{{c.label}}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{bk.rows}}" as="row" hint-placeholder-count="3"><tr><sc-for list="{{row}}" as="c" hint-placeholder-count="5"><td class="{{c.cls}}">{{c.text}}</td></sc-for></tr></sc-for></tbody>
+</table>
+</div>
+</sc-if>
+<sc-if value="{{bk.isInfo}}" hint-placeholder-val="{{ false }}"><div style="background: #F3F8FE; border: 1px solid #C8DDF8; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #1D3F6E">{{bk.info}} <sc-if value="{{bk.hasAction}}" hint-placeholder-val="{{ false }}"><a href="#" style="font-weight: 600; text-decoration: underline">{{bk.action}}</a></sc-if></div></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{an.isEmpty}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 32px 18px; text-align: center"><h3 style="margin: 0; font-size: 16px; font-weight: 600">{{an.emptyTitle}}</h3><p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #5B6474">{{an.emptyText}}</p></div>
+</sc-if>
+<sc-if value="{{an.showBranches}}" hint-placeholder-val="{{ true }}"><div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474; padding: 4px 4px 0">BRANCHES</div>
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{branchRows}}" as="br" hint-placeholder-count="2">
+<div class="mrow"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{br.dot}}; flex-shrink: 0"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{br.name}}</span><span style="display: block; font-size: 13px; color: {{br.syncFg}}; margin-top: 2px">{{br.sync}}</span></span><span style="font-weight: 600">{{br.value}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+</div>
+
+</sc-if>
+
+<sc-if value="{{mReport}}" hint-placeholder-val="{{ false }}">
+<div style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; height: 60px; padding: 0 12px 0 6px; background: #fff; border-bottom: 1px solid #E3E6EB">
+<button type="button" aria-label="Back to reports" onClick="{{back}}" style="width: 44px; height: 44px; border: 0; background: none; color: #344054; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="flex: 1; min-width: 0; margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 21px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{rep.name}}</h1>
+<button type="button" onClick="{{openExport}}" style="height: 40px; padding: 0 14px; border: 1px solid #D0D5DD; border-radius: 999px; background: #fff; color: #1D6FD8; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"></path><path d="M5 12v8h14v-8"></path></svg>Export</button>
+</div>
+<div class="sc" style="flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 44px; display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 14px; line-height: 1.45; color: #5B6474">{{rep.desc}}</p>
+<div class="hs" style="margin: 0 -16px; padding: 0 16px">
+<sc-for list="{{params}}" as="p" hint-placeholder-count="4"><button type="button" aria-label="{{p.aria}}" onClick="{{p.sheet}}" style="flex-shrink: 0; height: 40px; padding: 0 12px 0 14px; border-radius: 999px; border: 1px solid {{p.cbd}}; background: {{p.cbg}}; color: {{p.cfg}}; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; white-space: nowrap">{{p.value}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></sc-for>
+</div>
+<sc-if value="{{rep.hasNote}}" hint-placeholder-val="{{ false }}"><div style="font-size: 13px; color: #5B6474">{{rep.note}}</div></sc-if>
+<sc-if value="{{rep.hasInfo}}" hint-placeholder-val="{{ false }}"><div style="background: #F3F8FE; border: 1px solid #C8DDF8; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: #1D3F6E">{{rep.info}} <a href="#" style="font-weight: 600; text-decoration: underline">{{rep.infoAction}}</a></div></sc-if>
+<div style="display: flex; gap: 8px; align-items: flex-start; background: {{noteBg}}; border: 1px solid {{noteBd}}; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: {{noteFg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span>{{rep.sync}}</span></div>
+<sc-if value="{{rep.hasData}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{rep.stats}}" as="st" hint-placeholder-count="4"><div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 12px; color: #5B6474">{{st.label}}</div><div style="font-size: 18px; font-weight: 700; color: {{st.fg}}; overflow-wrap: anywhere">{{st.value}}</div></div></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{rep.mrows}}" as="mr" hint-placeholder-count="5">
+<sc-if value="{{mr.tap}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{mr.go}}" style="display: flex; gap: 12px; width: 100%; padding: 12px 10px 12px 14px; border: 0; background: #fff; align-items: flex-start; text-align: left; font: inherit; color: #111827">
+<div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600; line-height: 1.35">{{mr.title}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 3px; line-height: 1.4">{{mr.sub}}</div></div>
+<div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px"><div style="font-size: 15px; font-weight: 600; color: {{mr.vfg}}">{{mr.value}}</div><sc-if value="{{mr.chip}}" hint-placeholder-val="{{ false }}"><span class="chip" style="background: {{mr.cbg}}; color: {{mr.cfg}}">{{mr.chipText}}</span></sc-if></div>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
+<sc-if value="{{mr.still}}" hint-placeholder-val="{{ true }}"><div style="display: flex; gap: 12px; padding: 12px 14px; background: #fff; align-items: flex-start">
+<div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600; line-height: 1.35">{{mr.title}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 3px; line-height: 1.4">{{mr.sub}}</div></div>
+<div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px"><div style="font-size: 15px; font-weight: 600; color: {{mr.vfg}}">{{mr.value}}</div><sc-if value="{{mr.chip}}" hint-placeholder-val="{{ false }}"><span class="chip" style="background: {{mr.cbg}}; color: {{mr.cfg}}">{{mr.chipText}}</span></sc-if></div>
+</div></sc-if>
+</sc-for>
+<sc-if value="{{rep.hasFoot}}" hint-placeholder-val="{{ true }}"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #F9FAFB; font-size: 15px; font-weight: 700"><span>{{rep.mfootLabel}}</span><span>{{rep.mfootValue}}</span></div></sc-if>
+</div>
+<div style="font-size: 12px; line-height: 1.5; color: #5B6474; padding: 0 4px">{{rep.gen}}</div>
+</sc-if>
+<sc-if value="{{rep.isEmpty}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 32px 18px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px"><h3 style="margin: 0; font-size: 16px; font-weight: 600">{{rep.emptyTitle}}</h3><p style="margin: 0; font-size: 14px; line-height: 1.5; color: #5B6474">{{rep.emptyText}}</p><sc-if value="{{rep.hasAction}}" hint-placeholder-val="{{ false }}"><a href="#" style="margin-top: 4px; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600">{{rep.action}}</a></sc-if></div>
+</sc-if>
+</div>
+</sc-if>
+
+<nav aria-label="Main" style="flex-shrink: 0; position: relative; display: flex; height: 70px; background: #fff; border-top: 1px solid #E3E6EB; padding-bottom: 4px">
+<a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; color: #5B6474"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Home</a>
+<a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; color: #5B6474"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 4.5l9 9a4.2 4.2 0 01-6 6l-9-9a4.2 4.2 0 016-6zM7.5 13.5l6-6"></path></svg>Inventory</a>
+<div style="flex: 1; position: relative"><a href="#" aria-label="New sale" style="position: absolute; left: 50%; top: -28px; transform: translateX(-50%); width: 64px; height: 64px; border-radius: 50%; background: #1D6FD8; color: #fff; border: 5px solid #fff; box-sizing: border-box; box-shadow: 0 8px 20px rgba(29,111,216,.35); display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 10.5h10.2L20 7H6.2"></path><circle cx="9" cy="19" r="1.4"></circle><circle cx="17" cy="19" r="1.4"></circle></svg></a></div>
+<a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; color: #5B6474"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3"></circle><path d="M3 19c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5M16 6a3 3 0 010 6M18 15c1.5.6 2.5 2 3 4"></path></svg>Customers</a>
+<a href="#" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #1D6FD8"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"></rect><rect x="13" y="4" width="7" height="7" rx="2"></rect><rect x="4" y="13" width="7" height="7" rx="2"></rect><rect x="13" y="13" width="7" height="7" rx="2"></rect></svg>More</a>
+</nav>
+
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 16px; right: 16px; top: 12px; z-index: 40; background: #111827; color: #fff; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.4; display: flex; gap: 10px; align-items: center; box-shadow: 0 12px 30px rgba(16,24,40,.25)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6CE9A6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M5 12l5 5 9-10"></path></svg>{{toast}}</div>
+</sc-if>
+
+<sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: flex-end">
+<button type="button" aria-label="Close" onClick="{{closeAll}}" style="position: absolute; inset: 0; border: 0; background: rgba(16, 24, 40, 0.45); cursor: default"></button>
+<div role="dialog" aria-modal="true" aria-label="{{sheetTitle}}" style="position: relative; background: #fff; border-radius: 16px 16px 0 0; padding: 8px 0 24px; max-height: 80%; overflow-y: auto; box-shadow: 0 -8px 30px rgba(16,24,40,.15)">
+<div style="width: 36px; height: 4px; border-radius: 2px; background: #D0D5DD; margin: 0 auto 10px"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px 20px"><div><h2 style="margin: 0; font-size: 17px; font-weight: 600">{{sheetTitle}}</h2><sc-if value="{{hasSheetSub}}" hint-placeholder-val="{{ false }}"><div style="font-size: 13px; color: #5B6474; margin-top: 2px">{{sheetSub}}</div></sc-if></div><button type="button" aria-label="Close" onClick="{{closeAll}}" style="width: 44px; height: 44px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<sc-if value="{{isSelectSheet}}" hint-placeholder-val="{{ true }}">
+<div role="radiogroup" aria-label="{{sheetTitle}}" style="display: flex; flex-direction: column; padding: 0 8px">
+<sc-for list="{{sheetOpts}}" as="o" hint-placeholder-count="5">
+<button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 10px; background: {{o.bg}}; text-align: left; font-size: 15px"><span style="flex: 1"><span style="display: block; font-weight: {{o.fw}}">{{o.label}}</span><sc-if value="{{o.hasSub}}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">{{o.sub}}</span></sc-if></span><sc-if value="{{o.on}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D6FD8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button>
+</sc-for>
+</div>
+<sc-if value="{{sheetIsPer}}" hint-placeholder-val="{{ false }}"><div style="margin: 8px 12px 0; padding-top: 12px; border-top: 1px solid #EEF0F3; display: flex; flex-direction: column; gap: 8px"><label for="mdate" style="font-size: 14px; font-weight: 600">Or pick a day</label><input id="mdate" type="date" min="2026-01-01" max="2026-12-15" value="{{sheetDateVal}}" onChange="{{sheetPickDate}}" style="height: 48px; border: 1px solid #D0D5DD; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 16px; color: #111827; background: #fff"></div></sc-if>
+</sc-if>
+<sc-if value="{{isSyncSheet}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 4px 20px 0; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{canSync}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #5B6474">2 sales on this phone haven’t reached the cloud yet. They’re safe here and sync on their own when the connection is back.</p>
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div class="mrow"><span style="flex: 1"><span style="display: block; font-weight: 600">R-0113 · Viva Omo 180g ×2</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">2:48 PM · On credit</span></span><span style="font-weight: 600">₦1,000</span></div>
+<div class="mrow"><span style="flex: 1"><span style="display: block; font-weight: 600">R-0112 · 3 items</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">2:47 PM · POS / Card</span></span><span style="font-weight: 600">₦5,200</span></div>
+</div>
+<button type="button" onClick="{{doSync}}" style="height: 50px; border: 0; border-radius: 12px; background: #1D6FD8; color: #fff; font-size: 16px; font-weight: 600">Sync now</button>
+</sc-if>
+<sc-if value="{{synced}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 15px; line-height: 1.5">Everything on this phone is in the cloud. Last synced 2:50 PM.</p>
+</sc-if>
+<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5B6474">BRANCHES</div>
+<div style="display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<div class="mrow"><span style="width: 8px; height: 8px; border-radius: 50%; background: #12B76A"></span><span style="flex: 1">Pikalocal Store</span><span style="font-size: 13px; color: #5B6474">{{storeSync}}</span></div>
+<div class="mrow"><span style="width: 8px; height: 8px; border-radius: 50%; background: #98A2B3"></span><span style="flex: 1">Pikalocal 2</span><span style="font-size: 13px; color: #B54708">Offline · 1 day ago</span></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{isCloseSheet}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 4px 20px 0; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{cd.hasStatus}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span class="chip" style="font-size: 13px; padding: 4px 10px; background: {{cd.cbg}}; color: {{cd.cfg}}">{{cd.status}}</span><span style="font-size: 14px; color: #5B6474">{{cd.by}}</span></div></sc-if>
+<sc-if value="{{cd.hasLines}}" hint-placeholder-val="{{ true }}"><div style="border: 1px solid #E3E6EB; border-radius: 12px; overflow: hidden">
+<sc-for list="{{cd.lines}}" as="ln" hint-placeholder-count="6"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; font-size: 15px; border-top: 1px solid #EEF0F3; background: {{ln.bg}}; font-weight: {{ln.fw}}"><span style="color: {{ln.lfg}}">{{ln.label}}</span><span style="text-align: right">{{ln.value}}</span></div></sc-for>
+</div></sc-if>
+<sc-if value="{{cd.hasChips}}" hint-placeholder-val="{{ false }}"><div class="hs" role="tablist" aria-label="Payment method"><sc-for list="{{cd.chips}}" as="ch" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{ch.on}}" onClick="{{ch.go}}" style="flex-shrink: 0; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid {{ch.bd}}; background: {{ch.bg}}; color: {{ch.fg}}; font-size: 13px; font-weight: 600; white-space: nowrap">{{ch.label}}</button></sc-for></div></sc-if>
+<sc-if value="{{cd.hasRows}}" hint-placeholder-val="{{ false }}"><div style="max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; background: #EEF0F3; border: 1px solid #E3E6EB; border-radius: 12px"><sc-for list="{{cd.rows}}" as="r" hint-placeholder-count="4"><div style="display: flex; gap: 12px; padding: 11px 14px; background: #fff; align-items: flex-start"><div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 500; line-height: 1.35">{{r.title}}</div><div style="font-size: 13px; color: #5B6474; margin-top: 3px">{{r.sub}}</div></div><div style="font-size: 15px; font-weight: 600; white-space: nowrap; color: {{r.vfg}}">{{r.value}}</div></div></sc-for></div></sc-if>
+<sc-if value="{{cd.noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 24px 12px; text-align: center; font-size: 14px; color: #5B6474; background: #F9FAFB; border-radius: 12px">{{cd.noRowsText}}</div></sc-if>
+<sc-if value="{{cd.hasFoot}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 13px; line-height: 1.5; color: #5B6474">{{cd.foot}}</p></sc-if>
+<sc-if value="{{cd.hasNote}}" hint-placeholder-val="{{ false }}"><div style="background: #F9FAFB; border: 1px solid #E3E6EB; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5"><div style="font-size: 12px; font-weight: 600; color: #5B6474; margin-bottom: 4px">NOTE FROM {{cd.byUpper}}</div>“{{cd.note}}”</div></sc-if>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button type="button" onClick="{{doPrint}}" style="flex: 1 1 140px; height: 46px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600">Print</button>
+<sc-if value="{{cd.closed}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{cd.reopen}}" style="flex: 1 1 140px; height: 46px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 600; color: #B42318">Reopen day</button></sc-if>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{isExportSheet}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; padding: 0 8px">
+<button type="button" onClick="{{doPrint}}" class="mrow" style="border-radius: 10px"><span style="width: 40px; height: 40px; border-radius: 10px; background: #EAF2FD; color: #1D6FD8; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M6 14h12v7H6z"></path></svg></span><span style="flex: 1"><span style="display: block; font-weight: 600">Print</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">Receipt printer or A4</span></span></button>
+<button type="button" onClick="{{doPdf}}" class="mrow" style="border-radius: 10px"><span style="width: 40px; height: 40px; border-radius: 10px; background: #EAF2FD; color: #1D6FD8; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4M9 13h6M9 17h6"></path></svg></span><span style="flex: 1"><span style="display: block; font-weight: 600">Download PDF</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">Laid out for reading and filing</span></span></button>
+<sc-if value="{{fileExports}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{doXlsx}}" class="mrow" style="border-radius: 10px"><span style="width: 40px; height: 40px; border-radius: 10px; background: #EAF2FD; color: #1D6FD8; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M9 4v16"></path></svg></span><span style="flex: 1"><span style="display: block; font-weight: 600">Download Excel</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">.xlsx, keeps the totals</span></span></button>
+<button type="button" onClick="{{doCsv}}" class="mrow" style="border-radius: 10px"><span style="width: 40px; height: 40px; border-radius: 10px; background: #EAF2FD; color: #1D6FD8; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg></span><span style="flex: 1"><span style="display: block; font-weight: 600">Download CSV</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">Plain rows for your accountant</span></span></button>
+</sc-if>
+<button type="button" onClick="{{doWa}}" class="mrow" style="border-radius: 10px"><span style="width: 40px; height: 40px; border-radius: 10px; background: #DCFAE6; color: #067647; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"></path></svg></span><span style="flex: 1"><span style="display: block; font-weight: 600">Share on WhatsApp</span><span style="display: block; font-size: 13px; color: #5B6474; margin-top: 2px">Sends the PDF</span></span></button>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</script>
+<script type="text/x-dc-helmet" data-name="Main">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D6FD8;text-decoration:none}a:hover{color:#1857AD}
+button{font:inherit;cursor:pointer;color:inherit}
+.card{background:#fff;border:1px solid #E3E6EB;border-radius:12px;box-sizing:border-box}
+.lbl{font-size:12px;font-weight:600;color:#5B6474}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.sub{font-size:12px;color:#5B6474;margin-top:4px;font-weight:400}
+.r{text-align:right}.b{font-weight:600}.m{color:#5B6474}.nw{white-space:nowrap}
+.rep{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#111827;font-size:14px;text-align:left}
+.rep:hover{background:#F2F4F7}.rep.on{background:#EAF2FD;color:#1D6FD8;font-weight:600}
+.tag{font-size:11px;font-weight:600;color:#1D5FBF;background:#EAF2FD;border-radius:4px;padding:2px 6px}
+.fld{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:40px;border:1px solid #D0D5DD;background:#fff;border-radius:8px;padding:8px 12px;font-size:14px;color:#111827;text-align:left}
+.menu{position:absolute;top:calc(100% + 6px);z-index:20;background:#fff;border:1px solid #E3E6EB;border-radius:12px;box-shadow:0 12px 32px rgba(16,24,40,.14);padding:6px;max-height:340px;overflow-y:auto;box-sizing:border-box}
+.mi{display:flex;gap:12px;align-items:center;width:100%;padding:10px 12px;border:0;background:none;border-radius:8px;text-align:left;color:#111827;font-size:14px}
+.mi:hover{background:#F2F4F7}.mi small{display:block;color:#5B6474;font-size:12px;margin-top:2px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;min-width:680px}
+.t th,.t td{border-bottom:1px solid #EEF0F3;padding:12px 16px;font-size:14px;vertical-align:top;text-align:left}
+.t thead th{white-space:nowrap;background:#F9FAFB;color:#5B6474;font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.t thead th.r,.t td.r{text-align:right}
+.t tfoot td{border-bottom:0;background:#F9FAFB;font-weight:600}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border:0;background:#fff;text-align:left;font-size:15px;color:#111827;box-sizing:border-box}
+.sc>*{flex-shrink:0}
+.hs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.hs::-webkit-scrollbar{display:none}
+</style>
+</script>
+<script type="text/x-dc-logic" data-name="Main">
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const N = (x) => (x < 0 ? '−₦' : '₦') + Math.abs(Math.round(x)).toLocaleString('en-US');
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const dayLabel = (ago) => { const d = new Date(2026, 11, 15 - ago); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()]; };
+const dateOf = (ago) => { const d = new Date(2026, 11, 15 - ago); return d.getDate() + ' ' + MON[d.getMonth()]; };
+const monthOf = (ago) => new Date(2026, 11, 15 - ago).getMonth();
+const PR = { soap: ['Visita Soap Big', 1500, 660], perfume: ['3ml Naked Oil Perfume', 500, 300], omo: ['Viva Omo 180g', 500, 210], syringe: ['5ml Syringe', 50, 48], centre: ['Centre Fresh', 25, 18.75] };
+const C1 = 'Store1 Cashier1', OW = 'Pikalocal Restiv';
+const SALES = [
+  ['R-0113', 0, '2:48 PM', C1, 'On credit', [['omo', 2]], 1],
+  ['R-0112', 0, '2:47 PM', C1, 'POS / Card', [['soap', 3], ['perfume', 1], ['syringe', 4]], 1],
+  ['R-0111', 0, '11:15 AM', C1, 'Cash', [['soap', 1], ['syringe', 6]]],
+  ['R-0110', 0, '10:40 AM', C1, 'Cash', [['syringe', 20], ['centre', 4]]],
+  ['R-0109', 0, '10:02 AM', C1, 'Cash', [['soap', 3], ['omo', 2]]],
+  ['R-0108', 0, '9:14 AM', C1, 'Transfer', [['soap', 2], ['perfume', 1]]],
+  ['R-0107', 1, '4:12 PM', C1, 'Cash', [['soap', 4]]],
+  ['R-0106', 3, '11:40 AM', OW, 'Transfer', [['syringe', 10]]],
+  ['R-0105', 6, '2:05 PM', C1, 'Cash', [['centre', 8]]],
+  ['R-0104', 13, '10:18 AM', OW, 'POS / Card', [['soap', 5], ['omo', 3]]],
+  ['R-0103', 17, '5:31 PM', C1, 'Cash', [['perfume', 4]]],
+  ['R-0102', 23, '1:09 PM', OW, 'On credit', [['soap', 3]]],
+  ['R-0101', 27, '9:47 AM', C1, 'Split', [['soap', 2]]]
+].map(([id, ago, time, staff, method, items, unsynced]) => {
+  const total = items.reduce((a, [k, q]) => a + PR[k][1] * q, 0);
+  const cost = items.reduce((a, [k, q]) => a + PR[k][2] * q, 0);
+  const pays = method === 'Split' ? [['Cash', total / 2], ['Transfer', total / 2]] : [[method, total]];
+  return { id, ago, date: dateOf(ago), time, staff, method, items, total, cost, pays, unsynced: !!unsynced, itemsText: items.map(([k, q]) => PR[k][0] + ' ×' + q).join(', ') };
+});
+// [days ago, category, what, amount, recorded by, paid from a till]
+const EXPENSES = [[0, 'Power', 'Generator fuel', 1500, C1, true], [5, 'Power', 'Generator fuel', 2500, OW, false], [25, 'Transport', 'Delivery to Pikalocal 2', 1500, OW, false]];
+const CUSTOMER = { 'R-0102': '[Customer A]', 'R-0113': '[Customer B]' };
+const OUT_OF_STOCK = ['Tetmosol Cool', 'Darrows Half Strength', 'Angel Baby Oil', 'Dr Davey Collagen Face Soap', 'Betadron Eye Drop'];
+const PER = [['today', 'Today', '15 Dec', 0, 0], ['yesterday', 'Yesterday', '14 Dec', 1, 1], ['last7', 'Last 7 days', '9 – 15 Dec', 0, 6], ['last30', 'Last 30 days', '15 Nov – 15 Dec', 0, 30], ['thisMonth', 'This month', '1 – 15 Dec', 0, 14], ['lastMonth', 'Last month', '1 – 30 Nov', 15, 44], ['ytd', 'Year to date', '1 Jan – 15 Dec', 0, 348]];
+const OPTS = {
+  staff: ['Staff', ['All staff', OW, C1]], method: ['Payment method', ['All methods', 'Cash', 'Transfer', 'POS / Card', 'On credit']],
+  branch: ['Branch', ['Pikalocal Store', 'Pikalocal 2']], category: ['Category', ['All categories', 'Uncategorized']],
+  asof: ['As of', ['Now', 'End of yesterday', 'End of last month']], show: ['Show', ['In-stock items', 'All items', 'Out of stock only']],
+  window: ['Expiring within', ['60 days', '30 days', '90 days']], expired: ['Expired batches', ['Include expired', 'Hide expired']],
+  rank: ['Rank by', ['Revenue', 'Units sold', 'Margin']], reason: ['Reason', ['All reasons', 'Damaged', 'Expired', 'Count correction', 'Theft or loss']],
+  rtype: ['Type', ['All types', 'Returns', 'Refunds', 'Voids']], level: ['Show', ['At or below reorder level', 'All tracked items']],
+  owing: ['Show', ['Owing only', 'All credit customers']], expcat: ['Category', ['All categories', 'Power', 'Transport']],
+  drug: ['Item', ['All controlled items']], prescriber: ['Prescriber', ['All prescribers']], pharmacist: ['Dispensed by', ['All staff', OW, C1]],
+  sort: ['Sort by', ['Points balance', 'Points earned', 'Points used']]
+};
+const REPS = [
+  ['sales', 'Sales', 'Detailed sales', '', 'Every sale in the period: items, who sold it and how it was paid.', ['period', 'staff', 'method', 'branch']],
+  ['top', 'Sales', 'Top sellers', '', 'Products ranked by what they brought in.', ['period', 'rank', 'category', 'branch']],
+  ['returns', 'Sales', 'Returns, refunds & voids', 'New', 'Money and stock that came back, and sales cancelled before payment.', ['period', 'rtype', 'staff', 'branch']],
+  ['inv', 'Inventory', 'Inventory valuation', '', 'What your stock is worth right now, at cost and at selling price.', ['asof', 'category', 'show', 'branch'], 1],
+  ['expiry', 'Inventory', 'Near-expiry & expired', 'New', 'Batches to sell, return or write off before they expire.', ['window', 'expired', 'category', 'branch'], 1],
+  ['low', 'Inventory', 'Low stock & reorder', 'New', 'Items at or below their reorder level, with a suggested order.', ['level', 'category', 'branch'], 1],
+  ['adj', 'Inventory', 'Stock adjustments', 'New', 'Every manual change to stock, with who made it and why.', ['period', 'reason', 'staff', 'branch']],
+  ['loyalty', 'Customers', 'Loyalty points', '', 'Points earned, used and still held by your customers.', ['period', 'sort', 'branch']],
+  ['balances', 'Customers', 'Customer balances owed', 'Moved', 'Customers who bought on credit and still owe you.', ['owing', 'branch'], 1],
+  ['pl', 'Finance', 'Profit & loss', '', 'Sales, minus the cost of what you sold, minus your expenses.', ['period', 'branch']],
+  ['exp', 'Finance', 'Expenses by category', '', 'Where your money went, grouped by category.', ['period', 'expcat', 'branch']],
+  ['vat', 'Finance', 'VAT summary', 'New', 'VAT collected on sales, ready for filing.', ['period', 'branch']],
+  ['cdr', 'Compliance', 'Controlled drugs register', 'New', 'Every movement of controlled items, for inspection.', ['period', 'drug', 'branch']],
+  ['rx', 'Compliance', 'Prescriptions dispensed', 'New', 'Prescriptions filled, by prescriber and pharmacist.', ['period', 'prescriber', 'pharmacist', 'branch']]
+].map(([id, g, name, tag, desc, params, snap]) => ({ id, g, name, tag, desc, params, snap: !!snap }));
+const TONE = { info: ['#EAF2FD', '#1D5FBF'], n: ['#F2F4F7', '#344054'], ok: ['#DCFAE6', '#067647'], warn: ['#FEF0C7', '#93370D'], bad: ['#FEE4E2', '#B42318'] };
+const T = (text, cls, sub) => ({ plain: true, chip: false, btn: false, text: String(text), cls: cls || '', hasSub: !!sub, sub: sub || '' });
+const CH = (text, tone, cls, sub) => ({ plain: false, chip: true, btn: false, text, cbg: TONE[tone][0], cfg: TONE[tone][1], cls: cls || '', hasSub: !!sub, sub: sub || '' });
+const MR = (title, sub, value, chipText, tone, vfg, go) => ({ tap: !!go, still: !go, go: go || null, title, sub, value, vfg: vfg || '#111827', chip: !!chipText, chipText: chipText || '', cbg: TONE[tone || 'n'][0], cfg: TONE[tone || 'n'][1] });
+const ST = (label, value, fg) => ({ label, value: String(value), fg: fg || '#111827' });
+const COL = (label, cls) => ({ label, cls: cls || '' });
+const sum = (a, f) => a.reduce((x, y) => x + f(y), 0);
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+const methodTone = (m) => m === 'On credit' ? 'warn' : 'n';
+const EMPTY = (title, text, action) => ({ isEmpty: true, hasData: false, emptyTitle: title, emptyText: text, hasAction: !!action, action: action || '' });
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { dayView: props.startDay != null ? props.startDay : null, mfilter: null, asub: 'sales', synced: false, tab: props.startTab || 'reports', rep: props.startRep || 'sales', screen: props.startScreen || 'list', open: null, menu: false, sheet: null, sel: {}, q: '', toast: '' };
+  }
+  val(key) {
+    const s = this.state.sel;
+    if (key === 'period') return s.period || 'last30';
+    if (key === 'dperiod') return s.dperiod || 'last7';
+    return s[key] || OPTS[key][1][0];
+  }
+  mkParam(key) {
+    const st = this.state, isPer = key === 'period' || key === 'dperiod';
+    const opts = isPer ? PER.map((p) => ({ id: p[0], label: p[1], sub: p[2] })) : OPTS[key][1].map((o) => ({ id: o, label: o, sub: '' }));
+    const cur = this.val(key);
+    const custom = isPer && cur.indexOf('d:') === 0;
+    const co = custom ? { id: cur, label: this.range(key)[2], sub: 'Single day' } : (opts.find((o) => o.id === cur) || opts[0]);
+    const label = key === 'dperiod' ? 'Days' : isPer ? 'Period' : OPTS[key][0];
+    const dflt = isPer ? co.id === (key === 'dperiod' ? 'last7' : 'last30') : co.id === opts[0].id;
+    return {
+      isPer, dateId: 'd-' + key + (this.state.tab || ''), dateVal: custom ? cur.slice(2) : '', pickDate: (e) => { const v = e.target.value; if (v) this.setState({ sel: { ...this.state.sel, [key]: 'd:' + v }, open: null, sheet: null }); },
+      key, label, flex: isPer ? '1.5 1 250px' : '1 1 160px', value: co.label, sub: co.sub, hasSub: !!co.sub, open: st.open === key, aria: label + ': ' + co.label,
+      cbd: dflt ? '#D0D5DD' : '#9DC1F1', cbg: dflt ? '#fff' : '#EAF2FD', cfg: dflt ? '#111827' : '#1D5FBF',
+      toggle: () => this.setState({ open: st.open === key ? null : key, menu: false }),
+      sheet: () => this.setState({ sheet: { type: 'select', key } }),
+      opts: opts.map((o) => ({ label: o.label, sub: o.sub, hasSub: !!o.sub, on: o.id === co.id, bg: o.id === co.id ? '#F3F8FE' : 'transparent', fw: o.id === co.id ? '600' : '500',
+        pick: () => this.setState({ sel: { ...this.state.sel, [key]: o.id }, open: null, sheet: null }) }))
+    };
+  }
+  range(key) {
+    const v = this.val(key || 'period');
+    if (v.indexOf('d:') === 0) { const a = Math.max(0, Math.round((new Date(2026, 11, 15) - new Date(v.slice(2) + 'T00:00:00')) / 864e5)); return [a, a, dateOf(a)]; }
+    const p = PER.find((x) => x[0] === v); return [p[3], p[4], p[1]];
+  }
+  build(r) {
+    const rg = this.range(), inP = (ago) => ago >= rg[0] && ago <= rg[1];
+    const base = { isEmpty: false, hasData: true, hasNote: false, note: '', hasInfo: false, info: '', infoAction: '', hasFoot: false, foot: [], mfootLabel: '', mfootValue: '', stats: [], cols: [], rows: [], mrows: [], hasAction: false, action: '', emptyTitle: '', emptyText: '' };
+    if (this.val('branch') === 'Pikalocal 2') return { ...base, ...EMPTY('Nothing from Pikalocal 2 yet', 'This branch last synced 1 day ago. Its numbers will show here once it is back online and syncs.') };
+    const staff = this.val('staff'), method = this.val('method');
+    if (r.id === 'sales') {
+      const L = SALES.filter((s) => inP(s.ago) && (staff === 'All staff' || s.staff === staff) && (method === 'All methods' || s.pays.some((p) => p[0] === method)));
+      if (!L.length) return { ...base, ...EMPTY('No sales in this period', 'Try a longer period, or set staff and payment method back to all.') };
+      const tot = sum(L, (s) => s.total);
+      return { ...base, stats: [ST('Gross sales', N(tot)), ST('Transactions', L.length), ST('Average sale', N(tot / L.length)), ST('Refunds', '₦0')],
+        cols: [COL('Date'), COL('Receipt'), COL('Items'), COL('Staff'), COL('Payment'), COL('Total', 'r')],
+        rows: L.map((s) => [T(s.date + ', ' + s.time, 'nw'), T(s.id, 'm nw', s.unsynced && !this.state.synced ? 'Not synced yet' : ''), T(s.itemsText), T(s.staff), CH(s.method, methodTone(s.method), '', s.method === 'Split' ? 'Cash ₦1,500 + Transfer ₦1,500' : ''), T(N(s.total), 'r b')]),
+        hasFoot: true, foot: [T('Total', 'b'), T(L.length + ' sales', 'm'), T(''), T(''), T(''), T(N(tot), 'r b')],
+        mrows: L.map((s) => MR(s.itemsText, s.date + ', ' + s.time + ' · ' + s.staff + (s.unsynced && !this.state.synced ? ' · not synced' : ''), N(s.total), s.method, methodTone(s.method))),
+        mfootLabel: L.length + ' sales', mfootValue: N(tot) };
+    }
+    if (r.id === 'top') {
+      const agg = {};
+      SALES.filter((s) => inP(s.ago)).forEach((s) => s.items.forEach(([k, q]) => { const a = agg[k] || (agg[k] = { name: PR[k][0], units: 0, rev: 0, cost: 0 }); a.units += q; a.rev += PR[k][1] * q; a.cost += PR[k][2] * q; }));
+      const by = this.val('rank');
+      const A = Object.values(agg).map((a) => ({ ...a, m: Math.round((a.rev - a.cost) / a.rev * 100) })).sort((x, y) => by === 'Units sold' ? y.units - x.units : by === 'Margin' ? y.m - x.m : y.rev - x.rev);
+      if (!A.length) return { ...base, ...EMPTY('Nothing sold in this period', 'Try a longer period.') };
+      const tot = sum(A, (a) => a.rev);
+      return { ...base, stats: [ST('Products sold', A.length), ST('Units sold', sum(A, (a) => a.units)), ST('Revenue', N(tot)), ST('Top product', A[0].name)],
+        cols: [COL('#'), COL('Product'), COL('Units', 'r'), COL('Revenue', 'r'), COL('Margin', 'r')],
+        rows: A.map((a, i) => [T(i + 1, 'm'), T(a.name), T(a.units, 'r'), T(N(a.rev), 'r b'), T(a.m + '%', 'r')]),
+        hasFoot: true, foot: [T(''), T('Total', 'b'), T(sum(A, (a) => a.units), 'r'), T(N(tot), 'r b'), T('')],
+        mrows: A.map((a, i) => MR((i + 1) + '. ' + a.name, a.units + ' units · ' + a.m + '% margin', N(a.rev))), mfootLabel: 'Total', mfootValue: N(tot) };
+    }
+    if (r.id === 'inv') {
+      if (this.val('show') === 'Out of stock only') return { ...base, ...EMPTY('Nothing is out of stock', 'Every tracked item has at least one unit on the shelf.') };
+      const I = [['Visita Soap Big', 46, 660, '12 Aug 2027', 0], ['5ml Syringe', 400, 48, '3 Jan 2027', 19], ['3ml Naked Oil Perfume', 22, 300, '30 Jun 2027', 0], ['Viva Omo 180g', 30, 210, '10 Feb 2027', 57], ['Centre Fresh', 120, 18.75, '9 Jan 2027', 25]];
+      const sell = { 'Visita Soap Big': 1500, '5ml Syringe': 50, '3ml Naked Oil Perfume': 500, 'Viva Omo 180g': 500, 'Centre Fresh': 25 };
+      return { ...base, hasNote: true, note: 'A snapshot, so period, staff and payment method don’t apply here.', hasInfo: true, info: 'All your products are still Uncategorized, so category totals and the category filter won’t tell you much yet.', infoAction: 'Assign categories',
+        stats: [ST('Stock value at cost', N(18051708)), ST('At selling price', N(29416900)), ST('Potential margin', '38.6%'), ST('Expiring in 60 days', '3 batches', '#B54708')],
+        cols: [COL('Product'), COL('In stock', 'r'), COL('Unit cost', 'r'), COL('Cost value', 'r'), COL('Selling value', 'r'), COL('Earliest expiry')],
+        rows: I.map((i) => [T(i[0]), T(i[1], 'r'), T(i[2] % 1 ? '₦' + i[2].toFixed(2) : N(i[2]), 'r'), T(N(i[1] * i[2]), 'r b'), T(N(i[1] * sell[i[0]]), 'r'), i[4] ? CH('in ' + i[4] + ' days', i[4] <= 30 ? 'bad' : 'warn', 'nw', i[3]) : T(i[3], 'nw')]),
+        hasFoot: true, foot: [T('All products (top 5 shown)', 'b'), T(''), T(''), T(N(18051708), 'r b'), T(N(29416900), 'r b'), T('')],
+        mrows: I.map((i) => MR(i[0], i[1] + ' in stock · expires ' + i[3], N(i[1] * i[2]), i[4] ? 'in ' + i[4] + ' days' : '', i[4] <= 30 ? 'bad' : 'warn')), mfootLabel: 'All products at cost', mfootValue: N(18051708) };
+    }
+    if (r.id === 'expiry') {
+      const w = parseInt(this.val('window'), 10);
+      const B = [['5ml Syringe', 'B-2211', 400, '3 Jan 2027', 19, 19200], ['Centre Fresh', 'CF-09', 120, '9 Jan 2027', 25, 2250], ['Viva Omo 180g', 'VO-118', 6, '10 Feb 2027', 57, 1260]].filter((b) => b[4] <= w);
+      if (!B.length) return { ...base, ...EMPTY('Nothing expires in the next ' + w + ' days', 'Good news. Try a longer window to plan ahead.') };
+      const tn = (d) => d <= 30 ? 'bad' : 'warn';
+      return { ...base, stats: [ST('Batches', B.length), ST('Units', sum(B, (b) => b[2])), ST('Cost value at risk', N(sum(B, (b) => b[5])), '#B42318'), ST('Already expired', 0)],
+        cols: [COL('Product'), COL('Batch'), COL('Qty', 'r'), COL('Expires'), COL('Time left'), COL('Cost value', 'r')],
+        rows: B.map((b) => [T(b[0]), T(b[1], 'm'), T(b[2], 'r'), T(b[3], 'nw'), CH(b[4] + ' days', tn(b[4])), T(N(b[5]), 'r b')]),
+        hasFoot: true, foot: [T('Total', 'b'), T(''), T(sum(B, (b) => b[2]), 'r'), T(''), T(''), T(N(sum(B, (b) => b[5])), 'r b')],
+        mrows: B.map((b) => MR(b[0], 'Batch ' + b[1] + ' · ' + b[2] + ' units · ' + b[3], N(b[5]), b[4] + ' days', tn(b[4]))), mfootLabel: 'Value at risk', mfootValue: N(sum(B, (b) => b[5])) };
+    }
+    if (r.id === 'low') {
+      const L = OUT_OF_STOCK.map((n) => [n, 0, 5, 10]).concat([['Viva Omo 180g', 30, 40, 50], ['3ml Naked Oil Perfume', 22, 24, 30]]);
+      return { ...base, stats: [ST('Items to reorder', L.length), ST('Out of stock', OUT_OF_STOCK.length, '#B42318'), ST('Running low', 2, '#B54708')],
+        cols: [COL('Product'), COL('In stock', 'r'), COL('Reorder at', 'r'), COL('Suggested order', 'r'), COL('Status')],
+        rows: L.map((l) => [T(l[0]), T(l[1], 'r b'), T(l[2], 'r'), T(l[3] + ' units', 'r'), l[1] ? CH('Low', 'warn') : CH('Out of stock', 'bad')]),
+        mrows: L.map((l) => MR(l[0], l[1] + ' in stock · reorder at ' + l[2], 'Order ' + l[3], l[1] ? 'Low' : 'Out of stock', l[1] ? 'warn' : 'bad')) };
+    }
+    if (r.id === 'balances') {
+      const B = [['[Customer A]', 'R-0102', '22 Nov', 23, 4500], ['[Customer B]', 'R-0113', '15 Dec', 0, 1000]];
+      return { ...base, stats: [ST('Total owed', N(5500), '#B42318'), ST('Customers', 2), ST('Oldest debt', '23 days')],
+        cols: [COL('Customer'), COL('Receipt'), COL('Since'), COL('Days owing', 'r'), COL('Amount', 'r')],
+        rows: B.map((b) => [T(b[0]), T(b[1], 'm'), T(b[2], 'nw'), T(b[3], 'r'), T(N(b[4]), 'r b')]),
+        hasFoot: true, foot: [T('Total', 'b'), T(''), T(''), T(''), T(N(5500), 'r b')],
+        mrows: B.map((b) => MR(b[0], b[1] + ' · since ' + b[2], N(b[4]), b[3] ? b[3] + ' days' : 'Today', b[3] > 14 ? 'bad' : 'n')), mfootLabel: 'Total owed', mfootValue: N(5500) };
+    }
+    if (r.id === 'pl') {
+      const L = SALES.filter((s) => inP(s.ago));
+      const rev = sum(L, (s) => s.total), cogs = sum(L, (s) => s.cost), ex = sum(EXPENSES.filter((e) => inP(e[0])), (e) => e[3]);
+      if (!rev && !ex) return { ...base, ...EMPTY('No sales or expenses in this period', 'Try a longer period.') };
+      const gp = rev - cogs, np = gp - ex, p = (x) => rev ? pct(x, rev) + '%' : '—';
+      const lines = [['Sales', rev, ''], ['Cost of goods sold', -cogs, ''], ['Gross profit', gp, 'b'], ['Expenses', -ex, '']];
+      return { ...base, stats: [ST('Sales', N(rev)), ST('Gross profit', N(gp)), ST('Expenses', N(ex)), ST('Net profit', N(np), np >= 0 ? '#067647' : '#B42318')],
+        cols: [COL('Line'), COL('Amount', 'r'), COL('% of sales', 'r')],
+        rows: lines.map((l) => [T(l[0], l[2]), T(N(l[1]), 'r ' + l[2]), T(p(Math.abs(l[1])), 'r m')]),
+        hasFoot: true, foot: [T('Net profit', 'b'), T(N(np), 'r b'), T(p(np), 'r')],
+        mrows: lines.map((l) => MR(l[0], p(Math.abs(l[1])) + ' of sales', N(l[1]))), mfootLabel: 'Net profit', mfootValue: N(np) };
+    }
+    if (r.id === 'exp') {
+      const cat = this.val('expcat');
+      const E = EXPENSES.filter((e) => inP(e[0]) && (cat === 'All categories' || e[1] === cat));
+      if (!E.length) return { ...base, ...EMPTY('No expenses in this period', 'Expenses recorded on the Expenses page, or paid out of a till, show here.') };
+      const g = {}; E.forEach((e) => { const x = g[e[1]] || (g[e[1]] = { cat: e[1], n: 0, amt: 0 }); x.n++; x.amt += e[3]; });
+      const G = Object.values(g).sort((a, b) => b.amt - a.amt), tot = sum(G, (x) => x.amt);
+      return { ...base, stats: [ST('Total spent', N(tot)), ST('Entries', E.length), ST('Biggest category', G[0].cat)],
+        cols: [COL('Category'), COL('Entries', 'r'), COL('Amount', 'r'), COL('Share', 'r')],
+        rows: G.map((x) => [T(x.cat), T(x.n, 'r'), T(N(x.amt), 'r b'), T(pct(x.amt, tot) + '%', 'r m')]),
+        hasFoot: true, foot: [T('Total', 'b'), T(E.length, 'r'), T(N(tot), 'r b'), T('100%', 'r')],
+        mrows: G.map((x) => MR(x.cat, x.n + (x.n > 1 ? ' entries' : ' entry') + ' · ' + pct(x.amt, tot) + '%', N(x.amt))), mfootLabel: 'Total', mfootValue: N(tot) };
+    }
+    const E2 = {
+      returns: ['No returns, refunds or voids', 'Nothing came back in this period. When it does, each one shows here with who handled it.'],
+      adj: ['No stock adjustments in this period', 'Adjustments show here when someone corrects a count, writes off damaged stock or removes expired batches.'],
+      loyalty: ['Loyalty points are off', 'Turn on loyalty in Settings to reward repeat customers. Points earned and used will show here.', 'Open loyalty settings'],
+      vat: ['VAT isn’t set up for this branch', 'Your sales show ₦0 tax because no VAT rate is set. Add one in Business info if you’re VAT-registered.', 'Set up VAT'],
+      cdr: ['No items are marked as controlled', 'Mark controlled items in Inventory, and every sale, delivery and adjustment of them is logged here for inspection.', 'Mark controlled items'],
+      rx: ['No prescriptions dispensed in this period', 'Prescriptions filled from the Prescriptions page appear here.']
+    }[r.id] || ['Nothing to show', ''];
+    return { ...base, ...EMPTY(E2[0], E2[1], E2[2]) };
+  }
+  daily() {
+    const rg = this.range('dperiod'), staff = this.val('staff');
+    const base = { isEmpty: false, hasData: true, hasNote: false, note: '', hasInfo: false, info: '', infoAction: '', hasFoot: true, stats: [], cols: [], rows: [], foot: [], mrows: [], mfootLabel: '', mfootValue: '', hasAction: false, action: '', emptyTitle: '', emptyText: '' };
+    if (this.val('branch') === 'Pikalocal 2') return { ...base, ...EMPTY('Nothing from Pikalocal 2 yet', 'This branch last synced 1 day ago. Its days show here once it syncs.') };
+    const n = rg[1] - rg[0] + 1, days = [];
+    for (let a = rg[0]; a <= rg[1]; a++) {
+      const L = SALES.filter((s) => s.ago === a && (staff === 'All staff' || s.staff === staff));
+      const po = sum(EXPENSES.filter((e) => e[0] === a && e[5] && (staff === 'All staff' || e[4] === staff)), (e) => e[3]);
+      if (n > 31 && !L.length) continue;
+      const by = (m) => sum(L, (s) => sum(s.pays.filter((x) => x[0] === m), (x) => x[1]));
+      days.push({ a, L, po, tot: sum(L, (s) => s.total), cash: by('Cash'), tr: by('Transfer'), pos: by('POS / Card'), cr: by('On credit') });
+    }
+    const act = days.filter((d) => d.L.length);
+    if (!act.length) return { ...base, ...EMPTY('No sales on ' + rg[2], 'Nobody sold anything in this period' + (staff === 'All staff' ? '.' : ' as ' + staff + '.') + ' Pick another day or a longer period.') };
+    const T2 = (x) => x ? N(x) : '—';
+    const go = (d) => () => this.setState({ dayView: d.a, open: null, menu: false });
+    const S = (k) => sum(days, (d) => d[k]);
+    return { ...base,
+      stats: [ST('Days with sales', act.length + ' of ' + days.length), ST('Sales', N(S('tot'))), ST('Cash taken', N(S('cash'))), ST('Paid out from tills', N(S('po')))],
+      cols: [COL('Day'), COL('Sales', 'r'), COL('Total', 'r'), COL('Cash', 'r'), COL('Transfer', 'r'), COL('POS / Card', 'r'), COL('On credit', 'r'), COL('Paid out', 'r'), COL('Details')],
+      rows: days.map((d) => d.L.length ? [T(dayLabel(d.a), 'nw', d.a === 0 ? 'Today · still selling' : ''), T(d.L.length, 'r'), T(N(d.tot), 'r b'), T(T2(d.cash), 'r'), T(T2(d.tr), 'r'), T(T2(d.pos), 'r'), T(T2(d.cr), 'r'), T(T2(d.po), 'r'),
+          { plain: false, chip: false, btn: true, hasSub: false, cls: '', text: '', aria: 'View ' + dayLabel(d.a), go: go(d) }]
+        : [T(dayLabel(d.a), 'nw m'), T('0', 'r m'), T('No sales', 'r m'), T(''), T(''), T(''), T(''), T(T2(d.po), 'r m'), T('')]),
+      foot: [T('Total', 'b'), T(sum(days, (d) => d.L.length), 'r'), T(N(S('tot')), 'r b'), T(N(S('cash')), 'r'), T(N(S('tr')), 'r'), T(N(S('pos')), 'r'), T(N(S('cr')), 'r'), T(N(S('po')), 'r'), T('')],
+      mrows: days.map((d) => d.L.length ? MR(dayLabel(d.a), d.L.length + (d.L.length > 1 ? ' sales' : ' sale') + ' · cash ' + N(d.cash) + (d.po ? ' · paid out ' + N(d.po) : ''), N(d.tot), d.a === 0 ? 'Today' : '', 'info', '', go(d))
+        : MR(dayLabel(d.a), 'No sales', '—', '', 'n', '#98A2B3')),
+      mfootLabel: act.length + ' days with sales', mfootValue: N(S('tot')) };
+  }
+  daySales(ago) {
+    const staff = this.val('staff');
+    return SALES.filter((s) => s.ago === ago && (staff === 'All staff' || s.staff === staff));
+  }
+  dayPage(ago) {
+    const L = this.daySales(ago), staff = this.val('staff');
+    const E = EXPENSES.filter((e) => e[0] === ago && (staff === 'All staff' || e[4] === staff));
+    const pay = (m) => sum(L, (s) => sum(s.pays.filter((x) => x[0] === m), (x) => x[1]));
+    const tot = sum(L, (s) => s.total), cost = sum(L, (s) => s.cost), cash = pay('Cash');
+    const tillOut = sum(E.filter((e) => e[5]), (e) => e[3]), ex = sum(E, (e) => e[3]);
+    const cnt = (m) => L.filter((s) => s.pays.some((x) => x[0] === m)).length;
+    const M = (key, label, value, subt, fg) => ({ label, value, sub: subt, fg: fg || '#111827', go: () => this.setState({ sheet: { type: 'metric', ago, key }, mfilter: key === 'sales' ? 'All' : null }) });
+    const bars = (pairs) => { const m = Math.max(1, ...pairs.map((x) => x[1])); return pairs.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).map((x) => ({ label: x[0], value: N(x[1]), w: Math.round(x[1] / m * 100) + '%' })); };
+    const who = {}, prod = {};
+    L.forEach((s) => { who[s.staff] = (who[s.staff] || 0) + s.total; s.items.forEach(([k, q]) => { prod[PR[k][0]] = (prod[PR[k][0]] || 0) + PR[k][1] * q; }); });
+    return { title: dayLabel(ago), sub: (ago === 0 ? 'Today · ' : '') + (staff === 'All staff' ? 'All staff' : staff) + ' · Pikalocal Store', isToday: ago === 0, nextOp: ago === 0 ? '0.4' : '1',
+      has: L.length > 0, none: L.length === 0,
+      back: () => this.setState({ dayView: null, sheet: null }),
+      prev: () => this.setState({ dayView: this.state.dayView + 1 }), next: () => this.setState({ dayView: Math.max(0, this.state.dayView - 1) }),
+      metrics: [M('sales', 'Total sales', N(tot), L.length + (L.length === 1 ? ' sale' : ' sales')), M('Cash', 'Cash', N(cash), cnt('Cash') + ' paid in cash'), M('Transfer', 'Transfer', N(pay('Transfer')), cnt('Transfer') + ' by transfer'),
+        M('POS / Card', 'POS / Card', N(pay('POS / Card')), cnt('POS / Card') + ' by card'), M('On credit', 'On credit', N(pay('On credit')), 'still owed by customers', pay('On credit') ? '#B54708' : ''),
+        M('refunds', 'Refunds', '₦0', 'none on this day'), M('drawer', 'Cash expected in tills', N(cash - tillOut), 'cash sales − refunds − paid out'),
+        M('gp', 'Profit before expenses', N(tot - cost), 'estimate', '#067647'), M('np', 'Profit after expenses', N(tot - cost - ex), 'estimate', tot - cost - ex >= 0 ? '#067647' : '#B42318')],
+      cards: [{ title: 'How customers paid', items: bars(['Cash', 'Transfer', 'POS / Card', 'On credit'].map((m) => [m, pay(m)])) }, { title: 'Sold by', items: bars(Object.entries(who)) }, { title: 'Top products', items: bars(Object.entries(prod)).slice(0, 5) }] };
+  }
+  metricDetail(ago, key) {
+    const L = this.daySales(ago), staff = this.val('staff');
+    const E = EXPENSES.filter((e) => e[0] === ago && (staff === 'All staff' || e[4] === staff));
+    const tot = sum(L, (s) => s.total), cost = sum(L, (s) => s.cost);
+    const pay = (m) => sum(L, (s) => sum(s.pays.filter((x) => x[0] === m), (x) => x[1]));
+    const ln = (label, value, strong, vfg) => ({ label, value, bg: strong ? '#F9FAFB' : '#fff', fw: strong ? '700' : '400', lfg: strong ? '#111827' : '#475467', vfg: vfg || '#111827' });
+    const base = { status: '', hasStatus: false, by: '', byUpper: '', cbg: '', cfg: '', lines: [], hasLines: false, chips: [], hasChips: false, rows: [], hasRows: false, noRows: false, noRowsText: '', foot: '', hasFoot: false, hasNote: false, note: '', closed: false, reopen: null };
+    const day = dayLabel(ago);
+    if (key === 'sales' || ['Cash', 'Transfer', 'POS / Card', 'On credit'].includes(key)) {
+      const f = this.state.mfilter || key;
+      const R = L.filter((s) => f === 'sales' || f === 'All' || s.pays.some((x) => x[0] === f));
+      const part = (s) => f === 'All' || f === 'sales' ? s.total : sum(s.pays.filter((x) => x[0] === f), (x) => x[1]);
+      const chips = key === 'sales' ? ['All', 'Cash', 'Transfer', 'POS / Card', 'On credit'].map((c) => ({ label: c, on: f === c, bg: f === c ? '#1D6FD8' : '#fff', fg: f === c ? '#fff' : '#344054', bd: f === c ? '#1D6FD8' : '#D0D5DD', go: () => this.setState({ mfilter: c }) })) : [];
+      return { ...base, title: (key === 'sales' ? 'Sales' : key + ' sales') + ' · ' + day, chips, hasChips: chips.length > 0,
+        rows: R.map((s) => ({ title: s.itemsText, sub: s.time + ' · ' + s.id + ' · ' + s.staff + (s.method === 'Split' ? ' · split: Cash ₦1,500 + Transfer ₦1,500' : (f === 'All' || f === 'sales' ? ' · ' + s.method : '')) + (CUSTOMER[s.id] ? ' · ' + CUSTOMER[s.id] : '') + (s.unsynced ? ' · not synced' : ''), value: N(part(s)), vfg: s.method === 'On credit' ? '#B54708' : '#111827' })),
+        hasRows: R.length > 0, noRows: R.length === 0, noRowsText: 'No ' + (f === 'All' ? '' : f + ' ') + 'sales on this day.',
+        lines: [ln(R.length + (R.length === 1 ? ' sale' : ' sales'), N(sum(R, part)), true)], hasLines: true,
+        foot: key === 'Cash' ? 'Includes the cash part of split payments.' : key === 'On credit' ? 'Credit sales are still owed. See Reports › Customer balances owed.' : '', hasFoot: key === 'Cash' || key === 'On credit' };
+    }
+    if (key === 'refunds') return { ...base, title: 'Refunds · ' + day, noRows: true, noRowsText: 'No refunds on this day. When there are, each shows with its receipt, reason and who gave it.' };
+    if (key === 'drawer') {
+      const T = E.filter((e) => e[5]), cash = pay('Cash'), out = sum(T, (e) => e[3]);
+      return { ...base, title: 'Cash expected in tills · ' + day, hasLines: true,
+        lines: [ln('Cash taken in sales', N(cash)), ln('Cash refunded', '₦0')].concat(T.map((e) => ln('Paid out · ' + e[2] + ' (' + e[4] + ')', N(-e[3]), false, '#B42318')), [ln('Cash expected', N(cash - out), true)]),
+        foot: 'From the day’s trading only; opening floats are left out. Card, transfer and credit sales never reach the drawer.', hasFoot: true };
+    }
+    if (key === 'gp') return { ...base, title: 'Profit before expenses · ' + day, hasLines: true,
+      lines: [ln('Sales', N(tot)), ln('Refunds', '₦0'), ln('VAT collected (not yours to keep)', '₦0'), ln('Cost of goods sold', N(-cost), false, '#B42318'), ln('Profit before expenses', N(tot - cost), true, '#067647')],
+      foot: 'An estimate: cost uses the cost price recorded on each sale line.', hasFoot: true };
+    const ex = sum(E, (e) => e[3]);
+    return { ...base, title: 'Profit after expenses · ' + day, hasLines: true,
+      lines: [ln('Profit before expenses', N(tot - cost))].concat(E.length ? E.map((e) => ln('Expense · ' + e[2], N(-e[3]), false, '#B42318')) : [ln('Expenses on this day', '₦0')], [ln('Profit after expenses', N(tot - cost - ex), true, tot - cost - ex >= 0 ? '#067647' : '#B42318')]),
+      foot: 'An estimate. Expenses dated this day count in full; one spread over several months counts only one day’s share.', hasFoot: true };
+  }
+  analytics(sub) {
+    const rg = this.range(), inP = (ago) => ago >= rg[0] && ago <= rg[1];
+    const p2 = this.val('branch') === 'Pikalocal 2';
+    const L = p2 ? [] : SALES.filter((s) => inP(s.ago));
+    const rev = sum(L, (s) => s.total), cost = sum(L, (s) => s.cost);
+    const EX = p2 ? [] : EXPENSES.filter((e) => inP(e[0])), ex = sum(EX, (e) => e[3]);
+    const K = (label, value, subt, fg) => ({ label, value: String(value), sub: subt || '', fg: fg || '#111827' });
+    const B = (o) => Object.assign({ sub: '', link: '', go: null, span: 'half', kind: '', items: [], lines: [], segs: [], bars: [], labels: [], cols: [], rows: [], info: '', action: '', max: '', half: '' }, o);
+    const goRep = (id) => () => this.setState({ tab: 'reports', rep: id, screen: 'report', open: null, menu: false });
+    const bars = (pairs, fmt) => { const m = Math.max(1, ...pairs.map((x) => x[1])), t = sum(pairs, (x) => x[1]); return pairs.filter((x) => x[1] > 0).map((x) => ({ label: x[0], value: fmt ? fmt(x[1]) : N(x[1]), share: fmt ? '' : pct(x[1], t) + '%', w: Math.round(x[1] / m * 100) + '%' })); };
+    const by = (keyFn) => { const o = {}; L.forEach((s) => keyFn(s).forEach(([k, v]) => { o[k] = (o[k] || 0) + v; })); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+    const empty = (t, x) => ({ hasData: false, isEmpty: true, kpis: [], blocks: [], emptyTitle: t, emptyText: x, showBranches: sub === 'sales' });
+    if (p2) return empty('Nothing from Pikalocal 2 yet', 'This branch last synced 1 day ago. Its numbers show once it syncs.');
+    if (sub !== 'stock' && !L.length && !(sub === 'profit' && ex)) return empty('No sales in this period', 'Try a longer period.');
+    if (sub === 'sales') {
+      let pts = [], labels;
+      const n = rg[1] - rg[0] + 1;
+      if (n <= 31) { for (let a = rg[1]; a >= rg[0]; a--) pts.push([dateOf(a), sum(L.filter((s) => s.ago === a), (s) => s.total)]); labels = n === 1 ? [pts[0][0]] : [pts[0][0], pts[Math.floor((pts.length - 1) / 2)][0], pts[pts.length - 1][0]]; }
+      else { for (let m = 0; m <= 11; m++) pts.push([MON[m], sum(L.filter((s) => monthOf(s.ago) === m), (s) => s.total)]); labels = ['Jan', 'Jun', 'Dec']; }
+      const mx = Math.max(1, ...pts.map((x) => x[1]));
+      const hour = (t) => { const m = t.match(/(\d+):(\d+) (AM|PM)/); let h = +m[1] % 12; if (m[3] === 'PM') h += 12; return h; };
+      const slots = [['Morning · 8 AM – 12 PM', 8, 12], ['Afternoon · 12 – 4 PM', 12, 16], ['Evening · 4 – 8 PM', 16, 20], ['Night · after 8 PM', 20, 24]];
+      const busy = slots.map(([l, a, b]) => { const X = L.filter((s) => hour(s.time) >= a && hour(s.time) < b); return [l, X.length, sum(X, (s) => s.total)]; });
+      const bm = Math.max(1, ...busy.map((x) => x[1]));
+      const best = pts.reduce((a, b) => (b[1] > a[1] ? b : a));
+      return { hasData: true, isEmpty: false, showBranches: true,
+        kpis: [K('Sales', N(rev), L.length + ' transactions'), K('Average sale', N(rev / L.length), 'per transaction'), K('Best day', N(best[1]), best[0]), K('Refunds', '₦0', 'none this period')],
+        blocks: [B({ kind: 'chart', span: 'full', title: 'Sales over time', sub: n <= 31 ? 'Each day’s sales, before refunds' : 'Each month’s sales', max: N(mx), half: N(mx / 2), labels,
+            bars: pts.map((x) => ({ h: x[1] ? Math.max(2, Math.round(x[1] / mx * 100)) + '%' : '2px', bg: x[1] ? '#1D6FD8' : '#D9DEE5', tip: x[0] + ': ' + N(x[1]) })) }),
+          B({ kind: 'bars', title: 'How customers paid', sub: 'A split sale counts under each method it used.', items: bars(by((s) => s.pays)) }),
+          B({ kind: 'bars', title: 'Busiest times', sub: 'Number of sales in each part of the day.', items: busy.filter((x) => x[1]).map((x) => ({ label: x[0], value: x[1] + (x[1] > 1 ? ' sales' : ' sale'), share: N(x[2]), w: Math.round(x[1] / bm * 100) + '%' })) }),
+          B({ kind: 'bars', span: 'full', title: 'Top products', sub: 'By sales value.', link: 'Top sellers report', go: goRep('top'), items: bars(by((s) => s.items.map(([k, q]) => [PR[k][0], PR[k][1] * q]))).slice(0, 5) })] };
+    }
+    if (sub === 'profit') {
+      const gp = rev - cost, np = gp - ex;
+      const ln = (label, value, strong, vfg, muted) => ({ label, value, bg: strong ? '#F9FAFB' : '#fff', fw: strong ? '700' : '400', lfg: muted ? '#5B6474' : '#111827', vfg: vfg || '#111827' });
+      const cats = {}; EX.forEach((e) => { cats[e[1]] = (cats[e[1]] || 0) + e[3]; });
+      const margins = {}; L.forEach((s) => s.items.forEach(([k, q]) => { const m = margins[k] || (margins[k] = [0, 0]); m[0] += PR[k][1] * q; m[1] += PR[k][2] * q; }));
+      const p100 = (x) => rev ? '₦' + (Math.round(x / rev * 1000) / 10).toFixed(1) : '—';
+      return { hasData: true, isEmpty: false, showBranches: false,
+        kpis: [K('Sales', N(rev), L.length + ' transactions'), K('Gross profit', N(gp), pct(gp, rev) + '% of sales'), K('Expenses', N(ex), EX.length + (EX.length === 1 ? ' entry' : ' entries')), K('Net profit', N(np), pct(np, rev) + '% of sales', np >= 0 ? '#067647' : '#B42318')],
+        blocks: [B({ kind: 'lines', title: 'Profit and loss', sub: 'Money in, minus what it cost you.', link: 'Full report', go: goRep('pl'),
+            lines: [ln('Sales', N(rev)), ln('Refunds', '₦0', false, '', true), ln('Cost of goods sold', N(-cost), false, '#B42318'), ln('Gross profit', N(gp), true)]
+              .concat(Object.entries(cats).map(([c, v]) => ln('Expenses · ' + c, N(-v), false, '#B42318', true)), [ln('Net profit', N(np), true, np >= 0 ? '#067647' : '#B42318')]) }),
+          B({ kind: 'stack', title: 'Where each ₦100 of sales went', sub: 'Cost of the goods, running costs, and what you kept.',
+            segs: [['Cost of goods', cost, '#9DC1F1'], ['Expenses', ex, '#F79009'], ['Profit kept', Math.max(0, np), '#1D6FD8']].map(([l, v, c]) => ({ label: l, value: p100(v), color: c, w: (rev ? v / rev * 100 : 0) + '%' })) }),
+          B({ kind: 'bars', span: 'full', title: 'Margin by product', sub: 'Profit on each ₦ sold, before expenses.', items: Object.entries(margins).map(([k, m]) => [PR[k][0], Math.round((m[0] - m[1]) / m[0] * 100)]).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({ label: l, value: v + '%', share: '', w: v + '%' })) })] };
+    }
+    if (sub === 'stock') {
+      const IT = (title, subt, chipText, tone) => ({ title, sub: subt, hasValue: false, value: '', chip: true, chipText, cbg: TONE[tone][0], cfg: TONE[tone][1] });
+      return { hasData: true, isEmpty: false, showBranches: false,
+        kpis: [K('Stock value at cost', N(18051708), 'as of the 2:43 PM sync'), K('At selling price', N(29416900), '38.6% potential margin'), K('Out of stock', OUT_OF_STOCK.length, '+ 2 running low', '#B42318'), K('Expiring in 60 days', '3 batches', N(22710) + ' at cost', '#B54708')],
+        blocks: [B({ kind: 'list', title: 'Needs restocking', sub: 'Out of stock, or at the reorder level.', link: 'Reorder list', go: goRep('low'),
+            items: OUT_OF_STOCK.map((n) => IT(n, '0 left · reorder at 5', 'Out of stock', 'bad')).concat([IT('Viva Omo 180g', '30 left · reorder at 40', 'Low', 'warn'), IT('3ml Naked Oil Perfume', '22 left · reorder at 24', 'Low', 'warn')]) }),
+          B({ kind: 'list', title: 'Expiring soon', sub: 'Sell, return or write these off first.', link: 'Near-expiry report', go: goRep('expiry'),
+            items: [IT('5ml Syringe', 'Batch B-2211 · 400 units · 3 Jan 2027', '19 days', 'bad'), IT('Centre Fresh', 'Batch CF-09 · 120 units · 9 Jan 2027', '25 days', 'bad'), IT('Viva Omo 180g', 'Batch VO-118 · 6 units · 10 Feb 2027', '57 days', 'warn')] }),
+          B({ kind: 'info', span: 'full', title: 'Stock by category', info: 'Every product is still Uncategorized, so a category breakdown would be one bar. Assign categories to see where your money sits.', action: 'Assign categories' })] };
+    }
+    if (sub === 'customers') {
+      const named = L.filter((s) => CUSTOMER[s.id]), walk = L.length - named.length;
+      const cust = {}; named.forEach((s) => { const c = cust[CUSTOMER[s.id]] || (cust[CUSTOMER[s.id]] = [0, 0, 0]); c[0]++; c[1] += s.total; if (s.method === 'On credit') c[2] += s.total; });
+      const C = Object.entries(cust).sort((a, b) => b[1][1] - a[1][1]);
+      return { hasData: true, isEmpty: false, showBranches: false,
+        kpis: [K('Customers who bought', C.length, 'named at checkout'), K('Sales to named customers', named.length + ' of ' + L.length, pct(named.length, L.length) + '% of sales'), K('Walk-in sales', N(sum(L.filter((s) => !CUSTOMER[s.id]), (s) => s.total)), walk + ' sales with no customer'), K('Owed to you', N(sum(C, (c) => c[1][2])), 'sold on credit', '#B42318')],
+        blocks: [B({ kind: 'info', span: 'full', title: 'Repeat buying', info: 'Most sales are walk-ins, so loyalty and repeat buying can’t be measured yet. Adding the customer at checkout (even just a phone number) fills this in.', action: '' }),
+          B({ kind: 'table', span: 'full', title: 'Top customers', sub: 'Who bought the most in this period.', link: 'Balances owed', go: goRep('balances'),
+            cols: [COL('Customer'), COL('Sales', 'r'), COL('Spent', 'r'), COL('Still owes', 'r')], rows: C.map(([n, c]) => [T(n), T(c[0], 'r'), T(N(c[1]), 'r b'), T(c[2] ? N(c[2]) : '—', 'r')]),
+            items: C.map(([n, c]) => ({ title: n, sub: c[0] + (c[0] > 1 ? ' sales' : ' sale') + ' · spent ' + N(c[1]), hasValue: true, value: c[2] ? 'Owes ' + N(c[2]) : 'Paid up', chip: false, chipText: '', cbg: '', cfg: '' })) })] };
+    }
+    const staffs = by((s) => [[s.staff, s.total]]);
+    const po = (w) => sum(EX.filter((e) => e[5] && e[4] === w), (e) => e[3]);
+    return { hasData: true, isEmpty: false, showBranches: false,
+      kpis: [K('Staff who sold', staffs.length, 'in this period'), K('Top seller', staffs[0][0], N(staffs[0][1])), K('Refunds and voids', '₦0', 'none this period'), K('Paid out from tills', N(sum(staffs, ([w]) => po(w))), 'cash taken out for expenses')],
+      blocks: [B({ kind: 'table', span: 'full', title: 'Staff performance', sub: 'Refunds, discounts, voids and paid-outs help spot problems early.',
+          cols: [COL('Staff'), COL('Sales', 'r'), COL('Total', 'r'), COL('Average', 'r'), COL('Refunds', 'r'), COL('Discounts', 'r'), COL('Voids', 'r'), COL('Paid out', 'r')],
+          rows: staffs.map(([w, v]) => { const n = L.filter((s) => s.staff === w).length; return [T(w), T(n, 'r'), T(N(v), 'r b'), T(N(v / n), 'r'), T('₦0', 'r m'), T('₦0', 'r m'), T('0', 'r m'), T(po(w) ? N(po(w)) : '—', 'r')]; }),
+          items: staffs.map(([w, v]) => { const n = L.filter((s) => s.staff === w).length; return { title: w, sub: n + ' sales · average ' + N(v / n) + (po(w) ? ' · paid out ' + N(po(w)) : ''), hasValue: true, value: N(v), chip: false, chipText: '', cbg: '', cfg: '' }; }) }),
+        B({ kind: 'bars', span: 'full', title: 'Share of sales', items: bars(staffs) })] };
+  }
+  exportMsg(kind) {
+    const name = this.state.tab === 'analytics' ? 'Analytics' : this.state.tab === 'daily' ? (this.state.dayView != null ? 'Daily close ' + dayLabel(this.state.dayView) : 'Daily close') : REPS.find((r) => r.id === this.state.rep).name;
+    const per = this.range(this.state.tab === 'daily' ? 'dperiod' : 'period')[2];
+    const msg = { print: 'Sent to the printer', pdf: name + ' · ' + per + '.pdf downloaded', xlsx: name + ' · ' + per + '.xlsx downloaded', csv: name + ' · ' + per + '.csv downloaded', wa: 'Opening WhatsApp with the PDF attached' }[kind];
+    this.setState({ menu: false, sheet: null, open: null });
+    this.flash(msg);
+  }
+  flash(msg) { this.setState({ toast: msg }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 2600); }
+  renderVals() {
+    const st = this.state, mob = !!this.props.mobile;
+    const r = REPS.find((x) => x.id === st.rep);
+    const q = st.q.trim().toLowerCase();
+    const groupNames = ['Sales', 'Inventory', 'Customers', 'Finance', 'Compliance'];
+    const groups = groupNames.map((g) => ({ label: g.toUpperCase(), items: REPS.filter((x) => x.g === g && (!q || x.name.toLowerCase().includes(q))).map((x) => ({
+      name: x.name, tag: x.tag, hasTag: !!x.tag, cls: x.id === st.rep ? 'rep on' : 'rep',
+      pick: () => this.setState({ rep: x.id, open: null, menu: false }),
+      open: () => this.setState({ rep: x.id, screen: 'report', sheet: null }) })) })).filter((g) => g.items.length);
+    const built = this.build(r);
+    const params = r.params.map((k) => this.mkParam(k));
+    const genVals = params.map((p) => p.value + (p.hasSub ? ' (' + p.sub + ')' : '')).join(' · ');
+    const rep = { ...built, name: r.name, desc: r.desc,
+      sync: st.synced ? (r.snap ? 'Stock is up to date as of the 2:50 PM sync. Other devices’ sales show once they sync.' : 'Up to date as of the 2:50 PM sync. Sales from other devices show once they sync.') : (r.snap ? 'Stock as of the 2:43 PM sync. Sales on other devices since then show after they sync.' : 'Data as of the 2:43 PM sync. Includes 2 sales from this device that haven’t synced yet.'),
+      gen: 'Generated 15 Dec 2026, 2:49 PM · ' + genVals + '. Exports and printouts carry this line.' };
+    const sheetKey = st.sheet && st.sheet.type === 'select' ? st.sheet.key : null;
+    const cdv = st.sheet && st.sheet.type === 'metric' ? this.metricDetail(st.sheet.ago, st.sheet.key) : null;
+    const sp = sheetKey ? this.mkParam(sheetKey) : null;
+    const isRep = st.tab === 'reports', isAna = st.tab === 'analytics', isDay = st.tab === 'daily';
+    const recent = [['Detailed sales · Today', 'sales', { period: 'today' }], ['Near-expiry · 30 days', 'expiry', { window: '30 days' }], ['Inventory valuation · Now', 'inv', {}]].map(([label, id, sel]) => ({ label,
+      go: () => this.setState({ rep: id, tab: 'reports', sel: { ...this.state.sel, ...sel }, screen: 'report', open: null }) }));
+    const tabStyle = (on) => ({ line: on ? '#1D6FD8' : 'transparent', fg: on ? '#1D6FD8' : '#5B6474', bg: on ? '#fff' : 'transparent', sh: on ? '0 1px 2px rgba(16,24,40,.12)' : 'none', sfg: on ? '#111827' : '#5B6474' });
+    const tr = tabStyle(isRep), ta = tabStyle(isAna), td = tabStyle(isDay);
+    const anRev = sum(SALES.filter((s) => { const g = this.range(); return s.ago >= g[0] && s.ago <= g[1]; }), (s) => s.total);
+    const anv = (() => { const A = this.analytics(st.asub); A.subs = [['sales', 'Sales'], ['profit', 'Profit'], ['stock', 'Stock'], ['customers', 'Customers'], ['staff', 'Staff']].map(([id, label]) => ({ label, on: st.asub === id, bg: st.asub === id ? '#1D6FD8' : '#fff', fg: st.asub === id ? '#fff' : '#344054', bd: st.asub === id ? '#1D6FD8' : '#D0D5DD', go: () => this.setState({ asub: id, menu: false, open: null }) })); return A; })();
+    const blocks = anv.blocks.map((b) => ({ ...b, flex: mob || b.span === 'full' ? '1 1 100%' : '1 1 380px', hasSub: !!b.sub, hasLink: !!b.link, isChart: b.kind === 'chart', isBars: b.kind === 'bars', isStack: b.kind === 'stack', isLines: b.kind === 'lines', showList: b.kind === 'list' || (b.kind === 'table' && mob), showTable: b.kind === 'table' && !mob, isInfo: b.kind === 'info', hasAction: !!b.action }));
+    return {
+      desk: !mob, mob, isReports: isRep, isAnalytics: isAna, isDaily: isDay, fileExports: !isAna,
+      dailyList: isDay && st.dayView == null, dailyDay: isDay && st.dayView != null, dv: st.dayView != null ? this.dayPage(st.dayView) : { metrics: [], cards: [] },
+      metricCols: mob ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(200px, 1fr))', dayCardFlex: mob ? '1 1 100%' : '1 1 300px',
+      dayExportGo: () => this.setState(mob ? { sheet: { type: 'export' } } : { menu: !st.menu, open: null }), dayMenu: !mob && st.menu,
+      tabDayLine: td.line, tabDayFg: td.fg, segDayBg: td.bg, segDaySh: td.sh, segDayFg: td.sfg,
+      toDaily: () => this.setState({ tab: 'daily', menu: false, open: null }),
+      dParams: ['dperiod', 'staff', 'branch'].map((k) => this.mkParam(k)),
+      daily: { ...this.daily(), name: 'Daily close', desc: 'What each day took in, by payment method. Open a day for its full summary.',
+        sync: st.synced ? 'Up to date as of the 2:50 PM sync.' : 'Data as of the 2:43 PM sync. Includes 2 sales from this device that haven’t synced yet.',
+        gen: 'Generated 15 Dec 2026, 2:49 PM · ' + ['dperiod', 'staff', 'branch'].map((k) => { const p = this.mkParam(k); return p.value + (p.hasSub ? ' (' + p.sub + ')' : ''); }).join(' · ') + '. Exports and printouts carry this line.' },
+      subPad: mob ? 'margin: 0 -16px; padding: 0 16px' : '', blockGap: mob ? '8px' : '16px', blockPad: mob ? '14px' : '20px 24px', chartH: mob ? '140px' : '200px',
+      tabRepLine: tr.line, tabRepFg: tr.fg, tabAnaLine: ta.line, tabAnaFg: ta.fg,
+      segRepBg: tr.bg, segRepSh: tr.sh, segRepFg: tr.sfg, segAnaBg: ta.bg, segAnaSh: ta.sh, segAnaFg: ta.sfg,
+      toReports: () => this.setState({ tab: 'reports', menu: false, open: null }),
+      toAnalytics: () => this.setState({ tab: 'analytics', menu: false, open: null }),
+      q: st.q, setQ: (e) => this.setState({ q: e.target.value }), noMatch: groups.length === 0,
+      groups, recent, rep, params, aParams: ['period', 'branch'].map((k) => this.mkParam(k)),
+      an: anv, blocks,
+      branchRows: [{ name: 'Pikalocal Store', dot: '#12B76A', sync: 'Online · synced 2:43 PM', syncFg: '#5B6474', value: N(anRev) }, { name: 'Pikalocal 2', dot: '#98A2B3', sync: 'Offline · last synced 1 day ago', syncFg: '#B54708', value: 'Not synced' }],
+      menu: st.menu, toggleMenu: () => this.setState({ menu: !st.menu, open: null }),
+      anyOpen: !!st.open || st.menu, closeAll: () => this.setState({ open: null, menu: false, sheet: null }),
+      doPrint: () => this.exportMsg('print'), doPdf: () => this.exportMsg('pdf'), doXlsx: () => this.exportMsg('xlsx'), doCsv: () => this.exportMsg('csv'), doWa: () => this.exportMsg('wa'),
+      hasToast: !!st.toast, toast: st.toast,
+      mList: st.screen === 'list' || isAna || isDay, mReport: st.screen === 'report' && isRep,
+      back: () => this.setState({ screen: 'list', sheet: null }),
+      openExport: () => this.setState({ sheet: { type: 'export' } }),
+      sheetOpen: !!st.sheet, isSelectSheet: !!sp, isExportSheet: !!st.sheet && st.sheet.type === 'export',
+      cd: cdv || { lines: [], status: '', by: '', byUpper: '', note: '', hasNote: false, closed: false, cbg: '', cfg: '' }, isCloseSheet: !!cdv,
+      sheetIsPer: !!sp && sp.isPer, sheetDateVal: sp ? sp.dateVal : '', sheetPickDate: sp ? sp.pickDate : null,
+      sheetTitle: cdv ? cdv.title : sp ? sp.label : (st.sheet && st.sheet.type === 'sync') ? 'Sync status' : 'Print or export', hasSheetSub: !!st.sheet && st.sheet.type === 'export', isSyncSheet: !!st.sheet && st.sheet.type === 'sync',
+      synced: st.synced, canSync: !st.synced, storeSync: st.synced ? 'Synced 2:50 PM' : '2 waiting · 2:43 PM',
+      openSync: () => this.setState({ sheet: { type: 'sync' } }),
+      doSync: () => { this.setState({ synced: true, sheet: null }); this.flash('Synced. Everything on this device is up to date.'); },
+      pillText: st.synced ? 'Cloud active' : '2 waiting to sync', syncAria: st.synced ? 'Sync status: all synced' : 'Sync status: 2 sales waiting to sync',
+      pillBd: st.synced ? '#ABEFC6' : '#FEDF89', pillBg: st.synced ? '#F6FEF9' : '#FFFAEB', pillFg: st.synced ? '#067647' : '#93370D',
+      noteBg: st.synced ? '#F6FEF9' : '#FFFAEB', noteBd: st.synced ? '#ABEFC6' : '#FEDF89', noteFg: st.synced ? '#05603A' : '#93370D',
+      sideSyncT: st.synced ? 'Everything synced' : '2 sales waiting to sync', sideSyncS: st.synced ? 'Last synced 2:50 PM' : 'Last synced 2:43 PM', sheetSub: (isAna ? 'Analytics' : isDay ? 'Daily close' : r.name) + ' · ' + this.range(isDay ? 'dperiod' : 'period')[2],
+      sheetOpts: sp ? sp.opts : []
+    };
+  }
+}
+</script>
+<script src="dc-lite.js"></script>
+<script>
+if (location.search.indexOf('shot') > -1) document.body.classList.add('shot');
+dcLite.registerFromScripts();
+dcLite.mount(document.getElementById('app'), "Main", {"startTab": "analytics"}, {"asub": "customers"});
+</script>
+</body>
+</html>

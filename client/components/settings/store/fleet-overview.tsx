@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,9 @@ import { useFleetStats } from "@/lib/hooks/use-fleet-stats";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { useBillingLink } from "@/lib/hooks/use-billing-link";
 import { useStore } from "@/lib/context/store-context";
+import { TableExportMenu } from "@/components/reports/table-export-menu";
+import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { FLEET_EXPORT_HEADERS, fleetExportRows } from "@/lib/utils/table-export";
 import { FleetStatsCards } from "./fleet-stats-cards";
 import { FleetStatsTable } from "./fleet-stats-table";
 import { FleetDailySummary } from "./fleet-daily-summary";
@@ -55,6 +59,8 @@ export function FleetOverview() {
   const upgrade = useBillingLink("Upgrade Plan");
   const { storeProfile } = useStore();
   const { data, isLoading, isError } = useFleetStats(canManageMultiStore);
+  const canExport = useHasPermission("export_reports");
+  const printRef = useRef<HTMLDivElement>(null);
 
   if (!canManageMultiStore) {
     return (
@@ -93,11 +99,23 @@ export function FleetOverview() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Branch report</CardTitle>
-        <CardDescription>A snapshot across every branch on your account.</CardDescription>
+      <CardHeader className="flex flex-row items-start justify-between gap-3">
+        <div className="space-y-1.5">
+          <CardTitle>Branch report</CardTitle>
+          <CardDescription>A snapshot across every branch on your account.</CardDescription>
+        </div>
+        {canExport && data && data.stores.length > 0 && (
+          <TableExportMenu
+            title="Branch report"
+            storeName={storeProfile?.name || "Store"}
+            filename="BranchReport"
+            headers={FLEET_EXPORT_HEADERS}
+            pdfRows={fleetExportRows(data.stores)}
+            printRef={printRef}
+          />
+        )}
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent ref={printRef} className="space-y-6">
         {isLoading ? (
           <>
             <FleetStatsCardsSkeleton />

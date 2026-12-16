@@ -1,0 +1,64 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+
+const dataCalls: unknown[][] = [];
+let canRun = true;
+vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => canRun }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("day=2026-12-14") }));
+vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", first_name: "Store1", last_name: "Cashier1" } }) }));
+vi.mock("@/lib/context/store-context", () => ({ useStore: () => ({ storeProfile: { name: "Pikalocal Store", currency: "NGN", uppercase_display_enabled: 0 } }) }));
+vi.mock("@/lib/hooks/use-report-freshness", () => ({ useReportFreshness: () => null }));
+vi.mock("@/components/reports/daily-close/daily-close-sync-note", () => ({ DailyCloseSyncNote: () => null }));
+vi.mock("@/components/pos/transaction-details-dialog", () => ({ TransactionDetailsDialog: () => null }));
+vi.mock("@/lib/hooks/use-daily-close-data", () => ({
+  useDailyCloseData: (...args: unknown[]) => {
+    dataCalls.push(args);
+    return {
+      currencyCode: "NGN",
+      salesToday: [
+        { id: "s1", transaction_number: "TXN-AAAA1111", user_id: "u1", payment_method: "cash", total_amount: 1500, transaction_date: "2026-12-14T09:00:00.000Z", item_names: "Visita Soap Big||5ml Syringe" },
+      ],
+      returnsToday: [],
+      aggregatedTotals: { refunds: 0 },
+      cashExpenses: 100,
+      netCashExpected: 1400,
+    };
+  },
+}));
+
+import MyDayPage from "@/app/(dashboard)/my-day/page";
+
+describe("My day (staff Daily Close)", () => {
+  afterEach(() => {
+    cleanup();
+    canRun = true;
+    dataCalls.length = 0;
+  });
+
+  it("reads only the signed-in staff member's sales for the linked day, with profit off", () => {
+    render(<MyDayPage />);
+    expect(dataCalls[0]).toEqual(["2026-12-14", false, "u1", true]);
+    expect(screen.getByRole("heading", { name: "Mon 14/12/2026" })).toBeTruthy();
+    expect(screen.getByText("Visita Soap Big, 5ml Syringe")).toBeTruthy();
+    expect(screen.queryByText(/Profit/)).toBeNull();
+  });
+
+  it("says the float isn't recorded rather than inventing one", () => {
+    render(<MyDayPage />);
+    expect(screen.getByText(/doesn't record\s+floats yet/)).toBeTruthy();
+  });
+
+  it("shares the day with the owner through a WhatsApp link", () => {
+    render(<MyDayPage />);
+    const link = screen.getByRole("link", { name: /Send to owner on WhatsApp/ }) as HTMLAnchorElement;
+    expect(link.href.startsWith("https://wa.me/?text=")).toBe(true);
+    expect(decodeURIComponent(link.href)).toContain("Cash from my sales to hand in: ₦1,400");
+  });
+
+  it("explains instead of showing data without the Run Daily Close permission", () => {
+    canRun = false;
+    render(<MyDayPage />);
+    expect(screen.getByText(/doesn't include Daily Close/)).toBeTruthy();
+    expect(dataCalls).toHaveLength(0);
+  });
+});

@@ -35,6 +35,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { sanitizeDateDigits } from "@/components/ui/date-picker-input";
+import { DEFAULT_REPORT_RANGE_DAYS, lastDaysRange } from "@/lib/utils/date-range";
 
 export interface DateRangeValue {
   from?: string; // YYYY-MM-DD
@@ -64,11 +65,11 @@ const PRESETS: { label: string; getRange: () => DateRangeValue }[] = [
   },
   {
     label: "Last 7 days",
-    getRange: () => preset(subDays(startOfToday(), 6), startOfToday()),
+    getRange: () => lastDaysRange(7),
   },
   {
     label: "Last 30 days",
-    getRange: () => preset(subDays(startOfToday(), 29), startOfToday()),
+    getRange: () => lastDaysRange(DEFAULT_REPORT_RANGE_DAYS),
   },
   {
     label: "This month",

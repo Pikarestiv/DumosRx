@@ -40,7 +40,18 @@ export function FleetStatsTable({ stores }: { stores: FleetStore[] }) {
               </div>
             </TableCell>
             <TableCell className="text-sm text-muted-foreground">{store.lastSync ?? "—"}</TableCell>
-            <TableCell className="text-right font-semibold">{store.sales ?? "—"}</TableCell>
+            <TableCell className="text-right">
+              {store.status === "online" ? (
+                <span className="font-semibold">{store.sales ?? "—"}</span>
+              ) : store.sales ? (
+                <>
+                  <span className="font-semibold">{store.sales}</span>
+                  <span className="block text-xs text-muted-foreground">as of its last sync</span>
+                </>
+              ) : (
+                <span className="text-sm text-muted-foreground">Not synced</span>
+              )}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

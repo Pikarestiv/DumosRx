@@ -1,21 +1,18 @@
 "use client";
 
 import { useCallback } from "react";
-import {
-  fetchSalesReportData,
-  fetchStockBatchReportData,
-  fetchProfitLossReportData,
-  fetchCustomerReportData,
-  fetchExpensesReportData,
-  fetchTopSellersReportData,
-  type SalesFilters,
-} from "@/lib/db/queries/reports";
+import type { SalesFilters } from "@/lib/db/queries/reports";
+import { REPORT_CONFIG, SALES_TRANSACTION_COLUMN, type ReportConfigEntry, type ReportId } from "@/lib/constants/report-config";
 import { useStore } from "@/lib/context/store-context";
 import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
-import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
+import { formatDateSafe, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { generateReportPdfBlob } from "@/lib/utils/report-pdf";
+import { formatReportCell, type ReportColumnLayout } from "@/lib/utils/report-cell-format";
 import { downloadBlob, openBlobForPrint } from "@/lib/utils/download-blob";
+import { csvEscapeField } from "@/lib/utils/spreadsheet-io";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
+
+export type { ReportId };
 
 export interface RecentDownload {
   id: string;
@@ -27,76 +24,47 @@ export interface RecentDownload {
 
 const STORAGE_KEY = STORAGE_KEYS.recentDownloads;
 
-const SALES_TRANSACTION_COLUMN = "Transaction #";
 
-const REPORT_CONFIG = {
-  sales: {
-    label: "Sales Report",
-    filenamePrefix: "Sales_Report",
-    fetch: fetchSalesReportData,
-    headers: [SALES_TRANSACTION_COLUMN, "Date", "Customer", "Cashier", "Payment Method", "Subtotal", "Tax", "Discount", "Total", "Refunded", "Net Total", "Status"],
-    columnFlex: [1.8, 1.3, 1.3, 1.2, 1, 1, 0.8, 1, 1, 1, 1, 1],
-    dateColumns: ["Date"],
-    takesDateRange: true,
-    takesSalesFilters: true,
-  },
-  stock_batches: {
-    label: "Inventory Valuation Report",
-    filenamePrefix: "Inventory_Valuation_Report",
-    fetch: () => fetchStockBatchReportData(),
-    headers: ["Product", "Generic Name", "Form", "Strength", "Stock Qty", "Reorder Level", "Cost Price", "Selling Price", "Stock Value", "Nearest Expiry"],
-    dateColumns: ["Nearest Expiry"],
-    takesDateRange: false,
-    takesSalesFilters: false,
-  },
-  "profit-loss": {
-    label: "Profit & Loss",
-    filenamePrefix: "ProfitLoss",
-    fetch: fetchProfitLossReportData,
-    headers: ["Month", "Revenue", "COGS", "Revenue Without Cost", "Gross Profit", "Expenses", "Net Profit", "Margin %"],
-    dateColumns: [],
-    takesDateRange: true,
-    takesSalesFilters: true,
-  },
-  customers: {
-    label: "Customer Report",
-    filenamePrefix: "Customer_Report",
-    fetch: () => fetchCustomerReportData(),
-    headers: ["Name", "Phone", "Email", "Loyalty Points", "Outstanding Balance", "Credit Limit", "Total Purchases", "Total Spent", "Last Purchase"],
-    dateColumns: ["Last Purchase"],
-    takesDateRange: false,
-    takesSalesFilters: false,
-  },
-  expenses: {
-    label: "Expenses Report",
-    filenamePrefix: "Expenses",
-    fetch: fetchExpensesReportData,
-    headers: ["Date", "Category", "Description", "Vendor", "Amount", "Payment Method", "Reference"],
-    dateColumns: ["Date"],
-    takesDateRange: true,
-    takesSalesFilters: false,
-  },
-  top_sellers: {
-    label: "Top Sellers Report",
-    filenamePrefix: "Top_Sellers",
-    fetch: fetchTopSellersReportData,
-    headers: ["Product", "Category", "Qty Sold", "Revenue", "Avg Price"],
-    dateColumns: [],
-    takesDateRange: true,
-    takesSalesFilters: true,
-  },
-} as const;
+function config(reportId: ReportId): ReportConfigEntry {
+  return REPORT_CONFIG[reportId];
+}
 
-export type ReportId = keyof typeof REPORT_CONFIG;
+const REPORT_LIST = Object.entries(REPORT_CONFIG).map(([id, c]) => ({
+  id: id as ReportId,
+  label: c.label,
+}));
 
 /** The column order a report's rows are presented in - shared by the CSV,
  * the PDF and the on-screen view so all three read the same. */
-export function getReportHeaders(reportId: ReportId, canViewCost = true): string[] {
-  const headers = REPORT_CONFIG[reportId].headers as unknown as string[];
-  if (reportId === "stock_batches" && !canViewCost) {
-    return headers.filter((h) => h !== "Cost Price" && h !== "Stock Value");
+export const PAID_BY_METHOD_COLUMN = "Paid by Method";
+
+export function getReportHeaders(reportId: ReportId, canViewCost = true, filters?: SalesFilters): string[] {
+  const headers = config(reportId).headers;
+  if (reportId === "sales" && filters?.paymentMethod) {
+    const at = headers.indexOf("Total") + 1;
+    return [...headers.slice(0, at), PAID_BY_METHOD_COLUMN, ...headers.slice(at)];
   }
-  return headers;
+  const costColumns = config(reportId).costColumns ?? [];
+  return canViewCost ? headers : headers.filter((h) => !costColumns.includes(h));
+}
+
+const RIGHT_ALIGNED_COUNT_COLUMNS = ["Qty", "Qty Sold", "Stock Qty", "In Stock", "Reorder Level", "Short By", "Change", "Loyalty Points", "Total Purchases", "Margin %"];
+
+export function getReportLayout(
+  reportId: ReportId,
+  headers: string[],
+): ReportColumnLayout & { wideColumns: string[]; mediumColumns: string[]; rightAligned: string[] } {
+  const entry = config(reportId);
+  const visible = (columns: string[] | undefined) => (columns ?? []).filter((c) => headers.includes(c));
+  const moneyColumns = visible(entry.moneyColumns);
+  return {
+    moneyColumns,
+    totalColumns: visible(entry.totalColumns),
+    receiptColumn: reportId === "sales" ? SALES_TRANSACTION_COLUMN : undefined,
+    wideColumns: visible(entry.wideColumns),
+    mediumColumns: [...visible(entry.dateTimeColumns), ...headers.filter((h) => ["Cashier", "Processed By", "Payment Method", "Customer"].includes(h))],
+    rightAligned: [...moneyColumns, ...headers.filter((h) => RIGHT_ALIGNED_COUNT_COLUMNS.includes(h))],
+  };
 }
 
 // Whether a report's query takes dateFrom/dateTo at all - Inventory Valuation and Customer Loyalty are point-in-time snapshots, so the report…
@@ -121,13 +89,6 @@ export function getReportDrilldownColumn(reportId: ReportId): string | undefined
   return DRILLDOWN_COLUMN_BY_REPORT[reportId];
 }
 
-// Only these two report types carry a product or category name column, and both alias their SQL output to the exact header name (see fetchStoc…
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-report-export-ts-L120
-const NAME_COLUMNS_BY_REPORT: Partial<Record<ReportId, readonly string[]>> = {
-  stock_batches: ["Product"],
-  top_sellers: ["Product", "Category"],
-};
-
 // A filtered Profit & Loss reports 0 expenses on purpose - an expense carries no staff/payment-method attribution that means the same thing as…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-report-export-ts-L133
 export const PROFIT_LOSS_FILTERED_NOTE =
@@ -150,17 +111,11 @@ function formatCsv(
   rows: Record<string, unknown>[],
   note?: string,
 ): string {
-  const escape = (v: unknown) => {
-    const s = String(v ?? "");
-    return s.includes(",") || s.includes('"') || s.includes("\n")
-      ? `"${s.replace(/"/g, '""')}"`
-      : s;
-  };
-  const headerRow = headers.map(escape).join(",");
-  const dataRows = rows.map((row) => headers.map((h) => escape(row[h])).join(","));
+  const headerRow = headers.map(csvEscapeField).join(",");
+  const dataRows = rows.map((row) => headers.map((h) => csvEscapeField(row[h])).join(","));
   // The note goes above the header row (and is blank-line separated) so a
   // spreadsheet still reads the header + data block underneath it as a table.
-  const noteRows = note ? [escape(note), ""] : [];
+  const noteRows = note ? [csvEscapeField(note), ""] : [];
   return [...noteRows, headerRow, ...dataRows].join("\n");
 }
 
@@ -188,38 +143,48 @@ function saveToRecent(name: string, type: string, bytes: number) {
   return entry;
 }
 
+function formatMoneyForPrint(rows: Record<string, unknown>[], layout: ReportColumnLayout, currencyCode?: string) {
+  if (layout.moneyColumns.length === 0) return rows;
+  return rows.map((row) => {
+    const formatted = { ...row };
+    for (const column of layout.moneyColumns) formatted[column] = formatReportCell(column, row[column], layout, currencyCode);
+    return formatted;
+  });
+}
+
 export interface UseReportExportOptions {
   canViewCost?: boolean;
 }
 
 export function useReportExport(options?: UseReportExportOptions) {
   const { storeProfile } = useStore();
-  const canViewCost = options?.canViewCost ?? true;
+  const canViewCost = options?.canViewCost ?? false;
 
   const getRows = useCallback(
     async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {
-      const config = REPORT_CONFIG[reportId];
+      const config = REPORT_CONFIG[reportId] as ReportConfigEntry;
       let rows = await (config.takesSalesFilters
         ? (config.fetch as (from?: string, to?: string, filters?: SalesFilters) => Promise<Record<string, unknown>[]>)(dateFrom, dateTo, filters)
         : config.takesDateRange
           ? (config.fetch as (from?: string, to?: string) => Promise<Record<string, unknown>[]>)(dateFrom, dateTo)
           : (config.fetch as () => Promise<Record<string, unknown>[]>)());
 
-      if (reportId === "stock_batches" && !canViewCost) {
+      const costColumns = config.costColumns ?? [];
+      if (!canViewCost && costColumns.length > 0) {
         rows = rows.map((row) => {
           const sanitized = { ...row };
-          delete sanitized["Cost Price"];
-          delete sanitized["Stock Value"];
+          for (const col of costColumns) delete sanitized[col];
           return sanitized;
         });
       }
 
-      const dateColumns = config.dateColumns as readonly string[];
+      const dateColumns = config.dateColumns;
+      const dateTimeColumns = config.dateTimeColumns ?? [];
       // CSV/PDF are plain text/data, not CSS-stylable HTML, so the store's
       // uppercase-display preference has to be baked into the string here.
-      const nameColumns = NAME_COLUMNS_BY_REPORT[reportId];
+      const nameColumns = config.nameColumns;
       const uppercaseNames = storeProfile?.uppercase_display_enabled !== 0;
-      if (dateColumns.length === 0 && !nameColumns) return rows;
+      if (dateColumns.length === 0 && dateTimeColumns.length === 0 && !nameColumns) return rows;
 
       return rows.map((row) => {
         const formatted = { ...row };
@@ -230,6 +195,10 @@ export function useReportExport(options?: UseReportExportOptions) {
           if (typeof value === "string" || value instanceof Date) {
             formatted[col] = formatDateToDDMMYYYY(value);
           }
+        }
+        for (const col of dateTimeColumns) {
+          const value = formatted[col];
+          if (typeof value === "string") formatted[col] = formatDateSafe(value, "dd/MM/yyyy HH:mm", "");
         }
         if (nameColumns) {
           for (const col of nameColumns) {
@@ -249,7 +218,7 @@ export function useReportExport(options?: UseReportExportOptions) {
     async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {
       const config = REPORT_CONFIG[reportId];
       const rows = await getRows(reportId, dateFrom, dateTo, filters);
-      const headers = getReportHeaders(reportId, canViewCost);
+      const headers = getReportHeaders(reportId, canViewCost, filters);
       const csv = formatCsv(
         headers,
         rows,
@@ -267,7 +236,7 @@ export function useReportExport(options?: UseReportExportOptions) {
     async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {
       const config = REPORT_CONFIG[reportId];
       const rows = await getRows(reportId, dateFrom, dateTo, filters);
-      const headers = getReportHeaders(reportId, canViewCost);
+      const headers = getReportHeaders(reportId, canViewCost, filters);
       // Reports configured takesDateRange:
       // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-report-export-ts-L256
       const subtitle =
@@ -282,11 +251,11 @@ export function useReportExport(options?: UseReportExportOptions) {
         // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-report-export-ts-L269
         note: getReportNote(reportId, filters),
         headers,
-        rows,
-        columnFlex: (config as { columnFlex?: number[] }).columnFlex,
+        rows: formatMoneyForPrint(rows, getReportLayout(reportId, headers), storeProfile?.currency),
+        columnFlex: (config as ReportConfigEntry).columnFlex,
       });
     },
-    [getRows, storeProfile?.name, canViewCost],
+    [getRows, storeProfile?.name, storeProfile?.currency, canViewCost],
   );
 
   const downloadReportPdf = useCallback(
@@ -323,9 +292,6 @@ export function useReportExport(options?: UseReportExportOptions) {
     downloadReportPdf,
     printReport,
     getRecentDownloads,
-    reportList: Object.entries(REPORT_CONFIG).map(([id, c]) => ({
-      id: id as ReportId,
-      label: c.label,
-    })),
+    reportList: REPORT_LIST,
   };
 }

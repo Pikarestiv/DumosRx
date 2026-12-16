@@ -1,3 +1,15 @@
+### A-468 — Daily Close counted the change on an over-tendered split sale as cash in the drawer
+- **Fixed:** 2026-12-15, client (`use-daily-close-data.ts`), TDD. Found while building split-payment report filters.
+- **Was:** a split sale stores what was tendered (for example cash ₦800 + transfer ₦300 on a ₦1,000 sale, ₦100 change). Daily Close added the ₦800 cash split as-is, so Cash Expected and Net Cash Expected were ₦100 too high, and refunds on such a sale were prorated on the tendered amounts.
+- **Now:** `splitsNetOfChange()` takes `change_given` off the cash splits before they are added or used to prorate a refund. The returns query now also selects the original sale's `change_given`.
+- **Coverage:** `client/__tests__/daily-close-mixed-refund-attribution.test.ts` ("keeps the change handed back…") fails on the old code (800 instead of 700).
+
+### A-467 — the "Open Daily Close" tip opened Operational Reports instead
+- **Fixed:** 2026-12-15, client (`did-you-know-reports-tips.ts`), TDD. Found during the Reports redesign.
+- **Was:** the Did-you-know tip linked to `/reports?tab=daily-close`, but the Reports page only knows `daily_close`, so an owner landed on Operational Reports.
+- **Now:** the tip links to `/reports?tab=daily_close`. `resolveReportsTab` moved to `app/(dashboard)/reports/resolve-reports-tab.ts` so it can be tested.
+- **Coverage:** `client/__tests__/reports-tab-links-resolve.test.ts` checks every tip and assistant help link into Reports opens the tab it names; it fails with the old href.
+
 ### A-466 — the admin store card showed a paid subscription past its grace window as "Active"
 - **Fixed:** 2026-12-15, server (`AdminStoreDetailService::subscriptionPayload`), TDD. Found by the new subscription state matrix.
 - **Was:** the card's `status` was the raw `subscriptions.status` column (with a trial-only patch). A paid row stays `active` in the column until the 02:00 `subscriptions:expire` run, so for up to a day after grace ended the card read "Active" while the resolver, `hasFeature`, `SyncGate` and the Lapsed worklist all treated the owner as lapsed on Free.

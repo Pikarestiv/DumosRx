@@ -274,30 +274,32 @@ export async function getCommonlySoldProductIds() {
   return data.map((d) => d.product_id);
 }
 
-export async function getDailyCloseData(reportDate: string, storeType: StoreType) {
+export async function getDailyCloseData(reportDate: string, storeType: StoreType, userId?: string) {
   const [year, month, day] = reportDate.split('-').map(Number);
   const startIso = new Date(year, month - 1, day, 0, 0, 0, 0).toISOString();
   const endIso = new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
   const storeId = getActiveStoreId();
+  const own = userId ? " AND s.user_id = ?" : "";
+  const p = (...base: string[]) => [...base, ...(storeId ? [storeId] : []), ...(userId ? [userId] : [])];
 
   // All four reads are independent, so they go out together rather than one
   // await at a time (same shape as getCurrentMonthRevenue in finance.ts).
   const [salesToday, itemsToday, returnsToday, returnItemsToday] = await Promise.all([
     query<Sale & { item_names?: string }>(
-      `SELECT s.*, ${PRICE_ADJUSTMENT_COLUMNS_SQL}, ${SALE_LINE_NAMES_SQL} as item_names FROM sales s WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND s._deleted = 0${storeId ? " AND s.store_id = ?" : ""}`,
-      storeId ? [startIso, endIso, storeId] : [startIso, endIso],
+      `SELECT s.*, ${PRICE_ADJUSTMENT_COLUMNS_SQL}, ${SALE_LINE_NAMES_SQL} as item_names FROM sales s WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND s._deleted = 0${storeId ? " AND s.store_id = ?" : ""}${own}`,
+      p(startIso, endIso),
     ),
 
     // Products joined unfiltered on purpose, so a deleted product still names the
     // line: client/AGENTS.md, pinned by deleted-product-sales-history.test.ts.
     query<SaleItemDetail & SaleLineNameSource>(
-      `SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength, si.cost_price as med_cost_price FROM sale_items si JOIN sales s ON si.sale_id = s.id LEFT JOIN products m ON si.product_id = m.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (si._deleted = 0 OR si._deleted IS NULL) AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}`,
-      storeId ? [startIso, endIso, storeId] : [startIso, endIso],
+      `SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength, si.cost_price as med_cost_price FROM sale_items si JOIN sales s ON si.sale_id = s.id LEFT JOIN products m ON si.product_id = m.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (si._deleted = 0 OR si._deleted IS NULL) AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${own}`,
+      p(startIso, endIso),
     ),
 
     query<ReturnRecord>(
-      `SELECT r.*, s.payment_method, s.payment_details, s.transaction_number FROM returns r JOIN sales s ON r.sale_id = s.id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}`,
-      storeId ? [startIso, endIso, storeId] : [startIso, endIso],
+      `SELECT r.*, s.payment_method, s.payment_details, s.change_given, s.transaction_number FROM returns r JOIN sales s ON r.sale_id = s.id WHERE r.created_at >= ? AND r.created_at <= ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}${own}`,
+      p(startIso, endIso),
     ),
 
     // Uses the sale-time cost_price (pre-aggregated per (sale_id, product_id) to stay correct when a sale has >1 sale_items row for the same produ…
@@ -308,12 +310,13 @@ export async function getDailyCloseData(reportDate: string, storeType: StoreType
               IFNULL(CASE WHEN si_exact.id IS NOT NULL THEN si_exact.cost_price ELSE si.avg_cost_price END, 0) as med_cost_price
        FROM return_items ri
        JOIN returns r ON ri.return_id = r.id
+       LEFT JOIN sales s ON s.id = r.sale_id
        LEFT JOIN products m ON ri.product_id = m.id
        LEFT JOIN sale_items si_exact ON si_exact.id = ri.sale_item_id AND (si_exact._deleted = 0 OR si_exact._deleted IS NULL)
        LEFT JOIN (SELECT sale_id, product_id, SUM(cost_price * quantity) * 1.0 / NULLIF(SUM(quantity), 0) as avg_cost_price FROM sale_items WHERE (_deleted = 0 OR _deleted IS NULL) GROUP BY sale_id, product_id) si
          ON si.sale_id = r.sale_id AND si.product_id = ri.product_id
-       WHERE r.created_at >= ? AND r.created_at <= ? AND (ri._deleted = 0 OR ri._deleted IS NULL) AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND ri.store_id = ?" : ""}`,
-      storeId ? [startIso, endIso, storeId] : [startIso, endIso],
+       WHERE r.created_at >= ? AND r.created_at <= ? AND (ri._deleted = 0 OR ri._deleted IS NULL) AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND ri.store_id = ?" : ""}${own}`,
+      p(startIso, endIso),
     ),
   ]);
 

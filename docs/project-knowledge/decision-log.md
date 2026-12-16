@@ -150,3 +150,31 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Status:** Accepted
 - **Decision:** (1) Keep `client/lib/constants/suggestions.ts` lightweight with top curated items; store the full 12,408-record NAFDAC Greenbook dataset in a separate read-only SQLite reference table (`nafdac_catalog`) synced incrementally/by snapshot-pinned version from Laravel (`catalog:import-nafdac` + `GET /api/v1/app/catalog/nafdac`) so tills update without app rebuilds and without bloating the JS bundle. (2) Normalize NAFDAC numbers by stripping hyphens/spaces/`NAFDAC REG. NO.` prefixes (`A41234` matches `A4-1234`), support lookup from **both** Product Name and NAFDAC No. inputs, handle 1-to-many matches cleanly with explicit `greenbook_product_id` disambiguation, never overwrite already-entered fields, and keep exact-match Greenbook status validation (`Active`, `Ongoing Renewal`, `Expired`, `Withdrawn`, `Not found`) as a soft badge rather than a hard save block. (3) Record store-verified `{ barcode, store_id, greenbook_product_id }` links (isolated from demo stores and read-only impersonation sessions) when stores save a barcode alongside a Greenbook match to bootstrap a Nigerian GTIN ↔ NAFDAC directory. (4) Defer narrow-guide-box NAFDAC OCR to Phase 2 (`PO-014`).
 - **Canonical Docs:** `docs/FEATURE_ROADMAP_SPEC.md` ("Network-Effect Product Directory (Master Catalog Intelligence)").
+
+### DEC-019 — Reports redesign: client-only first, recorded till closes wait for a backend design
+- **Date:** 2026-12-15
+- **Status:** Accepted (branch `feat/reports-redesign`, not merged)
+- **Decision:** the Claude Chat Reports redesign is built on the existing local-SQLite reports only: a grouped report list with the open report inline (filters per report, freshness note, summary totals, a "Generated" line, one Print / Export menu) and daily sales bars on Analytics. The design's recorded till closes (counted cash, float, per-cashier close, owner reopen, staff past closes), its "New" reports, Excel and WhatsApp export, a branch filter, and counting split payments under each method are deferred.
+- **Why:** none of the deferred items has data behind it today. Till closes need a new synced table and permissions, and the design's assumptions (per-cashier till, ₦5,000 float) are unconfirmed. Showing "New" reports that can't open would be noise.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-15-reports-redesign-design.md`, `client/AGENTS.md` ("Reports: on-screen view").
+
+### DEC-020 — Reports round 2: split payments count per method, six new local reports, Daily Close as a day list, Branches under Analytics
+- **Date:** 2026-12-15
+- **Status:** Accepted (branch `feat/reports-redesign`, not merged)
+- **Decision:** (1) A payment method filter includes a split sale under every method it used and counts only that method's part: the method's split amount over all splits, with change handed back taken off the cash split, applied as a weight to sale-level money (revenue, tax, COGS, refunds, uncosted revenue). Counts (transactions, units) are not weighted. Unfiltered totals are unchanged. Detailed Sales keeps each sale's full Total and adds a "Paid by Method" column when filtered. `transfer` also matches legacy `mobile`. (2) Near-expiry & expired, Low stock & reorder, Stock adjustments, Returns & refunds, VAT summary and Prescriptions dispensed (pharmacy stores) are built from local data. Voids are not a report because the POS never voids a sale. The controlled drugs register is deferred (data gap in `docs/FEATURE_ROADMAP_SPEC.md`). "Day closes" is the Daily Close tab, not a report. (3) Daily Close lists days and opens a day's existing summary; recorded closes wait for ACT-010. (4) Branches moved from its own tab into Analytics (same existing `/dashboard/stats` endpoint); old `?tab=branches` links open Analytics.
+- **Why:** each choice uses data the device already holds; nothing needed a new endpoint or synced column.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-15-reports-redesign-design.md`, `client/AGENTS.md` ("Reports: on-screen view").
+
+### DEC-021 — Reports round 3: revision-2 design, shared formatting and period, staff My day page
+- **Date:** 2026-12-15
+- **Status:** Accepted (branch `feat/reports-redesign`, not merged)
+- **Decision:** One money formatter and rounding rule (`formatReportMoney`) and one "Last 30 days" default (`defaultReportRange`) across reports, Analytics and Daily Close. Daily Close is read-only: a day list with quiet days and a day page with nine tappable numbers; profit there follows `view_financial_reports`. Staff get a read-only `/my-day` page gated by the existing `run_daily_close` key, showing only their own sales; no float is shown because none is stored. The Reporting Center keeps its filled pill tabs (the design's underline tabs were not adopted, at the user's request).
+- **Why:** consistent numbers between screens, and no screen showing a figure the app doesn't store.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-15-reports-redesign-design.md` (Round 3), `client/AGENTS.md` ("Reports: on-screen view").
+
+### DEC-022 — Daily Close opens on today's close
+- **Date:** 2026-12-15
+- **Status:** Accepted (branch `feat/reports-redesign`, not merged)
+- **Decision:** the owner Daily Close tab lands on today's day page; the list of days is one tap away ("All days", `view=days`). Supersedes the round-2/3 list-first landing in DEC-020/DEC-021.
+- **Why:** most visits ask "how did today go?"; the arrows cover yesterday; the list is for scanning a period.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-15-reports-redesign-design.md` (Round 4), `client/AGENTS.md` ("Daily Close lands on today").

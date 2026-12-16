@@ -1,5 +1,6 @@
 import type { DidYouKnowTipDefinition } from "./did-you-know-tips";
 import { SETTINGS_TIPS } from "./did-you-know-settings-tips";
+import { REPORTS_TIPS } from "./did-you-know-reports-tips";
 
 export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   {
@@ -247,15 +248,6 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "View Customers",
   },
   {
-    id: "daily-close-reconcile",
-    title: "Reconcile your cash drawer with Daily Close",
-    description:
-      "Review Net Cash Expected (after cash refunds, cash expenses, and drawer spot sourcing) plus payment account totals in one view.",
-    permission: "run_daily_close",
-    href: "/reports?tab=daily-close",
-    actionLabel: "Open Daily Close",
-  },
-  {
     id: "expense-amortization",
     title: "Spread prepaid rent or bulk bills across months",
     description:
@@ -349,5 +341,6 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
   },
+  ...REPORTS_TIPS,
   ...SETTINGS_TIPS,
 ];

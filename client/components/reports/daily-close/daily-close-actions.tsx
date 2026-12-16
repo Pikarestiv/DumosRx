@@ -1,14 +1,8 @@
 import { RefObject } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Download, Printer } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { ReportExportMenu } from "../report-export-menu";
+import type { ReportAction } from "@/lib/hooks/use-report-center";
 import { printNode } from "@/lib/utils/print-node";
 import { downloadBlob } from "@/lib/utils/download-blob";
 // Type-only: the component itself is loaded lazily in the handler below,
@@ -54,31 +48,11 @@ export function DailyCloseActions({
     downloadBlob(blob, `DailyClose_${pdfInput.reportDate}.pdf`);
   };
 
-  return (
-    <div className="flex justify-end gap-3">
-      <Button variant="outline" onClick={handlePrint} className="gap-2">
-        <Printer className="h-4 w-4" />
-        Print
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button className="gap-2">
-            <Download className="h-4 w-4" />
-            Export
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={exportToCSV} className="cursor-pointer">
-            Export CSV
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => void handleDownloadPdf()}
-            className="cursor-pointer"
-          >
-            Export PDF
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
+  const run = (action: ReportAction) => {
+    if (action === "print") handlePrint();
+    else if (action === "csv") exportToCSV();
+    else void handleDownloadPdf();
+  };
+
+  return <ReportExportMenu isExporting={false} onExport={run} />;
 }

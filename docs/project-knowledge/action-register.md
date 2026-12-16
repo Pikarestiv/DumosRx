@@ -4,6 +4,27 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-011 — Decide who sees profit on Daily Close, and whether staff keep the store-wide day view
+- **Source:** Reports redesign round 3 (2026-12-15)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** Medium
+- **Items:**
+  1. The day page now shows profit to anyone with `view_financial_reports` (owner, manager and auditor by default). Should managers see profit, or only the owner?
+  2. Sales staff now land on their own `/my-day` page, but `/reports?tab=daily_close` still shows them the whole store's day. Keep that, or limit staff to their own sales?
+
+### ACT-010 — Decide how a recorded till close should work before it is built
+- **Source:** Reports redesign round 2 (2026-12-15), `docs/superpowers/specs/2026-12-15-reports-redesign-design.md`
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** Medium
+- **Items:**
+  1. Per-cashier close or one close for the whole store? (The design assumes one per cashier's till; most stores share one drawer between staff.)
+  2. Opening float: a fixed store setting (the design assumes ₦5,000), entered each morning, or none?
+  3. Who may close (every role with `run_daily_close`, or a new permission) and who may reopen a closed day (the design says owner only).
+  4. Whether a counted close must lock the day's sales from edits and refunds, or only record the count.
+  5. What staff see of past closes: only their own sales (revision-2 design `04-daily-close-staff` assumes this) or the whole store.
+
 ### ACT-001 — Post-Merge Production Verification for PR #407 (Storefront Tiers & Audit Locking)
 - **Source:** Release vetting (2026-11-27 / 2026-11-28)
 - **Owner:** Unassigned (Founder / Operator)

@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, cleanup, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 import type { Product } from "@/components/products/types";
@@ -148,12 +148,12 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
     expect(((await screen.findByLabelText(/nafdac/i)) as HTMLInputElement).value).toBe("04-9123");
     expect((document.getElementById("strength") as HTMLInputElement).value).toBe("500 mg");
 
-    fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
+    fireEvent.click(within(nameInput.parentElement as HTMLElement).getByRole("button", { name: /^clear$/i }));
     expect((screen.getByLabelText(/nafdac/i) as HTMLInputElement).value).toBe("");
     expect((document.getElementById("strength") as HTMLInputElement).value).toBe("");
   });
 
-  it("distinguishes prefix hints from exact Active badges, closes picker on Escape without closing modal, and saves unknown NRNs", async () => {
+  it("shows NAFDAC field matches in the floating list as you type, picks with the keyboard, closes on Escape without closing the modal, and saves unknown NRNs", async () => {
     const onOpenChange = vi.fn();
     const { onAddProduct } = renderDialog(vi.fn(), undefined, onOpenChange);
     fireEvent.change(screen.getByRole("combobox", { name: /^name/i }), {
@@ -167,22 +167,24 @@ describe("dual-field NAFDAC Greenbook prefill & soft validation badge", () => {
     const nrnInput = await screen.findByLabelText(/nafdac/i);
 
     fireEvent.change(nrnInput, { target: { value: "04-91" } });
-    expect(await screen.findByText(/1 Greenbook match starting with 0491/i)).toBeTruthy();
+    const prefixOption = await screen.findByRole("option", { name: /Zinnat Tablet/i });
+    expect(within(prefixOption).getByText("04-91", { selector: "mark" })).toBeTruthy();
     expect(screen.queryByText(/Active in NAFDAC Greenbook/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /choose match/i })).toBeNull();
 
     fireEvent.change(nrnInput, { target: { value: "b47788" } });
     expect(await screen.findByText(/Active in NAFDAC Greenbook/i)).toBeTruthy();
-    const chooseBtn = await screen.findByRole("button", { name: /choose match \(2\)/i });
-    fireEvent.click(chooseBtn);
-    expect(chooseBtn.getAttribute("aria-expanded")).toBe("true");
+    expect(await screen.findByRole("option", { name: /DuoPack Drops/i })).toBeTruthy();
+    expect(nrnInput.getAttribute("aria-expanded")).toBe("true");
 
-    const syrupOption = await screen.findByRole("button", { name: /DuoPack Syrup/i });
-    fireEvent.keyDown(syrupOption, { key: "Escape" });
-    expect(chooseBtn.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.keyDown(nrnInput, { key: "Escape" });
+    expect(nrnInput.getAttribute("aria-expanded")).toBe("false");
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
 
-    fireEvent.click(chooseBtn);
-    fireEvent.click(await screen.findByRole("button", { name: /DuoPack Syrup/i }));
+    fireEvent.keyDown(nrnInput, { key: "ArrowDown" });
+    await screen.findByRole("option", { name: /DuoPack Syrup/i });
+    fireEvent.keyDown(nrnInput, { key: "ArrowDown" });
+    fireEvent.keyDown(nrnInput, { key: "Enter" });
 
     expect((screen.getByRole("combobox", { name: /^name/i }) as HTMLInputElement).value).toBe(
       "Custom Brand Name",

@@ -164,7 +164,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "gs1-datamatrix-scan",
     title: "Scan GS1 2D medicine codes for instant lot & expiry",
     description:
-      "Scanning a GS1 DataMatrix pack in PO Receiving fills both batch number and expiry date automatically, and Add Product can look up details.",
+      "Scanning a GS1 DataMatrix pack in PO Receiving fills both batch number and expiry date automatically, and scanning into Add Product looks up the details on its own.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
@@ -212,7 +212,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "nafdac-greenbook-prefill",
     title: "Fill in drug details from the NAFDAC Greenbook",
     description:
-      "Type a product name or NAFDAC number when adding a product to prefill strength, form and manufacturer offline, and see whether the registration is Active or Expired.",
+      "Type a product name, NAFDAC number or barcode in the Name box when adding a product, pick a match, and the empty fields fill in offline, with Undo if it picked the wrong one.",
     permission: "manage_products",
     pharmacyOnly: true,
     href: "/inventory/catalog",

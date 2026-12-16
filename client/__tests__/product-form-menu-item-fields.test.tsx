@@ -108,7 +108,7 @@ describe("product form menu-item fields", () => {
   const reorderInput = () => screen.queryByRole("spinbutton", { name: /warn me when stock falls to/i });
   const sizeGroup = () => screen.queryByLabelText(/^a size of which/i);
   const manufacturer = () => screen.queryByLabelText(/^manufacturer$/i);
-  const regNo = () => screen.queryByRole("textbox", { name: /reg\. no|registration|nafdac/i });
+  const regNo = () => screen.queryByRole("combobox", { name: /reg\. no|registration|nafdac/i });
   const profitTile = () => screen.queryByRole("status", { name: /profit per sale/i });
   const section = (heading: RegExp) => screen.getByRole("heading", { name: heading }).closest("section") as HTMLElement;
   const primary = (name: string) => screen.getByRole("button", { name });

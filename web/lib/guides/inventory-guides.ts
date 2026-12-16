@@ -239,7 +239,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "On desktop, the 'Product actions' menu above the catalog holds Print barcode labels, Import products from a file, Export product list, Online store visibility (list or remove every product in the store), and Manage categories.",
     ],
     proTip:
-      "Scanning an EAN/UPC or GS1 2D medicine barcode starts the camera right away, extracts the GTIN automatically, and lets you tap 'Lookup' to optionally prefill empty product details when a match is found. Lookup checks your other stores first, then the free Open Food Facts and Open Beauty Facts registries over the internet (only the barcode number is sent); it gives up after about 3 seconds or when you are offline and never stops you typing the details yourself.",
+      "Scan or type a barcode straight into the Name box (or the Barcode box) and DumosRx looks it up on its own, no button needed. A USB or Bluetooth scanner's Enter never saves the form. If the barcode is already on one of your products you get an 'Open product' link instead of a duplicate. Lookup checks your other stores first, then the free Open Food Facts and Open Beauty Facts registries over the internet (only the barcode number is sent); it gives up after about 3 seconds or when you are offline. If nothing is found, a scanned or pasted number (or a typed one once you press Enter or leave the box) moves into the Barcode box so you can type the name, and saving is never blocked.",
     videoPlaceholderText: "Video Walkthrough: Adding a shelf of products, quick-editing from the catalog and using the Product actions menu",
   },
   {
@@ -350,8 +350,8 @@ export const INVENTORY_GUIDES: GuideItem[] = [
     summary:
       "Add pharmacy products faster. DumosRx keeps the NAFDAC Greenbook on your device, so you can search by name or registration number offline, fill in the details, and let a scanned barcode remember which NAFDAC product it belongs to.",
     steps: [
-      "Open Inventory > Add Product in a pharmacy store. Type a product name, or a NAFDAC number in the NAFDAC Number box. Hyphens, spaces and 'NAFDAC REG. NO.' prefixes are ignored, so A41234 finds A4-1234.",
-      "Pick the right pack or strength when several Greenbook entries match. DumosRx fills only the empty fields and never overwrites what you already typed.",
+      "Open Inventory > Add Product in a pharmacy store. Type a product name, a NAFDAC number or a barcode in the Name box (or a NAFDAC number in the NAFDAC Number box). Matches drop down as you type, with the NAFDAC number first and the matching part highlighted. Hyphens, spaces and 'NAFDAC REG. NO.' prefixes are ignored, so A41234 finds A4-1234.",
+      "Pick the right pack or strength with a click or the arrow keys and Enter. DumosRx fills only the empty fields and never overwrites what you already typed. A line under the Name box says what was filled, with Undo to put every field back, and More details shows how many fields were filled. Picking an 'In Catalog' entry offers 'Open product' rather than creating a duplicate.",
       "Check the status badge beside the NAFDAC number: Active, Ongoing Renewal, Expired, Withdrawn, or Not found in Greenbook snapshot. It is a warning only and never stops you saving.",
       "Scan or type the barcode before saving. When you pick a Greenbook entry for it, DumosRx remembers the pairing, and the next store to scan that barcode gets the NAFDAC details filled in automatically.",
     ],

@@ -163,7 +163,7 @@ export interface UseReportExportOptions {
 
 export function useReportExport(options?: UseReportExportOptions) {
   const { storeProfile } = useStore();
-  const canViewCost = options?.canViewCost ?? true;
+  const canViewCost = options?.canViewCost ?? false;
 
   const getRows = useCallback(
     async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {

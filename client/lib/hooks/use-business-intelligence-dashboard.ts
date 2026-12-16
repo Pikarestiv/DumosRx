@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useBIData } from "@/lib/hooks/use-bi-data";
 import { useReportExport } from "@/lib/hooks/use-report-export";
+import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { REPORT_CONFIG, type ReportId } from "@/lib/constants/report-config";
 import { defaultReportRange, toQueryRange } from "@/lib/utils/date-range";
 import type { ReportAction } from "@/lib/hooks/use-report-center";
@@ -17,7 +18,8 @@ export function useBusinessIntelligenceDashboard(initialTab = "sales") {
   // can gate the reads that only feed one tab - see useBIData.
   const [activeTab, setActiveTab] = useState(initialTab);
   const [exporting, setExporting] = useState(false);
-  const { exportReportCsv, downloadReportPdf, printReport } = useReportExport();
+  const canViewCost = useHasPermission("view_cost_fields");
+  const { exportReportCsv, downloadReportPdf, printReport } = useReportExport({ canViewCost });
 
   const exportReportId = EXPORTABLE_TABS.find((id) => id === activeTab);
   const exportLabel = exportReportId ? REPORT_CONFIG[exportReportId].label : null;

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 
@@ -113,12 +113,20 @@ describe("New product smart detection", () => {
 
   const field = (id: string) => document.getElementById(id) as HTMLInputElement;
 
+  let scanClock = 0;
+  function scanKey(input: HTMLInputElement, key: string) {
+    const event = createEvent.keyDown(input, { key });
+    Object.defineProperty(event, "timeStamp", { value: (scanClock += 5) });
+    return fireEvent(input, event);
+  }
+
   function scanInto(input: HTMLInputElement, code: string) {
+    scanClock += 1000;
     for (const ch of code) {
-      fireEvent.keyDown(input, { key: ch });
+      scanKey(input, ch);
       fireEvent.change(input, { target: { value: input.value + ch } });
     }
-    return fireEvent.keyDown(input, { key: "Enter" });
+    return scanKey(input, "Enter");
   }
 
   async function registryLookupsSettled() {
@@ -218,11 +226,7 @@ describe("New product smart detection", () => {
     fireEvent.keyDown(nameInput, { key: "ArrowDown" });
     fireEvent.change(nameInput, { target: { value: "" } });
 
-    for (const ch of UNKNOWN_BARCODE) {
-      fireEvent.keyDown(nameInput, { key: ch });
-      fireEvent.change(nameInput, { target: { value: nameInput.value + ch } });
-    }
-    const notPrevented = fireEvent.keyDown(nameInput, { key: "Enter" });
+    const notPrevented = scanInto(nameInput, UNKNOWN_BARCODE);
 
     expect(notPrevented).toBe(false);
     await waitFor(() => expect(field("barcode").value).toBe(UNKNOWN_BARCODE));

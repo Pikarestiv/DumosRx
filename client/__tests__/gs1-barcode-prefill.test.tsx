@@ -234,7 +234,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     expect(toastInfo).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to manual entry without blocking the form when the registry lookup fails", async () => {
+  it("looks up a valid barcode without a click and falls back to manual entry when the registry lookup fails", async () => {
     globalThis.fetch = vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))) as unknown as typeof fetch;
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
@@ -243,19 +243,16 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     );
 
     const barcodeInput = (await screen.findByLabelText(/^Barcode$/i)) as HTMLInputElement;
-    fireEvent.change(barcodeInput, { target: { value: "5000101054321" } });
-    fireEvent.click(screen.getByRole("button", { name: /Lookup product details from barcode/i }));
+    expect(screen.queryByRole("button", { name: /look up/i })).toBeNull();
+    fireEvent.change(barcodeInput, { target: { value: "5000101054327" } });
 
     const nameInput = document.getElementById("name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "Typed while looking up" } });
 
-    await waitFor(() =>
-      expect(toastInfo).toHaveBeenCalledWith(
-        "No catalog match found for this barcode. Enter product details manually.",
-      ),
-    );
+    expect(await screen.findByText("No match found — you can still save")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /look up again/i })).toBeTruthy();
     expect(nameInput.value).toBe("Typed while looking up");
-    expect(barcodeInput.value).toBe("5000101054321");
+    expect(barcodeInput.value).toBe("5000101054327");
   });
 
   it("prefills only empty fields from external barcode lookup without overwriting user-entered values", async () => {
@@ -290,16 +287,11 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
 
     const barcodeInput = await screen.findByLabelText(/^Barcode$/i);
     fireEvent.change(barcodeInput, {
-      target: { value: "(01)05000101054321(17)280531(10)B44" },
+      target: { value: "(01)05000101054327(17)280531(10)B44" },
     });
     fireEvent.blur(barcodeInput);
 
-    expect((barcodeInput as HTMLInputElement).value).toBe("5000101054321");
-
-    const lookupBtn = screen.getByRole("button", {
-      name: /Lookup product details from barcode/i,
-    });
-    fireEvent.click(lookupBtn);
+    expect((barcodeInput as HTMLInputElement).value).toBe("5000101054327");
 
     await waitFor(() => {
       const nameInput = document.getElementById("name") as HTMLInputElement;
@@ -313,7 +305,7 @@ describe("GS1 DataMatrix parser & optional barcode metadata prefill", () => {
     expect(manufacturerInput.value).toBe("PZ Cussons");
     expect(strengthInput.value).toBe("200ml");
     expect(categoryInput.value).toBe("Toiletries");
-    expect(screen.getByText("Filled from barcode 5000101054321")).toBeTruthy();
+    expect(screen.getByText(/^Filled from barcode 5000101054327/)).toBeTruthy();
 
     fireEvent.change(document.getElementById("name") as HTMLInputElement, { target: { value: "Cussons Lotion 200ml" } });
     expect(screen.queryByText(/filled from barcode/i)).toBeNull();

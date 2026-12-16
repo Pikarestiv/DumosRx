@@ -67,6 +67,9 @@ interface ProductComboboxProps {
   showSearchIcon?: boolean;
   inputRef?: React.Ref<HTMLInputElement>;
   products?: ComboboxProductItem[];
+  suggestOnEmpty?: boolean;
+  nrnOnly?: boolean;
+  extraOptions?: SelectedProduct[];
 }
 
 export function ProductCombobox({
@@ -83,8 +86,12 @@ export function ProductCombobox({
   showSearchIcon = false,
   inputRef,
   products,
+  suggestOnEmpty = true,
+  nrnOnly = false,
+  extraOptions,
 }: ProductComboboxProps) {
-  const [open, setOpen] = React.useState(false);
+  const [rawOpen, setOpen] = React.useState(false);
+  const open = rawOpen && (suggestOnEmpty || value.trim() !== "");
   const containerRef = React.useRef<HTMLDivElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = React.useState(-1);
@@ -99,7 +106,7 @@ export function ProductCombobox({
   const [indexedSearch, setIndexedSearch] = React.useState({ value, open });
   if (indexedSearch.value !== value || indexedSearch.open !== open) {
     setIndexedSearch({ value, open });
-    setActiveIndex(-1);
+    if (indexedSearch.value !== value || !open) setActiveIndex(-1);
   }
 
   const { storeProfile } = useStore();
@@ -156,8 +163,11 @@ export function ProductCombobox({
   );
 
   const filteredOptions = React.useMemo(
-    () => buildFilteredComboboxOptions(deferredValue, allSuggestions, nafdacMatches, ownNames),
-    [deferredValue, allSuggestions, nafdacMatches, ownNames],
+    () => [
+      ...(extraOptions ?? []),
+      ...buildFilteredComboboxOptions(deferredValue, allSuggestions, nafdacMatches, ownNames, nrnOnly),
+    ],
+    [deferredValue, allSuggestions, nafdacMatches, ownNames, nrnOnly, extraOptions],
   );
 
   const hasRestockSection =
@@ -202,7 +212,9 @@ export function ProductCombobox({
             onChange({ name: e.target.value, source: "new" });
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            if (suggestOnEmpty || value) setOpen(true);
+          }}
           onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
             if (e.key === "Escape") {
               if (open) {
@@ -300,6 +312,7 @@ export function ProductCombobox({
                   <ProductComboboxItem
                     id={optionId(idx)}
                     option={option}
+                    query={deferredValue}
                     isSelected={value === option.name}
                     isActive={idx === activeIndex}
                     onSelect={() => {

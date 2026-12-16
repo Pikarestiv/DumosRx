@@ -3,208 +3,144 @@ import { toast } from "sonner";
 import { BARCODE_LOOKUP_TIMEOUT_MS } from "@/lib/constants/barcode-lookup";
 import { getAuthToken } from "@/lib/storage-keys";
 import { parseGs1Barcode } from "@/lib/utils/gs1-parser";
-import {
-  lookupBarcodeMetadata,
-  lookupLocalBarcodeMetadata,
-} from "@/lib/utils/barcode-product-lookup";
+import { detectIdentifier } from "@/lib/utils/detect-identifier";
+import { lookupBarcodeMetadata, lookupLocalBarcodeMetadata } from "@/lib/utils/barcode-product-lookup";
 import { apiClient } from "@/lib/api/client";
+import type { AutofillCandidate } from "./product-autofill";
+import type { useProductAutofill } from "./use-product-autofill";
 import type { Product } from "./types";
 
+export const BARCODE_LOOKUP_DEBOUNCE_MS = 300;
+
+export type BarcodeLookupOrigin = "name" | "barcode" | "scan";
+export type BarcodeLookupStatus = "looking" | "found" | "none" | "failed" | "owned";
+
+export interface BarcodeLookupState {
+  code: string;
+  origin: BarcodeLookupOrigin;
+  status: BarcodeLookupStatus;
+  hit?: AutofillCandidate & { barcode: string };
+}
+
 interface Options {
-  formData: Product;
   onInputChange: (field: keyof Product, value: string | number | boolean | null) => void;
   isPharmacy: boolean;
-  storeType: string | undefined;
-  onAdditionalFieldsFilled: () => void;
+  autofill: ReturnType<typeof useProductAutofill>;
+  findBarcodeOwner: (code: string) => { id: string; name: string } | null;
 }
 
-interface ResolvedBarcodeHit {
-  name?: string;
-  category?: string;
-  manufacturer?: string;
-  strength?: string;
-  genericName?: string;
-  dosageForm?: string;
-  nafdacNumber?: string;
-  greenbookProductId?: number;
-}
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
-export function useBarcodePrefill({
-  formData,
-  onInputChange,
-  isPharmacy,
-  storeType,
-  onAdditionalFieldsFilled,
-}: Options) {
-  const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
-  const [filledName, setFilledName] = useState<{ code: string; name: string } | null>(null);
-  const formDataRef = useRef(formData);
-  const lookupSeqRef = useRef(0);
-  const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    formDataRef.current = formData;
-  }, [formData]);
-
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
+async function lookupRemoteNafdac(code: string, isPharmacy: boolean, parentSignal: AbortSignal): Promise<AutofillCandidate | null> {
+  if (!isPharmacy || isOffline() || !getAuthToken()) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BARCODE_LOOKUP_TIMEOUT_MS);
+  const onParentAbort = () => controller.abort();
+  parentSignal.addEventListener("abort", onParentAbort, { once: true });
+  try {
+    const res = await apiClient.lookupNafdacByBarcode(code, { signal: controller.signal }).catch(() => null);
+    const match = res?.match;
+    if (!match) return null;
+    return {
+      name: match.product_name,
+      manufacturer: match.manufacturer_name || match.applicant_name || undefined,
+      strength: match.strength ?? undefined,
+      genericName: match.active_ingredients ?? undefined,
+      dosageForm: match.dosage_form ?? undefined,
+      nafdacNumber: match.registration_number,
+      greenbookProductId: match.greenbook_product_id,
     };
-  }, []);
+  } finally {
+    clearTimeout(timer);
+    parentSignal.removeEventListener("abort", onParentAbort);
+  }
+}
+
+export function useBarcodePrefill({ onInputChange, isPharmacy, autofill, findBarcodeOwner }: Options) {
+  const [state, setState] = useState<BarcodeLookupState | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const abortRef = useRef<AbortController | null>(null);
+  const scheduledRef = useRef("");
+  const ownerRef = useRef(findBarcodeOwner);
+  useEffect(() => {
+    ownerRef.current = findBarcodeOwner;
+  });
+
+  const cancel = () => {
+    clearTimeout(timerRef.current);
+    abortRef.current?.abort();
+    abortRef.current = null;
+  };
+
+  useEffect(() => cancel, []);
+
+  const resolve = async (code: string, origin: BarcodeLookupOrigin) => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
+    let found: AutofillCandidate | null = await lookupLocalBarcodeMetadata(code);
+    if (!found && !signal.aborted) found = await lookupRemoteNafdac(code, isPharmacy, signal);
+    if (!found && !signal.aborted) found = await lookupBarcodeMetadata(code, signal);
+    const hit = origin === "name" && !found?.name ? null : found;
+
+    const source = origin === "name" ? autofill.formRef.current.name : autofill.formRef.current.barcode;
+    if (signal.aborted || source.trim() !== code) return;
+    if (ownerRef.current(code)) {
+      setState({ code, origin, status: "owned" });
+      return;
+    }
+
+    const status: BarcodeLookupStatus = hit ? "found" : isOffline() ? "failed" : "none";
+    setState({ code, origin, status, hit: hit ? { ...hit, barcode: code } : undefined });
+    if (hit && origin !== "name") autofill.fill({ ...hit, barcode: code }, { title: `Filled from barcode ${code}` });
+    if (!hit && origin === "name") moveToBarcodeField(code);
+  };
+
+  const moveToBarcodeField = (code: string) => {
+    const barcode = autofill.formRef.current.barcode.trim();
+    if (barcode && barcode !== code) return;
+    autofill.replace(barcode ? [["name", ""]] : [["barcode", code], ["name", ""]], {
+      title: `No match for barcode ${code}`,
+      details: ["moved to the Barcode field, type the name"],
+    });
+  };
+
+  const schedule = (raw: string, origin: BarcodeLookupOrigin, immediate = false) => {
+    const detected = detectIdentifier(raw);
+    const key = detected?.type === "barcode" ? `${origin}:${detected.value}` : "";
+    if (key && key === scheduledRef.current && !immediate) return;
+    if (!key && scheduledRef.current && !scheduledRef.current.startsWith(`${origin}:`)) return;
+    scheduledRef.current = key;
+    cancel();
+    if (detected?.type !== "barcode") {
+      setState(null);
+      return;
+    }
+    if (findBarcodeOwner(detected.value)) {
+      setState({ code: detected.value, origin, status: "owned" });
+      return;
+    }
+    setState({ code: detected.value, origin, status: "looking" });
+    const run = () => void resolve(detected.value, origin);
+    if (immediate) run();
+    else timerRef.current = setTimeout(run, BARCODE_LOOKUP_DEBOUNCE_MS);
+  };
 
   const applyBarcodeOrGs1 = (raw: string): string => {
     const gs1 = parseGs1Barcode(raw);
     const normalized = gs1?.ean13 ?? gs1?.gtin ?? raw;
-    if (normalized.trim() !== formDataRef.current.barcode.trim()) {
-      lookupSeqRef.current += 1;
-      abortRef.current?.abort();
-      abortRef.current = null;
-      setIsLookingUpBarcode(false);
-    }
     onInputChange("barcode", normalized);
     if (gs1 && (gs1.ean13 || gs1.gtin) && normalized !== raw.trim()) {
-      const extras = [
-        gs1.batchNumber ? `Lot ${gs1.batchNumber}` : null,
-        gs1.expiryDate ? `Exp ${gs1.expiryDate}` : null,
-      ].filter(Boolean);
-      toast.info(
-        extras.length > 0
-          ? `GS1 barcode parsed (${extras.join(", ")})`
-          : "GS1 barcode parsed (GTIN extracted)",
-      );
+      const extras = [gs1.batchNumber ? `Lot ${gs1.batchNumber}` : null, gs1.expiryDate ? `Exp ${gs1.expiryDate}` : null].filter(Boolean);
+      toast.info(extras.length > 0 ? `GS1 barcode parsed (${extras.join(", ")})` : "GS1 barcode parsed (GTIN extracted)");
     }
     return normalized;
   };
 
-  const lookupRemoteNafdacWithTimeout = async (
-    code: string,
-    parentSignal: AbortSignal,
-  ): Promise<ResolvedBarcodeHit | null> => {
-    const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
-    if (!isPharmacy || !isOnline || !getAuthToken()) return null;
-
-    const timeoutController = new AbortController();
-    const timer = setTimeout(() => timeoutController.abort(), BARCODE_LOOKUP_TIMEOUT_MS);
-    const onParentAbort = () => timeoutController.abort();
-    parentSignal.addEventListener("abort", onParentAbort, { once: true });
-
-    try {
-      const nafdacRes = await apiClient
-        .lookupNafdacByBarcode(code, { signal: timeoutController.signal })
-        .catch(() => null);
-      const nafdacMatch = nafdacRes?.match ?? null;
-      if (!nafdacMatch) return null;
-      return {
-        name: nafdacMatch.product_name,
-        manufacturer: nafdacMatch.manufacturer_name || nafdacMatch.applicant_name || undefined,
-        strength: nafdacMatch.strength ?? undefined,
-        genericName: nafdacMatch.active_ingredients ?? undefined,
-        dosageForm: nafdacMatch.dosage_form ?? undefined,
-        nafdacNumber: nafdacMatch.registration_number,
-        greenbookProductId: nafdacMatch.greenbook_product_id,
-      };
-    } finally {
-      clearTimeout(timer);
-      parentSignal.removeEventListener("abort", onParentAbort);
-    }
-  };
-
-  const runOptionalPrefill = async (rawCode: string, manual: boolean) => {
-    const code = rawCode.trim();
-    if (!code) return;
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const seq = ++lookupSeqRef.current;
-    setIsLookingUpBarcode(true);
-
-    try {
-      let hit: ResolvedBarcodeHit | null = await lookupLocalBarcodeMetadata(code);
-      if (!hit && !controller.signal.aborted) {
-        hit = await lookupRemoteNafdacWithTimeout(code, controller.signal);
-      }
-      if (!hit && !controller.signal.aborted) {
-        hit = await lookupBarcodeMetadata(code, controller.signal);
-      }
-
-      if (
-        controller.signal.aborted ||
-        seq !== lookupSeqRef.current ||
-        formDataRef.current.barcode.trim() !== code
-      ) {
-        return;
-      }
-
-      if (!hit) {
-        if (manual) {
-          toast.info("No catalog match found for this barcode. Enter product details manually.");
-        }
-        return;
-      }
-
-      const latest = formDataRef.current;
-      const filledLabels: string[] = [];
-      let touchedAdditional = false;
-
-      if (!latest.name?.trim() && hit.name) {
-        onInputChange("name", hit.name);
-        setFilledName({ code, name: hit.name });
-        filledLabels.push("name");
-      }
-      if (!latest.category?.trim() && hit.category) {
-        onInputChange("category", hit.category);
-        filledLabels.push("category");
-      }
-      if (!latest.manufacturer?.trim() && hit.manufacturer) {
-        onInputChange("manufacturer", hit.manufacturer);
-        filledLabels.push("manufacturer");
-        if (storeType !== "restaurant") touchedAdditional = true;
-      }
-      if (!latest.strength?.trim() && hit.strength) {
-        onInputChange("strength", hit.strength);
-        filledLabels.push("size/strength");
-        touchedAdditional = true;
-      }
-      if (isPharmacy && !latest.genericName?.trim() && hit.genericName) {
-        onInputChange("genericName", hit.genericName);
-        filledLabels.push("generic name");
-        touchedAdditional = true;
-      }
-      if (isPharmacy && !latest.dosageForm?.trim() && hit.dosageForm) {
-        onInputChange("dosageForm", hit.dosageForm);
-        filledLabels.push("dosage form");
-        touchedAdditional = true;
-      }
-      if (isPharmacy && !latest.nafdacNumber?.trim() && hit.nafdacNumber) {
-        onInputChange("nafdacNumber", hit.nafdacNumber);
-        if (hit.greenbookProductId) {
-          onInputChange("greenbookProductId", hit.greenbookProductId);
-        }
-        filledLabels.push("NAFDAC no.");
-        touchedAdditional = true;
-      }
-
-      if (touchedAdditional) onAdditionalFieldsFilled();
-
-      if (filledLabels.length > 0) {
-        toast.success(`Prefilled ${filledLabels.join(", ")} from barcode`);
-      } else if (manual) {
-        toast.info("Product found, all matching fields already have values.");
-      }
-    } finally {
-      if (seq === lookupSeqRef.current) {
-        setIsLookingUpBarcode(false);
-      }
-    }
-  };
-
   return {
+    state,
+    schedule,
+    retry: () => state && schedule(state.code, state.origin, true),
     applyBarcodeOrGs1,
-    runOptionalPrefill,
-    isLookingUpBarcode,
-    filledFromBarcode:
-      filledName && filledName.name === formData.name ? filledName.code : undefined,
-    hasName: () => Boolean(formDataRef.current.name?.trim()),
   };
 }

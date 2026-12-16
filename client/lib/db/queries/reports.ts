@@ -100,9 +100,9 @@ export async function fetchTopSellersReportData(dateFrom?: string, dateTo?: stri
     `SELECT
       p.name as "Product",
       c.name as "Category",
-      SUM(si.quantity) as "Qty Sold",
+      ROUND(SUM(si.quantity * ${extra.share}), 2) as "Qty Sold",
       SUM(si.total_price * ${extra.share}) as "Revenue",
-      ROUND(SUM(si.total_price) * 1.0 / NULLIF(SUM(si.quantity), 0), 2) as "Avg Price"
+      ROUND(SUM(si.total_price * ${extra.share}) * 1.0 / NULLIF(SUM(si.quantity * ${extra.share}), 0), 2) as "Avg Price"
      FROM sale_items si
      JOIN sales s ON si.sale_id = s.id
      -- Unfiltered products join on purpose: a deleted product must still name

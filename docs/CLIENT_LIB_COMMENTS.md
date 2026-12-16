@@ -3249,6 +3249,11 @@ Unlike getFastMovers() (inventory.ts: a fixed rolling-N-days window with
 a week-over-week trend, capped at 5, for a small dashboard widget), this
 takes an arbitrary date range for a full report.
 
+Filtered by payment method, Qty Sold and Revenue are both weighted by
+the method's share of each sale, so a split sale's units are attributed
+proportionally (e.g. 0.75 of a unit) and Avg Price (Revenue / Qty Sold)
+stays the real unit price. The totals row sums the same weighted figures.
+
 ### db-queries-returns-ts-L13
 
 `client/lib/db/queries/returns.ts:13`

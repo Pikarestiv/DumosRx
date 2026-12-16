@@ -81,8 +81,7 @@ export async function getStaffSummary(from: string, to: string): Promise<StaffSu
      LEFT JOIN (SELECT e.user_id, SUM(e.amount) as paid
        FROM expenses e WHERE e._deleted = 0 AND date(e.date) >= date(?, 'localtime') AND date(e.date) <= date(?, 'localtime')
          AND (lower(e.payment_method) = 'cash' OR e.payment_method IS NULL OR e.payment_method = '')${expenses.sql} GROUP BY e.user_id) ev ON ev.user_id = u.id
-     WHERE (u._deleted = 0 OR u._deleted IS NULL)
-       AND (sv.sales IS NOT NULL OR rv.refunds IS NOT NULL OR ev.paid IS NOT NULL)
+     WHERE (sv.sales IS NOT NULL OR rv.refunds IS NOT NULL OR ev.paid IS NOT NULL)
      ORDER BY total DESC, name ASC`,
     [from, to, ...sales.params, from, to, ...returns.params, from, to, ...expenses.params],
   );

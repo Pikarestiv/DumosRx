@@ -5859,13 +5859,19 @@ there is none).
 
 `lib/utils/report-cell-format.ts` owns on-screen cell text: `formatReportMoney`
 (the one rounding rule for every Reporting Center surface, whole naira for
-NGN), `shortReceiptNumber` (display only; drill-down and exports keep the full
+NGN), `shortReceiptNumber` (display only, `…` plus the last 8 characters of a
+`TXN-` reference; drill-down and exports keep the full
 `transaction_number`) and `reportTotals` (sums a report's `totalColumns`,
 "Unknown" when any value is non-numeric). Per-report `moneyColumns`,
 `totalColumns` and `wideColumns` live in `REPORT_CONFIG`;
 `getReportLayout(reportId, headers)` filters them to the visible headers so a
 cost column hidden by `view_cost_fields` never reaches the totals. PDFs get
-formatted money (`formatMoneyForPrint`), CSVs keep raw numbers. Detailed Sales
+formatted money (`formatMoneyForPrint`), CSVs keep raw numbers. Every report and
+table CSV (`formatCsv`, `rowsToCsv`) escapes cells with `csvEscapeField`
+(`lib/utils/spreadsheet-io.ts`): quotes on `,` `"` CR or LF, and a `'` before a
+text cell starting `=` `+` `-` `@` (numbers, negatives included, pass through).
+Report exports default to `canViewCost: false`; Report Center and Analytics pass
+`view_cost_fields`. Detailed Sales
 selects the full `transaction_date` (shown DD/MM/YYYY HH:mm) and an `Items`
 column (correlated `GROUP_CONCAT` over `sale_items`). Every default period is
 `defaultReportRange()` (`lib/utils/date-range.ts`, last 30 days counting today),

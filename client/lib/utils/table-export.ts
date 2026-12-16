@@ -1,15 +1,11 @@
 import type { StaffSummary } from "@/lib/db/queries/analytics-insights";
 import type { FleetStore } from "@/lib/types/store";
+import { csvEscapeField } from "@/lib/utils/spreadsheet-io";
 
 export type ExportCell = string | number;
 
-function escapeCsv(value: ExportCell) {
-  const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 export function rowsToCsv(headers: string[], rows: Record<string, ExportCell>[]): string {
-  return [headers, ...rows.map((row) => headers.map((h) => row[h] ?? ""))].map((line) => line.map(escapeCsv).join(",")).join("\n");
+  return [headers, ...rows.map((row) => headers.map((h) => row[h] ?? ""))].map((line) => line.map(csvEscapeField).join(",")).join("\n");
 }
 
 export const STAFF_EXPORT_HEADERS = ["Staff", "Sales", "Total", "Average", "Refunds", "Discounts", "Paid out"];

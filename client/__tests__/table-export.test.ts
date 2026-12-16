@@ -7,6 +7,15 @@ describe("rowsToCsv", () => {
   it("quotes cells containing commas, quotes or newlines", () => {
     expect(rowsToCsv(["A", "B"], [{ A: 'say "hi"', B: "x,y" }])).toBe('A,B\n"say ""hi""","x,y"');
   });
+
+  it("stops text cells running as spreadsheet formulas but leaves negative numbers alone", () => {
+    const csv = rowsToCsv(["Staff", "Total"], [{ Staff: '=HYPERLINK("x")', Total: -250 }, { Staff: "@SUM(A1)", Total: 0 }]);
+    expect(csv).toBe(`Staff,Total\n"'=HYPERLINK(""x"")",-250\n'@SUM(A1),0`);
+  });
+
+  it("quotes a cell holding a carriage return", () => {
+    expect(rowsToCsv(["A"], [{ A: "line\rbreak" }])).toBe('A\n"line\rbreak"');
+  });
 });
 
 describe("staffExportRows", () => {

@@ -8,6 +8,7 @@ import {
   reportSupportsDateRange,
   reportSupportsSalesFilters,
   useReportExport,
+  type RecentDownload,
   type ReportId,
 } from "@/lib/hooks/use-report-export";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
@@ -27,6 +28,32 @@ export function defaultReportFilters(): ReportFiltersValue {
   return { dateRange: defaultReportRange() };
 }
 
+type CatalogEntry = ReturnType<typeof getReportCatalog>[number]["reports"][number];
+
+function recentReportChips(
+  catalog: ReturnType<typeof getReportCatalog>,
+  reportList: { id: ReportId; label: string }[],
+  downloads: RecentDownload[],
+) {
+  const entries = catalog.flatMap((group) => group.reports);
+  const byLabel = new Map<string, CatalogEntry>(
+    reportList.flatMap(({ id, label }) => {
+      const entry = entries.find((e) => e.id === id);
+      return entry ? [[label, entry] as const] : [];
+    }),
+  );
+  const seen = new Set<ReportId>();
+  const chips: { id: ReportId; title: string; generatedAt: string }[] = [];
+  for (const download of downloads) {
+    const entry = byLabel.get(download.type);
+    if (!entry || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    chips.push({ id: entry.id, title: entry.title, generatedAt: download.generatedAt });
+    if (chips.length === RECENT_CHIP_LIMIT) break;
+  }
+  return chips;
+}
+
 export function useReportCenter({ preferFirstReport }: { preferFirstReport: boolean }) {
   const canExport = useHasPermission("export_reports");
   const canViewFinancialReports = useHasPermission("view_financial_reports");
@@ -35,7 +62,7 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
   const searchParams = useSearchParams();
   const hydrated = useHydrated();
 
-  const { storeType } = useStore();
+  const { storeType, storeProfile } = useStore();
   const showPrescriptions = storeType === "pharmacy";
   const catalog = useMemo(
     () => getReportCatalog({ canViewFinancialReports, canViewCost, showPrescriptions }),
@@ -46,7 +73,6 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
 
   const [filtersById, setFiltersById] = useState<Map<ReportId, ReportFiltersValue>>(new Map());
   const [exporting, setExporting] = useState(false);
-  const [recentVersion, setRecentVersion] = useState(0);
   const { getRows, exportReportCsv, downloadReportPdf, printReport, getRecentDownloads, reportList } =
     useReportExport({ canViewCost });
 
@@ -66,6 +92,7 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
       salesFilters.staffId,
       salesFilters.paymentMethod,
       canViewCost,
+      storeProfile?.uppercase_display_enabled !== 0,
     ),
     queryFn: () => (selected ? getRows(selected.id, range.from, range.to, salesFilters) : Promise.resolve([])),
     enabled: !!selected,
@@ -94,7 +121,6 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
       else if (action === "pdf") await downloadReportPdf(selected.id, range.from, range.to, salesFilters);
       else await printReport(selected.id, range.from, range.to, salesFilters);
       if (action !== "print") toast.success("Export successful", { description: "Your file has been downloaded." });
-      setRecentVersion((v) => v + 1);
     } catch (err) {
       console.error(err);
       toast.error("Export failed", { description: "Something went wrong generating the report." });
@@ -103,26 +129,7 @@ export function useReportCenter({ preferFirstReport }: { preferFirstReport: bool
     }
   };
 
-  const recentReports = useMemo(() => {
-    if (!hydrated || recentVersion < 0) return [];
-    const entries = catalog.flatMap((group) => group.reports);
-    const byLabel = new Map<string, (typeof entries)[number]>(
-      reportList.flatMap(({ id, label }) => {
-        const entry = entries.find((e) => e.id === id);
-        return entry ? [[label as string, entry] as const] : [];
-      }),
-    );
-    const seen = new Set<ReportId>();
-    const chips: { id: ReportId; title: string; generatedAt: string }[] = [];
-    for (const download of getRecentDownloads()) {
-      const entry = byLabel.get(download.type);
-      if (!entry || seen.has(entry.id)) continue;
-      seen.add(entry.id);
-      chips.push({ id: entry.id, title: entry.title, generatedAt: download.generatedAt });
-      if (chips.length === RECENT_CHIP_LIMIT) break;
-    }
-    return chips;
-  }, [hydrated, catalog, getRecentDownloads, reportList, recentVersion]);
+  const recentReports = hydrated ? recentReportChips(catalog, reportList, getRecentDownloads()) : [];
 
   const freshness = useReportFreshness();
 

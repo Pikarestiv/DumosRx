@@ -16,8 +16,7 @@ export function formatReportMoney(value: number, currencyCode?: string): string 
 export function shortReceiptNumber(reference: string): string {
   if (!reference.startsWith(TXN_PREFIX)) return reference;
   const body = reference.slice(TXN_PREFIX.length);
-  if (/^\d+$/.test(body)) return `…${body.slice(-SHORT_RECEIPT_LENGTH)}`;
-  return body.slice(0, SHORT_RECEIPT_LENGTH);
+  return `…${body.slice(-SHORT_RECEIPT_LENGTH)}`;
 }
 
 function toFiniteNumber(value: unknown): number | null {

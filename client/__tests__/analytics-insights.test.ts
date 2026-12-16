@@ -104,6 +104,14 @@ describe("analytics insight queries", () => {
     ]);
   });
 
+  it("keeps a since-deleted staff member's figures so the staff rows still add up to the store's totals", async () => {
+    db.run(`UPDATE users SET _deleted = 1 WHERE id = 'u2'`);
+    const staff = await q.getStaffSummary(FROM, TO);
+    expect(staff.map((row) => row.name)).toEqual(["Ada Obi", "Bola Ade"]);
+    expect(staff.reduce((sum, row) => sum + row.total, 0)).toBe(1800);
+    expect(staff.reduce((sum, row) => sum + row.refunds, 0)).toBe(200);
+  });
+
   it("values stock at selling price", async () => {
     db.run(`INSERT INTO products (id, name, selling_price, store_id, _deleted) VALUES ('p1', 'A', 100, 'store-a', 0)`);
     db.run(`INSERT INTO stock_batches (id, product_id, quantity, cost_price, store_id, _deleted) VALUES ('b1', 'p1', 3, 60, 'store-a', 0), ('b2', 'p1', 2, 60, 'store-a', 1)`);

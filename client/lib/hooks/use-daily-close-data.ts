@@ -28,13 +28,14 @@ function splitsNetOfChange(splits: PaymentSplitEntry[], change: number | null | 
   });
 }
 
-export function useDailyCloseData(reportDate: string, showProfit = true, userId?: string) {
+export function useDailyCloseData(reportDate: string, showProfit = true, userId?: string, enabled = true) {
   const { storeProfile, storeType } = useStore();
   const currencyCode = storeProfile?.currency;
 
   const { data: dailyCloseData } = useQuery({
     ...queryKeys.dailyClose.data(reportDate, userId),
-    queryFn: () => getDailyCloseData(reportDate, storeType, userId)
+    queryFn: () => getDailyCloseData(reportDate, storeType, userId),
+    enabled,
   });
 
   const salesToday = useMemo(() => dailyCloseData?.salesToday || [], [dailyCloseData?.salesToday]);
@@ -45,6 +46,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
   const { data: cashExpenses = 0 } = useQuery({
     ...queryKeys.dailyClose.cashExpenses(reportDate, userId),
     queryFn: () => getCashExpensesForDate(reportDate, userId),
+    enabled,
   });
 
   const { data: paymentAccountsData } = useQuery({

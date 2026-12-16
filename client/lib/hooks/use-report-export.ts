@@ -9,6 +9,7 @@ import { formatDateSafe, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { generateReportPdfBlob } from "@/lib/utils/report-pdf";
 import { formatReportCell, type ReportColumnLayout } from "@/lib/utils/report-cell-format";
 import { downloadBlob, openBlobForPrint } from "@/lib/utils/download-blob";
+import { csvEscapeField } from "@/lib/utils/spreadsheet-io";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 
 export type { ReportId };
@@ -110,17 +111,11 @@ function formatCsv(
   rows: Record<string, unknown>[],
   note?: string,
 ): string {
-  const escape = (v: unknown) => {
-    const s = String(v ?? "");
-    return s.includes(",") || s.includes('"') || s.includes("\n")
-      ? `"${s.replace(/"/g, '""')}"`
-      : s;
-  };
-  const headerRow = headers.map(escape).join(",");
-  const dataRows = rows.map((row) => headers.map((h) => escape(row[h])).join(","));
+  const headerRow = headers.map(csvEscapeField).join(",");
+  const dataRows = rows.map((row) => headers.map((h) => csvEscapeField(row[h])).join(","));
   // The note goes above the header row (and is blank-line separated) so a
   // spreadsheet still reads the header + data block underneath it as a table.
-  const noteRows = note ? [escape(note), ""] : [];
+  const noteRows = note ? [csvEscapeField(note), ""] : [];
   return [...noteRows, headerRow, ...dataRows].join("\n");
 }
 
@@ -163,7 +158,7 @@ export interface UseReportExportOptions {
 
 export function useReportExport(options?: UseReportExportOptions) {
   const { storeProfile } = useStore();
-  const canViewCost = options?.canViewCost ?? true;
+  const canViewCost = options?.canViewCost ?? false;
 
   const getRows = useCallback(
     async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {

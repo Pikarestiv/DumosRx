@@ -136,4 +136,25 @@ describe("useDailyCloseData breakdowns", () => {
     expect(profitBreakdown.lines.map((l) => l.amount)).toEqual([1000, -100, -20, -540]);
     expect(totalProfit).toBe(340);
   });
+
+  it("a staff-scoped close reads nothing until the staff id is known, then only that staff's sales", async () => {
+    db.run(`
+      INSERT INTO sales (id, transaction_number, subtotal, total_amount, payment_method, user_id, transaction_date) VALUES
+        ('s1', 'TXN1', 500, 500, 'cash', 'u-me', '2026-09-18T10:00:00.000Z'),
+        ('s2', 'TXN2', 300, 300, 'cash', 'u-other', '2026-09-18T11:00:00.000Z')
+    `);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result, rerender } = renderHook(
+      ({ userId }: { userId?: string }) => useDailyCloseData(reportDate, false, userId, !!userId),
+      { wrapper, initialProps: {} as { userId?: string } },
+    );
+
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(result.current.salesToday).toEqual([]);
+
+    rerender({ userId: "u-me" });
+    await waitFor(() => expect(result.current.salesToday.map((s) => s.id)).toEqual(["s1"]));
+  });
 });

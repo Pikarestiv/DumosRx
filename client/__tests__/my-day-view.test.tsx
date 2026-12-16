@@ -37,7 +37,7 @@ describe("My day (staff Daily Close)", () => {
 
   it("reads only the signed-in staff member's sales for the linked day, with profit off", () => {
     render(<MyDayPage />);
-    expect(dataCalls[0]).toEqual(["2026-12-14", false, "u1"]);
+    expect(dataCalls[0]).toEqual(["2026-12-14", false, "u1", true]);
     expect(screen.getByRole("heading", { name: "Mon 14/12/2026" })).toBeTruthy();
     expect(screen.getByText("Visita Soap Big, 5ml Syringe")).toBeTruthy();
     expect(screen.queryByText(/Profit/)).toBeNull();

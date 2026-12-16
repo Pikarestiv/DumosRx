@@ -85,9 +85,11 @@ describe("payment method filters count split sales under each method they used",
     expect(byId["TXN-split"]["Payment Method"]).toBe("Split");
   });
 
-  it("weights Top Sellers revenue by the method's share", async () => {
+  it("weights Top Sellers revenue and quantity by the method's share, keeping the unit price", async () => {
     const rows = await reports.fetchTopSellersReportData(FROM, TO, { paymentMethod: "credit" });
     expect(rows[0].Revenue).toBeCloseTo(300);
+    expect(rows[0]["Qty Sold"]).toBeCloseTo(0.75);
+    expect(rows[0]["Avg Price"]).toBe(400);
   });
 
   it("weights Analytics revenue by the method's share", async () => {

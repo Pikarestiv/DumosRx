@@ -79,4 +79,18 @@ describe("planAutofill", () => {
     expect(filled.barcode).toBe("4006381333931");
     expect(apply(filled, plan.previous)).toEqual(base);
   });
+
+  it("never links a Greenbook id when neither the form nor the candidate has a NAFDAC number", () => {
+    const base = form();
+    const after = apply(base, planAutofill(base, { ...greenbook, nafdacNumber: undefined }, { isPharmacy: true }).patch);
+    expect(after.name).toBe("Zinnat Tablet");
+    expect(after.greenbookProductId).toBeNull();
+  });
+
+  it("drops the Greenbook link once the NAFDAC number is edited after a pick", () => {
+    const base = form();
+    const picked = apply(base, planAutofill(base, greenbook, { isPharmacy: true }).patch);
+    expect(picked.greenbookProductId).toBe(101);
+    expect(applyProductFormChange(picked, "nafdacNumber", "04-91234").greenbookProductId).toBeNull();
+  });
 });

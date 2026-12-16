@@ -239,7 +239,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "On desktop, the 'Product actions' menu above the catalog holds Print barcode labels, Import products from a file, Export product list, Online store visibility (list or remove every product in the store), and Manage categories.",
     ],
     proTip:
-      "Scan or type a barcode straight into the Name box (or the Barcode box) and DumosRx looks it up on its own, no button needed. A USB or Bluetooth scanner's Enter never saves the form. If the barcode is already on one of your products you get an 'Open product' link instead of a duplicate. Lookup checks your other stores first, then the free Open Food Facts and Open Beauty Facts registries over the internet (only the barcode number is sent); it gives up after about 3 seconds or when you are offline. If nothing is found, the number moves into the Barcode box so you can type the name, and saving is never blocked.",
+      "Scan or type a barcode straight into the Name box (or the Barcode box) and DumosRx looks it up on its own, no button needed. A USB or Bluetooth scanner's Enter never saves the form. If the barcode is already on one of your products you get an 'Open product' link instead of a duplicate. Lookup checks your other stores first, then the free Open Food Facts and Open Beauty Facts registries over the internet (only the barcode number is sent); it gives up after about 3 seconds or when you are offline. If nothing is found, a scanned or pasted number (or a typed one once you press Enter or leave the box) moves into the Barcode box so you can type the name, and saving is never blocked.",
     videoPlaceholderText: "Video Walkthrough: Adding a shelf of products, quick-editing from the catalog and using the Product actions menu",
   },
   {

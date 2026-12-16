@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 
@@ -52,6 +52,9 @@ vi.mock("@/lib/hooks/use-feature-gate", () => ({
 vi.mock("@/components/pos/camera-scanner-dialog", () => ({ CameraScannerDialog: () => null }));
 
 import { AddProductDialog } from "@/components/products/add-product-dialog";
+import { apiClient } from "@/lib/api/client";
+import { BARCODE_LOOKUP_ENDPOINTS } from "@/lib/constants/barcode-lookup";
+import { STORAGE_KEYS } from "@/lib/storage-keys";
 
 const OWN_BARCODE = "4006381333931";
 const UNKNOWN_BARCODE = "96385074";
@@ -109,6 +112,19 @@ describe("New product smart detection", () => {
   }
 
   const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+
+  function scanInto(input: HTMLInputElement, code: string) {
+    for (const ch of code) {
+      fireEvent.keyDown(input, { key: ch });
+      fireEvent.change(input, { target: { value: input.value + ch } });
+    }
+    return fireEvent.keyDown(input, { key: "Enter" });
+  }
+
+  async function registryLookupsSettled() {
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(BARCODE_LOOKUP_ENDPOINTS.length));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  }
 
   it("keeps the Name list closed on focus until something is typed", async () => {
     const { nameInput } = renderDialog();
@@ -168,9 +184,10 @@ describe("New product smart detection", () => {
     expect(screen.getByRole("link", { name: "Open product" })).toBeTruthy();
   });
 
-  it("moves an unknown barcode out of Name into the Barcode field and keeps focus on Name", async () => {
+  it("moves a pasted unknown barcode out of Name into the Barcode field and keeps focus on Name", async () => {
     const { nameInput } = renderDialog();
     nameInput.focus();
+    fireEvent.paste(nameInput, { clipboardData: { getData: () => UNKNOWN_BARCODE } });
     fireEvent.change(nameInput, { target: { value: UNKNOWN_BARCODE } });
 
     await waitFor(() => expect(field("barcode").value).toBe(UNKNOWN_BARCODE));
@@ -217,6 +234,7 @@ describe("New product smart detection", () => {
     renderDialog();
     fireEvent.click(screen.getByRole("button", { name: /more details/i }));
     expect(fireEvent.keyDown(field("location"), { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(screen.getByRole("button", { name: /more details/i }), { key: "Enter" })).toBe(true);
   });
 
   it("says the lookup could not run when offline and still offers a retry", async () => {
@@ -227,5 +245,64 @@ describe("New product smart detection", () => {
     expect(await screen.findByText("Couldn’t look up — you can still save")).toBeTruthy();
     expect(screen.getByRole("button", { name: /look up again/i })).toBeTruthy();
     onLine.mockRestore();
+  });
+
+  it("leaves half-typed digits in Name after a typing pause and moves them only once Enter commits", async () => {
+    const { nameInput } = renderDialog();
+    nameInput.focus();
+    fireEvent.change(nameInput, { target: { value: UNKNOWN_BARCODE } });
+    await registryLookupsSettled();
+
+    expect(nameInput.value).toBe(UNKNOWN_BARCODE);
+    expect(field("barcode").value).toBe("");
+
+    fireEvent.keyDown(nameInput, { key: "Enter" });
+    expect(field("barcode").value).toBe(UNKNOWN_BARCODE);
+    expect(nameInput.value).toBe("");
+    expect(document.activeElement).toBe(nameInput);
+  });
+
+  it("reports a lookup that throws as failed with a retry instead of looking up forever", async () => {
+    localStorage.setItem(STORAGE_KEYS.authToken, "token");
+    vi.mocked(apiClient.lookupNafdacByBarcode).mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: /more details/i }));
+    fireEvent.change(field("barcode"), { target: { value: UNKNOWN_BARCODE } });
+
+    expect(await screen.findByText("Couldn’t look up — you can still save")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /look up again/i })).toBeTruthy();
+  });
+
+  it("keeps the scan result under Name when the same scanned barcode is committed in the Barcode field", async () => {
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: /more details/i }));
+    scanInto(field("location"), UNKNOWN_BARCODE);
+    await waitFor(() => expect(screen.getAllByText("No match found — you can still save")).toHaveLength(2));
+
+    fireEvent.blur(field("barcode"));
+    expect(screen.getAllByText("No match found — you can still save")).toHaveLength(2);
+  });
+
+  it("restores a field outside the old strip list to its pre-scan value after a scan lands in it", () => {
+    renderDialog();
+    fireEvent.change(field("category"), { target: { value: "Syrups" } });
+    scanInto(field("category"), UNKNOWN_BARCODE);
+
+    expect(field("category").value).toBe("Syrups");
+    expect(field("barcode").value).toBe(UNKNOWN_BARCODE);
+  });
+
+  it("says why a second scan was not used when the Barcode field already holds another code", () => {
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: /more details/i }));
+    fireEvent.change(field("barcode"), { target: { value: OWN_BARCODE } });
+    fireEvent.change(field("location"), { target: { value: "Shelf 2" } });
+    scanInto(field("location"), UNKNOWN_BARCODE);
+
+    expect(field("location").value).toBe("Shelf 2");
+    expect(field("barcode").value).toBe(OWN_BARCODE);
+    expect(screen.getByText(new RegExp(`Scanned barcode ${UNKNOWN_BARCODE} was not used`))).toBeTruthy();
   });
 });

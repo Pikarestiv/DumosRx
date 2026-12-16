@@ -14,8 +14,18 @@ const SCAN_STATUS_TEXT = new Map([
 ]);
 
 export function NameFieldStatus({ entry, hint, onOpenExisting }: Props) {
-  const { existing, barcodeOwner, nameSideState, autofill } = entry;
+  const { existing, scanConflict, barcodeOwner, nameSideState, autofill } = entry;
   const summary = autofill.summary;
+
+  if (scanConflict) {
+    return (
+      <p role="status" className="flex flex-wrap items-center gap-1.5 text-sm text-amber-800 dark:text-amber-300">
+        <Info className="size-3.5 shrink-0" aria-hidden="true" />
+        Scanned barcode {scanConflict.code} was not used: the Barcode field already has {scanConflict.barcode}. Clear it
+        first to replace it.
+      </p>
+    );
+  }
 
   if (existing || barcodeOwner) {
     const owner = existing ?? barcodeOwner;

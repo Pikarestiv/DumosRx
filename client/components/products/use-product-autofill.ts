@@ -19,15 +19,37 @@ interface FillMeta {
   queryField?: AutofillField;
 }
 
-function flash(fields: AutofillField[]) {
-  for (const field of fields) {
-    const el = document.getElementById(field);
-    if (!el) continue;
-    el.classList.remove("autofill-flash");
-    void el.offsetWidth;
-    el.classList.add("autofill-flash");
-    setTimeout(() => el.classList.remove("autofill-flash"), AUTOFILL_FLASH_MS);
-  }
+function useFlash() {
+  const timers = useRef(new Map<HTMLElement, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    const active = timers.current;
+    return () => {
+      for (const [el, timer] of active) {
+        clearTimeout(timer);
+        el.classList.remove("autofill-flash");
+      }
+      active.clear();
+    };
+  }, []);
+
+  return (fields: AutofillField[]) => {
+    for (const field of fields) {
+      const el = document.getElementById(field);
+      if (!el) continue;
+      clearTimeout(timers.current.get(el));
+      el.classList.remove("autofill-flash");
+      void el.offsetWidth;
+      el.classList.add("autofill-flash");
+      timers.current.set(
+        el,
+        setTimeout(() => {
+          timers.current.delete(el);
+          el.classList.remove("autofill-flash");
+        }, AUTOFILL_FLASH_MS),
+      );
+    }
+  };
 }
 
 export function useProductAutofill(
@@ -36,6 +58,7 @@ export function useProductAutofill(
   isPharmacy: boolean,
 ) {
   const [summary, setSummary] = useState<AutofillSummary | null>(null);
+  const flash = useFlash();
   const formRef = useRef(formData);
   useEffect(() => {
     formRef.current = formData;

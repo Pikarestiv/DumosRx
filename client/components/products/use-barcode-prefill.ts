@@ -56,31 +56,54 @@ async function lookupRemoteNafdac(code: string, isPharmacy: boolean, parentSigna
   }
 }
 
+interface Scheduled {
+  code: string;
+  origin: BarcodeLookupOrigin;
+}
+
+const sameField = (a: BarcodeLookupOrigin, b: BarcodeLookupOrigin) => (a === "name") === (b === "name");
+
 export function useBarcodePrefill({ onInputChange, isPharmacy, autofill, findBarcodeOwner }: Options) {
-  const [state, setState] = useState<BarcodeLookupState | null>(null);
+  const [state, setStateValue] = useState<BarcodeLookupState | null>(null);
+  const stateRef = useRef<BarcodeLookupState | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pendingRef = useRef<(() => void) | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const scheduledRef = useRef("");
+  const scheduledRef = useRef<Scheduled | null>(null);
+  const committedRef = useRef("");
   const ownerRef = useRef(findBarcodeOwner);
   useEffect(() => {
     ownerRef.current = findBarcodeOwner;
   });
 
+  const setState = (next: BarcodeLookupState | null) => {
+    stateRef.current = next;
+    setStateValue(next);
+  };
+
   const cancel = () => {
     clearTimeout(timerRef.current);
+    pendingRef.current = null;
     abortRef.current?.abort();
     abortRef.current = null;
   };
 
   useEffect(() => cancel, []);
 
-  const resolve = async (code: string, origin: BarcodeLookupOrigin) => {
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const { signal } = controller;
+  const findCandidate = async (code: string, signal: AbortSignal) => {
     let found: AutofillCandidate | null = await lookupLocalBarcodeMetadata(code);
     if (!found && !signal.aborted) found = await lookupRemoteNafdac(code, isPharmacy, signal);
     if (!found && !signal.aborted) found = await lookupBarcodeMetadata(code, signal);
+    return found;
+  };
+
+  const resolve = async (entry: Scheduled) => {
+    const { code } = entry;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
+    const found = await findCandidate(code, signal).catch(() => undefined);
+    const { origin } = entry;
     const hit = origin === "name" && !found?.name ? null : found;
 
     const source = origin === "name" ? autofill.formRef.current.name : autofill.formRef.current.barcode;
@@ -90,13 +113,14 @@ export function useBarcodePrefill({ onInputChange, isPharmacy, autofill, findBar
       return;
     }
 
-    const status: BarcodeLookupStatus = hit ? "found" : isOffline() ? "failed" : "none";
+    const status: BarcodeLookupStatus = hit ? "found" : found === undefined || isOffline() ? "failed" : "none";
     setState({ code, origin, status, hit: hit ? { ...hit, barcode: code } : undefined });
     if (hit && origin !== "name") autofill.fill({ ...hit, barcode: code }, { title: `Filled from barcode ${code}` });
-    if (!hit && origin === "name") moveToBarcodeField(code);
+    if (!hit && origin === "name" && committedRef.current === code) moveToBarcodeField(code);
   };
 
   const moveToBarcodeField = (code: string) => {
+    committedRef.current = "";
     const barcode = autofill.formRef.current.barcode.trim();
     if (barcode && barcode !== code) return;
     autofill.replace(barcode ? [["name", ""]] : [["barcode", code], ["name", ""]], {
@@ -105,25 +129,55 @@ export function useBarcodePrefill({ onInputChange, isPharmacy, autofill, findBar
     });
   };
 
-  const schedule = (raw: string, origin: BarcodeLookupOrigin, immediate = false) => {
+  const commitName = (raw: string) => {
     const detected = detectIdentifier(raw);
-    const key = detected?.type === "barcode" ? `${origin}:${detected.value}` : "";
-    if (key && key === scheduledRef.current && !immediate) return;
-    if (!key && scheduledRef.current && !scheduledRef.current.startsWith(`${origin}:`)) return;
-    scheduledRef.current = key;
+    if (detected?.type !== "barcode") return;
+    committedRef.current = detected.value;
+    const settled = stateRef.current;
+    const unmatched = settled?.status === "none" || settled?.status === "failed";
+    if (settled?.origin === "name" && settled.code === detected.value && unmatched) moveToBarcodeField(detected.value);
+  };
+
+  const schedule = (raw: string, origin: BarcodeLookupOrigin, immediate = false, force = false) => {
+    const detected = detectIdentifier(raw);
+    const code = detected?.type === "barcode" ? detected.value : "";
+    const prev = scheduledRef.current;
+    if (!code && prev && prev.origin !== origin) return;
+    if (code && prev?.code === code && sameField(prev.origin, origin) && !force) {
+      if (origin === "scan" && prev.origin !== "scan") {
+        prev.origin = "scan";
+        const current = stateRef.current;
+        if (current?.code === code) setState({ ...current, origin: "scan" });
+      }
+      const pending = pendingRef.current;
+      if (immediate && pending) {
+        clearTimeout(timerRef.current);
+        pending();
+      }
+      return;
+    }
     cancel();
-    if (detected?.type !== "barcode") {
+    if (!code) {
+      scheduledRef.current = null;
       setState(null);
       return;
     }
-    if (findBarcodeOwner(detected.value)) {
-      setState({ code: detected.value, origin, status: "owned" });
+    const entry: Scheduled = { code, origin };
+    scheduledRef.current = entry;
+    if (findBarcodeOwner(code)) {
+      setState({ code, origin: entry.origin, status: "owned" });
       return;
     }
-    setState({ code: detected.value, origin, status: "looking" });
-    const run = () => void resolve(detected.value, origin);
+    setState({ code, origin: entry.origin, status: "looking" });
+    const run = () => {
+      pendingRef.current = null;
+      void resolve(entry);
+    };
     if (immediate) run();
-    else timerRef.current = setTimeout(run, BARCODE_LOOKUP_DEBOUNCE_MS);
+    else {
+      pendingRef.current = run;
+      timerRef.current = setTimeout(run, BARCODE_LOOKUP_DEBOUNCE_MS);
+    }
   };
 
   const applyBarcodeOrGs1 = (raw: string): string => {
@@ -140,7 +194,8 @@ export function useBarcodePrefill({ onInputChange, isPharmacy, autofill, findBar
   return {
     state,
     schedule,
-    retry: () => state && schedule(state.code, state.origin, true),
+    commitName,
+    retry: () => state && schedule(state.code, state.origin, true, true),
     applyBarcodeOrGs1,
   };
 }

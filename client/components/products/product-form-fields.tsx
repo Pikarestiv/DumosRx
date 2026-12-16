@@ -66,7 +66,12 @@ export function ProductFormFields({
   };
 
   return (
-    <div className="flex flex-col gap-7" onKeyDownCapture={entry.onKeyDownCapture}>
+    <div
+      className="flex flex-col gap-7"
+      onKeyDownCapture={entry.onKeyDownCapture}
+      onBlurCapture={entry.onBlurCapture}
+      onPasteCapture={entry.onPasteCapture}
+    >
       <ProductKindPicker formData={formData} onInputChange={onInputChange} isAddonLocked={addons.length > 0} />
 
       <ProductBasicInfoFields

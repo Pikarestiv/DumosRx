@@ -38,9 +38,12 @@ export function planAutofill(form: Product, candidate: AutofillCandidate, { isPh
 
   const nrnAfter = patch.find(([field]) => field === "nafdacNumber")?.[1] ?? form.nafdacNumber;
   const nrnChanged = patch.some(([field]) => field === "nafdacNumber");
+  const candidateNrn = normalizeNrn(candidate.nafdacNumber);
   const linksGreenbook =
     candidate.greenbookProductId != null &&
-    normalizeNrn(String(nrnAfter)) === normalizeNrn(candidate.nafdacNumber) &&
+    candidateNrn !== "" &&
+    typeof nrnAfter === "string" &&
+    normalizeNrn(nrnAfter) === candidateNrn &&
     (nrnChanged || form.greenbookProductId !== candidate.greenbookProductId);
   if (linksGreenbook) patch.push(["greenbookProductId", candidate.greenbookProductId ?? null]);
 

@@ -81,7 +81,7 @@ export function ProductBarcodeField({
           This barcode already belongs to &ldquo;{sameBarcode.name}&rdquo;. Each barcode can only be on one{" "}
           {t("product").toLowerCase()}. <OpenProductLink productId={sameBarcode.id} onNavigate={onOpenExisting} />
         </p>
-      ) : status && status !== "found" ? (
+      ) : status && STATUS_TEXT.has(status) ? (
         <p role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
           {status === "looking" && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
           {STATUS_TEXT.get(status)}

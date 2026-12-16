@@ -8524,13 +8524,20 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
 - **Hooks:** `use-identifier-entry.ts` wires picks, scans and notices;
   `use-product-autofill.ts` applies `planAutofill()` (`product-autofill.ts`):
   only empty fields, plus the field the search was typed in; it keeps the
-  previous values for Undo and flashes filled inputs (`.autofill-flash`).
+  previous values for Undo and flashes filled inputs (`.autofill-flash`, one
+  timer per input, reset on re-flash and cleared on unmount). A Greenbook id
+  links only to a non-empty matching NRN; any NAFDAC Number edit clears it
+  (`applyProductFormChange`).
   `use-barcode-prefill.ts` runs the debounced (300 ms), abortable barcode
   lookup (other stores, NAFDAC barcode bridge, Open Food Facts) and drops a
-  result whose source field changed meanwhile.
+  result whose source field changed meanwhile. Lookups dedupe on the code per
+  field (Barcode-field and scan lookups share one; a scan origin is kept), and
+  a lookup that throws ends as "failed" with Look up again.
 - **Name field:** the same `ProductCombobox`; `suggestOnEmpty={false}`, so it
   opens only once something is typed. A barcode with no match moves to the
-  Barcode field and Name is cleared. "In Catalog" picks never copy into the new
+  Barcode field and Name is cleared, but only once committed: a scan burst,
+  paste, plain Enter or blur (`commitName`). A typing pause only looks it up,
+  so half-typed digits that pass the check digit are never moved. "In Catalog" picks never copy into the new
   product: `NameFieldStatus` shows "Already in your catalog" with
   `OpenProductLink` (`/inventory/catalog?productId=`), which closes the modal.
 - **NAFDAC field:** `ProductCombobox` with `nrnOnly` (no fuzzy name matches,
@@ -8539,9 +8546,13 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
 - **Scanner:** `useScanBurst()` (`lib/hooks/use-scan-burst.ts`) reuses the POS
   wedge calibration (`SCAN_BURST_MAX_KEY_GAP_MS = WEDGE_MAX_KEY_GAP_MS`, 50 ms).
   `ProductFormFields` listens in the capture phase, so a burst ending in Enter
-  never reaches a combobox's Enter (no row pick) or the form (no submit). Plain
-  Enter in any `<input>` is swallowed by `AddProductDialog`; only Ctrl/Cmd+Enter
-  and Shift+Ctrl/Cmd+Enter submit.
+  never reaches a combobox's Enter (no row pick) or the form (no submit). A
+  burst landing in another form field restores that field to its pre-burst
+  value (`SCAN_RESTORABLE`); if Barcode already holds a different code the scan
+  is not used and Name's status says so. Plain Enter in any `<input>` except
+  button-like types is swallowed by `AddProductDialog` (checkboxes and radios
+  too, since browsers submit implicitly from them); only Ctrl/Cmd+Enter and
+  Shift+Ctrl/Cmd+Enter submit.
 
 ## POS Payment Amount Resynchronization & Quick Cash Tender
 

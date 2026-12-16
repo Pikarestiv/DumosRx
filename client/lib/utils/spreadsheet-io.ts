@@ -102,7 +102,7 @@ function csvRowsToSpreadsheet(csvRows: string[][]): ParsedSpreadsheet {
   return { headers, rows };
 }
 
-function csvEscapeField(value: unknown): string {
+export function csvEscapeField(value: unknown): string {
   const raw = value === null || value === undefined ? "" : String(value);
   const str = typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;

@@ -7867,6 +7867,11 @@ Three ways to change it, in increasing bulk:
    cell. The exporter emits `Yes`/`No` under "Show in Online Store", the same
    spelling the importer reads, so export → edit → re-import is itself a bulk
    path.
+   An `Expiry Date` column (`parseExpiryDate()`: real date cells read by UTC
+   day, `DD/MM/YYYY`, `DD-MM-YYYY`, `MM/YYYY` as the 1st, ISO) fills the
+   `expiry_date` of a **new** product's "Opening Stock" batch; unreadable
+   cells stay blank rather than guessed, and matched products keep their
+   batches untouched.
 3. The **"Online" dropdown** on the catalog toolbar
    (`components/products/bulk-show-online-action.tsx`), which follows that
    toolbar's existing convention of acting on the **currently-filtered set**

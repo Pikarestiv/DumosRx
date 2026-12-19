@@ -15,6 +15,7 @@ export type ProductField =
   | "reorder_level"
   | "barcode"
   | "show_online"
+  | "expiry_date"
   | "ignore";
 
 export const FIELD_LABELS: Record<ProductField, string> = {
@@ -27,6 +28,7 @@ export const FIELD_LABELS: Record<ProductField, string> = {
   reorder_level: "Reorder Level",
   barcode: "Barcode / Item Number",
   show_online: "Show in Online Store",
+  expiry_date: "Expiry Date",
   ignore: "Ignore this column",
 };
 
@@ -72,6 +74,10 @@ const HEADER_ALIASES: Record<string, ProductField> = {
   "online": "show_online",
   "sell online": "show_online",
   "visible online": "show_online",
+  "expiry date": "expiry_date",
+  "expiry": "expiry_date",
+  "expiration date": "expiry_date",
+  "exp date": "expiry_date",
 };
 
 // Strips bracket suffixes like " [Main branch]" (Moniebook's per-branch columns) and "( % )" (Moniebook's margin columns) before matching, sin…
@@ -116,6 +122,8 @@ export interface ProductImportRow {
   /** undefined = column absent or unrecognised value; the product keeps
    * whatever it already has (and a new one keeps the schema default, off). */
   showOnline?: boolean;
+  /** YYYY-MM-DD for the opening-stock batch of a new product. */
+  expiryDate?: string;
 }
 
 const TRUE_VALUES = new Set(["1", "true", "yes", "y", "on", "online", "visible", "show", "shown"]);
@@ -142,6 +150,31 @@ export function parseNumericValue(raw: unknown): number | undefined {
   const parsed = Number(cleaned);
   if (!Number.isFinite(parsed) || parsed < 0) return undefined;
   return parsed;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+function toIsoDate(year: number, month: number, day: number): string | undefined {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return undefined;
+  }
+  return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+export function parseExpiryDate(raw: unknown): string | undefined {
+  if (raw instanceof Date) {
+    return Number.isNaN(raw.getTime())
+      ? undefined
+      : toIsoDate(raw.getUTCFullYear(), raw.getUTCMonth() + 1, raw.getUTCDate());
+  }
+  const parts = String(raw ?? "").trim().split(/[/\-.]/);
+  if (!parts.every((p) => /^\d+$/.test(p))) return undefined;
+  const [a, b, c] = parts.map(Number);
+  if (parts.length === 3 && parts[0].length === 4) return toIsoDate(a, b, c);
+  if (parts.length === 3 && parts[2].length === 4) return toIsoDate(c, b, a);
+  if (parts.length === 2 && parts[1].length === 4) return toIsoDate(b, a, 1);
+  return undefined;
 }
 
 function trimmedOrUndefined(raw: unknown): string | undefined {
@@ -185,6 +218,9 @@ export function mapRowToProduct(
         break;
       case "show_online":
         result.showOnline = parseBooleanValue(raw);
+        break;
+      case "expiry_date":
+        result.expiryDate = parseExpiryDate(raw);
         break;
     }
   }

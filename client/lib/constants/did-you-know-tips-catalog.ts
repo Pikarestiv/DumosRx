@@ -173,7 +173,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "bulk-import-catalog",
     title: "Import spreadsheets from QuickBooks or Moniebook",
     description:
-      "Upload multi-sheet Excel or CSV files from Product Actions; DumosRx auto-maps known columns and flags duplicate rows before saving.",
+      "Upload multi-sheet Excel or CSV files from Product Actions; DumosRx auto-maps known columns, including an Expiry Date column, and flags duplicate rows before saving.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",

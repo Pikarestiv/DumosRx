@@ -88,6 +88,7 @@ export function ScanModeCart({
                 isLocked={isLocked}
                 highlighted={revealedId === item.id}
                 canIncrease={!atLimit}
+              surfaceClassName="bg-white dark:bg-slate-900"
                 note={
                   atLimit
                     ? canSeeQuantities

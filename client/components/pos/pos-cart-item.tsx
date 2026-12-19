@@ -28,10 +28,11 @@ interface Props {
   onConfigureSpotSourcing?: (item: CartItem) => void;
   canIncrease?: boolean;
   note?: string;
+  surfaceClassName?: string;
 }
 
 /** Swipe-left-to-remove cart row: a red delete backdrop revealed as the row is dragged left. */
-export function POSCartItem({ item, currencyCode, isLast, updateQuantity, removeFromCart, isLocked = false, isResellerSale = false, updateUnitPrice, onConfigureSpotSourcing, highlighted = false, canIncrease = true, note }: Props) {
+export function POSCartItem({ item, currencyCode, isLast, updateQuantity, removeFromCart, isLocked = false, isResellerSale = false, updateUnitPrice, onConfigureSpotSourcing, highlighted = false, canIncrease = true, note, surfaceClassName = "bg-background" }: Props) {
   const capsClass = useUppercaseDisplayClass();
   // Unconditional top-level const, never inlined into the JSX branch below -
   // see pos-cart.tsx's canApplyDiscounts for the hook-ordering reason.
@@ -109,9 +110,11 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
             removeFromCart(item.id);
           }
         }}
-        className={`relative flex flex-wrap items-center gap-x-3 gap-y-1 py-2 bg-background touch-pan-y group ${
-          isLast ? "" : "border-b border-border"
-        }`}
+        className={cn(
+          "relative flex flex-wrap items-center gap-x-3 gap-y-1 py-2 touch-pan-y group",
+          highlighted ? "bg-transparent" : surfaceClassName,
+          !isLast && "border-b border-border",
+        )}
       >
         <div className="flex-1 min-w-0">
           <div className="flex items-start gap-1.5 mb-0.5">

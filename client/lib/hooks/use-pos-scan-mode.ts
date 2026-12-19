@@ -16,6 +16,7 @@ import type { POSProduct } from "@/lib/types/product";
 
 export const SCAN_TOAST_MS = 3500;
 export const SCAN_FLASH_MS = 700;
+export const SCAN_LOG_LIMIT = 10;
 
 export type ScanOutcome =
   | Exclude<ScanResolution, { kind: "match" }>
@@ -26,6 +27,12 @@ export type ScanOutcome =
 export interface ScanToastState {
   id: number;
   outcome: Exclude<ScanOutcome, { kind: "empty" | "ignored_duplicate" | "not_added" | "multiple_matches" }>;
+}
+
+export interface ScanLogEntry {
+  id: number;
+  at: Date;
+  outcome: Exclude<ScanOutcome, { kind: "empty" | "ignored_duplicate" }>;
 }
 
 interface Params {
@@ -79,6 +86,8 @@ export function usePOSScanMode({ products, canSellWithoutStock, handleAddToCart,
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const toastId = useRef(0);
+  const [log, setLog] = useState<ScanLogEntry[]>([]);
+  const logId = useRef(0);
 
   useEffect(
     () => () => {
@@ -127,6 +136,11 @@ export function usePOSScanMode({ products, canSellWithoutStock, handleAddToCart,
         outcome = resolution;
       }
       if (outcome.kind === "multiple_matches") onMultipleMatches(outcome.matches, outcome.code);
+      if (outcome.kind !== "empty") {
+        logId.current += 1;
+        const entry: ScanLogEntry = { id: logId.current, at: new Date(), outcome };
+        setLog((prev) => [entry, ...prev].slice(0, SCAN_LOG_LIMIT));
+      }
       present(outcome);
       return outcome;
     },
@@ -140,5 +154,5 @@ export function usePOSScanMode({ products, canSellWithoutStock, handleAddToCart,
     dismissToast();
   }, [toast, dismissToast]);
 
-  return { handleScannedCode, toast, flash, undo, dismissToast, soundOn, setSoundOn };
+  return { handleScannedCode, toast, flash, undo, dismissToast, soundOn, setSoundOn, log };
 }

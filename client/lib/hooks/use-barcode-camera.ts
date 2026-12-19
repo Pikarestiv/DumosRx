@@ -60,6 +60,8 @@ export function useBarcodeCamera({ formats, onScan, paused }: Options) {
   const [status, setStatus] = useState<CameraStatus>("starting");
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOnState] = useState(false);
+  const [cameraCount, setCameraCount] = useState(0);
+  const [restartKey, setRestartKey] = useState(0);
   const onScanRef = useRef(onScan);
   const pausedRef = useRef(paused);
   useEffect(() => {
@@ -112,6 +114,10 @@ export function useBarcodeCamera({ formats, onScan, paused }: Options) {
         streamRef.current = stream;
         const [track] = stream.getVideoTracks();
         storeDeviceId(track?.getSettings().deviceId);
+        void navigator.mediaDevices
+          .enumerateDevices?.()
+          .then((devices) => !cancelled && setCameraCount(devices.filter((d) => d.kind === "videoinput").length))
+          .catch(() => {});
         const capabilities = track?.getCapabilities?.() as { torch?: boolean } | undefined;
         setTorchSupported(Boolean(capabilities?.torch));
         if (videoRef.current) {
@@ -140,7 +146,18 @@ export function useBarcodeCamera({ formats, onScan, paused }: Options) {
       stop();
       decoder?.dispose();
     };
-  }, [formatsKey]);
+  }, [formatsKey, restartKey]);
+
+  const switchCamera = useCallback(async () => {
+    try {
+      const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      if (devices.length < 2) return;
+      const currentId = streamRef.current?.getVideoTracks()[0]?.getSettings().deviceId;
+      const index = devices.findIndex((d) => d.deviceId === currentId);
+      storeDeviceId(devices[(index + 1) % devices.length].deviceId);
+      setRestartKey((key) => key + 1);
+    } catch {}
+  }, []);
 
   const setTorchOn = useCallback(async (on: boolean) => {
     const track = streamRef.current?.getVideoTracks()[0];
@@ -153,5 +170,5 @@ export function useBarcodeCamera({ formats, onScan, paused }: Options) {
     }
   }, []);
 
-  return { videoRef, status, torchSupported, torchOn, setTorchOn };
+  return { videoRef, status, torchSupported, torchOn, setTorchOn, canSwitchCamera: cameraCount > 1, switchCamera };
 }

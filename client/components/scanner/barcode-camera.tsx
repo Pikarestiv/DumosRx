@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { CameraOff, Loader2 } from "lucide-react";
+import { CameraOff, Loader2, SwitchCamera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBarcodeCamera, type CameraStatus } from "@/lib/hooks/use-barcode-camera";
 import { SCAN_FORMATS, type ScanFormat } from "@/lib/barcode/scan-decoder-config";
@@ -14,6 +14,8 @@ interface BarcodeCameraProps {
   onTorchSupportedChange?: (supported: boolean) => void;
   className?: string;
   children?: ReactNode;
+  allowSwitch?: boolean;
+  controls?: ReactNode;
 }
 
 const STATUS_MESSAGES: Partial<Record<CameraStatus, string>> = {
@@ -30,8 +32,14 @@ export function BarcodeCamera({
   onTorchSupportedChange,
   className,
   children,
+  allowSwitch = false,
+  controls,
 }: BarcodeCameraProps) {
-  const { videoRef, status, torchSupported, setTorchOn } = useBarcodeCamera({ formats, onScan, paused });
+  const { videoRef, status, torchSupported, setTorchOn, canSwitchCamera, switchCamera } = useBarcodeCamera({
+    formats,
+    onScan,
+    paused,
+  });
 
   useEffect(() => {
     onTorchSupportedChange?.(torchSupported);
@@ -65,6 +73,21 @@ export function BarcodeCamera({
         </div>
       ) : (
         children
+      )}
+      {(controls || (allowSwitch && canSwitchCamera)) && (
+        <div className="absolute right-4 top-4 z-10 flex gap-2">
+          {allowSwitch && canSwitchCamera && (
+            <button
+              type="button"
+              aria-label="Switch camera"
+              onClick={() => void switchCamera()}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white outline-none hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer"
+            >
+              <SwitchCamera className="h-5 w-5" />
+            </button>
+          )}
+          {controls}
+        </div>
       )}
     </div>
   );

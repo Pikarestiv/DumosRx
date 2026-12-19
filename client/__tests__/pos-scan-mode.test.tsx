@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }),
@@ -16,75 +15,12 @@ vi.mock("@/lib/hooks/use-stock-visibility", () => ({
 vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => true }));
 
 // The camera is hardware: the stand-in lets a test "hold" a code in front of it.
-vi.mock("@/components/scanner/barcode-camera", () => ({
-  BarcodeCamera: ({ onScan, children }: { onScan: (code: string) => void; children?: React.ReactNode }) => (
-    <div>
-      <input aria-label="camera feed" onChange={(e) => onScan(e.target.value)} />
-      {children}
-    </div>
-  ),
-}));
+vi.mock("@/components/scanner/barcode-camera", () => import("./helpers/barcode-camera-stand-in"));
 
-import { usePOSCart, clearPOSCartStorage, type Product } from "@/lib/hooks/use-pos-cart";
-import { usePOSAddToCart } from "@/lib/hooks/use-pos-add-to-cart";
-import { POSScanMode } from "@/components/pos/scan-mode/pos-scan-mode";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { clearPOSCartStorage } from "@/lib/hooks/use-pos-cart";
 import { SCAN_TOAST_MS } from "@/lib/hooks/use-pos-scan-mode";
-
-const products: Product[] = [
-  { id: "p1", name: "Emzor Paracetamol", generic_name: "", strength: "", unit_price: 350, stock: 2, barcode: "111" },
-  { id: "p2", name: "Vitamin C", generic_name: "", strength: "", unit_price: 1500, stock: 10, barcode: "222" },
-];
-
-function Harness({ onClose = () => {} }: { onClose?: () => void }) {
-  const cart = usePOSCart(products);
-  const { handleAddToCart } = usePOSAddToCart({
-    cart: cart.cart,
-    addToCart: cart.addToCart,
-    isPrescriptionLocked: false,
-    canSellWithoutStock: false,
-    setSearchTerm: () => {},
-  });
-  return (
-    <POSScanMode
-      onClose={onClose}
-      onCheckout={() => {}}
-      storeName="Pikalocal Store"
-      products={products}
-      cart={cart.cart}
-      total={cart.total}
-      canSellWithoutStock={false}
-      isLocked={false}
-      paused={false}
-      handleAddToCart={handleAddToCart}
-      updateQuantity={cart.updateQuantity}
-      removeFromCart={cart.removeFromCart}
-      onMultipleMatches={() => {}}
-      customerSlot={<button type="button">Walk-in customer</button>}
-    />
-  );
-}
-
-function scan(code: string) {
-  const feed = screen.getByLabelText("camera feed");
-  fireEvent.change(feed, { target: { value: code } });
-  fireEvent.change(feed, { target: { value: "" } });
-}
-
-function cartLine(id: string) {
-  return document.querySelector(`[data-cart-item-id="${id}"]`) as HTMLElement;
-}
-
-function increaseButton(id: string) {
-  return within(cartLine(id)).getByRole("button", { name: "Increase quantity" }) as HTMLButtonElement;
-}
-
-function advance(ms: number) {
-  void act(() => {
-    vi.advanceTimersByTime(ms);
-  });
-}
-
-const statusText = () => (screen.getByRole("status").textContent ?? "").toLowerCase();
+import { ScanModeHarness as Harness, scan, increaseButton, advance, statusText } from "./helpers/scan-mode-harness";
 
 describe("POS scan mode", () => {
   beforeEach(() => {
@@ -106,7 +42,7 @@ describe("POS scan mode", () => {
     expect(statusText()).toContain("added vitamin c");
     expect(statusText()).not.toContain("emzor");
     expect(within(status).getAllByRole("button", { name: "Undo" })).toHaveLength(1);
-    expect(screen.getByRole("dialog", { name: /scan items/i })).toBeTruthy();
+    expect(screen.getByRole("region", { name: /scan items/i })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByText("2 items")).toBeTruthy();
   });

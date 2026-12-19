@@ -163,7 +163,7 @@ export function POSSystem() {
       className="flex flex-col lg:flex-row w-full overflow-hidden bg-background"
       style={{ height: "calc(var(--vv-height, 100dvh) - var(--tauri-top, env(safe-area-inset-top, 0px)))" }}
     >
-      {/* Left: header + tabs/products (full width on mobile, shrinks to make room for the cart on desktop) */}
+      <div className={isMobileScannerOpen ? "contents lg:hidden" : "contents"}>
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <POSLayoutHeader
           searchTerm={searchTerm}
@@ -317,6 +317,7 @@ export function POSSystem() {
         loadingCustomers={loadingCustomers}
         onSelectCustomer={setSelectedCustomer}
       />
+      </div>
       {isMobileScannerOpen && <POSScanModeHost pos={pos} />}
       <POSDialogs {...posDialogProps} />
       <SpotSourceDialog

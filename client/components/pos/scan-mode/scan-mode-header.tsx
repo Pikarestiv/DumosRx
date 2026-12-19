@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { Volume2, VolumeX, X, Zap, ZapOff } from "lucide-react";
 
 interface ScanModeHeaderProps {
-  titleId: string;
   storeName: string;
   onClose: () => void;
   soundOn: boolean;
@@ -18,7 +17,6 @@ const ICON_BUTTON =
   "flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer";
 
 export function ScanModeHeader({
-  titleId,
   storeName,
   onClose,
   soundOn,
@@ -36,9 +34,7 @@ export function ScanModeHeader({
         <X className="h-6 w-6" />
       </button>
       <div className="min-w-0 flex-1 text-center">
-        <h2 id={titleId} className="text-base font-semibold leading-tight">
-          Scan items
-        </h2>
+        <p className="text-base font-semibold leading-tight">Scan items</p>
         <p className="truncate text-xs text-white/60">{storeName}</p>
       </div>
       <button

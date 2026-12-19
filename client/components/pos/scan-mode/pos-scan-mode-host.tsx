@@ -16,6 +16,8 @@ export function POSScanModeHost({ pos }: { pos: ReturnType<typeof usePOSSystem> 
       currencyCode={pos.storeProfile?.currency}
       products={pos.products}
       cart={pos.cart}
+      subtotal={pos.subtotal}
+      discount={pos.calculatedDiscount}
       total={pos.total}
       canSellWithoutStock={pos.canSellWithoutStock}
       isLocked={pos.isPrescriptionLocked}

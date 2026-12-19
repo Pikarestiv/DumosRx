@@ -8621,15 +8621,50 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     Info.plist automatically. The app is not notarized with the hardened
     runtime, so no `com.apple.security.device.camera` entitlement is needed;
     add one if signing with hardened runtime is ever turned on.
-  - **Width-safe structure:** `POSScanMode` is a shell (header, body with
-    `ScanModeCameraPanel` then `ScanModeCart`); phase 3's two-column desktop
-    layout (camera, barcode input and scan log left, cart right) should change
-    the body's flex direction and add panels rather than rewrite these pieces.
-  - Not yet built (phases 2-3): unknown-barcode sheet and Link flow,
-    multi-match picker inside scan mode (multiple matches still open the
-    existing `BarcodeDisambiguationDialog`, and decoding pauses while it, the
-    spot-source or add-on dialog is open), HID scans while scan mode is open (the
-    wedge stays disabled while `isMobileScannerOpen`), desktop layout, scan log.
+  - **Layouts (one shell, `lg` = 1024px):** below `lg`, `POSScanMode` is a
+    fixed full-screen section (dark `ScanModeHeader`, camera panel, cart panel).
+    At `lg` and up it sits inside the POS page instead (`POSSystem` wraps the
+    normal POS content in `contents lg:hidden` while scan mode is open, so phone
+    state is kept): light `ScanModeDesktopHeader` (back, "Point of sale", store,
+    "Scan mode" chip, sound, Exit scan mode) and a two-column grid. Left: camera
+    card (switch camera when more than one, Pause/Resume camera, which unmounts
+    `BarcodeCamera` and so stops its tracks; toast bottom-left), the
+    `ScanModeBarcodeInput` card (submits through `handleScannedCode(code,
+    "manual")`, not deduped, autofocused, so a USB scanner typing into it works)
+    and `ScanModeLog` (last `SCAN_LOG_LIMIT` = 10 outcomes, `HH:mm:ss`, `+n`,
+    stock results, unknown codes in red with a Link action). Right: the cart
+    card with subtotal, discount, total and Checkout. The desktop-only parts are
+    rendered at every width and hidden with `hidden lg:*` classes;
+    `useMediaQuery(DESKTOP_MEDIA_QUERY)` is used only where behaviour differs
+    (whether an unknown code blocks).
+  - **Unknown codes, several matches and stock (phase 2):** the scan hook keeps a
+    `sheet` (`unknown`, `link` or `matches`). While a sheet is open camera
+    decoding pauses (`BarcodeCamera` `paused`; the stream keeps running) and
+    the barcode box still works. On a phone an unknown code opens the
+    "Barcode not in your products" sheet: Link to existing product and New
+    product only for `manage_products`, Search (closes scan mode and focuses the
+    POS search), Skip and keep scanning. On desktop an unknown code does not
+    block; the toast and scan log offer Link. Link searches the in-memory POS
+    products; picking one calls `linkBarcodeToProduct`
+    (`lib/pos/link-scanned-barcode.ts`): the normal `update("products", id,
+    { barcode })` write, so `_synced = 0`, a `_sync_queue` UPDATE, the audit log
+    and query invalidation all happen as for any product edit (the server
+    `Product` model is unguarded and `products.barcode` is only indexed, not
+    unique). It refuses a code another non-deleted product in the active store
+    already has (`BarcodeInUseError`, matching the product form's one-barcode-
+    per-product rule), and a product that already has a barcode needs a
+    "Replace and add" confirmation because `products` holds one barcode. After
+    linking, the product goes through `resolveProductForCart` (same add-on and
+    stock rules as a scan) and into the cart. New product opens the existing
+    `AddProductDialog` with `initialData.barcode` from `POSScanModeHost`; the
+    new product is not added to the cart (it has no stock yet). Several matches
+    open a picker sheet in scan mode (the `BarcodeDisambiguationDialog` is now
+    only used by the search box and the USB listener outside scan mode); the pick goes
+    through `resolveProductForCart`. Cart rows at the stock limit show
+    "Only N in stock" (amber) with + disabled.
+  - Not yet built (phase 3): USB scanner input while scan mode is open
+    without focusing the barcode box (the wedge listener stays disabled while
+    `isMobileScannerOpen`) and the "USB scanner ready" chip.
 - **Camera scanner dialog (`components/pos/camera-scanner-dialog.tsx`, product form and stock audit only since 2026-12-19):** on open it
   asks `navigator.permissions.query({ name: "camera" })`. `granted` starts the
   camera straight away; `denied` shows the denied screen; `prompt` keeps the

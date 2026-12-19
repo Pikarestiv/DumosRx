@@ -171,4 +171,14 @@ class StorefrontCatalogPaginationTest extends TestCase
         $this->assertCount(1, $res->json('data'));
         $this->assertSame('Safe Paracetamol', $res->json('data.0.name'));
     }
+
+    public function test_array_query_parameters_do_not_trigger_type_errors(): void
+    {
+        $this->createProduct(['name' => 'Amoxicillin']);
+
+        $res = $this->getJson('/api/v1/storefront/catalog-pharmacy/products?q[]=foo&category[]=bar&branch[]=baz&per_page[]=10&ids[]=1');
+        $res->assertOk();
+        $this->assertCount(1, $res->json('data'));
+        $this->assertSame('Amoxicillin', $res->json('data.0.name'));
+    }
 }

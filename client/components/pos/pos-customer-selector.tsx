@@ -19,6 +19,7 @@ interface POSCustomerSelectorProps {
   loadingCustomers: boolean;
   onSelectCustomer: (customer: Customer | null) => void;
   cartLength?: number;
+  showHeader?: boolean;
 }
 
 export const POSCustomerSelector = memo(function POSCustomerSelector({
@@ -27,6 +28,7 @@ export const POSCustomerSelector = memo(function POSCustomerSelector({
   loadingCustomers,
   onSelectCustomer,
   cartLength = 0,
+  showHeader = true,
 }: POSCustomerSelectorProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -105,7 +107,7 @@ export const POSCustomerSelector = memo(function POSCustomerSelector({
 
   return (
     <div className="px-0 sm:px-5 lg:pt-3 pb-2.5 border-b border-border">
-      <div className="hidden sm:flex items-center justify-between mb-2">
+      <div className={showHeader ? "hidden sm:flex items-center justify-between mb-2" : "hidden"}>
         <div className="text-[15px] font-semibold">Current sale</div>
         <div className="text-xs text-muted-foreground">{cartLength} items</div>
       </div>

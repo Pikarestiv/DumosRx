@@ -22,6 +22,7 @@ import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useBarcodeWedge } from "@/lib/hooks/use-barcode-wedge";
 import { useHidScannerStore } from "@/lib/hooks/use-hid-scanner-seen";
 import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
+import { useCartLineLimitNote } from "@/lib/hooks/use-cart-line-limit-note";
 
 export function POSSystem() {
   const pos = usePOSSystem();
@@ -114,6 +115,7 @@ export function POSSystem() {
   } = pos;
 
   useUnsavedWork(cart.length > 0 || showPaymentDialog);
+  const lineLimitNote = useCartLineLimitNote(cart, products, canSellWithoutStock);
   useBarcodeWedge({
     onScan: (code) => {
       useHidScannerStore.getState().markSeen();
@@ -284,8 +286,8 @@ export function POSSystem() {
           </Tabs>
         </div>
       </div>
+      </div>
 
-      {/* Right: customer + cart, full page height (Desktop only) */}
       <POSCartPanels
         cart={cart}
         subtotal={subtotal}
@@ -320,8 +322,8 @@ export function POSSystem() {
         customers={customers}
         loadingCustomers={loadingCustomers}
         onSelectCustomer={setSelectedCustomer}
+        lineLimitNote={isMobileScannerOpen ? lineLimitNote : undefined}
       />
-      </div>
       {isMobileScannerOpen && <POSScanModeHost pos={pos} />}
       <POSDialogs {...posDialogProps} />
       <SpotSourceDialog

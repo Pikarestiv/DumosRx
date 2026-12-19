@@ -45,17 +45,25 @@ describe("POS scan mode desktop layout", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lays out the scan-mode header, camera, barcode box, scan log and cart with totals", () => {
+  it("lays out the scan-mode header, camera, barcode box and scan log", () => {
     render(<ScanModeHarness />);
     expect(screen.getByText("Scan mode")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Exit scan mode" })).toBeTruthy();
     expect(screen.getByLabelText("camera feed")).toBeTruthy();
     expect(screen.getByRole("form", { name: "Barcode" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Scan log" })).toBeTruthy();
+  });
+
+  it("gives the phone cart one heading, one item count and the main POS discount control", () => {
+    render(<ScanModeHarness />);
+    typeBarcode("222");
     const cart = screen.getByRole("region", { name: "Cart" });
-    expect(within(cart).getByText("Subtotal")).toBeTruthy();
-    expect(within(cart).getByText("Discount")).toBeTruthy();
-    expect(within(cart).getByRole("button", { name: /checkout/i })).toBeTruthy();
+    expect(within(cart).getAllByRole("heading")).toHaveLength(1);
+    expect(within(cart).getAllByText(/^\d+ items?$/)).toHaveLength(1);
+
+    fireEvent.click(within(cart).getByRole("button", { name: /add discount/i }));
+    fireEvent.change(within(cart).getByPlaceholderText("0"), { target: { value: "500" } });
+    expect(within(cart).getByText("₦1,000")).toBeTruthy();
   });
 
   it("adds a typed or USB-scanned code every time, with no duplicate window", () => {

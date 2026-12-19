@@ -12,20 +12,19 @@ import { ScanModeToast } from "./scan-mode-toast";
 import { ScanModeCameraPanel } from "./scan-mode-camera-panel";
 import { ScanModeBarcodeInput } from "./scan-mode-barcode-input";
 import { ScanModeLog } from "./scan-mode-log";
-import { ScanModeCart } from "./scan-mode-cart";
+import { ScanModeCart, type ScanModeCartDiscount } from "./scan-mode-cart";
+import { useCartLineLimitNote } from "@/lib/hooks/use-cart-line-limit-note";
 import { ScanModeSheet } from "./scan-mode-sheet";
 import type { CartItem } from "@/lib/hooks/use-pos-cart";
 import type { POSProduct } from "@/lib/types/product";
 
-export interface POSScanModeProps {
+export interface POSScanModeProps extends ScanModeCartDiscount {
   onClose: () => void;
   onCheckout: () => void;
   storeName: string;
   currencyCode?: string;
   products: POSProduct[];
   cart: CartItem[];
-  subtotal: number;
-  discount: number;
   total: number;
   canSellWithoutStock: boolean;
   isLocked: boolean;
@@ -66,6 +65,7 @@ export function POSScanMode(props: POSScanModeProps) {
     return () => window.removeEventListener("keydown", handleKey);
   }, [onClose, sheet, closeSheet]);
 
+  const lineLimitNote = useCartLineLimitNote(props.cart, props.products, props.canSellWithoutStock);
   const linkAction = props.canManageProducts ? scan.openLink : undefined;
 
   const toggleSound = () => scan.setSoundOn(!scan.soundOn);
@@ -74,7 +74,7 @@ export function POSScanMode(props: POSScanModeProps) {
     <section
       aria-labelledby={titleId}
       onPointerDown={primeScanAudio}
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950 pt-[var(--tauri-top,env(safe-area-inset-top,0px))] text-white lg:relative lg:z-auto lg:h-full lg:min-w-0 lg:flex-1 lg:bg-background lg:pt-0 lg:text-foreground"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-950 pt-[var(--tauri-top,env(safe-area-inset-top,0px))] text-white lg:relative lg:z-auto lg:order-first lg:h-full lg:min-w-0 lg:flex-1 lg:bg-background lg:pt-0 lg:text-foreground"
     >
       <h2 id={titleId} className="sr-only">
         Scan items
@@ -98,8 +98,8 @@ export function POSScanMode(props: POSScanModeProps) {
         onToggleSound={toggleSound}
         scannerReady={scannerReady}
       />
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6 lg:overflow-hidden lg:p-6">
-        <div className="flex shrink-0 flex-col lg:min-h-0 lg:gap-6 lg:overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col lg:overflow-y-auto lg:p-6">
+        <div className="flex shrink-0 flex-col lg:gap-6">
           <ScanModeCameraPanel
             onScan={(code) => scan.handleScannedCode(code, "camera")}
             decodePaused={paused || sheet !== null}
@@ -117,17 +117,18 @@ export function POSScanMode(props: POSScanModeProps) {
         </div>
         <ScanModeCart
           cart={props.cart}
-          products={props.products}
-          subtotal={props.subtotal}
-          discount={props.discount}
           total={props.total}
           currencyCode={currencyCode}
-          canSellWithoutStock={props.canSellWithoutStock}
           isLocked={props.isLocked}
           updateQuantity={props.updateQuantity}
           removeFromCart={props.removeFromCart}
           onCheckout={onCheckout}
           customerSlot={props.customerSlot}
+          lineLimitNote={lineLimitNote}
+          discount={props.discount}
+          discountType={props.discountType}
+          setDiscount={props.setDiscount}
+          setDiscountType={props.setDiscountType}
         />
       </div>
       {sheet && (

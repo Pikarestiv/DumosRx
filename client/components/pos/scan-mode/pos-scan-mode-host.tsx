@@ -29,12 +29,20 @@ export function POSScanModeHost({ pos }: { pos: ReturnType<typeof usePOSSystem> 
         currencyCode={pos.storeProfile?.currency}
         products={pos.products}
         cart={pos.cart}
-        subtotal={pos.subtotal}
-        discount={pos.calculatedDiscount}
+        discount={pos.discount}
+        discountType={pos.discountType}
+        setDiscount={pos.setDiscount}
+        setDiscountType={pos.setDiscountType}
         total={pos.total}
         canSellWithoutStock={pos.canSellWithoutStock}
         isLocked={pos.isPrescriptionLocked}
-        paused={pos.spotSourceProduct !== null || pos.addonPickerTarget !== null || newProductCode !== null}
+        paused={
+          pos.spotSourceProduct !== null ||
+          pos.addonPickerTarget !== null ||
+          newProductCode !== null ||
+          pos.showPaymentDialog ||
+          pos.showReceiptDialog
+        }
         handleAddToCart={pos.handleAddToCart}
         updateQuantity={pos.updateQuantity}
         removeFromCart={pos.removeFromCart}
@@ -52,6 +60,7 @@ export function POSScanModeHost({ pos }: { pos: ReturnType<typeof usePOSSystem> 
             loadingCustomers={pos.loadingCustomers}
             onSelectCustomer={pos.setSelectedCustomer}
             cartLength={pos.cart.length}
+            showHeader={false}
           />
         }
       />

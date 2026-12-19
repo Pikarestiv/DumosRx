@@ -18,6 +18,7 @@ class SystemConfigController extends Controller
         'subscription_plans',
         'global_suggestions',
         'require_email_verification',
+        'public_registration_enabled',
         'smartsupp_key',
         'social_links',
     ];
@@ -25,7 +26,7 @@ class SystemConfigController extends Controller
     #[OA\Get(
         path: '/system-configs/{key}',
         summary: 'Get a platform configuration value by key',
-        description: 'Public, no auth required, but only for the keys on the public allow-list (subscription_plans, global_suggestions, require_email_verification, smartsupp_key, social_links). Any other key is 404 for everyone except a super_admin bearer token. subscription_plans also carries a computed, never-stored `storefront_entitlements` map keyed by plan.',
+        description: 'Public, no auth required, but only for the keys on the public allow-list (subscription_plans, global_suggestions, require_email_verification, public_registration_enabled, smartsupp_key, social_links). Any other key is 404 for everyone except a super_admin bearer token. subscription_plans also carries a computed, never-stored `storefront_entitlements` map keyed by plan.',
         tags: ['System Config'],
         parameters: [new OA\Parameter(name: 'key', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Loader2, AlertCircle } from "lucide-react";
+import { Loader2, AlertCircle, Headphones, Mail } from "lucide-react";
 import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { SUPPORT_EMAIL } from "@/lib/constants";
 import { StoreDetails } from "./register-form-fields/store-details";
 import { PersonalDetails } from "./register-form-fields/personal-details";
 import { CloudAuth } from "./register-form-fields/cloud-auth";
@@ -14,7 +15,44 @@ import { LocalPosAuth } from "./register-form-fields/local-pos-auth";
 import { useRegisterForm } from "./hooks/use-register-form";
 
 export function RegisterForm() {
-  const { form, loading, error, onSubmit } = useRegisterForm();
+  const { form, loading, error, registrationPaused, onSubmit } = useRegisterForm();
+
+  if (registrationPaused) {
+    return (
+      <div className="w-full space-y-6 text-center">
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-6 space-y-3">
+          <h3 className="text-xl font-semibold text-white">
+            Account Creation Is By Request
+          </h3>
+          <p className="text-sm text-gray-300 leading-relaxed">
+            Self-serve signups are currently paused while we onboard new businesses directly. Contact our team and we&apos;ll set up your store for you.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <Button asChild className="flex-1 h-11 font-semibold">
+            <Link href="/support">
+              <Headphones className="mr-2 h-4 w-4" />
+              Contact Support
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="flex-1 h-11 border-white/20 text-white hover:bg-white/10">
+            <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("New DumosRx Account Request")}`}>
+              <Mail className="mr-2 h-4 w-4" />
+              Email Us
+            </a>
+          </Button>
+        </div>
+
+        <p className="text-sm text-gray-400">
+          Already registered?{" "}
+          <Link href="/login" className="font-bold text-accent/80 hover:text-accent transition-colors">
+            Sign In
+          </Link>
+        </p>
+      </div>
+    );
+  }
 
 
   const container = {

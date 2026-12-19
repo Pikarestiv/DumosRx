@@ -1,9 +1,10 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { toast } from "sonner";
+import { apiClient } from "@/lib/api/base-client";
 import { webApiClient } from "@/lib/api/client";
 import { getAppURL } from "@/lib/constants";
 import { STORE_TYPE_VALUES } from "@/lib/constants/store-types";
@@ -45,7 +46,25 @@ export function useRegisterForm() {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [registrationPaused, setRegistrationPaused] = useState(false);
   const isSubmittingRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .get<{ success?: boolean; data?: unknown }>("/system-configs/public_registration_enabled")
+      .then(({ data }) => {
+        if (!active) return;
+        const val = data?.data;
+        if (val === false || val === "false" || val === 0 || val === "0") {
+          setRegistrationPaused(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -118,7 +137,14 @@ export function useRegisterForm() {
       // account with the credentials they just chose.
       window.location.href = getAppURL();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed. Please try again.");
+      const apiErr = err as { status?: number; response?: { status?: number; data?: { error?: string } } };
+      const status = apiErr?.status ?? apiErr?.response?.status;
+      if (status === 403 && apiErr?.response?.data?.error === "registration_disabled") {
+        setRegistrationPaused(true);
+        setError(null);
+      } else {
+        setError(err instanceof Error ? err.message : "Registration failed. Please try again.");
+      }
     } finally {
       setLoading(false);
       isSubmittingRef.current = false;
@@ -129,6 +155,7 @@ export function useRegisterForm() {
     form,
     loading,
     error,
+    registrationPaused,
     onSubmit,
   };
 }

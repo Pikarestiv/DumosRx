@@ -54,7 +54,6 @@
     "date-fns": "^4.4.0",
     "exceljs": "^4.4.0",
     "framer-motion": "^12.38.0",
-    "html5-qrcode": "^2.3.8",
     "idb-keyval": "^6.2.6",
     "input-otp": "1.4.1",
     "jsbarcode": "^3.12.3",

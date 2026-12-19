@@ -8680,7 +8680,7 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
   - **Cart row surface:** `POSCartItem` takes `surfaceClassName` (default
     `bg-background`); scan mode passes the white card surface. A highlighted
     line's inner row is transparent so the `bg-primary/10` tint shows (A-469).
-- **Camera scanner dialog (`components/pos/camera-scanner-dialog.tsx`, product form and stock audit only since 2026-12-19):** on open it
+- **Camera scanner dialog (`components/pos/camera-scanner-dialog.tsx`, product form and stock audit only since 2026-12-19):** a one-read modal on the same `BarcodeCamera` as scan mode (since 2026-12-19; `html5-qrcode` has been removed from the app). It mounts `BarcodeCamera` with `SCAN_FORMATS_WITH_QR` (scan-mode formats plus `qr_code`, which html5-qrcode used to read), maps its `onStatusChange` to the dialog's own starting / scanning / denied / error screens, offers torch (only when supported) and switch camera (only with two or more cameras), takes the first code, then unmounts the camera (stopping its tracks) and calls `onScanSuccess` and `onClose`. "Try Again" remounts the camera with a fresh key. On open it
   asks `navigator.permissions.query({ name: "camera" })`. `granted` starts the
   camera straight away; `denied` shows the denied screen; `prompt` keeps the
   "Enable Camera" screen, so the browser's own prompt only ever follows a tap.
@@ -8689,10 +8689,12 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
   the first successful start, cleared on `NotAllowedError`), so those browsers
   also skip the screen after the first grant; the flag is never trusted when the
   browser reports `prompt`.
-  The permission read is cancelled by the effect cleanup, so strict mode's
-  double effect starts one camera, and `sessionRef` makes a start that is still
-  awaiting `getCameras()`/`start()` when the dialog closes stop itself instead
-  of leaving the camera on.
+  The permission read is cancelled by the effect cleanup, and
+  `useBarcodeCamera` stops a stream that resolves after its effect was cleaned
+  up, so strict mode's double effect leaves one camera running and closing
+  mid-start leaves none. Tests mock only `getUserMedia`/`enumerateDevices` and
+  `createScanDecoder` (`camera-scanner-auto-start.test.tsx`); caller tests use
+  `__tests__/helpers/barcode-camera-stand-in.tsx`.
 - **Keyboard-wedge scanners (`lib/hooks/use-barcode-wedge.ts`, wired in
   `components/pos/pos-system.tsx`, so it only runs on `/pos`):** a capture-phase
   `window` keydown listener collects printable keys arriving at most
@@ -8921,12 +8923,11 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
   validation to trigger (2026-12-10).
 - `ProductCombobox` hides a global suggestion whose name already matches a
   catalog product (case-insensitive).
-- `CameraScannerDialog` no longer enumerates cameras before starting: it asks
-  for `facingMode: environment` straight away and lists cameras after the
-  stream is up (for the switch button). When permission is granted or
-  remembered it shows "Starting camera..." and never the permission wait. Do
-  not preload `html5-qrcode` with a bare `void import(...)`: it bypasses the
-  `vi.mock` in the camera tests.
+- `CameraScannerDialog` does not enumerate cameras before starting: it asks
+  for `facingMode: environment` (or the remembered camera) straight away and
+  lists cameras after the stream is up (for the switch button). When permission
+  is granted or remembered it shows "Starting camera..." and never the
+  permission wait.
 - POS product card image area is `h-12 sm:h-20`; the virtualized grid's row
   estimate is `120` / `164` to match.
 

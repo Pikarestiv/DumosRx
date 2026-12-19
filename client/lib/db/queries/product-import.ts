@@ -197,7 +197,7 @@ export async function importProductRows(
           const batchId = await insert("stock_batches", {
             product_id: productId,
             batch_number: "Opening Stock",
-            expiry_date: null,
+            expiry_date: row.expiryDate ?? null,
             quantity: 0,
             cost_price: row.costPrice ?? null,
             supplier_id: supplierId ?? null,

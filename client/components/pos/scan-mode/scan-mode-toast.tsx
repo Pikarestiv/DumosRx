@@ -10,6 +10,7 @@ interface ScanModeToastProps {
   toast: ScanToastState | null;
   currencyCode?: string;
   onUndo: () => void;
+  onLink?: (code: string) => void;
 }
 
 function useToastText(toast: ScanToastState, currencyCode?: string): { title: string; detail: string } {
@@ -36,7 +37,7 @@ function useToastText(toast: ScanToastState, currencyCode?: string): { title: st
   }
 }
 
-function ToastBody({ toast, currencyCode, onUndo }: { toast: ScanToastState; currencyCode?: string; onUndo: () => void }) {
+function ToastBody({ toast, currencyCode, onUndo, onLink }: ScanModeToastProps & { toast: ScanToastState }) {
   const { title, detail } = useToastText(toast, currencyCode);
   const success = toast.outcome.kind === "added";
   return (
@@ -56,6 +57,15 @@ function ToastBody({ toast, currencyCode, onUndo }: { toast: ScanToastState; cur
           {detail}
         </p>
       </div>
+      {toast.outcome.kind === "unknown" && onLink && (
+        <button
+          type="button"
+          onClick={() => toast.outcome.kind === "unknown" && onLink(toast.outcome.code)}
+          className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+        >
+          Link
+        </button>
+      )}
       {success && (
         <button
           type="button"
@@ -69,10 +79,10 @@ function ToastBody({ toast, currencyCode, onUndo }: { toast: ScanToastState; cur
   );
 }
 
-export function ScanModeToast({ toast, currencyCode, onUndo }: ScanModeToastProps) {
+export function ScanModeToast({ toast, ...rest }: ScanModeToastProps) {
   return (
     <div role="status" aria-live="polite" className="min-h-0">
-      {toast && <ToastBody key={toast.id} toast={toast} currencyCode={currencyCode} onUndo={onUndo} />}
+      {toast && <ToastBody key={toast.id} toast={toast} {...rest} />}
     </div>
   );
 }

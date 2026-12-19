@@ -33,8 +33,17 @@ describe("POS scan mode desktop layout", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     clearPOSCartStorage();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("lays out the scan-mode header, camera, barcode box, scan log and cart with totals", () => {
     render(<ScanModeHarness />);

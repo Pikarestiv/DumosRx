@@ -11,7 +11,9 @@ export const defaultProducts: Product[] = [
   { id: "p2", name: "Vitamin C", generic_name: "", strength: "", unit_price: 1500, stock: 10, barcode: "222" },
 ];
 
-type HarnessProps = Partial<Pick<POSScanModeProps, "onClose" | "onCheckout" | "paused" | "onMultipleMatches">> & {
+type HarnessProps = Partial<
+  Pick<POSScanModeProps, "onClose" | "onCheckout" | "paused" | "canManageProducts" | "onSearchProducts" | "onNewProduct">
+> & {
   products?: Product[];
 };
 
@@ -29,7 +31,9 @@ function HarnessBody({ products = defaultProducts, ...overrides }: HarnessProps)
       onClose={() => {}}
       onCheckout={() => {}}
       paused={false}
-      onMultipleMatches={() => {}}
+      canManageProducts
+      onSearchProducts={() => {}}
+      onNewProduct={() => {}}
       {...overrides}
       storeName="Pikalocal Store"
       products={products}

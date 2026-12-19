@@ -27,10 +27,11 @@ interface Props {
   updateUnitPrice?: (id: string, price: number) => void;
   onConfigureSpotSourcing?: (item: CartItem) => void;
   canIncrease?: boolean;
+  note?: string;
 }
 
 /** Swipe-left-to-remove cart row: a red delete backdrop revealed as the row is dragged left. */
-export function POSCartItem({ item, currencyCode, isLast, updateQuantity, removeFromCart, isLocked = false, isResellerSale = false, updateUnitPrice, onConfigureSpotSourcing, highlighted = false, canIncrease = true }: Props) {
+export function POSCartItem({ item, currencyCode, isLast, updateQuantity, removeFromCart, isLocked = false, isResellerSale = false, updateUnitPrice, onConfigureSpotSourcing, highlighted = false, canIncrease = true, note }: Props) {
   const capsClass = useUppercaseDisplayClass();
   // Unconditional top-level const, never inlined into the JSX branch below -
   // see pos-cart.tsx's canApplyDiscounts for the hook-ordering reason.
@@ -164,6 +165,7 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
               {formatCurrency(item.unit_price, currencyCode)} each
             </div>
           )}
+          {note && <div className="text-[11.5px] font-medium text-amber-700 dark:text-amber-400">{note}</div>}
         </div>
         {isLocked && (
           <span className="text-xs font-semibold text-muted-foreground px-2">

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { usePOSScanMode } from "@/lib/hooks/use-pos-scan-mode";
+import { DESKTOP_MEDIA_QUERY, useMediaQuery } from "@/lib/hooks/use-media-query";
 import { primeScanAudio } from "@/lib/pos/scan-feedback";
 import { ScanModeHeader } from "./scan-mode-header";
 import { ScanModeDesktopHeader } from "./scan-mode-desktop-header";
@@ -10,6 +11,7 @@ import { ScanModeCameraPanel } from "./scan-mode-camera-panel";
 import { ScanModeBarcodeInput } from "./scan-mode-barcode-input";
 import { ScanModeLog } from "./scan-mode-log";
 import { ScanModeCart } from "./scan-mode-cart";
+import { ScanModeSheet } from "./scan-mode-sheet";
 import type { CartItem } from "@/lib/hooks/use-pos-cart";
 import type { POSProduct } from "@/lib/types/product";
 
@@ -29,8 +31,10 @@ export interface POSScanModeProps {
   handleAddToCart: (product: POSProduct, options?: { quiet?: boolean }) => boolean;
   updateQuantity: (id: string, quantity: number) => void;
   removeFromCart: (id: string) => void;
-  onMultipleMatches: (matches: POSProduct[], code: string) => void;
   customerSlot: ReactNode;
+  canManageProducts: boolean;
+  onSearchProducts: () => void;
+  onNewProduct: (code: string) => void;
 }
 
 export function POSScanMode(props: POSScanModeProps) {
@@ -39,20 +43,26 @@ export function POSScanMode(props: POSScanModeProps) {
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [cameraOn, setCameraOn] = useState(true);
+  const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY);
   const scan = usePOSScanMode({
     products: props.products,
     canSellWithoutStock: props.canSellWithoutStock,
     handleAddToCart: props.handleAddToCart,
-    onMultipleMatches: props.onMultipleMatches,
+    blockOnUnknown: !isDesktop,
   });
+  const { sheet, closeSheet } = scan;
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector('[role="dialog"][data-state="open"]')) onClose();
+      if (event.key !== "Escape" || document.querySelector('[role="dialog"][data-state="open"]')) return;
+      if (sheet) closeSheet();
+      else onClose();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose]);
+  }, [onClose, sheet, closeSheet]);
+
+  const linkAction = props.canManageProducts ? scan.openLink : undefined;
 
   const toggleSound = () => scan.setSoundOn(!scan.soundOn);
 
@@ -60,7 +70,7 @@ export function POSScanMode(props: POSScanModeProps) {
     <section
       aria-labelledby={titleId}
       onPointerDown={primeScanAudio}
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950 pt-[var(--tauri-top,env(safe-area-inset-top,0px))] text-white lg:static lg:z-auto lg:h-full lg:min-w-0 lg:flex-1 lg:bg-background lg:pt-0 lg:text-foreground"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-950 pt-[var(--tauri-top,env(safe-area-inset-top,0px))] text-white lg:relative lg:z-auto lg:h-full lg:min-w-0 lg:flex-1 lg:bg-background lg:pt-0 lg:text-foreground"
     >
       <h2 id={titleId} className="sr-only">
         Scan items
@@ -81,17 +91,17 @@ export function POSScanMode(props: POSScanModeProps) {
         <div className="flex shrink-0 flex-col lg:gap-6">
           <ScanModeCameraPanel
             onScan={(code) => scan.handleScannedCode(code, "camera")}
-            decodePaused={paused}
+            decodePaused={paused || sheet !== null}
             cameraOn={cameraOn}
             onToggleCamera={() => setCameraOn((on) => !on)}
             flash={scan.flash}
             torchOn={torchOn}
             onTorchSupportedChange={setTorchSupported}
-            toast={<ScanModeToast toast={scan.toast} currencyCode={currencyCode} onUndo={scan.undo} />}
+            toast={<ScanModeToast toast={scan.toast} currencyCode={currencyCode} onUndo={scan.undo} onLink={linkAction} />}
           />
           <div className="hidden flex-col gap-6 lg:flex">
             <ScanModeBarcodeInput onSubmit={(code) => scan.handleScannedCode(code, "manual")} />
-            <ScanModeLog entries={scan.log} />
+            <ScanModeLog entries={scan.log} onLink={linkAction} />
           </div>
         </div>
         <ScanModeCart
@@ -109,6 +119,23 @@ export function POSScanMode(props: POSScanModeProps) {
           customerSlot={props.customerSlot}
         />
       </div>
+      {sheet && (
+        <ScanModeSheet
+          sheet={sheet}
+          products={props.products}
+          currencyCode={currencyCode}
+          canManageProducts={props.canManageProducts}
+          onLinkStart={scan.openLink}
+          onLink={scan.linkAndAdd}
+          onPick={scan.addPicked}
+          onSearch={props.onSearchProducts}
+          onNewProduct={(code) => {
+            closeSheet();
+            props.onNewProduct(code);
+          }}
+          onClose={closeSheet}
+        />
+      )}
     </section>
   );
 }

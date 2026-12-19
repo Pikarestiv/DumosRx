@@ -5,6 +5,8 @@ import {
   diffScanAdd,
   undoScanAdd,
   isLineAtStockLimit,
+  resolveProductForCart,
+  type ScanCartChange,
 } from "@/lib/pos/scan-pipeline";
 import type { POSProduct } from "@/lib/types/product";
 import type { CartItem } from "@/lib/hooks/use-pos-cart";
@@ -122,7 +124,7 @@ describe("diffScanAdd and undoScanAdd", () => {
     const after = [line()];
     const change = diffScanAdd([], after);
     expect(change).toEqual({ lineId: "p1", delta: 1, quantity: 1 });
-    expect(undoScanAdd(after, change!)).toEqual([]);
+    expect(undoScanAdd(after, change as ScanCartChange)).toEqual([]);
   });
 
   it("records an increment and undo takes back only that unit", () => {
@@ -132,7 +134,7 @@ describe("diffScanAdd and undoScanAdd", () => {
     expect(change).toEqual({ lineId: "p1", delta: 1, quantity: 3 });
 
     const cashierBumpedItLater = [line({ quantity: 5, subtotal: 1750 })];
-    const undone = undoScanAdd(cashierBumpedItLater, change!);
+    const undone = undoScanAdd(cashierBumpedItLater, change as ScanCartChange);
     expect(undone[0].quantity).toBe(4);
     expect(undone[0].subtotal).toBe(1400);
   });
@@ -164,5 +166,17 @@ describe("isLineAtStockLimit", () => {
 
     const spot = [line({ quantity: 5, is_spot_sourced: true })];
     expect(isLineAtStockLimit(spot[0], spot, [product()], false)).toBe(false);
+  });
+});
+
+describe("resolveProductForCart", () => {
+  it("applies the same add-on and stock rules to a product picked by hand", () => {
+    expect(resolveProductForCart(product({ is_addon: true }), "x", [], false).kind).toBe("addon_only");
+    expect(resolveProductForCart(product({ stock: 0 }), "x", [], false).kind).toBe("out_of_stock");
+    expect(resolveProductForCart(product({ stock: 1 }), "x", [line()], false)).toMatchObject({
+      kind: "insufficient_stock",
+      available: 1,
+    });
+    expect(resolveProductForCart(product(), "x", [], false)).toMatchObject({ kind: "match", code: "x" });
   });
 });

@@ -61,7 +61,15 @@ export function resolveScan(
   const matches = findScanMatches(code, products);
   if (matches.length === 0) return { kind: "unknown", code };
   if (matches.length > 1) return { kind: "multiple_matches", code, matches };
-  const [product] = matches;
+  return resolveProductForCart(matches[0], code, cart, canSellWithoutStock);
+}
+
+export function resolveProductForCart(
+  product: POSProduct,
+  code: string,
+  cart: CartItem[],
+  canSellWithoutStock: boolean,
+): Extract<ScanResolution, { kind: "addon_only" | "out_of_stock" | "insufficient_stock" | "match" }> {
   if (product.is_addon) return { kind: "addon_only", code, product };
   const shortfall = stockShortfall(product, cart, canSellWithoutStock);
   if (shortfall) return { ...shortfall, code, product };

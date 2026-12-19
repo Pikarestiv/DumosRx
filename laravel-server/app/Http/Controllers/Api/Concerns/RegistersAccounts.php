@@ -74,6 +74,7 @@ trait RegistersAccounts
             'referrer' => 'nullable|string',
             'agent_ref' => 'nullable|string',
             'device_name' => 'nullable|string',
+            'role' => 'prohibited',
         ]);
 
         $referredById = null;
@@ -100,7 +101,7 @@ trait RegistersAccounts
             }
         }
 
-        $roleSlug = $request->filled('store_name') ? 'store_owner' : ($request->role ?? 'specialist');
+        $roleSlug = $request->filled('store_name') ? 'store_owner' : 'specialist';
         $roleObj = Role::where('slug', $roleSlug)->first();
         $requireVerification = $this->requiresEmailVerification();
 
@@ -156,44 +157,42 @@ trait RegistersAccounts
             return $user;
         });
 
-        if ($request->filled('store_name')) {
-            // Send Welcome Email if verification is NOT required
-            if (! $requireVerification) {
-                try {
-                    Mail::to($user->email)->send(new WelcomeEmail($user, $request->store_name));
-                } catch (Exception $e) {
-                    Log::error('Failed to send welcome email: '.$e->getMessage());
-                }
-            }
-
-            // Send Super Admin Alert
+        if ($request->filled('store_name') && ! $requireVerification) {
             try {
-                $adminBase = rtrim((string) config('app.frontend_url', 'https://dumosrx.com'), '/').'/admin';
-                \App\Services\AdminAlertService::send(
-                    'New Registration: '.$request->store_name,
-                    [
-                        'A new user has just registered on DumosRx.',
-                        "Name: {$user->first_name} {$user->last_name}",
-                        "Email: {$user->email}",
-                        "Phone: {$user->phone}",
-                        "Store Name: {$request->store_name}",
-                        'Referred By: '.($refCode ?? 'None'),
-                    ],
-                    [
-                        'severity' => 'success',
-                        'badge' => 'New Registration',
-                        'meta' => [
-                            'User ID' => (string) $user->id,
-                        ],
-                        'action' => [
-                            'label' => 'View Store Owners',
-                            'url' => $adminBase.'/users',
-                        ],
-                    ],
-                );
+                Mail::to($user->email)->send(new WelcomeEmail($user, $request->store_name));
             } catch (Exception $e) {
-                Log::error('Failed to send super admin alert: '.$e->getMessage());
+                Log::error('Failed to send welcome email: '.$e->getMessage());
             }
+        }
+
+        try {
+            $adminBase = rtrim((string) config('app.frontend_url', 'https://dumosrx.com'), '/').'/admin';
+            $storeLabel = $request->filled('store_name') ? (string) $request->store_name : 'None (no store)';
+            \App\Services\AdminAlertService::send(
+                'New Registration: '.($request->filled('store_name') ? $request->store_name : $user->email),
+                [
+                    'A new user has just registered on DumosRx.',
+                    "Name: {$user->first_name} {$user->last_name}",
+                    "Email: {$user->email}",
+                    "Phone: {$user->phone}",
+                    "Store Name: {$storeLabel}",
+                    "Role: {$roleSlug}",
+                    'Referred By: '.($refCode ?? 'None'),
+                ],
+                [
+                    'severity' => 'success',
+                    'badge' => 'New Registration',
+                    'meta' => [
+                        'User ID' => (string) $user->id,
+                    ],
+                    'action' => [
+                        'label' => 'View Store Owners',
+                        'url' => $adminBase.'/users',
+                    ],
+                ],
+            );
+        } catch (Exception $e) {
+            Log::error('Failed to send super admin alert: '.$e->getMessage());
         }
 
         if ($requireVerification) {

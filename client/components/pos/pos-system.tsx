@@ -1,5 +1,6 @@
 "use client";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { SaleWithDetails } from "@/lib/types/sale";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { usePOSSystem } from "@/lib/hooks/use-pos-system";
@@ -14,12 +15,15 @@ import { POSDialogs } from "./pos-dialogs";
 import { POSCartPanels } from "./pos-cart-panels";
 import { SpotSourceDialog } from "./spot-source-dialog";
 import { BarcodeDisambiguationDialog } from "./barcode-disambiguation-dialog";
+import { POSScanModeHost } from "./scan-mode/pos-scan-mode-host";
+import { primeScanAudio } from "@/lib/pos/scan-feedback";
 import { PullToRefreshIndicator } from "@/components/ui/pull-to-refresh-indicator";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useBarcodeWedge } from "@/lib/hooks/use-barcode-wedge";
 import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
 
 export function POSSystem() {
+  const pos = usePOSSystem();
   const {
     t, storeProfile, vatPercentage, searchInputRef, activeTab, handleTabChange,
     searchTerm, setSearchTerm, categoryFilter, setCategoryFilter,
@@ -106,7 +110,7 @@ export function POSSystem() {
     disambiguationProducts,
     setDisambiguationProducts,
     disambiguationBarcode,
-  } = usePOSSystem();
+  } = pos;
 
   useUnsavedWork(cart.length > 0 || showPaymentDialog);
   useBarcodeWedge({
@@ -130,8 +134,18 @@ export function POSSystem() {
     [setSaleToReturn, setShowReturnDialog],
   );
 
+  const openScanMode = (open = true) => {
+    if (open) primeScanAudio();
+    setIsMobileScannerOpen(open);
+  };
+  const searchParams = useSearchParams();
+  const [handledScanParams, setHandledScanParams] = useState<typeof searchParams | null>(null);
+  if (searchParams?.get("action") === "scan" && handledScanParams !== searchParams) {
+    setHandledScanParams(searchParams);
+    setIsMobileScannerOpen(true);
+  }
+
   const posDialogProps = {
-    isMobileScannerOpen, setIsMobileScannerOpen, handleScanSuccess,
     showPaymentDialog, setShowPaymentDialog, total, paymentMethod, setPaymentMethod,
     amountPaid, setAmountPaid, selectedAccountId, setSelectedAccountId,
     paymentSplits, setPaymentSplits, saleNote, setSaleNote, processingPayment, handlePayment,
@@ -158,7 +172,7 @@ export function POSSystem() {
           searchInputRef={searchInputRef}
           heldSalesCount={heldSalesCount}
           onOpenHeldSales={() => setShowHeldDialog(true)}
-          onScanSuccess={handleScanSuccess}
+          onOpenScanMode={() => openScanMode()}
           searchPlaceholder={
             resolvedTab === "services"
               ? "Search services (e.g. massage, styling)..."
@@ -202,7 +216,7 @@ export function POSSystem() {
                   searchTerm={searchTerm}
                   setSearchTerm={setSearchTerm}
                   handleKeyPress={handleKeyPress}
-                  setIsMobileScannerOpen={setIsMobileScannerOpen}
+                  setIsMobileScannerOpen={openScanMode}
                 />
 
                 <POSProductList
@@ -303,6 +317,7 @@ export function POSSystem() {
         loadingCustomers={loadingCustomers}
         onSelectCustomer={setSelectedCustomer}
       />
+      {isMobileScannerOpen && <POSScanModeHost pos={pos} />}
       <POSDialogs {...posDialogProps} />
       <SpotSourceDialog
         open={spotSourceProduct !== null}

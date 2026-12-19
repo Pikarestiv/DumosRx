@@ -26,10 +26,11 @@ interface Props {
   isResellerSale?: boolean;
   updateUnitPrice?: (id: string, price: number) => void;
   onConfigureSpotSourcing?: (item: CartItem) => void;
+  canIncrease?: boolean;
 }
 
 /** Swipe-left-to-remove cart row: a red delete backdrop revealed as the row is dragged left. */
-export function POSCartItem({ item, currencyCode, isLast, updateQuantity, removeFromCart, isLocked = false, isResellerSale = false, updateUnitPrice, onConfigureSpotSourcing, highlighted = false }: Props) {
+export function POSCartItem({ item, currencyCode, isLast, updateQuantity, removeFromCart, isLocked = false, isResellerSale = false, updateUnitPrice, onConfigureSpotSourcing, highlighted = false, canIncrease = true }: Props) {
   const capsClass = useUppercaseDisplayClass();
   // Unconditional top-level const, never inlined into the JSX branch below -
   // see pos-cart.tsx's canApplyDiscounts for the hook-ordering reason.
@@ -198,7 +199,8 @@ export function POSCartItem({ item, currencyCode, isLast, updateQuantity, remove
             <button
               type="button"
               aria-label="Increase quantity"
-              className="w-6 h-6 flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              disabled={!canIncrease}
+              className="w-6 h-6 flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               onClick={() => updateQuantity(item.id, item.quantity + qtyStep)}
             >
               <Plus className="w-3 h-3" strokeWidth={2.5} />

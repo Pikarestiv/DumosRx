@@ -39,6 +39,7 @@ export interface AddToCartOptions {
   partner?: string;
   quantity?: number;
   sellingPrice?: number;
+  quiet?: boolean;
 }
 
 export interface SpotSourcingSplitOptions {

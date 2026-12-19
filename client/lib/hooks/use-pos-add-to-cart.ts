@@ -63,7 +63,7 @@ export function usePOSAddToCart({
   );
 
   const handleAddToCart = useCallback(
-    (product: Product): boolean => {
+    (product: Product, options?: Pick<AddToCartOptions, "quiet">): boolean => {
       if (isPrescriptionLocked) {
         toast.info(
           "Cart is locked to this prescription. Edit the prescription to change medications.",
@@ -100,7 +100,7 @@ export function usePOSAddToCart({
         setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
         return false;
       }
-      const added = addToCart(product) !== false;
+      const added = addToCart(product, options) !== false;
       setSearchTerm((term) => (term.trim().length > 0 ? "" : term));
       return added;
     },

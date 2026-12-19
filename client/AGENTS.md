@@ -8644,7 +8644,9 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     chip, sound, Exit scan mode), then the camera card (switch camera when more
     than one, Pause/Resume camera, which unmounts `BarcodeCamera` and so stops
     its tracks; toast bottom-left), the `ScanModeBarcodeInput` card (submits
-    through `handleScannedCode(code, "manual")`, not deduped) and `ScanModeLog`
+    through `handleScannedCode(code, "manual")`, not deduped, on Enter or on
+    Tab when it holds a code, so Tab-terminating scanners work while it has
+    focus; Tab or Shift+Tab with an empty box moves focus as normal) and `ScanModeLog`
     (last `SCAN_LOG_LIMIT` = 10 outcomes, `HH:mm:ss`, `+n`, stock results,
     unknown codes in red with a Link action); the left area scrolls on its own.
     **The right column is the main POS `POSCartPanels` unchanged** (Current

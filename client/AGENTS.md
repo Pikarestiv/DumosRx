@@ -8616,6 +8616,11 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     into a new version folder** (`scan-decoder-selection.test.ts` fails on a
     hash mismatch). Turbopack also emits a raw copy of the worker source under
     `out/_next/static/media/`, which is why `tsconfig.json` excludes `out`.
+  - **Tauri macOS camera permission:** `src-tauri/Info.plist` carries
+    `NSCameraUsageDescription`; Tauri 2 merges that file into the bundle's
+    Info.plist automatically. The app is not notarized with the hardened
+    runtime, so no `com.apple.security.device.camera` entitlement is needed;
+    add one if signing with hardened runtime is ever turned on.
   - **Width-safe structure:** `POSScanMode` is a shell (header, body with
     `ScanModeCameraPanel` then `ScanModeCart`); phase 3's two-column desktop
     layout (camera, barcode input and scan log left, cart right) should change

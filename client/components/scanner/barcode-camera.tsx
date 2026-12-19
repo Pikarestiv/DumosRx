@@ -22,7 +22,7 @@ interface BarcodeCameraProps {
 const STATUS_MESSAGES: Partial<Record<CameraStatus, string>> = {
   denied: "Camera access is blocked. Allow it in your browser settings, or type or scan the barcode another way.",
   unavailable: "No camera found on this device.",
-  error: "The camera could not start. Close and reopen to try again.",
+  error: "The camera scanner could not start. Close and reopen to try again.",
 };
 
 export function BarcodeCamera({
@@ -52,8 +52,8 @@ export function BarcodeCamera({
   }, [torchSupported, onTorchSupportedChange]);
 
   useEffect(() => {
-    if (torchSupported) void setTorchOn(torchOn);
-  }, [torchOn, torchSupported, setTorchOn]);
+    if (torchSupported && status === "running") void setTorchOn(torchOn);
+  }, [torchOn, torchSupported, status, setTorchOn]);
 
   const message = STATUS_MESSAGES[status];
 

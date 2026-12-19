@@ -1,100 +1,10 @@
 import type { DidYouKnowTipDefinition } from "./did-you-know-tips";
+import { POS_TIPS } from "./did-you-know-pos-tips";
 import { SETTINGS_TIPS } from "./did-you-know-settings-tips";
 import { REPORTS_TIPS } from "./did-you-know-reports-tips";
 
 export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
-  {
-    id: "pos-barcode-anywhere",
-    title: "Scan barcodes from anywhere on the POS screen",
-    description:
-      "A USB or Bluetooth scanner works anywhere on POS without clicking the search bar first, and supports product barcodes, batch numbers, and GS1 2D packs.",
-    permission: "process_sales",
-    href: "/pos",
-    actionLabel: "Open POS",
-  },
-  {
-    id: "pos-camera-scan-mode",
-    title: "Scan a whole basket with your phone camera",
-    description:
-      "Tap Scan on POS to open scan mode: the camera stays open, every scan beeps and shows what was added with an Undo, and the cart and Checkout sit right underneath. A USB or Bluetooth scanner works in scan mode too, and staff who manage products can link a new barcode to a product on the spot.",
-    permission: "process_sales",
-    href: "/pos?action=scan",
-    actionLabel: "Open scan mode",
-  },
-  {
-    id: "pos-split-payments",
-    title: "Accept Split Payments on a single receipt",
-    description:
-      "Mix Cash, Card, Bank Transfer, and Credit on one checkout with automatic change calculation and destination account tracking.",
-    permission: "process_sales",
-    href: "/pos",
-    actionLabel: "Try in POS",
-  },
-  {
-    id: "hold-resume-sales",
-    title: "Park a cart on Hold and serve the next customer",
-    description:
-      "Hold an in-progress checkout in one tap when a shopper steps aside, then resume it later with every item and price intact.",
-    permission: "hold_sales",
-    href: "/pos",
-    actionLabel: "Open POS",
-  },
-  {
-    id: "pos-proforma-quotes",
-    title: "Send printable Proforma Quotes before payment",
-    description:
-      "Click Preview Quote in the POS cart to print or share an itemized price estimate without deducting shelf stock.",
-    permission: "process_sales",
-    href: "/pos",
-    actionLabel: "Try in POS",
-    gate: { key: "canUseProformaQuotes", planLabel: "Pro & Enterprise" },
-  },
-  {
-    id: "customer-requested-products",
-    title: "Attach customer contacts to Requested Products",
-    description:
-      "Log out-of-stock requests from POS with the shopper's name, phone, and deposit note so staff get alerted to call them on PO arrival.",
-    permission: "process_sales",
-    href: "/pos",
-    actionLabel: "Go to POS",
-  },
-  {
-    id: "pos-spot-sourcing",
-    title: "Source out-of-stock items on the spot at POS",
-    description:
-      "Tap an out-of-stock tile to record an external neighbour purchase with exact buying cost so profit and Daily Close cash stay accurate.",
-    permission: "process_sales",
-    href: "/pos",
-    actionLabel: "Open POS",
-  },
-  {
-    id: "pos-service-sales",
-    title: "Sell consultations & services alongside products",
-    description:
-      "Switch to the Services tab on POS to add walk-in services to the same cart without creating phantom stock batches.",
-    permission: "process_sales",
-    href: "/pos",
-    actionLabel: "Open POS",
-  },
-  {
-    id: "pos-reseller-markups",
-    title: "Track Reseller Sales and Store Markups",
-    description:
-      "Mark up a cart for an independent reseller with automatic commission tracking, or claim the markup straight into store revenue.",
-    permission: ["process_sales", "override_price"],
-    href: "/pos",
-    actionLabel: "Open POS",
-    gate: { key: "canUseResellerCommission", planLabel: "Pro & Enterprise" },
-  },
-  {
-    id: "pos-returns-disposition",
-    title: "Split returns between Restock and Damaged Goods",
-    description:
-      "On a customer refund, return sound units back to their original FEFO batches while writing off opened or damaged units separately.",
-    permission: "void_refund_sales",
-    href: "/pos?tab=history",
-    actionLabel: "View Sales History",
-  },
+  ...POS_TIPS,
   {
     id: "sell-beyond-stock",
     title: "Sell incoming deliveries before paperwork finishes",

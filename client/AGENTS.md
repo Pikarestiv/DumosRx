@@ -8611,7 +8611,16 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     `STORAGE_KEYS.scanCameraDeviceId`), decodes the centre band of the frame about
     8 times a second, torch only when `getCapabilities().torch`, stops every
     track on unmount and on `visibilitychange` to hidden and restarts when
-    visible. Decoder per DEC-023 (`lib/barcode/`): native `BarcodeDetector` only
+    visible. Each start takes a token and `stop()` bumps it, so a stream or
+    decoder that resolves after a hide/show or unmount is stopped/disposed and
+    only one stream is ever live. `MAX_CONSECUTIVE_DECODE_FAILURES` (5) thrown
+    `detect()` errors in a row (worker/wasm failed to load; an empty frame is
+    not a failure) stop the stream, drop the decoder and set status `error`,
+    which `BarcodeCamera` shows as "The camera scanner could not start" and the
+    dialog as "Couldn't start the camera" + Try Again. `BarcodeCamera` re-applies
+    the `torchOn` prop whenever status becomes `running`, so a hide/show keeps
+    the torch matching the button. Lifecycle tests:
+    `barcode-camera-lifecycle.test.tsx`. Decoder per DEC-023 (`lib/barcode/`): native `BarcodeDetector` only
     when `getSupportedFormats()` covers every format in `SCAN_FORMATS`
     (EAN-13/8, UPC-A/E, Code128, DataMatrix), otherwise the `barcode-detector`
     ponyfill in a module Web Worker (`zxing-decoder.worker.ts`). The worker's
@@ -8620,7 +8629,9 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     is upgraded, copy the new `node_modules/zxing-wasm/dist/reader/zxing_reader.wasm`
     into a new version folder** (`scan-decoder-selection.test.ts` fails on a
     hash mismatch). Turbopack also emits a raw copy of the worker source under
-    `out/_next/static/media/`, which is why `tsconfig.json` excludes `out`.
+    `out/_next/static/media/` (unused; the real worker is a bundled chunk),
+    which is why `tsconfig.json` excludes `out` and
+    `scripts/generate-precache-manifest.ts` skips `.ts` files.
   - **Tauri macOS camera permission:** `src-tauri/Info.plist` carries
     `NSCameraUsageDescription`; Tauri 2 merges that file into the bundle's
     Info.plist automatically. The app is not notarized with the hardened
@@ -8635,7 +8646,9 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     chip, sound, Exit scan mode), then the camera card (switch camera when more
     than one, Pause/Resume camera, which unmounts `BarcodeCamera` and so stops
     its tracks; toast bottom-left), the `ScanModeBarcodeInput` card (submits
-    through `handleScannedCode(code, "manual")`, not deduped) and `ScanModeLog`
+    through `handleScannedCode(code, "manual")`, not deduped, on Enter or on
+    Tab when it holds a code, so Tab-terminating scanners work while it has
+    focus; Tab or Shift+Tab with an empty box moves focus as normal) and `ScanModeLog`
     (last `SCAN_LOG_LIMIT` = 10 outcomes, `HH:mm:ss`, `+n`, stock results,
     unknown codes in red with a Link action); the left area scrolls on its own.
     **The right column is the main POS `POSCartPanels` unchanged** (Current

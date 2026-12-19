@@ -96,6 +96,30 @@ describe("POS scan mode desktop layout", () => {
     expect(logRows()[0].textContent).toContain("9911");
   });
 
+  it("adds a code once when a scanner ends it with Tab in the barcode box, keeping focus there", () => {
+    render(<ScanModeHarness />);
+    const box = within(screen.getByRole("form", { name: "Barcode" })).getByLabelText("Barcode") as HTMLInputElement;
+    box.focus();
+    fireEvent.change(box, { target: { value: "222" } });
+
+    const tabAllowed = fireEvent.keyDown(box, { key: "Tab" });
+
+    expect(tabAllowed).toBe(false);
+    expect(screen.getByText("1 item")).toBeTruthy();
+    expect(box.value).toBe("");
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("lets Tab move focus normally when the barcode box is empty", () => {
+    render(<ScanModeHarness />);
+    const box = within(screen.getByRole("form", { name: "Barcode" })).getByLabelText("Barcode");
+    box.focus();
+
+    expect(fireEvent.keyDown(box, { key: "Tab" })).toBe(true);
+    expect(fireEvent.keyDown(box, { key: "Tab", shiftKey: true })).toBe(true);
+    expect(logRows()).toHaveLength(0);
+  });
+
   it("pauses and resumes the camera while the barcode box keeps working", () => {
     render(<ScanModeHarness />);
     fireEvent.click(screen.getByRole("button", { name: "Pause camera" }));

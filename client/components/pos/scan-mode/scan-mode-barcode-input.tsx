@@ -13,15 +13,20 @@ export function ScanModeBarcodeInput({ onSubmit }: ScanModeBarcodeInputProps) {
   const inputId = useId();
   const [value, setValue] = useState("");
 
+  const submit = () => {
+    if (!value.trim()) return false;
+    onSubmit(value);
+    setValue("");
+    return true;
+  };
+
   return (
     <form
       aria-label="Barcode"
       className={`${SCAN_MODE_CARD} p-5`}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!value.trim()) return;
-        onSubmit(value);
-        setValue("");
+        submit();
       }}
     >
       <label htmlFor={inputId} className="text-sm font-semibold">
@@ -32,6 +37,9 @@ export function ScanModeBarcodeInput({ onSubmit }: ScanModeBarcodeInputProps) {
           id={inputId}
           value={value}
           onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Tab" && !event.shiftKey && submit()) event.preventDefault();
+          }}
           autoFocus
           autoComplete="off"
           spellCheck={false}

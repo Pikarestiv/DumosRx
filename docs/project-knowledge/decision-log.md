@@ -178,3 +178,12 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Decision:** the owner Daily Close tab lands on today's day page; the list of days is one tap away ("All days", `view=days`). Supersedes the round-2/3 list-first landing in DEC-020/DEC-021.
 - **Why:** most visits ask "how did today go?"; the arrows cover yesterday; the list is for scanning a period.
 - **Canonical Docs:** `docs/superpowers/specs/2026-12-15-reports-redesign-design.md` (Round 4), `client/AGENTS.md` ("Daily Close lands on today").
+
+### DEC-023 — POS scan mode: camera decoder choice
+- **Date:** 2026-12-19
+- **Status:** Proposed (branch `feat/pos-scan-mode`; confirm with a device spike before adopting)
+- **Decision:** Scan mode gets its own camera component built on the `barcode-detector` ponyfill (native `BarcodeDetector` where the browser has it, `zxing-wasm` otherwise), reading frames from our own `<video>` and decoding only the scan-frame crop. The shared `CameraScannerDialog` (html5-qrcode) is **not** edited: it is also used by the product form and the stock-batch audit ledger step, and keeps working unchanged. Migrating those callers is a separate follow-up once the new scanner is proven.
+- **Why:** html5-qrcode is a JS port of ZXing that went from 2.3.8 (2023-04) to 2.3.9 (2026-12-06) with nothing between, so it is not abandoned but is effectively unmaintained. Decoding runs on the main thread in JS, which is slow on low-end phones and weak at continuous 1D scanning. `zxing-wasm` is actively released and decodes in WASM. The ponyfill gives native speed on Chrome/Android and the same API everywhere else (Safari/iOS and the Tauri WKWebView have no native detector).
+- **Constraints:** the `zxing-wasm` `.wasm` file defaults to a CDN fetch; it must be self-hosted and precached so scanning works offline. Restrict formats to EAN-13/EAN-8/UPC-A/UPC-E/Code128. Add no dependency until the spike confirms the gain.
+- **Spike (before adopting):** compare html5-qrcode and `barcode-detector` on one low-end Android and one iPhone, with the same 10 real product barcodes: time to first read, misreads, and CPU while holding a code in frame.
+- **Canonical Docs:** `client/components/pos/camera-scanner-dialog.tsx` (existing), `refs/UI-UX-focused-redesigns/pos-scan-redesign-191226-103457/CLAUDE-CODE-PROMPT.md`.

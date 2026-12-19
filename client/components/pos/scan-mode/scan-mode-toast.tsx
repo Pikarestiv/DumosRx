@@ -40,7 +40,7 @@ function ToastBody({ toast, currencyCode, onUndo }: { toast: ScanToastState; cur
   const { title, detail } = useToastText(toast, currencyCode);
   const success = toast.outcome.kind === "added";
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+    <div className="flex items-center gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-3 text-foreground shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <span
         aria-hidden="true"
         className={cn(

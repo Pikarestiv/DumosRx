@@ -8565,7 +8565,67 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
 
 ## Barcode Scanning on the POS
 
-- **Camera scanner (`components/pos/camera-scanner-dialog.tsx`):** on open it
+- **Camera scan mode (`components/pos/scan-mode/`, 2026-12-19, phase 1 of
+  `refs/UI-UX-focused-redesigns/pos-scan-redesign-191226-103457/CLAUDE-CODE-PROMPT.md`):**
+  the POS header Scan button, the mobile search scan button and
+  `/pos?action=scan` open a full-screen scan mode (`isMobileScannerOpen` in
+  `usePOSSystem`, rendered by `POSScanModeHost`) instead of the one-shot
+  `CameraScannerDialog`. It stays open after each scan and shows the live cart
+  (the same `usePOSCartStore`, rows are `POSCartItem` with `canIncrease` off at
+  the product's stock), the existing `POSCustomerSelector`, Total and Checkout
+  (Checkout closes scan mode and opens the unchanged payment dialog; closing
+  keeps the cart).
+  - **Pipeline (`lib/pos/scan-pipeline.ts`, pure):** `resolveScan` trims the code
+    (letters kept), matches through `findScanMatches` (the same barcode /
+    batch_number / GS1 candidates `usePOSScan` uses) and returns `unknown`,
+    `multiple_matches`, `addon_only`, `out_of_stock`, `insufficient_stock` or
+    `match`. The stock check mirrors `validateDemandIncrease` and lets a
+    zero-stock product through only when a spot-sourced line for it is already
+    in the cart, so scan mode never opens the spot-sourcing dialog.
+    `usePOSScanMode.handleScannedCode(code, source)` runs a `match` through the
+    normal `handleAddToCart(product, { quiet: true })` (`quiet` only skips the
+    "added to cart" sonner toast) and diffs the cart store before/after
+    (`diffScanAdd`) to get `added` with the exact line and delta, or
+    `not_added` when an existing rule refused it or opened a picker (that rule's
+    own toast explains why). Undo applies `undoScanAdd`, which subtracts that
+    delta, so a later manual bump on the same line survives.
+  - **Camera dedupe (`lib/pos/camera-dedupe.ts`):** `CAMERA_DUPLICATE_WINDOW_MS`
+    (1000). A camera code is accepted again only after it has gone undecoded for
+    the whole window; every decode resets it. `hid`/`manual` are not deduped.
+  - **Feedback (`lib/pos/scan-feedback.ts`):** one shared `AudioContext`,
+    created/resumed by `primeScanAudio()` inside the tap that opens scan mode
+    (and on any pointerdown inside it, for the `?action=scan` entry). Added = one
+    1800 Hz square beep (90 ms); errors = 420 Hz then 300 Hz. `navigator.vibrate`
+    only where it exists. The sound toggle is per device in
+    `STORAGE_KEYS.scanModeSound`. Frame flash 700 ms, one replaced
+    `role="status"` toast that hides after 3.5 s, row highlight via
+    `useRevealChangedCartLine`, scan line hidden under reduced motion.
+  - **Camera (`components/scanner/barcode-camera.tsx` + `lib/hooks/use-barcode-camera.ts`):**
+    reusable, no POS knowledge (`onScan`, `formats`, `paused`, `torchOn`). Own
+    `<video>` + `getUserMedia` (environment camera, last `deviceId` remembered in
+    `STORAGE_KEYS.scanCameraDeviceId`), decodes the centre band of the frame about
+    8 times a second, torch only when `getCapabilities().torch`, stops every
+    track on unmount and on `visibilitychange` to hidden and restarts when
+    visible. Decoder per DEC-023 (`lib/barcode/`): native `BarcodeDetector` only
+    when `getSupportedFormats()` covers every format in `SCAN_FORMATS`
+    (EAN-13/8, UPC-A/E, Code128, DataMatrix), otherwise the `barcode-detector`
+    ponyfill in a module Web Worker (`zxing-decoder.worker.ts`). The worker's
+    `.wasm` is self-hosted at `public/vendor/zxing-wasm/<ZXING_WASM_VERSION>/zxing_reader.wasm`
+    and so lands in the precache manifest; **when `barcode-detector`/`zxing-wasm`
+    is upgraded, copy the new `node_modules/zxing-wasm/dist/reader/zxing_reader.wasm`
+    into a new version folder** (`scan-decoder-selection.test.ts` fails on a
+    hash mismatch). Turbopack also emits a raw copy of the worker source under
+    `out/_next/static/media/`, which is why `tsconfig.json` excludes `out`.
+  - **Width-safe structure:** `POSScanMode` is a shell (header, body with
+    `ScanModeCameraPanel` then `ScanModeCart`); phase 3's two-column desktop
+    layout (camera, barcode input and scan log left, cart right) should change
+    the body's flex direction and add panels rather than rewrite these pieces.
+  - Not yet built (phases 2-3): unknown-barcode sheet and Link flow,
+    multi-match picker inside scan mode (multiple matches still open the
+    existing `BarcodeDisambiguationDialog`, and decoding pauses while it, the
+    spot-source or add-on dialog is open), HID scans while scan mode is open (the
+    wedge stays disabled while `isMobileScannerOpen`), desktop layout, scan log.
+- **Camera scanner dialog (`components/pos/camera-scanner-dialog.tsx`, product form and stock audit only since 2026-12-19):** on open it
   asks `navigator.permissions.query({ name: "camera" })`. `granted` starts the
   camera straight away; `denied` shows the denied screen; `prompt` keeps the
   "Enable Camera" screen, so the browser's own prompt only ever follows a tap.
@@ -8590,7 +8650,7 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
   **including the POS search input, which keeps its own Enter path in
   `usePOSScan.handleKeyPress`** (exactly one path fires), for Ctrl/Alt/Meta
   chords, while any `[role=dialog]`/`[role=alertdialog]` is in the DOM, and
-  while payment, receipt, camera scanner or spot sourcing is open.
+  while payment, receipt, scan mode, spot sourcing or the add-on picker is open.
   `handleScanSuccess` matches exactly (case-insensitive) on `barcode` or
   `batch_number`; no match shows a "No product found for barcode" error toast
   and leaves the cart alone.

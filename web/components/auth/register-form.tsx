@@ -36,7 +36,11 @@ export function RegisterForm() {
               Contact Support
             </Link>
           </Button>
-          <Button asChild variant="outline" className="flex-1 h-11 border-white/20 text-white hover:bg-white/10">
+          <Button
+            asChild
+            variant="outline"
+            className="flex-1 h-11 bg-white/10 border-white/20 text-white hover:bg-white/20 hover:text-white"
+          >
             <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("New DumosRx Account Request")}`}>
               <Mail className="mr-2 h-4 w-4" />
               Email Us

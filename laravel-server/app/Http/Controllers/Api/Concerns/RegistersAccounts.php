@@ -29,6 +29,13 @@ trait RegistersAccounts
         return $configured === true || $configured === 'true' || $configured === 1 || $configured === '1';
     }
 
+    private function isPublicRegistrationEnabled(): bool
+    {
+        $configured = \App\Models\SystemConfig::getVal('public_registration_enabled', true);
+
+        return ! ($configured === false || $configured === 'false' || $configured === 0 || $configured === '0');
+    }
+
     #[OA\Post(
         path: '/register',
         summary: 'Register a new user (optionally creating a store)',
@@ -60,6 +67,13 @@ trait RegistersAccounts
     )]
     public function register(Request $request)
     {
+        if (! $this->isPublicRegistrationEnabled()) {
+            return response()->json([
+                'message' => 'Self-serve account creation is currently paused. Please contact our team at support@dumosrx.com to get started.',
+                'error' => 'registration_disabled',
+            ], 403);
+        }
+
         $request->validate([
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\SuperAdminAlertMail;
+use App\Models\SystemConfig;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -60,5 +61,36 @@ class RegistrationRoleGuardTest extends TestCase
         Mail::assertSent(SuperAdminAlertMail::class, function (SuperAdminAlertMail $mail) {
             return str_contains($mail->alertTitle, 'bare-user@dumosrx.com');
         });
+    }
+
+    public function test_public_registration_can_be_paused_via_system_config(): void
+    {
+        SystemConfig::setVal('public_registration_enabled', false);
+
+        $this->getJson('/api/v1/system-configs/public_registration_enabled')
+            ->assertOk()
+            ->assertJsonPath('data', false);
+
+        $this->postJson('/api/v1/register', [
+            'first_name' => 'Paused',
+            'last_name' => 'User',
+            'email' => 'paused@dumosrx.com',
+            'password' => 'password123',
+            'store_name' => 'Paused Store',
+        ])
+            ->assertStatus(403)
+            ->assertJsonPath('error', 'registration_disabled');
+
+        $this->assertDatabaseMissing('users', ['email' => 'paused@dumosrx.com']);
+
+        SystemConfig::setVal('public_registration_enabled', true);
+
+        $this->postJson('/api/v1/register', [
+            'first_name' => 'Resumed',
+            'last_name' => 'User',
+            'email' => 'resumed@dumosrx.com',
+            'password' => 'password123',
+            'store_name' => 'Resumed Store',
+        ])->assertStatus(201);
     }
 }

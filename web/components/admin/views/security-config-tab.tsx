@@ -5,41 +5,65 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, RefreshCw, Loader2, ShieldCheck, MailWarning } from "lucide-react";
+import { Save, RefreshCw, Loader2, ShieldCheck, MailWarning, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useSystemConfig, useUpdateSystemConfigMutation } from "@/lib/api/hooks";
 import { ConfigLoadError } from "./config-load-error";
 
+function isConfigEnabled(value: unknown, defaultValue: boolean): boolean {
+  if (value === undefined || value === null) return defaultValue;
+  return !(value === false || value === "false" || value === 0 || value === "0");
+}
+
 export function SecurityConfigTab() {
   const {
-    data: serverConfig,
-    isLoading,
-    isError,
-    error,
-    refetch,
+    data: verificationConfig,
+    isLoading: verificationLoading,
+    isError: verificationIsError,
+    error: verificationError,
+    refetch: refetchVerification,
   } = useSystemConfig("require_email_verification");
+  const {
+    data: registrationConfig,
+    isLoading: registrationLoading,
+    isError: registrationIsError,
+    error: registrationError,
+    refetch: refetchRegistration,
+  } = useSystemConfig("public_registration_enabled");
   const updateMutation = useUpdateSystemConfigMutation();
 
   const [requireVerification, setRequireVerification] = useState(false);
-  const [prevServerConfig, setPrevServerConfig] = useState(serverConfig);
+  const [prevVerificationConfig, setPrevVerificationConfig] = useState(verificationConfig);
+  const [allowPublicRegistration, setAllowPublicRegistration] = useState(true);
+  const [prevRegistrationConfig, setPrevRegistrationConfig] = useState(registrationConfig);
 
-  if (serverConfig !== prevServerConfig) {
-    setPrevServerConfig(serverConfig);
-    if (serverConfig !== undefined && serverConfig !== null) {
-      setRequireVerification(Boolean(serverConfig));
+  if (verificationConfig !== prevVerificationConfig) {
+    setPrevVerificationConfig(verificationConfig);
+    if (verificationConfig !== undefined && verificationConfig !== null) {
+      setRequireVerification(isConfigEnabled(verificationConfig, false));
+    }
+  }
+
+  if (registrationConfig !== prevRegistrationConfig) {
+    setPrevRegistrationConfig(registrationConfig);
+    if (registrationConfig !== undefined && registrationConfig !== null) {
+      setAllowPublicRegistration(isConfigEnabled(registrationConfig, true));
     }
   }
 
   const handleSave = async () => {
     try {
-      await updateMutation.mutateAsync({ key: "require_email_verification", value: requireVerification });
+      await Promise.all([
+        updateMutation.mutateAsync({ key: "require_email_verification", value: requireVerification }),
+        updateMutation.mutateAsync({ key: "public_registration_enabled", value: allowPublicRegistration }),
+      ]);
       toast.success("Security configuration saved successfully!");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to save configuration");
     }
   };
 
-  if (isLoading) {
+  if (verificationLoading || registrationLoading) {
     return (
       <div className="flex items-center justify-center p-12">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -47,15 +71,15 @@ export function SecurityConfigTab() {
     );
   }
 
-  // Without this the toggle renders at its `useState(false)` initial value
-  // after a failed fetch, and Save pushes `false` over a stored `true` -
-  // silently switching email verification off platform-wide.
-  if (isError) {
+  if (verificationIsError || registrationIsError) {
     return (
       <ConfigLoadError
         label="security configuration"
-        error={error}
-        onRetry={() => void refetch()}
+        error={verificationError ?? registrationError}
+        onRetry={() => {
+          void refetchVerification();
+          void refetchRegistration();
+        }}
       />
     );
   }
@@ -73,9 +97,9 @@ export function SecurityConfigTab() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex flex-row items-center justify-between rounded-lg border p-4">
+          <div className="flex flex-row items-center justify-between gap-4 rounded-lg border p-4">
             <div className="space-y-0.5">
-              <Label className="text-base flex items-center gap-2">
+              <Label htmlFor="require-email-verification" className="text-base flex items-center gap-2">
                 <MailWarning className="h-4 w-4 text-amber-500" />
                 Require Email Verification
               </Label>
@@ -84,8 +108,26 @@ export function SecurityConfigTab() {
               </div>
             </div>
             <Switch
+              id="require-email-verification"
               checked={requireVerification}
               onCheckedChange={setRequireVerification}
+            />
+          </div>
+
+          <div className="flex flex-row items-center justify-between gap-4 rounded-lg border p-4">
+            <div className="space-y-0.5">
+              <Label htmlFor="allow-public-registration" className="text-base flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-emerald-600" />
+                Allow Public Self-Registration
+              </Label>
+              <div className="text-sm text-muted-foreground">
+                When disabled, self-serve account creation is paused and visitors are shown a Contact Us notice. Admin-created stores and onboarding links continue to work.
+              </div>
+            </div>
+            <Switch
+              id="allow-public-registration"
+              checked={allowPublicRegistration}
+              onCheckedChange={setAllowPublicRegistration}
             />
           </div>
         </CardContent>

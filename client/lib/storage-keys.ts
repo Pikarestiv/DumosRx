@@ -34,6 +34,8 @@ export const STORAGE_KEYS = {
   receiptPaperSize: "receipt_paper_size",
   labelPrintLayout: "label_print_layout",
   cameraScannerAllowed: "camera_scanner_allowed",
+  scanCameraDeviceId: "drx_scan_camera_device_id",
+  scanModeSound: "drx_scan_mode_sound",
   recentDownloads: "drx_recent_downloads",
   exportColumns: "drx_export_columns",
   chunkReloadGuard: "chunk-error-reload-attempted",

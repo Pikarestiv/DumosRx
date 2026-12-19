@@ -248,7 +248,7 @@ export function usePOSCart(products: Product[]) {
       setCart((prev) => [...prev, ...newLines]);
       if (options?.isSpotSourced) {
         toast.success(`${displayName(product.name)} added as spot-sourced`);
-      } else if (product.stock > 0 || untracked) {
+      } else if (!options?.quiet && (product.stock > 0 || untracked)) {
         toast.success(`${displayName(product.name)} added to cart`);
       }
       return true;

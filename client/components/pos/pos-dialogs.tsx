@@ -1,5 +1,4 @@
 import React from "react";
-import { CameraScannerDialog } from "./camera-scanner-dialog";
 import { POSPaymentDialog } from "./pos-payment-dialog";
 import { POSReceiptDialog } from "./pos-receipt-dialog";
 import { ReturnDialog } from "./return-dialog";
@@ -19,9 +18,6 @@ type PaymentMethod = "cash" | "card" | "transfer" | "credit" | "mixed";
 type PaymentSplit = { method: string; amount: number; accountId?: string };
 
 interface POSDialogsProps {
-  isMobileScannerOpen: boolean;
-  setIsMobileScannerOpen: (open: boolean) => void;
-  handleScanSuccess: (scannedBarcode: string) => void;
   showPaymentDialog: boolean;
   setShowPaymentDialog: (show: boolean) => void;
   total: number;
@@ -66,9 +62,6 @@ interface POSDialogsProps {
 }
 
 export function POSDialogs({
-  isMobileScannerOpen,
-  setIsMobileScannerOpen,
-  handleScanSuccess,
   showPaymentDialog,
   setShowPaymentDialog,
   total,
@@ -126,11 +119,6 @@ export function POSDialogs({
 
   return (
     <>
-      <CameraScannerDialog
-        isOpen={isMobileScannerOpen}
-        onClose={() => setIsMobileScannerOpen(false)}
-        onScanSuccess={handleScanSuccess}
-      />
       <POSPaymentDialog
         showPaymentDialog={showPaymentDialog}
         setShowPaymentDialog={setShowPaymentDialog}

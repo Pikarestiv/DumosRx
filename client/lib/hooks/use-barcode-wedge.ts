@@ -7,7 +7,7 @@ const OPEN_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
 
 interface UseBarcodeWedgeOptions {
   onScan: (code: string) => void;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
   disabled?: boolean;
 }
 
@@ -33,7 +33,7 @@ export function useBarcodeWedge({ onScan, searchInputRef, disabled = false }: Us
 
       if (
         event.ctrlKey || event.altKey || event.metaKey ||
-        event.target === searchInputRef.current ||
+        (searchInputRef && event.target === searchInputRef.current) ||
         isEditableTarget(event.target) ||
         document.querySelector(OPEN_DIALOG_SELECTOR)
       ) {

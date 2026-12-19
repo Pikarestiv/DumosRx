@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DumosRx POS · Scan mode (mobile)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B3B7A}a:hover{color:#082B59}
+button{font-family:inherit;cursor:pointer}
+@keyframes sweep{from{transform:translateY(-44px)}to{transform:translateY(44px)}}
+.sweep{animation:sweep 1.6s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){.sweep{animation:none}}
+</style>
+</head>
+<body>
+<!-- Prototype: tap the camera area to simulate scans. Repeats add +1; one code in the sequence is unknown. -->
+<div style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #0E1217; font-family: Inter, system-ui, sans-serif; color: #111827; overflow: hidden; position: relative">
+
+  <div style="height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; color: #fff; flex-shrink: 0">
+    <button aria-label="Close scanner and return to POS" style="width: 44px; height: 44px; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div style="display: flex; flex-direction: column; align-items: center">
+      <span style="font-size: 16px; font-weight: 600">Scan items</span>
+      <span style="font-size: 12px; color: #A7B0BE">Pikalocal Store</span>
+    </div>
+    <div style="display: flex">
+      <button id="soundBtn" aria-label="Mute scan sound" style="width: 44px; height: 44px; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center">
+        <span id="icoOn" style="display:flex"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+        <span id="icoOff" style="display:none"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg></span>
+      </button>
+      <button aria-label="Turn on torch" style="width: 44px; height: 44px; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <button id="camera" aria-label="Simulate a barcode scan" style="height: 300px; flex-shrink: 0; border: 0; padding: 0; background: #161B22; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 40px; box-sizing: border-box; gap: 14px; overflow: hidden">
+    <div style="position: absolute; width: 250px; height: 170px; background: #D9D3C4; border-radius: 10px; transform: rotate(-4deg); opacity: 0.55; top: 16px"></div>
+    <div style="position: absolute; width: 150px; height: 64px; top: 68px; background: #F3F1EA; border-radius: 4px; opacity: 0.8; display: flex; align-items: center; justify-content: center; transform: rotate(-4deg)">
+      <div style="width: 124px; height: 44px; background: repeating-linear-gradient(90deg, #1b1b1b 0 2px, transparent 2px 4px, #1b1b1b 4px 5px, transparent 5px 8px, #1b1b1b 8px 11px, transparent 11px 13px)"></div>
+    </div>
+    <div id="frame" style="width: 290px; height: 120px; border: 3px solid rgba(255,255,255,0.92); border-radius: 16px; position: relative; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 999px rgba(9,12,16,0.45); transition: border-color 0.15s">
+      <div id="line" class="sweep" style="width: 250px; height: 2px; background: #22C55E; border-radius: 2px; opacity: 0.9"></div>
+    </div>
+    <span style="position: relative; font-size: 13px; color: #D5DAE1">Hold steady over the barcode</span>
+  </button>
+
+  
+    <div id="toast" role="status" aria-live="polite" style="position: absolute; top: 268px; left: 14px; right: 14px; z-index: 3; background: #fff; border-radius: 14px; padding: 10px 8px 10px 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.28)">
+      <div id="toastIcon" style="width: 30px; height: 30px; border-radius: 15px; background: #16A34A; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+        <span id="tOk" style="display:flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg></span>
+        <span id="tBad" style="display:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/></svg></span>
+      </div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <span style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis" id="toastTitle">Added Emzor Paracetamol 500mg</span>
+        <span style="font-size: 12px; color: #6B7280" id="toastSub">₦350 · now 2 in cart</span>
+      </div>
+      <button id="toastBtn" style="height: 44px; padding: 0 12px; border: 0; background: transparent; color: #0B3B7A; font-size: 14px; font-weight: 600">Undo</button>
+    </div>
+
+  <div style="flex: 1; min-height: 0; margin-top: -16px; background: #fff; border-radius: 20px 20px 0 0; display: flex; flex-direction: column; position: relative; z-index: 2">
+    <div style="padding: 32px 16px 6px; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; align-items: baseline; gap: 8px">
+        <h1 style="margin: 0; font-size: 18px; font-weight: 700">Cart</h1>
+        <span style="font-size: 13px; color: #6B7280" id="count">4 items</span>
+      </div>
+      <button style="height: 36px; padding: 0 12px; border: 1px solid #E5E7EB; border-radius: 18px; background: #fff; font-size: 13px; color: #374151; display: flex; align-items: center; gap: 6px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        Walk-in customer
+      </button>
+    </div>
+    <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px">
+      <div id="list"></div>
+    </div>
+    <div style="padding: 12px 16px 22px; border-top: 1px solid #E5E7EB; display: flex; align-items: center; gap: 16px; background: #fff">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 12px; color: #6B7280">Total</span>
+        <span style="font-size: 22px; font-weight: 700; letter-spacing: -0.01em" id="total">₦4,800</span>
+      </div>
+      <button style="flex: 1; height: 52px; border: 0; border-radius: 14px; background: #0B3B7A; color: #fff; font-size: 16px; font-weight: 600">Checkout</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const P = {
+  p1: { name: 'Emzor Paracetamol 500mg', meta: '12 tabs', price: 350 },
+  p2: { name: 'Vitamin C 1000mg', meta: 'Tube of 20', price: 1500 },
+  p3: { name: 'Peak Milk Full Cream 400g', meta: 'Tin', price: 2600 },
+  p4: { name: 'Dettol Antiseptic 250ml', meta: 'Bottle', price: 2100 }
+};
+const SEQ = ['p4', 'p1', 'unknown', 'p2', 'p1', 'p3'];
+const S = { cart: [{ id: 'p1', qty: 2 }, { id: 'p2', qty: 1 }, { id: 'p3', qty: 1 }], toast: { kind: 'ok', id: 'p1' }, flash: '', hl: 'p1', step: 0, sound: true };
+const $ = (id) => document.getElementById(id);
+const money = (n) => '₦' + n.toLocaleString('en-NG');
+let ac, toastTimer, flashTimer;
+
+function beep(ok) {
+  if (!S.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const now = ac.currentTime;
+    (ok ? [[1800, 0, 0.09]] : [[420, 0, 0.12], [300, 0.17, 0.16]]).forEach(([f, t, d]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + t);
+      g.gain.exponentialRampToValueAtTime(0.12, now + t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + t + d);
+      o.connect(g); g.connect(ac.destination);
+      o.start(now + t); o.stop(now + t + d + 0.02);
+    });
+    if (navigator.vibrate) navigator.vibrate(ok ? 40 : [60, 60, 60]);
+  } catch (e) {}
+}
+function setQty(id, delta) {
+  const cart = S.cart.map(l => l.id === id ? { ...l, qty: l.qty + delta } : l).filter(l => l.qty > 0);
+  if (delta > 0 && !cart.find(l => l.id === id)) cart.push({ id, qty: 1 });
+  S.cart = cart;
+}
+function render() {
+  $('list').innerHTML = S.cart.map(l => {
+    const p = P[l.id];
+    const it = { id: l.id, name: p.name, meta: p.meta, unit: money(p.price), qty: l.qty, total: money(p.price * l.qty), rowBg: S.hl === l.id ? '#EAF1FF' : '#FFFFFF' };
+    return `<div style="display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid #F1F2F4; border-radius: 10px; background: ${it.rowBg}; transition: background-color 0.4s">
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.3">${it.name}</span>
+            <span style="font-size: 12px; color: #6B7280">${it.unit} · ${it.meta}</span>
+          </div>
+          <div style="display: flex; align-items: center; border: 1px solid #E5E7EB; border-radius: 12px; height: 40px">
+            <button data-dec="${it.id}" aria-label="Remove one" style="width: 40px; height: 40px; border: 0; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+            </button>
+            <span style="width: 22px; text-align: center; font-size: 15px; font-weight: 600">${it.qty}</span>
+            <button data-inc="${it.id}" aria-label="Add one" style="width: 40px; height: 40px; border: 0; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <span style="width: 72px; text-align: right; font-size: 14px; font-weight: 600">${it.total}</span>
+        </div>`;
+  }).join('');
+  const count = S.cart.reduce((a, l) => a + l.qty, 0);
+  $('count').textContent = count + (count === 1 ? ' item' : ' items');
+  $('total').textContent = money(S.cart.reduce((a, l) => a + P[l.id].price * l.qty, 0));
+  $('frame').style.borderColor = S.flash === 'ok' ? '#22C55E' : S.flash === 'bad' ? '#EF4444' : 'rgba(255,255,255,0.92)';
+  $('line').style.background = S.flash === 'bad' ? '#EF4444' : '#22C55E';
+  const t = S.toast;
+  $('toast').style.display = t ? 'flex' : 'none';
+  if (t) {
+    const ok = t.kind === 'ok';
+    const line = ok ? S.cart.find(l => l.id === t.id) : null;
+    $('toastIcon').style.background = ok ? '#16A34A' : '#DC2626';
+    $('tOk').style.display = ok ? 'flex' : 'none';
+    $('tBad').style.display = ok ? 'none' : 'flex';
+    $('toastTitle').textContent = ok ? 'Added ' + P[t.id].name : 'Not in your products';
+    $('toastSub').textContent = ok ? money(P[t.id].price) + ' · now ' + (line ? line.qty : 0) + ' in cart' : 'Barcode ' + t.code;
+    $('toastBtn').textContent = ok ? 'Undo' : 'Link';
+  }
+  $('icoOn').style.display = S.sound ? 'flex' : 'none';
+  $('icoOff').style.display = S.sound ? 'none' : 'flex';
+  $('soundBtn').setAttribute('aria-label', S.sound ? 'Mute scan sound' : 'Turn on scan sound');
+}
+function scan() {
+  const code = SEQ[S.step % SEQ.length];
+  S.step++;
+  if (code === 'unknown') { beep(false); Object.assign(S, { flash: 'bad', hl: '', toast: { kind: 'bad', code: '6154000123457' } }); }
+  else { beep(true); setQty(code, 1); Object.assign(S, { flash: 'ok', hl: code, toast: { kind: 'ok', id: code } }); }
+  render();
+  clearTimeout(flashTimer); flashTimer = setTimeout(() => { S.flash = ''; S.hl = ''; render(); }, 700);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 3500);
+}
+$('camera').addEventListener('click', scan);
+$('soundBtn').addEventListener('click', () => { S.sound = !S.sound; render(); });
+$('toastBtn').addEventListener('click', () => {
+  if (S.toast && S.toast.kind === 'ok') setQty(S.toast.id, -1);
+  S.toast = null; render();
+});
+$('list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.inc) setQty(b.dataset.inc, 1);
+  if (b.dataset.dec) setQty(b.dataset.dec, -1);
+  render();
+});
+render();
+</script>
+
+</body>
+</html>

@@ -1,5 +1,6 @@
 "use client";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { SaleWithDetails } from "@/lib/types/sale";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { usePOSSystem } from "@/lib/hooks/use-pos-system";
@@ -14,12 +15,17 @@ import { POSDialogs } from "./pos-dialogs";
 import { POSCartPanels } from "./pos-cart-panels";
 import { SpotSourceDialog } from "./spot-source-dialog";
 import { BarcodeDisambiguationDialog } from "./barcode-disambiguation-dialog";
+import { POSScanModeHost } from "./scan-mode/pos-scan-mode-host";
+import { primeScanAudio } from "@/lib/pos/scan-feedback";
 import { PullToRefreshIndicator } from "@/components/ui/pull-to-refresh-indicator";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useBarcodeWedge } from "@/lib/hooks/use-barcode-wedge";
+import { useHidScannerStore } from "@/lib/hooks/use-hid-scanner-seen";
 import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
+import { useCartLineLimitNote } from "@/lib/hooks/use-cart-line-limit-note";
 
 export function POSSystem() {
+  const pos = usePOSSystem();
   const {
     t, storeProfile, vatPercentage, searchInputRef, activeTab, handleTabChange,
     searchTerm, setSearchTerm, categoryFilter, setCategoryFilter,
@@ -106,11 +112,15 @@ export function POSSystem() {
     disambiguationProducts,
     setDisambiguationProducts,
     disambiguationBarcode,
-  } = usePOSSystem();
+  } = pos;
 
   useUnsavedWork(cart.length > 0 || showPaymentDialog);
+  const lineLimitNote = useCartLineLimitNote(cart, products, canSellWithoutStock);
   useBarcodeWedge({
-    onScan: handleScanSuccess,
+    onScan: (code) => {
+      useHidScannerStore.getState().markSeen();
+      handleScanSuccess(code);
+    },
     searchInputRef,
     disabled: showPaymentDialog || showReceiptDialog || isMobileScannerOpen || Boolean(spotSourceProduct) || Boolean(addonPickerTarget),
   });
@@ -130,8 +140,18 @@ export function POSSystem() {
     [setSaleToReturn, setShowReturnDialog],
   );
 
+  const openScanMode = (open = true) => {
+    if (open) primeScanAudio();
+    setIsMobileScannerOpen(open);
+  };
+  const searchParams = useSearchParams();
+  const [handledScanParams, setHandledScanParams] = useState<typeof searchParams | null>(null);
+  if (searchParams?.get("action") === "scan" && handledScanParams !== searchParams) {
+    setHandledScanParams(searchParams);
+    setIsMobileScannerOpen(true);
+  }
+
   const posDialogProps = {
-    isMobileScannerOpen, setIsMobileScannerOpen, handleScanSuccess,
     showPaymentDialog, setShowPaymentDialog, total, paymentMethod, setPaymentMethod,
     amountPaid, setAmountPaid, selectedAccountId, setSelectedAccountId,
     paymentSplits, setPaymentSplits, saleNote, setSaleNote, processingPayment, handlePayment,
@@ -149,7 +169,7 @@ export function POSSystem() {
       className="flex flex-col lg:flex-row w-full overflow-hidden bg-background"
       style={{ height: "calc(var(--vv-height, 100dvh) - var(--tauri-top, env(safe-area-inset-top, 0px)))" }}
     >
-      {/* Left: header + tabs/products (full width on mobile, shrinks to make room for the cart on desktop) */}
+      <div className={isMobileScannerOpen ? "contents lg:hidden" : "contents"}>
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <POSLayoutHeader
           searchTerm={searchTerm}
@@ -158,7 +178,7 @@ export function POSSystem() {
           searchInputRef={searchInputRef}
           heldSalesCount={heldSalesCount}
           onOpenHeldSales={() => setShowHeldDialog(true)}
-          onScanSuccess={handleScanSuccess}
+          onOpenScanMode={() => openScanMode()}
           searchPlaceholder={
             resolvedTab === "services"
               ? "Search services (e.g. massage, styling)..."
@@ -202,7 +222,7 @@ export function POSSystem() {
                   searchTerm={searchTerm}
                   setSearchTerm={setSearchTerm}
                   handleKeyPress={handleKeyPress}
-                  setIsMobileScannerOpen={setIsMobileScannerOpen}
+                  setIsMobileScannerOpen={openScanMode}
                 />
 
                 <POSProductList
@@ -266,8 +286,8 @@ export function POSSystem() {
           </Tabs>
         </div>
       </div>
+      </div>
 
-      {/* Right: customer + cart, full page height (Desktop only) */}
       <POSCartPanels
         cart={cart}
         subtotal={subtotal}
@@ -302,7 +322,9 @@ export function POSSystem() {
         customers={customers}
         loadingCustomers={loadingCustomers}
         onSelectCustomer={setSelectedCustomer}
+        lineLimitNote={isMobileScannerOpen ? lineLimitNote : undefined}
       />
+      {isMobileScannerOpen && <POSScanModeHost pos={pos} />}
       <POSDialogs {...posDialogProps} />
       <SpotSourceDialog
         open={spotSourceProduct !== null}

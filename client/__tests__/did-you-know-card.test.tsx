@@ -173,8 +173,8 @@ describe("DidYouKnowCard & role/plan tip filtering", () => {
     const secondHeading = screen.getByRole("heading", { level: 2 }).textContent;
     expect(secondHeading).not.toBe(firstHeading);
 
-    // Cashier has multiple tips with process_sales; advance until the Pro-gated tip appears.
-    for (let i = 0; i < 8 && !screen.queryByText("Available only on Pro & Enterprise"); i += 1) {
+    // Tips are shuffled, so step through the whole visible set until the Pro-gated tip appears.
+    for (let i = 0; i < 60 &&!screen.queryByText("Available only on Pro & Enterprise"); i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Next feature tip" }));
     }
     expect(screen.getByText("Available only on Pro & Enterprise")).toBeTruthy();

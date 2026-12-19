@@ -21,6 +21,7 @@ function walk(dir: string, urls: string[]): void {
     }
     const rel = relative(OUT_DIR, fullPath).split(sep).join("/");
     if (!rel.includes("/") && EXCLUDED_ROOT_FILES.has(rel)) continue;
+    if (rel.endsWith(".ts")) continue;
     urls.push(`/${rel}`);
   }
 }

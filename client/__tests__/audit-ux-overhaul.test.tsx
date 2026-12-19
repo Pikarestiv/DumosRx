@@ -42,6 +42,8 @@ vi.mock("@tanstack/react-virtual", () => ({
   }),
 }));
 
+vi.mock("@/components/scanner/barcode-camera", () => import("./helpers/barcode-camera-stand-in"));
+
 import { AuditLedgerStep } from "@/components/stock-batch/audit-ledger-step";
 
 const multiLocItem: AuditItem = {
@@ -210,6 +212,21 @@ describe("Stock Audit UX Overhaul", () => {
     fireEvent.keyDown(searchInput, { key: "Enter" });
 
     expect(scrollToIndex).toHaveBeenCalledWith(1, { align: "center" });
+    expect(onCountRow).not.toHaveBeenCalled();
+  });
+
+  it("jumps to the matching row when the camera reads a code, and closes the scanner", async () => {
+    Object.defineProperty(navigator, "permissions", { configurable: true, value: undefined });
+    const onCountRow = vi.fn();
+    render(<StatefulLedgerHarness onCountRow={onCountRow} />);
+    scrollToIndex.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "Scan barcode to jump to item" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enable Camera" }));
+    fireEvent.change(screen.getByLabelText("camera feed"), { target: { value: "8901112223334" } });
+
+    expect(scrollToIndex).toHaveBeenCalledWith(1, { align: "center" });
+    expect(screen.queryByLabelText("camera feed")).toBeNull();
     expect(onCountRow).not.toHaveBeenCalled();
   });
 });

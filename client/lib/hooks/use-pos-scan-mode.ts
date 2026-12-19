@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePOSCartStore } from "@/lib/hooks/use-pos-cart-store";
 import { useScanSoundPreference } from "@/lib/hooks/use-scan-sound-preference";
+import { useHidScannerStore } from "@/lib/hooks/use-hid-scanner-seen";
 import { createCameraDedupe } from "@/lib/pos/camera-dedupe";
 import { playScanFeedback, type ScanFeedbackKind } from "@/lib/pos/scan-feedback";
 import { linkBarcodeToProduct } from "@/lib/pos/link-scanned-barcode";
@@ -123,6 +124,7 @@ export function usePOSScanMode({ products, canSellWithoutStock, handleAddToCart,
 
   const handleScannedCode = useCallback(
     (code: string, source: ScanSource): ScanOutcome => {
+      if (source === "hid") useHidScannerStore.getState().markSeen();
       if (source === "camera" && !dedupeRef.current.accept(code.trim())) {
         return { kind: "ignored_duplicate" };
       }

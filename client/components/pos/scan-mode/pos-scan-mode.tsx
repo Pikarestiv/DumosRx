@@ -3,6 +3,8 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { usePOSScanMode } from "@/lib/hooks/use-pos-scan-mode";
 import { DESKTOP_MEDIA_QUERY, useMediaQuery } from "@/lib/hooks/use-media-query";
+import { useBarcodeWedge } from "@/lib/hooks/use-barcode-wedge";
+import { useHidScannerStore } from "@/lib/hooks/use-hid-scanner-seen";
 import { primeScanAudio } from "@/lib/pos/scan-feedback";
 import { ScanModeHeader } from "./scan-mode-header";
 import { ScanModeDesktopHeader } from "./scan-mode-desktop-header";
@@ -50,7 +52,9 @@ export function POSScanMode(props: POSScanModeProps) {
     handleAddToCart: props.handleAddToCart,
     blockOnUnknown: !isDesktop,
   });
-  const { sheet, closeSheet } = scan;
+  const { sheet, closeSheet, handleScannedCode } = scan;
+  const scannerReady = useHidScannerStore((state) => state.seen);
+  useBarcodeWedge({ onScan: (code) => handleScannedCode(code, "hid"), disabled: paused });
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
@@ -81,12 +85,19 @@ export function POSScanMode(props: POSScanModeProps) {
           onClose={onClose}
           soundOn={scan.soundOn}
           onToggleSound={toggleSound}
+          scannerReady={scannerReady}
           torchSupported={torchSupported}
           torchOn={torchOn}
           onToggleTorch={() => setTorchOn((on) => !on)}
         />
       </div>
-      <ScanModeDesktopHeader storeName={storeName} onExit={onClose} soundOn={scan.soundOn} onToggleSound={toggleSound} />
+      <ScanModeDesktopHeader
+        storeName={storeName}
+        onExit={onClose}
+        soundOn={scan.soundOn}
+        onToggleSound={toggleSound}
+        scannerReady={scannerReady}
+      />
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6 lg:overflow-y-auto lg:p-6">
         <div className="flex shrink-0 flex-col lg:gap-6">
           <ScanModeCameraPanel

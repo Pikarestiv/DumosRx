@@ -2,15 +2,23 @@
 
 import { ChevronLeft, ScanBarcode, Store as StoreIcon, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ScannerReadyChip } from "./scanner-ready-chip";
 
 interface ScanModeDesktopHeaderProps {
   storeName: string;
   onExit: () => void;
   soundOn: boolean;
   onToggleSound: () => void;
+  scannerReady: boolean;
 }
 
-export function ScanModeDesktopHeader({ storeName, onExit, soundOn, onToggleSound }: ScanModeDesktopHeaderProps) {
+export function ScanModeDesktopHeader({
+  storeName,
+  onExit,
+  soundOn,
+  onToggleSound,
+  scannerReady,
+}: ScanModeDesktopHeaderProps) {
   return (
     <header className="hidden min-h-16 shrink-0 items-center gap-4 border-b border-border/50 bg-background px-6 py-3 text-foreground lg:flex">
       <Button
@@ -34,6 +42,7 @@ export function ScanModeDesktopHeader({ storeName, onExit, soundOn, onToggleSoun
         Scan mode
       </span>
       <div className="ml-auto flex items-center gap-3">
+        {scannerReady && <ScannerReadyChip />}
         <Button
           variant="outline"
           size="icon"

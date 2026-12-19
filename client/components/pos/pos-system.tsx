@@ -20,6 +20,7 @@ import { primeScanAudio } from "@/lib/pos/scan-feedback";
 import { PullToRefreshIndicator } from "@/components/ui/pull-to-refresh-indicator";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useBarcodeWedge } from "@/lib/hooks/use-barcode-wedge";
+import { useHidScannerStore } from "@/lib/hooks/use-hid-scanner-seen";
 import { useUnsavedWork } from "@/lib/hooks/use-unsaved-work";
 
 export function POSSystem() {
@@ -114,7 +115,10 @@ export function POSSystem() {
 
   useUnsavedWork(cart.length > 0 || showPaymentDialog);
   useBarcodeWedge({
-    onScan: handleScanSuccess,
+    onScan: (code) => {
+      useHidScannerStore.getState().markSeen();
+      handleScanSuccess(code);
+    },
     searchInputRef,
     disabled: showPaymentDialog || showReceiptDialog || isMobileScannerOpen || Boolean(spotSourceProduct) || Boolean(addonPickerTarget),
   });

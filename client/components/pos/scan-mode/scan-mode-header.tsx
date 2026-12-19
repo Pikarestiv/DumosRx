@@ -2,12 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import { Volume2, VolumeX, X, Zap, ZapOff } from "lucide-react";
+import { ScannerReadyChip } from "./scanner-ready-chip";
 
 interface ScanModeHeaderProps {
   storeName: string;
   onClose: () => void;
   soundOn: boolean;
   onToggleSound: () => void;
+  scannerReady: boolean;
   torchSupported: boolean;
   torchOn: boolean;
   onToggleTorch: () => void;
@@ -21,6 +23,7 @@ export function ScanModeHeader({
   onClose,
   soundOn,
   onToggleSound,
+  scannerReady,
   torchSupported,
   torchOn,
   onToggleTorch,
@@ -36,6 +39,7 @@ export function ScanModeHeader({
       <div className="min-w-0 flex-1 text-center">
         <p className="text-base font-semibold leading-tight">Scan items</p>
         <p className="truncate text-xs text-white/60">{storeName}</p>
+        {scannerReady && <ScannerReadyChip className="mt-1 px-2 py-0.5 text-xs dark:text-emerald-300 text-emerald-300" />}
       </div>
       <button
         type="button"

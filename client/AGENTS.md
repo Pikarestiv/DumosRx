@@ -8662,9 +8662,24 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     only used by the search box and the USB listener outside scan mode); the pick goes
     through `resolveProductForCart`. Cart rows at the stock limit show
     "Only N in stock" (amber) with + disabled.
-  - Not yet built (phase 3): USB scanner input while scan mode is open
-    without focusing the barcode box (the wedge listener stays disabled while
-    `isMobileScannerOpen`) and the "USB scanner ready" chip.
+  - **USB/Bluetooth scanners in scan mode (phase 3):** `POSScanMode` mounts its
+    own `useBarcodeWedge` (same 50 ms gap, min length 4, Enter/Tab terminators)
+    that routes bursts to `handleScannedCode(code, "hid")`, which is never
+    deduped. The POS screen's wedge stays disabled while `isMobileScannerOpen`,
+    so exactly one listener runs. The usual guards apply: bursts into any
+    input (customer search, the Barcode box, which has its own submit) are
+    left alone; a confirmed scan's Enter is `preventDefault`ed so it cannot
+    press a focused Add or Checkout button; it stands down while any
+    `[role=dialog]` is in the DOM (the scan-mode sheets are dialogs, and so is
+    payment) and while the host passes `paused` (spot-source, add-on picker,
+    New product). The first scanner burst of the app session, on the POS
+    screen or in scan mode, sets `useHidScannerStore.seen`
+    (`lib/hooks/use-hid-scanner-seen.ts`), which shows the "USB scanner ready"
+    chip in both scan-mode headers; the hardware cannot be detected earlier.
+    `searchInputRef` is optional on `useBarcodeWedge` for this second caller.
+  - **Cart row surface:** `POSCartItem` takes `surfaceClassName` (default
+    `bg-background`); scan mode passes the white card surface. A highlighted
+    line's inner row is transparent so the `bg-primary/10` tint shows (A-469).
 - **Camera scanner dialog (`components/pos/camera-scanner-dialog.tsx`, product form and stock audit only since 2026-12-19):** on open it
   asks `navigator.permissions.query({ name: "camera" })`. `granted` starts the
   camera straight away; `denied` shows the denied screen; `prompt` keeps the

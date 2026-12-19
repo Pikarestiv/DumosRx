@@ -43,7 +43,7 @@ export function ScanModeBarcodeInput({ onSubmit }: ScanModeBarcodeInputProps) {
         </Button>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        With the cursor in this box, a USB scanner adds each code it reads.
+        A USB or Bluetooth scanner works anywhere on this screen. No need to click here first.
       </p>
     </form>
   );

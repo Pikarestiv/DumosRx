@@ -98,8 +98,8 @@ export function POSScanMode(props: POSScanModeProps) {
         onToggleSound={toggleSound}
         scannerReady={scannerReady}
       />
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start lg:gap-6 lg:overflow-y-auto lg:p-6">
-        <div className="flex shrink-0 flex-col lg:gap-6">
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6 lg:overflow-hidden lg:p-6">
+        <div className="flex shrink-0 flex-col lg:min-h-0 lg:gap-6 lg:overflow-y-auto">
           <ScanModeCameraPanel
             onScan={(code) => scan.handleScannedCode(code, "camera")}
             decodePaused={paused || sheet !== null}

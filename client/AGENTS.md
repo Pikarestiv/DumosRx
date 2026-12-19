@@ -8633,7 +8633,12 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     "manual")`, not deduped, autofocused, so a USB scanner typing into it works)
     and `ScanModeLog` (last `SCAN_LOG_LIMIT` = 10 outcomes, `HH:mm:ss`, `+n`,
     stock results, unknown codes in red with a Link action). Right: the cart
-    card with subtotal, discount, total and Checkout. The desktop-only parts are
+    card with subtotal, discount, total and Checkout. The grid has one
+    `minmax(0,1fr)` row and `overflow-hidden`, so the page itself never scrolls
+    at desktop heights: the cart card is full height (`lg:h-full`) with only
+    its rows scrolling and the totals and Checkout pinned at the bottom, and
+    the left column scrolls on its own when the camera, Barcode box and log
+    are taller than the window. The desktop-only parts are
     rendered at every width and hidden with `hidden lg:*` classes;
     `useMediaQuery(DESKTOP_MEDIA_QUERY)` is used only where behaviour differs
     (whether an unknown code blocks).

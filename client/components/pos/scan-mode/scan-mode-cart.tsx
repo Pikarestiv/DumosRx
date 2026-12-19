@@ -50,7 +50,7 @@ export function ScanModeCart({
   return (
     <section
       aria-label="Cart"
-      className="flex min-h-0 flex-1 flex-col rounded-t-3xl border-t border-slate-200 bg-white text-foreground dark:border-slate-800 dark:bg-slate-900 lg:max-h-full lg:flex-none lg:self-start lg:rounded-3xl lg:border lg:shadow-sm"
+      className="flex min-h-0 flex-1 flex-col rounded-t-3xl border-t border-slate-200 bg-white text-foreground dark:border-slate-800 dark:bg-slate-900 lg:h-full lg:flex-none lg:rounded-3xl lg:border lg:shadow-sm"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-6 pb-2 lg:px-5">
         <h3 className="font-serif text-lg font-semibold">Cart</h3>

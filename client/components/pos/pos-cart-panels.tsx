@@ -44,6 +44,7 @@ interface POSCartPanelsProps {
   customers: Customer[];
   loadingCustomers: boolean;
   onSelectCustomer: (customer: Customer | null) => void;
+  lineLimitNote?: (item: CartItem) => string | null;
 }
 
 /** Desktop right-rail cart + mobile bottom cart drawer, sharing the same cart/checkout props. */
@@ -82,6 +83,7 @@ export function POSCartPanels(props: POSCartPanelsProps) {
     customers,
     loadingCustomers,
     onSelectCustomer,
+    lineLimitNote,
   } = props;
 
   const sharedCartProps = {
@@ -115,6 +117,7 @@ export function POSCartPanels(props: POSCartPanelsProps) {
     setMarkupType,
     updateUnitPrice,
     updateSpotSourcing,
+    lineLimitNote,
   };
 
   return (

@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
-import { extractScanMatchCandidates } from "@/lib/utils/gs1-parser";
+import { findScanMatches } from "@/lib/pos/scan-pipeline";
 import type { POSProduct } from "@/lib/types/product";
 
 interface Params {
@@ -22,15 +22,8 @@ export function usePOSScan({
   const displayName = useDisplayName();
 
   const handleScanSuccess = (scannedBarcode: string) => {
-    const candidates = new Set(extractScanMatchCandidates(scannedBarcode));
-    if (candidates.size === 0) return;
-    const matches = products.filter(
-      (m) =>
-        (m.barcode ? candidates.has(m.barcode.toLowerCase().trim()) : false) ||
-        (m.batch_number
-          ? candidates.has(m.batch_number.toLowerCase().trim())
-          : false),
-    );
+    if (!scannedBarcode.trim()) return;
+    const matches = findScanMatches(scannedBarcode, products);
 
     if (matches.length === 1) {
       if (matches[0].is_addon) {

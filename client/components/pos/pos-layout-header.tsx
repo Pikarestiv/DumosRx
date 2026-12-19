@@ -18,10 +18,8 @@ import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { APP_NAME } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { CameraScannerDialog } from "./camera-scanner-dialog";
 import { TransferStockDialog } from "@/components/stock-batch/transfer-stock-dialog";
 import { useState, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
 import { usePosFullscreenStore } from "@/lib/hooks/use-pos-fullscreen";
 
 interface POSLayoutHeaderProps {
@@ -31,7 +29,7 @@ interface POSLayoutHeaderProps {
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   heldSalesCount: number;
   onOpenHeldSales: () => void;
-  onScanSuccess: (barcode: string) => void;
+  onOpenScanMode: () => void;
   searchPlaceholder?: string;
 }
 
@@ -42,7 +40,7 @@ export function POSLayoutHeader({
   searchInputRef,
   heldSalesCount,
   onOpenHeldSales,
-  onScanSuccess,
+  onOpenScanMode,
   searchPlaceholder,
 }: POSLayoutHeaderProps) {
   const router = useRouter();
@@ -59,9 +57,7 @@ export function POSLayoutHeader({
     (isAdminTierPermission || storeProfile?.staff_can_request_transfers === 1) &&
     canManageMultiStore &&
     availableStores.length > 1;
-  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
-  const searchParams = useSearchParams();
   const isFullscreen = usePosFullscreenStore((s) => s.isFullscreen);
   const setFullscreen = usePosFullscreenStore((s) => s.setFullscreen);
   // Pulses until the user types something for the first time this visit — the point's made the moment they engage with it.
@@ -69,12 +65,6 @@ export function POSLayoutHeader({
   const [hasTypedInSearch, setHasTypedInSearch] = useState(false);
   if (searchTerm !== "" && !hasTypedInSearch) setHasTypedInSearch(true);
   const showSearchGlow = !hasTypedInSearch;
-
-  const [handledScanParams, setHandledScanParams] = useState<typeof searchParams | null>(null);
-  if (searchParams?.get("action") === "scan" && handledScanParams !== searchParams) {
-    setHandledScanParams(searchParams);
-    setIsScannerOpen(true);
-  }
 
   // Keeps the store (and therefore the sidebar) in sync when fullscreen is exited some way other than this button - Esc, the…
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-pos-layout-header-tsx-L94
@@ -151,7 +141,7 @@ export function POSLayoutHeader({
           </div>
           <Button
             className="flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl h-10 px-4 md:mr-3"
-            onClick={() => setIsScannerOpen(true)}
+            onClick={onOpenScanMode}
           >
             <Scan className="h-4 w-4" />
             Scan
@@ -228,12 +218,6 @@ export function POSLayoutHeader({
           )}
         </Button>
       </div>
-
-      <CameraScannerDialog
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        onScanSuccess={onScanSuccess}
-      />
 
       {canRequestTransfer && (
         <TransferStockDialog

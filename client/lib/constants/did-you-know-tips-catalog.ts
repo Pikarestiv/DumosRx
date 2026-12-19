@@ -13,6 +13,15 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Open POS",
   },
   {
+    id: "pos-camera-scan-mode",
+    title: "Scan a whole basket with your phone camera",
+    description:
+      "Tap Scan on POS to open scan mode: the camera stays open, every scan beeps and shows what was added with an Undo, and the cart and Checkout sit right underneath. A USB or Bluetooth scanner works in scan mode too, and staff who manage products can link a new barcode to a product on the spot.",
+    permission: "process_sales",
+    href: "/pos?action=scan",
+    actionLabel: "Open scan mode",
+  },
+  {
     id: "pos-split-payments",
     title: "Accept Split Payments on a single receipt",
     description:

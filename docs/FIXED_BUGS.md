@@ -1,3 +1,9 @@
+### A-469 — the POS cart never showed the highlight on the line a tap or scan had just changed
+- **Fixed:** 2026-12-19, client (`pos-cart-item.tsx`), TDD. Found while building POS scan mode.
+- **Was:** `useRevealChangedCartLine` put `bg-primary/10` on the row's outer element, but the draggable inner row always painted an opaque `bg-background` over it, so the tint was never visible in the normal cart or in scan mode.
+- **Now:** the inner row is transparent while the line is highlighted, so the tint shows for its 1.2 s. `POSCartItem` also takes a `surfaceClassName` (default `bg-background`), which scan mode sets to the white card surface so its rows show no grey bands.
+- **Coverage:** `client/__tests__/pos-cart-item-surface.test.tsx` fails on the old code.
+
 ### A-468 — Daily Close counted the change on an over-tendered split sale as cash in the drawer
 - **Fixed:** 2026-12-15, client (`use-daily-close-data.ts`), TDD. Found while building split-payment report filters.
 - **Was:** a split sale stores what was tendered (for example cash ₦800 + transfer ₦300 on a ₦1,000 sale, ₦100 change). Daily Close added the ₦800 cash split as-is, so Cash Expected and Net Cash Expected were ₦100 too high, and refunds on such a sale were prorated on the tendered amounts.

@@ -8621,27 +8621,33 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     Info.plist automatically. The app is not notarized with the hardened
     runtime, so no `com.apple.security.device.camera` entitlement is needed;
     add one if signing with hardened runtime is ever turned on.
-  - **Layouts (one shell, `lg` = 1024px):** below `lg`, `POSScanMode` is a
-    fixed full-screen section (dark `ScanModeHeader`, camera panel, cart panel).
-    At `lg` and up it sits inside the POS page instead (`POSSystem` wraps the
-    normal POS content in `contents lg:hidden` while scan mode is open, so phone
-    state is kept): light `ScanModeDesktopHeader` (back, "Point of sale", store,
-    "Scan mode" chip, sound, Exit scan mode) and a two-column grid. Left: camera
-    card (switch camera when more than one, Pause/Resume camera, which unmounts
-    `BarcodeCamera` and so stops its tracks; toast bottom-left), the
-    `ScanModeBarcodeInput` card (submits through `handleScannedCode(code,
-    "manual")`, not deduped, autofocused, so a USB scanner typing into it works)
-    and `ScanModeLog` (last `SCAN_LOG_LIMIT` = 10 outcomes, `HH:mm:ss`, `+n`,
-    stock results, unknown codes in red with a Link action). Right: the cart
-    card with subtotal, discount, total and Checkout. The grid has one
-    `minmax(0,1fr)` row and `overflow-hidden`, so the page itself never scrolls
-    at desktop heights: the cart card is full height (`lg:h-full`) with only
-    its rows scrolling and the totals and Checkout pinned at the bottom, and
-    the left column scrolls on its own when the camera, Barcode box and log
-    are taller than the window. The desktop-only parts are
-    rendered at every width and hidden with `hidden lg:*` classes;
-    `useMediaQuery(DESKTOP_MEDIA_QUERY)` is used only where behaviour differs
-    (whether an unknown code blocks).
+  - **Layouts (`lg` = 1024px), one cart UI:** below `lg`, `POSScanMode` is a
+    fixed full-screen section (dark `ScanModeHeader`, camera panel, phone cart
+    panel). At `lg` and up it replaces only the POS page's left column
+    (`POSSystem` hides that column with `contents lg:hidden`, so phone state is
+    kept, and the scan-mode section takes `lg:order-first`): light
+    `ScanModeDesktopHeader` (back, "Point of sale", store, "Scan mode" chip, USB
+    chip, sound, Exit scan mode), then the camera card (switch camera when more
+    than one, Pause/Resume camera, which unmounts `BarcodeCamera` and so stops
+    its tracks; toast bottom-left), the `ScanModeBarcodeInput` card (submits
+    through `handleScannedCode(code, "manual")`, not deduped) and `ScanModeLog`
+    (last `SCAN_LOG_LIMIT` = 10 outcomes, `HH:mm:ss`, `+n`, stock results,
+    unknown codes in red with a Link action); the left area scrolls on its own.
+    **The right column is the main POS `POSCartPanels` unchanged** (Current
+    sale, customer chip, reseller toggle, rows, Add discount, Total, Request /
+    Hold / Clear / Preview, Charge through the normal payment flow); scan mode
+    has no desktop cart of its own. `POSSystem` passes `lineLimitNote` from
+    `useCartLineLimitNote` to `POSCartPanels` only while scan mode is open, so
+    `POSCart` disables + and shows "Only N in stock" there and the normal POS
+    cart is unchanged. Decoding pauses while payment or the receipt is open.
+    The phone cart (`ScanModeCart`, `lg:hidden`) keeps the design's fixed Total
+    and Checkout footer but is built from the shared pieces: `POSCartItem` rows,
+    `POSCustomerSelector` (with `showHeader={false}`, so "Current sale" and the
+    count appear once, in the scan cart's header), and `POSCartDiscount` ("+ Add
+    discount"). Not shared on the phone: the reseller toggle, reward
+    redemption, VAT line and the Request / Hold / Clear / Preview actions (they
+    stay on the main POS cart and drawer). `useMediaQuery(DESKTOP_MEDIA_QUERY)`
+    is used only where behaviour differs (whether an unknown code blocks).
   - **Unknown codes, several matches and stock (phase 2):** the scan hook keeps a
     `sheet` (`unknown`, `link` or `matches`). While a sheet is open camera
     decoding pauses (`BarcodeCamera` `paused`; the stream keeps running) and
@@ -8683,7 +8689,7 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     chip in both scan-mode headers; the hardware cannot be detected earlier.
     `searchInputRef` is optional on `useBarcodeWedge` for this second caller.
   - **Cart row surface:** `POSCartItem` takes `surfaceClassName` (default
-    `bg-background`); scan mode passes the white card surface. A highlighted
+    `bg-background`); the phone scan cart passes the white card surface. A highlighted
     line's inner row is transparent so the `bg-primary/10` tint shows (A-469).
 - **Camera scanner dialog (`components/pos/camera-scanner-dialog.tsx`, product form and stock audit only since 2026-12-19):** a one-read modal on the same `BarcodeCamera` as scan mode (since 2026-12-19; `html5-qrcode` has been removed from the app). It mounts `BarcodeCamera` with `SCAN_FORMATS_WITH_QR` (scan-mode formats plus `qr_code`, which html5-qrcode used to read), maps its `onStatusChange` to the dialog's own starting / scanning / denied / error screens, offers torch (only when supported) and switch camera (only with two or more cameras), takes the first code, then unmounts the camera (stopping its tracks) and calls `onScanSuccess` and `onClose`. "Try Again" remounts the camera with a fresh key. On open it
   asks `navigator.permissions.query({ name: "camera" })`. `granted` starts the

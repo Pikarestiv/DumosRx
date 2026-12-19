@@ -117,11 +117,12 @@ class StorefrontController extends Controller
         }
         [$storefront, $branch, $entitlements] = $resolved;
 
+        $rawPerPage = $request->input('per_page', StorefrontCatalogService::PER_PAGE);
         $paginated = $this->catalogService->paginateProducts(
             $branch,
-            $request->input('q'),
-            $request->input('category'),
-            (int) $request->input('per_page', StorefrontCatalogService::PER_PAGE),
+            $this->scalarString($request, 'q'),
+            $this->scalarString($request, 'category'),
+            is_scalar($rawPerPage) ? (int) $rawPerPage : StorefrontCatalogService::PER_PAGE,
             $this->catalogService->parseRequestedIds($request->input('ids')),
         );
 
@@ -280,8 +281,8 @@ class StorefrontController extends Controller
         }
 
         $named = $explicitBranch
-            ? ($request->input('branch_id') ?? $request->input('branch'))
-            : ($request->input('branch') ?? $request->input('branch_id'));
+            ? ($this->scalarString($request, 'branch_id') ?? $this->scalarString($request, 'branch'))
+            : ($this->scalarString($request, 'branch') ?? $this->scalarString($request, 'branch_id'));
         $branch = $this->catalogService->resolveBranch($storefront, $named, $slug, requireExplicitMatch: $explicitBranch);
 
         if (! $branch) {
@@ -300,5 +301,12 @@ class StorefrontController extends Controller
         }
 
         return [$storefront, $branch, $entitlements];
+    }
+
+    private function scalarString(Request $request, string $key): ?string
+    {
+        $value = $request->input($key);
+
+        return is_string($value) ? $value : null;
     }
 }

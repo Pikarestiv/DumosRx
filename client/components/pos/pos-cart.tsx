@@ -53,6 +53,7 @@ interface POSCartProps {
     config: SpotSourcingConfig | null,
     splitOptions?: SpotSourcingSplitOptions,
   ) => void;
+  lineLimitNote?: (item: CartItem) => string | null;
 }
 
 export const POSCart = memo(function POSCart({
@@ -86,6 +87,7 @@ export const POSCart = memo(function POSCart({
   setMarkupType,
   updateUnitPrice,
   updateSpotSourcing,
+  lineLimitNote,
 }: POSCartProps) {
   const { listRef, revealedId } = useRevealChangedCartLine(cart);
 
@@ -181,6 +183,8 @@ export const POSCart = memo(function POSCart({
                 isResellerSale={isResellerSale}
                 updateUnitPrice={updateUnitPrice}
                 onConfigureSpotSourcing={(cartItem) => setSpotSourceItem(cartItem)}
+                canIncrease={!lineLimitNote?.(item)}
+                note={lineLimitNote?.(item) ?? undefined}
               />
             ));
           })()}

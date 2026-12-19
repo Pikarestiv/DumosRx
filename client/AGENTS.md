@@ -8629,7 +8629,9 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     is upgraded, copy the new `node_modules/zxing-wasm/dist/reader/zxing_reader.wasm`
     into a new version folder** (`scan-decoder-selection.test.ts` fails on a
     hash mismatch). Turbopack also emits a raw copy of the worker source under
-    `out/_next/static/media/`, which is why `tsconfig.json` excludes `out`.
+    `out/_next/static/media/` (unused; the real worker is a bundled chunk),
+    which is why `tsconfig.json` excludes `out` and
+    `scripts/generate-precache-manifest.ts` skips `.ts` files.
   - **Tauri macOS camera permission:** `src-tauri/Info.plist` carries
     `NSCameraUsageDescription`; Tauri 2 merges that file into the bundle's
     Info.plist automatically. The app is not notarized with the hardened

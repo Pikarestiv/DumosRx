@@ -16,6 +16,7 @@ interface BarcodeCameraProps {
   children?: ReactNode;
   allowSwitch?: boolean;
   controls?: ReactNode;
+  onStatusChange?: (status: CameraStatus) => void;
 }
 
 const STATUS_MESSAGES: Partial<Record<CameraStatus, string>> = {
@@ -34,12 +35,17 @@ export function BarcodeCamera({
   children,
   allowSwitch = false,
   controls,
+  onStatusChange,
 }: BarcodeCameraProps) {
   const { videoRef, status, torchSupported, setTorchOn, canSwitchCamera, switchCamera } = useBarcodeCamera({
     formats,
     onScan,
     paused,
   });
+
+  useEffect(() => {
+    onStatusChange?.(status);
+  }, [status, onStatusChange]);
 
   useEffect(() => {
     onTorchSupportedChange?.(torchSupported);

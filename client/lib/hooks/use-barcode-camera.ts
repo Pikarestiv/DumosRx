@@ -6,6 +6,7 @@ import type { ScanFormat } from "@/lib/barcode/scan-decoder-config";
 export type CameraStatus = "starting" | "running" | "denied" | "unavailable" | "error";
 
 const DECODE_INTERVAL_MS = 120;
+const MAX_CONSECUTIVE_DECODE_FAILURES = 5;
 const MAX_DECODE_WIDTH = 800;
 const CROP_WIDTH_RATIO = 0.9;
 const CROP_HEIGHT_RATIO = 0.5;
@@ -75,23 +76,42 @@ export function useBarcodeCamera({ formats, onScan, paused }: Options) {
     let cancelled = false;
     let decoder: ScanDecoder | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let startToken = 0;
+    let decodeFailures = 0;
     const canvas = document.createElement("canvas");
 
     const stop = () => {
+      startToken += 1;
       clearTimeout(timer);
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       setTorchOnState(false);
     };
 
-    const decodeLoop = async () => {
+    const failDecoding = () => {
+      stop();
+      decoder?.dispose();
+      decoder = null;
+      setStatus("error");
+    };
+
+    const decodeLoop = async (token: number) => {
       const video = videoRef.current;
       if (!cancelled && decoder && video && !pausedRef.current && cropCentreBand(video, canvas)) {
         try {
           for (const code of await decoder.detect(canvas)) onScanRef.current(code);
-        } catch {}
+          decodeFailures = 0;
+        } catch {
+          decodeFailures += 1;
+          if (!cancelled && token === startToken && decodeFailures >= MAX_CONSECUTIVE_DECODE_FAILURES) {
+            failDecoding();
+            return;
+          }
+        }
       }
-      if (!cancelled && streamRef.current) timer = setTimeout(() => void decodeLoop(), DECODE_INTERVAL_MS);
+      if (!cancelled && token === startToken && streamRef.current) {
+        timer = setTimeout(() => void decodeLoop(token), DECODE_INTERVAL_MS);
+      }
     };
 
     const start = async () => {
@@ -100,6 +120,8 @@ export function useBarcodeCamera({ formats, onScan, paused }: Options) {
         setStatus("unavailable");
         return;
       }
+      const token = ++startToken;
+      const isCurrent = () => !cancelled && token === startToken;
       setStatus("starting");
       const storedId = readStoredDeviceId();
       try {
@@ -107,7 +129,7 @@ export function useBarcodeCamera({ formats, onScan, paused }: Options) {
           audio: false,
           video: storedId ? { deviceId: { ideal: storedId } } : { facingMode: { ideal: "environment" } },
         });
-        if (cancelled || isPageHidden()) {
+        if (!isCurrent() || isPageHidden()) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
@@ -124,12 +146,17 @@ export function useBarcodeCamera({ formats, onScan, paused }: Options) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
-        decoder ??= await createScanDecoder(formatsKey.split(",") as ScanFormat[]);
-        if (cancelled) return;
+        if (!decoder) {
+          const created = await createScanDecoder(formatsKey.split(",") as ScanFormat[]);
+          if (cancelled || decoder) created.dispose();
+          else decoder = created;
+        }
+        if (!isCurrent()) return;
+        decodeFailures = 0;
         setStatus("running");
-        void decodeLoop();
+        void decodeLoop(token);
       } catch (error) {
-        if (!cancelled) setStatus(statusForError(error));
+        if (isCurrent()) setStatus(statusForError(error));
       }
     };
 

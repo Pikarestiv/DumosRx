@@ -8611,7 +8611,16 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
     `STORAGE_KEYS.scanCameraDeviceId`), decodes the centre band of the frame about
     8 times a second, torch only when `getCapabilities().torch`, stops every
     track on unmount and on `visibilitychange` to hidden and restarts when
-    visible. Decoder per DEC-023 (`lib/barcode/`): native `BarcodeDetector` only
+    visible. Each start takes a token and `stop()` bumps it, so a stream or
+    decoder that resolves after a hide/show or unmount is stopped/disposed and
+    only one stream is ever live. `MAX_CONSECUTIVE_DECODE_FAILURES` (5) thrown
+    `detect()` errors in a row (worker/wasm failed to load; an empty frame is
+    not a failure) stop the stream, drop the decoder and set status `error`,
+    which `BarcodeCamera` shows as "The camera scanner could not start" and the
+    dialog as "Couldn't start the camera" + Try Again. `BarcodeCamera` re-applies
+    the `torchOn` prop whenever status becomes `running`, so a hide/show keeps
+    the torch matching the button. Lifecycle tests:
+    `barcode-camera-lifecycle.test.tsx`. Decoder per DEC-023 (`lib/barcode/`): native `BarcodeDetector` only
     when `getSupportedFormats()` covers every format in `SCAN_FORMATS`
     (EAN-13/8, UPC-A/E, Code128, DataMatrix), otherwise the `barcode-detector`
     ponyfill in a module Web Worker (`zxing-decoder.worker.ts`). The worker's

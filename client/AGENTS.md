@@ -7881,6 +7881,9 @@ Three ways to change it, in increasing bulk:
    warning) and **exact copies** of an earlier row (skipped by default via a
    checkbox, with a red warning when half or more of the file is copies, e.g.
    a file pasted twice).
+   A `Size` / `Strength` column fills `products.strength` (the "Strength /
+   Size" field on the product form) on new products and on matched ones when the
+   cell is non-blank; a blank cell never erases an existing value.
 3. The **"Online" dropdown** on the catalog toolbar
    (`components/products/bulk-show-online-action.tsx`), which follows that
    toolbar's existing convention of acting on the **currently-filtered set**

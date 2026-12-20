@@ -16,6 +16,7 @@ export type ProductField =
   | "barcode"
   | "show_online"
   | "expiry_date"
+  | "strength"
   | "ignore";
 
 export const FIELD_LABELS: Record<ProductField, string> = {
@@ -29,6 +30,7 @@ export const FIELD_LABELS: Record<ProductField, string> = {
   barcode: "Barcode / Item Number",
   show_online: "Show in Online Store",
   expiry_date: "Expiry Date",
+  strength: "Size / Strength",
   ignore: "Ignore this column",
 };
 
@@ -78,6 +80,11 @@ const HEADER_ALIASES: Record<string, ProductField> = {
   "expiry": "expiry_date",
   "expiration date": "expiry_date",
   "exp date": "expiry_date",
+  "size": "strength",
+  "strength": "strength",
+  "size / strength": "strength",
+  "strength / size": "strength",
+  "pack size": "strength",
 };
 
 // Strips bracket suffixes like " [Main branch]" (Moniebook's per-branch columns) and "( % )" (Moniebook's margin columns) before matching, sin…
@@ -124,6 +131,8 @@ export interface ProductImportRow {
   showOnline?: boolean;
   /** YYYY-MM-DD for the opening-stock batch of a new product. */
   expiryDate?: string;
+  /** The product's "Strength / Size" (e.g. 500mg, 1L). */
+  strength?: string;
 }
 
 const TRUE_VALUES = new Set(["1", "true", "yes", "y", "on", "online", "visible", "show", "shown"]);
@@ -218,6 +227,9 @@ export function mapRowToProduct(
         break;
       case "show_online":
         result.showOnline = parseBooleanValue(raw);
+        break;
+      case "strength":
+        result.strength = trimmedOrUndefined(raw);
         break;
       case "expiry_date":
         result.expiryDate = parseExpiryDate(raw);

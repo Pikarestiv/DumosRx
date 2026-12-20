@@ -234,6 +234,7 @@ export async function importProductRows(
             ...(row.sellingPrice !== undefined ? { selling_price: row.sellingPrice } : {}),
             ...(row.reorderLevel !== undefined ? { reorder_level: row.reorderLevel } : {}),
             ...(row.barcode ? { barcode: row.barcode } : {}),
+            ...(row.strength ? { strength: row.strength } : {}),
             ...(row.showOnline !== undefined ? { show_online: row.showOnline ? 1 : 0 } : {}),
           });
           if (options?.updateStockForMatched && row.quantity !== undefined) {
@@ -257,6 +258,7 @@ export async function importProductRows(
           selling_price: row.sellingPrice ?? 0,
           reorder_level: row.reorderLevel ?? 10,
           barcode: row.barcode ?? null,
+          strength: row.strength ?? null,
           show_online: (row.showOnline ?? true) ? 1 : 0,
         });
 

@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { AlertTriangle } from "lucide-react";
 import { ImportDropZone } from "./import-drop-zone";
+import { ImportDuplicatesConfirm } from "./import-duplicates-confirm";
 import { useAuth } from "@/lib/context/auth-context";
 import {
   readWorkbookFile,
@@ -23,8 +24,9 @@ import {
   type ProductImportRow,
 } from "@/lib/utils/product-import-export";
 import {
-  findInFileDuplicates,
+  classifyDuplicateRows,
   importProductRows,
+  type DuplicateReport,
   type ImportResult,
 } from "@/lib/db/queries/product-import";
 
@@ -63,7 +65,8 @@ export function ImportMappingDialog({
   const [progress, setProgress] = useState({ completed: 0, total: 0 });
   const [result, setResult] = useState<ImportResult | null>(null);
   const [updateStockForMatched, setUpdateStockForMatched] = useState(false);
-  const [duplicateNames, setDuplicateNames] = useState<string[]>([]);
+  const [duplicateReport, setDuplicateReport] = useState<DuplicateReport | null>(null);
+  const [skipCopies, setSkipCopies] = useState(true);
   const { user } = useAuth();
 
   const reset = () => {
@@ -75,7 +78,8 @@ export function ImportMappingDialog({
     setProgress({ completed: 0, total: 0 });
     setResult(null);
     setUpdateStockForMatched(false);
-    setDuplicateNames([]);
+    setDuplicateReport(null);
+    setSkipCopies(true);
   };
 
   const handleOpenChange = (next: boolean) => {
@@ -114,11 +118,17 @@ export function ImportMappingDialog({
       .map((row) => mapRowToProduct(row, mapping))
       .filter((row): row is ProductImportRow => row !== null);
 
+  const rowsWithoutSkippedCopies = (all: ProductImportRow[], report: DuplicateReport) => {
+    if (!skipCopies) return all;
+    const skip = new Set(report.exactCopyIndexes);
+    return all.filter((_, i) => !skip.has(i));
+  };
+
   const handleImportClick = () => {
     const validRows = mappedRows();
-    const duplicateGroups = findInFileDuplicates(validRows);
-    if (duplicateGroups.length > 0) {
-      setDuplicateNames(duplicateGroups.map((group) => validRows[group[0]].name));
+    const report = classifyDuplicateRows(validRows);
+    if (report.batchNames.length > 0 || report.exactCopyIndexes.length > 0) {
+      setDuplicateReport(report);
       setStep("confirm-duplicates");
       return;
     }
@@ -266,36 +276,15 @@ export function ImportMappingDialog({
           </>
         )}
 
-        {step === "confirm-duplicates" && (
-          <>
-            <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900 p-3">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-500" />
-              <p className="text-sm">
-                <strong>{duplicateNames.length}</strong> product name(s)
-                appear more than once in this file with the same category.
-                Importing anyway will merge each set into one product (last
-                row wins).
-              </p>
-            </div>
-            <div className="flex flex-col gap-1 max-h-40 overflow-y-auto text-xs text-muted-foreground">
-              {duplicateNames.map((name) => (
-                <div key={name} className="truncate" title={name}>
-                  {name}
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setStep("map-columns")}
-              >
-                Back
-              </Button>
-              <Button onClick={() => void runImport(mappedRows())}>
-                Import Anyway
-              </Button>
-            </div>
-          </>
+        {step === "confirm-duplicates" && duplicateReport && (
+          <ImportDuplicatesConfirm
+            report={duplicateReport}
+            totalRows={mappedRows().length}
+            skipCopies={skipCopies}
+            onSkipCopiesChange={setSkipCopies}
+            onBack={() => setStep("map-columns")}
+            onImport={() => void runImport(rowsWithoutSkippedCopies(mappedRows(), duplicateReport))}
+          />
         )}
 
         {step === "importing" && (
@@ -319,6 +308,11 @@ export function ImportMappingDialog({
               <strong>{result.created}</strong> product(s) created,{" "}
               <strong>{result.updated}</strong> updated,{" "}
               <strong>{result.skipped.length}</strong> skipped
+              {result.additionalBatches ? (
+                <>
+                  , <strong>{result.additionalBatches}</strong> extra batch(es) added to repeated products
+                </>
+              ) : null}
               {updateStockForMatched && (
                 <>
                   , <strong>{result.stockAdjusted}</strong> stock count(s) adjusted

@@ -60,6 +60,28 @@ export function findInFileDuplicates(rows: ProductImportRow[]): number[][] {
   return [...clusters.values()].filter((group) => group.length > 1);
 }
 
+export interface DuplicateReport {
+  batchNames: string[];
+  exactCopyIndexes: number[];
+}
+
+export function classifyDuplicateRows(rows: ProductImportRow[]): DuplicateReport {
+  const signature = (r: ProductImportRow) =>
+    JSON.stringify([r.costPrice ?? null, r.sellingPrice ?? null, r.quantity ?? null, r.expiryDate ?? null]);
+  const batchNames: string[] = [];
+  const exactCopyIndexes: number[] = [];
+  for (const group of findInFileDuplicates(rows)) {
+    const seen = new Set<string>();
+    for (const index of group) {
+      const sig = signature(rows[index]);
+      if (seen.has(sig)) exactCopyIndexes.push(index);
+      else seen.add(sig);
+    }
+    if (seen.size > 1) batchNames.push(rows[group[0]].name);
+  }
+  return { batchNames, exactCopyIndexes };
+}
+
 async function resolveCategoryId(name: string | undefined): Promise<string | undefined> {
   const trimmed = name?.trim();
   if (!trimmed) return undefined;
@@ -114,6 +136,42 @@ async function findExistingProductId(
   return byNameOnly[0]?.id ?? null;
 }
 
+function rowKeys(row: ProductImportRow): string[] {
+  const keys = [`name::${row.name.trim().toLowerCase()}::${(row.category || "").trim().toLowerCase()}`];
+  if (row.barcode?.trim()) keys.push(`barcode::${row.barcode.trim()}`);
+  return keys;
+}
+
+async function insertOpeningStock(
+  productId: string,
+  row: ProductImportRow,
+  performedBy: string | null,
+): Promise<void> {
+  if (row.quantity === undefined || row.quantity === 0) return;
+  const supplierId = await resolveSupplierId(row.supplier);
+  const batchId = await insert("stock_batches", {
+    product_id: productId,
+    batch_number: "Opening Stock",
+    expiry_date: row.expiryDate ?? null,
+    quantity: 0,
+    cost_price: row.costPrice ?? null,
+    supplier_id: supplierId ?? null,
+    is_active: 1,
+  });
+  await insert("stock_movements", {
+    product_id: productId,
+    stock_batch_id: batchId,
+    movement_type: "purchase",
+    quantity: row.quantity,
+    unit_cost: row.costPrice ?? null,
+    total_cost: row.costPrice ? roundMoney(row.costPrice * row.quantity) : null,
+    reference_type: PRODUCT_IMPORT_REFERENCE_TYPE,
+    reason: "Bulk import - opening stock",
+    performed_by: performedBy,
+    movement_date: new Date().toISOString(),
+  });
+}
+
 export interface ImportResult {
   created: number;
   updated: number;
@@ -121,6 +179,8 @@ export interface ImportResult {
   /** Matched products whose stock was also adjusted (only nonzero when
    * options.updateStockForMatched was set). */
   stockAdjusted: number;
+  /** Rows that repeated a product earlier in the same file and became extra stock batches of it. */
+  additionalBatches?: number;
 }
 
 // How often (in rows) to yield to the event loop during a bulk import.
@@ -145,6 +205,7 @@ export async function importProductRows(
   const result: ImportResult = { created: 0, updated: 0, skipped: [], stockAdjusted: 0 };
   // Collected during the main transaction, applied after it commits:
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L158
+  const createdThisRun = new Map<string, string>();
   const matchedStockUpdates = new Map<string, { productId: string; quantity: number }>();
 
   await transaction(async () => {
@@ -153,6 +214,13 @@ export async function importProductRows(
         const row = rows[i];
         if (!row.name) {
           result.skipped.push({ row: i, reason: "Missing product name" });
+          continue;
+        }
+
+        const sameFileProductId = rowKeys(row).map((k) => createdThisRun.get(k)).find(Boolean);
+        if (sameFileProductId) {
+          await insertOpeningStock(sameFileProductId, row, options?.performedBy ?? null);
+          result.additionalBatches = (result.additionalBatches ?? 0) + 1;
           continue;
         }
 
@@ -192,32 +260,8 @@ export async function importProductRows(
           show_online: (row.showOnline ?? true) ? 1 : 0,
         });
 
-        if (row.quantity !== undefined && row.quantity !== 0) {
-          const supplierId = await resolveSupplierId(row.supplier);
-          const batchId = await insert("stock_batches", {
-            product_id: productId,
-            batch_number: "Opening Stock",
-            expiry_date: row.expiryDate ?? null,
-            quantity: 0,
-            cost_price: row.costPrice ?? null,
-            supplier_id: supplierId ?? null,
-            is_active: 1,
-          });
-          // The server never trusts stock_batches.quantity from a client payload (INSERT or UPDATE) — it's forced to 0 and re-derived by replaying stock…
-          // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L239
-          await insert("stock_movements", {
-            product_id: productId,
-            stock_batch_id: batchId,
-            movement_type: "purchase",
-            quantity: row.quantity,
-            unit_cost: row.costPrice ?? null,
-            total_cost: row.costPrice ? roundMoney(row.costPrice * row.quantity) : null,
-            reference_type: PRODUCT_IMPORT_REFERENCE_TYPE,
-            reason: "Bulk import - opening stock",
-            performed_by: options?.performedBy ?? null,
-            movement_date: new Date().toISOString(),
-          });
-        }
+        await insertOpeningStock(productId, row, options?.performedBy ?? null);
+        for (const key of rowKeys(row)) createdThisRun.set(key, productId);
 
         result.created++;
       } finally {

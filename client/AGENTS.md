@@ -7872,6 +7872,15 @@ Three ways to change it, in increasing bulk:
    `expiry_date` of a **new** product's "Opening Stock" batch; unreadable
    cells stay blank rather than guessed, and matched products keep their
    batches untouched.
+   A product repeated **within one file** (same barcode, or same name and
+   category) is created once and each later row adds its own "Opening Stock"
+   batch (own quantity, cost and expiry) instead of overwriting the first row;
+   the result summary reports these as `additionalBatches`.
+   Before importing, `classifyDuplicateRows()` splits repeats into likely
+   separate batches (different cost, price, quantity or expiry, listed with a
+   warning) and **exact copies** of an earlier row (skipped by default via a
+   checkbox, with a red warning when half or more of the file is copies, e.g.
+   a file pasted twice).
 3. The **"Online" dropdown** on the catalog toolbar
    (`components/products/bulk-show-online-action.tsx`), which follows that
    toolbar's existing convention of acting on the **currently-filtered set**

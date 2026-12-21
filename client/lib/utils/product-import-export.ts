@@ -17,6 +17,7 @@ export type ProductField =
   | "show_online"
   | "expiry_date"
   | "strength"
+  | "batch_number"
   | "ignore";
 
 export const FIELD_LABELS: Record<ProductField, string> = {
@@ -31,6 +32,7 @@ export const FIELD_LABELS: Record<ProductField, string> = {
   show_online: "Show in Online Store",
   expiry_date: "Expiry Date",
   strength: "Size / Strength",
+  batch_number: "Batch / Lot Number",
   ignore: "Ignore this column",
 };
 
@@ -85,6 +87,16 @@ const HEADER_ALIASES: Record<string, ProductField> = {
   "size / strength": "strength",
   "strength / size": "strength",
   "pack size": "strength",
+  "batch": "batch_number",
+  "batch no": "batch_number",
+  "batch number": "batch_number",
+  "batch no.": "batch_number",
+  "lot": "batch_number",
+  "lot no": "batch_number",
+  "lot number": "batch_number",
+  "batch / lot": "batch_number",
+  "lot / batch": "batch_number",
+  "batch / lot number": "batch_number",
 };
 
 // Strips bracket suffixes like " [Main branch]" (Moniebook's per-branch columns) and "( % )" (Moniebook's margin columns) before matching, sin…
@@ -126,13 +138,15 @@ export interface ProductImportRow {
   quantity?: number;
   reorderLevel?: number;
   barcode?: string;
-  /** undefined = column absent or unrecognised value; the product keeps
-   * whatever it already has (and a new one keeps the schema default, off). */
+  /** undefined = column absent or unrecognised value; matched products keep
+   * their existing value and new products are published by default (showOnline ?? true). */
   showOnline?: boolean;
   /** YYYY-MM-DD for the opening-stock batch of a new product. */
   expiryDate?: string;
   /** The product's "Strength / Size" (e.g. 500mg, 1L). */
   strength?: string;
+  /** Optional Batch / Lot Number for the opening-stock batch. */
+  batchNumber?: string;
 }
 
 const TRUE_VALUES = new Set(["1", "true", "yes", "y", "on", "online", "visible", "show", "shown"]);
@@ -186,59 +200,7 @@ export function parseExpiryDate(raw: unknown): string | undefined {
   return undefined;
 }
 
-function trimmedOrUndefined(raw: unknown): string | undefined {
-  const value = String(raw ?? "").trim();
-  return value || undefined;
-}
-
-/** Returns null (caller reports "skipped: missing name") when the row has no name. */
-export function mapRowToProduct(
-  row: Record<string, unknown>,
-  mapping: ColumnMapping,
-): ProductImportRow | null {
-  const result: Partial<ProductImportRow> = {};
-  for (const [header, field] of Object.entries(mapping)) {
-    if (field === "ignore") continue;
-    const raw = row[header];
-    switch (field) {
-      case "name":
-        result.name = String(raw ?? "").trim();
-        break;
-      case "category":
-        result.category = trimmedOrUndefined(raw);
-        break;
-      case "supplier":
-        result.supplier = trimmedOrUndefined(raw);
-        break;
-      case "barcode":
-        result.barcode = trimmedOrUndefined(raw);
-        break;
-      case "cost_price":
-        result.costPrice = parseNumericValue(raw);
-        break;
-      case "selling_price":
-        result.sellingPrice = parseNumericValue(raw);
-        break;
-      case "quantity":
-        result.quantity = parseNumericValue(raw);
-        break;
-      case "reorder_level":
-        result.reorderLevel = parseNumericValue(raw);
-        break;
-      case "show_online":
-        result.showOnline = parseBooleanValue(raw);
-        break;
-      case "strength":
-        result.strength = trimmedOrUndefined(raw);
-        break;
-      case "expiry_date":
-        result.expiryDate = parseExpiryDate(raw);
-        break;
-    }
-  }
-  if (!result.name) return null;
-  return result as ProductImportRow;
-}
+export { mapRowWithIssues, mapRowToProduct } from "@/lib/product-import/row-mapping";
 
 
 export const EXPORT_COLUMNS: { key: keyof ExportableProduct; label: string }[] = [

@@ -7907,6 +7907,18 @@ There is no row-checkbox bulk-selection pattern in the products table and
   `reference_type = 'import'` purchase movements from supplier price quotes
   (accepting the collision if a manufacturer lot is literally named
   `Opening Stock 2027`).
+- **Spreadsheet contract (`product-import-export.ts`, `row-mapping.ts`, `spreadsheet-io.ts`)**:
+  - `ParsedSpreadsheet` carries `sheetRows: number[]` parallel to `rows`
+    (Excel row `r` for XLSX, record index + 2 for CSV) so skipped blank rows
+    never shift reported row numbers.
+  - Accepted fields include `Batch / Lot Number` (`batch_number`: `batch`,
+    `batch no`, `batch number`, `batch no.`, `lot`, `lot no`, `lot number`,
+    `batch / lot`, `lot / batch`), `Size / Strength` (`strength`), and
+    `Expiry Date` (`expiry_date`).
+  - `mapRowWithIssues()` leaves invalid cells blank and records `CellIssue`
+    entries: non-integer/negative quantities, unreadable expiries, unrecognised
+    `show_online` values, scientific-notation barcodes (`/^\d(\.\d+)?e\+\d+$/i`),
+    and lot numbers >100 chars.
 - **Accepted two-device limitation**: importing the same file on two devices
   before either syncs creates distinct product UUIDs on each device and
   duplicates in the cloud. Mitigations: stale-sync warning (>15 min) and file

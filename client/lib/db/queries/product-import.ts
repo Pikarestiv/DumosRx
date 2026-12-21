@@ -1,6 +1,6 @@
-import { query, transaction, getActiveStoreId, insert, update, createSupplier } from "@/lib/db/local-database";
+import { query, transaction, getActiveStoreId, insert, update, createSupplier, logAction } from "@/lib/db/local-database";
 import { getCategoryByName, getSupplierByName } from "@/lib/db/queries/products";
-import { submitStockAudit, getAllActiveBatchesForProduct } from "@/lib/db/queries/inventory";
+import { getAllActiveBatchesForProduct } from "@/lib/db/queries/inventory";
 import { PRODUCT_IMPORT_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
 import type { ProductImportRow } from "@/lib/utils/product-import-export";
 import { roundMoney } from "@/lib/utils/pos-calculations";
@@ -8,11 +8,20 @@ import { normalise } from "@/lib/utils/duplicate-product";
 import { computeNearKey } from "@/lib/product-import/product-identity";
 import { buildImportPlan } from "@/lib/product-import/import-plan";
 import { buildExactCopySignature } from "@/lib/product-import/import-plan-batches";
+import {
+  computeFileSha256,
+  executeImportRecounts,
+  findPreviousImportBySha256,
+  retryImportRecounts,
+  type PreviousImportRun,
+} from "@/lib/db/queries/product-import-runs";
 import type {
   ImportPlan,
   ImportRunResult,
   ProductIndexEntry,
 } from "@/lib/product-import/types";
+
+export { computeFileSha256, findPreviousImportBySha256, retryImportRecounts, type PreviousImportRun };
 
 export interface DuplicateReport {
   batchNames: string[];
@@ -45,12 +54,12 @@ export function classifyDuplicateRows(rows: ProductImportRow[]): DuplicateReport
   return { batchNames, exactCopyIndexes };
 }
 
-async function resolveCategoryId(name: string | undefined): Promise<string | undefined> {
+async function resolveCategoryId(name: string | undefined, correlationId: string): Promise<string | undefined> {
   const trimmed = name?.trim();
   if (!trimmed) return undefined;
   const existing = await getCategoryByName(trimmed);
   if (existing) return existing;
-  return await insert("categories", { name: trimmed });
+  return await insert("categories", { name: trimmed }, { correlationId });
 }
 
 async function resolveSupplierId(name: string | undefined): Promise<string | undefined> {
@@ -127,17 +136,29 @@ export interface ImportResult {
   additionalBatches?: number;
 }
 
+export interface ApplyImportOptions {
+  updateStockForMatched?: boolean;
+  performedBy?: string | null;
+  fileName?: string;
+  fileSha256?: string;
+  sheetName?: string;
+  rowCount?: number;
+  deviceLabel?: string;
+  legacyResult?: boolean;
+}
+
 const YIELD_INTERVAL = 25;
 
 export async function applyImportPlan(
   plan: ImportPlan,
   onProgress?: (completed: number, total: number) => void,
-  options?: { updateStockForMatched?: boolean; performedBy?: string | null },
+  options?: ApplyImportOptions,
 ): Promise<ImportRunResult> {
   if (options?.updateStockForMatched && !options.performedBy) {
     throw new Error("Importing stock for matched products requires a performing user");
   }
 
+  const runId = crypto.randomUUID();
   const actionableLines = plan.lines.filter(
     (line) => line.included && line.action !== "conflict",
   );
@@ -150,8 +171,10 @@ export async function applyImportPlan(
     stockAdjusted: 0,
   };
 
+  let unchanged = 0;
+  let batchesCreated = 0;
   let additionalBatches = 0;
-  const recountTargets: { productId: string; quantity: number }[] = [];
+  const recountTargets: { productId: string; productName: string; quantity: number }[] = [];
   const total = actionableLines.length;
 
   await transaction(async () => {
@@ -159,6 +182,7 @@ export async function applyImportPlan(
       const line = actionableLines[i];
       try {
         if (line.action === "no_change") {
+          unchanged++;
           continue;
         }
 
@@ -168,7 +192,7 @@ export async function applyImportPlan(
 
           for (const change of line.changes) {
             if (change.field === "category" && typeof change.to === "string") {
-              const categoryId = await resolveCategoryId(change.to);
+              const categoryId = await resolveCategoryId(change.to, runId);
               if (categoryId) productUpdates.category_id = categoryId;
             } else if (change.field === "cost_price" && typeof change.to === "number") {
               costUpdate = change.to;
@@ -178,18 +202,22 @@ export async function applyImportPlan(
           }
 
           if (Object.keys(productUpdates).length > 0) {
-            await update("products", line.matchedProductId, productUpdates);
+            await update("products", line.matchedProductId, productUpdates, { correlationId: runId });
           }
 
           if (costUpdate !== undefined) {
             const activeBatches = await getAllActiveBatchesForProduct(line.matchedProductId);
             if (activeBatches.length === 1) {
-              await update("stock_batches", activeBatches[0].id, { cost_price: costUpdate });
+              await update("stock_batches", activeBatches[0].id, { cost_price: costUpdate }, { correlationId: runId });
             }
           }
 
           if (options?.updateStockForMatched && line.recountTarget !== null) {
-            recountTargets.push({ productId: line.matchedProductId, quantity: line.recountTarget });
+            recountTargets.push({
+              productId: line.matchedProductId,
+              productName: String(line.fields.name ?? line.matchedName ?? ""),
+              quantity: line.recountTarget,
+            });
           }
 
           result.updated++;
@@ -198,28 +226,36 @@ export async function applyImportPlan(
 
         if (line.action === "create") {
           const categoryName = typeof line.fields.category === "string" ? line.fields.category : undefined;
-          const categoryId = await resolveCategoryId(categoryName);
-          const productId = await insert("products", {
-            name: String(line.fields.name ?? ""),
-            category_id: categoryId ?? null,
-            selling_price: Number(line.fields.selling_price ?? 0),
-            reorder_level: Number(line.fields.reorder_level ?? 10),
-            barcode: typeof line.fields.barcode === "string" ? line.fields.barcode : null,
-            strength: typeof line.fields.strength === "string" ? line.fields.strength : null,
-            show_online: Number(line.fields.show_online ?? 1),
-          });
+          const categoryId = await resolveCategoryId(categoryName, runId);
+          const productId = await insert(
+            "products",
+            {
+              name: String(line.fields.name ?? ""),
+              category_id: categoryId ?? null,
+              selling_price: Number(line.fields.selling_price ?? 0),
+              reorder_level: Number(line.fields.reorder_level ?? 10),
+              barcode: typeof line.fields.barcode === "string" ? line.fields.barcode : null,
+              strength: typeof line.fields.strength === "string" ? line.fields.strength : null,
+              show_online: Number(line.fields.show_online ?? 1),
+            },
+            { correlationId: runId },
+          );
 
           for (const batch of line.batches) {
             const supplierId = await resolveSupplierId(batch.supplier ?? undefined);
-            const batchId = await insert("stock_batches", {
-              product_id: productId,
-              batch_number: batch.batchNumber,
-              expiry_date: batch.expiryDate,
-              quantity: batch.quantity,
-              cost_price: batch.costPrice,
-              supplier_id: supplierId ?? null,
-              is_active: 1,
-            });
+            const batchId = await insert(
+              "stock_batches",
+              {
+                product_id: productId,
+                batch_number: batch.batchNumber,
+                expiry_date: batch.expiryDate,
+                quantity: batch.quantity,
+                cost_price: batch.costPrice,
+                supplier_id: supplierId ?? null,
+                is_active: 1,
+              },
+              { correlationId: runId },
+            );
             await insert(
               "stock_movements",
               {
@@ -230,12 +266,14 @@ export async function applyImportPlan(
                 unit_cost: batch.costPrice,
                 total_cost: batch.costPrice !== null ? roundMoney(batch.costPrice * batch.quantity) : null,
                 reference_type: PRODUCT_IMPORT_REFERENCE_TYPE,
+                reference_id: runId,
                 reason: "Bulk import - opening stock",
                 performed_by: options?.performedBy ?? null,
                 movement_date: new Date().toISOString(),
               },
-              { skipBatchSync: true },
+              { correlationId: runId, skipBatchSync: true },
             );
+            batchesCreated++;
           }
 
           if (line.batches.length > 1) {
@@ -252,38 +290,47 @@ export async function applyImportPlan(
     }
   });
 
-  if (recountTargets.length > 0) {
-    const ids = recountTargets.map((u) => u.productId);
-    const systemQuantities = await query<{ id: string; qty: number | null }>(
-      `SELECT p.id, (SELECT SUM(sb.quantity) FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1) as qty
-       FROM products p WHERE p.id IN (${ids.map(() => "?").join(",")})`,
-      ids,
-    );
-    const systemQtyById = new Map(systemQuantities.map((r) => [r.id, r.qty ?? 0]));
-    const changed = recountTargets.filter(
-      (u) => (systemQtyById.get(u.productId) ?? 0) !== u.quantity,
-    );
-    result.stockAdjusted = changed.length;
+  const recount = await executeImportRecounts(recountTargets, runId, options?.performedBy ?? null);
+  result.stockAdjusted = recount.adjusted;
 
-    if (changed.length > 0) {
-      await submitStockAudit(
-        changed.map((u) => ({
-          productId: u.productId,
-          systemQty: systemQtyById.get(u.productId) ?? 0,
-          countedQty: u.quantity,
-          reason: "Bulk import stock update",
-        })),
-        options?.performedBy as string,
-        PRODUCT_IMPORT_REFERENCE_TYPE,
-      );
-    }
+  const hasWrites =
+    result.created > 0 ||
+    result.updated > 0 ||
+    result.stockAdjusted > 0 ||
+    recount.outcomes.length > 0;
+
+  if (hasWrites) {
+    await logAction(
+      "PRODUCT_IMPORT_RUN",
+      "products",
+      runId,
+      {
+        file_name: options?.fileName ?? null,
+        file_sha256: options?.fileSha256 ?? null,
+        sheet_name: options?.sheetName ?? null,
+        row_count: options?.rowCount ?? plan.lines.reduce((s, l) => s + l.sheetRows.length, 0) + plan.skipped.length,
+        created: result.created,
+        updated: result.updated,
+        unchanged,
+        batches: batchesCreated,
+        skipped: plan.skipped.length,
+        recounted: result.stockAdjusted,
+        device_label: options?.deviceLabel ?? "Unnamed device",
+      },
+      undefined,
+      runId,
+    );
   }
 
   if (additionalBatches > 0) {
     result.additionalBatches = additionalBatches;
   }
 
-  return result;
+  return {
+    ...result,
+    ...(recount.outcomes.length > 0 && !options?.legacyResult ? { recountOutcomes: recount.outcomes } : {}),
+    ...(options?.fileName || options?.fileSha256 ? { runId, unchanged } : {}),
+  };
 }
 
 export async function importProductRows(
@@ -297,5 +344,5 @@ export async function importProductRows(
     index,
     { updateStockForMatched: options?.updateStockForMatched },
   );
-  return applyImportPlan(plan, onProgress, options);
+  return applyImportPlan(plan, onProgress, { ...options, legacyResult: true });
 }

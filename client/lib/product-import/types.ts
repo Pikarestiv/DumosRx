@@ -109,6 +109,14 @@ export interface BuildImportPlanOptions {
   todayIso?: string;
 }
 
+export interface RecountOutcome {
+  productId: string;
+  productName: string;
+  targetQty: number;
+  status: "done" | "failed";
+  reason?: string;
+}
+
 export interface ImportRunResult {
   created: number;
   updated: number;
@@ -117,4 +125,5 @@ export interface ImportRunResult {
   stockAdjusted: number;
   additionalBatches?: number;
   runId?: string;
+  recountOutcomes?: RecountOutcome[];
 }

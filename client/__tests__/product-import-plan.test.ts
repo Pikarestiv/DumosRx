@@ -137,7 +137,7 @@ describe("import planner & apply (Phase 2)", () => {
     await importProductRows([{ name: "Solo Med", sellingPrice: 400, quantity: 12 }]);
 
     const queueRows = db.exec("SELECT table_name, operation FROM _sync_queue ORDER BY id")[0].values;
-    expect(queueRows.length).toBeLessThanOrEqual(6);
+    expect(queueRows.length).toBeLessThanOrEqual(7);
     expect(queueRows.some(([t, op]) => t === "stock_batches" && op === "UPDATE")).toBe(false);
   });
 

@@ -137,6 +137,34 @@ describe("PO Supplier Price History & Multi-Branch Stock Rebalance (real SQLite)
     expect((await getSupplierPriceInsightsForProducts(["p-open"])).get("p-open")).toBeUndefined();
   });
 
+  it("excludes Opening Stock 2 and import-provenance batches from supplier quotes while keeping received PO batches", async () => {
+    db.run(`INSERT INTO suppliers (id, store_id, name) VALUES ('sup-imp', 'branch-a', 'Import Co'), ('sup-po', 'branch-a', 'Real Supplier')`);
+    db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-imp2', 'branch-a', 'Ibuprofen', 'Pack'), ('p-lot', 'branch-a', 'Paracetamol', 'Pack')`);
+    db.run(
+      `INSERT INTO stock_batches (id, product_id, store_id, supplier_id, batch_number, quantity, cost_price, created_at)
+       VALUES ('b-open2', 'p-imp2', 'branch-a', 'sup-imp', 'Opening Stock 2', 5, 400, '2026-10-13T14:05:15Z'),
+              ('b-lot-imp', 'p-lot', 'branch-a', 'sup-imp', 'LOT-123', 10, 300, '2026-10-13T14:05:15Z')`,
+    );
+    db.run(
+      `INSERT INTO stock_movements (id, store_id, product_id, stock_batch_id, movement_type, quantity, reference_type)
+       VALUES ('m-lot-imp', 'branch-a', 'p-lot', 'b-lot-imp', 'purchase', 10, 'import')`,
+    );
+    db.run(
+      `INSERT INTO purchase_orders (id, store_id, supplier_id, status, order_date, created_at)
+       VALUES ('po-real', 'branch-a', 'sup-po', 'received', '2026-11-01', '2026-11-01T10:00:00Z')`,
+    );
+    db.run(
+      `INSERT INTO purchase_order_items (id, po_id, product_id, bulk_quantity, units_per_bulk, unit_cost, subtotal)
+       VALUES ('poi-real', 'po-real', 'p-imp2', 2, 1, 500, 1000)`,
+    );
+
+    const insights = await getSupplierPriceInsightsForProducts(["p-imp2", "p-lot"]);
+    expect(insights.get("p-imp2")?.lastQuote.supplierName).toBe("Real Supplier");
+    expect(insights.get("p-imp2")?.lastQuote.baseUnitCost).toBe(500);
+    expect(insights.get("p-imp2")?.comparisonQuote).toBeNull();
+    expect(insights.get("p-lot")).toBeUndefined();
+  });
+
   it("counts a purchase with no supplier as a walk-in quote, so a newer walk-in price is the last bought", async () => {
     db.run(`INSERT INTO suppliers (id, store_id, name) VALUES ('sup-emzor', 'branch-a', 'Emzor')`);
     db.run(`INSERT INTO products (id, store_id, name, base_unit) VALUES ('p-walk', 'branch-a', 'Visita Soap', 'Unit')`);

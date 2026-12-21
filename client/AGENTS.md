@@ -1181,8 +1181,10 @@ response bookkeeping (terminal/retryable `failed` handling, the duplicate-name
   `stock_batch_id` is rejected (the server requires it). `stock_batches`:
   `selling_price` is dropped, and an **INSERT** with no `batch_number` gets
   `"Opening Stock"` to satisfy the server's NOT NULL column for rows queued
-  before `product-import.ts` stopped writing `batch_number: null`. That is
-  gated to INSERT deliberately — applied to an UPDATE it (1) injected a
+  before `product-import.ts` stopped writing `batch_number: null` (and
+  `product-import.ts` now assigns `Opening Stock`, `Opening Stock 2`, ... per
+  product so multi-batch imports do not collide on `UNIQUE(product_id, batch_number)`).
+  That is gated to INSERT deliberately — applied to an UPDATE it (1) injected a
   bogus value into the quantity-only payloads
   `updateStockBatchQuantity()` produces, defeating
   `SyncController::push`'s narrowed `stock_batches` conflict exemption
@@ -7873,9 +7875,15 @@ Three ways to change it, in increasing bulk:
    cells stay blank rather than guessed, and matched products keep their
    batches untouched.
    A product repeated **within one file** (same barcode, or same name and
-   category) is created once and each later row adds its own "Opening Stock"
-   batch (own quantity, cost and expiry) instead of overwriting the first row;
-   the result summary reports these as `additionalBatches`.
+   category) is created once and each later row adds its own batch (named
+   `Opening Stock`, `Opening Stock 2`, `Opening Stock 3`, ... per product in
+   sheet order; quantity-0 repeats create no batch and consume no number) with
+   its own quantity, cost and expiry instead of overwriting the first row; the
+   result summary reports these as `additionalBatches`. `po-line-intelligence.ts`
+   excludes legacy `Opening Stock` / `Opening Stock <digits>` placeholders and
+   batches with `reference_type = 'import'` purchase movements from supplier
+   price quotes (accepting the collision if a manufacturer lot is literally
+   named `Opening Stock 2027`).
    Before importing, `classifyDuplicateRows()` splits repeats into likely
    separate batches (different cost, price, quantity or expiry, listed with a
    warning) and **exact copies** of an earlier row (skipped by default via a

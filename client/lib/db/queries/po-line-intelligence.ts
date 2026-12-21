@@ -110,7 +110,20 @@ export async function getSupplierPriceInsightsForProducts(
        AND (s.id IS NULL OR s._deleted = 0 OR s._deleted IS NULL)
        AND sb.cost_price > 0
        AND COALESCE(sb.batch_number, '') NOT LIKE 'ADJ-%'
-       AND COALESCE(sb.batch_number, '') != 'Opening Stock'
+       AND NOT (
+         COALESCE(sb.batch_number, '') = 'Opening Stock'
+         OR (
+           COALESCE(sb.batch_number, '') GLOB 'Opening Stock [0-9]*'
+           AND COALESCE(sb.batch_number, '') NOT GLOB 'Opening Stock *[^0-9]*'
+         )
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM stock_movements m
+         WHERE m.stock_batch_id = sb.id
+           AND m.reference_type = 'import'
+           AND m.movement_type = 'purchase'
+           AND (m._deleted = 0 OR m._deleted IS NULL)
+       )
        ${storeId ? "AND (sb.store_id = ? OR sb.store_id IS NULL)" : ""}
      ORDER BY recorded_at DESC`,
     batchParams,

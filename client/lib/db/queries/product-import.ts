@@ -142,16 +142,23 @@ function rowKeys(row: ProductImportRow): string[] {
   return keys;
 }
 
+function nextOpeningBatchNumber(batchCounts: Map<string, number>, productId: string): string {
+  const count = (batchCounts.get(productId) ?? 0) + 1;
+  batchCounts.set(productId, count);
+  return count === 1 ? "Opening Stock" : `Opening Stock ${count}`;
+}
+
 async function insertOpeningStock(
   productId: string,
   row: ProductImportRow,
   performedBy: string | null,
+  batchCounts: Map<string, number>,
 ): Promise<void> {
   if (row.quantity === undefined || row.quantity === 0) return;
   const supplierId = await resolveSupplierId(row.supplier);
   const batchId = await insert("stock_batches", {
     product_id: productId,
-    batch_number: "Opening Stock",
+    batch_number: nextOpeningBatchNumber(batchCounts, productId),
     expiry_date: row.expiryDate ?? null,
     quantity: 0,
     cost_price: row.costPrice ?? null,
@@ -206,6 +213,7 @@ export async function importProductRows(
   // Collected during the main transaction, applied after it commits:
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L158
   const createdThisRun = new Map<string, string>();
+  const batchCounts = new Map<string, number>();
   const matchedStockUpdates = new Map<string, { productId: string; quantity: number }>();
 
   await transaction(async () => {
@@ -219,7 +227,7 @@ export async function importProductRows(
 
         const sameFileProductId = rowKeys(row).map((k) => createdThisRun.get(k)).find(Boolean);
         if (sameFileProductId) {
-          await insertOpeningStock(sameFileProductId, row, options?.performedBy ?? null);
+          await insertOpeningStock(sameFileProductId, row, options?.performedBy ?? null, batchCounts);
           result.additionalBatches = (result.additionalBatches ?? 0) + 1;
           continue;
         }
@@ -262,7 +270,7 @@ export async function importProductRows(
           show_online: (row.showOnline ?? true) ? 1 : 0,
         });
 
-        await insertOpeningStock(productId, row, options?.performedBy ?? null);
+        await insertOpeningStock(productId, row, options?.performedBy ?? null, batchCounts);
         for (const key of rowKeys(row)) createdThisRun.set(key, productId);
 
         result.created++;

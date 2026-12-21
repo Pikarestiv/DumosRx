@@ -209,6 +209,12 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 3 — sync reliability, observability, latent hazards
 
+#### A-470. both — a product's two stock batches with the same batch number never both reach the cloud
+
+- **Found:** 2026-12-21, during the product importer redesign.
+- **What's wrong:** `stock_batches` on the server enforces `UNIQUE(product_id, batch_number)`, and `SyncController::push()` has no duplicate-insert conflict resolver for `stock_batches`. When a device queues two batches with the same `(product_id, batch_number)` — e.g. `push-request.ts:90` filling `"Opening Stock"` on a queued blank-number INSERT for a product that already has one, or `client/lib/db/procurement-receiving.ts:116` / `:275` reusing the PO-id prefix when a lot number is omitted on a partial second receipt or repeated line — the second batch fails with a unique-key SQL error and its `stock_movements` row fails the foreign key, getting stuck in `_sync_queue` while local stock diverges from the cloud. (Multi-batch product imports avoid this by numbering `Opening Stock`, `Opening Stock 2`, ...)
+- **Fix:** relax `UNIQUE(product_id, batch_number)` on `stock_batches` to a plain index after auditing lot-based reports, expiry tracking, and valuation queries (Phase 7 of the importer redesign).
+
 #### A-459. `laravel-server/` — `product_addons` is pulled by restaurant tills on builds that predate it, so each pull logs a "missing from local schema" crash
 
 - **Found:** 2026-12-09, vetting PR #416 (dev to main).

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Upload, Download } from "lucide-react";
+import { Upload, Download, History } from "lucide-react";
 import {
   DropdownMenuItem,
   DropdownMenuSub,
@@ -23,6 +23,7 @@ import {
 import { useStore } from "@/lib/context/store-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { ImportMappingDialog } from "./import-mapping-dialog";
+import { ImportHistoryDialog } from "./import/import-history-dialog";
 import { ExportColumnsDialog } from "./export-columns-dialog";
 import { buildExportFilename } from "@/lib/utils/export-filename";
 
@@ -49,6 +50,7 @@ export function useImportExportActions({
   const canExportProductList = useHasPermission("export_product_list");
   const canViewCost = useHasPermission("view_cost_fields");
   const [showImport, setShowImport] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [showColumnPicker, setShowColumnPicker] = useState(false);
   const [pendingFormat, setPendingFormat] = useState<ExportFormat | null>(null);
   const [stage, setStage] = useState<{
@@ -134,6 +136,10 @@ export function useImportExportActions({
         <Upload className="h-3.5 w-3.5" />
         Import products from a file
       </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => setShowHistory(true)}>
+        <History className="h-3.5 w-3.5" />
+        Import history
+      </DropdownMenuItem>
       {canExportProductList && (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
@@ -171,6 +177,11 @@ export function useImportExportActions({
         open={showImport}
         onOpenChange={setShowImport}
         onImported={onImported}
+      />
+      <ImportHistoryDialog
+        open={showHistory}
+        onOpenChange={setShowHistory}
+        onChanged={onImported}
       />
       <ExportColumnsDialog
         open={showColumnPicker}

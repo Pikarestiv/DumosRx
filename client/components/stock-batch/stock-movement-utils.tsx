@@ -54,6 +54,7 @@ export function resolveMovementDisplayType(row: {
   if (movementType !== "adjustment") return movementType;
 
   if (row.reference_type === PRODUCT_IMPORT_REFERENCE_TYPE) return "import";
+  if (row.reference_type === "import_undo") return "import_undo";
   if (row.reference_type === BACKORDER_REFERENCE_TYPE) return "backorder";
   if (row.reference_type === BACKORDER_SETTLEMENT_REFERENCE_TYPE) return "backorder_settlement";
   if (parseAdjustmentReason(row.reason ?? undefined).reason === LEGACY_PRODUCT_IMPORT_REASON) {
@@ -67,6 +68,7 @@ export const getTypeColor = (type: string) => {
     case "adjustment":
     case "backorder":
     case "backorder_settlement":
+    case "import_undo":
       return "bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30";
     case "purchase":
     case "restock":
@@ -99,6 +101,8 @@ export const getTypeLabel = (type: string) => {
       return "Transfer Out";
     case "import":
       return "Bulk Import";
+    case "import_undo":
+      return "Import Undo";
     case "backorder":
       return "Stock owed";
     case "backorder_settlement":
@@ -113,6 +117,7 @@ export const getTypeIcon = (type: string) => {
     case "adjustment":
     case "backorder":
     case "backorder_settlement":
+    case "import_undo":
       return <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400" />;
     case "purchase":
     case "restock":
@@ -148,6 +153,7 @@ export const getTypeIconBg = (type: string) => {
     case "adjustment":
     case "backorder":
     case "backorder_settlement":
+    case "import_undo":
       return "bg-amber-50 dark:bg-amber-500/10";
     case "purchase":
     case "restock":

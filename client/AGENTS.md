@@ -7919,6 +7919,16 @@ There is no row-checkbox bulk-selection pattern in the products table and
     entries: non-integer/negative quantities, unreadable expiries, unrecognised
     `show_online` values, scientific-notation barcodes (`/^\d(\.\d+)?e\+\d+$/i`),
     and lot numbers >100 chars.
+- **Traceability & Undo (`product-import-runs.ts`, `import-history-dialog.tsx`)**:
+  - Every `applyImportPlan()` generates a `runId` (`correlation_id` on all
+    written rows, `stock_movements.reference_id = runId`) and logs one
+    `PRODUCT_IMPORT_RUN` summary audit row with the file's SHA-256.
+  - `undoImportRun()` (gated on `manage_products` + `delete_products`, once per
+    run) reverses only untouched imported batches (no movements other than the
+    run's own import movement) via compensating `import_undo` adjustments and
+    soft-deletes, and soft-deletes newly created products only when all their
+    batches are removed and no sales/POs/prescriptions reference them. Field
+    updates, recounts, categories, and suppliers are never reversed.
 - **Accepted two-device limitation**: importing the same file on two devices
   before either syncs creates distinct product UUIDs on each device and
   duplicates in the cloud. Mitigations: stale-sync warning (>15 min) and file

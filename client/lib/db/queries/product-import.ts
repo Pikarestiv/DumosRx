@@ -7,7 +7,6 @@ import { roundMoney } from "@/lib/utils/pos-calculations";
 import { normalise } from "@/lib/utils/duplicate-product";
 import { computeNearKey } from "@/lib/product-import/product-identity";
 import { buildImportPlan } from "@/lib/product-import/import-plan";
-import { buildExactCopySignature } from "@/lib/product-import/import-plan-batches";
 import {
   computeFileSha256,
   executeImportRecounts,
@@ -22,37 +21,6 @@ import type {
 } from "@/lib/product-import/types";
 
 export { computeFileSha256, findPreviousImportBySha256, retryImportRecounts, type PreviousImportRun };
-
-export interface DuplicateReport {
-  batchNames: string[];
-  exactCopyIndexes: number[];
-}
-
-export function classifyDuplicateRows(rows: ProductImportRow[]): DuplicateReport {
-  const groups = new Map<string, number[]>();
-  rows.forEach((row, index) => {
-    const key = row.barcode?.trim()
-      ? `barcode::${row.barcode.trim()}`
-      : `name::${normalise(row.name)}::${normalise(row.category)}`;
-    const list = groups.get(key) ?? [];
-    list.push(index);
-    groups.set(key, list);
-  });
-
-  const batchNames: string[] = [];
-  const exactCopyIndexes: number[] = [];
-  for (const indexes of groups.values()) {
-    if (indexes.length < 2) continue;
-    const seen = new Set<string>();
-    for (const index of indexes) {
-      const sig = buildExactCopySignature(rows[index]);
-      if (seen.has(sig)) exactCopyIndexes.push(index);
-      else seen.add(sig);
-    }
-    if (seen.size > 1) batchNames.push(rows[indexes[0]].name);
-  }
-  return { batchNames, exactCopyIndexes };
-}
 
 async function resolveCategoryId(name: string | undefined, correlationId: string): Promise<string | undefined> {
   const trimmed = name?.trim();

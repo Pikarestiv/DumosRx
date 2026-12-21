@@ -90,9 +90,9 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   },
   {
     id: "bulk-import-catalog",
-    title: "Import spreadsheets from QuickBooks or Moniebook",
+    title: "Preview and audit spreadsheet imports before saving",
     description:
-      "Upload multi-sheet Excel or CSV files from Product Actions; DumosRx auto-maps known columns, including Expiry Date and Size columns, keeps repeated products as separate batches, and flags duplicate rows before saving.",
+      "Upload Excel or CSV files from Product Actions; DumosRx auto-maps columns (including Expiry Date, Size / Strength, and Batch / Lot Number), previews every create, update, batch, and conflict, and lets you download preview and result CSV reports.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",

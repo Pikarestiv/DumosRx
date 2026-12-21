@@ -68,6 +68,7 @@ export function TablePagination({
           <Button
             variant="outline"
             size="sm"
+            aria-label="Previous page"
             className="bg-card border-border shadow-xs lg:bg-background lg:border-input lg:shadow-none"
             disabled={page <= 1}
             onClick={() => onPageChange(Math.max(1, page - 1))}
@@ -77,6 +78,7 @@ export function TablePagination({
           <Button
             variant="outline"
             size="sm"
+            aria-label="Next page"
             className="bg-card border-border shadow-xs lg:bg-background lg:border-input lg:shadow-none"
             disabled={page >= totalPages}
             onClick={() => onPageChange(Math.min(totalPages, page + 1))}

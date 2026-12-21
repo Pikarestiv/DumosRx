@@ -81,7 +81,7 @@ describe("importProductRows", () => {
     expect(result).toEqual({ created: 0, updated: 1, skipped: [], stockAdjusted: 0 });
 
     const products = db.exec(`SELECT name, selling_price FROM products WHERE id = 'p1'`);
-    expect(products[0].values[0]).toEqual(["cypri gold small syrup", 1000]);
+    expect(products[0].values[0]).toEqual(["OLD NAME", 1000]);
 
     const batchCount = db.exec(`SELECT COUNT(*) FROM stock_batches WHERE product_id = 'p1'`);
     expect(batchCount[0].values[0][0]).toBe(1); // still just the original batch
@@ -177,7 +177,7 @@ describe("importProductRows", () => {
     const defaultRun = await importProductRows([
       { name: "CYPRI GOLD SMALL SYRUP", quantity: 25, barcode: "114" },
     ]);
-    expect(defaultRun).toEqual({ created: 0, updated: 1, skipped: [], stockAdjusted: 0 });
+    expect(defaultRun).toEqual({ created: 0, updated: 0, skipped: [], stockAdjusted: 0 });
     let batchCount = db.exec(`SELECT COUNT(*) FROM stock_batches WHERE product_id = 'p1'`);
     expect(batchCount[0].values[0][0]).toBe(0);
 

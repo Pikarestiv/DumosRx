@@ -68,8 +68,8 @@ describe("importProductRows repeated names in one file", () => {
 
   it("ties repeated rows together by barcode even when the names differ", async () => {
     const result = await importProductRows([
-      { name: "Item A", barcode: "999", sellingPrice: 500, quantity: 3 },
-      { name: "Item A (new stock)", barcode: "999", sellingPrice: 500, quantity: 4 },
+      { name: "Item A", barcode: "999", sellingPrice: 500, quantity: 3, expiryDate: "2028-01-01" },
+      { name: "Item A (new stock)", barcode: "999", sellingPrice: 500, quantity: 4, expiryDate: "2029-01-01" },
     ]);
 
     expect(result.additionalBatches).toBe(1);
@@ -87,7 +87,7 @@ describe("importProductRows repeated names in one file", () => {
     expect(batchesFor("late stock")).toEqual([["2030-01-01", null, 5]]);
   });
 
-  it("assigns Opening Stock, Opening Stock 2, Opening Stock 3 in sheet order and reproduces identically on a fresh DB", async () => {
+  it("assigns Opening Stock, Opening Stock 2, Opening Stock 3 by expiry ascending and reproduces identically on a fresh DB", async () => {
     const rows = [
       { name: "Amoxil", category: "Antibiotics", sellingPrice: 1200, quantity: 10, expiryDate: "2029-10-01" },
       { name: "Amoxil", category: "Antibiotics", sellingPrice: 1200, quantity: 5, expiryDate: "2028-05-01" },
@@ -99,11 +99,11 @@ describe("importProductRows repeated names in one file", () => {
       `SELECT sb.batch_number, sb.expiry_date, sm.quantity
        FROM stock_batches sb
        JOIN stock_movements sm ON sm.stock_batch_id = sb.id
-       ORDER BY sb.rowid`,
+       ORDER BY sb.expiry_date`,
     )[0]?.values;
     expect(batchRows).toEqual([
-      ["Opening Stock", "2029-10-01", 10],
-      ["Opening Stock 2", "2028-05-01", 5],
+      ["Opening Stock", "2028-05-01", 5],
+      ["Opening Stock 2", "2029-10-01", 10],
       ["Opening Stock 3", "2030-01-01", 7],
     ]);
 
@@ -118,7 +118,7 @@ describe("importProductRows repeated names in one file", () => {
         `SELECT sb.batch_number, sb.expiry_date, sm.quantity
          FROM stock_batches sb
          JOIN stock_movements sm ON sm.stock_batch_id = sb.id
-         ORDER BY sb.rowid`,
+         ORDER BY sb.expiry_date`,
       )[0]?.values;
       expect(batchRows2).toEqual(batchRows);
     } finally {
@@ -140,14 +140,14 @@ describe("importProductRows repeated names in one file", () => {
       `SELECT p.name, sb.batch_number
        FROM stock_batches sb
        JOIN products p ON p.id = sb.product_id
-       ORDER BY sb.rowid`,
+       ORDER BY p.name, sb.expiry_date`,
     )[0]?.values;
     expect(rows).toEqual([
-      ["single item", "Opening Stock"],
       ["multi a", "Opening Stock"],
-      ["multi b", "Opening Stock"],
       ["multi a", "Opening Stock 2"],
+      ["multi b", "Opening Stock"],
       ["multi b", "Opening Stock 2"],
+      ["single item", "Opening Stock"],
     ]);
   });
 

@@ -7861,37 +7861,11 @@ release stop reporting in. Existing hidden products are switched on once by
 Three ways to change it, in increasing bulk:
 
 1. The per-product switch in `add-product-dialog.tsx`.
-2. The **CSV/XLSX importer** (`lib/utils/product-import-export.ts`), which
-   handles a `show_online` column with the header spellings owners actually
-   type and `parseBooleanValue()`'s accepted values. An unrecognised or blank
-   cell returns `undefined`: an existing product keeps whatever it has and a
-   new one takes the default (shown). Never guess a value from an ambiguous
-   cell. The exporter emits `Yes`/`No` under "Show in Online Store", the same
+2. The **CSV/XLSX importer** (`lib/utils/product-import-export.ts` and
+   `lib/product-import/`): see `## Product import (lib/product-import/)` below.
+   The exporter emits `Yes`/`No` under "Show in Online Store", the same
    spelling the importer reads, so export → edit → re-import is itself a bulk
    path.
-   An `Expiry Date` column (`parseExpiryDate()`: real date cells read by UTC
-   day, `DD/MM/YYYY`, `DD-MM-YYYY`, `MM/YYYY` as the 1st, ISO) fills the
-   `expiry_date` of a **new** product's "Opening Stock" batch; unreadable
-   cells stay blank rather than guessed, and matched products keep their
-   batches untouched.
-   A product repeated **within one file** (same barcode, or same name and
-   category) is created once and each later row adds its own batch (named
-   `Opening Stock`, `Opening Stock 2`, `Opening Stock 3`, ... per product in
-   sheet order; quantity-0 repeats create no batch and consume no number) with
-   its own quantity, cost and expiry instead of overwriting the first row; the
-   result summary reports these as `additionalBatches`. `po-line-intelligence.ts`
-   excludes legacy `Opening Stock` / `Opening Stock <digits>` placeholders and
-   batches with `reference_type = 'import'` purchase movements from supplier
-   price quotes (accepting the collision if a manufacturer lot is literally
-   named `Opening Stock 2027`).
-   Before importing, `classifyDuplicateRows()` splits repeats into likely
-   separate batches (different cost, price, quantity or expiry, listed with a
-   warning) and **exact copies** of an earlier row (skipped by default via a
-   checkbox, with a red warning when half or more of the file is copies, e.g.
-   a file pasted twice).
-   A `Size` / `Strength` column fills `products.strength` (the "Strength /
-   Size" field on the product form) on new products and on matched ones when the
-   cell is non-blank; a blank cell never erases an existing value.
 3. The **"Online" dropdown** on the catalog toolbar
    (`components/products/bulk-show-online-action.tsx`), which follows that
    toolbar's existing convention of acting on the **currently-filtered set**
@@ -7901,6 +7875,42 @@ Three ways to change it, in increasing bulk:
    doesn't queue a no-op sync push per product.
 
 There is no row-checkbox bulk-selection pattern in the products table and
+
+## Product import (lib/product-import/)
+
+- **Shared identity matcher (`product-identity.ts`)**: used for both the
+  existing store catalog (`loadProductIndex()`) and products planned earlier
+  in the same file, in two passes (Pass 1: rows with category or strength; Pass 2:
+  rows with both null) so grouping is order-independent. Barcode is checked
+  first, then normalised name with compatible category and strength (null acts as
+  wildcard; different non-blank categories or strengths mean different products).
+  `nearKey` surfaces similar existing products as suggestions without
+  auto-merging.
+- **Planner & decision table (`import-plan.ts`)**:
+  - Matched products overwrite `selling_price`, `reorder_level`, and
+    `show_online` only when they differ, and fill `category_id`, `barcode`, and
+    `strength` only when NULL/empty (never rewriting `name`). No-change matches
+    emit zero `update()` calls and zero `_sync_queue` rows (re-import is
+    idempotent). Stock is untouched unless `updateStockForMatched` is on, which
+    recounts to the sum of the group's quantities via `submitStockAudit`.
+  - New products create one batch per distinct `batchKey` with `quantity > 0`.
+    Repeated rows sharing the same `batchKey` merge and sum their quantities.
+    `stock_batches` are inserted holding their `quantity` (with
+    `skipBatchSync: true` on the initial `stock_movements` insert) so
+    `syncBatchQuantityForMovement` writes no extra `UPDATE` or audit row
+    (at most 6 `_sync_queue` rows per single-batch new product).
+- **Batch naming (`assignBatchNumbers()`)**: ordered by expiry ascending (blank
+  expiry last), then first sheet row. Generated batches take `Opening Stock`,
+  `Opening Stock 2`, `Opening Stock 3`, ... per product (case-insensitive against
+  any mapped lot numbers). `po-line-intelligence.ts` excludes legacy
+  `Opening Stock` / `Opening Stock <digits>` placeholders and batches with
+  `reference_type = 'import'` purchase movements from supplier price quotes
+  (accepting the collision if a manufacturer lot is literally named
+  `Opening Stock 2027`).
+- **Accepted two-device limitation**: importing the same file on two devices
+  before either syncs creates distinct product UUIDs on each device and
+  duplicates in the cloud. Mitigations: stale-sync warning (>15 min) and file
+  fingerprint warning once synced; remedy is import undo.
 none was invented for this; the filtered-set convention already existed. The
 spreadsheet reader/writer plumbing lives in `lib/utils/spreadsheet-io.ts` and
 is re-exported from `product-import-export.ts` (that file was over the

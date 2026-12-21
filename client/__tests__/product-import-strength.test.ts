@@ -54,13 +54,18 @@ describe("importProductRows size handling", () => {
     expect(strengthOf("body treat lotion")).toBe("350ML");
   });
 
-  it("fills a matched product's size, but a blank cell never erases it", async () => {
-    await importProductRows([{ name: "Zolat", sellingPrice: 100, strength: "200MG" }]);
+  it("fills a matched product's empty size without overwriting an existing size, and keeps different sizes separate", async () => {
+    await importProductRows([{ name: "Zolat", sellingPrice: 100 }]);
+    expect(strengthOf("zolat")).toBeNull();
 
-    await importProductRows([{ name: "Zolat", sellingPrice: 120, strength: "400MG" }]);
-    expect(strengthOf("zolat")).toBe("400MG");
+    await importProductRows([{ name: "Zolat", sellingPrice: 120, strength: "200MG" }]);
+    expect(strengthOf("zolat")).toBe("200MG");
 
     await importProductRows([{ name: "Zolat", sellingPrice: 130 }]);
-    expect(strengthOf("zolat")).toBe("400MG");
+    expect(strengthOf("zolat")).toBe("200MG");
+
+    await importProductRows([{ name: "Zolat", sellingPrice: 140, strength: "400MG" }]);
+    const rows = db.exec(`SELECT strength FROM products WHERE name = 'zolat' ORDER BY rowid`)[0].values;
+    expect(rows).toEqual([["200MG"], ["400MG"]]);
   });
 });

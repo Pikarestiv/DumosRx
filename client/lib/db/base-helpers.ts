@@ -119,7 +119,7 @@ async function syncBatchQuantityForMovement(
 export async function insert(
   table: string,
   data: Record<string, unknown>,
-  options?: { action?: string; storeId?: string; correlationId?: string; skipAudit?: boolean },
+  options?: { action?: string; storeId?: string; correlationId?: string; skipAudit?: boolean; skipBatchSync?: boolean },
 ): Promise<string> {
   assertWritable();
 
@@ -165,7 +165,7 @@ export async function insert(
       await logAction(options?.action || "INSERT", table, id, record, options?.storeId, options?.correlationId);
     }
 
-    if (table === "stock_movements" && !record._deleted) {
+    if (table === "stock_movements" && !record._deleted && !options?.skipBatchSync) {
       await syncBatchQuantityForMovement(
         record,
         movementChange(Number(record.quantity ?? 0)),

@@ -18,7 +18,7 @@ export interface DuplicateMatches<T extends DuplicateCandidate> {
   sameBarcode: T | null;
 }
 
-const normalise = (value?: string | null) => (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+export const normalise = (value?: string | null) => (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
 export function findDuplicateProducts<T extends DuplicateCandidate>(
   query: DuplicateQuery,

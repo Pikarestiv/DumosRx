@@ -170,7 +170,7 @@ class SyncPushImportedBatchesTest extends TestCase
         $this->assertSame(7, (int) DB::table('stock_batches')->where('id', $b3)->value('quantity'));
     }
 
-    public function test_two_batches_with_same_batch_number_fail_the_second_batch_and_its_movement(): void
+    public function test_two_batches_with_same_batch_number_both_land_after_index_relaxation(): void
     {
         $productId = (string) Str::uuid();
         $b1 = (string) Str::uuid();
@@ -184,10 +184,28 @@ class SyncPushImportedBatchesTest extends TestCase
             $this->movementChange((string) Str::uuid(), $b2, $productId, $this->store->id, 5),
         ]);
 
-        $response->assertStatus(200);
-        $failedIds = array_column($response->json('failed'), 'id');
-        $this->assertContains(3, $failedIds);
-        $this->assertContains(5, $failedIds);
+        $response->assertStatus(200)->assertJsonPath('failed', []);
+        $this->assertSame(10, (int) DB::table('stock_batches')->where('id', $b1)->value('quantity'));
+        $this->assertSame(5, (int) DB::table('stock_batches')->where('id', $b2)->value('quantity'));
+    }
+
+    public function test_po_partial_receipts_with_repeated_batch_number_both_land(): void
+    {
+        $productId = (string) Str::uuid();
+        $b1 = (string) Str::uuid();
+        $b2 = (string) Str::uuid();
+
+        $response = $this->pushChanges([
+            $this->productChange($productId, $this->store->id),
+            $this->batchChange($b1, $productId, $this->store->id, 'PO-ABCD'),
+            $this->batchChange($b2, $productId, $this->store->id, 'PO-ABCD'),
+            $this->movementChange((string) Str::uuid(), $b1, $productId, $this->store->id, 12),
+            $this->movementChange((string) Str::uuid(), $b2, $productId, $this->store->id, 8),
+        ]);
+
+        $response->assertStatus(200)->assertJsonPath('failed', []);
+        $this->assertSame(12, (int) DB::table('stock_batches')->where('id', $b1)->value('quantity'));
+        $this->assertSame(8, (int) DB::table('stock_batches')->where('id', $b2)->value('quantity'));
     }
 
     public function test_batch_for_another_stores_product_is_refused(): void

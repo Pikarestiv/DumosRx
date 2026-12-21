@@ -5779,3 +5779,17 @@ Whole-database disaster recovery, separate from the per-store manual backups
   instead of deleted. Every change bumps `nafdac_catalog_version`.
 - **Deploy:** run the migrations, then the import, on production. An empty
   catalog gives every till nothing to search.
+
+## Stock batches: non-unique (`product_id`, `batch_number`)
+
+- `2026_12_21_000001_relax_stock_batches_unique_batch_number.php` replaces
+  `UNIQUE(product_id, batch_number)` on `stock_batches` with a plain index
+  (`stock_batches_product_id_batch_number_index`). The plain index is added
+  first so MySQL keeps the `product_id` foreign key backed while dropping the
+  unique constraint (looked up dynamically via `Schema::getIndexes('stock_batches')`).
+- **Why:** PO partial receipts without a lot number and legacy queued blank-number
+  inserts backfilled to `"Opening Stock"` can legitimately produce two batches
+  for the same product with the same `batch_number`. Relaxing the constraint
+  heals stuck items on shipped clients on their next sync retry, while the
+  client's `push-request.ts` `"Opening Stock"` default stays because the server
+  column remains `NOT NULL`.

@@ -1,3 +1,9 @@
+### A-470 — a product's two stock batches with the same batch number never both reach the cloud
+- **Fixed:** 2026-12-21, server (`2026_12_21_000001_relax_stock_batches_unique_batch_number.php`) + client (`product-import.ts`), TDD.
+- **Was:** `stock_batches` enforced `UNIQUE(product_id, batch_number)`, so any device pushing two batches with the same `(product_id, batch_number)` (e.g. PO partial receipts without a lot number, or queued blank-number inserts backfilled to `"Opening Stock"`) failed with a unique violation and stranded the batch and its `stock_movements` row in `_sync_queue`.
+- **Now:** `2026_12_21_000001_relax_stock_batches_unique_batch_number.php` adds a plain `(product_id, batch_number)` index first (to keep the `product_id` FK backed in MySQL) and drops the unique constraint looked up via `Schema::getIndexes('stock_batches')`.
+- **Coverage:** `laravel-server/tests/Feature/SyncPushImportedBatchesTest.php` (`test_two_batches_with_same_batch_number_both_land_after_index_relaxation`, `test_po_partial_receipts_with_repeated_batch_number_both_land`).
+
 ### A-469 — the POS cart never showed the highlight on the line a tap or scan had just changed
 - **Fixed:** 2026-12-19, client (`pos-cart-item.tsx`), TDD. Found while building POS scan mode.
 - **Was:** `useRevealChangedCartLine` put `bg-primary/10` on the row's outer element, but the draggable inner row always painted an opaque `bg-background` over it, so the tint was never visible in the normal cart or in scan mode.

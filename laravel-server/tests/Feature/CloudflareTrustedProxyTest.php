@@ -28,7 +28,7 @@ class CloudflareTrustedProxyTest extends TestCase
     {
         return $this->withServerVariables(['REMOTE_ADDR' => $remoteAddr])
             ->withHeaders($headers)
-            ->getJson('/_test/client-ip');
+            ->getJson('http://localhost/_test/client-ip');
     }
 
     public function test_a_cloudflare_ipv4_peer_resolves_to_the_forwarded_client_ip(): void

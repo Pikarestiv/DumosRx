@@ -7,7 +7,7 @@ import type { RecountOutcome } from "@/lib/product-import/types";
 export { executeImportRecounts, retryImportRecounts };
 
 export async function computeFileSha256(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");

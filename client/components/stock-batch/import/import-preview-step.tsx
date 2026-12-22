@@ -237,7 +237,7 @@ export function ImportPreviewStep({
         </div>
       ) : (
         <>
-          <div className="max-h-[min(420px,45vh)] overflow-y-auto contain-layout flex flex-col gap-2">
+          <div className="max-h-[min(400px,38vh)] overflow-y-auto contain-layout">
             <ImportPreviewTable
               lines={pagedLines}
               onToggleLine={onToggleLine}

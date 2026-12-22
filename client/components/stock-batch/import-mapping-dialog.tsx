@@ -6,12 +6,11 @@ import { ResponsiveModal, ResponsiveModalBody } from "@/components/ui/responsive
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Progress } from "@/components/ui/progress";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { AlertTriangle } from "lucide-react";
 import { ImportDropZone } from "./import-drop-zone";
 import { ImportPreviewStep } from "./import/import-preview-step";
 import { ImportResultStep } from "./import/import-result-step";
+import { ImportUpdateStockToggle } from "./import/import-update-stock-toggle";
 import { useAuth } from "@/lib/context/auth-context";
 import { useImportPlan } from "@/lib/hooks/use-import-plan";
 import { useImportRun } from "@/lib/hooks/use-import-run";
@@ -281,22 +280,7 @@ export function ImportMappingDialog({
             <p className="text-xs text-muted-foreground">
               {rows.length} row(s) will be previewed; rows without a mapped Product Name are skipped.
             </p>
-            <div className="flex items-start gap-2 rounded-md border border-border p-3">
-              <Checkbox
-                id="update-stock-for-matched"
-                checked={updateStockForMatched}
-                onCheckedChange={(checked) => setUpdateStockForMatched(checked === true)}
-                className="mt-0.5"
-              />
-              <div className="grid gap-1">
-                <Label htmlFor="update-stock-for-matched" className="text-sm font-medium cursor-pointer">
-                  Also update stock for existing products
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Off by default so re-importing the same file never double-counts stock.
-                </p>
-              </div>
-            </div>
+            <ImportUpdateStockToggle checked={updateStockForMatched} onCheckedChange={setUpdateStockForMatched} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => (workbook && workbook.sheetNames.length > 1 ? setStep("pick-sheet") : reset())}>
                 Back

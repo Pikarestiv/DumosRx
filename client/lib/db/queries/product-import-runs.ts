@@ -1,5 +1,6 @@
 import { query, transaction, getActiveStoreId, insert, softDelete, logAction } from "@/lib/db/local-database";
-import { PRODUCT_IMPORT_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
+import { PRODUCT_IMPORT_REFERENCE_TYPE, PRODUCT_IMPORT_UNDO_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
+import { getSyncQueueCount } from "@/lib/db/queries/setup";
 import { executeImportRecounts, retryImportRecounts } from "@/lib/db/queries/product-import-recounts";
 import type { RecountOutcome } from "@/lib/product-import/types";
 
@@ -167,6 +168,13 @@ export async function undoImportRun(
   if (existingUndo.length > 0) {
     throw new Error("This import run has already been undone");
   }
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    throw new Error("You're offline. Connect and sync before undoing an import so sales from other tills are counted.");
+  }
+  const pendingChanges = await getSyncQueueCount();
+  if (pendingChanges > 0) {
+    throw new Error(`This till has ${pendingChanges} unsynced change(s). Sync first, then undo the import.`);
+  }
 
   const undoCorrelationId = crypto.randomUUID();
   const keptBatches: { batchId: string; reason: string }[] = [];
@@ -221,7 +229,7 @@ export async function undoImportRun(
             stock_batch_id: batchId,
             movement_type: "adjustment",
             quantity: -importQty,
-            reference_type: "import_undo",
+            reference_type: PRODUCT_IMPORT_UNDO_REFERENCE_TYPE,
             reference_id: runId,
             reason: "Undo product import",
             performed_by: performedBy,

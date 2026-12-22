@@ -15,6 +15,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useImportExportActions } from "@/components/stock-batch/import-export-actions";
 import { useBulkShowOnlineActions } from "./bulk-show-online-actions";
 import { useAuth } from "@/lib/context/auth-context";
@@ -31,7 +32,9 @@ interface ProductActionsMenuProps {
 }
 
 export function ProductActionsMenu({ onManageCategories, onProductsChanged, filteredProductIds, labelProducts }: ProductActionsMenuProps) {
-  const isDesktop = useMediaQuery("(min-width: 640px)");
+  const isWide = useMediaQuery("(min-width: 640px)");
+  const hydrated = useHydrated();
+  const isDesktop = isWide || !hydrated;
   const { canManageStockBatch } = useAuth();
   const { storeProfile } = useStore();
   const canPrintLabels = useHasPermission("print_product_labels");

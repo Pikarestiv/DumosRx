@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToString } from "react-dom/server";
 
 const state = vi.hoisted(() => ({ canManage: true, isDesktop: true }));
 
@@ -43,6 +44,18 @@ describe("Product actions menu on its own (the mobile catalog toolbar)", () => {
     expect(await screen.findByRole("heading", { name: /product actions/i })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /manage categories/i }));
     expect(onManageCategories).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the desktop dropdown trigger in pre-hydration markup so wide screens never flash the mobile button", () => {
+    state.isDesktop = false;
+    const html = renderToString(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProductActionsMenu onManageCategories={() => {}} onProductsChanged={() => {}} />
+      </QueryClientProvider>,
+    );
+
+    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).toContain("Product actions</span>");
   });
 
   it("is absent for someone with nothing to do in it", () => {

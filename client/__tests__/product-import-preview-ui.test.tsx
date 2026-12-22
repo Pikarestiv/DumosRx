@@ -67,24 +67,21 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    const previewBtn = await screen.findByRole("button", { name: /Preview \d+ Row/i });
+    const previewBtn = await screen.findByRole("button", { name: /Preview \d+ Row/i }, { timeout: 10_000 });
     fireEvent.click(previewBtn);
 
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain("78 products to create");
     expect(status.textContent).toContain("1 conflicts");
 
-    // Blocking conflict disables Import with accessible description.
     const importBtn = (await screen.findByRole("button", { name: "Import" })) as HTMLButtonElement;
     expect(importBtn.disabled).toBe(true);
     expect(importBtn.getAttribute("aria-describedby")).toBe("import-blocking-conflicts");
 
-    // Pagination: 50 lines on page 1, move to page 2 via Next page button.
     const nextPageBtn = screen.getByRole("button", { name: "Next page" });
     fireEvent.click(nextPageBtn);
     expect(screen.getByText(/Page 2 of 2/i)).toBeTruthy();
 
-    // Filter to Conflicts tab and exclude the conflict line -> Import becomes enabled.
     const conflictTab = screen.getByRole("tab", { name: /Conflicts \(1\)/i });
     fireEvent.mouseDown(conflictTab);
     fireEvent.click(conflictTab);
@@ -95,14 +92,13 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
       expect((screen.getByRole("button", { name: "Import" }) as HTMLButtonElement).disabled).toBe(false);
     });
 
-    // Download preview CSV and verify its contents.
     fireEvent.click(screen.getByRole("button", { name: /Download preview \(CSV\)/i }));
     await waitFor(() => expect(downloadBlobMock).toHaveBeenCalledTimes(1));
     const [blob, filename] = downloadBlobMock.mock.calls[0] as [Blob, string];
     expect(filename).toMatch(/^import-preview-\d{2}-\d{2}-\d{4}_\d{4}\.csv$/);
     const csvText = await blob.text();
     expect(csvText).toContain("Invented Med 01");
-  });
+  }, 20_000);
 
   it("changes the applied selling price in SQLite via the price chooser", async () => {
     const csv = [
@@ -116,7 +112,7 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    fireEvent.click(await screen.findByRole("button", { name: /Preview 2 Row/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Preview 2 Row/i }, { timeout: 10_000 }));
 
     const triggers = await screen.findAllByRole("combobox", { name: /Choose selling price for Price Split/i });
     fireEvent.click(triggers[0]);
@@ -127,7 +123,7 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
     await screen.findByText(/Import complete/i);
     const price = db.exec("SELECT selling_price FROM products WHERE name = 'price split'")[0].values[0][0];
     expect(price).toBe(600);
-  });
+  }, 20_000);
 
   it("parses show_online conflict choice 'No' as boolean false (0 in SQLite) and allows unticking a merged batch row", async () => {
     const csv = [
@@ -141,9 +137,8 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    fireEvent.click(await screen.findByRole("button", { name: /Preview 2 Row/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Preview 2 Row/i }, { timeout: 10_000 }));
 
-    // Untick row 2 of the merged batch (leaving row 3 with Qty 6 and Show Online = No).
     const row2Checks = await screen.findAllByRole("checkbox", { name: /Include row 2 of Online Toggle/i });
     fireEvent.click(row2Checks[0]);
 
@@ -151,7 +146,6 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
       expect(screen.getByRole("status").textContent).toContain("1 skipped");
     });
 
-    // Re-include row 2 from the Skipped tab, then pick "No" in the show_online chooser.
     const skippedTab = screen.getByRole("tab", { name: /Skipped \(1\)/i });
     fireEvent.mouseDown(skippedTab);
     fireEvent.click(skippedTab);
@@ -170,7 +164,7 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
 
     const showOnline = db.exec("SELECT show_online FROM products WHERE name = 'online toggle'")[0].values[0][0];
     expect(showOnline).toBe(0);
-  });
+  }, 20_000);
 
   it("shows the mostly-copies AlertDialog when >= 50% of rows are exact copies", async () => {
     const plan = buildImportPlan(

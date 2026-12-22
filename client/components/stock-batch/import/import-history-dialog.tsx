@@ -177,6 +177,9 @@ export function ImportHistoryDialog({
                 <p>
                   Field updates to existing products, recount adjustments, and newly created categories or suppliers are not reversed (see Activity Log for previous values).
                 </p>
+                <p className="font-medium text-amber-700 dark:text-amber-400">
+                  Make sure every other till and device has synced first. Sales they have not uploaded yet can't be seen here, so a batch they sold from could be removed.
+                </p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -14,6 +14,7 @@ import {
   BACKORDER_SETTLEMENT_REFERENCE_TYPE,
   LEGACY_PRODUCT_IMPORT_REASON,
   PRODUCT_IMPORT_REFERENCE_TYPE,
+  PRODUCT_IMPORT_UNDO_REFERENCE_TYPE,
 } from "@/lib/constants/stock-adjustments";
 import { parseAdjustmentReason } from "@/components/stock-batch/adjustment-derivations";
 
@@ -54,7 +55,7 @@ export function resolveMovementDisplayType(row: {
   if (movementType !== "adjustment") return movementType;
 
   if (row.reference_type === PRODUCT_IMPORT_REFERENCE_TYPE) return "import";
-  if (row.reference_type === "import_undo") return "import_undo";
+  if (row.reference_type === PRODUCT_IMPORT_UNDO_REFERENCE_TYPE) return "import_undo";
   if (row.reference_type === BACKORDER_REFERENCE_TYPE) return "backorder";
   if (row.reference_type === BACKORDER_SETTLEMENT_REFERENCE_TYPE) return "backorder_settlement";
   if (parseAdjustmentReason(row.reason ?? undefined).reason === LEGACY_PRODUCT_IMPORT_REASON) {

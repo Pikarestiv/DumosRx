@@ -68,6 +68,8 @@ describe("Phase 6: Import history and undo", () => {
     `);
   });
 
+  const drainSyncQueue = () => db.run("DELETE FROM _sync_queue");
+
   it("undoes an untouched run, removes new products and batches, restores stock, and refuses a second undo", async () => {
     db.run(`INSERT INTO products (id, store_id, name, selling_price, _deleted) VALUES ('p-ex', 'store-a', 'existing item', 100, 0)`);
 
@@ -81,6 +83,7 @@ describe("Phase 6: Import history and undo", () => {
     const res = await applyImportPlan(plan, undefined, { fileName: "run1.csv" });
     const runId = res.runId!;
 
+    drainSyncQueue();
     const undoRes = await undoImportRun(runId, "user-1");
     expect(undoRes.batchesRemoved).toBe(1);
     expect(undoRes.productsRemoved).toBe(1);
@@ -95,6 +98,40 @@ describe("Phase 6: Import history and undo", () => {
 
     // Second undo is refused.
     await expect(undoImportRun(runId, "user-1")).rejects.toThrow(/already been undone/i);
+  });
+
+  it("refuses to undo while this till has unsynced changes, leaving the imported batch and product live", async () => {
+    const plan = buildImportPlan(
+      [{ sheetRow: 2, row: { name: "Pending Item", sellingPrice: 500, quantity: 10, expiryDate: "2028-01-01" } }],
+      [],
+    );
+    const res = await applyImportPlan(plan, undefined, { fileName: "pending.csv" });
+
+    await expect(undoImportRun(res.runId!, "user-1")).rejects.toThrow(/unsynced change/i);
+    expect(db.exec(`SELECT _deleted FROM products WHERE name = 'pending item'`)[0].values[0][0]).toBe(0);
+    expect(db.exec(`SELECT _deleted FROM stock_batches`)[0].values[0][0]).toBe(0);
+    expect(db.exec(`SELECT COUNT(*) FROM audit_logs WHERE action = 'PRODUCT_IMPORT_UNDO'`)[0].values[0][0]).toBe(0);
+
+    drainSyncQueue();
+    const undoRes = await undoImportRun(res.runId!, "user-1");
+    expect(undoRes.batchesRemoved).toBe(1);
+  });
+
+  it("refuses to undo while offline even with nothing left to sync", async () => {
+    const plan = buildImportPlan(
+      [{ sheetRow: 2, row: { name: "Offline Item", sellingPrice: 500, quantity: 4, expiryDate: "2028-01-01" } }],
+      [],
+    );
+    const res = await applyImportPlan(plan, undefined, { fileName: "offline.csv" });
+    drainSyncQueue();
+
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      await expect(undoImportRun(res.runId!, "user-1")).rejects.toThrow(/offline/i);
+    } finally {
+      onLine.mockRestore();
+    }
+    expect(db.exec(`SELECT _deleted FROM stock_batches`)[0].values[0][0]).toBe(0);
   });
 
   it("keeps a batch that had a sale or later manual adjustment at its remaining stock, and keeps its product", async () => {
@@ -130,6 +167,7 @@ describe("Phase 6: Import history and undo", () => {
       quantity: 2,
     });
 
+    drainSyncQueue();
     const undoRes = await undoImportRun(runId, "user-1");
     expect(undoRes.batchesRemoved).toBe(0);
     expect(undoRes.productsRemoved).toBe(0);
@@ -166,6 +204,7 @@ describe("Phase 6: Import history and undo", () => {
 
     await update("products", prodId, { selling_price: 999 });
 
+    drainSyncQueue();
     const undoRes = await undoImportRun(res.runId!, "user-1");
     expect(undoRes.batchesRemoved).toBe(1);
     expect(undoRes.productsRemoved).toBe(0);

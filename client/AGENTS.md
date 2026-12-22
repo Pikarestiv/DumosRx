@@ -7932,6 +7932,13 @@ There is no row-checkbox bulk-selection pattern in the products table and
     soft-deletes, and soft-deletes newly created products only when all their
     batches are removed and no sales/POs/prescriptions reference them. Field
     updates, recounts, categories, and suppliers are never reversed.
+  - Undo refuses to run while `navigator.onLine` is false or `getSyncQueueCount()`
+    is non-zero (checked after the already-undone check), because a sale another
+    till has not yet pushed is invisible locally and its batch would look
+    untouched. The undo AlertDialog also tells the user to sync every other
+    device first; that part cannot be enforced from one till. Compensating
+    movements use `PRODUCT_IMPORT_UNDO_REFERENCE_TYPE` (`"import_undo"`) from
+    `lib/constants/stock-adjustments.ts`.
 - **Accepted two-device limitation**: importing the same file on two devices
   before either syncs creates distinct product UUIDs on each device and
   duplicates in the cloud. Mitigations: stale-sync warning (>15 min) and file
@@ -8943,6 +8950,10 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
   `useImportExportActions` and `useBulkShowOnlineActions` return
   `{ menuItems, overlays }`: the items go inside the menu, the dialogs and
   loading overlay render outside it, so their state survives the menu closing.
+  Below 640px `ProductActionsMenu` opens a vaul `Drawer` bottom sheet instead
+  (the hooks also expose `renderSheetItems(close)`). Until `useHydrated()` is
+  true it renders the desktop DropdownMenu trigger, whose `sm:` classes already
+  look right at every width, so wide screens never flash the mobile button.
 - `EditProductPencil` sits after the product name in catalog rows and PO line
   items. It opens the edit modal directly, shows on row hover (parent needs
   `group`) and stays visible on touch devices. The "No Generic" badge is gone.

@@ -92,7 +92,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "bulk-import-catalog",
     title: "Preview and audit spreadsheet imports before saving",
     description:
-      "Upload Excel or CSV files from Product Actions; DumosRx auto-maps columns (including Expiry Date, Size / Strength, Shelf / Location, and Batch / Lot Number), previews every create, update, batch, and conflict, lets you download CSV reports, and records Import History so untouched runs can be undone.",
+      "Upload Excel or CSV files from Product Actions; DumosRx auto-maps columns (including Expiry Date, Size / Strength, Shelf / Location, and Batch / Lot Number), previews every create, update, batch, and conflict, lets you download CSV reports, and records Import History so untouched runs can be undone once every till has synced.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",

@@ -65,6 +65,9 @@ const STANDALONE_ACTIONS: Record<string, string> = {
   BATCH_COST_CORRECTED: "Corrected batch cost price",
   BATCH_DETAILS_CORRECTED: "Corrected batch details",
   TILL_RELINK_CODE_ISSUED: "Issued a code to link a device",
+  PRODUCT_IMPORT_RUN: "Imported products",
+  PRODUCT_IMPORT_RECOUNT: "Recounted imported product",
+  PRODUCT_IMPORT_UNDO: "Undid product import",
 };
 
 const ACTION_VERBS: Record<string, string> = {

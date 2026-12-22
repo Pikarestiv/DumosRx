@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { setLastSyncTime, STORAGE_KEYS } from "@/lib/storage-keys";
@@ -68,6 +69,7 @@ function renderCenter() {
 
 describe("ReportCenter", () => {
   beforeEach(() => {
+    useTimeFormatPreference.getState().setTimeFormat("24h");
     searchParams = new URLSearchParams();
     denied = [];
     isDesktop = true;

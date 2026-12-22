@@ -1,4 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
+
+beforeEach(() => useTimeFormatPreference.getState().setTimeFormat("24h"));
 import {
   describeReportFreshness,
   describeReportRun,

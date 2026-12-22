@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
@@ -46,6 +47,7 @@ describe("catalog cost breakdown popover", () => {
   });
 
   beforeEach(() => {
+    useTimeFormatPreference.getState().setTimeFormat("24h");
     vi.clearAllMocks();
     window.matchMedia = ((query: string) => ({
       matches: query.includes("min-width"), media: query, onchange: null,

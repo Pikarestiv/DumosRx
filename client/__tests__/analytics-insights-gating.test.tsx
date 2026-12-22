@@ -28,7 +28,7 @@ describe("useAnalyticsInsights", () => {
 
   it("reads only what the open tab shows", async () => {
     const { result } = run("sales");
-    await waitFor(() => expect(result.current.busiest).toEqual([{ label: "12:00–15:00", sales: 2, total: 500 }]));
+    await waitFor(() => expect(result.current.busiest).toEqual([{ label: "12:00 PM – 03:00 PM", sales: 2, total: 500 }]));
     expect(calls.staff).not.toHaveBeenCalled();
     expect(calls.customers).not.toHaveBeenCalled();
     expect(calls.low).not.toHaveBeenCalled();

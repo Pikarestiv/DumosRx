@@ -7,6 +7,7 @@ import {
   formatDateSafe,
   formatDistanceSafe,
 } from '@/lib/utils/date-utils';
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 
 describe('Date Utilities', () => {
   beforeEach(() => {
@@ -115,6 +116,7 @@ describe('Date Utilities', () => {
     });
 
     it('formats a valid Date object', () => {
+      useTimeFormatPreference.getState().setTimeFormat('24h');
       const date = new Date(2024, 0, 15);
       expect(formatDateSafe(date, 'dd/MM/yyyy HH:mm')).toBe('15/01/2024 00:00');
     });

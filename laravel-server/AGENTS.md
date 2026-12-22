@@ -5554,6 +5554,20 @@ Prefer `getAttribute()` over a magic property on a bare `Model`, and
 `->toBase()->get()` for `selectRaw` aggregates. Do not add `@phpstan-ignore`.
 `composer analyse` runs in `.github/workflows/checks.yml`, which gates the deploys.
 
+## Trusted proxies: Cloudflare's ranges only (2026-12-22, DEC-025)
+
+`bootstrap/app.php` calls `$middleware->trustProxies()` with the CIDR list in `config/cloudflare.php` (`proxies`) and trusts only `X-Forwarded-For` and `X-Forwarded-Proto`. The list is read with a plain `require` because the `withMiddleware` callback runs before configuration is loaded, so `config()` is not available there. Edit the file, never `.env`, to change it.
+
+**What it does.** When the direct peer (`REMOTE_ADDR`) is inside a Cloudflare range, `$request->ip()` becomes the client address Cloudflare appended to `X-Forwarded-For`, and `isSecure()` follows `X-Forwarded-Proto`. Symfony walks `X-Forwarded-For` from the right and stops at the first untrusted hop, so a value the client forged before Cloudflare appended its own is ignored. Any other peer keeps `ip() = REMOTE_ADDR` and its forwarding headers are ignored. `throttle:sync` (`user id ?: ip`), the other IP-keyed limiters and logs therefore key on the real client once the API is proxied.
+
+**Why not `*` (DEC-025).** Trusting every peer would let anyone send `X-Forwarded-For: <random>` straight to the origin, get a new rate-limit bucket on every request and write fake IPs into logs. Only Cloudflare can set those headers.
+
+**Why not `CF-Connecting-IP`.** Symfony's trusted-proxy support has no flag for it, so using it would need custom middleware. It carries the same client IP that Cloudflare appends to `X-Forwarded-For`, so the stock `X-Forwarded-For` handling gives the same result without new code. `X-Forwarded-Host`/`-Port`/`-Prefix` stay untrusted because Cloudflare passes client-supplied values through and the app does not need them.
+
+**Current state.** `api.dumosrx.com` is still DNS-only (ACT-013 step 1 pending), so every request comes from a non-Cloudflare peer and nothing has changed for any shipped client. The change takes effect as soon as the record is proxied.
+
+**Refreshing the ranges.** Cloudflare changes them rarely (years apart) and announces it in advance. Check every six months, and before switching the proxy on, against `https://www.cloudflare.com/ips-v4` and `https://www.cloudflare.com/ips-v6`, and replace the array to match. A missing range makes clients behind it share Cloudflare's IP for rate limiting (fails closed, not open). Tests: `tests/Feature/CloudflareTrustedProxyTest.php`.
+
 ## When every request fails: the host firewall blocked the caller's IP (2026-11-20)
 
 **Symptom.** One person (or one shop) reports that *everything* stopped at once, sync included, usually right after a release. Chrome shows `net::ERR_CERT_COMMON_NAME_INVALID` with a certificate "from `*.web-hosting.com`" for `dumosrx.com`, `app.dumosrx.com` and `api.dumosrx.com`. It is not an expired certificate and not the deploy.
@@ -5779,3 +5793,17 @@ Whole-database disaster recovery, separate from the per-store manual backups
   instead of deleted. Every change bumps `nafdac_catalog_version`.
 - **Deploy:** run the migrations, then the import, on production. An empty
   catalog gives every till nothing to search.
+
+## Stock batches: non-unique (`product_id`, `batch_number`)
+
+- `2026_12_21_000001_relax_stock_batches_unique_batch_number.php` replaces
+  `UNIQUE(product_id, batch_number)` on `stock_batches` with a plain index
+  (`stock_batches_product_id_batch_number_index`). The plain index is added
+  first so MySQL keeps the `product_id` foreign key backed while dropping the
+  unique constraint (looked up dynamically via `Schema::getIndexes('stock_batches')`).
+- **Why:** PO partial receipts without a lot number and legacy queued blank-number
+  inserts backfilled to `"Opening Stock"` can legitimately produce two batches
+  for the same product with the same `batch_number`. Relaxing the constraint
+  heals stuck items on shipped clients on their next sync retry, while the
+  client's `push-request.ts` `"Opening Stock"` default stays because the server
+  column remains `NOT NULL`.

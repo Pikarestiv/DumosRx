@@ -23,6 +23,8 @@ const ACTION_TITLE_MAP: Record<string, string> = {
   STOCK_DAMAGED: "Stock Marked as Damaged",
   BATCH_COST_CORRECTED: "Batch Cost Corrected",
   BATCH_DETAILS_CORRECTED: "Batch Details Corrected",
+  PRODUCT_IMPORT_RUN: "Product Import",
+  PRODUCT_IMPORT_UNDO: "Product Import Undone",
   RESELLER_COMMISSION_REDEEMED: "Commission Redeemed",
   FACTORY_RESET: "Store Reset",
   LOGIN_FAILURE: "Multiple Failed Sign-ins",

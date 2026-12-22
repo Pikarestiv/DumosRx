@@ -4,6 +4,20 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-013 — Put the API Behind Cloudflare Proxy (Carrier-IP Firewall Blocks)
+- **Source:** Cutis Aesthetics sync failures on an MTN 5G ODU router (2026-12-22)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Cloudflare runs DNS for `dumosrx.com` but `api.dumosrx.com` is DNS-only (grey cloud): it resolves straight to the Namecheap origin (68.65.120.126), with no `cf-ray` header, so the host firewall sees carrier IPs and can block shared MTN addresses. Plan: (1) turn on the proxy (orange cloud) for `api`; (2) set SSL/TLS to Full (strict), the origin Sectigo cert is valid; (3) trust Cloudflare proxy headers in Laravel so `throttle:sync` limits and logs key on the real client IP, not Cloudflare's: Done on dev (2026-12-22), ranges need an occasional refresh; proxy switch still pending (DEC-025, `X-Forwarded-For` from Cloudflare ranges only, see `laravel-server/AGENTS.md`); (4) check the 100 s proxy timeout and 100 MB upload cap against large sync pushes and backups. Do not switch it on right before a release: step 3 changes how every till is rate limited. Interim fix (2026-12-22): Namecheap support whitelists the subdomain `api.dumosrx.com` in Imunify360 (turns off incoming traffic checks for it; malware scanning stays on) because carrier IPs change and per-IP whitelists do not hold; the host cannot let the owner manage whitelists. After the proxy goes live, keep that whitelist or also ask the host to whitelist Cloudflare's published IP ranges, since the origin will then see Cloudflare IPs. Universal SSL for the storefront wildcard needs proxied (orange cloud) records, so this can be done together with the wildcard SSL plan in DEC-008's runbook (`web/AGENTS.md`). Before the proxy: a blocked network needs a different network or a host-side whitelist. Diagnosis note: `GET /api/v1/health` returned ok from the affected network, so confirm the block (or a device-level cause) before attributing a failure to the router.
+
+### ACT-012 — Report PDF Table Dates Ignore the Time Format Preference
+- **Source:** DEC-024 review (2026-12-22)
+- **Owner:** Client
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** Left 24-hour on purpose: CSV/XLSX exports, the license clock readout, filenames and server-formatted times. The report PDF table body also stays 24-hour, because it reuses the CSV rows (`getRows`), so the PDF header stamp follows the preference while its rows do not. Decide whether to format PDF rows separately (display formatter) while CSV/XLSX keep `formatDateExact`.
+
 ### ACT-011 — Decide who sees profit on Daily Close, and whether staff keep the store-wide day view
 - **Source:** Reports redesign round 3 (2026-12-15)
 - **Owner:** Founder

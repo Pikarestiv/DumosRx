@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
+import { formatDateSafe, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, RotateCcw, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -153,7 +153,7 @@ export function TransactionDetailsDialog({
       <span className="hidden sm:inline"> • </span>
       <span className="block sm:inline mt-1 sm:mt-0 text-muted-foreground/80 sm:text-muted-foreground">
         {formatDateToDDMMYYYY(sale.created_at || "")}{" "}
-        {sale.created_at && new Date(sale.created_at).toLocaleTimeString()}
+        {formatDateSafe(sale.created_at, "HH:mm:ss", "")}
       </span>
       {cashierName && (
         <>

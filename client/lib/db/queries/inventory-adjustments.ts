@@ -44,6 +44,7 @@ export async function submitStockAudit(
   items: StockAuditSubmission[],
   performedBy: string | null,
   referenceType: string = AUDIT_REFERENCE_TYPE,
+  correlationId?: string,
 ) {
   // stock_audits.user_id is a constrained foreign key server-side.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-inventory-ts-L582
@@ -82,23 +83,27 @@ export async function submitStockAudit(
 
       const auditId = crypto.randomUUID();
       auditIds.push(auditId);
-      await insert("stock_audits", {
-        id: auditId,
-        product_id: item.productId,
-        expected_quantity: baselineQty,
-        actual_quantity: countedQty,
-        difference: diff,
-        expected_cost_price: item.systemCostPrice ?? null,
-        actual_cost_price: item.countedCostPrice ?? null,
-        cost_price_difference: costDiff || null,
-        expected_selling_price: item.systemSellingPrice ?? null,
-        actual_selling_price: item.countedSellingPrice ?? null,
-        selling_price_difference: sellingDiff || null,
-        notes: item.reason || null,
-        user_id: performedBy,
-        status: "reconciled",
-        reconciled_at: new Date().toISOString(),
-      });
+      await insert(
+        "stock_audits",
+        {
+          id: auditId,
+          product_id: item.productId,
+          expected_quantity: baselineQty,
+          actual_quantity: countedQty,
+          difference: diff,
+          expected_cost_price: item.systemCostPrice ?? null,
+          actual_cost_price: item.countedCostPrice ?? null,
+          cost_price_difference: costDiff || null,
+          expected_selling_price: item.systemSellingPrice ?? null,
+          actual_selling_price: item.countedSellingPrice ?? null,
+          selling_price_difference: sellingDiff || null,
+          notes: item.reason || null,
+          user_id: performedBy,
+          status: "reconciled",
+          reconciled_at: new Date().toISOString(),
+        },
+        { correlationId },
+      );
 
       if (costDiff !== 0 && item.countedCostPrice !== undefined) {
         // A cost-price audit correction is a master-data fix, not a new purchase at a new cost; apply it to every active batch of this product rather…
@@ -107,14 +112,14 @@ export async function submitStockAudit(
         for (const batch of activeBatches) {
           await update("stock_batches", batch.id, {
             cost_price: item.countedCostPrice,
-          });
+          }, { correlationId });
         }
       }
 
       if (sellingDiff !== 0 && item.countedSellingPrice !== undefined) {
         await update("products", item.productId, {
           selling_price: item.countedSellingPrice,
-        });
+        }, { correlationId });
       }
 
       if (diff === 0) continue;
@@ -135,6 +140,7 @@ export async function submitStockAudit(
         referenceType,
         batchNumberPrefix: "AUDIT",
         performedBy,
+        correlationId,
       });
     }
 
@@ -152,6 +158,7 @@ interface StockAdjustmentDelta {
   referenceType: string;
   batchNumberPrefix: string;
   performedBy: string | null;
+  correlationId?: string;
 }
 
 // The one implementation of "move a product's on-hand stock by `delta`, spread across its batches, leaving a stock_movements trail".
@@ -166,6 +173,7 @@ async function applyStockAdjustmentDelta({
   referenceType,
   batchNumberPrefix,
   performedBy,
+  correlationId,
 }: StockAdjustmentDelta) {
   if (delta === 0) return;
 
@@ -191,7 +199,7 @@ async function applyStockAdjustmentDelta({
       reference_type: referenceType,
       performed_by: performedBy || null,
       movement_date: new Date().toISOString(),
-    });
+    }, { correlationId });
     return;
   }
 
@@ -214,7 +222,7 @@ async function applyStockAdjustmentDelta({
       reference_type: referenceType,
       performed_by: performedBy || null,
       movement_date: new Date().toISOString(),
-    });
+    }, { correlationId });
     remaining -= deductQty;
   }
 
@@ -239,7 +247,7 @@ async function applyStockAdjustmentDelta({
         reference_type: referenceType,
         performed_by: performedBy || null,
         movement_date: new Date().toISOString(),
-      });
+      }, { correlationId });
     }
   }
 }

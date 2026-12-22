@@ -1,6 +1,6 @@
 "use client";
 
-import { format } from "date-fns";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { ClipboardList, SlidersHorizontal } from "lucide-react";
 import { AUDIT_REFERENCE_TYPE, adjustmentSourceLabel, type AdjustmentGroup } from "./adjustment-derivations";
 
@@ -45,7 +45,7 @@ export function AdjustmentMobileGroup({ groupLabel, adjustments }: Props) {
                   {group.itemCount} {group.itemCount === 1 ? "item" : "items"}
                 </div>
                 <div className="text-[11.5px] text-muted-foreground/70 truncate">
-                  {group.date ? format(new Date(group.date), "HH:mm") : "—"}
+                  {group.date ? formatDateSafe(group.date, "HH:mm", "—") : "—"}
                   {group.note ? ` · ${group.note}` : ""}
                 </div>
               </div>

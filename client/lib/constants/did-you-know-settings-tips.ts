@@ -48,6 +48,15 @@ export const SETTINGS_TIPS: readonly DidYouKnowTipDefinition[] = [
     gate: { key: "canManageMultiStore", planLabel: "Enterprise" },
   },
   {
+    id: "time-format-preference",
+    title: "Prefer 24-hour time, or a calmer clock?",
+    description:
+      "Settings > Appearance > Time switches this device between 12-hour (01:43 PM) and 24-hour (13:43) times, and can hide the seconds on the header clock.",
+    permission: [],
+    href: "/settings/appearance",
+    actionLabel: "Open Appearance",
+  },
+  {
     id: "devices-per-branch",
     title: "See every device and the branch it works as",
     description:

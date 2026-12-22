@@ -11,6 +11,7 @@ import { foldStockQuantities } from "@/lib/db/sync-engine/stock-integrity";
 import { collectDeviceDiagnostics } from "@/lib/db/queries/diagnostics";
 import { useStore } from "@/lib/context/store-context";
 import { getDeviceId } from "@/lib/utils/device-id";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { getDeviceLabel } from "@/lib/utils/device-label";
 import { APP_VERSION, BUILD_SHA } from "@/lib/constants";
 import { getLastSyncTime } from "@/lib/storage-keys";
@@ -149,8 +150,8 @@ export function DeviceDiagnosticsPanel() {
               the spinner never visibly spins and identical numbers look like a
               dead button. The timestamp is the proof it read. */}
           {dataUpdatedAt > 0 && (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              Read at {new Date(dataUpdatedAt).toLocaleTimeString("en-GB")}
+            <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+              Read at {formatDateSafe(new Date(dataUpdatedAt), "HH:mm:ss", "")}
             </span>
           )}
         </div>

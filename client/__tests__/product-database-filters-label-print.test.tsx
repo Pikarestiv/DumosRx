@@ -7,6 +7,9 @@ import type { ProductWithDetails } from "@/lib/types/product";
 
 const granted = vi.hoisted(() => ({ keys: new Set<string>() }));
 const printer = vi.hoisted(() => ({ jobs: [] as string[] }));
+const viewport = vi.hoisted(() => ({ isDesktop: true }));
+
+vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => viewport.isDesktop }));
 
 vi.mock("@/lib/hooks/use-permissions", () => ({
   useHasPermission: (key: string) => granted.keys.has(key),
@@ -61,6 +64,7 @@ beforeEach(() => {
   );
   granted.keys = new Set();
   printer.jobs = [];
+  viewport.isDesktop = true;
   localStorage.clear();
 });
 
@@ -93,5 +97,21 @@ describe("ProductDatabaseFilters label printing", () => {
     host.innerHTML = printer.jobs[0];
     const prices = Array.from(host.querySelectorAll(".label .price")).map((p) => p.textContent);
     expect(prices).toEqual([`NGN ${(1250).toLocaleString()}`, `NGN ${(2250).toLocaleString()}`]);
+  });
+
+  it("prints labels from the mobile bottom sheet", async () => {
+    viewport.isDesktop = false;
+    granted.keys = new Set(["print_product_labels"]);
+    renderFilters([product({ barcode: "5901234123457" })]);
+
+    fireEvent.click(screen.getByRole("button", { name: /product actions/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /print barcode labels/i }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /print 1 label/i }));
+
+    const host = document.createElement("div");
+    host.innerHTML = printer.jobs[0];
+    expect(Array.from(host.querySelectorAll(".label .price")).map((p) => p.textContent)).toEqual([
+      `NGN ${(1250).toLocaleString()}`,
+    ]);
   });
 });

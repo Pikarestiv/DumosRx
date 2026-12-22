@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 import { SessionsList } from "@/components/settings/account/sessions-list";
@@ -52,6 +53,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 describe("SessionsList (Devices card)", () => {
   beforeEach(() => {
+    useTimeFormatPreference.getState().setTimeFormat("24h");
     revokeAll.mockReset().mockResolvedValue({});
     revokeOne.mockReset().mockResolvedValue({});
     auth.user = { role: "store_owner" };

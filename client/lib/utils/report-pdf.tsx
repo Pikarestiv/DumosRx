@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { formatGeneratedStamp } from "@/lib/utils/date-utils";
 
 export interface ReportPdfInput {
   storeName: string;
@@ -25,7 +25,7 @@ export async function generateReportPdfBlob(
   input: ReportPdfInput,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const generatedAt = format(new Date(), "d MMM yyyy, h:mm a");
+  const generatedAt = formatGeneratedStamp();
 
   try {
     return await generateReportPdfBlobInWorker({ ...input, generatedAt }, signal);

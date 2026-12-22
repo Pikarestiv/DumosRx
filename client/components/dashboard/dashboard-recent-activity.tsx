@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ActivityFeedItem as ActivityItem } from "@/lib/types/dashboard-activity";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 interface DashboardRecentActivityProps {
   activities: ActivityItem[];
@@ -186,11 +187,8 @@ function ActivityList({
                   {activity.amount}
                 </span>
               )}
-              <span className="text-[11px] sm:text-xs text-muted-foreground font-medium">
-                {new Date(activity.timestamp).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+              <span className="whitespace-nowrap text-[11px] sm:text-xs text-muted-foreground font-medium">
+                {formatDateSafe(activity.timestamp, "HH:mm", "")}
               </span>
             </div>
           </div>

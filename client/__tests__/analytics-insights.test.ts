@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import initSqlJs, { type Database } from "sql.js";
 import { busiestWindows, whereEachHundredWent } from "@/lib/utils/analytics-insights";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 
 vi.mock("idb-keyval", () => ({
   get: vi.fn(() => Promise.resolve(undefined)),
@@ -12,6 +13,8 @@ const FROM = new Date(2026, 11, 1).toISOString();
 const TO = new Date(2026, 11, 31, 23, 59).toISOString();
 
 describe("busiestWindows", () => {
+  beforeEach(() => useTimeFormatPreference.getState().setTimeFormat("24h"));
+
   it("groups sales into three-hour clock ranges and leaves out empty ones", () => {
     const windows = busiestWindows([
       { hour: 9, sales: 2, total: 300 },

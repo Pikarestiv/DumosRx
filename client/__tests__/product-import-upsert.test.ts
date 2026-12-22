@@ -81,7 +81,7 @@ describe("importProductRows", () => {
     expect(result).toEqual({ created: 0, updated: 1, skipped: [], stockAdjusted: 0 });
 
     const products = db.exec(`SELECT name, selling_price FROM products WHERE id = 'p1'`);
-    expect(products[0].values[0]).toEqual(["cypri gold small syrup", 1000]);
+    expect(products[0].values[0]).toEqual(["OLD NAME", 1000]);
 
     const batchCount = db.exec(`SELECT COUNT(*) FROM stock_batches WHERE product_id = 'p1'`);
     expect(batchCount[0].values[0][0]).toBe(1); // still just the original batch
@@ -177,7 +177,7 @@ describe("importProductRows", () => {
     const defaultRun = await importProductRows([
       { name: "CYPRI GOLD SMALL SYRUP", quantity: 25, barcode: "114" },
     ]);
-    expect(defaultRun).toEqual({ created: 0, updated: 1, skipped: [], stockAdjusted: 0 });
+    expect(defaultRun).toEqual({ created: 0, updated: 0, skipped: [], stockAdjusted: 0 });
     let batchCount = db.exec(`SELECT COUNT(*) FROM stock_batches WHERE product_id = 'p1'`);
     expect(batchCount[0].values[0][0]).toBe(0);
 
@@ -243,5 +243,31 @@ describe("importProductRows", () => {
       [4, 5],
       [5, 5],
     ]);
+  });
+
+  it("persists product and batch locations, keeps distinct shelves as separate batches, and updates existing location idempotently", async () => {
+    const createRun = await importProductRows([
+      { name: "Amoxil", quantity: 4, location: "Shelf A1", sellingPrice: 500 },
+      { name: "Amoxil", quantity: 6, location: "Shelf B2", sellingPrice: 500 },
+    ]);
+    expect(createRun).toEqual({ created: 1, updated: 0, skipped: [], stockAdjusted: 0, additionalBatches: 1 });
+
+    const productLoc = db.exec(`SELECT location FROM products WHERE name = 'amoxil' AND _deleted = 0`);
+    expect(productLoc[0].values[0][0]).toBe("Shelf B2");
+
+    const batchLocs = db.exec(
+      `SELECT batch_number, quantity, location FROM stock_batches WHERE _deleted = 0 ORDER BY batch_number`,
+    );
+    expect(batchLocs[0].values).toEqual([
+      ["Opening Stock", 4, "Shelf A1"],
+      ["Opening Stock 2", 6, "Shelf B2"],
+    ]);
+
+    const noopRun = await importProductRows([{ name: "Amoxil", location: "shelf b2", sellingPrice: 500 }]);
+    expect(noopRun).toEqual({ created: 0, updated: 0, skipped: [], stockAdjusted: 0 });
+
+    const updateRun = await importProductRows([{ name: "Amoxil", location: "Shelf C3", sellingPrice: 500 }]);
+    expect(updateRun).toEqual({ created: 0, updated: 1, skipped: [], stockAdjusted: 0 });
+    expect(db.exec(`SELECT location FROM products WHERE name = 'amoxil' AND _deleted = 0`)[0].values[0][0]).toBe("Shelf C3");
   });
 });

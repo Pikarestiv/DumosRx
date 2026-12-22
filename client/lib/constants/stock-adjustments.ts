@@ -6,6 +6,7 @@ export const AUDIT_REFERENCE_TYPE = "stock_audit";
 // Bulk CSV/XLSX import also corrects a product's quantity via submitStockAudit, but tagged with this reference_type instead of AUDIT_REFERENCE…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#constants-stock-adjustments-ts-L9
 export const PRODUCT_IMPORT_REFERENCE_TYPE = "import";
+export const PRODUCT_IMPORT_UNDO_REFERENCE_TYPE = "import_undo";
 
 // Rows written by product-import.ts before commit 3b7ce8b8 still carry AUDIT_REFERENCE_TYPE instead of PRODUCT_IMPORT_REFERENCE_TYPE - a raw c…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#constants-stock-adjustments-ts-L17

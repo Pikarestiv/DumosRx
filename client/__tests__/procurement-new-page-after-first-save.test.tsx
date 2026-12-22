@@ -13,7 +13,10 @@ vi.mock("@/components/auth/require-role", () => ({ RequireRole: ({ children }: {
 vi.mock("@/components/procurement/order-screen/po-order-screen", () => ({
   PoOrderScreen: ({ initialId }: { initialId: string | null }) => <div>order screen {initialId ?? "new"}</div>,
 }));
-vi.mock("@/lib/storage-keys", () => ({ getStoredUser: () => ({ id: "u1" }) }));
+vi.mock("@/lib/storage-keys", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/storage-keys")>()),
+  getStoredUser: () => ({ id: "u1" }),
+}));
 vi.mock("@/lib/db/queries/procurement-draft-status", () => ({
   getRecentDraftForUser: () =>
     Promise.resolve({ id: "just-created", item_count: 1, updated_at: new Date().toISOString(), vendor_name: null }),

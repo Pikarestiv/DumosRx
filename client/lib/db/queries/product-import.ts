@@ -1,227 +1,261 @@
-import { query, transaction, getActiveStoreId, insert, update, createSupplier } from "@/lib/db/local-database";
+import { query, transaction, getActiveStoreId, insert, update, logAction } from "@/lib/db/local-database";
 import { getCategoryByName, getSupplierByName } from "@/lib/db/queries/products";
-import { submitStockAudit, getAllActiveBatchesForProduct } from "@/lib/db/queries/inventory";
+import { getAllActiveBatchesForProduct } from "@/lib/db/queries/inventory";
 import { PRODUCT_IMPORT_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
 import type { ProductImportRow } from "@/lib/utils/product-import-export";
 import { roundMoney } from "@/lib/utils/pos-calculations";
+import { normalise } from "@/lib/utils/duplicate-product";
+import { computeNearKey } from "@/lib/product-import/product-identity";
+import { buildImportPlan } from "@/lib/product-import/import-plan";
+import {
+  computeFileSha256,
+  executeImportRecounts,
+  findPreviousImportBySha256,
+  retryImportRecounts,
+  type PreviousImportRun,
+} from "@/lib/db/queries/product-import-runs";
+import type {
+  ImportPlan,
+  ImportRunResult,
+  ProductIndexEntry,
+} from "@/lib/product-import/types";
 
-// Groups row indexes that would collide on import.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-product-import-L8
-export function findInFileDuplicates(rows: ProductImportRow[]): number[][] {
-  const byBarcode = new Map<string, number[]>();
-  const byNameCategory = new Map<string, number[]>();
+export { computeFileSha256, findPreviousImportBySha256, retryImportRecounts, type PreviousImportRun };
 
-  rows.forEach((row, index) => {
-    const barcode = row.barcode?.trim();
-    if (barcode) {
-      const key = `barcode::${barcode}`;
-      const group = byBarcode.get(key);
-      if (group) group.push(index);
-      else byBarcode.set(key, [index]);
-    }
-
-    const nameKey = `name::${row.name.trim().toLowerCase()}::${(row.category || "").trim().toLowerCase()}`;
-    const nameGroup = byNameCategory.get(nameKey);
-    if (nameGroup) nameGroup.push(index);
-    else byNameCategory.set(nameKey, [index]);
-  });
-
-  // Union-find: a row can belong to both a barcode group and a name+category group, and those two groups need merging whenever they share a row,…
-  // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L29
-  const parent = rows.map((_, i) => i);
-  const find = (x: number): number => {
-    while (parent[x] !== x) {
-      parent[x] = parent[parent[x]];
-      x = parent[x];
-    }
-    return x;
-  };
-  const union = (a: number, b: number) => {
-    const ra = find(a);
-    const rb = find(b);
-    if (ra !== rb) parent[ra] = rb;
-  };
-
-  for (const group of byBarcode.values()) {
-    for (let i = 1; i < group.length; i++) union(group[0], group[i]);
-  }
-  for (const group of byNameCategory.values()) {
-    for (let i = 1; i < group.length; i++) union(group[0], group[i]);
-  }
-
-  const clusters = new Map<number, number[]>();
-  rows.forEach((_, index) => {
-    const root = find(index);
-    const cluster = clusters.get(root);
-    if (cluster) cluster.push(index);
-    else clusters.set(root, [index]);
-  });
-
-  return [...clusters.values()].filter((group) => group.length > 1);
-}
-
-async function resolveCategoryId(name: string | undefined): Promise<string | undefined> {
+async function resolveCategoryId(name: string | undefined, correlationId: string): Promise<string | undefined> {
   const trimmed = name?.trim();
   if (!trimmed) return undefined;
   const existing = await getCategoryByName(trimmed);
   if (existing) return existing;
-  return await insert("categories", { name: trimmed });
+  return await insert("categories", { name: trimmed }, { correlationId });
 }
 
-async function resolveSupplierId(name: string | undefined): Promise<string | undefined> {
+async function resolveSupplierId(name: string | undefined, correlationId: string): Promise<string | undefined> {
   const trimmed = name?.trim();
   if (!trimmed) return undefined;
   const existing = await getSupplierByName(trimmed);
   if (existing) return existing;
-  return await createSupplier({ name: trimmed });
+  return await insert("suppliers", { name: trimmed }, { correlationId });
 }
 
-async function findExistingProductId(
-  row: ProductImportRow,
-): Promise<string | null> {
-  const storeId = getActiveStoreId();
-  if (row.barcode) {
-    const byBarcode = await query<{ id: string }>(
-      `SELECT id FROM products WHERE barcode = ? AND _deleted = 0${storeId ? " AND store_id = ?" : ""} LIMIT 1`,
-      storeId ? [row.barcode, storeId] : [row.barcode],
-    );
-    if (byBarcode.length > 0) return byBarcode[0].id;
-  }
+interface RawIndexRow {
+  id: string;
+  name: string;
+  category_id: string | null;
+  category_name: string | null;
+  strength: string | null;
+  barcode: string | null;
+  selling_price: number | null;
+  reorder_level: number | null;
+  show_online: number | null;
+  location: string | null;
+  current_stock: number | null;
+  active_batch_count: number | null;
+  active_batch_cost: number | null;
+}
 
-  if (row.category) {
-    const byNameAndCategory = await query<{ id: string }>(
-      `SELECT p.id FROM products p LEFT JOIN categories c ON c.id = p.category_id
-       WHERE p.name = ? COLLATE NOCASE AND c.name = ? COLLATE NOCASE AND p._deleted = 0${storeId ? " AND p.store_id = ?" : ""}
-       LIMIT 1`,
-      storeId ? [row.name, row.category, storeId] : [row.name, row.category],
-    );
-    if (byNameAndCategory.length > 0) return byNameAndCategory[0].id;
-
-    // Falls through only to a still-categoryless row by the same name, never
-    // to one with a different category (see docs/KNOWN_BUGS.md history).
-    const byNameWithNullCategory = await query<{ id: string }>(
-      `SELECT id FROM products WHERE name = ? COLLATE NOCASE AND category_id IS NULL AND _deleted = 0${storeId ? " AND store_id = ?" : ""} LIMIT 1`,
-      storeId ? [row.name, storeId] : [row.name],
-    );
-    if (byNameWithNullCategory.length > 0) return byNameWithNullCategory[0].id;
-    return null;
-  }
-
-  const byNameOnly = await query<{ id: string }>(
-    `SELECT id FROM products WHERE name = ? COLLATE NOCASE AND _deleted = 0${storeId ? " AND store_id = ?" : ""} LIMIT 1`,
-    storeId ? [row.name, storeId] : [row.name],
+export async function loadProductIndex(storeId?: string | null): Promise<ProductIndexEntry[]> {
+  const activeStore = storeId === undefined ? getActiveStoreId() : storeId;
+  const rows = await query<RawIndexRow>(
+    `SELECT
+       p.id,
+       p.name,
+       p.category_id,
+       c.name AS category_name,
+       p.strength,
+       p.barcode,
+       p.selling_price,
+       p.reorder_level,
+       p.show_online,
+       p.location,
+       COALESCE((SELECT SUM(sb.quantity) FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1), 0) AS current_stock,
+       (SELECT COUNT(*) FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1) AS active_batch_count,
+       (SELECT sb.cost_price FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1 LIMIT 1) AS active_batch_cost
+     FROM products p
+     LEFT JOIN categories c ON c.id = p.category_id AND c._deleted = 0
+     WHERE p._deleted = 0${activeStore ? " AND p.store_id = ?" : ""}`,
+    activeStore ? [activeStore] : [],
   );
-  return byNameOnly[0]?.id ?? null;
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    nameKey: normalise(row.name),
+    categoryId: row.category_id,
+    categoryName: row.category_name,
+    categoryKey: normalise(row.category_name) || null,
+    strengthKey: normalise(row.strength) || null,
+    barcode: row.barcode?.trim() || null,
+    nearKey: computeNearKey(row.name),
+    sellingPrice: row.selling_price ?? 0,
+    reorderLevel: row.reorder_level ?? 10,
+    showOnline: row.show_online ?? 1,
+    strength: row.strength ?? null,
+    location: row.location?.trim() || null,
+    currentStock: row.current_stock ?? 0,
+    activeBatchCount: row.active_batch_count ?? 0,
+    activeBatchCostPrice: row.active_batch_cost ?? null,
+    source: "existing",
+  }));
 }
 
 export interface ImportResult {
   created: number;
   updated: number;
   skipped: { row: number; reason: string }[];
-  /** Matched products whose stock was also adjusted (only nonzero when
-   * options.updateStockForMatched was set). */
   stockAdjusted: number;
+  additionalBatches?: number;
 }
 
-// How often (in rows) to yield to the event loop during a bulk import.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L128
+export interface ApplyImportOptions {
+  updateStockForMatched?: boolean;
+  performedBy?: string | null;
+  fileName?: string;
+  fileSha256?: string;
+  sheetName?: string;
+  rowCount?: number;
+  deviceLabel?: string;
+  legacyResult?: boolean;
+}
+
 const YIELD_INTERVAL = 25;
 
-// Upserts every row inside a single transaction.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-product-import-L139
-export async function importProductRows(
-  rows: ProductImportRow[],
+export async function applyImportPlan(
+  plan: ImportPlan,
   onProgress?: (completed: number, total: number) => void,
-  options?: { updateStockForMatched?: boolean; performedBy?: string | null },
-): Promise<ImportResult> {
-  // The matched-stock branch below reconciles through submitStockAudit(), whose stock_audits.user_id is a constrained foreign key server-side —…
-  // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L143
+  options?: ApplyImportOptions,
+): Promise<ImportRunResult> {
   if (options?.updateStockForMatched && !options.performedBy) {
-    throw new Error(
-      "Importing stock for matched products requires a performing user",
-    );
+    throw new Error("Importing stock for matched products requires a performing user");
   }
 
-  const result: ImportResult = { created: 0, updated: 0, skipped: [], stockAdjusted: 0 };
-  // Collected during the main transaction, applied after it commits:
-  // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L158
-  const matchedStockUpdates = new Map<string, { productId: string; quantity: number }>();
+  const runId = crypto.randomUUID();
+  const actionableLines = plan.lines.filter(
+    (line) => line.included && line.action !== "conflict",
+  );
+  const result: ImportRunResult = {
+    created: 0,
+    updated: 0,
+    skipped: plan.skipped
+      .filter((s) => s.reason === "no_name")
+      .map((s) => ({ row: s.sheetRow - 1, reason: "Missing product name" })),
+    stockAdjusted: 0,
+  };
+
+  let unchanged = 0;
+  let batchesCreated = 0;
+  let additionalBatches = 0;
+  const recountTargets: { productId: string; productName: string; quantity: number }[] = [];
+  const total = actionableLines.length;
 
   await transaction(async () => {
-    for (let i = 0; i < rows.length; i++) {
+    for (let i = 0; i < actionableLines.length; i++) {
+      const line = actionableLines[i];
       try {
-        const row = rows[i];
-        if (!row.name) {
-          result.skipped.push({ row: i, reason: "Missing product name" });
+        if (line.action === "no_change") {
+          unchanged++;
           continue;
         }
 
-        const categoryId = await resolveCategoryId(row.category);
-        const existingId = await findExistingProductId(row);
+        if (line.action === "update" && line.matchedProductId) {
+          const productUpdates: Record<string, unknown> = {};
+          let costUpdate: number | undefined;
 
-        if (existingId) {
-          await update("products", existingId, {
-            name: row.name,
-            ...(categoryId ? { category_id: categoryId } : {}),
-            ...(row.sellingPrice !== undefined ? { selling_price: row.sellingPrice } : {}),
-            ...(row.reorderLevel !== undefined ? { reorder_level: row.reorderLevel } : {}),
-            ...(row.barcode ? { barcode: row.barcode } : {}),
-            ...(row.showOnline !== undefined ? { show_online: row.showOnline ? 1 : 0 } : {}),
-          });
-          if (options?.updateStockForMatched && row.quantity !== undefined) {
-            matchedStockUpdates.set(existingId, { productId: existingId, quantity: row.quantity });
-          }
-          // cost_price lives on stock_batches, not products - there's no column here to include in the update() above.
-          // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L198
-          if (row.costPrice !== undefined) {
-            const activeBatches = await getAllActiveBatchesForProduct(existingId);
-            if (activeBatches.length === 1) {
-              await update("stock_batches", activeBatches[0].id, { cost_price: row.costPrice });
+          for (const change of line.changes) {
+            if (change.field === "category" && typeof change.to === "string") {
+              const categoryId = await resolveCategoryId(change.to, runId);
+              if (categoryId) productUpdates.category_id = categoryId;
+            } else if (change.field === "cost_price" && typeof change.to === "number") {
+              costUpdate = change.to;
+            } else {
+              productUpdates[change.field] = change.to;
             }
           }
+
+          if (Object.keys(productUpdates).length > 0) {
+            await update("products", line.matchedProductId, productUpdates, { correlationId: runId });
+          }
+
+          if (costUpdate !== undefined) {
+            const activeBatches = await getAllActiveBatchesForProduct(line.matchedProductId);
+            if (activeBatches.length === 1) {
+              await update("stock_batches", activeBatches[0].id, { cost_price: costUpdate }, { correlationId: runId });
+            }
+          }
+
+          if (options?.updateStockForMatched && line.recountTarget !== null) {
+            recountTargets.push({
+              productId: line.matchedProductId,
+              productName: String(line.fields.name ?? line.matchedName ?? ""),
+              quantity: line.recountTarget,
+            });
+          }
+
           result.updated++;
           continue;
         }
 
-        const productId = await insert("products", {
-          name: row.name,
-          category_id: categoryId ?? null,
-          selling_price: row.sellingPrice ?? 0,
-          reorder_level: row.reorderLevel ?? 10,
-          barcode: row.barcode ?? null,
-          show_online: (row.showOnline ?? true) ? 1 : 0,
-        });
+        if (line.action === "create") {
+          const categoryName = typeof line.fields.category === "string" ? line.fields.category : undefined;
+          const categoryId = await resolveCategoryId(categoryName, runId);
+          const productId = await insert(
+            "products",
+            {
+              name: String(line.fields.name ?? ""),
+              category_id: categoryId ?? null,
+              selling_price: Number(line.fields.selling_price ?? 0),
+              reorder_level: Number(line.fields.reorder_level ?? 10),
+              barcode: typeof line.fields.barcode === "string" ? line.fields.barcode : null,
+              strength: typeof line.fields.strength === "string" ? line.fields.strength : null,
+              location: typeof line.fields.location === "string" ? line.fields.location : null,
+              show_online: Number(line.fields.show_online ?? 1),
+            },
+            { correlationId: runId },
+          );
 
-        if (row.quantity !== undefined && row.quantity !== 0) {
-          const supplierId = await resolveSupplierId(row.supplier);
-          const batchId = await insert("stock_batches", {
-            product_id: productId,
-            batch_number: "Opening Stock",
-            expiry_date: row.expiryDate ?? null,
-            quantity: 0,
-            cost_price: row.costPrice ?? null,
-            supplier_id: supplierId ?? null,
-            is_active: 1,
-          });
-          // The server never trusts stock_batches.quantity from a client payload (INSERT or UPDATE) — it's forced to 0 and re-derived by replaying stock…
-          // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-product-import-ts-L239
-          await insert("stock_movements", {
-            product_id: productId,
-            stock_batch_id: batchId,
-            movement_type: "purchase",
-            quantity: row.quantity,
-            unit_cost: row.costPrice ?? null,
-            total_cost: row.costPrice ? roundMoney(row.costPrice * row.quantity) : null,
-            reference_type: PRODUCT_IMPORT_REFERENCE_TYPE,
-            reason: "Bulk import - opening stock",
-            performed_by: options?.performedBy ?? null,
-            movement_date: new Date().toISOString(),
-          });
+          for (const batch of line.batches) {
+            const supplierId = await resolveSupplierId(batch.supplier ?? undefined, runId);
+            const batchId = await insert(
+              "stock_batches",
+              {
+                product_id: productId,
+                batch_number: batch.batchNumber,
+                expiry_date: batch.expiryDate,
+                quantity: batch.quantity,
+                cost_price: batch.costPrice,
+                supplier_id: supplierId ?? null,
+                location: batch.location ?? (typeof line.fields.location === "string" ? line.fields.location : null),
+                is_active: 1,
+              },
+              { correlationId: runId },
+            );
+            await insert(
+              "stock_movements",
+              {
+                product_id: productId,
+                stock_batch_id: batchId,
+                movement_type: "purchase",
+                quantity: batch.quantity,
+                unit_cost: batch.costPrice,
+                total_cost: batch.costPrice !== null ? roundMoney(batch.costPrice * batch.quantity) : null,
+                reference_type: PRODUCT_IMPORT_REFERENCE_TYPE,
+                reference_id: runId,
+                reason: "Bulk import - opening stock",
+                performed_by: options?.performedBy ?? null,
+                movement_date: new Date().toISOString(),
+              },
+              { correlationId: runId, skipBatchSync: true },
+            );
+            batchesCreated++;
+          }
+
+          if (line.batches.length > 1) {
+            additionalBatches += line.batches.length - 1;
+          }
+          result.created++;
         }
-
-        result.created++;
       } finally {
-        onProgress?.(i + 1, rows.length);
+        onProgress?.(i + 1, total);
         if ((i + 1) % YIELD_INTERVAL === 0) {
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
@@ -229,30 +263,59 @@ export async function importProductRows(
     }
   });
 
-  if (matchedStockUpdates.size > 0) {
-    const updates = [...matchedStockUpdates.values()];
-    const ids = updates.map((u) => u.productId);
-    const systemQuantities = await query<{ id: string; qty: number | null }>(
-      `SELECT p.id, (SELECT SUM(sb.quantity) FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1) as qty
-       FROM products p WHERE p.id IN (${ids.map(() => "?").join(",")})`,
-      ids,
-    );
-    const systemQtyById = new Map(systemQuantities.map((r) => [r.id, r.qty ?? 0]));
-    result.stockAdjusted = updates.filter(
-      (u) => (systemQtyById.get(u.productId) ?? 0) !== u.quantity,
-    ).length;
+  const recount = await executeImportRecounts(recountTargets, runId, options?.performedBy ?? null);
+  result.stockAdjusted = recount.adjusted;
 
-    await submitStockAudit(
-      updates.map((u) => ({
-        productId: u.productId,
-        systemQty: systemQtyById.get(u.productId) ?? 0,
-        countedQty: u.quantity,
-        reason: "Bulk import stock update",
-      })),
-      options?.performedBy as string,
-      PRODUCT_IMPORT_REFERENCE_TYPE,
+  const hasWrites =
+    result.created > 0 ||
+    result.updated > 0 ||
+    result.stockAdjusted > 0 ||
+    recount.outcomes.length > 0;
+
+  if (hasWrites) {
+    await logAction(
+      "PRODUCT_IMPORT_RUN",
+      "products",
+      runId,
+      {
+        file_name: options?.fileName ?? null,
+        file_sha256: options?.fileSha256 ?? null,
+        sheet_name: options?.sheetName ?? null,
+        row_count: options?.rowCount ?? plan.lines.reduce((s, l) => s + l.sheetRows.length, 0) + plan.skipped.length,
+        created: result.created,
+        updated: result.updated,
+        unchanged,
+        batches: batchesCreated,
+        skipped: plan.skipped.length,
+        recounted: result.stockAdjusted,
+        device_label: options?.deviceLabel ?? "Unnamed device",
+      },
+      undefined,
+      runId,
     );
   }
 
-  return result;
+  if (additionalBatches > 0) {
+    result.additionalBatches = additionalBatches;
+  }
+
+  return {
+    ...result,
+    ...(recount.outcomes.length > 0 && !options?.legacyResult ? { recountOutcomes: recount.outcomes } : {}),
+    ...(options?.fileName || options?.fileSha256 ? { runId, unchanged } : {}),
+  };
+}
+
+export async function importProductRows(
+  rows: ProductImportRow[],
+  onProgress?: (completed: number, total: number) => void,
+  options?: { updateStockForMatched?: boolean; performedBy?: string | null },
+): Promise<ImportResult> {
+  const index = await loadProductIndex();
+  const plan = buildImportPlan(
+    rows.map((row, i) => ({ sheetRow: i + 1, row })),
+    index,
+    { updateStockForMatched: options?.updateStockForMatched },
+  );
+  return applyImportPlan(plan, onProgress, { ...options, legacyResult: true });
 }

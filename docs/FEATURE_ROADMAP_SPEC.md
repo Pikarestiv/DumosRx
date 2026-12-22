@@ -1,6 +1,6 @@
 # DumosRx Feature Roadmap & Implementation Spec
 
-This document holds only what we still **want to build**, sorted by implementation difficulty (easiest first). The goal is to shift DumosRx from a "passive record-keeper" to an "active intelligence system."
+This document is the single home for everything we still **want to build**—both approved roadmap items and unapproved feature ideas (`Idea`, `To Investigate`, `Deferred`)—sorted by implementation difficulty (easiest first). The goal is to shift DumosRx from a "passive record-keeper" to an "active intelligence system."
 
 Completed work does not belong here. When an item ships, remove it (or, if only part of it shipped, cut it down to the part still open, phrased as remaining work) and describe what the product now does in `docs/FEATURE_LIST.md` and `docs/SYSTEM_FEATURES_DOCUMENTATION.md`. Implementation notes and gotchas go in the relevant package's `AGENTS.md`, and bugs go in `docs/KNOWN_BUGS.md`.
 
@@ -37,6 +37,11 @@ The review concluded the sync engine should **not** be rewritten: every defect t
 - **Cost:** Free tier: 1M events/mo.
 - **Effort:** ~half a day.
 
+### Saturday Feature-Tip Email *(Idea)*
+
+- **Current state:** The in-app role- and plan-aware `"Did you know?"` feature discovery card is shipped.
+- **Remaining idea:** Occasional Saturday email highlighting underused features tailored to store owners (not yet scheduled for build).
+
 ---
 
 ## 🟡 Small (1–3 days)
@@ -59,6 +64,22 @@ The review concluded the sync engine should **not** be rewritten: every defect t
 - **Current state:** `getSyncQueueCount()` (`client/lib/db/queries/setup.ts`) already excludes automatic crash-report rows (`CRASH_REPORT_QUEUE_ROW_SQL`, see `docs/SYNC_CRASH_REPORT_POLICY.md`). It still counts every `audit_logs` row, and `logAction()` (`client/lib/db/core.ts`) queues one for every audit event including `LOGIN`, so the logout warning (`useAccountActions`) fires on a queue whose only content is the audit trail of the login that just happened.
 - **Action:** extend the same filtering to low-value `audit_logs` actions (`LOGIN`/`LOGOUT`), or restrict the count to business-critical tables, and verify that real pending business data still warns. A best-effort sync attempt on logout can sit on top but does not replace the filter.
 - **Effort:** ~half a day.
+
+### "Import Messy Catalog & Count in DumosRx" Onboarding Playbook *(Idea, raised 2026-11-28)*
+
+- **Problem:** Prospects on legacy tools (e.g. QuickBooks 2013) delay switching until they finish a painful manual stock-take (`CI-001`).
+- **Value:** Shortens sales cycle by turning Cycle Count into an onboarding wedge rather than a prerequisite.
+- **Next Step:** Validate messaging with Pharm Ify COUTH Ada and document in `docs/GTM_STRATEGY.md` if effective.
+
+### Weight-Embedded EAN-13 Scale Barcode Parsing *(Idea)*
+
+- **Idea:** Parse weight-embedded EAN-13 scale barcodes (`20`–`29` prefixes) for supermarkets and delis at POS checkout.
+
+### "Stock looks wrong" flag for cashiers on tracked items *(Idea, raised 2026-12-10)*
+
+- **Problem:** A cashier who finds the shelf empty while the app shows stock has no good move now that the Sold out toggle is limited to untracked items.
+- **Idea:** A `"Stock looks wrong"` action on a tracked item's POS card (`process_sales`) that records who flagged it and what they saw, notifies a manager, and leaves the item sellable until a manager resolves it with a stock adjustment or cycle count.
+- **Open questions:** Whether to keep the item sellable or block it until resolved, how it reaches the owner (Action Center card, notification, both), and whether it feeds the stock-loss metric (`docs/STOCK_LOSS_METRIC.md`).
 
 ---
 
@@ -172,7 +193,7 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Current state:** gallery uploads are centre-cropped to a square and shrunk to 512px with no preview; the camera path captures a square directly.
 - **What to build:** first a "Use this / Choose another" preview of the cropped square after picking a file; a drag-and-zoom cropper only if cut-off products become a real complaint.
 - **Why it is not urgent:** the automatic crop is fast, and a full cropper slows owners adding many products.
-- **Effort:** ~half a day for the preview step; ~2-3 days for a full cropper with touch support. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-008.
+- **Effort:** ~half a day for the preview step; ~2-3 days for a full cropper with touch support. Idea only.
 
 ### Select mode with batch actions in the catalog and services list (logged 2026-12-02)
 
@@ -180,7 +201,7 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **What to build:** a select mode with a checkbox on every row and a batch action bar (list on the online store, remove from it, delete, later change category and print labels), products first, then services.
 - **Why it is deferred:** the bulk online-store action applying to all products covers the main need for now.
 - **Open questions:** selection across pages; delete safeguards for products with stock or sales history; the online listing cap and `show_online` rules; Enterprise-only services listing; mobile long-press and a bottom action bar.
-- **Effort:** ~1 week with a design pass first. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-009.
+- **Effort:** ~1 week with a design pass first. Idea only.
 
 ### Product images: on-demand lookup/generation & R2-linked catalog suggestions (logged 2026-12-06)
 
@@ -188,13 +209,33 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **What to build:**
   - Link suggested products in `suggestions.ts` (names/metadata only in the client bundle) to shared curated images hosted on Cloudflare R2 (`ProductImageService`) so picking a suggestion initializes a photo automatically.
   - Add a per-product on-demand image action: real candidate lookup (Open Food/Beauty Facts, stock APIs, or image search APIs—not raw HF text-to-image for regulated pharmacy packs) with owner preview-before-save, plus optional HF image generation for unbranded restaurant/custom items. Hold off on catalog-wide batch auto-fill for now.
-- **Effort:** ~3–5 days (excluding R2 image curation). Idea only, see `docs/project-knowledge/product-opportunities.md` PO-011.
+- **Effort:** ~3–5 days (excluding R2 image curation). Idea only.
 
 ### Restaurant Menu Items — Phase 2 (Size Picker) (updated 2026-12-05)
 
 - **Shipped (Phases 1A & 1B):** `restaurant` store type, untracked menu items (`track_stock = 0`), POS Sold-out toggle (`is_available`), `variant_group` size-group slot sharing, `sale_items.product_name` snapshot, unknown-profit handling (`DEC-010`), plus Phase 1B linked add-ons (`product_addons` sync, `is_addon` activation & standalone refusal, POS/storefront add-on pickers with `per_unit_quantity`, `parent_line_id` nesting, `return_items.sale_item_id` paired partial returns & cumulative refund caps, `DEC-011`).
 - **Remaining to build:**
   - **Phase 2 (Size Picker):** grouped size-picker modal/selector over `variant_group` rows on the storefront and POS.
+
+### Multi-Branch Staff Login Disambiguation *(To Investigate, raised 2026-11-28)*
+
+- **Problem:** DB enforces `UNIQUE(store_id, username)`, multi-store devices sync all stores' `users` rows, and the till login screen only takes `username + PIN` with no store picker—causing `ambiguous_multi_store_match` collisions (`CI-002`).
+- **Options to Evaluate:**
+  1. Add a branch/store selector on login when `matches.length > 1` (or always on multi-store devices).
+  2. Enforce unique usernames across an owner's fleet or assign one global staff account across multiple stores.
+- **Dependencies:** Offline PIN login (`client/lib/context/auth-login.ts`) and staff sync (`docs/state-machines/11-staff-accounts-and-tombstones.md`).
+
+### "Waiting to sync" list & live queue view on Data & sync *(Idea, raised 2026-12-10)*
+
+- **Problem:** The dashboard card and sidebar pill show only a pending count; Data & sync shows only the last sync time, so owners cannot see what is waiting, how long it has waited, or why it keeps failing (`_sync_queue`).
+- **Idea:** A `"Waiting to sync"` section on Data & sync listing each queued change in plain words with a readable error summary and a `Retry now` action, plus an optional collapsible live view following items moving pending → syncing → done (capped at 50 rows).
+- **Open questions:** Mapping changes into plain language (reusing `describeActivity`?), mapping SQL/server `last_error` messages into safe owner-facing text, role access, and whether `Retry now` bypasses retry back-off.
+
+### Admin Maintenance / No-Sync & Server-Actions Mode *(Idea, raised 2026-12-22)*
+
+- **Problem:** When migrating infrastructure (for example, moving `laravel-server` and MySQL to a VPS) or performing server maintenance, active tills keep hitting the API for sync pushes/pulls and server-dependent actions—risking partial writes during DB cutover, noisy sync errors, or retry exhaustion in `_sync_queue`.
+- **Idea:** A super-admin / server-controlled **Maintenance / No-Sync Mode** that disables server syncs and server-only actions while keeping POS tills running in **pseudo-offline mode**—local sales, stock updates, and edits continue writing to local SQLite and queuing in `_sync_queue` until the new server is live.
+- **Open questions:** Pre-shutdown cutover signalling (e.g. structured `503` maintenance response or edge/DNS flag) so tills pause without burning `_sync_queue` retry counts, calm maintenance UI banner, guarding `web/` admin & cloud-only mutations without blocking offline POS or `LicenseGuard`, and clean sync resumption after cutover.
 
 ## 🔴 Large (1+ week)
 
@@ -227,7 +268,7 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Cheaper first step:** resume an interrupted store's pull when it next becomes active, and pull `stock_batches` before `stock_movements` in a round. Not yet checked against the pull ordering.
 - **Why it is not urgent:** `A-434` already stops the stranded rows from counting, reporting or rewinding; operationally, owners should use a store's own till for that store.
 - **Open questions:** storage and first-sync cost on weak devices; whether the shared host copes with the extra pulls; how it interacts with per-store licensing and plan limits.
-- **Effort:** ~3-5 days for the resume-on-switch step; ~1 week+ for full multi-store sync. Idea only, see `docs/project-knowledge/product-opportunities.md` PO-007.
+- **Effort:** ~3-5 days for the resume-on-switch step; ~1 week+ for full multi-store sync. Idea only.
 
 ### WhatsApp Integration System
 
@@ -305,6 +346,17 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
   - **Owner-controlled promotions, delivery radius/fees, and live holiday hours** synced from store settings.
   - **Inbound Acquisition Funnel:** Unclaimed non-customer listings display a subtle `"Own this pharmacy? Claim & launch your online store on DumosRx"` CTA.
 - **Dependencies:** Store city/state/coordinates (opt-in location pin), curated directory seed table/admin CRUD, and `StorefrontEntitlements` opt-in for customer exclusives.
+
+### Multi-Staff Concurrent Stock Audit Counting *(Deferred, per `CI-003` & `DEC-003`)*
+
+- **Current state:** Single-owner/manager Cycle Count is shipped; `DEC-003` deferred multi-staff concurrent counting because owners typically enter counts while staff count shelves.
+- **Idea:** Allow multiple staff devices to count sections concurrently and merge into one stock audit without overwriting each other.
+
+### Web Push Notifications for the PWA *(Idea, raised 2026-12-15)*
+
+- **Problem:** Outbound alerts are limited to email (plan-expiry reminders) and in-app Action Center cards.
+- **Idea:** Web Push to installed PWAs (VAPID keys + queued Laravel jobs) for plan-expiry reminders, a daily low-stock / expiring-batch digest, and occasional `"Did you know?"` feature tips—each category separately toggleable.
+- **Constraints & Open questions:** iOS requires installed PWA (16.4+); lock-screen text must stay generic (no sale/customer data); per-device vs. per-user delivery, quiet hours, role mapping, and dead-subscription expiry.
 
 ---
 

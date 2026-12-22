@@ -7,6 +7,7 @@ import type ExcelJS from "exceljs";
 export interface ParsedSpreadsheet {
   headers: string[];
   rows: Record<string, unknown>[];
+  sheetRows: number[];
 }
 
 // Opaque handle returned by readWorkbookFile() and consumed by parseWorkbookSheet().
@@ -85,21 +86,23 @@ function parseCsvRows(text: string): string[][] {
 const stripFormulaGuard = (cell: string) => cell.replace(/^'(?=[=+\-@\t\r])/, "");
 
 function csvRowsToSpreadsheet(csvRows: string[][]): ParsedSpreadsheet {
-  if (csvRows.length === 0) return { headers: [], rows: [] };
+  if (csvRows.length === 0) return { headers: [], rows: [], sheetRows: [] };
   const [headerRow, ...dataRows] = csvRows;
   const headers = headerRow.map(String);
   const rows: Record<string, unknown>[] = [];
-  for (const cells of dataRows) {
+  const sheetRows: number[] = [];
+  dataRows.forEach((cells, index) => {
     // Matches sheet_to_json's default blankrows:false behavior — a row
     // with every cell empty is skipped, not imported as an all-blank row.
-    if (cells.every((c) => c === "")) continue;
+    if (cells.every((c) => c === "")) return;
     const row: Record<string, unknown> = {};
     headers.forEach((header, idx) => {
       row[header] = stripFormulaGuard(cells[idx] ?? "");
     });
     rows.push(row);
-  }
-  return { headers, rows };
+    sheetRows.push(index + 2);
+  });
+  return { headers, rows, sheetRows };
 }
 
 export function csvEscapeField(value: unknown): string {
@@ -147,6 +150,7 @@ function worksheetToSpreadsheet(worksheet: ExcelJS.Worksheet): ParsedSpreadsheet
   }
 
   const rows: Record<string, unknown>[] = [];
+  const sheetRows: number[] = [];
   // worksheet.actualRowCount is the count of NON-EMPTY rows, not the last row's index - a sheet with any blank row (common in real QuickBooks/ M…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-utils-spreadsheet-io-ts-L149
   const rowCount = worksheet.rowCount;
@@ -162,10 +166,13 @@ function worksheetToSpreadsheet(worksheet: ExcelJS.Worksheet): ParsedSpreadsheet
       if (row[header] !== "" && row[header] !== undefined) hasValue = true;
     });
     // Matches sheet_to_json's default blankrows:false behavior.
-    if (hasValue) rows.push(row);
+    if (hasValue) {
+      rows.push(row);
+      sheetRows.push(r);
+    }
   }
 
-  return { headers, rows };
+  return { headers, rows, sheetRows };
 }
 
 // Reads a CSV/XLSX File (from an <input type="file">) for sheet selection.
@@ -196,7 +203,7 @@ export async function readWorkbookFile(file: File): Promise<ParsedWorkbook> {
     sheetNames,
     _sheet: (name: string) => {
       const worksheet = workbook.getWorksheet(name);
-      return worksheet ? worksheetToSpreadsheet(worksheet) : { headers: [], rows: [] };
+      return worksheet ? worksheetToSpreadsheet(worksheet) : { headers: [], rows: [], sheetRows: [] };
     },
   };
 }

@@ -79,7 +79,9 @@ export function FleetFormDialog({
               await refetch();
             }
             toast.success(
-              isEditing ? "Store details updated successfully" : "New store registered successfully",
+              isEditing
+                ? "Store details updated successfully"
+                : `"${formData.name.trim()}" created — switch to it from the header branch switcher when ready.`,
             );
             onSuccess();
             onOpenChange(false);

@@ -30,7 +30,7 @@ Consult [`docs/README.md`](README.md) to locate the exact file(s) for your task,
 | Web/PWA SQLite & indexes | `docs/DATABASE_CONCURRENCY.md`, `docs/LOCAL_DB_INDEXES.md` |
 | Admin fleet & impersonation | `docs/ADMIN_STORE_LIFECYCLE.md`, `docs/ADMIN_IMPERSONATION.md` |
 | Product, GTM, marketing, leads | `docs/FEATURE_LIST.md`, `docs/FEATURE_ROADMAP_SPEC.md`, `docs/GTM_STRATEGY.md`, `docs/marketing/` |
-| Past decisions, customer/product intel | `docs/project-knowledge/` (`customer-insights.md`, `product-opportunities.md`, `action-register.md`, `decision-log.md`, `research-index.md`) |
+| Past decisions, customer intel, actions | `docs/project-knowledge/` (`customer-insights.md`, `action-register.md`, `decision-log.md`, `research-index.md`) |
 | Approved feature designs | Matching spec in `docs/superpowers/specs/` |
 | Package-specific conventions | **Search headings only** (`grep -n "^## " client/AGENTS.md` / `web/AGENTS.md` / `laravel-server/AGENTS.md`) and read only the matching section |
 
@@ -60,7 +60,7 @@ Never include these in default context; open only by exact ID, anchor, or explic
 4. **`docs/project-knowledge/`** — observations, unapproved opportunities (`Idea`/`To Investigate`), open actions, research pointers.
 5. **Historical plans, older marketing/PDF exports, & bug/review archives** — background only, never override current code or newer decisions.
 
-Many existing docs have drifted behind rapid development (e.g., `docs/marketing/` from 2026-09, `docs/LOCAL_DB_INDEXES.md` from 2026-09-28, `docs/state-machines/` from 2026-11-11, and PDFs from 2026-09). Whenever you read a doc for a task and spot drift against current code, reconcile it in the same change (or log it in `docs/project-knowledge/action-register.md` if outside scope). Never present an unimplemented spec or `product-opportunities.md` item as shipped behaviour.
+Many existing docs have drifted behind rapid development (e.g., `docs/marketing/` from 2026-09, `docs/LOCAL_DB_INDEXES.md` from 2026-09-28, `docs/state-machines/` from 2026-11-11, and PDFs from 2026-09). Whenever you read a doc for a task and spot drift against current code, reconcile it in the same change (or log it in `docs/project-knowledge/action-register.md` if outside scope). Never present an unimplemented spec or `FEATURE_ROADMAP_SPEC.md` item as shipped behaviour.
 
 ---
 
@@ -68,7 +68,7 @@ Many existing docs have drifted behind rapid development (e.g., `docs/marketing/
 When substantial work or a meaningful product/customer discussion occurs:
 - **Code/architecture changes:** Update the relevant package `AGENTS.md` section, `docs/FEATURE_ROADMAP_SPEC.md` / `SYSTEM_FEATURES_DOCUMENTATION.md` / `FEATURE_LIST.md`, or `docs/KNOWN_BUGS.md` -> `docs/FIXED_BUGS.md` in the same change.
 - **Customer feedback / pain points:** Record or update patterns in `docs/project-knowledge/customer-insights.md` (anonymised where appropriate; never invent feedback).
-- **Competitor / feature ideas:** Record in `docs/project-knowledge/product-opportunities.md` with status (`Idea`, `To Investigate`, etc.); do not duplicate the approved roadmap.
+- **Competitor / feature ideas:** Record in `docs/FEATURE_ROADMAP_SPEC.md` with status (`Idea`, `To Investigate`, `Deferred`, etc.) instead of maintaining a separate opportunities list; remove when shipped.
 - **Non-code commitments / follow-ups:** Record or update `docs/project-knowledge/action-register.md`.
 - **Significant decisions & technical constraints:** Record in `docs/project-knowledge/decision-log.md` and link canonical docs.
 - **Keep records clean:** Update existing entries instead of duplicating; mark superseded decisions; never store secrets, credentials, or tokens; skip documentation for trivial edits.

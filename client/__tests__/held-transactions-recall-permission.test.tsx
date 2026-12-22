@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 
 const hasPermission = vi.fn((_key: string) => true);
 
@@ -65,6 +66,7 @@ function renderDialog() {
 // Rationale: docs/CLIENT_COMMENTS.md#block-__tests__-held-transactions-recall-permission-test-tsx-L64
 describe("Held transactions recall permission", () => {
   beforeEach(() => {
+    useTimeFormatPreference.getState().setTimeFormat("24h");
     hasPermission.mockReset();
     hasPermission.mockImplementation(() => true);
   });

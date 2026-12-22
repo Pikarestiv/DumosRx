@@ -1181,8 +1181,10 @@ response bookkeeping (terminal/retryable `failed` handling, the duplicate-name
   `stock_batch_id` is rejected (the server requires it). `stock_batches`:
   `selling_price` is dropped, and an **INSERT** with no `batch_number` gets
   `"Opening Stock"` to satisfy the server's NOT NULL column for rows queued
-  before `product-import.ts` stopped writing `batch_number: null`. That is
-  gated to INSERT deliberately — applied to an UPDATE it (1) injected a
+  before `product-import.ts` stopped writing `batch_number: null` (and
+  `product-import.ts` now assigns `Opening Stock`, `Opening Stock 2`, ... per
+  product so multi-batch imports do not collide on `UNIQUE(product_id, batch_number)`).
+  That is gated to INSERT deliberately — applied to an UPDATE it (1) injected a
   bogus value into the quantity-only payloads
   `updateStockBatchQuantity()` produces, defeating
   `SyncController::push`'s narrowed `stock_batches` conflict exemption
@@ -6848,6 +6850,11 @@ satisfy protection. Fix the protection list, not this file, if that comes up.
 
 ### Tests pin the timezone: `TZ=Africa/Lagos`, set in `vitest.config.ts`
 
+Tests that assert 24-hour `HH:mm` output pin the time-format preference in
+`beforeEach` with `useTimeFormatPreference.getState().setTimeFormat("24h")`;
+the app default is 12-hour. LiveClock seconds and 12/24-hour output are
+covered in `__tests__/time-format-preference.test.tsx`.
+
 This app's date handling is deliberately **local-time**, because "local" means
 the timezone the till is physically standing in: `parseLocalDateOnly()`
 (`lib/utils/date-utils.ts`) builds a `Date` from the components of a bare
@@ -7859,19 +7866,11 @@ release stop reporting in. Existing hidden products are switched on once by
 Three ways to change it, in increasing bulk:
 
 1. The per-product switch in `add-product-dialog.tsx`.
-2. The **CSV/XLSX importer** (`lib/utils/product-import-export.ts`), which
-   handles a `show_online` column with the header spellings owners actually
-   type and `parseBooleanValue()`'s accepted values. An unrecognised or blank
-   cell returns `undefined`: an existing product keeps whatever it has and a
-   new one takes the default (shown). Never guess a value from an ambiguous
-   cell. The exporter emits `Yes`/`No` under "Show in Online Store", the same
+2. The **CSV/XLSX importer** (`lib/utils/product-import-export.ts` and
+   `lib/product-import/`): see `## Product import (lib/product-import/)` below.
+   The exporter emits `Yes`/`No` under "Show in Online Store", the same
    spelling the importer reads, so export → edit → re-import is itself a bulk
    path.
-   An `Expiry Date` column (`parseExpiryDate()`: real date cells read by UTC
-   day, `DD/MM/YYYY`, `DD-MM-YYYY`, `MM/YYYY` as the 1st, ISO) fills the
-   `expiry_date` of a **new** product's "Opening Stock" batch; unreadable
-   cells stay blank rather than guessed, and matched products keep their
-   batches untouched.
 3. The **"Online" dropdown** on the catalog toolbar
    (`components/products/bulk-show-online-action.tsx`), which follows that
    toolbar's existing convention of acting on the **currently-filtered set**
@@ -7881,6 +7880,74 @@ Three ways to change it, in increasing bulk:
    doesn't queue a no-op sync push per product.
 
 There is no row-checkbox bulk-selection pattern in the products table and
+
+## Product import (lib/product-import/)
+
+- **Shared identity matcher (`product-identity.ts`)**: used for both the
+  existing store catalog (`loadProductIndex()`) and products planned earlier
+  in the same file, in two passes (Pass 1: rows with category or strength; Pass 2:
+  rows with both null) so grouping is order-independent. Barcode is checked
+  first, then normalised name with compatible category and strength (null acts as
+  wildcard; different non-blank categories or strengths mean different products).
+  `nearKey` surfaces similar existing products as suggestions without
+  auto-merging.
+- **Planner & decision table (`import-plan.ts`)**:
+  - Matched products overwrite `selling_price`, `reorder_level`, and
+    `show_online` only when they differ, and fill `category_id`, `barcode`, and
+    `strength` only when NULL/empty (never rewriting `name`). No-change matches
+    emit zero `update()` calls and zero `_sync_queue` rows (re-import is
+    idempotent). Stock is untouched unless `updateStockForMatched` is on, which
+    recounts to the sum of the group's quantities via `submitStockAudit`.
+  - New products create one batch per distinct `batchKey` with `quantity > 0`.
+    Repeated rows sharing the same `batchKey` merge and sum their quantities.
+    `stock_batches` are inserted holding their `quantity` (with
+    `skipBatchSync: true` on the initial `stock_movements` insert) so
+    `syncBatchQuantityForMovement` writes no extra `UPDATE` or audit row
+    (at most 6 `_sync_queue` rows per single-batch new product).
+- **Batch naming (`assignBatchNumbers()`)**: ordered by expiry ascending (blank
+  expiry last), then first sheet row. Generated batches take `Opening Stock`,
+  `Opening Stock 2`, `Opening Stock 3`, ... per product (case-insensitive against
+  any mapped lot numbers). `po-line-intelligence.ts` excludes legacy
+  `Opening Stock` / `Opening Stock <digits>` placeholders and batches with
+  `reference_type = 'import'` purchase movements from supplier price quotes
+  (accepting the collision if a manufacturer lot is literally named
+  `Opening Stock 2027`).
+- **Spreadsheet contract (`product-import-export.ts`, `row-mapping.ts`, `spreadsheet-io.ts`)**:
+  - `ParsedSpreadsheet` carries `sheetRows: number[]` parallel to `rows`
+    (Excel row `r` for XLSX, record index + 2 for CSV) so skipped blank rows
+    never shift reported row numbers.
+  - Accepted fields include `Batch / Lot Number` (`batch_number`: `batch`,
+    `batch no`, `batch number`, `batch no.`, `lot`, `lot no`, `lot number`,
+    `batch / lot`, `lot / batch`), `Size / Strength` (`strength`),
+    `Shelf / Location` (`location`: `shelf`, `location`, `shelf / location`,
+    `location / shelf`, `shelf location`, `storage location`, `shelf no`,
+    `shelf number`, `bin`, `bin location`, `aisle`, `rack`), and
+    `Expiry Date` (`expiry_date`).
+  - `mapRowWithIssues()` leaves invalid cells blank and records `CellIssue`
+    entries: non-integer/negative quantities, unreadable expiries, unrecognised
+    `show_online` values, scientific-notation barcodes (`/^\d(\.\d+)?e\+\d+$/i`),
+    lot numbers >100 chars, and shelf/location values >255 chars.
+- **Traceability & Undo (`product-import-runs.ts`, `import-history-dialog.tsx`)**:
+  - Every `applyImportPlan()` generates a `runId` (`correlation_id` on all
+    written rows, `stock_movements.reference_id = runId`) and logs one
+    `PRODUCT_IMPORT_RUN` summary audit row with the file's SHA-256.
+  - `undoImportRun()` (gated on `manage_products` + `delete_products`, once per
+    run) reverses only untouched imported batches (no movements other than the
+    run's own import movement) via compensating `import_undo` adjustments and
+    soft-deletes, and soft-deletes newly created products only when all their
+    batches are removed and no sales/POs/prescriptions reference them. Field
+    updates, recounts, categories, and suppliers are never reversed.
+  - Undo refuses to run while `navigator.onLine` is false or `getSyncQueueCount()`
+    is non-zero (checked after the already-undone check), because a sale another
+    till has not yet pushed is invisible locally and its batch would look
+    untouched. The undo AlertDialog also tells the user to sync every other
+    device first; that part cannot be enforced from one till. Compensating
+    movements use `PRODUCT_IMPORT_UNDO_REFERENCE_TYPE` (`"import_undo"`) from
+    `lib/constants/stock-adjustments.ts`.
+- **Accepted two-device limitation**: importing the same file on two devices
+  before either syncs creates distinct product UUIDs on each device and
+  duplicates in the cloud. Mitigations: stale-sync warning (>15 min) and file
+  fingerprint warning once synced; remedy is import undo.
 none was invented for this; the filtered-set convention already existed. The
 spreadsheet reader/writer plumbing lives in `lib/utils/spreadsheet-io.ts` and
 is re-exported from `product-import-export.ts` (that file was over the
@@ -8888,6 +8955,10 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
   `useImportExportActions` and `useBulkShowOnlineActions` return
   `{ menuItems, overlays }`: the items go inside the menu, the dialogs and
   loading overlay render outside it, so their state survives the menu closing.
+  Below 640px `ProductActionsMenu` opens a vaul `Drawer` bottom sheet instead
+  (the hooks also expose `renderSheetItems(close)`). Until `useHydrated()` is
+  true it renders the desktop DropdownMenu trigger, whose `sm:` classes already
+  look right at every width, so wide screens never flash the mobile button.
 - `EditProductPencil` sits after the product name in catalog rows and PO line
   items. It opens the edit modal directly, shows on row hover (parent needs
   `group`) and stays visible on touch devices. The "No Generic" badge is gone.
@@ -9112,6 +9183,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - **Gates:** `canAccessSettingsTab(tab, isAdmin, hasKey, { inspecting, impersonating })`. Billing needs `manage_billing`, which `hasPermission` grants the owner implicitly and no built-in role by default (DEC-015; the server enforces the same rule). Help & support is open to every role. Online store needs `manage_online_store`; Checkout, Receipts, Business info and Branches need `manage_store_settings`; Payment methods `manage_payment_accounts`; Data & sync `backup_restore_data`; App & updates `manage_device_settings`; the rest fall back to `isAdmin`.
 - **Branch switcher:** `SettingsBranchSwitcher` wraps `HeaderStoreSwitcher` (same audit-draft reminder, same `switchStore`), so choosing a branch in Settings switches the whole device's active branch. `useGuardedBranchSwitch` runs the audit reminder first, then, if checkout has items, `OpenSaleSwitchDialog` (dialog on desktop, bottom sheet on mobile): Hold sale and switch writes a `held_transactions` row for the outgoing branch via `parkOpenSale()` (`lib/pos/park-open-sale.ts`, walk-in customer, same row shape as the POS Hold button via `heldTransactionRow`), Discard clears the cart, Cancel stays. A toast says where the sale went. If the hold fails the branch is not switched. Branches > Open settings does the same, then opens Business info. Users with a fixed `store_id` see the name only.
 - **Shared components** (`components/settings/shared/`): `SettingsCard`, `SettingRow` (rows separated by dividers, `nested` for a dependent row), `SettingsLinkCard`, `EditableSection` plus `ReadOnlyField` (pattern B: Edit, blue border, Cancel / Save changes, registers `useUnsavedEdit`), `SavedPill` with `useSavedFlash` (2 s), `ScopeChip` (`device`, `this-device`, `billing`, `all-branches`, `branch`, `this-branch`), `SegmentedControl` (radio group for single choices) and `RowActions` (edit icon plus a ⋯ menu). `Tabs variant="underline"` is for page-level tabs. `Switch` now reads off with a grey track and a white knob, and has a 44 px hit area.
+- **Time format (Appearance > Time, 2026-12-22):** `TimeFormatCard` sets `timeFormat` (`"12h"` default, `"24h"`) and `showClockSeconds` (default on) in `useTimeFormatPreference` (`lib/store/use-time-format-preference.ts`, zustand `persist` v1 to localStorage key `drx_time_format_preference`; device-local, never synced, scope chip `device`). `merge`/`migrate` run every stored value through `sanitizeTimeFormatPreference`: an unknown `timeFormat` or a non-boolean `showClockSeconds` (including the string `"false"`) falls back to the default; a valid pre-version (v0) value is kept. A `storage` event for the key rehydrates, so other open tabs follow. `formatDateSafe` reads it through `displayTimePattern`: in 12-hour mode `HH:mm` / `HH:mm:ss` / `HH:mm:ss.SSS` become `hh:mm a` / `hh:mm:ss a` / `hh:mm:ss.SSS a` (`22/12/2026 01:43 PM`, midnight `12:05 AM`, noon `12:00 PM`); text inside quoted literals is never rewritten, and a lone `HH` without `:mm` (e.g. `HH'h'`) is deliberately left 24-hour; calendar-only patterns pass through. `formatDateLong({ withTime })` (and so `formatDateTime`) formats the time the same way, zero-padded (`01:43 PM` / `13:43`). `displayHourLabel(hour)` gives `01:00 PM` / `13:00` for whole hours (Analytics busiest-times windows: `12:00 PM – 03:00 PM` / `12:00–15:00`). `formatGeneratedStamp()` is the PDF "generated" stamp (report, purchase order and daily close PDFs: `22 Dec 2026, 01:43 PM`), and the printed receipt date uses `formatDateSafe`, so both follow the preference. Only these stay 24-hour: CSV/XLSX export date-time columns (`formatDateExact` in `use-report-export.ts`; the report PDF table body shares those rows, so its date-time column is 24-hour too), anything machine-read, keyed, sorted or persisted, the license clock-tamper readout (`license-blocked-card.tsx`) and server-formatted strings. Components that don't subscribe to the store pick up a change on their next render; `LiveClock` subscribes and ticks on each second boundary with seconds shown, or on each minute boundary with them hidden (seconds were dropped on 2026-12-15 and restored behind the switch). Display sites should call `formatDateSafe` with `HH:mm`, never `h:mm a` or `toLocaleTimeString`, so they follow the preference; give 12-hour times a `whitespace-nowrap` cell wide enough for `hh:mm AM` (Staff > Activity log time column is `w-20`).
 - **Scope chips mark real data scope:** the colour theme and Sync automatically are `stores` columns, so they carry "Every device at this branch" inside This device pages; "Let staff request transfers" (`stores.staff_can_request_transfers`) lives on Checkout, whose scope it matches; paper width is device-local.
 - **Data & sync:** `DataSettingsBackups` asks before every restore. A web restore that saved its pre-restore snapshot calls `offerRestoreUndo()` (sessionStorage), and the page shows an "Undo restore" banner until the tab closes. The snapshot itself stays in IndexedDB until the next restore. The desktop app keeps no undo. Unsynced local changes are lost on restore, which the confirm says.
 - **Roles:** `RolesPanel` shows one role at a time (`RoleDetail`, `RolePermissionGroups`), with labels from `role-labels.ts`. Edit permissions saves the whole set in one `setPermissions` write. A role's permissions reach a device when that device next syncs (`auth-context` reloads the group on `syncCompleted`). Compare all roles shows the old `PermissionMatrix`.

@@ -6,6 +6,7 @@ import { RECEIPT_FOOTER_DEFAULT } from "@/lib/constants";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { ReceiptPaperSize } from "@/lib/hooks/use-receipt-paper-size";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 export interface ReceiptCustomer {
   name: string;
@@ -193,7 +194,7 @@ export function ReceiptView({
         )}
         <div className="flex justify-between">
           <span className="font-bold">Date:</span>
-          <span>{new Date(transaction.date).toLocaleString("en-GB")}</span>
+          <span>{formatDateSafe(transaction.date, "dd/MM/yyyy HH:mm", "")}</span>
         </div>
         {transaction.cashier && (
           <div className="flex justify-between">

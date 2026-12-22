@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { format } from "date-fns";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { History } from "lucide-react";
 import { SortableHeaderCell } from "@/components/ui/sortable-header-cell";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -138,9 +138,9 @@ export function ActivityLogDesktopTable({
               <div role="cell" className="px-4 py-2.5 text-muted-foreground">
                 {row.user_name?.trim() || "System"}
               </div>
-              <div role="cell" className="px-4 py-2.5 text-muted-foreground">
+              <div role="cell" className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
                 {row.created_at
-                  ? format(new Date(row.created_at), "d MMM yyyy, h:mm a")
+                  ? formatDateSafe(row.created_at, "d MMM yyyy, HH:mm", "N/A")
                   : "N/A"}
               </div>
             </div>

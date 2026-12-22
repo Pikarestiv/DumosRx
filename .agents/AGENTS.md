@@ -31,10 +31,12 @@ Write self-documenting code; do not add explanatory inline or block comments. Li
 ## 5. Offline-First Sync
 Any new synced table or column must match across `client/lib/db/schema.ts`, Laravel MySQL migrations, and sync push/pull. Run `npm run test:schema` in `client/` after schema changes.
 
+Offline-first is the default. Only functionality that inherently depends on the online storefront (checkout, retrieving and claiming online orders, allocating devices to them, completing or recovering their fulfilment) needs a live server connection; it must never be completed locally and queued as though it succeeded. Do not add internet dependencies to POS, stock, counts, transfers or reports. Where an offline operation conflicts with an online reservation, keep it, detect the conflict at sync and resolve it through an audited workflow (DEC-026).
+
 ## 6. Design Language & Formatting
 - **Typography & Accents:** `Geist`/`Inter` body, Serif headings (`Playfair Display`), deep emerald/navy primary with gold/muted-yellow alerts.
 - **Colors & Cards:** Never use arbitrary hex classes in Tailwind. House card surface is `bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm` (NOT `bg-card`/`border-border`). Dialogs/tooltips use `bg-background/95 backdrop-blur-sm border shadow-sm`. Radix tooltips use `1000ms` delay.
-- **Dates & Times:** Use `DD/MM/YYYY` with custom `DatePickerInput` (no native `<input type="date">`). Render instants as `DD/MM/YYYY HH:mm` via `formatDateSafe(value, "dd/MM/yyyy HH:mm", fallback)` (keep calendar-only dates date-only).
+- **Dates & Times:** Use `DD/MM/YYYY` with custom `DatePickerInput` (no native `<input type="date">`). Render instants via `formatDateSafe(value, "dd/MM/yyyy HH:mm", fallback)` (keep calendar-only dates date-only); it follows the device-local time-format preference, 12-hour by default (`22/12/2026 01:43 PM`), 24-hour when chosen. Receipts and PDF stamps follow it too; only CSV/XLSX exports, machine-read strings (`formatDateExact`), the license readout and server-formatted times stay 24-hour.
 - **Device Labels:** Never render a bare `DRX-…` ID—always pair with `device_label` / `device_nicknames` (`ResolvesDeviceLabels` on server, `DeviceIdValue` on web; fallback `"Unnamed device"`).
 
 ## 7. MySQL Timezone Gotcha (`laravel-server/`)

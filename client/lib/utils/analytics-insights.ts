@@ -1,3 +1,6 @@
+import { displayHourLabel } from "@/lib/utils/date-utils";
+import { useTimeFormatPreference, type TimeFormat } from "@/lib/store/use-time-format-preference";
+
 export interface HourCount {
   hour: number;
   sales: number;
@@ -5,9 +8,14 @@ export interface HourCount {
 }
 
 const WINDOW_HOURS = 3;
-const pad = (n: number) => String(n).padStart(2, "0");
 
-export function busiestWindows(hours: HourCount[]): { label: string; sales: number; total: number }[] {
+const windowLabel = (start: number, timeFormat: TimeFormat) =>
+  [start, start + WINDOW_HOURS].map((hour) => displayHourLabel(hour, timeFormat)).join(timeFormat === "24h" ? "–" : " – ");
+
+export function busiestWindows(
+  hours: HourCount[],
+  timeFormat: TimeFormat = useTimeFormatPreference.getState().timeFormat,
+): { label: string; sales: number; total: number }[] {
   const windows = new Map<number, { sales: number; total: number }>();
   for (const { hour, sales, total } of hours) {
     const start = Math.floor(hour / WINDOW_HOURS) * WINDOW_HOURS;
@@ -17,7 +25,7 @@ export function busiestWindows(hours: HourCount[]): { label: string; sales: numb
   return Array.from(windows)
     .filter(([, w]) => w.sales > 0)
     .sort(([a], [b]) => a - b)
-    .map(([start, w]) => ({ label: `${pad(start)}:00–${pad(start + WINDOW_HOURS)}:00`, ...w }));
+    .map(([start, w]) => ({ label: windowLabel(start, timeFormat), ...w }));
 }
 
 export function whereEachHundredWent({ sales, costOfGoods, expenses }: { sales: number; costOfGoods: number; expenses: number }) {

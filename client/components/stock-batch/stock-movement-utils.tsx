@@ -8,12 +8,13 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
 } from "lucide-react";
-import { formatDateLong } from "@/lib/utils/date-utils";
+import { formatDateLong, formatDateSafe } from "@/lib/utils/date-utils";
 import {
   BACKORDER_REFERENCE_TYPE,
   BACKORDER_SETTLEMENT_REFERENCE_TYPE,
   LEGACY_PRODUCT_IMPORT_REASON,
   PRODUCT_IMPORT_REFERENCE_TYPE,
+  PRODUCT_IMPORT_UNDO_REFERENCE_TYPE,
 } from "@/lib/constants/stock-adjustments";
 import { parseAdjustmentReason } from "@/components/stock-batch/adjustment-derivations";
 
@@ -54,6 +55,7 @@ export function resolveMovementDisplayType(row: {
   if (movementType !== "adjustment") return movementType;
 
   if (row.reference_type === PRODUCT_IMPORT_REFERENCE_TYPE) return "import";
+  if (row.reference_type === PRODUCT_IMPORT_UNDO_REFERENCE_TYPE) return "import_undo";
   if (row.reference_type === BACKORDER_REFERENCE_TYPE) return "backorder";
   if (row.reference_type === BACKORDER_SETTLEMENT_REFERENCE_TYPE) return "backorder_settlement";
   if (parseAdjustmentReason(row.reason ?? undefined).reason === LEGACY_PRODUCT_IMPORT_REASON) {
@@ -67,6 +69,7 @@ export const getTypeColor = (type: string) => {
     case "adjustment":
     case "backorder":
     case "backorder_settlement":
+    case "import_undo":
       return "bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30";
     case "purchase":
     case "restock":
@@ -99,6 +102,8 @@ export const getTypeLabel = (type: string) => {
       return "Transfer Out";
     case "import":
       return "Bulk Import";
+    case "import_undo":
+      return "Import Undo";
     case "backorder":
       return "Stock owed";
     case "backorder_settlement":
@@ -113,6 +118,7 @@ export const getTypeIcon = (type: string) => {
     case "adjustment":
     case "backorder":
     case "backorder_settlement":
+    case "import_undo":
       return <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400" />;
     case "purchase":
     case "restock":
@@ -148,6 +154,7 @@ export const getTypeIconBg = (type: string) => {
     case "adjustment":
     case "backorder":
     case "backorder_settlement":
+    case "import_undo":
       return "bg-amber-50 dark:bg-amber-500/10";
     case "purchase":
     case "restock":
@@ -170,13 +177,7 @@ export const getTypeIconBg = (type: string) => {
   }
 };
 
-export const formatMovementTime = (dateString: string) => {
-  const d = new Date(dateString);
-  return d.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-};
+export const formatMovementTime = (dateString: string) => formatDateSafe(dateString, "HH:mm", "");
 
 export const formatMovementDate = (dateString: string) => {
   const d = new Date(dateString);

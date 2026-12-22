@@ -1,5 +1,5 @@
+import { formatGeneratedStamp } from "@/lib/utils/date-utils";
 import { RefObject } from "react";
-import { format } from "date-fns";
 import { toast } from "sonner";
 import { ReportExportMenu } from "../report-export-menu";
 import type { ReportAction } from "@/lib/hooks/use-report-center";
@@ -42,7 +42,7 @@ export function DailyCloseActions({
     const blob = await pdf(
       <DailyClosePdf
         {...pdfInput}
-        generatedAt={format(new Date(), "d MMM yyyy, h:mm a")}
+        generatedAt={formatGeneratedStamp()}
       />,
     ).toBlob();
     downloadBlob(blob, `DailyClose_${pdfInput.reportDate}.pdf`);

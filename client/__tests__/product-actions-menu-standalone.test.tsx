@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const state = vi.hoisted(() => ({ canManage: true }));
+const state = vi.hoisted(() => ({ canManage: true, isDesktop: true }));
 
+vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => state.isDesktop }));
 vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => false }));
 vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ canManageStockBatch: state.canManage }) }));
 vi.mock("@/lib/context/store-context", () => ({ useStore: () => ({ storeProfile: { name: "Dumos", uppercase_display_enabled: 0 } }) }));
@@ -21,6 +22,7 @@ function renderMenu(onManageCategories = vi.fn()) {
 
 beforeEach(() => {
   state.canManage = true;
+  state.isDesktop = true;
 });
 
 describe("Product actions menu on its own (the mobile catalog toolbar)", () => {
@@ -30,6 +32,16 @@ describe("Product actions menu on its own (the mobile catalog toolbar)", () => {
 
     fireEvent.click(screen.getByRole("menuitem", { name: /manage categories/i }));
 
+    expect(onManageCategories).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a bottom sheet on mobile and triggers Manage categories", async () => {
+    state.isDesktop = false;
+    const onManageCategories = renderMenu();
+    fireEvent.click(screen.getByRole("button", { name: /product actions/i }));
+
+    expect(await screen.findByRole("heading", { name: /product actions/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /manage categories/i }));
     expect(onManageCategories).toHaveBeenCalledTimes(1);
   });
 

@@ -39,7 +39,15 @@ interface PendingBulkListing {
   cap: ListingCapState;
 }
 
-export function useBulkShowOnlineActions({ onUpdated }: { onUpdated: () => void }): { menuItems: ReactNode; overlays: ReactNode } {
+export function useBulkShowOnlineActions({
+  onUpdated,
+}: {
+  onUpdated: () => void;
+}): {
+  menuItems: ReactNode;
+  renderSheetItems: (onAction: () => void) => ReactNode;
+  overlays: ReactNode;
+} {
   const [pending, setPending] = useState<PendingBulkListing | null>(null);
   const mutation = useBulkShowOnlineMutation();
   const listingCap = useOnlineListingCap();
@@ -100,6 +108,39 @@ export function useBulkShowOnlineActions({ onUpdated }: { onUpdated: () => void 
     </DropdownMenuSub>
   );
 
+  const renderSheetItems = (onAction: () => void) => (
+    <div className="rounded-xl px-3 py-2.5 space-y-1.5">
+      <div className="flex items-center gap-3 text-sm font-medium text-foreground">
+        <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
+        <span>Online store visibility</span>
+      </div>
+      <div className="pl-7 flex flex-col gap-1">
+        <button
+          type="button"
+          disabled={mutation.isPending}
+          onClick={() => {
+            onAction();
+            void start(true);
+          }}
+          className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-muted/60 transition-colors disabled:opacity-50"
+        >
+          List all products on online store
+        </button>
+        <button
+          type="button"
+          disabled={mutation.isPending}
+          onClick={() => {
+            onAction();
+            void start(false);
+          }}
+          className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-muted/60 transition-colors disabled:opacity-50"
+        >
+          Remove all products from online store
+        </button>
+      </div>
+    </div>
+  );
+
   const overlays = (
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent>
@@ -122,5 +163,5 @@ export function useBulkShowOnlineActions({ onUpdated }: { onUpdated: () => void 
     </AlertDialog>
   );
 
-  return { menuItems, overlays };
+  return { menuItems, renderSheetItems, overlays };
 }

@@ -10,6 +10,7 @@ const { toast, plan } = vi.hoisted(() => ({
 
 vi.mock("idb-keyval", () => ({ get: vi.fn(() => Promise.resolve(undefined)), set: vi.fn(() => Promise.resolve(undefined)) }));
 vi.mock("sonner", () => ({ toast }));
+vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));
 vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => true }));
 vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ canManageStockBatch: true }) }));
 vi.mock("@/lib/context/store-context", () => ({

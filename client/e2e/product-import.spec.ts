@@ -144,7 +144,8 @@ test.describe('Product Import preview, permissions, and history undo', () => {
     await page.goto('/inventory/catalog');
 
     await page.getByRole('button', { name: /Product actions/i }).click();
-    await page.getByRole('menuitem', { name: /Import products from a file/i }).click();
+    await expect(page.getByRole('heading', { name: 'Product actions', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Import products from a file/i }).click();
 
     const csv = [
       'Product Name,Selling Price,Stock Quantity',

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));
 vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => true }));
 vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ canManageStockBatch: true }) }));
 vi.mock("@/lib/context/store-context", () => ({

@@ -45,7 +45,11 @@ function nextFrame(): Promise<void> {
 export function useImportExportActions({
   onImported,
   filteredProductIds,
-}: ImportExportActionsProps): { menuItems: ReactNode; overlays: ReactNode } {
+}: ImportExportActionsProps): {
+  menuItems: ReactNode;
+  renderSheetItems: (onAction: () => void) => ReactNode;
+  overlays: ReactNode;
+} {
   const { storeProfile } = useStore();
   const canManageProducts = useHasPermission("manage_products");
   const canExportProductList = useHasPermission("export_product_list");
@@ -173,6 +177,67 @@ export function useImportExportActions({
     </>
   );
 
+  const renderSheetItems = (onAction: () => void) => (
+    <>
+      {canManageProducts && (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              onAction();
+              setShowImport(true);
+            }}
+            className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-foreground hover:bg-muted/60 transition-colors"
+          >
+            <Upload className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span>Import products from a file</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onAction();
+              setShowHistory(true);
+            }}
+            className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-foreground hover:bg-muted/60 transition-colors"
+          >
+            <History className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span>Import history</span>
+          </button>
+        </>
+      )}
+      {canExportProductList && (
+        <div className="rounded-xl px-3 py-2.5 space-y-2">
+          <div className="flex items-center gap-3 text-sm font-medium text-foreground">
+            <Download className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span>Export product list</span>
+          </div>
+          {isFiltered && (
+            <p className="pl-7 text-xs text-muted-foreground">
+              Filter active: exports {filteredProductIds.length} shown product
+              {filteredProductIds.length === 1 ? "" : "s"}
+            </p>
+          )}
+          <div className="pl-7 grid grid-cols-3 gap-2">
+            {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                aria-label={`Export as ${fmt.toUpperCase()}`}
+                onClick={() => {
+                  onAction();
+                  handleExportClick(fmt);
+                }}
+                className="rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors"
+              >
+                {fmt.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   const overlays = (
     <>
       {stage && (
@@ -201,5 +266,5 @@ export function useImportExportActions({
     </>
   );
 
-  return { menuItems, overlays };
+  return { menuItems, renderSheetItems, overlays };
 }

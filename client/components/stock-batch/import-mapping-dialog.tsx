@@ -210,11 +210,14 @@ export function ImportMappingDialog({
     }
   };
 
+  const allowOutsideDismiss = step === "pick-file" || step === "result";
+
   return (
     <ResponsiveModal
       open={open}
       onOpenChange={handleOpenChange}
-      dismissOnOutsideClick={step !== "importing"}
+      dismissOnOutsideClick={allowOutsideDismiss}
+      swipeToDismiss={allowOutsideDismiss}
       title="Import products"
       className={step === "preview" ? "sm:max-w-5xl" : "sm:max-w-2xl"}
       description="Bring your product list in from a spreadsheet. We'll preview every change before anything is saved."

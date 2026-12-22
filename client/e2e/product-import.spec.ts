@@ -80,7 +80,14 @@ test.describe('Product Import preview, permissions, and history undo', () => {
       buffer: Buffer.from(csv, 'utf8'),
     });
 
-    await page.getByRole('button', { name: 'Preview 4 Row(s)' }).click();
+    const previewBtn = page.getByRole('button', { name: 'Preview 4 Row(s)' });
+    await expect(previewBtn).toBeVisible();
+    await page.mouse.click(10, 10);
+    await expect(previewBtn).toBeVisible();
+
+    await previewBtn.click();
+    await expect(page.getByRole('table')).toBeVisible();
+    await page.mouse.click(10, 10);
     await expect(page.getByRole('table')).toBeVisible();
 
     const importBtn = page.getByRole('button', { name: 'Import', exact: true });

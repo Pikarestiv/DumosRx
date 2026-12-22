@@ -4,6 +4,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-013 — Put the API Behind Cloudflare Proxy (Carrier-IP Firewall Blocks)
+- **Source:** Cutis Aesthetics sync failures on an MTN 5G ODU router (2026-12-22)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Cloudflare runs DNS for `dumosrx.com` but `api.dumosrx.com` is DNS-only (grey cloud): it resolves straight to the Namecheap origin (68.65.120.126), with no `cf-ray` header, so the host firewall sees carrier IPs and can block shared MTN addresses. Plan: (1) turn on the proxy (orange cloud) for `api`; (2) set SSL/TLS to Full (strict), the origin Sectigo cert is valid; (3) trust Cloudflare proxy headers in Laravel (`CF-Connecting-IP`, trusted proxies) so `throttle:sync` limits and logs key on the real client IP, not Cloudflare's; (4) check the 100 s proxy timeout and 100 MB upload cap against large sync pushes and backups. Do not switch it on right before a release: step 3 changes how every till is rate limited. Until then, a blocked network needs a different network or a host-side IP whitelist. Diagnosis note: `GET /api/v1/health` returned ok from the affected network, so confirm the block (or a device-level cause) before attributing a failure to the router.
+
 ### ACT-012 — Report PDF Table Dates Ignore the Time Format Preference
 - **Source:** DEC-024 review (2026-12-22)
 - **Owner:** Client

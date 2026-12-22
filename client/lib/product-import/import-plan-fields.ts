@@ -64,6 +64,12 @@ export function resolveGroupFields(
     lineChoices,
     conflicts,
   );
+  const location = resolveLastNonBlank(
+    "location",
+    sorted.map((r) => r.row.location?.trim() || undefined),
+    lineChoices,
+    conflicts,
+  );
 
   const categories = uniqueDefined(sorted.map((r) => r.row.category?.trim() || undefined));
   let category: string | undefined;
@@ -95,6 +101,7 @@ export function resolveGroupFields(
     selling_price: sellingPrice ?? (existing ? existing.sellingPrice : 0),
     reorder_level: reorderLevel ?? (existing ? existing.reorderLevel : 10),
     show_online: showOnline !== undefined ? (showOnline ? 1 : 0) : (existing ? existing.showOnline : 1),
+    location: location ?? (existing ? (existing.location ?? null) : null),
   };
 
   const changes: PlanLineChange[] = [];
@@ -126,6 +133,9 @@ export function resolveGroupFields(
     }
     if (!existing.strength && strength) {
       changes.push({ field: "strength", from: null, to: strength });
+    }
+    if (location !== undefined && normalise(location) !== normalise(existing.location)) {
+      changes.push({ field: "location", from: existing.location ?? null, to: location });
     }
 
     const costRows = sorted.map((r) => r.row.costPrice).filter((v): v is number => v !== undefined);

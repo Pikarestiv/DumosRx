@@ -17,6 +17,7 @@ export type ProductField =
   | "show_online"
   | "expiry_date"
   | "strength"
+  | "location"
   | "batch_number"
   | "ignore";
 
@@ -32,6 +33,7 @@ export const FIELD_LABELS: Record<ProductField, string> = {
   show_online: "Show in Online Store",
   expiry_date: "Expiry Date",
   strength: "Size / Strength",
+  location: "Shelf / Location",
   batch_number: "Batch / Lot Number",
   ignore: "Ignore this column",
 };
@@ -87,6 +89,16 @@ const HEADER_ALIASES: Record<string, ProductField> = {
   "size / strength": "strength",
   "strength / size": "strength",
   "pack size": "strength",
+  "location": "location",
+  "shelf": "location",
+  "shelf location": "location",
+  "storage location": "location",
+  "shelf no": "location",
+  "shelf number": "location",
+  "bin": "location",
+  "bin location": "location",
+  "aisle": "location",
+  "rack": "location",
   "batch": "batch_number",
   "batch no": "batch_number",
   "batch number": "batch_number",
@@ -145,6 +157,8 @@ export interface ProductImportRow {
   expiryDate?: string;
   /** The product's "Strength / Size" (e.g. 500mg, 1L). */
   strength?: string;
+  /** Product shelf or storage location (e.g. Shelf A1). */
+  location?: string;
   /** Optional Batch / Lot Number for the opening-stock batch. */
   batchNumber?: string;
 }

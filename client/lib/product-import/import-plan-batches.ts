@@ -16,6 +16,7 @@ export function buildExactCopySignature(row: ProductImportRow): string {
     normalise(row.supplier) || null,
     row.reorderLevel ?? null,
     row.showOnline ?? null,
+    normalise(row.location) || null,
     rowWithBatch.batchNumber?.trim().toLowerCase() || null,
   ]);
 }
@@ -30,7 +31,7 @@ export function batchKeyForRow(row: ProductImportRow, hasLotColumn: boolean): st
     const lot = getLotKey(row);
     if (lot) return `lot::${lot.toLowerCase()}::${row.expiryDate ?? ""}`;
   }
-  return `nolot::${row.expiryDate ?? ""}::${row.costPrice ?? ""}::${normalise(row.supplier) || ""}`;
+  return `nolot::${row.expiryDate ?? ""}::${row.costPrice ?? ""}::${normalise(row.supplier) || ""}::${normalise(row.location) || ""}`;
 }
 
 export function assignBatchNumbers(
@@ -74,6 +75,7 @@ export function assignBatchNumbers(
       expiryDate: batch.expiryDate,
       costPrice: batch.costPrice,
       supplier: batch.supplier,
+      location: batch.location ?? null,
       batchNumber,
       merged: batch.merged,
     };
@@ -131,6 +133,7 @@ export function buildGroupBatches(
 
     let costPrice: number | null = first.row.costPrice ?? null;
     let supplier: string | null = first.row.supplier?.trim() || null;
+    let location: string | null = first.row.location?.trim() || null;
 
     if (lot) {
       const lotId = lot.toLowerCase();
@@ -153,6 +156,16 @@ export function buildGroupBatches(
       } else if (suppliers.length === 1) {
         supplier = suppliers[0];
       }
+
+      const locKey = `location::${lotId}`;
+      const locations = [...new Set(items.map((i) => i.row.location?.trim()).filter((v): v is string => Boolean(v)))];
+      if (locations.length > 1) {
+        const chosen = lineChoices?.get(locKey) ?? lineChoices?.get("location") ?? locations[0];
+        location = String(chosen);
+        lotConflicts.push({ field: "location", choiceKey: locKey, values: locations, chosen });
+      } else if (locations.length === 1) {
+        location = locations[0];
+      }
     }
 
     rawBatches.push({
@@ -161,6 +174,7 @@ export function buildGroupBatches(
       expiryDate: first.row.expiryDate ?? null,
       costPrice,
       supplier,
+      location,
       merged,
       lotNumber: lot,
     });

@@ -21,7 +21,7 @@ describe("spreadsheet contract (Phase 3)", () => {
 
     const mapping = detectColumnMapping(parsed.headers);
     expect(mapping["Size"]).toBe("strength");
-    expect(mapping["Shelf"]).toBe("ignore");
+    expect(mapping["Shelf"]).toBe("location");
     expect(mapping["Original expiry text"]).toBe("ignore");
     expect(mapping["Source Folder"]).toBe("ignore");
     expect(mapping["Source Image"]).toBe("ignore");
@@ -117,5 +117,14 @@ describe("spreadsheet contract (Phase 3)", () => {
       { hasLotColumn: true },
     );
     expect(conflictPlan.lines[0].action).toBe("conflict");
+  });
+
+  it("auto-maps shelf and location headers to location", () => {
+    for (const header of ["Shelf", "Location", "Shelf Location", "Storage Location", "Bin", "Aisle", "Rack"]) {
+      const mapping = detectColumnMapping(["Product Name", header]);
+      expect(mapping[header]).toBe("location");
+      const { row } = mapRowWithIssues({ "Product Name": "Amoxil", [header]: "  Bay B2 " }, mapping, 2);
+      expect(row?.location).toBe("Bay B2");
+    }
   });
 });

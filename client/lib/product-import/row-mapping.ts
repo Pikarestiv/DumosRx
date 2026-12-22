@@ -92,6 +92,9 @@ export function mapRowWithIssues(
       case "strength":
         result.strength = trimmedOrUndefined(raw);
         break;
+      case "location":
+        result.location = trimmedOrUndefined(raw);
+        break;
       case "expiry_date": {
         const parsed = parseExpiryDate(raw);
         if (!isBlank(raw) && parsed === undefined) {

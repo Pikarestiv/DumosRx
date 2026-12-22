@@ -7913,8 +7913,10 @@ There is no row-checkbox bulk-selection pattern in the products table and
     never shift reported row numbers.
   - Accepted fields include `Batch / Lot Number` (`batch_number`: `batch`,
     `batch no`, `batch number`, `batch no.`, `lot`, `lot no`, `lot number`,
-    `batch / lot`, `lot / batch`), `Size / Strength` (`strength`), and
-    `Expiry Date` (`expiry_date`).
+    `batch / lot`, `lot / batch`), `Size / Strength` (`strength`),
+    `Shelf / Location` (`location`: `shelf`, `location`, `shelf location`,
+    `storage location`, `shelf no`, `shelf number`, `bin`, `bin location`,
+    `aisle`, `rack`), and `Expiry Date` (`expiry_date`).
   - `mapRowWithIssues()` leaves invalid cells blank and records `CellIssue`
     entries: non-integer/negative quantities, unreadable expiries, unrecognised
     `show_online` values, scientific-notation barcodes (`/^\d(\.\d+)?e\+\d+$/i`),

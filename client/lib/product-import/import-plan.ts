@@ -150,6 +150,7 @@ export function buildImportPlan(
       reorderLevel: item.row.reorderLevel ?? 10,
       showOnline: item.row.showOnline === false ? 0 : 1,
       strength: item.row.strength?.trim() || null,
+      location: item.row.location?.trim() || null,
       currentStock: 0,
       activeBatchCount: 0,
       activeBatchCostPrice: null,

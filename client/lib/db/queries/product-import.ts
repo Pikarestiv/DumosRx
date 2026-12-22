@@ -48,6 +48,7 @@ interface RawIndexRow {
   selling_price: number | null;
   reorder_level: number | null;
   show_online: number | null;
+  location: string | null;
   current_stock: number | null;
   active_batch_count: number | null;
   active_batch_cost: number | null;
@@ -66,6 +67,7 @@ export async function loadProductIndex(storeId?: string | null): Promise<Product
        p.selling_price,
        p.reorder_level,
        p.show_online,
+       p.location,
        COALESCE((SELECT SUM(sb.quantity) FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1), 0) AS current_stock,
        (SELECT COUNT(*) FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1) AS active_batch_count,
        (SELECT sb.cost_price FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1 LIMIT 1) AS active_batch_cost
@@ -89,6 +91,7 @@ export async function loadProductIndex(storeId?: string | null): Promise<Product
     reorderLevel: row.reorder_level ?? 10,
     showOnline: row.show_online ?? 1,
     strength: row.strength ?? null,
+    location: row.location?.trim() || null,
     currentStock: row.current_stock ?? 0,
     activeBatchCount: row.active_batch_count ?? 0,
     activeBatchCostPrice: row.active_batch_cost ?? null,
@@ -204,6 +207,7 @@ export async function applyImportPlan(
               reorder_level: Number(line.fields.reorder_level ?? 10),
               barcode: typeof line.fields.barcode === "string" ? line.fields.barcode : null,
               strength: typeof line.fields.strength === "string" ? line.fields.strength : null,
+              location: typeof line.fields.location === "string" ? line.fields.location : null,
               show_online: Number(line.fields.show_online ?? 1),
             },
             { correlationId: runId },
@@ -220,6 +224,7 @@ export async function applyImportPlan(
                 quantity: batch.quantity,
                 cost_price: batch.costPrice,
                 supplier_id: supplierId ?? null,
+                location: batch.location ?? (typeof line.fields.location === "string" ? line.fields.location : null),
                 is_active: 1,
               },
               { correlationId: runId },

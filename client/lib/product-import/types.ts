@@ -16,12 +16,13 @@ export interface PlanBatch {
   expiryDate: string | null;
   costPrice: number | null;
   supplier: string | null;
+  location?: string | null;
   batchNumber: string;
   merged: boolean;
 }
 
 export interface FieldConflict {
-  field: "selling_price" | "reorder_level" | "show_online" | "category" | "cost_price" | "supplier";
+  field: "selling_price" | "reorder_level" | "show_online" | "category" | "location" | "cost_price" | "supplier";
   choiceKey?: string;
   values: unknown[];
   chosen: unknown;
@@ -100,6 +101,7 @@ export interface ProductIndexEntry {
   reorderLevel: number;
   showOnline: number;
   strength: string | null;
+  location?: string | null;
   currentStock: number;
   activeBatchCount: number;
   activeBatchCostPrice: number | null;

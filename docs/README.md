@@ -11,7 +11,7 @@ Navigational index for `docs/` and package documentation. **Do not load this dir
 | Document | Purpose | Last Modified | Status | Context Class |
 |---|---|---|---|---|
 | [`AI_CONTEXT_POLICY.md`](AI_CONTEXT_POLICY.md) | Canonical rules for ALWAYS READ, READ WHEN RELEVANT, NEVER AUTO-LOAD, token budget, and maintenance | 2026-12-01 | Current, Authoritative | **ALWAYS READ** (referenced by all agents) |
-| [`project-knowledge/README.md`](project-knowledge/README.md) | Persistent project memory (`customer-insights`, `product-opportunities`, `action-register`, `decision-log`, `research-index`) | 2026-12-01 | Current | **READ WHEN RELEVANT** |
+| [`project-knowledge/README.md`](project-knowledge/README.md) | Persistent project memory (`customer-insights`, `action-register`, `decision-log`, `research-index`) | 2026-12-22 | Current | **READ WHEN RELEVANT** |
 
 ---
 
@@ -42,7 +42,7 @@ Intended workflow transition maps (`12` workflows). Audited against source code 
 | Document | Purpose | Last Modified | Freshness Status | Context Class |
 |---|---|---|---|---|
 | [`FEATURE_LIST.md`](FEATURE_LIST.md) | Plain internal feature inventory | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
-| [`FEATURE_ROADMAP_SPEC.md`](FEATURE_ROADMAP_SPEC.md) | Unbuilt roadmap items (remove when shipped) | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
+| [`FEATURE_ROADMAP_SPEC.md`](FEATURE_ROADMAP_SPEC.md) | Unbuilt roadmap items & feature ideas (remove when shipped) | 2026-12-22 | **Verified 2026-12-22** | READ WHEN RELEVANT |
 | [`SYSTEM_FEATURES_DOCUMENTATION.md`](SYSTEM_FEATURES_DOCUMENTATION.md) | Narrative user feature guide (overlaps `FEATURE_LIST.md` & `marketing/`) | 2026-11-27 | Recently Updated (Starter storefront & tiers) | READ WHEN RELEVANT |
 | [`GTM_STRATEGY.md`](GTM_STRATEGY.md) | Go-to-market, pricing model, launch & lead strategy | 2026-11-18 | Active (verify pricing/Starter storefront vs latest plan config) | READ WHEN RELEVANT |
 | [`TRACTION_SNAPSHOT.md`](TRACTION_SNAPSHOT.md) | Commercial metrics snapshot (dated 2026-11-17) | 2026-11-18 | Point-in-time (re-query DB before reusing) | READ WHEN RELEVANT |

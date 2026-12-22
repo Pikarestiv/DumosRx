@@ -55,7 +55,9 @@ interface ImportPreviewStepProps {
 }
 
 const MOSTLY_COPIES_RATIO = 0.5;
-const PAGE_SIZE = 50;
+const DEFAULT_PAGE_SIZE = 50;
+const PAGE_SIZE_OPTIONS = [50, 100, 200, 500, 1000, 2000, 3000];
+const LARGE_PAGE_WARNING_THRESHOLD = 500;
 
 const needsReview = (line: PlanLine) =>
   line.conflicts.length > 0 ||
@@ -81,6 +83,7 @@ export function ImportPreviewStep({
 }: ImportPreviewStepProps) {
   const [tab, setTab] = useState<FilterTab>("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const reviewLines = useMemo(() => plan.lines.filter(needsReview), [plan.lines]);
@@ -108,9 +111,9 @@ export function ImportPreviewStep({
     }
   }, [tab, plan.lines, reviewLines, productOnlyLines]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredLines.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filteredLines.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pagedLines = filteredLines.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pagedLines = filteredLines.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const exactCopyCount = plan.skipped.filter((s) => s.reason === "exact_copy").length;
   const mostlyCopies = totalRows > 0 && exactCopyCount / totalRows >= MOSTLY_COPIES_RATIO;
@@ -233,33 +236,49 @@ export function ImportPreviewStep({
           )}
         </div>
       ) : (
-        <div className="max-h-[420px] overflow-y-auto flex flex-col gap-2">
-          <ImportPreviewTable
-            lines={pagedLines}
-            onToggleLine={onToggleLine}
-            onToggleRow={onToggleRow}
-            onFieldChoice={onFieldChoice}
-            onToggleSuggestion={onToggleSuggestion}
-          />
-          <ImportPreviewCards
-            lines={pagedLines}
-            onToggleLine={onToggleLine}
-            onToggleRow={onToggleRow}
-            onFieldChoice={onFieldChoice}
-            onToggleSuggestion={onToggleSuggestion}
-          />
-          {totalPages > 1 && (
+        <>
+          <div className="max-h-[420px] overflow-y-auto flex flex-col gap-2">
+            <ImportPreviewTable
+              lines={pagedLines}
+              onToggleLine={onToggleLine}
+              onToggleRow={onToggleRow}
+              onFieldChoice={onFieldChoice}
+              onToggleSuggestion={onToggleSuggestion}
+            />
+            <ImportPreviewCards
+              lines={pagedLines}
+              onToggleLine={onToggleLine}
+              onToggleRow={onToggleRow}
+              onFieldChoice={onFieldChoice}
+              onToggleSuggestion={onToggleSuggestion}
+            />
+          </div>
+          {pageSize >= LARGE_PAGE_WARNING_THRESHOLD && filteredLines.length > DEFAULT_PAGE_SIZE && (
+            <div
+              role="note"
+              className="flex items-center gap-2 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                Showing {pageSize} rows at once may slow down this device while scrolling or editing conflicts.
+              </span>
+            </div>
+          )}
+          {filteredLines.length > DEFAULT_PAGE_SIZE && (
             <TablePagination
               page={safePage}
               totalPages={totalPages}
               totalItems={filteredLines.length}
-              pageSize={PAGE_SIZE}
+              pageSize={pageSize}
               onPageChange={setPage}
-              onPageSizeChange={() => undefined}
-              pageSizeOptions={[PAGE_SIZE]}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
             />
           )}
-        </div>
+        </>
       )}
 
       <p className="text-xs text-muted-foreground">

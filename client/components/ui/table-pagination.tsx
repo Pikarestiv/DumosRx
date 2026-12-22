@@ -42,7 +42,7 @@ export function TablePagination({
           value={String(pageSize)}
           onValueChange={(v) => onPageSizeChange(Number(v))}
         >
-          <SelectTrigger className="w-[72px] h-8 text-[12px] bg-card border-border shadow-xs lg:bg-transparent lg:border-input lg:shadow-none">
+          <SelectTrigger aria-label="Rows per page" className="min-w-[80px] w-auto h-8 text-[12px] bg-card border-border shadow-xs lg:bg-transparent lg:border-input lg:shadow-none">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

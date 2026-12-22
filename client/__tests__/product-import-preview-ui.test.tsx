@@ -203,4 +203,44 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
     expect(screen.getByText(/Over half of the rows/i)).toBeTruthy();
   });
+
+  it("lets users raise preview rows per page up to 3000 and warns at >= 500 rows", async () => {
+    const inputs = Array.from({ length: 60 }, (_, idx) => ({
+      sheetRow: idx + 2,
+      row: { name: `Bulk Item ${idx + 1}`, sellingPrice: 100, quantity: 2 },
+    }));
+    const plan = buildImportPlan(inputs, []);
+
+    render(
+      <ImportPreviewStep
+        plan={plan}
+        totalRows={60}
+        updateStockForMatched={false}
+        syncStale={false}
+        previousRun={null}
+        onToggleLine={vi.fn()}
+        onToggleRow={vi.fn()}
+        onToggleCopy={vi.fn()}
+        onFieldChoice={vi.fn()}
+        onToggleSuggestion={vi.fn()}
+        onBack={vi.fn()}
+        onConfirmImport={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Page 1 of 2/i)).toBeTruthy();
+    expect(screen.queryByText(/may slow down this device/i)).toBeNull();
+
+    const trigger = screen.getByRole("combobox", { name: /Rows per page/i });
+    fireEvent.click(trigger);
+    expect(await screen.findByRole("option", { name: "3000" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("option", { name: "500" }));
+
+    expect(screen.getByText(/Page 1 of 1/i)).toBeTruthy();
+    expect(screen.getByText(/Showing 500 rows at once may slow down this device/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("combobox", { name: /Rows per page/i }));
+    fireEvent.click(await screen.findByRole("option", { name: "50" }));
+    expect(screen.queryByText(/may slow down this device/i)).toBeNull();
+  });
 });

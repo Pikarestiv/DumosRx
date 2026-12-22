@@ -41,6 +41,24 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
+#### A-471. `laravel-server/` — the storefront offers the same units again between an online order being fulfilled and its sale reaching the cloud
+
+- **Found:** 2026-12-22, tracing `placeOrder()` for the online-order alerts spec (`docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`, section 4A, R-1).
+- **What's wrong:** `StorefrontCheckoutService` counts only `pending` orders as reserved (`:38-42`). Fulfilling moves the order out of `pending`, but the stock movements only land when the till pushes its sale, so for seconds normally, hours if the till is offline, and forever for an orphaned fulfilment, the same units are offered to another customer.
+- **Fix:** keep counting fulfilled orders with no recorded sale as reserved, with a cutoff; planned in online-order R1.
+
+#### A-472. `laravel-server/` — expired batches count as available stock on the storefront
+
+- **Found:** 2026-12-22, same trace (R-2).
+- **What's wrong:** `availableQuantity()` sums every batch with no expiry filter, while the till's fulfil check (`findOnlineOrderStockGaps`) excludes expired batches, so a customer can buy stock that exists only in expired batches and the till then shows a shortfall.
+- **Fix, if wanted:** exclude expired batches for expiry-tracked products, after confirming the rule against `getBatchesForProduct`.
+
+#### A-473. `laravel-server/` — storefront availability counts store-less batches in every branch (to check)
+
+- **Found:** 2026-12-22, same trace (R-3).
+- **What's wrong:** `availableQuantity()` uses `orWhereNull('store_id')` (`:35`), so legacy batches with no store would be counted by every branch's storefront.
+- **Fix, if wanted:** check whether any NULL-store batches remain after the `StorelessProductAttributor` repairs; if none, drop the clause, otherwise attribute them first.
+
 #### A-377. `client/` — two tills counting the same store offline can both post a cycle-count correction for the same product
 
 - **Found:** 2026-11-13, in the stock-audit durability investigation (A-375, A-376).

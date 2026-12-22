@@ -85,7 +85,11 @@ export function ImportHistoryDialog({
     try {
       const outcomes = await retryImportRecounts(runId, user?.id ?? null);
       const done = outcomes.filter((o) => o.status === "done").length;
-      toast.success(`Retried recounts: ${done} succeeded.`);
+      const skipped = outcomes.filter((o) => o.status === "skipped").length;
+      toast.success(
+        `Retried recounts: ${done} succeeded` +
+          (skipped > 0 ? `, ${skipped} skipped (stock changed since import).` : "."),
+      );
       await load();
       onChanged?.();
     } catch (err) {

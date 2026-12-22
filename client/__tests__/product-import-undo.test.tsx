@@ -201,4 +201,36 @@ describe("Phase 6: Import history and undo", () => {
     expect(secondRetry).toEqual([]);
     expect(db.exec(`SELECT COUNT(*) FROM stock_audits`)[0].values[0][0]).toBe(1);
   });
+
+  it("skips recount retry if stock moved after the import run, and treats done/skipped as terminal regardless of sync timestamp order", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, selling_price, _deleted) VALUES ('p-moved', 'store-a', 'moved after', 100, 0), ('p-skew', 'store-a', 'clock skew', 100, 0)`);
+    db.run(`INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, is_active, _deleted) VALUES ('b-moved', 'store-a', 'p-moved', 'B1', 7, 1, 0), ('b-skew', 'store-a', 'p-skew', 'B2', 10, 1, 0)`);
+
+    const runId = "run-stale-and-skew";
+    db.run(
+      `INSERT INTO audit_logs (id, store_id, action, table_name, record_id, correlation_id, details, created_at)
+       VALUES ('a-run', 'store-a', 'PRODUCT_IMPORT_RUN', 'products', '${runId}', '${runId}', '{"file_name":"stale.csv"}', '2026-12-21T10:00:00.000Z'),
+              ('a-fail-moved', 'store-a', 'PRODUCT_IMPORT_RECOUNT', 'products', 'p-moved', '${runId}', '{"productId":"p-moved","productName":"moved after","targetQty":20,"status":"failed"}', '2026-12-21T10:00:01.000Z'),
+              ('a-done-skew', 'store-a', 'PRODUCT_IMPORT_RECOUNT', 'products', 'p-skew', '${runId}', '{"productId":"p-skew","productName":"clock skew","targetQty":10,"status":"done"}', '2026-12-21T09:59:00.000Z'),
+              ('a-fail-skew', 'store-a', 'PRODUCT_IMPORT_RECOUNT', 'products', 'p-skew', '${runId}', '{"productId":"p-skew","productName":"clock skew","targetQty":10,"status":"failed"}', '2026-12-21T10:00:05.000Z')`,
+    );
+    db.run(
+      `INSERT INTO stock_movements (id, store_id, product_id, stock_batch_id, movement_type, quantity, created_at, _deleted)
+       VALUES ('m-later', 'store-a', 'p-moved', 'b-moved', 'sale', -3, '2026-12-21T10:05:00.000Z', 0)`,
+    );
+
+    const outcomes = await retryImportRecounts(runId, "user-1");
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0]).toMatchObject({
+      productId: "p-moved",
+      status: "skipped",
+      reason: "skipped: stock changed after import",
+    });
+    // Stock of p-moved stays 7 (not overwritten to stale target 20), and p-skew is never retried.
+    expect(db.exec(`SELECT SUM(quantity) FROM stock_batches WHERE product_id = 'p-moved'`)[0].values[0][0]).toBe(7);
+    expect(db.exec(`SELECT COUNT(*) FROM stock_audits`)[0].values[0][0]).toBe(0);
+
+    const runs = await listImportRuns();
+    expect(runs[0].hasFailedRecounts).toBe(false);
+  });
 });

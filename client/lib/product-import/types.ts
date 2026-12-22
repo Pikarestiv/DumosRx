@@ -116,7 +116,7 @@ export interface RecountOutcome {
   productId: string;
   productName: string;
   targetQty: number;
-  status: "done" | "failed";
+  status: "done" | "failed" | "skipped";
   reason?: string;
 }
 

@@ -105,14 +105,20 @@ export async function listImportRuns(storeId?: string | null): Promise<ImportRun
     activeStore ? [activeStore] : [],
   );
   const failedByRun = new Map<string, Set<string>>();
+  const resolvedByRun = new Map<string, Set<string>>();
   for (const r of recountRows) {
     if (!r.details || !r.correlation_id) continue;
     try {
       const parsed = JSON.parse(r.details) as RecountOutcome;
-      const set = failedByRun.get(r.correlation_id) ?? new Set<string>();
-      if (parsed.status === "failed") set.add(parsed.productId);
-      else set.delete(parsed.productId);
-      failedByRun.set(r.correlation_id, set);
+      if (parsed.status === "done" || parsed.status === "skipped") {
+        const resolved = resolvedByRun.get(r.correlation_id) ?? new Set<string>();
+        resolved.add(parsed.productId);
+        resolvedByRun.set(r.correlation_id, resolved);
+      } else if (parsed.status === "failed") {
+        const failed = failedByRun.get(r.correlation_id) ?? new Set<string>();
+        failed.add(parsed.productId);
+        failedByRun.set(r.correlation_id, failed);
+      }
     } catch {
       continue;
     }
@@ -125,6 +131,11 @@ export async function listImportRuns(storeId?: string | null): Promise<ImportRun
     } catch {
       parsed = {};
     }
+    const failedSet = failedByRun.get(row.record_id);
+    const resolvedSet = resolvedByRun.get(row.record_id);
+    const hasFailedRecounts = failedSet
+      ? [...failedSet].some((pid) => !resolvedSet?.has(pid))
+      : false;
     return {
       runId: row.record_id,
       createdAt: row.created_at,
@@ -138,7 +149,7 @@ export async function listImportRuns(storeId?: string | null): Promise<ImportRun
       skipped: Number(parsed.skipped ?? 0),
       recounted: Number(parsed.recounted ?? 0),
       undone: undoneSet.has(row.record_id),
-      hasFailedRecounts: (failedByRun.get(row.record_id)?.size ?? 0) > 0,
+      hasFailedRecounts,
     };
   });
 }

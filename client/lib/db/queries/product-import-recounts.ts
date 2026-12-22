@@ -56,26 +56,73 @@ export async function retryImportRecounts(
   storeId?: string | null,
 ): Promise<RecountOutcome[]> {
   const activeStore = storeId === undefined ? getActiveStoreId() : storeId;
-  const rows = await query<{ record_id: string; details: string | null }>(
-    `SELECT record_id, details FROM audit_logs
+  const [runRow] = await query<{ created_at: string }>(
+    `SELECT created_at FROM audit_logs
+     WHERE record_id = ? AND action = 'PRODUCT_IMPORT_RUN'${activeStore ? " AND store_id = ?" : ""}
+     LIMIT 1`,
+    activeStore ? [runId, activeStore] : [runId],
+  );
+
+  const rows = await query<{ record_id: string; details: string | null; created_at: string }>(
+    `SELECT record_id, details, created_at FROM audit_logs
      WHERE correlation_id = ? AND action = 'PRODUCT_IMPORT_RECOUNT'${activeStore ? " AND store_id = ?" : ""}
      ORDER BY created_at ASC, rowid ASC`,
     activeStore ? [runId, activeStore] : [runId],
   );
-  const latestByProduct = new Map<string, RecountOutcome>();
+
+  const resolvedProducts = new Set<string>();
+  const failedByProduct = new Map<string, RecountOutcome>();
+  let earliestAttemptAt: string | null = runRow?.created_at ?? null;
+
   for (const row of rows) {
+    if (!earliestAttemptAt || row.created_at < earliestAttemptAt) {
+      earliestAttemptAt = row.created_at;
+    }
     if (!row.details) continue;
     try {
       const parsed = JSON.parse(row.details) as RecountOutcome;
-      latestByProduct.set(parsed.productId, parsed);
+      if (parsed.status === "done" || parsed.status === "skipped") {
+        resolvedProducts.add(parsed.productId);
+      } else if (parsed.status === "failed") {
+        failedByProduct.set(parsed.productId, parsed);
+      }
     } catch {
       continue;
     }
   }
 
-  const failed = [...latestByProduct.values()].filter((o) => o.status === "failed");
+  const unresolved = [...failedByProduct.values()].filter(
+    (o) => !resolvedProducts.has(o.productId),
+  );
   const outcomes: RecountOutcome[] = [];
-  for (const item of failed) {
+
+  const earliestMs = earliestAttemptAt ? Date.parse(earliestAttemptAt) : Number.NaN;
+
+  for (const item of unresolved) {
+    if (Number.isFinite(earliestMs)) {
+      const movements = await query<{ id: string; created_at: string | null }>(
+        `SELECT id, created_at FROM stock_movements
+         WHERE product_id = ? AND _deleted = 0
+           AND COALESCE(reference_id, '') != ?`,
+        [item.productId, runId],
+      );
+      const hasNewerMovement = movements.some((m) => {
+        if (!m.created_at) return false;
+        const ms = Date.parse(m.created_at);
+        return Number.isFinite(ms) && ms > earliestMs;
+      });
+      if (hasNewerMovement) {
+        const skipped: RecountOutcome = {
+          ...item,
+          status: "skipped",
+          reason: "skipped: stock changed after import",
+        };
+        outcomes.push(skipped);
+        await logAction("PRODUCT_IMPORT_RECOUNT", "products", item.productId, { ...skipped }, undefined, runId);
+        continue;
+      }
+    }
+
     try {
       await submitStockAudit(
         [{ productId: item.productId, systemQty: 0, countedQty: item.targetQty, reason: "Bulk import stock update (retry)" }],

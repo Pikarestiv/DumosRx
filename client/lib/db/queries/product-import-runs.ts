@@ -1,7 +1,9 @@
 import { query, transaction, getActiveStoreId, insert, softDelete, logAction } from "@/lib/db/local-database";
-import { submitStockAudit } from "@/lib/db/queries/inventory";
 import { PRODUCT_IMPORT_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
+import { executeImportRecounts, retryImportRecounts } from "@/lib/db/queries/product-import-recounts";
 import type { RecountOutcome } from "@/lib/product-import/types";
+
+export { executeImportRecounts, retryImportRecounts };
 
 export async function computeFileSha256(bytes: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -144,10 +146,12 @@ export async function listImportRuns(storeId?: string | null): Promise<ImportRun
 export async function undoImportRun(
   runId: string,
   performedBy: string | null = null,
+  storeId?: string | null,
 ): Promise<UndoImportResult> {
+  const activeStore = storeId === undefined ? getActiveStoreId() : storeId;
   const existingUndo = await query<{ id: string }>(
-    `SELECT id FROM audit_logs WHERE action = 'PRODUCT_IMPORT_UNDO' AND record_id = ? LIMIT 1`,
-    [runId],
+    `SELECT id FROM audit_logs WHERE action = 'PRODUCT_IMPORT_UNDO' AND record_id = ?${activeStore ? " AND store_id = ?" : ""} LIMIT 1`,
+    activeStore ? [runId, activeStore] : [runId],
   );
   if (existingUndo.length > 0) {
     throw new Error("This import run has already been undone");
@@ -162,8 +166,8 @@ export async function undoImportRun(
   await transaction(async () => {
     const batchAudits = await query<{ record_id: string }>(
       `SELECT record_id FROM audit_logs
-       WHERE correlation_id = ? AND action = 'INSERT' AND table_name = 'stock_batches'`,
-      [runId],
+       WHERE correlation_id = ? AND action = 'INSERT' AND table_name = 'stock_batches'${activeStore ? " AND store_id = ?" : ""}`,
+      activeStore ? [runId, activeStore] : [runId],
     );
 
     for (const { record_id: batchId } of batchAudits) {
@@ -222,8 +226,8 @@ export async function undoImportRun(
 
     const productAudits = await query<{ record_id: string }>(
       `SELECT record_id FROM audit_logs
-       WHERE correlation_id = ? AND action = 'INSERT' AND table_name = 'products'`,
-      [runId],
+       WHERE correlation_id = ? AND action = 'INSERT' AND table_name = 'products'${activeStore ? " AND store_id = ?" : ""}`,
+      activeStore ? [runId, activeStore] : [runId],
     );
 
     for (const { record_id: productId } of productAudits) {
@@ -275,92 +279,4 @@ export async function undoImportRun(
   });
 
   return { batchesRemoved, productsRemoved, keptBatches, keptProducts };
-}
-
-export async function executeImportRecounts(
-  recountTargets: { productId: string; productName: string; quantity: number }[],
-  runId: string,
-  performedBy: string | null,
-): Promise<{ adjusted: number; outcomes: RecountOutcome[] }> {
-  const outcomes: RecountOutcome[] = [];
-  let adjusted = 0;
-  if (recountTargets.length === 0) return { adjusted, outcomes };
-
-  const ids = recountTargets.map((u) => u.productId);
-  const systemQuantities = await query<{ id: string; qty: number | null }>(
-    `SELECT p.id, (SELECT SUM(sb.quantity) FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1) as qty
-     FROM products p WHERE p.id IN (${ids.map(() => "?").join(",")})`,
-    ids,
-  );
-  const systemQtyById = new Map(systemQuantities.map((r) => [r.id, r.qty ?? 0]));
-  const changed = recountTargets.filter(
-    (u) => (systemQtyById.get(u.productId) ?? 0) !== u.quantity,
-  );
-
-  for (const target of changed) {
-    try {
-      await submitStockAudit(
-        [{ productId: target.productId, systemQty: systemQtyById.get(target.productId) ?? 0, countedQty: target.quantity, reason: "Bulk import stock update" }],
-        performedBy,
-        PRODUCT_IMPORT_REFERENCE_TYPE,
-        runId,
-      );
-      adjusted++;
-      outcomes.push({ productId: target.productId, productName: target.productName, targetQty: target.quantity, status: "done" });
-    } catch (err) {
-      outcomes.push({
-        productId: target.productId,
-        productName: target.productName,
-        targetQty: target.quantity,
-        status: "failed",
-        reason: err instanceof Error ? err.message : "Recount failed",
-      });
-    }
-  }
-
-  for (const outcome of outcomes) {
-    await logAction("PRODUCT_IMPORT_RECOUNT", "products", outcome.productId, { ...outcome }, undefined, runId);
-  }
-  return { adjusted, outcomes };
-}
-
-export async function retryImportRecounts(
-  runId: string,
-  performedBy: string | null,
-): Promise<RecountOutcome[]> {
-  const rows = await query<{ record_id: string; details: string | null }>(
-    `SELECT record_id, details FROM audit_logs WHERE correlation_id = ? AND action = 'PRODUCT_IMPORT_RECOUNT' ORDER BY created_at ASC`,
-    [runId],
-  );
-  const latestByProduct = new Map<string, RecountOutcome>();
-  for (const row of rows) {
-    if (!row.details) continue;
-    try {
-      const parsed = JSON.parse(row.details) as RecountOutcome;
-      latestByProduct.set(parsed.productId, parsed);
-    } catch {
-      continue;
-    }
-  }
-
-  const failed = [...latestByProduct.values()].filter((o) => o.status === "failed");
-  const outcomes: RecountOutcome[] = [];
-  for (const item of failed) {
-    try {
-      await submitStockAudit(
-        [{ productId: item.productId, systemQty: 0, countedQty: item.targetQty, reason: "Bulk import stock update (retry)" }],
-        performedBy,
-        PRODUCT_IMPORT_REFERENCE_TYPE,
-        runId,
-      );
-      const done: RecountOutcome = { ...item, status: "done", reason: undefined };
-      outcomes.push(done);
-      await logAction("PRODUCT_IMPORT_RECOUNT", "products", item.productId, { ...done }, undefined, runId);
-    } catch (err) {
-      const stillFailed: RecountOutcome = { ...item, status: "failed", reason: err instanceof Error ? err.message : "Recount failed" };
-      outcomes.push(stillFailed);
-      await logAction("PRODUCT_IMPORT_RECOUNT", "products", item.productId, { ...stillFailed }, undefined, runId);
-    }
-  }
-  return outcomes;
 }

@@ -1,4 +1,4 @@
-import { query, transaction, getActiveStoreId, insert, update, createSupplier, logAction } from "@/lib/db/local-database";
+import { query, transaction, getActiveStoreId, insert, update, logAction } from "@/lib/db/local-database";
 import { getCategoryByName, getSupplierByName } from "@/lib/db/queries/products";
 import { getAllActiveBatchesForProduct } from "@/lib/db/queries/inventory";
 import { PRODUCT_IMPORT_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
@@ -30,12 +30,12 @@ async function resolveCategoryId(name: string | undefined, correlationId: string
   return await insert("categories", { name: trimmed }, { correlationId });
 }
 
-async function resolveSupplierId(name: string | undefined): Promise<string | undefined> {
+async function resolveSupplierId(name: string | undefined, correlationId: string): Promise<string | undefined> {
   const trimmed = name?.trim();
   if (!trimmed) return undefined;
   const existing = await getSupplierByName(trimmed);
   if (existing) return existing;
-  return await createSupplier({ name: trimmed });
+  return await insert("suppliers", { name: trimmed }, { correlationId });
 }
 
 interface RawIndexRow {
@@ -210,7 +210,7 @@ export async function applyImportPlan(
           );
 
           for (const batch of line.batches) {
-            const supplierId = await resolveSupplierId(batch.supplier ?? undefined);
+            const supplierId = await resolveSupplierId(batch.supplier ?? undefined, runId);
             const batchId = await insert(
               "stock_batches",
               {

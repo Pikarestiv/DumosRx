@@ -7,6 +7,7 @@ export interface CellIssue {
   field: string;
   rawValue: string;
   message: string;
+  productName?: string;
 }
 
 export interface PlanBatch {
@@ -21,6 +22,7 @@ export interface PlanBatch {
 
 export interface FieldConflict {
   field: "selling_price" | "reorder_level" | "show_online" | "category" | "cost_price" | "supplier";
+  choiceKey?: string;
   values: unknown[];
   chosen: unknown;
 }
@@ -46,6 +48,7 @@ export interface PlanLine {
   blocking: string | null;
   notices: string[];
   suggestion: { id: string; name: string } | null;
+  suggestionSourceKey?: string | null;
   included: boolean;
 }
 

@@ -75,7 +75,7 @@ export function planToReportRows(plan: ImportPlan): { headers: string[]; rows: R
   for (const issue of plan.cellIssues) {
     rows.push({
       "Sheet row": issue.sheetRow,
-      "Product (file)": "",
+      "Product (file)": issue.productName ?? "",
       Action: "invalid_cell",
       "Matched product": "",
       "Batch number": "",

@@ -39,6 +39,8 @@ type FilterTab =
 interface ImportPreviewStepProps {
   plan: ImportPlan;
   totalRows: number;
+  loadingIndex?: boolean;
+  syncingNow?: boolean;
   updateStockForMatched: boolean;
   syncStale: boolean;
   previousRun: PreviousImportRun | null;
@@ -63,6 +65,8 @@ const needsReview = (line: PlanLine) =>
 export function ImportPreviewStep({
   plan,
   totalRows,
+  loadingIndex = false,
+  syncingNow = false,
   updateStockForMatched,
   syncStale,
   previousRun,
@@ -138,9 +142,9 @@ export function ImportPreviewStep({
             <span>Sync first so you match against the latest catalog</span>
           </div>
           {onSyncNow && (
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={onSyncNow}>
-              <RefreshCw className="h-3 w-3 mr-1" />
-              Sync now
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" disabled={syncingNow} onClick={onSyncNow}>
+              <RefreshCw className={`h-3 w-3 mr-1${syncingNow ? " animate-spin" : ""}`} />
+              {syncingNow ? "Syncing..." : "Sync now"}
             </Button>
           )}
         </div>
@@ -202,12 +206,12 @@ export function ImportPreviewStep({
             plan.skipped.map((s) => (
               <div key={`${s.sheetRow}-${s.reason}`} className="flex items-center justify-between gap-2 py-1 border-b border-slate-100 dark:border-slate-800 last:border-0">
                 <span>Row {s.sheetRow}: {s.reason}</span>
-                {s.reason === "exact_copy" && (
+                {(s.reason === "exact_copy" || s.reason === "excluded") && (
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <Checkbox
                       aria-label={`Re-include skipped row ${s.sheetRow}`}
                       checked={false}
-                      onCheckedChange={() => onToggleCopy(s.sheetRow)}
+                      onCheckedChange={() => (s.reason === "exact_copy" ? onToggleCopy(s.sheetRow) : onToggleRow(s.sheetRow))}
                     />
                     <span>Include anyway</span>
                   </label>
@@ -273,11 +277,11 @@ export function ImportPreviewStep({
           </Button>
           <Button
             type="button"
-            disabled={plan.counts.conflict > 0}
+            disabled={loadingIndex || plan.counts.conflict > 0}
             aria-describedby={plan.counts.conflict > 0 ? "import-blocking-conflicts" : undefined}
             onClick={handleImportButtonClick}
           >
-            Import
+            {loadingIndex ? "Loading catalog..." : "Import"}
           </Button>
         </div>
       </div>

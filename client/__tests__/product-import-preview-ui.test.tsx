@@ -75,7 +75,7 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
     expect(status.textContent).toContain("1 conflicts");
 
     // Blocking conflict disables Import with accessible description.
-    const importBtn = screen.getByRole("button", { name: "Import" }) as HTMLButtonElement;
+    const importBtn = (await screen.findByRole("button", { name: "Import" })) as HTMLButtonElement;
     expect(importBtn.disabled).toBe(true);
     expect(importBtn.getAttribute("aria-describedby")).toBe("import-blocking-conflicts");
 
@@ -122,11 +122,54 @@ describe("Phase 5: Import preview UI integration (real hooks & SQLite)", () => {
     fireEvent.click(triggers[0]);
     fireEvent.click(await screen.findByRole("option", { name: "600" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Import" }));
 
     await screen.findByText(/Import complete/i);
     const price = db.exec("SELECT selling_price FROM products WHERE name = 'price split'")[0].values[0][0];
     expect(price).toBe(600);
+  });
+
+  it("parses show_online conflict choice 'No' as boolean false (0 in SQLite) and allows unticking a merged batch row", async () => {
+    const csv = [
+      "Product Name,Show in Online Store,Stock Quantity",
+      "Online Toggle,Yes,4",
+      "Online Toggle,No,6",
+    ].join("\n");
+    const file = new File([csv], "online.csv", { type: "text/csv" });
+
+    render(<ImportMappingDialog open onOpenChange={vi.fn()} onImported={vi.fn()} />);
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    fireEvent.click(await screen.findByRole("button", { name: /Preview 2 Row/i }));
+
+    // Untick row 2 of the merged batch (leaving row 3 with Qty 6 and Show Online = No).
+    const row2Checks = await screen.findAllByRole("checkbox", { name: /Include row 2 of Online Toggle/i });
+    fireEvent.click(row2Checks[0]);
+
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toContain("1 skipped");
+    });
+
+    // Re-include row 2 from the Skipped tab, then pick "No" in the show_online chooser.
+    const skippedTab = screen.getByRole("tab", { name: /Skipped \(1\)/i });
+    fireEvent.mouseDown(skippedTab);
+    fireEvent.click(skippedTab);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Re-include skipped row 2/i }));
+
+    const allTab = screen.getByRole("tab", { name: /All \(1\)/i });
+    fireEvent.mouseDown(allTab);
+    fireEvent.click(allTab);
+
+    const triggers = await screen.findAllByRole("combobox", { name: /Choose show_online for Online Toggle/i });
+    fireEvent.click(triggers[0]);
+    fireEvent.click(await screen.findByRole("option", { name: "No" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Import" }));
+    await screen.findByText(/Import complete/i);
+
+    const showOnline = db.exec("SELECT show_online FROM products WHERE name = 'online toggle'")[0].values[0][0];
+    expect(showOnline).toBe(0);
   });
 
   it("shows the mostly-copies AlertDialog when >= 50% of rows are exact copies", async () => {

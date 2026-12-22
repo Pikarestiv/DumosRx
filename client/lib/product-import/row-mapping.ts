@@ -113,6 +113,8 @@ export function mapRowWithIssues(
     }
   }
   if (!result.name) return { row: null, issues };
+  const productName = result.name;
+  for (const issue of issues) issue.productName = productName;
   return { row: result as ProductImportRow, issues };
 }
 

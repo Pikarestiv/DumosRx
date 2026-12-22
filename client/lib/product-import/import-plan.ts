@@ -25,6 +25,7 @@ function normalizeOverrides(overrides?: Partial<PlanOverrides>): PlanOverrides {
 interface ProductGroup {
   key: string;
   matchedExisting: ProductIndexEntry | null;
+  suggestionSourceKey: string | null;
   blocking: string | null;
   rows: PlannedRowInput[];
 }
@@ -75,16 +76,16 @@ export function buildImportPlan(
       const groupKey = existing ? `existing::${existing.id}` : match.id;
       let group = groups.get(groupKey);
       if (!group) {
-        group = { key: groupKey, matchedExisting: existing, blocking: null, rows: [] };
+        group = { key: groupKey, matchedExisting: existing, suggestionSourceKey: null, blocking: null, rows: [] };
         groups.set(groupKey, group);
       }
       group.rows.push(item);
 
-      const plannedEntry = index.find((e) => e.id === match.id && e.source === "planned");
-      if (plannedEntry) {
-        if (!plannedEntry.categoryKey && idKey.categoryKey) plannedEntry.categoryKey = idKey.categoryKey;
-        if (!plannedEntry.strengthKey && idKey.strengthKey) plannedEntry.strengthKey = idKey.strengthKey;
-        if (!plannedEntry.barcode && idKey.barcode) plannedEntry.barcode = idKey.barcode;
+      const matchedEntry = index.find((e) => e.id === match.id);
+      if (matchedEntry) {
+        if (!matchedEntry.categoryKey && idKey.categoryKey) matchedEntry.categoryKey = idKey.categoryKey;
+        if (!matchedEntry.strengthKey && idKey.strengthKey) matchedEntry.strengthKey = idKey.strengthKey;
+        if (!matchedEntry.barcode && idKey.barcode) matchedEntry.barcode = idKey.barcode;
       }
       return;
     }
@@ -94,6 +95,7 @@ export function buildImportPlan(
       groups.set(conflictKey, {
         key: conflictKey,
         matchedExisting: null,
+        suggestionSourceKey: null,
         blocking: match.reason,
         rows: [item],
       });
@@ -108,10 +110,21 @@ export function buildImportPlan(
         const groupKey = `existing::${suggestedExisting.id}`;
         let group = groups.get(groupKey);
         if (!group) {
-          group = { key: groupKey, matchedExisting: suggestedExisting, blocking: null, rows: [] };
+          group = { key: groupKey, matchedExisting: suggestedExisting, suggestionSourceKey: plannedKey, blocking: null, rows: [] };
           groups.set(groupKey, group);
+        } else if (!group.suggestionSourceKey) {
+          group.suggestionSourceKey = plannedKey;
         }
         group.rows.push(item);
+        index.push({
+          ...suggestedExisting,
+          id: suggestedExisting.id,
+          nameKey: idKey.nameKey,
+          categoryKey: idKey.categoryKey ?? suggestedExisting.categoryKey,
+          strengthKey: idKey.strengthKey ?? suggestedExisting.strengthKey,
+          barcode: idKey.barcode ?? suggestedExisting.barcode,
+          source: "planned",
+        });
         return;
       }
     }
@@ -119,6 +132,7 @@ export function buildImportPlan(
     groups.set(plannedKey, {
       key: plannedKey,
       matchedExisting: null,
+      suggestionSourceKey: null,
       blocking: null,
       rows: [item],
     });
@@ -237,11 +251,11 @@ export function buildImportPlan(
       blocking,
       notices,
       suggestion,
+      suggestionSourceKey: group.suggestionSourceKey,
       included: !ov.excludedLines.has(group.key),
     });
   }
 
-  // Flag same-name lines that split across different categories/strengths (#13).
   const createLinesByName = new Map<string, PlanLine[]>();
   for (const line of lines) {
     if (line.action !== "create") continue;

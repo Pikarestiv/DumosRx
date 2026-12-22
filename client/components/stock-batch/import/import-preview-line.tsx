@@ -22,6 +22,21 @@ const ACTION_BADGE: Record<PlanLine["action"], { label: string; className: strin
   conflict: { label: "Conflict", className: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200 border-red-200 dark:border-red-800" },
 };
 
+function parseConflictValue(field: string, raw: string): unknown {
+  if (field === "selling_price" || field === "reorder_level" || field === "cost_price") {
+    return Number(raw);
+  }
+  if (field === "show_online") {
+    return raw === "true";
+  }
+  return raw;
+}
+
+function formatConflictOption(field: string, value: unknown): string {
+  if (field === "show_online") return value ? "Yes" : "No";
+  return String(value);
+}
+
 export function ImportPreviewLineControls({
   line,
   onFieldChoice,
@@ -71,11 +86,11 @@ export function ImportPreviewLineControls({
         </div>
       )}
       {otherConflicts.map((c) => (
-        <div key={c.field} className="flex items-center gap-2">
+        <div key={c.choiceKey ?? c.field} className="flex items-center gap-2">
           <span className="text-amber-700 dark:text-amber-300">{c.field}:</span>
           <Select
             value={String(c.chosen ?? "")}
-            onValueChange={(v) => onFieldChoice(line.key, c.field, v)}
+            onValueChange={(v) => onFieldChoice(line.key, c.choiceKey ?? c.field, parseConflictValue(c.field, v))}
           >
             <SelectTrigger aria-label={`Choose ${c.field} for ${name}`} className="h-7 w-36 text-xs">
               <SelectValue />
@@ -83,7 +98,7 @@ export function ImportPreviewLineControls({
             <SelectContent>
               {c.values.map((v) => (
                 <SelectItem key={String(v)} value={String(v)}>
-                  {String(v)}
+                  {formatConflictOption(c.field, v)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -104,6 +119,19 @@ export function ImportPreviewLineControls({
             onClick={() => onToggleSuggestion(line.key)}
           >
             Use existing ({line.suggestion.name})
+          </Button>
+        </div>
+      )}
+      {line.suggestionSourceKey && (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-6 px-2 text-xs"
+            onClick={() => onToggleSuggestion(line.suggestionSourceKey!)}
+          >
+            Create as new instead
           </Button>
         </div>
       )}
@@ -134,15 +162,17 @@ export function NestedBatchList({
           className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
         >
           <span className="sr-only">Batch of {name}:</span>
-          {batch.sheetRows.length === 1 && (
-            <Checkbox
-              aria-label={`Include batch ${batch.batchNumber} of ${name}`}
-              checked
-              onCheckedChange={() => onToggleRow(batch.sheetRows[0])}
-            />
-          )}
+          {batch.sheetRows.map((sheetRow) => (
+            <label key={sheetRow} className="inline-flex items-center gap-1 cursor-pointer">
+              <Checkbox
+                aria-label={`Include row ${sheetRow} of ${name} (${batch.batchNumber})`}
+                checked
+                onCheckedChange={() => onToggleRow(sheetRow)}
+              />
+              <span>Row {sheetRow}</span>
+            </label>
+          ))}
           <span className="font-medium text-foreground">{batch.batchNumber}</span>
-          <span>Row {batch.sheetRows.join(", ")}</span>
           <span>Qty {batch.quantity}</span>
           <span>{formatDateSafe(batch.expiryDate, "dd/MM/yyyy", "No expiry")}</span>
           {batch.costPrice !== null && <span>Cost {batch.costPrice}</span>}

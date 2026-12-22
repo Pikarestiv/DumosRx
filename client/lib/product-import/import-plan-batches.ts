@@ -133,20 +133,23 @@ export function buildGroupBatches(
     let supplier: string | null = first.row.supplier?.trim() || null;
 
     if (lot) {
+      const lotId = lot.toLowerCase();
+      const costKey = `cost_price::${lotId}`;
       const costs = [...new Set(items.map((i) => i.row.costPrice).filter((v): v is number => v !== undefined))];
       if (costs.length > 1) {
-        const chosen = lineChoices?.get("cost_price") ?? costs[0];
+        const chosen = lineChoices?.get(costKey) ?? lineChoices?.get("cost_price") ?? costs[0];
         costPrice = Number(chosen);
-        lotConflicts.push({ field: "cost_price", values: costs, chosen });
+        lotConflicts.push({ field: "cost_price", choiceKey: costKey, values: costs, chosen });
       } else if (costs.length === 1) {
         costPrice = costs[0];
       }
 
+      const supKey = `supplier::${lotId}`;
       const suppliers = [...new Set(items.map((i) => i.row.supplier?.trim()).filter((v): v is string => Boolean(v)))];
       if (suppliers.length > 1) {
-        const chosen = lineChoices?.get("supplier") ?? suppliers[0];
+        const chosen = lineChoices?.get(supKey) ?? lineChoices?.get("supplier") ?? suppliers[0];
         supplier = String(chosen);
-        lotConflicts.push({ field: "supplier", values: suppliers, chosen });
+        lotConflicts.push({ field: "supplier", choiceKey: supKey, values: suppliers, chosen });
       } else if (suppliers.length === 1) {
         supplier = suppliers[0];
       }

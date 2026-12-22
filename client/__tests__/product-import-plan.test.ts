@@ -177,7 +177,53 @@ describe("import planner & apply (Phase 2)", () => {
       useSuggestion: new Set(["planned::2"]),
       fieldChoices: new Map([["existing::ex-1", new Map([["selling_price", 4200]])]]),
     });
+    expect(overriddenPlan.lines).toHaveLength(1);
     expect(overriddenPlan.lines[0].action).toBe("update");
+    expect(overriddenPlan.lines[0].sheetRows).toEqual([2, 3]);
+    expect(overriddenPlan.lines[0].suggestionSourceKey).toBe("planned::2");
     expect(overriddenPlan.lines[0].fields.selling_price).toBe(4200);
+  });
+
+  it("prevents silent barcode overwrite or strength merge on an existing product with NULL attributes", () => {
+    const existing: ProductIndexEntry[] = [
+      {
+        id: "ex-null",
+        name: "panadol",
+        nameKey: "panadol",
+        categoryId: null,
+        categoryName: null,
+        categoryKey: null,
+        strengthKey: null,
+        barcode: null,
+        nearKey: "panadol",
+        sellingPrice: 500,
+        reorderLevel: 10,
+        showOnline: 1,
+        strength: null,
+        currentStock: 0,
+        activeBatchCount: 0,
+        activeBatchCostPrice: null,
+        source: "existing",
+      },
+    ];
+
+    const barcodePlan = buildImportPlan(
+      [
+        { sheetRow: 2, row: { name: "Panadol", barcode: "111" } },
+        { sheetRow: 3, row: { name: "Panadol", barcode: "222" } },
+      ],
+      existing,
+    );
+    expect(barcodePlan.counts.conflict).toBe(1);
+
+    const strengthPlan = buildImportPlan(
+      [
+        { sheetRow: 2, row: { name: "Panadol", strength: "200mg" } },
+        { sheetRow: 3, row: { name: "Panadol", strength: "400mg" } },
+      ],
+      existing,
+    );
+    expect(strengthPlan.counts.update).toBe(1);
+    expect(strengthPlan.counts.create).toBe(1);
   });
 });

@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { useImportPlan } from "@/lib/hooks/use-import-plan";
 import { useImportRun } from "@/lib/hooks/use-import-run";
 import { getLastSyncTime } from "@/lib/storage-keys";
+import { sync as runCloudSync } from "@/lib/db/sync-engine";
 import { isSyncStale } from "@/lib/product-import/import-report";
 import {
   readWorkbookFile,
@@ -78,6 +79,8 @@ export function ImportMappingDialog({
   const [sheetRows, setSheetRows] = useState<number[]>([]);
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [updateStockForMatched, setUpdateStockForMatched] = useState(false);
+  const [syncingNow, setSyncingNow] = useState(false);
+  const [syncStale, setSyncStale] = useState(() => isSyncStale(getLastSyncTime()));
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { user } = useAuth();
 
@@ -103,6 +106,7 @@ export function ImportMappingDialog({
 
   const {
     plan,
+    loadingIndex,
     refreshIndex,
     toggleLine,
     toggleRow,
@@ -117,6 +121,20 @@ export function ImportMappingDialog({
   );
 
   const { progress, result, run, retryRecounts, resetRun } = useImportRun();
+
+  const handleSyncNow = async () => {
+    setSyncingNow(true);
+    try {
+      const res = await runCloudSync(true);
+      if (!res.success && res.error) {
+        toast.error(typeof res.error === "string" ? res.error : "Sync failed");
+      }
+      setSyncStale(isSyncStale(getLastSyncTime()));
+      await refreshIndex();
+    } finally {
+      setSyncingNow(false);
+    }
+  };
 
   const reset = () => {
     setStep("pick-file");
@@ -277,15 +295,10 @@ export function ImportMappingDialog({
               </div>
             </div>
             <div className="flex justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => (workbook && workbook.sheetNames.length > 1 ? setStep("pick-sheet") : reset())}
-              >
+              <Button variant="outline" onClick={() => (workbook && workbook.sheetNames.length > 1 ? setStep("pick-sheet") : reset())}>
                 Back
               </Button>
-              <Button onClick={() => setStep("preview")}>
-                Preview {rows.length} Row(s)
-              </Button>
+              <Button onClick={() => setStep("preview")}>Preview {rows.length} Row(s)</Button>
             </div>
           </>
         )}
@@ -294,10 +307,12 @@ export function ImportMappingDialog({
           <ImportPreviewStep
             plan={plan}
             totalRows={rows.length}
+            loadingIndex={loadingIndex}
+            syncingNow={syncingNow}
             updateStockForMatched={updateStockForMatched}
-            syncStale={isSyncStale(getLastSyncTime())}
+            syncStale={syncStale}
             previousRun={previousRun}
-            onSyncNow={() => void refreshIndex()}
+            onSyncNow={() => void handleSyncNow()}
             onToggleLine={toggleLine}
             onToggleRow={toggleRow}
             onToggleCopy={toggleCopy}
@@ -313,9 +328,7 @@ export function ImportMappingDialog({
             <p className="text-sm text-muted-foreground">
               Importing {progress.completed} of {progress.total} products
             </p>
-            <Progress
-              value={progress.total > 0 ? (progress.completed / progress.total) * 100 : 0}
-            />
+            <Progress value={progress.total > 0 ? (progress.completed / progress.total) * 100 : 0} />
           </div>
         )}
 

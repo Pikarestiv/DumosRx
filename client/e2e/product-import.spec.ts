@@ -90,6 +90,18 @@ test.describe('Product Import preview, permissions, and history undo', () => {
     await page.mouse.click(10, 10);
     await expect(page.getByRole('table')).toBeVisible();
 
+    const trailingGap = await page.evaluate(() => {
+      const dlg = document.querySelector('[data-slot="dialog-content"]');
+      const importBtn = Array.from(dlg?.querySelectorAll('button') ?? []).find(
+        (b) => b.textContent?.trim() === 'Import',
+      );
+      if (!dlg || !importBtn) return -1;
+      const contentBottom = importBtn.getBoundingClientRect().bottom - dlg.getBoundingClientRect().top + dlg.scrollTop;
+      return Math.round(dlg.scrollHeight - contentBottom);
+    });
+    expect(trailingGap).toBeGreaterThanOrEqual(0);
+    expect(trailingGap).toBeLessThan(80);
+
     const importBtn = page.getByRole('button', { name: 'Import', exact: true });
     await expect(importBtn).toBeDisabled();
     await expect(page.getByText(/Resolve or exclude 1 conflicts to continue/i)).toBeVisible();

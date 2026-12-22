@@ -91,6 +91,8 @@ const HEADER_ALIASES: Record<string, ProductField> = {
   "pack size": "strength",
   "location": "location",
   "shelf": "location",
+  "shelf / location": "location",
+  "location / shelf": "location",
   "shelf location": "location",
   "storage location": "location",
   "shelf no": "location",

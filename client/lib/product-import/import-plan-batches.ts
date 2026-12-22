@@ -158,7 +158,12 @@ export function buildGroupBatches(
       }
 
       const locKey = `location::${lotId}`;
-      const locations = [...new Set(items.map((i) => i.row.location?.trim()).filter((v): v is string => Boolean(v)))];
+      const locMap = new Map<string, string>();
+      for (const item of items) {
+        const loc = item.row.location?.trim();
+        if (loc && !locMap.has(normalise(loc))) locMap.set(normalise(loc), loc);
+      }
+      const locations = [...locMap.values()];
       if (locations.length > 1) {
         const chosen = lineChoices?.get(locKey) ?? lineChoices?.get("location") ?? locations[0];
         location = String(chosen);

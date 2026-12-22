@@ -92,9 +92,15 @@ export function mapRowWithIssues(
       case "strength":
         result.strength = trimmedOrUndefined(raw);
         break;
-      case "location":
-        result.location = trimmedOrUndefined(raw);
+      case "location": {
+        const val = trimmedOrUndefined(raw);
+        if (val && val.length > 255) {
+          issues.push({ sheetRow, field: "location", rawValue: val, message: "Shelf / location exceeds 255 characters, left blank" });
+        } else {
+          result.location = val;
+        }
         break;
+      }
       case "expiry_date": {
         const parsed = parseExpiryDate(raw);
         if (!isBlank(raw) && parsed === undefined) {

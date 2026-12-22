@@ -7914,13 +7914,14 @@ There is no row-checkbox bulk-selection pattern in the products table and
   - Accepted fields include `Batch / Lot Number` (`batch_number`: `batch`,
     `batch no`, `batch number`, `batch no.`, `lot`, `lot no`, `lot number`,
     `batch / lot`, `lot / batch`), `Size / Strength` (`strength`),
-    `Shelf / Location` (`location`: `shelf`, `location`, `shelf location`,
-    `storage location`, `shelf no`, `shelf number`, `bin`, `bin location`,
-    `aisle`, `rack`), and `Expiry Date` (`expiry_date`).
+    `Shelf / Location` (`location`: `shelf`, `location`, `shelf / location`,
+    `location / shelf`, `shelf location`, `storage location`, `shelf no`,
+    `shelf number`, `bin`, `bin location`, `aisle`, `rack`), and
+    `Expiry Date` (`expiry_date`).
   - `mapRowWithIssues()` leaves invalid cells blank and records `CellIssue`
     entries: non-integer/negative quantities, unreadable expiries, unrecognised
     `show_online` values, scientific-notation barcodes (`/^\d(\.\d+)?e\+\d+$/i`),
-    and lot numbers >100 chars.
+    lot numbers >100 chars, and shelf/location values >255 chars.
 - **Traceability & Undo (`product-import-runs.ts`, `import-history-dialog.tsx`)**:
   - Every `applyImportPlan()` generates a `runId` (`correlation_id` on all
     written rows, `stock_movements.reference_id = runId`) and logs one

@@ -119,12 +119,27 @@ describe("spreadsheet contract (Phase 3)", () => {
     expect(conflictPlan.lines[0].action).toBe("conflict");
   });
 
-  it("auto-maps shelf and location headers to location", () => {
-    for (const header of ["Shelf", "Location", "Shelf Location", "Storage Location", "Bin", "Aisle", "Rack"]) {
+  it("auto-maps shelf and location headers to location and flags over-255-char values", () => {
+    for (const header of ["Shelf", "Location", "Shelf / Location", "Location / Shelf", "Shelf Location", "Storage Location", "Bin", "Aisle", "Rack"]) {
       const mapping = detectColumnMapping(["Product Name", header]);
       expect(mapping[header]).toBe("location");
       const { row } = mapRowWithIssues({ "Product Name": "Amoxil", [header]: "  Bay B2 " }, mapping, 2);
       expect(row?.location).toBe("Bay B2");
     }
+
+    const mapping = detectColumnMapping(["Product Name", "Shelf"]);
+    const { row, issues } = mapRowWithIssues({ "Product Name": "Amoxil", Shelf: "S".repeat(256) }, mapping, 3);
+    expect(row?.location).toBeUndefined();
+    expect(issues.map((i) => i.field)).toEqual(["location"]);
+
+    const lotPlan = buildImportPlan(
+      [
+        { sheetRow: 2, row: { name: "Amoxil", quantity: 3, batchNumber: "L1", location: "Shelf A1" } },
+        { sheetRow: 3, row: { name: "Amoxil", quantity: 4, batchNumber: "l1", location: "shelf a1" } },
+      ],
+      [],
+      { hasLotColumn: true },
+    );
+    expect(lotPlan.lines[0].conflicts).toEqual([]);
   });
 });

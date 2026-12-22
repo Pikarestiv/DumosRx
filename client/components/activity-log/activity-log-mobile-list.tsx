@@ -157,7 +157,7 @@ export function ActivityLogMobileCard({
         <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground mt-0.5 truncate">
           <span className="truncate">{row.user_name?.trim() || "System"}</span>
           <span>&middot;</span>
-          <span className="shrink-0">
+          <span className="shrink-0 whitespace-nowrap">
             {row.created_at
               ? formatDateSafe(row.created_at, "d MMM yyyy, HH:mm", "N/A")
               : "N/A"}

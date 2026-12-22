@@ -22,7 +22,7 @@ export function StockMovementDesktopRow({ movement, onSelect }: Props) {
       }}
       className="grid grid-cols-[100px_minmax(0,1fr)_130px_100px_minmax(0,1fr)_120px] gap-2 px-4 py-3 items-center border-b border-border cursor-pointer hover:bg-accent/50 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
-      <div className="text-[12px] text-muted-foreground">
+      <div className="whitespace-nowrap text-[12px] text-muted-foreground">
         {formatMovementTime(movement.date)}
       </div>
       <div className={`text-[13px] font-semibold truncate ${capsClass}`}>{movement.product}</div>

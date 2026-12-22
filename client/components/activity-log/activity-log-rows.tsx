@@ -138,7 +138,7 @@ export function ActivityLogDesktopTable({
               <div role="cell" className="px-4 py-2.5 text-muted-foreground">
                 {row.user_name?.trim() || "System"}
               </div>
-              <div role="cell" className="px-4 py-2.5 text-muted-foreground">
+              <div role="cell" className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
                 {row.created_at
                   ? formatDateSafe(row.created_at, "d MMM yyyy, HH:mm", "N/A")
                   : "N/A"}

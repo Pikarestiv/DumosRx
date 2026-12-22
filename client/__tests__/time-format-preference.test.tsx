@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { formatDateExact, formatDateLong, formatDateSafe } from "@/lib/utils/date-utils";
 import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
@@ -54,10 +54,63 @@ describe("formatDateSafe time format", () => {
     expect(formatDateExact(afternoon, "dd/MM/yyyy HH:mm")).toBe("22/12/2026 13:43");
   });
 
-  it("formatDateLong follows the preference", () => {
-    expect(formatDateLong(afternoon, { withTime: true })).toBe("22nd December, 2026, 1:43 PM");
+  it("formatDateLong zero-pads the hour like formatDateSafe in 12-hour mode", () => {
+    expect(formatDateLong(afternoon, { withTime: true })).toBe("22nd December, 2026, 01:43 PM");
+    expect(formatDateLong(new Date(2026, 11, 22, 0, 5), { withTime: true })).toBe("22nd December, 2026, 12:05 AM");
+  });
+
+  it("formatDateLong uses 24-hour time when chosen", () => {
     useTimeFormatPreference.getState().setTimeFormat("24h");
     expect(formatDateLong(afternoon, { withTime: true })).toBe("22nd December, 2026, 13:43");
+    expect(formatDateLong(new Date(2026, 11, 22, 0, 5), { withTime: true })).toBe("22nd December, 2026, 00:05");
+  });
+
+  it("leaves text inside quoted literals alone", () => {
+    expect(formatDateSafe(afternoon, "'HH:mm' HH:mm")).toBe("HH:mm 01:43 PM");
+    expect(formatDateSafe(afternoon, "'it''s' HH:mm")).toBe("it's 01:43 PM");
+  });
+
+  it("keeps milliseconds before the meridiem", () => {
+    expect(formatDateSafe(new Date(2026, 11, 22, 13, 43, 7, 250), "HH:mm:ss.SSS")).toBe("01:43:07.250 PM");
+  });
+
+  it("deliberately leaves a lone HH hour without minutes on 24-hour", () => {
+    expect(formatDateSafe(afternoon, "HH'h'")).toBe("13h");
+  });
+});
+
+describe("persisted time format preference", () => {
+  const writeStored = (state: unknown, version = 1) =>
+    localStorage.setItem(STORAGE_KEYS.timeFormatPreference, JSON.stringify({ state, version }));
+
+  it("falls back to defaults for an unknown format and non-boolean seconds, including the string \"false\"", async () => {
+    useTimeFormatPreference.setState({ timeFormat: "24h", showClockSeconds: false });
+    writeStored({ timeFormat: "36h", showClockSeconds: "false" });
+    await useTimeFormatPreference.persist.rehydrate();
+    expect(useTimeFormatPreference.getState().timeFormat).toBe("12h");
+    expect(useTimeFormatPreference.getState().showClockSeconds).toBe(true);
+  });
+
+  it("keeps a valid choice saved before the store was versioned", async () => {
+    writeStored({ timeFormat: "24h", showClockSeconds: false }, 0);
+    await useTimeFormatPreference.persist.rehydrate();
+    expect(useTimeFormatPreference.getState().timeFormat).toBe("24h");
+    expect(useTimeFormatPreference.getState().showClockSeconds).toBe(false);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.timeFormatPreference) ?? "{}").version).toBe(1);
+  });
+
+  it("picks up a change made in another tab", async () => {
+    writeStored({ timeFormat: "24h", showClockSeconds: false });
+    window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEYS.timeFormatPreference }));
+    await waitFor(() => expect(useTimeFormatPreference.getState().timeFormat).toBe("24h"));
+    expect(useTimeFormatPreference.getState().showClockSeconds).toBe(false);
+  });
+
+  it("ignores storage events for other keys", async () => {
+    writeStored({ timeFormat: "24h", showClockSeconds: false });
+    window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEYS.sidebarCollapsed }));
+    await Promise.resolve();
+    expect(useTimeFormatPreference.getState().timeFormat).toBe("12h");
   });
 });
 
@@ -70,14 +123,20 @@ describe("LiveClock seconds", () => {
   it("shows ticking seconds by default", () => {
     render(<LiveClock />);
     expect(screen.getByText("04:54:24 PM")).toBeTruthy();
-    act(() => vi.advanceTimersByTime(1_000));
+    act(() => { vi.advanceTimersByTime(1_000); });
     expect(screen.getByText("04:54:25 PM")).toBeTruthy();
   });
 
-  it("hides seconds when the preference is off", () => {
+  it("hides seconds when the preference is off and still turns the minute on time", () => {
     render(<LiveClock />);
     act(() => useTimeFormatPreference.getState().setShowClockSeconds(false));
     expect(screen.getByText("04:54 PM")).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(35_999); });
+    expect(screen.getByText("04:54 PM")).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.getByText("04:55 PM")).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.getByText("04:56 PM")).toBeTruthy();
   });
 
   it("switches to 24-hour when chosen", () => {

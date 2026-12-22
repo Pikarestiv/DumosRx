@@ -187,7 +187,7 @@ function ActivityList({
                   {activity.amount}
                 </span>
               )}
-              <span className="text-[11px] sm:text-xs text-muted-foreground font-medium">
+              <span className="whitespace-nowrap text-[11px] sm:text-xs text-muted-foreground font-medium">
                 {formatDateSafe(activity.timestamp, "HH:mm", "")}
               </span>
             </div>

@@ -87,14 +87,7 @@ export const formatDateLong = (
     const year = d.getFullYear();
     let result = `${day}${ordinalSuffix(day)} ${month}, ${year}`;
 
-    if (opts?.withTime) {
-      const time = d.toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-        hourCycle: useTimeFormatPreference.getState().timeFormat === "24h" ? "h23" : "h12",
-      });
-      result += `, ${time}`;
-    }
+    if (opts?.withTime) result += `, ${format(d, displayTimePattern("HH:mm"))}`;
 
     return result;
   } catch {
@@ -107,13 +100,25 @@ const ZONELESS_UTC_DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/;
 export const toUtcInstant = (value: string): string =>
   ZONELESS_UTC_DATETIME.test(value) ? `${value.replace(" ", "T")}Z` : value;
 
-// Format a date string with an arbitrary date-fns pattern, falling back to `fallback` instead of throwing/rendering "Invalid Date" for a null,…
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#utils-date-utils-ts-L103
+const QUOTED_LITERAL = /('(?:[^']|'')*'?)/;
+const CLOCK_24H = /HH:mm(:ss(?:\.S+)?)?/g;
+
 export const displayTimePattern = (
   pattern: string,
   timeFormat: TimeFormat = useTimeFormatPreference.getState().timeFormat,
-): string => (timeFormat === "24h" ? pattern : pattern.replace(/HH:mm(:ss)?/g, "hh:mm$1 a"));
+): string =>
+  timeFormat === "24h"
+    ? pattern
+    : pattern
+        .split(QUOTED_LITERAL)
+        .map((part) => (part.startsWith("'") ? part : part.replace(CLOCK_24H, "hh:mm$1 a")))
+        .join("");
 
+export const displayHourLabel = (hour: number, timeFormat: TimeFormat = useTimeFormatPreference.getState().timeFormat): string =>
+  timeFormat === "24h" ? `${String(hour).padStart(2, "0")}:00` : format(new Date(2000, 0, 1, hour % 24), "hh:mm a");
+
+// Format a date string with an arbitrary date-fns pattern, falling back to `fallback` instead of throwing/rendering "Invalid Date" for a null,…
+// Rationale: docs/CLIENT_LIB_COMMENTS.md#utils-date-utils-ts-L103
 export const formatDateSafe = (
   date: string | Date | null | undefined,
   pattern: string,
@@ -134,6 +139,8 @@ export const formatDateExact = (
     return fallback;
   }
 };
+
+export const formatGeneratedStamp = (at: Date = new Date()): string => formatDateSafe(at, "d MMM yyyy, HH:mm");
 
 // Relative ("3 hours ago") counterpart to formatDateSafe:
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#utils-date-utils-ts-L123

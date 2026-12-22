@@ -12,11 +12,17 @@ export function LiveClock() {
   const showSeconds = useTimeFormatPreference((s) => s.showClockSeconds);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 1_000);
-    return () => clearInterval(interval);
-  }, []);
+    const unit = showSeconds ? 1_000 : 60_000;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(() => {
+        setCurrentTime(new Date());
+        schedule();
+      }, unit - (Date.now() % unit));
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, [showSeconds]);
 
   if (!hydrated) return null;
 

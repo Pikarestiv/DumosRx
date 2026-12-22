@@ -13,6 +13,7 @@ vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => permissi
 vi.mock("@/lib/context/store-context", () => ({ useStore: () => ({ storeProfile: { name: "Pikalocal Store" } }) }));
 
 import { StaffActivitiesTab } from "@/components/settings/staff/staff-activities-tab";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
@@ -30,6 +31,8 @@ describe("Staff activity log", () => {
   });
 
   beforeEach(() => {
+    localStorage.clear();
+    useTimeFormatPreference.setState(useTimeFormatPreference.getInitialState(), true);
     permission.viewAll = true;
     db.run("DELETE FROM audit_logs; DELETE FROM users;");
     db.run(`INSERT INTO users (id, first_name, last_name, username, role) VALUES ('u1', 'Ada', 'Obi', 'ada', 'sales_staff')`);
@@ -59,6 +62,19 @@ describe("Staff activity log", () => {
     expect(screen.getByText("Ada Obi")).toBeTruthy();
     expect(screen.getByText("Showing 1–1 of 1")).toBeTruthy();
     expect(screen.queryByText("Sale")).toBeNull();
+  });
+
+  it("shows each row's time in the default 12-hour format on one line", async () => {
+    const yesterdayAfternoon = new Date();
+    yesterdayAfternoon.setDate(yesterdayAfternoon.getDate() - 1);
+    yesterdayAfternoon.setHours(15, 34, 0, 0);
+    insertLog("pm", "LOGIN", "users", yesterdayAfternoon.toISOString());
+
+    renderTab();
+
+    const time = (await screen.findByText("03:34 PM")).closest("time");
+    expect(time?.getAttribute("dateTime")).toBe(yesterdayAfternoon.toISOString());
+    expect(time?.className).toContain("whitespace-nowrap");
   });
 
   it("loads 25 at a time instead of paging", async () => {

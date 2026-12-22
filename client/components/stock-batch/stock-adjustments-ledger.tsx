@@ -52,8 +52,9 @@ function AdjustmentRow({ group }: { group: AdjustmentGroup }) {
           {adjustmentSourceLabel(group.source)}
         </div>
       </div>
-      <div className="text-muted-foreground">
-        {group.date ? formatDateSafe(group.date, "d MMM yyyy, HH:mm", "—") : "—"}
+      <div className="min-w-0 whitespace-nowrap text-muted-foreground">
+        <div className="truncate">{formatDateSafe(group.date, "d MMM yyyy", "—")}</div>
+        {group.date && <div className="text-[11.5px] text-muted-foreground/70">{formatDateSafe(group.date, "HH:mm", "")}</div>}
       </div>
       <div className="min-w-0">
         <div className="truncate">{group.reason || "—"}</div>

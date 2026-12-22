@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { format } from "date-fns";
 import { toast } from "sonner";
 import { errorDescription } from "@/lib/utils/error-description";
-import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
+import { formatDateToDDMMYYYY, formatGeneratedStamp } from "@/lib/utils/date-utils";
 import { downloadBlob } from "@/lib/utils/download-blob";
 import { shareOrDownload } from "@/lib/utils/share-file";
 import { poStatusLabel } from "./po-status-labels";
@@ -44,7 +43,7 @@ export function usePoPdfDownload(po: PurchaseOrder | null) {
           subtotal: item.subtotal || 0,
         }))}
         totalAmount={po.total_amount || 0}
-        generatedAt={format(new Date(), "d MMM yyyy, h:mm a")}
+        generatedAt={formatGeneratedStamp()}
       />,
     ).toBlob();
     return { blob, poNumber };

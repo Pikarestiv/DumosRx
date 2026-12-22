@@ -150,7 +150,7 @@ export function DeviceDiagnosticsPanel() {
               the spinner never visibly spins and identical numbers look like a
               dead button. The timestamp is the proof it read. */}
           {dataUpdatedAt > 0 && (
-            <span className="text-xs text-muted-foreground tabular-nums">
+            <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
               Read at {formatDateSafe(new Date(dataUpdatedAt), "HH:mm:ss", "")}
             </span>
           )}

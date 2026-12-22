@@ -60,7 +60,7 @@ export function ImportHistoryDialog({
   }, [open, load]);
 
   const handleConfirmUndo = async () => {
-    if (!pendingUndo) return;
+    if (!pendingUndo || !canUndo) return;
     const run = pendingUndo;
     setPendingUndo(null);
     setBusyId(run.runId);
@@ -80,6 +80,7 @@ export function ImportHistoryDialog({
   };
 
   const handleRetryRecounts = async (runId: string) => {
+    if (!canImport) return;
     setBusyId(runId);
     try {
       const outcomes = await retryImportRecounts(runId, user?.id ?? null);

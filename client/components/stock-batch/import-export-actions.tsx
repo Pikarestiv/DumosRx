@@ -47,6 +47,7 @@ export function useImportExportActions({
   filteredProductIds,
 }: ImportExportActionsProps): { menuItems: ReactNode; overlays: ReactNode } {
   const { storeProfile } = useStore();
+  const canManageProducts = useHasPermission("manage_products");
   const canExportProductList = useHasPermission("export_product_list");
   const canViewCost = useHasPermission("view_cost_fields");
   const [showImport, setShowImport] = useState(false);
@@ -132,14 +133,18 @@ export function useImportExportActions({
 
   const menuItems = (
     <>
-      <DropdownMenuItem onSelect={() => setShowImport(true)}>
-        <Upload className="h-3.5 w-3.5" />
-        Import products from a file
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => setShowHistory(true)}>
-        <History className="h-3.5 w-3.5" />
-        Import history
-      </DropdownMenuItem>
+      {canManageProducts && (
+        <>
+          <DropdownMenuItem onSelect={() => setShowImport(true)}>
+            <Upload className="h-3.5 w-3.5" />
+            Import products from a file
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setShowHistory(true)}>
+            <History className="h-3.5 w-3.5" />
+            Import history
+          </DropdownMenuItem>
+        </>
+      )}
       {canExportProductList && (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
@@ -178,11 +183,13 @@ export function useImportExportActions({
         onOpenChange={setShowImport}
         onImported={onImported}
       />
-      <ImportHistoryDialog
-        open={showHistory}
-        onOpenChange={setShowHistory}
-        onChanged={onImported}
-      />
+      {showHistory && (
+        <ImportHistoryDialog
+          open={showHistory}
+          onOpenChange={setShowHistory}
+          onChanged={onImported}
+        />
+      )}
       <ExportColumnsDialog
         open={showColumnPicker}
         onOpenChange={setShowColumnPicker}

@@ -59,7 +59,7 @@ export async function retryImportRecounts(
   const rows = await query<{ record_id: string; details: string | null }>(
     `SELECT record_id, details FROM audit_logs
      WHERE correlation_id = ? AND action = 'PRODUCT_IMPORT_RECOUNT'${activeStore ? " AND store_id = ?" : ""}
-     ORDER BY created_at ASC`,
+     ORDER BY created_at ASC, rowid ASC`,
     activeStore ? [runId, activeStore] : [runId],
   );
   const latestByProduct = new Map<string, RecountOutcome>();

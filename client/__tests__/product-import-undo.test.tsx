@@ -31,16 +31,21 @@ describe("Phase 6: Import history and undo", () => {
   let db: Database;
   let core: typeof import("@/lib/db/core");
   let insert: typeof import("@/lib/db/base-helpers").insert;
+  let update: typeof import("@/lib/db/base-helpers").update;
+  let logAction: typeof import("@/lib/db/local-database").logAction;
   let applyImportPlan: typeof import("@/lib/db/queries/product-import").applyImportPlan;
   let loadProductIndex: typeof import("@/lib/db/queries/product-import").loadProductIndex;
   let listImportRuns: typeof import("@/lib/db/queries/product-import-runs").listImportRuns;
   let undoImportRun: typeof import("@/lib/db/queries/product-import-runs").undoImportRun;
+  let retryImportRecounts: typeof import("@/lib/db/queries/product-import-recounts").retryImportRecounts;
 
   beforeAll(async () => {
     core = await import("@/lib/db/core");
-    ({ insert } = await import("@/lib/db/base-helpers"));
+    ({ insert, update } = await import("@/lib/db/base-helpers"));
+    ({ logAction } = await import("@/lib/db/local-database"));
     ({ applyImportPlan, loadProductIndex } = await import("@/lib/db/queries/product-import"));
     ({ listImportRuns, undoImportRun } = await import("@/lib/db/queries/product-import-runs"));
+    ({ retryImportRecounts } = await import("@/lib/db/queries/product-import-recounts"));
 
     const { SCHEMA_SQL } = await import("@/lib/db/schema");
     const { runSchemaMigrations, makeSqlJsAdapter } = await import("@/lib/db/schema-migrations");
@@ -149,5 +154,51 @@ describe("Phase 6: Import history and undo", () => {
 
     expect(await screen.findByText("perm.csv")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Undo imported stock and new products/i })).toBeNull();
+  });
+
+  it("preserves a newly imported product if its fields were modified after the import", async () => {
+    const plan = buildImportPlan(
+      [{ sheetRow: 2, row: { name: "Edited Item", sellingPrice: 500, quantity: 10 } }],
+      [],
+    );
+    const res = await applyImportPlan(plan, undefined, { fileName: "edited.csv" });
+    const prodId = String(db.exec(`SELECT id FROM products WHERE name = 'edited item'`)[0].values[0][0]);
+
+    await update("products", prodId, { selling_price: 999 });
+
+    const undoRes = await undoImportRun(res.runId!, "user-1");
+    expect(undoRes.batchesRemoved).toBe(1);
+    expect(undoRes.productsRemoved).toBe(0);
+    expect(undoRes.keptProducts).toEqual([
+      { productId: prodId, reason: "kept: product modified after import" },
+    ]);
+    expect(db.exec(`SELECT selling_price, _deleted FROM products WHERE id = '${prodId}'`)[0].values[0]).toEqual([999, 0]);
+  });
+
+  it("persists failed recount targets, retries only unresolved products, and is idempotent on repeat retry", async () => {
+    db.run(`INSERT INTO products (id, store_id, name, selling_price, _deleted) VALUES ('p-done', 'store-a', 'already done', 100, 0), ('p-fail', 'store-a', 'needs retry', 100, 0)`);
+    db.run(`INSERT INTO stock_batches (id, store_id, product_id, batch_number, quantity, is_active, _deleted) VALUES ('b-done', 'store-a', 'p-done', 'B1', 5, 1, 0), ('b-fail', 'store-a', 'p-fail', 'B2', 2, 1, 0)`);
+
+    const runId = "run-recount-retry";
+    await logAction("PRODUCT_IMPORT_RUN", "products", runId, { file_name: "recount.csv", created: 0, updated: 2, batches: 0, skipped: 0, recounted: 1 }, undefined, runId);
+    await logAction("PRODUCT_IMPORT_RECOUNT", "products", "p-done", { productId: "p-done", productName: "already done", targetQty: 5, status: "done" }, undefined, runId);
+    await logAction("PRODUCT_IMPORT_RECOUNT", "products", "p-fail", { productId: "p-fail", productName: "needs retry", targetQty: 12, status: "failed", reason: "Simulated lock" }, undefined, runId);
+
+    const beforeRuns = await listImportRuns();
+    expect(beforeRuns[0].hasFailedRecounts).toBe(true);
+
+    const firstRetry = await retryImportRecounts(runId, "user-1");
+    expect(firstRetry).toHaveLength(1);
+    expect(firstRetry[0]).toMatchObject({ productId: "p-fail", status: "done" });
+    expect(db.exec(`SELECT SUM(quantity) FROM stock_batches WHERE product_id = 'p-fail'`)[0].values[0][0]).toBe(12);
+    expect(db.exec(`SELECT SUM(quantity) FROM stock_batches WHERE product_id = 'p-done'`)[0].values[0][0]).toBe(5);
+    expect(db.exec(`SELECT COUNT(*) FROM products`)[0].values[0][0]).toBe(2);
+
+    const afterRuns = await listImportRuns();
+    expect(afterRuns[0].hasFailedRecounts).toBe(false);
+
+    const secondRetry = await retryImportRecounts(runId, "user-1");
+    expect(secondRetry).toEqual([]);
+    expect(db.exec(`SELECT COUNT(*) FROM stock_audits`)[0].values[0][0]).toBe(1);
   });
 });

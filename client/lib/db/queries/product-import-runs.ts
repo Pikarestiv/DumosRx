@@ -101,7 +101,7 @@ export async function listImportRuns(storeId?: string | null): Promise<ImportRun
   const undoneSet = new Set(undoneRows.map((r) => r.record_id));
 
   const recountRows = await query<{ correlation_id: string; details: string | null }>(
-    `SELECT correlation_id, details FROM audit_logs WHERE action = 'PRODUCT_IMPORT_RECOUNT'${activeStore ? " AND store_id = ?" : ""} ORDER BY created_at ASC`,
+    `SELECT correlation_id, details FROM audit_logs WHERE action = 'PRODUCT_IMPORT_RECOUNT'${activeStore ? " AND store_id = ?" : ""} ORDER BY created_at ASC, rowid ASC`,
     activeStore ? [activeStore] : [],
   );
   const failedByRun = new Map<string, Set<string>>();
@@ -231,11 +231,23 @@ export async function undoImportRun(
     );
 
     for (const { record_id: productId } of productAudits) {
-      const [prod] = await query<{ id: string; _deleted: number }>(
-        `SELECT id, _deleted FROM products WHERE id = ? LIMIT 1`,
+      const [prod] = await query<{ id: string; _deleted: number; _version: number }>(
+        `SELECT id, _deleted, _version FROM products WHERE id = ? LIMIT 1`,
         [productId],
       );
       if (!prod || prod._deleted === 1) continue;
+
+      const [postImportEdit] = await query<{ id: string }>(
+        `SELECT id FROM audit_logs
+         WHERE table_name = 'products' AND record_id = ? AND action = 'UPDATE'
+           AND COALESCE(correlation_id, '') != ?
+         LIMIT 1`,
+        [productId, runId],
+      );
+      if (prod._version > 1 || postImportEdit) {
+        keptProducts.push({ productId, reason: "kept: product modified after import" });
+        continue;
+      }
 
       const [remainingBatch] = await query<{ id: string }>(
         `SELECT id FROM stock_batches WHERE product_id = ? AND _deleted = 0 LIMIT 1`,

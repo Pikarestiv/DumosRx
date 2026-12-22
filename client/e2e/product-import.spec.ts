@@ -28,8 +28,8 @@ test.describe('Product Import dialog', () => {
     // Column-mapping step: auto-mapping should match all 6 QuickBooks-shaped columns (Item Number, Item Name, Average Unit Cos…
     // Rationale: docs/CLIENT_COMMENTS.md#line-e2e-product-import-spec-ts-L34
     await expect(page.getByText(/We matched \d+ of \d+ columns automatically/)).toBeVisible();
-    await expect(page.getByText('3 row(s) will be imported', { exact: false })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Import 3 Row(s)' })).toBeVisible();
+    await expect(page.getByText('3 row(s) will be previewed', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Preview 3 Row(s)' })).toBeVisible();
 
     // Close without importing - this spec only verifies the dialog's own UI/state machine, not the write path (covered separat…
     // Rationale: docs/CLIENT_COMMENTS.md#line-e2e-product-import-spec-ts-L41
@@ -49,7 +49,7 @@ test.describe('Product Import dialog', () => {
     await page.getByRole('combobox').click();
     await page.getByRole('option', { name: 'Sheet2' }).click();
 
-    await expect(page.getByText('2 row(s) will be imported', { exact: false })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Import 2 Row(s)' })).toBeVisible();
+    await expect(page.getByText('2 row(s) will be previewed', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Preview 2 Row(s)' })).toBeVisible();
   });
 });

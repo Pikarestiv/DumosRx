@@ -225,5 +225,15 @@ describe("import planner & apply (Phase 2)", () => {
     );
     expect(strengthPlan.counts.update).toBe(1);
     expect(strengthPlan.counts.create).toBe(1);
+
+    const categoryPlan = buildImportPlan(
+      [
+        { sheetRow: 2, row: { name: "Panadol", category: "Analgesics" } },
+        { sheetRow: 3, row: { name: "Panadol", category: "Antibiotics" } },
+      ],
+      existing,
+    );
+    expect(categoryPlan.counts.update).toBe(1);
+    expect(categoryPlan.counts.create).toBe(1);
   });
 });

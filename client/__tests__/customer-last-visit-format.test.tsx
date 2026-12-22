@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { Customer } from "@/lib/hooks/use-customer-data";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 
 vi.mock("@/lib/hooks/use-permissions", () => ({
   useHasPermission: () => true,
@@ -70,6 +71,8 @@ const renderPanel = (customer: Customer) =>
   );
 
 describe("customer last visit display", () => {
+  beforeEach(() => useTimeFormatPreference.getState().setTimeFormat("24h"));
+
   it("shows the directory row's last visit as DD/MM/YYYY HH:mm, not the stored ISO instant", () => {
     renderRow(customerVisitedAt("2026-10-24T20:17:00.000Z"));
     expect(screen.getByText(DAY_FIRST_WITH_TIME)).toBeTruthy();

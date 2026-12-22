@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 const push = vi.fn();
@@ -44,6 +45,8 @@ const renderCards = (overrides: Partial<Parameters<typeof ProductOverviewCards>[
   );
 
 describe("product details cards", () => {
+  beforeEach(() => useTimeFormatPreference.getState().setTimeFormat("24h"));
+
   it("shows margin and profit worked out from the batch-weighted average cost", () => {
     renderCards();
     expect(screen.getByText("Avg cost ₦670")).toBeTruthy();

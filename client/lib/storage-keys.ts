@@ -31,6 +31,7 @@ export const STORAGE_KEYS = {
   widgetPromptDismissed: "dumos_widget_prompt_dismissed",
   sidebarCollapsed: "sidebar_collapsed",
   sidebarPeekEnabled: "sidebar_peek_enabled",
+  timeFormatPreference: "drx_time_format_preference",
   receiptPaperSize: "receipt_paper_size",
   labelPrintLayout: "label_print_layout",
   cameraScannerAllowed: "camera_scanner_allowed",

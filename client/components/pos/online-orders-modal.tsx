@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatCurrency } from "@/lib/utils";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { useStore } from "@/lib/context/store-context";
 import type { OnlineOrder } from "@/lib/types/online-order";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
@@ -151,7 +152,7 @@ export function OnlineOrdersModal() {
                         {order.customer_phone}
                         {order.customer_email ? ` • ${order.customer_email}` : ""} • {order.fulfilment_method === "delivery" ? `Delivery: ${order.customer_address ?? ""}` : order.customer_address || "In-store pickup"}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-1">{new Date(order.created_at).toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{formatDateSafe(order.created_at, "dd/MM/yyyy HH:mm", "")}</p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <Badge variant={order.order_status === 'fulfilled' ? "default" : "secondary"}>

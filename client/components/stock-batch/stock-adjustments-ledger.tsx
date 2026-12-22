@@ -5,6 +5,7 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { format, isToday, isYesterday, differenceInDays } from "date-fns";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { ClipboardList } from "lucide-react";
 import { SearchInput } from "@/components/ui/search-input";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -52,7 +53,7 @@ function AdjustmentRow({ group }: { group: AdjustmentGroup }) {
         </div>
       </div>
       <div className="text-muted-foreground">
-        {group.date ? format(new Date(group.date), "d MMM yyyy, HH:mm") : "—"}
+        {group.date ? formatDateSafe(group.date, "d MMM yyyy, HH:mm", "—") : "—"}
       </div>
       <div className="min-w-0">
         <div className="truncate">{group.reason || "—"}</div>

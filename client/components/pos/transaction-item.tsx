@@ -1,5 +1,5 @@
 import React from 'react';
-import { format, parseISO } from 'date-fns';
+import { formatDateSafe } from '@/lib/utils/date-utils';
 import { Receipt, RotateCcw, Banknote, CreditCard, ArrowLeftRight, Pill, Handshake, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -27,7 +27,7 @@ function TransactionItemInner({
   onReturnClick,
 }: TransactionItemProps) {
   const time = sale.created_at
-    ? format(parseISO(sale.created_at), "h:mm a")
+    ? formatDateSafe(sale.created_at, "HH:mm", "")
     : "";
   const itemCount = sale.item_count ?? 0;
   const amount = Number(sale.total_amount) || Number(sale.total) || 0;
@@ -257,6 +257,5 @@ function TransactionItemInner({
   );
 }
 
-/** Memoized: this list runs up to 500 rows, and each one does a parseISO +
- * format and builds up to three badges. */
+/** Memoized: this list runs up to 500 rows, and each one formats its time and builds up to three badges. */
 export const TransactionItem = React.memo(TransactionItemInner);

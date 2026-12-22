@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 import { act, renderHook } from "@testing-library/react";
 import { APP_EVENTS, emitAppEvent } from "@/lib/events";
 import { clearLastSyncTime, setLastSyncTime } from "@/lib/storage-keys";
@@ -8,7 +9,10 @@ vi.mock("@/lib/hooks/use-sync-indicator-state", () => ({ useSyncQueueCount: () =
 import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 
 describe("useReportFreshness", () => {
-  beforeEach(() => clearLastSyncTime());
+  beforeEach(() => {
+    clearLastSyncTime();
+    useTimeFormatPreference.getState().setTimeFormat("24h");
+  });
 
   it("moves to the newer sync time once a sync completes", () => {
     setLastSyncTime(new Date(2026, 11, 15, 9, 0).toISOString());

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
 import { format } from "date-fns";
 import type { AuditLogRow } from "@/lib/types/audit-log";
-import { parseLocalDateOnly, toUtcInstant } from "@/lib/utils/date-utils";
+import { formatDateSafe, parseLocalDateOnly, toUtcInstant } from "@/lib/utils/date-utils";
 import {
   describeActionVerb,
   describeActivity,
@@ -69,7 +69,7 @@ function formatTimestamp(value: string): string {
   try {
     const date = new Date(toUtcInstant(value));
     if (Number.isNaN(date.getTime())) return value;
-    return format(date, "dd/MM/yyyy HH:mm");
+    return formatDateSafe(date, "dd/MM/yyyy HH:mm", value);
   } catch {
     return value;
   }
@@ -284,7 +284,7 @@ export function ActivityLogDetailPanel({
               <>
                 <span>·</span>
                 <span>
-                  {format(new Date(entry.created_at), "d MMM yyyy, h:mm a")}
+                  {formatDateSafe(entry.created_at, "d MMM yyyy, HH:mm", "")}
                 </span>
               </>
             )}

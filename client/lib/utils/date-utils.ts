@@ -8,6 +8,7 @@ import {
   format,
   formatDistanceToNow,
 } from "date-fns";
+import { useTimeFormatPreference, type TimeFormat } from "@/lib/store/use-time-format-preference";
 
 // `new Date("YYYY-MM-DD")` parses a bare date-only string as UTC midnight, which then compares against a local-time `now` - batches flip to "e…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#utils-date-utils-L12
@@ -87,7 +88,11 @@ export const formatDateLong = (
     let result = `${day}${ordinalSuffix(day)} ${month}, ${year}`;
 
     if (opts?.withTime) {
-      const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      const time = d.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hourCycle: useTimeFormatPreference.getState().timeFormat === "24h" ? "h23" : "h12",
+      });
       result += `, ${time}`;
     }
 
@@ -104,7 +109,18 @@ export const toUtcInstant = (value: string): string =>
 
 // Format a date string with an arbitrary date-fns pattern, falling back to `fallback` instead of throwing/rendering "Invalid Date" for a null,…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#utils-date-utils-ts-L103
+export const displayTimePattern = (
+  pattern: string,
+  timeFormat: TimeFormat = useTimeFormatPreference.getState().timeFormat,
+): string => (timeFormat === "24h" ? pattern : pattern.replace(/HH:mm(:ss)?/g, "hh:mm$1 a"));
+
 export const formatDateSafe = (
+  date: string | Date | null | undefined,
+  pattern: string,
+  fallback: string = "Unknown date",
+): string => formatDateExact(date, displayTimePattern(pattern), fallback);
+
+export const formatDateExact = (
   date: string | Date | null | undefined,
   pattern: string,
   fallback: string = "Unknown date",

@@ -8,7 +8,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
 } from "lucide-react";
-import { formatDateLong } from "@/lib/utils/date-utils";
+import { formatDateLong, formatDateSafe } from "@/lib/utils/date-utils";
 import {
   BACKORDER_REFERENCE_TYPE,
   BACKORDER_SETTLEMENT_REFERENCE_TYPE,
@@ -177,13 +177,7 @@ export const getTypeIconBg = (type: string) => {
   }
 };
 
-export const formatMovementTime = (dateString: string) => {
-  const d = new Date(dateString);
-  return d.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-};
+export const formatMovementTime = (dateString: string) => formatDateSafe(dateString, "HH:mm", "");
 
 export const formatMovementDate = (dateString: string) => {
   const d = new Date(dateString);

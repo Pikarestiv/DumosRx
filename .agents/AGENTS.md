@@ -34,7 +34,7 @@ Any new synced table or column must match across `client/lib/db/schema.ts`, Lara
 ## 6. Design Language & Formatting
 - **Typography & Accents:** `Geist`/`Inter` body, Serif headings (`Playfair Display`), deep emerald/navy primary with gold/muted-yellow alerts.
 - **Colors & Cards:** Never use arbitrary hex classes in Tailwind. House card surface is `bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm` (NOT `bg-card`/`border-border`). Dialogs/tooltips use `bg-background/95 backdrop-blur-sm border shadow-sm`. Radix tooltips use `1000ms` delay.
-- **Dates & Times:** Use `DD/MM/YYYY` with custom `DatePickerInput` (no native `<input type="date">`). Render instants as `DD/MM/YYYY HH:mm` via `formatDateSafe(value, "dd/MM/yyyy HH:mm", fallback)` (keep calendar-only dates date-only).
+- **Dates & Times:** Use `DD/MM/YYYY` with custom `DatePickerInput` (no native `<input type="date">`). Render instants via `formatDateSafe(value, "dd/MM/yyyy HH:mm", fallback)` (keep calendar-only dates date-only); it follows the device-local time-format preference, 12-hour by default (`22/12/2026 01:43 PM`), 24-hour when chosen. Exports and machine-read strings use `formatDateExact` (always 24-hour).
 - **Device Labels:** Never render a bare `DRX-…` ID—always pair with `device_label` / `device_nicknames` (`ResolvesDeviceLabels` on server, `DeviceIdValue` on web; fallback `"Unnamed device"`).
 
 ## 7. MySQL Timezone Gotcha (`laravel-server/`)

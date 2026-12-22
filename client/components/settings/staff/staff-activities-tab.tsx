@@ -25,7 +25,7 @@ function ActivityRow({ row, branchName }: { row: AuditLogRow; branchName?: strin
   const repeats = (row.occurrence_count ?? 1) > 1 ? ` (×${row.occurrence_count})` : "";
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-b border-slate-100 px-4 py-3 text-sm last:border-b-0 dark:border-slate-800">
-      <time dateTime={row.created_at} title={formatDateSafe(row.created_at, "dd/MM/yyyy HH:mm", "")} className="w-12 shrink-0 text-muted-foreground">
+      <time dateTime={row.created_at} title={formatDateSafe(row.created_at, "dd/MM/yyyy HH:mm", "")} className="w-16 shrink-0 text-muted-foreground">
         {formatDateSafe(row.created_at, "HH:mm", "--:--")}
       </time>
       <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium", kind?.chipClass)}>{kind?.label}</span>

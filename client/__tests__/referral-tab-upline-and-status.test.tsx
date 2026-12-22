@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 import type { ReactNode } from "react";
 import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -37,7 +38,10 @@ function renderTab(payload: ReferralStats) {
 const rowFor = (text: string) => screen.getByText(text).closest("tr") as HTMLElement;
 
 describe("ReferralTab upline, plan status and reward attribution", () => {
-  beforeEach(() => getReferralStats.mockReset());
+  beforeEach(() => {
+    getReferralStats.mockReset();
+    useTimeFormatPreference.getState().setTimeFormat("24h");
+  });
 
   it("names who referred this account", async () => {
     renderTab(stats);

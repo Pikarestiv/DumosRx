@@ -5,7 +5,7 @@ import type { SalesFilters } from "@/lib/db/queries/reports";
 import { REPORT_CONFIG, SALES_TRANSACTION_COLUMN, type ReportConfigEntry, type ReportId } from "@/lib/constants/report-config";
 import { useStore } from "@/lib/context/store-context";
 import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
-import { formatDateSafe, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
+import { formatDateExact, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { generateReportPdfBlob } from "@/lib/utils/report-pdf";
 import { formatReportCell, type ReportColumnLayout } from "@/lib/utils/report-cell-format";
 import { downloadBlob, openBlobForPrint } from "@/lib/utils/download-blob";
@@ -198,7 +198,7 @@ export function useReportExport(options?: UseReportExportOptions) {
         }
         for (const col of dateTimeColumns) {
           const value = formatted[col];
-          if (typeof value === "string") formatted[col] = formatDateSafe(value, "dd/MM/yyyy HH:mm", "");
+          if (typeof value === "string") formatted[col] = formatDateExact(value, "dd/MM/yyyy HH:mm", "");
         }
         if (nameColumns) {
           for (const col of nameColumns) {

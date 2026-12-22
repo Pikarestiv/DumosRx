@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 import { render, screen } from "@testing-library/react";
 import { FleetList } from "@/components/settings/store/fleet-list";
 import { branchSyncStatus } from "@/lib/branch-sync-status";
@@ -11,6 +12,8 @@ const now = new Date("2026-12-10T12:00:00Z");
 const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000).toISOString();
 
 describe("branchSyncStatus", () => {
+  beforeEach(() => useTimeFormatPreference.getState().setTimeFormat("24h"));
+
   it("is online when the branch synced in the last 30 minutes, offline after", () => {
     expect(branchSyncStatus(minutesAgo(5), now)).toEqual({ online: true, synced: "synced 5 minutes ago" });
     expect(branchSyncStatus(minutesAgo(29), now).online).toBe(true);

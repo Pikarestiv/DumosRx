@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
+import { useTimeFormatPreference } from "@/lib/store/use-time-format-preference";
 
 const { auth, mutateAsync } = vi.hoisted(() => ({
   auth: { user: { role: "store_owner" }, isCloudLinked: true, isImpersonating: false },
@@ -18,6 +19,7 @@ import { RelinkCodeDialog, formatCountdown } from "@/components/settings/account
 
 describe("RelinkCodeDialog", () => {
   beforeEach(() => {
+    useTimeFormatPreference.getState().setTimeFormat("24h");
     vi.clearAllMocks();
     auth.user = { role: "store_owner" };
     auth.isImpersonating = false;

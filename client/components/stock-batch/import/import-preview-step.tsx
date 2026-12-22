@@ -137,7 +137,7 @@ export function ImportPreviewStep({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col flex-1 min-h-0 gap-2.5">
       {syncStale && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
           <div className="flex items-center gap-2">
@@ -237,7 +237,7 @@ export function ImportPreviewStep({
         </div>
       ) : (
         <>
-          <div className="max-h-[min(400px,38vh)] overflow-y-auto contain-layout">
+          <div className="flex-1 min-h-[180px] max-h-[min(460px,52vh)] overflow-y-auto contain-layout">
             <ImportPreviewTable
               lines={pagedLines}
               onToggleLine={onToggleLine}

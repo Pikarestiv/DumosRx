@@ -219,10 +219,10 @@ export function ImportMappingDialog({
       dismissOnOutsideClick={allowOutsideDismiss}
       swipeToDismiss={allowOutsideDismiss}
       title="Import products"
-      className={step === "preview" ? "sm:max-w-5xl" : "sm:max-w-2xl"}
+      className={step === "preview" ? "sm:max-w-5xl flex flex-col" : "sm:max-w-2xl"}
       description="Bring your product list in from a spreadsheet. We'll preview every change before anything is saved."
     >
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col flex-1 min-h-0 gap-3 pt-1">
         <h3 ref={headingRef} tabIndex={-1} className="sr-only">
           {STEP_HEADINGS[step]}
         </h3>

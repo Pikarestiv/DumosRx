@@ -100,6 +100,7 @@ test.describe('Product Import preview, permissions, and history undo', () => {
       const contentBottom = importBtn.getBoundingClientRect().bottom - dlg.getBoundingClientRect().top + dlg.scrollTop;
       return {
         dlgGap: Math.round(dlg.scrollHeight - contentBottom),
+        dlgOuterScroll: dlg.scrollHeight - dlg.clientHeight,
         nestedTableScroll: tableWrap.scrollHeight - tableWrap.clientHeight,
       };
     });
@@ -107,6 +108,7 @@ test.describe('Product Import preview, permissions, and history undo', () => {
     if (trailingGap) {
       expect(trailingGap.dlgGap).toBeGreaterThanOrEqual(0);
       expect(trailingGap.dlgGap).toBeLessThan(80);
+      expect(trailingGap.dlgOuterScroll).toBeLessThanOrEqual(2);
       expect(trailingGap.nestedTableScroll).toBeLessThanOrEqual(2);
     }
 

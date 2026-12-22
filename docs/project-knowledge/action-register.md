@@ -4,6 +4,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-012 — Report PDF Table Dates Ignore the Time Format Preference
+- **Source:** DEC-024 review (2026-12-22)
+- **Owner:** Client
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** Left 24-hour on purpose: CSV/XLSX exports, the license clock readout, filenames and server-formatted times. The report PDF table body also stays 24-hour, because it reuses the CSV rows (`getRows`), so the PDF header stamp follows the preference while its rows do not. Decide whether to format PDF rows separately (display formatter) while CSV/XLSX keep `formatDateExact`.
+
 ### ACT-011 — Decide who sees profit on Daily Close, and whether staff keep the store-wide day view
 - **Source:** Reports redesign round 3 (2026-12-15)
 - **Owner:** Founder
@@ -111,10 +118,3 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   2. ~~`docs/FEATURE_LIST.md` & `docs/FEATURE_ROADMAP_SPEC.md`~~ — **Done (`2026-12-01`)**: updated inventory (procurement autosave/lock/void/close-short, batch details, storefront tiers, 12 verticals, R2 backups) and trimmed shipped concurrency note in roadmap.
   3. ~~`docs/LOCAL_DB_INDEXES.md` & `docs/DATABASE_CONCURRENCY.md`~~ — **Done (`2026-12-01`)**: updated `READ_PATH_INDEXES` (`19` indexes), added `tab-lock.ts` handoff status update in `DATABASE_CONCURRENCY.md`, and updated `SYNC_PULL_PAGINATION.md` (`forceFullResync()` store-scoping).
   4. ~~`docs/marketing/*.md`~~ — **Done (`2026-12-01`)**: fixed plan-tier labels, 12 business verticals, storefront tiers, procurement autosave/void/close-short, and multi-currency wording. *(Static `docs/*.pdf` exports from 2026-09 remain marked stale under `NEVER AUTO-LOAD` until regenerated.)*
-
-### ACT-005 — Report PDF Table Dates Ignore the Time Format Preference
-- **Source:** DEC-024 review (2026-12-22)
-- **Owner:** Client
-- **Status:** Open
-- **Priority:** Low
-- **Outcome needed:** Left 24-hour on purpose: CSV/XLSX exports, the license clock readout, filenames and server-formatted times. The report PDF table body also stays 24-hour, because it reuses the CSV rows (`getRows`), so the PDF header stamp follows the preference while its rows do not. Decide whether to format PDF rows separately (display formatter) while CSV/XLSX keep `formatDateExact`.

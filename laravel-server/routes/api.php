@@ -375,6 +375,18 @@ Route::prefix('v1')->group(function () {
                 Route::get('/online-orders', [\App\Http\Controllers\Api\OnlineOrderController::class, 'index']);
                 Route::post('/online-orders/{id}/ready', [\App\Http\Controllers\Api\OnlineOrderController::class, 'markReady']);
                 Route::post('/online-orders/{id}/fulfill', [\App\Http\Controllers\Api\OnlineOrderController::class, 'markFulfilled']);
+                Route::get('/online-orders/awaiting-sale', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'awaitingSale']);
+                Route::get('/online-orders/duplicate-sales', [\App\Http\Controllers\Api\OnlineOrderDuplicateSaleController::class, 'index']);
+                Route::post('/online-orders/duplicate-sales/{saleId}/verify', [\App\Http\Controllers\Api\OnlineOrderDuplicateSaleController::class, 'verify']);
+                Route::post('/online-orders/duplicate-sales/{saleId}/repaired', [\App\Http\Controllers\Api\OnlineOrderDuplicateSaleController::class, 'repaired']);
+                Route::post('/online-orders/{id}/claim', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'claim']);
+                Route::post('/online-orders/{id}/claim/renew', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'renew']);
+                Route::post('/online-orders/{id}/claim/release', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'release']);
+                Route::post('/online-orders/{id}/claim/takeover', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'takeover']);
+                Route::post('/online-orders/{id}/complete', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'complete']);
+                Route::post('/online-orders/{id}/cancel', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'cancel']);
+                Route::post('/online-orders/{id}/recover', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'recover']);
+                Route::post('/online-orders/{id}/resume', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'resume']);
 
                 // Staff email pre-check
                 Route::get('/staff/email-available', [\App\Http\Controllers\Api\App\StaffEmailController::class, 'available'])->middleware('permission:manage_staff');

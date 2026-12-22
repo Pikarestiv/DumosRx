@@ -5,7 +5,7 @@ vi.mock("idb-keyval", () => ({
   set: vi.fn(() => Promise.resolve(undefined)),
 }));
 
-import { describeStockGap } from "@/lib/hooks/use-fulfill-online-order-mutation";
+import { describeStockGap } from "@/lib/online-orders/stock-gaps";
 
 const gap = { productId: "p1", productName: "Amoxil", requested: 12, available: 4 };
 

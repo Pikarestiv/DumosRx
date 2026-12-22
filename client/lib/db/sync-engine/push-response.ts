@@ -16,6 +16,7 @@ const NON_RETRYABLE_CONFLICT_REASONS = new Set([
   "permission_denied",
   "email_in_use",
   "draft_locked",
+  "online_order_duplicate",
 ]);
 
 // No pull can ever settle these, so left unsynced they are requeued and re-refused for ever.

@@ -17,6 +17,7 @@ const KNOWN_REASONS = [
   "unsupported_operation",
   "quantity_received_exceeds_ordered",
   "draft_locked",
+  "online_order_duplicate",
   "version_conflict",
   "stale_timestamp",
   "email_in_use",

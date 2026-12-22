@@ -14,6 +14,7 @@ use App\Models\Store;
 use App\Models\Storefront;
 use App\Models\StorefrontPaymentIntent;
 use App\Models\User;
+use App\Services\OnlineOrders\OnlineOrderColumns;
 use App\Services\Payment\PaymentService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -31,14 +32,23 @@ class StorefrontCheckoutService
 
     public function availableQuantity(Store $store, string $productId): float
     {
+        $today = now($store->timezone ?: 'UTC')->toDateString();
         $inStock = (float) StockBatch::where('product_id', $productId)
             ->where(fn ($q) => $q->where('store_id', $store->id)->orWhereNull('store_id'))
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>', $today))
             ->sum('quantity');
 
         $committed = (float) OnlineOrderItem::where('product_id', $productId)
             ->whereHas('order', fn ($q) => $q
                 ->where('store_id', $store->id)
-                ->where('order_status', 'pending'))
+                ->where(fn ($q) => $q->where('order_status', 'pending')->when(
+                    OnlineOrderColumns::exist(),
+                    fn ($q) => $q->orWhere(fn ($q) => $q
+                        ->where('order_status', 'fulfilled')
+                        ->whereNull('sale_recorded_at')
+                        ->where('fulfilled_at', '>=', now()->subHours((int) config('dumos.storefront.unrecorded_reservation_hours', 24)))),
+                )))
             ->sum('quantity');
 
         return $inStock - $committed;
@@ -312,11 +322,11 @@ class StorefrontCheckoutService
         }
 
         $storeUserIds = User::where('store_id', $store->id)->orWhere('id', $store->user_id)->pluck('id');
-        Notification::bulkCreateFor($storeUserIds, [
+        Notification::bulkCreateFor($storeUserIds, array_merge([
             'title' => 'New Online Order',
             'message' => "Order #{$order->id} placed by {$order->customer_name} for {$totalAmount}.",
             'type' => 'online_order',
-        ]);
+        ], OnlineOrderColumns::notificationColumnsExist() ? ['store_id' => $store->id, 'online_order_id' => $order->id] : []));
 
         dispatch(fn () => $this->notifier->send($order, $store))->afterResponse();
 

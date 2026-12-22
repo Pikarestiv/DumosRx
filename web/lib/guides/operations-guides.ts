@@ -172,8 +172,29 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Customers can pay at pickup, and by transfer or mobile money once your account manager adds your payment details; ask them to switch on delivery too if you offer it. Want it to look like your own business? See the guide 'Make Your Storefront Look Like Yours' to pick a style, accent colour, language and opening hours.",
     ],
     proTip:
-      "Online orders appear in real time on the store's POS screen, allowing staff to prepare items for customer pickup or dispatch.",
+      "New online orders show on the till within about a minute: a popup with a chime, and a count on the Online Orders button in POS. See 'Fulfil Online Orders at the Till' for how staff hand them over.",
     videoPlaceholderText: "Video Walkthrough: Setting up your webstore and managing online orders",
+  },
+  {
+    id: "fulfil-online-orders-at-the-till",
+    title: "Fulfil Online Orders at the Till",
+    category: "Online Storefront",
+    badge: "New Feature",
+    readTime: "2 min read",
+    videoDuration: "2:00",
+    summary:
+      "See new storefront orders as they arrive, and hand each one over exactly once, even with several tills open.",
+    steps: [
+      "When an order arrives, the till shows a popup with View and plays a short chime. The Online Orders button beside Held Sales in POS, and the POS menu item, show how many are waiting. Turn the chime off for one till in Settings > Appearance.",
+      "Open Online Orders and press 'Fulfil & deduct stock'. The order is held for you for 5 minutes, and keeps being held while you work on it, up to 30 minutes. Another till sees who is handling it.",
+      "Hand over the goods, then press Confirm fulfilment. The sale is recorded on your till only after the cloud confirms it, so two people can never record the same order.",
+      "Fulfilling needs an internet connection. If the connection drops, the till says so and records nothing; reconnect and try again. Regular sales keep working offline as usual.",
+      "If a till fulfilled an order but its sale never reached the cloud, Online Orders shows 'Sale not recorded'. A manager presses Recover on another till to record the same sale there, with the original prices.",
+      "Managers can take over an order someone else is holding, and staff allowed to void and refund can cancel an order (a paid one is refunded or flagged for a refund).",
+    ],
+    proTip:
+      "A till still on an older app version can't fulfil an order another till is holding. If it recorded a sale for an order that was already fulfilled, the cloud blocks it and a manager removes it from that till from the banner on its POS screen. Update every till so this can't happen.",
+    videoPlaceholderText: "Video Walkthrough: Alerts, claiming an order, confirming it and recovering a sale",
   },
   {
     id: "customize-your-storefront",
@@ -211,7 +232,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "A customer taps + on a service to add it to the cart, alongside any products, and checks out with their name and phone number (an email is optional and gets a confirmation).",
       "They choose how to pay: pay at the store, transfer or mobile money if you have given payment details, or online where you accept online payment.",
       "They get an order code, a confirmation page they can print, and, if they gave an email, a confirmation email. There is no time slot to pick: call them on the number they gave to arrange a time.",
-      "On the till, open Online Orders. Booked services show with a Booking badge. When the customer comes in, press 'Fulfill & Deduct Stock' and the sale is recorded with the service lines, without touching stock.",
+      "On the till, open Online Orders. Booked services show with a Booking badge. When the customer comes in, press 'Fulfil & deduct stock', then Confirm fulfilment, and the sale is recorded with the service lines, without touching stock.",
     ],
     proTip:
       "A service with no price shows 'Price on request' and an Enquire on WhatsApp button instead of +, which suits services you quote case by case. Ask customers for feedback using the phone or email they booked with.",

@@ -1,3 +1,27 @@
+### A-475 — two tills could both fulfil one online order, recording two sales and deducting stock twice
+- **Fixed:** 2026-12-23, server + client, online-order design R1 (`docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`).
+- **Was:** fulfilment was local-first: each till wrote its sale (`ONL-{order}`) before calling `/fulfill`, so a second till wrote a sale before it received the 409. The second `sales` row then failed its unique number at push while its children could land.
+- **Now:** fulfilment claims the order on the server (5-minute renewable lease, 30-minute cap), plans the sale locally without writing, and writes it only after `complete` returns 200 with the snapshot; a lost response is retried with the same token and replays. Recovery from another till replays the same ids. Old apps see a claimed order as `packed`, their `/fulfill` gets 409 under a live claim, and a second `ONL-` sale and all its children are refused at push (`online_order_duplicate`) with a manager repair on the till. Older cloud duplicates: A-476.
+- **Coverage:** `laravel-server/tests/Feature/OnlineOrders/` (`OnlineOrderClaimTest`, `OnlineOrderCompleteTest`, `OnlineOrderRecoveryTest`), `client/__tests__/online-order-sale-plan.test.ts`, `online-order-fulfilment.test.ts`, `use-online-order-fulfilment.test.tsx`.
+
+### A-474 — the till's Online Orders list showed "No online orders found" for a failed request, another store's orders, or a stale list
+- **Fixed:** 2026-12-23, client, online-order design R1 (RC-1 to RC-3).
+- **Was:** the three online-order calls sent no `X-Store-Id`, so a multi-store owner got their first store's orders (the server's fallback was also unordered); the modal never read `isError`, so a failed or offline request rendered the empty state; and the list was cached for 5 minutes under a key with no store. The bell was the only way in.
+- **Now:** every online-order call sends `syncHeaders()` (store, till, version, acting user); the list is keyed per store, refetches on open, and shows offline, loading, error and empty as different states. The server falls back to the oldest store. POS has an Online Orders button with a badge, the POS nav items show the count, and new orders toast and chime.
+- **Coverage:** `client/__tests__/online-orders-modal.test.tsx`, `client/__tests__/online-order-alerts.test.ts`.
+
+### A-472 — expired batches counted as available stock on the storefront
+- **Fixed:** 2026-12-23, server (`StorefrontCheckoutService::availableQuantity`).
+- **Was:** availability summed every batch, while the till's fulfil check (`getBatchesForProduct`) skips expired and inactive batches, so customers bought stock that existed only in expired batches.
+- **Now:** only active batches with no expiry or an expiry after today (store timezone) count, matching the till's rule.
+- **Coverage:** `laravel-server/tests/Feature/OnlineOrders/StorefrontReservationTest.php` (`test_expired_and_inactive_batches_are_not_offered_online`).
+
+### A-471 — the storefront offered the same units again between an order's fulfilment and its sale reaching the cloud
+- **Fixed:** 2026-12-23, server (`StorefrontCheckoutService::availableQuantity`, `Sale::created` hook).
+- **Was:** only `pending` orders counted as reserved, but stock only moves when the till pushes the sale, so for seconds, hours (offline till) or forever (orphan) the units were offered again.
+- **Now:** a `fulfilled` order whose sale has not reached the cloud (`sale_recorded_at` null) stays reserved for 24 hours after `fulfilled_at` (`dumos.storefront.unrecorded_reservation_hours`); the pushed sale stamps `sale_recorded_at`. Orders fulfilled before the change have no `fulfilled_at` and are not reserved.
+- **Coverage:** `StorefrontReservationTest` (`test_a_fulfilled_order_keeps_its_units_reserved_until_its_sale_reaches_the_cloud`, `test_an_unrecorded_fulfilment_stops_reserving_after_the_cutoff`).
+
 ### A-470 — a product's two stock batches with the same batch number never both reach the cloud
 - **Fixed:** 2026-12-21, server (`2026_12_21_000001_relax_stock_batches_unique_batch_number.php`) + client (`product-import.ts`), TDD.
 - **Was:** `stock_batches` enforced `UNIQUE(product_id, batch_number)`, so any device pushing two batches with the same `(product_id, batch_number)` (e.g. PO partial receipts without a lot number, or queued blank-number inserts backfilled to `"Opening Stock"`) failed with a unique violation and stranded the batch and its `stock_movements` row in `_sync_queue`.

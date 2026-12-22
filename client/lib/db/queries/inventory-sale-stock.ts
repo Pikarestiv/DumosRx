@@ -1,4 +1,4 @@
-import { insert, query, transaction, isInTransaction } from "@/lib/db/local-database";
+import { insert, query, transaction, isInTransaction, generateId } from "@/lib/db/local-database";
 import type { StockBatch } from "@/lib/types/stock-batch";
 import { roundMoney } from "@/lib/utils/pos-calculations";
 import { BACKORDER_REASON, BACKORDER_REFERENCE_TYPE, OVERSELL_COMPENSATION_REASON, OVERSELL_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
@@ -7,7 +7,7 @@ import { getLastPurchaseCost } from "./products";
 import {
   getBatchesForProduct,
   getAnyActiveBatchForProduct,
-  getOrCreateTargetBatchForProduct,
+  newTargetBatchRow,
 } from "./inventory-batches";
 
 interface RecordSaleItemStockParams {
@@ -29,6 +29,35 @@ interface RecordSaleItemStockParams {
   isSpotSourced?: boolean;
   productName?: string | null;
   parentLineId?: string | null;
+  /** Stamped on every planned row; left unset, insert() scopes rows to the active store. */
+  storeId?: string | null;
+}
+
+export type SaleRowTable = "stock_batches" | "sale_items" | "sale_item_batches" | "stock_movements";
+
+export interface PlannedSaleRow {
+  table: SaleRowTable;
+  row: Record<string, unknown>;
+}
+
+/** Stock already planned by earlier lines of the same unwritten sale, so a later line sees it as gone. */
+export interface SaleStockPlanContext {
+  consumed: Map<string, number>;
+  createdBatches: Map<string, StockBatch>;
+  /** The batch an earlier line last changed, which a write would have made the most recently updated. */
+  lastTouched: Map<string, StockBatch>;
+}
+
+export function newSaleStockPlanContext(): SaleStockPlanContext {
+  return { consumed: new Map(), createdBatches: new Map(), lastTouched: new Map() };
+}
+
+const isExpired = (b: StockBatch) => Boolean(b.expiry_date) && String(b.expiry_date).slice(0, 10) <= new Date().toISOString().slice(0, 10);
+
+async function mostRecentBatch(productId: string, ctx: SaleStockPlanContext, includeExpired: boolean): Promise<StockBatch[]> {
+  const touched = ctx.lastTouched.get(productId);
+  if (touched && (includeExpired || !isExpired(touched))) return withPlannedQuantity([touched], ctx, false);
+  return withPlannedQuantity(await getAnyActiveBatchForProduct(productId, includeExpired ? { includeExpired } : undefined), ctx, false);
 }
 
 interface ShortfallCompensation {
@@ -40,12 +69,11 @@ interface ShortfallCompensation {
   saleId: string;
   unitCost: number;
   cashierId: string | null;
-  correlationId?: string;
   movementDate: string;
 }
 
-async function writeShortfallCompensation(c: ShortfallCompensation) {
-  await insert("stock_movements", {
+function shortfallCompensationRow(c: ShortfallCompensation): Record<string, unknown> {
+  return {
     product_id: c.productId,
     stock_batch_id: c.batchId,
     movement_type: "adjustment",
@@ -57,7 +85,8 @@ async function writeShortfallCompensation(c: ShortfallCompensation) {
     reason: c.reason,
     performed_by: c.cashierId,
     movement_date: c.movementDate,
-  }, { correlationId: c.correlationId });
+    status: null,
+  };
 }
 
 const heldUnitCost = (batch: StockBatch | undefined, fallbackCost: number) => {
@@ -79,7 +108,43 @@ export async function recordSaleItemStock(params: RecordSaleItemStockParams) {
   return transaction(() => writeSaleItemStock(params));
 }
 
-async function writeSaleItemStock({
+async function writeSaleItemStock(params: RecordSaleItemStockParams): Promise<string> {
+  const { saleItemId, rows } = await planSaleItemStock(params);
+  await applySaleRows(rows, params.correlationId);
+  return saleItemId;
+}
+
+export async function applySaleRows(rows: PlannedSaleRow[], correlationId?: string): Promise<void> {
+  for (const { table, row } of rows) {
+    await insert(table, row, { correlationId });
+  }
+}
+
+export function withPlannedQuantity(batches: StockBatch[], ctx: SaleStockPlanContext, positiveOnly: boolean): StockBatch[] {
+  const adjusted = batches.map((b) => {
+    const used = ctx.consumed.get(b.id) ?? 0;
+    return used > 0 ? { ...b, quantity: Math.max(0, b.quantity - used) } : b;
+  });
+  return positiveOnly ? adjusted.filter((b) => b.quantity > 0) : adjusted;
+}
+
+// Reads only: returns every row recordSaleItemStock() would write for one line, ids included.
+export async function planSaleItemStock(
+  params: RecordSaleItemStockParams,
+  ctx: SaleStockPlanContext = newSaleStockPlanContext(),
+): Promise<{ saleItemId: string; rows: PlannedSaleRow[] }> {
+  const rows: PlannedSaleRow[] = [];
+  const base = { created_at: new Date().toISOString(), ...(params.storeId ? { store_id: params.storeId } : {}) };
+  const push = (table: SaleRowTable, row: Record<string, unknown>) => {
+    const id = typeof row.id === "string" ? row.id : generateId();
+    rows.push({ table, row: { ...base, ...row, id } });
+    return id;
+  };
+  const saleItemId = await planLineRows(params, ctx, push);
+  return { saleItemId, rows };
+}
+
+async function planLineRows({
   saleId,
   productId,
   quantity,
@@ -88,15 +153,17 @@ async function writeSaleItemStock({
   costPrice,
   subtotal,
   cashierId,
-  correlationId,
   recordShortfallAsOwed,
   isSpotSourced = false,
   productName = null,
   parentLineId = null,
-}: RecordSaleItemStockParams) {
+}: RecordSaleItemStockParams,
+  ctx: SaleStockPlanContext,
+  push: (table: SaleRowTable, row: Record<string, unknown>) => string,
+): Promise<string> {
   const untracked = !isSpotSourced && !(await productTracksStock(productId));
   if (isSpotSourced || untracked) {
-    return insert("sale_items", {
+    return push("sale_items", {
       sale_id: saleId,
       product_id: productId,
       parent_line_id: parentLineId ?? null,
@@ -106,30 +173,35 @@ async function writeSaleItemStock({
       unit_price: unitPrice,
       list_price: listPrice ?? null,
       cost_price: untracked ? (costPrice != null ? costPrice : null) : costPrice ?? 0,
+      discount_amount: 0,
       total_price: subtotal,
-    }, { correlationId });
+    });
   }
   // Prefer FEFO picking among batches that still show positive stock; if the product's true stock is already fully depleted, fall back to whatev…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-inventory-ts-L171
   const averageCost = costPrice ?? 0;
   const lastBoughtCost = await getLastPurchaseCost(productId);
   const fallbackCost = lastBoughtCost > 0 ? lastBoughtCost : averageCost;
-  let batches = await getBatchesForProduct(productId);
+  let batches = withPlannedQuantity(await getBatchesForProduct(productId), ctx, true);
   if (batches.length === 0) {
-    batches = await getAnyActiveBatchForProduct(productId);
+    batches = await mostRecentBatch(productId, ctx, false);
   }
   // Last resort, in order:
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-inventory-ts-L179
   if (batches.length === 0) {
-    batches = await getAnyActiveBatchForProduct(productId, { includeExpired: true });
+    batches = await mostRecentBatch(productId, ctx, true);
   }
   if (batches.length === 0) {
-    batches = [
-      await getOrCreateTargetBatchForProduct(productId, {
-        unitCost: fallbackCost,
-        batchNumberPrefix: "SALE",
-      }),
-    ];
+    const planned = ctx.createdBatches.get(productId);
+    if (planned) {
+      batches = withPlannedQuantity([planned], ctx, false);
+    } else {
+      const created = await newTargetBatchRow(productId, { unitCost: fallbackCost, batchNumberPrefix: "SALE" });
+      push("stock_batches", { ...created });
+      ctx.createdBatches.set(productId, created);
+      ctx.lastTouched.set(productId, created);
+      batches = [created];
+    }
   }
 
   let remainingToDeduct = quantity;
@@ -183,9 +255,9 @@ async function writeSaleItemStock({
   // Partial shortfall: the positive-stock batches above didn't cover the whole quantity — e.g.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-inventory-ts-L273
   if (remainingToDeduct > 0) {
-    let fallbackBatches = await getAnyActiveBatchForProduct(productId);
+    let fallbackBatches = await mostRecentBatch(productId, ctx, false);
     if (fallbackBatches.length === 0) {
-      fallbackBatches = await getAnyActiveBatchForProduct(productId, { includeExpired: true });
+      fallbackBatches = await mostRecentBatch(productId, ctx, true);
     }
     for (const batch of fallbackBatches) {
       if (remainingToDeduct <= 0) break;
@@ -202,7 +274,7 @@ async function writeSaleItemStock({
   let lineCost = 0;
   for (const [batchId, units] of deductionByBatchId) lineCost += consumedCost(batchId, units);
 
-  const saleItemId = await insert("sale_items", {
+  const saleItemId = push("sale_items", {
     sale_id: saleId,
     product_id: productId,
     parent_line_id: parentLineId ?? null,
@@ -212,21 +284,25 @@ async function writeSaleItemStock({
     unit_price: unitPrice,
     list_price: listPrice ?? null,
     cost_price: quantity > 0 ? roundMoney(lineCost / quantity) : averageCost,
+    discount_amount: 0,
     total_price: subtotal,
-  }, { correlationId });
+  });
 
   const movementDate = new Date().toISOString();
   // A device behind on the log cannot tell an oversell from stock it has not pulled; the server backfill takes those.
   const compensate =
     !recordShortfallAsOwed && shortfallByBatchId.size > 0 && (await movementLogIsComplete());
   for (const [batchId, deduction] of deductionByBatchId) {
-    await insert("sale_item_batches", {
+    const before = batchById.get(batchId)?.quantity ?? 0;
+    ctx.consumed.set(batchId, (ctx.consumed.get(batchId) ?? 0) + deduction);
+    if (Math.max(0, before - deduction) !== before) ctx.lastTouched.set(productId, batchById.get(batchId)!);
+    push("sale_item_batches", {
       sale_item_id: saleItemId,
       stock_batch_id: batchId,
       quantity: deduction,
-    }, { correlationId });
+    });
 
-    await insert("stock_movements", {
+    push("stock_movements", {
       product_id: productId,
       stock_batch_id: batchId,
       movement_type: "sale",
@@ -240,22 +316,23 @@ async function writeSaleItemStock({
         : "Customer sale",
       performed_by: cashierId,
       movement_date: movementDate,
-    }, { correlationId });
+      status: null,
+    });
 
     const shortfall = shortfallByBatchId.get(batchId) ?? 0;
     if (shortfall > 0) {
       if (recordShortfallAsOwed) {
-        await writeShortfallCompensation({
-          productId, batchId, units: shortfall, saleId, cashierId, correlationId,
+        push("stock_movements", shortfallCompensationRow({
+          productId, batchId, units: shortfall, saleId, cashierId,
           referenceType: BACKORDER_REFERENCE_TYPE, reason: BACKORDER_REASON, unitCost: costPrice || 0,
           movementDate,
-        });
+        }));
       } else if (compensate) {
-        await writeShortfallCompensation({
-          productId, batchId, units: shortfall, saleId, cashierId, correlationId,
+        push("stock_movements", shortfallCompensationRow({
+          productId, batchId, units: shortfall, saleId, cashierId,
           referenceType: OVERSELL_REFERENCE_TYPE, reason: OVERSELL_COMPENSATION_REASON, unitCost: costPrice || 0,
           movementDate,
-        });
+        }));
       }
     }
   }

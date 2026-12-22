@@ -21,6 +21,7 @@ Schedule::command('admin:send-daily-summary')->dailyAt('08:00')->timezone('Afric
 Schedule::command('backups:prune')->dailyAt('03:00');
 Schedule::command('storefront:sweep-payment-intents')->hourly();
 Schedule::command('storefront:expire-unpaid-orders')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('storefront:alert-orphaned-sales')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('subscriptions:expire')->dailyAt('02:00');
 Schedule::command('subscriptions:remind')->dailyAt('10:00')->timezone('Africa/Lagos')->withoutOverlapping();
 Schedule::command('sync:prune-failures')->dailyAt('03:30');

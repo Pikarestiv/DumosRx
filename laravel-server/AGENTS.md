@@ -1692,6 +1692,83 @@ Despite the name, the gate does not read `X-App-Version`: it runs on every push 
 
 **Retire it** once no active device reports an `X-App-Version` below `0.0.42`: delete `LegacyServicesReturnGate`, its invocation in `normalizePushPayload()`, and `tests/Feature/LegacyServicesReturnGateTest.php`.
 
+## Online-order claims, snapshots and the duplicate guard (2026-12-23)
+
+Design: `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`
+(R1). Code: `app/Services/OnlineOrders/`, `OnlineOrderFulfilmentController`,
+`OnlineOrderDuplicateSaleController`, migration
+`2026_12_23_000001_add_fulfilment_claims_to_online_orders`.
+
+- **Claim lease.** `claim` / `claim/renew` / `claim/release` /
+  `claim/takeover` lock the `online_orders` row. A claim is live iff
+  `claim_token IS NOT NULL AND claim_expires_at >= now()`; nothing runs on
+  expiry. Lease 300 s from `now()` (PHP clock, never MySQL `NOW()`), renew
+  sets `min(now + 300, claimed_at + 1800)` and answers `claim_hold_limit` once
+  expiry already equals the hold end. A dead token never revives
+  (`claim_expired`), a foreign token is `claim_lost`, and a same user and
+  device re-claim mints a new token. `fulfilment_sale_id` is minted once.
+  Renewals are not written to `activity_logs` (one row a minute per open
+  dialog); claim, takeover, release, complete, cancel, recover, resume and
+  duplicate repair are.
+- **`complete`** checks, in order: replay (`fulfilled` with
+  `fulfilled_claim_token = token` returns the stored snapshot), `not_pending`,
+  `claim_lost`, `claim_expired`, then `FulfilmentSnapshotValidator` (422
+  `invalid_snapshot`). The validator compares the snapshot with the order
+  (sale id and `ONL-` number, store on every row, product lines by
+  product/quantity/unit price, services, totals, children belonging to the
+  sale, 256 KB, 50 lines) and refuses a batch that exists in another store. It
+  accepts a batch id the cloud has not received yet; the push authorizer
+  (A-287) still guards the movement when it lands. It never recomputes FEFO,
+  cost, tax or discounts. The stored snapshot gets `claim_token_hash`.
+- **Recording.** `Sale::created` stamps `sale_recorded_at` on the order whose
+  `fulfilment_sale_id` matches, or whose id follows `ONL-` (legacy). The
+  storefront keeps counting a `fulfilled` order with `sale_recorded_at` null as
+  reserved for `dumos.storefront.unrecorded_reservation_hours` (24) after
+  `fulfilled_at` (A-471). `sale_state` (`awaiting` under 10 minutes,
+  `orphaned`, `recorded`, `none`) is computed on read; orders fulfilled before
+  this migration have no `fulfilled_at` and read `none`.
+  `storefront:alert-orphaned-sales` (every 5 minutes) notifies the owner and
+  `manage_online_store` holders once per orphan (`orphan_notified_at`).
+- **Recovery.** `recover` is owner or `manage_online_store` (enforced);
+  `resume` is `process_sales` from `fulfilled_device_id` only. Both hand out
+  the stored snapshot; the till writes it with the original ids, so a second
+  copy is a resent insert and moves stock once.
+- **Permissions.** `OnlineOrderActor` resolves the acting user from
+  `X-Acting-User-Id` when they belong to the store, else the token user, and
+  checks a staff permission group first (as `StockBatchWriteGuard`). New-only
+  endpoints (takeover, recover, cancel, duplicate repair) always enforce.
+  `process_sales` on list/claim/complete and `void_refund_sales` on the legacy
+  `/fulfill` cancel go through `gate()`: log-only
+  (`online_order_permission_denial`) until
+  `ONLINE_ORDER_ENFORCE_PERMISSIONS=true`, then enforced for
+  `X-App-Version >= OnlineOrderActor::INTRODUCED_IN` (`0.0.44`); callers with
+  no version stay log-only until the shims retire.
+- **Old-app shims (retire on the device version census, design section 10
+  rollout steps 4 and 5).** A list call without `X-App-Version` sees a live
+  claim as `packed` (display only) and gets no claim fields. Legacy `/fulfill`
+  gets 409 `claimed` under any live claim, and otherwise stamps
+  `fulfilled_at`/`fulfilled_by_user_id`/`fulfilled_device_*` but no snapshot.
+  `ExpireUnpaidOnlineOrders` skips orders with a live claim.
+- **Duplicate guard at push.** `OnlineOrderDuplicateSaleGuard` (one per push)
+  refuses a `sales` INSERT whose `transaction_number` is `ONL-{order}` when
+  the order's authoritative sale is a different id: `fulfilment_sale_id` for
+  a claim-completed order, else the first `ONL-` sale already stored. It
+  records the sale in `online_order_duplicate_sales` (server-only; a table
+  rather than the spec's `duplicate_sale_ids` JSON column so child checks are
+  indexed), notifies the owner and managers once, and refuses that sale's
+  `sale_items`, `sale_services`, `sale_item_batches` and `stock_movements`
+  (`reference_id`) in that and later pushes, all with reason
+  `online_order_duplicate`. Keep this guard after the shims retire.
+  `duplicate-sales/{id}/verify` refuses with `sale_is_real` when the cloud
+  holds the sale; `repaired` stamps once and logs.
+- **Rollout tolerance.** Code reachable from old paths (sale hook, guard,
+  presenter, reservation query, notification stamping) checks
+  `OnlineOrderColumns::exist()` so it runs before the migration does.
+- **Claim refuses `sale_exists`** when a sale for the order already reached
+  the cloud while it is still `pending` (an old app recorded it and its
+  `/fulfill` never arrived), because a claimed sale would then be refused as a
+  duplicate.
+
 ## Known gotcha: MySQL timezone vs. Laravel's UTC clock
 
 See `.agents/AGENTS.md` §6 for the full writeup (Namecheap shared hosting's
@@ -1941,10 +2018,10 @@ theirs. Coverage: `tests/Feature/BackfillShowOnlineCommandTest.php`.
     signal that only moves a product a place or two. Revisit if owners see a
     much-returned product featured.
   - **Online orders are already in `sales`.** Fulfilling one at the till
-    (`client/lib/hooks/use-fulfill-online-order-mutation.ts`) inserts a local
-    `sales` row (`transaction_number` `ONL-<order id>`, `payment_status`
-    `completed`) and its `sale_items`, which sync up like any till sale;
-    `OnlineOrderController::markFulfilled()` only flips `order_status`. So the
+    (`client/lib/online-orders/sale-plan.ts`, applied after the server's
+    `complete`) inserts a local `sales` row (`transaction_number`
+    `ONL-<order id>`, `payment_status` `completed`) and its `sale_items`,
+    which sync up like any till sale; the server never creates a sale. So the
     ranking reads `sales` alone and must never add `online_order_items`
     (that would double-count every fulfilled order).
   - **No sales ⇒ exactly the old order** (every score is 0). Nothing is

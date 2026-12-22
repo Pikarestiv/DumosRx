@@ -156,30 +156,33 @@ export async function getOrCreateTargetBatchForProduct(
   const targets = await getAllActiveBatchesForProduct(productId);
   if (targets.length > 0) return targets[0];
 
+  const batch = await newTargetBatchRow(productId, options);
+  await createStockBatch(batch);
+  return batch;
+}
+
+// Pure: the row getOrCreateTargetBatchForProduct would insert, for callers that plan writes before making them.
+export async function newTargetBatchRow(
+  productId: string,
+  options: { unitCost: number; batchNumberPrefix?: string },
+): Promise<StockBatch & { batch_number: string; store_id?: string }> {
   // store_id is added to `products` via a schema migration rather than the base CREATE TABLE, so a device/test harness that hasn't (or doesn't n…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-inventory-ts-L517
   const productRows = await query<{ store_id: string | null }>(
     "SELECT store_id FROM products WHERE id = ?",
     [productId],
   ).catch(() => []);
-  const newBatchId = crypto.randomUUID();
-  const batchNumber = `${options.batchNumberPrefix || "ADJ"}-${new Date().toISOString().slice(0, 10)}`;
-  const batch: StockBatch = {
-    id: newBatchId,
+  const storeId = productRows[0]?.store_id;
+  return {
+    id: crypto.randomUUID(),
     product_id: productId,
-    batch_number: batchNumber,
+    batch_number: `${options.batchNumberPrefix || "ADJ"}-${new Date().toISOString().slice(0, 10)}`,
     quantity: 0,
     cost_price: options.unitCost,
-  };
-  const storeId = productRows[0]?.store_id;
-  await createStockBatch({
-    ...batch,
-    batch_number: batchNumber,
     // Only set explicitly when known — an explicit `store_id:
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-inventory-ts-L539
     ...(storeId ? { store_id: storeId } : {}),
-  });
-  return batch;
+  };
 }
 
 // The product's live quantity:

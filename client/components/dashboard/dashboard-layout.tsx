@@ -9,6 +9,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/lib/context/auth-context";
 import { FeedbackForm } from "@/components/feedback/feedback-form";
 import { OnlineOrdersModal } from "@/components/pos/online-orders-modal";
+import { useOnlineOrderAlerts } from "@/lib/hooks/use-online-order-alerts";
 import { GatedAssistantPanel } from "@/components/assistant/gated-assistant-panel";
 import { BroadcastBanner } from "./broadcast-banner";
 import { ImpersonationBanner } from "./impersonation-banner";
@@ -107,6 +108,7 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuth();
+  useOnlineOrderAlerts();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // Selectors, not a destructured whole-store call. See the comment in
   // useAutoLockTimer for why (this component wraps the entire app).

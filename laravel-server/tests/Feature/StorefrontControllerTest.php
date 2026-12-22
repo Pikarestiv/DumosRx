@@ -1022,6 +1022,8 @@ class StorefrontControllerTest extends TestCase
                 'user_id' => $recipient->id,
                 'title' => 'New Online Order',
                 'type' => 'online_order',
+                'store_id' => $this->storeA->id,
+                'online_order_id' => $response->json('order.id'),
             ]);
         }
     }

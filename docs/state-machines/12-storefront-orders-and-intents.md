@@ -1,6 +1,6 @@
 # State Machine 12: Storefront Entitlements, Orders & Payment Intents
 
-> Verified against code: `2026-12-05`
+> Verified against code: `2026-12-23`
 
 ## 1. Domain Context & Entities
 Public storefronts (`web/app/s/[store_slug]`) let customers browse catalogs, view branches, upload prescriptions, book services (Enterprise), and place orders via WhatsApp, pickup/pay-on-delivery, bank transfer, or Paystack/Flutterwave. Capabilities are computed dynamically from the store owner's subscription plan at read time (`StorefrontEntitlements`).
@@ -28,7 +28,10 @@ Key entities:
 - `fulfilment_method`: `'pickup'` | `'delivery'` (gated by `storefront->delivery_available`).
 - `payment_method`: `'in_store'` | `'transfer'` | `'paystack'` (gated by `StorefrontEntitlements::checkoutRefusal` + `storefront->pay_on_delivery`).
 - `payment_status`: `'pending'` | `'paid'` | `'failed'` | `'refunded'`.
-- `order_status`: `'pending'` | `'packed'` | `'fulfilled'` | `'cancelled'`.
+- `order_status`: `'pending'` | `'packed'` | `'fulfilled'` | `'cancelled'`. `packed` is never stored; it is only the display mask an app without `X-App-Version` sees for a live claim.
+- Claim (orthogonal to `order_status`): `claim_token`, `claimed_at`, `claim_expires_at`, `claimed_by_user_id`, `claimed_device_id`/`_label`. Live iff `claim_token IS NOT NULL AND claim_expires_at >= now()`, computed on read.
+- Fulfilment: `fulfilment_sale_id` (minted on first claim, never changed), `fulfilment_snapshot`, `fulfilled_at`/`_by_user_id`/`_device_id`/`_device_label`/`_claim_token`, `sale_recorded_at` (stamped by `Sale::created`), `recovered_*`, `orphan_notified_at`. `sale_state` is derived: `awaiting` (< 10 min), `orphaned`, `recorded`, `none`.
+- `online_order_duplicate_sales` (server-only): second `ONL-` sales refused at push and their refused child ids.
 
 ---
 
@@ -50,9 +53,12 @@ stateDiagram-v2
     IntentPaid --> IntentRefunded: Stock exhausted / item unavailable -> refundUnfulfillableCheckout()
 
     state "Fulfillment (online_orders)" as Fulfillment {
-        OrderPending --> OrderPacked: Staff packs items (pending qty commits availability)
-        OrderPacked --> OrderFulfilled: Picked up or delivered
-        OrderPending --> OrderCancelled: Cancelled
+        OrderPending --> OrderPending: claim / renew / release / lapse / takeover (claim fields only)
+        OrderPending --> OrderFulfilled: complete(live token + valid snapshot) | legacy /fulfill (no live claim)
+        OrderPending --> OrderCancelled: cancel (void_refund_sales, no foreign live claim) | expiry command (skips live claims)
+        OrderFulfilled --> SaleRecorded: till pushes sales row (sale_recorded_at)
+        OrderFulfilled --> SaleOrphaned: 10 min with no sale (alert only)
+        SaleOrphaned --> SaleRecorded: original till resumes or a manager recovers
     }
 ```
 
@@ -72,6 +78,9 @@ stateDiagram-v2
    - Inside `DB::transaction`, `placeOrder()` locks `Store` (`lockForUpdate`), re-runs `checkAvailability()` (check #2 of both `is_available` and tracked stock), locks `StorefrontPaymentIntent`, marks intent `'consumed'` with `online_order_id` and `consumed_at`, creates `online_orders` + `items`, notifies store staff, and dispatches `StorefrontOrderNotifier`.
    - If stock runs out, a product is marked unavailable (`is_available = false`), or a product disappears between payment and `placeOrder()`, `refundUnfulfillableCheckout()` verifies transaction ownership + cart fingerprint and automatically issues a gateway refund, marking intent `'refunded'`.
 
+4. **Server-first fulfilment (`OnlineOrderFulfilmentController`, 2026-12-23)**: the till claims, plans the sale locally without writing, sends `complete` with the snapshot, and writes the server's copy only after a 200. Recovery hands the same snapshot to the original till (`resume`) or a manager (`recover`). See `laravel-server/AGENTS.md`, "Online-order claims, snapshots and the duplicate guard".
+5. **Reservation (`availableQuantity`)**: unexpired, active batches of the branch (or with no store, A-473), minus `pending` lines and `fulfilled` lines whose sale has not reached the cloud within 24 h of `fulfilled_at` (A-471).
+
 ---
 
 ## 5. Invariants & Illegal States
@@ -79,12 +88,16 @@ stateDiagram-v2
 - **Invariant 2 (Cart Snapshot Integrity):** Paid intent items must match the submitted cart fingerprint; tampered carts fail verification.
 - **Invariant 3 (Plan Feature Isolation):** Public endpoints derive active checkout methods, services visibility, theme presets, and badge visibility from `StorefrontEntitlements` at read/checkout time—no silent tier bypasses.
 - **Invariant 4 (Subscription Isolation):** Storefront payments use `storefront_payment_intents`, never `payment_transactions`.
+- **Invariant 5 (One live claim):** the token column holds one value and every mutating call compares it under the row lock; a dead token never revives.
+- **Invariant 6 (One way to fulfil):** `fulfilled` is reached only through `complete` with the live token, or legacy `/fulfill` with no live claim.
+- **Invariant 7 (One sale per order):** the cloud keeps one `ONL-{order}` sale; a second is refused with all its children at push (`online_order_duplicate`).
 
 ---
 
 ## 6. Known Traps & Caveats
 1. **Webhook vs Redirect Race:** `verifyPaystackPayment()` falls back to gateway API verification if the webhook hasn't updated the intent before redirect callback returns.
-2. **Double Depletion on In-Store Settlement:** Ringing up a paid/pending online order separately at the POS without linking the online order deducts stock twice.
+2. **Double Depletion on In-Store Settlement:** Ringing up a paid/pending online order separately at the POS without linking the online order deducts stock twice. Not detectable; the POS Online Orders button makes the right path obvious.
+3. **Old-app phantom:** an old app writes its local sale before calling `/fulfill`, so a refused duplicate stays in that till's SQLite until a manager removes it there (POS banner, `repairPhantomSale`). Duplicates from before 2026-12-23 may already be in the cloud (KNOWN_BUGS).
 
 ---
 

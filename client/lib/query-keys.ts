@@ -169,6 +169,8 @@ export const queryKeys = {
     // Remote API data, not a local table: never invalidated by local
     // mutations, only ever refetched explicitly.
     all: () => resource(["online_orders"] as const, []),
+    list: (storeId: string | null) => resource(["online_orders", "list", storeId] as const, []),
+    pending: (storeId: string | null) => resource(["online_orders", "pending", storeId] as const, []),
   },
   paymentAccounts: {
     all: (storeId?: string) =>

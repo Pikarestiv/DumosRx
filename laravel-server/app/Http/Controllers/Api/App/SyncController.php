@@ -128,6 +128,7 @@ class SyncController extends Controller
         $conflicts = app(PushConflictResolver::class);
         $rowWriter = app(PushRowWriter::class);
         $normalizer = app(PushPayloadNormalizer::class);
+        $duplicateSales = new \App\Services\OnlineOrders\OnlineOrderDuplicateSaleGuard;
         $currentUser = $request->user();
         $currentStoreId = $currentUser ? $this->ownership()->resolvePushStoreId($request, $currentUser) : null;
         UserDeviceTracker::touch($request, $currentUser, $currentStoreId);
@@ -241,6 +242,19 @@ class SyncController extends Controller
                             'table_name' => $change['table_name'],
                             'record_id' => $recordId,
                             'reason' => 'draft_locked',
+                        ];
+
+                        continue;
+                    }
+
+                    if ($change['operation'] === 'INSERT'
+                        && $duplicateSales->refuses($change['table_name'], $payload, $recordId, $request, $currentStoreId)) {
+                        DB::commit();
+                        $failed[] = [
+                            'id' => $change['id'] ?? null,
+                            'table_name' => $change['table_name'],
+                            'record_id' => $recordId,
+                            'reason' => \App\Services\OnlineOrders\OnlineOrderDuplicateSaleGuard::REASON,
                         ];
 
                         continue;

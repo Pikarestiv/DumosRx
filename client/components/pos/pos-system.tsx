@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useState } from "react";
+import { PhantomSaleBanner } from "./phantom-sale-banner";
 import { useSearchParams } from "next/navigation";
 import type { SaleWithDetails } from "@/lib/types/sale";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -185,6 +186,7 @@ export function POSSystem() {
               : undefined
           }
         />
+        <PhantomSaleBanner />
 
         <div className="p-4 sm:p-6 sm:pt-3 sm:py-4 flex-1 overflow-hidden flex flex-col">
           <Tabs

@@ -7798,25 +7798,82 @@ fetched from the API, never synced into local SQLite — there is no
 `online_orders` table in `lib/db/schema.ts`. Fulfilling one is what turns it
 into local data.
 
-**`useFulfillOnlineOrderMutation` writes locally FIRST, in one
-`transaction()`, and only then calls the server. Don't re-invert that.** The
-original order (server first, local writes after) meant any failure in the
-local leg — a SQLite write error, the writer-tab lock, the app being killed
-mid-loop, one item of several throwing — left the order server-side
-`fulfilled` and therefore hidden from this modal's `pending`-only actionable
-list, with no sale recorded and stock never deducted: revenue missing from
-every report, inventory permanently overstated, silent and unrecoverable
-through the UI. Now a server failure is a retryable error with correct local
-books already queued in `_sync_queue`, and a local failure rolls back whole.
-The retry is only safe because the server rejects a non-`pending` transition
-with a 409. Full writeup: `docs/FIXED_BUGS.md` (SF-P2-5/SF-P3-6).
+**Server-first fulfilment (2026-12-23, online-order design R1; reverses the
+old "local first, don't re-invert" rule, decision D-4).** Fulfilling needs a
+live connection and a server claim; it is never done locally and queued
+(DEC-026). Flow (`lib/hooks/use-online-order-fulfilment.ts`):
 
-`apiClient.fulfillOnlineOrder()` sends `payment_confirmed: true` explicitly —
-the server no longer infers payment from fulfilment, and "Fulfill & Deduct
-Stock" is pressed at the counter as the goods are handed over and the money
-is taken. `GET /app/online-orders` is now bounded to 50 newest-first with a
-`has_more` flag; the modal renders whatever it's given, so a deeper history
-needs a real paginated view.
+1. **Claim** (`POST …/claim`): the server locks the order for this user and
+   till and returns a `claim_token`, a fixed `fulfilment_sale_id`, a 5-minute
+   lease and the 30-minute hold end. Server times are shifted onto the local
+   clock with `server_time` (`toLocalClaim`). The dialog renews every 60 s
+   while the tab is visible and someone touched the till in the last 5
+   minutes; a renew with no answer disables Confirm and says when the hold
+   ends. Close, sign-out, unmount and `pagehide` release with `keepalive`
+   (never queued).
+2. **Plan** (`lib/online-orders/sale-plan.ts`, `planOnlineOrderSale`): reads
+   only, and returns every row the sale will write with its id and
+   `created_at` (the snapshot). It reuses the POS writer through
+   `planSaleItemStock()` with a shared `SaleStockPlanContext`, so a later line
+   sees earlier lines' planned deductions and the batch they last touched, as
+   the sequential writer would. POS checkout still calls the combined
+   `recordSaleItemStock()`, which is now plan-then-`applySaleRows()`; the
+   equivalence test is `online-order-sale-plan.test.ts`. Ties on
+   `updated_at` in the old "most recent batch" fallback were arbitrary; the
+   plan resolves them to the batch last touched.
+3. **Complete** (`lib/online-orders/fulfilment.ts`, `completeAndApply`): the
+   attempt is saved in `localStorage["dumosrx.onlineOrderClaim.{storeId}"]`
+   first, then sent with the token. Only a 200 writes: `applySalePlan()`
+   inserts the server's copy of the snapshot verbatim in one `transaction()`
+   (no price, cost, tax, FEFO or setting is read). A 4xx forgets the attempt
+   and wrote nothing. No answer or a 5xx is "result unknown": nothing is
+   written and the same token is retried (`resolvePendingComplete`) before
+   this till claims anything else, and on every poll.
+4. **Recovery**: `resumeOwnFulfilments()` (run from the layout poll) finishes
+   this till's own confirmed fulfilments that have no local sale, via
+   `POST …/resume`. Managers recover another till's orphan with
+   `recoverOrphanedSale()`: sync first (`pullBeforeCount`), then
+   `POST …/recover`, then apply; a snapshot naming a batch this till does not
+   have refuses with `SnapshotRecordsMissingError` and writes nothing.
+   Identical ids make any second copy a resent insert on the server.
+
+**Alerts and access.** `useOnlineOrderAlerts()` (mounted in
+`DashboardLayout`) polls `GET /app/online-orders?status=pending` every 60 s,
+plus focus and reconnect, for the active store when the till is cloud-linked,
+online, the storefront is on and the user holds `process_sales`. It toasts
+(15 s, View) and chimes once per new order per till, using
+`localStorage["dumosrx.seenOnlineOrderIds.{storeId}"]`; the first run seeds
+silently except orders under 10 minutes old. The chime is on by default and
+per device (`lib/store/use-online-order-chime.ts`, Settings > Appearance); an
+autoplay refusal is swallowed. Badges: the POS header Online Orders button
+beside Held Sales, the sidebar POS item and the bottom-nav POS button, all
+from the same query (`50+` when `has_more`, muted offline). The count is the
+server's `pending` state; dismissing a notification changes nothing. Deep
+link: `/pos?panel=online-orders&order={id}`; the bell opens the order, or asks
+to switch store when the notification names another store.
+
+**List states.** `useOnlineOrdersList()` keys by store
+(`queryKeys.onlineOrders.list(storeId)`), refetches on open, sends
+`X-Store-Id` and the till headers (`syncHeaders`) on every online-order call,
+and the modal shows offline, loading, error and empty as different states;
+"No online orders found" only follows a successful empty answer. Cards show
+who holds a live claim ("Ada is handling this on Front till."), Take over for
+`manage_online_store`, Cancel for `void_refund_sales` (server-enforced), and
+"Sale not recorded" with Recover (managers) or "Ask a manager" for an
+orphaned fulfilment.
+
+**Blocked duplicate sales.** The server refuses a second `ONL-` sale and its
+children at push with reason `online_order_duplicate`, which this bundle
+treats as terminal. `PhantomSaleBanner` (POS) lists this till's refused
+duplicates that still exist locally; the owner or a `void_refund_sales`
+holder removes one with `repairPhantomSale()`: the server verifies it first,
+then one local transaction soft-deletes the sale and its children (batch
+quantities rebuild from movements), drops their queue entries and the
+quantity-only batch updates the deletes produced, rewinds the
+`stock_batches` pull window and reports back.
+
+`GET /app/online-orders` is bounded to 50 newest-first with `has_more`; a
+deeper history needs a real paginated view.
 
 **Booked services (2026-11-17).** A storefront order can carry service lines.
 The server returns them in `service_items` (each with `service.name`), never in
@@ -7824,8 +7881,8 @@ The server returns them in `service_items` (each with `service.name`), never in
 `laravel-server/AGENTS.md`, "Storefront service bookings". The modal lists them
 under the products with a "Booking" badge, the stock check ignores them, and
 fulfilment writes one `sale_services` row per line (name and price snapshotted
-from the order) in the same local transaction as the sale, with no stock
-movement (`use-fulfill-online-order-mutation.test.ts`). An older till that
+from the order) in the same snapshot and local transaction as the sale, with
+no stock movement (`online-order-sale-plan.test.ts`). An older till that
 fulfils a mixed order records the sale at the order's full total but without
 the service lines.
 

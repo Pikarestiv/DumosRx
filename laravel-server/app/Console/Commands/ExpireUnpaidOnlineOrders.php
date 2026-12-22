@@ -51,7 +51,8 @@ class ExpireUnpaidOnlineOrders extends Command
         return DB::transaction(function () use ($id) {
             $order = OnlineOrder::where('id', $id)->lockForUpdate()->first();
 
-            if (! $order || $order->order_status !== 'pending' || $order->ready_at !== null) {
+            if (! $order || $order->order_status !== 'pending' || $order->ready_at !== null
+                || (\App\Services\OnlineOrders\OnlineOrderColumns::exist() && $order->hasLiveClaim())) {
                 return null;
             }
 

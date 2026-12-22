@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Download, RotateCcw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildBlobFromRows } from "@/lib/utils/spreadsheet-io";
 import { downloadBlob } from "@/lib/utils/download-blob";
@@ -32,6 +32,10 @@ export function ImportResultStep({
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-medium">
+        <CheckCircle2 className="h-5 w-5 shrink-0" />
+        <span>Products imported</span>
+      </div>
       <p className="text-sm">
         <strong>{result.created}</strong> product(s) created,{" "}
         <strong>{result.updated}</strong> updated,{" "}
@@ -51,7 +55,7 @@ export function ImportResultStep({
       </p>
 
       <p className="text-xs text-muted-foreground">
-        Uploading to the cloud can take a few minutes; keep DumosRx open.
+        Saved on this device. Syncing to the cloud in the background; this can take a few minutes, so keep DumosRx open.
       </p>
 
       {failedRecounts.length > 0 && (

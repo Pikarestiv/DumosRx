@@ -191,7 +191,7 @@ describe("Phase 6: Import history and undo", () => {
     render(<ImportHistoryDialog open onOpenChange={vi.fn()} />);
 
     expect(await screen.findByText("perm.csv")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Undo imported stock and new products/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Undo import$/i })).toBeNull();
   });
 
   it("preserves a newly imported product if its fields were modified after the import", async () => {

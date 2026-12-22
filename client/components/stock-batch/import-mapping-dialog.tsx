@@ -318,7 +318,10 @@ export function ImportMappingDialog({
             onToggleCopy={toggleCopy}
             onFieldChoice={setFieldChoice}
             onToggleSuggestion={toggleSuggestion}
-            onBack={() => setStep("map-columns")}
+            onBack={() => {
+              resetOverrides();
+              setStep("map-columns");
+            }}
             onConfirmImport={() => void runImport()}
           />
         )}

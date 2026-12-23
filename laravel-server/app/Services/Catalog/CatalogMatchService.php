@@ -15,6 +15,8 @@ class CatalogMatchService
 
     private const IDENTITY = ['name', 'generic_name', 'strength', 'dosage_form', 'pack_size', 'barcode', 'nafdac_number', 'manufacturer'];
 
+    private const MAX_SPLITS = 10;
+
     private const RANK = [FamilyMatch::CONFLICT => 3, FamilyMatch::HIGH => 2, FamilyMatch::POSSIBLE => 1, FamilyMatch::NONE => 0];
 
     public function __construct(
@@ -100,7 +102,7 @@ class CatalogMatchService
     private function attach(CatalogObservation $observation, array $fields, CatalogProduct $family, FamilyMatch $familyMatch, array $forbidden): CatalogMatch
     {
         $conflicts = [];
-        foreach ($family->variants as $variant) {
+        foreach ($family->variants->sortBy(fn (CatalogVariant $v) => $v->split_from_id === null ? 0 : 1) as $variant) {
             $result = $this->matcher->matchVariant($fields, $variant->only(['pack_size', 'barcode', 'nafdac_number']));
             if ($result->outcome === VariantMatch::SAME && ! in_array($variant->id, $forbidden, true)) {
                 return $this->grouped($observation, $family, $variant, $familyMatch, $result->differences);
@@ -117,13 +119,18 @@ class CatalogMatchService
         }
 
         $variant = $this->builder->variant($family, $fields);
+        $split = [];
+        for ($hop = 0; in_array($variant->id, $forbidden, true) && $hop < self::MAX_SPLITS; $hop++) {
+            $variant = $this->builder->variant($family, $fields, $variant->id);
+            $split = ['split'];
+        }
         if (in_array($variant->id, $forbidden, true)) {
             return $this->store($observation, null, FamilyMatch::NONE, [
                 'decision' => 'different', 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => [$variant->id],
             ]);
         }
 
-        return $this->grouped($observation, $family, $variant, $familyMatch, []);
+        return $this->grouped($observation, $family, $variant, $familyMatch, $split);
     }
 
     private function grouped(CatalogObservation $observation, CatalogProduct $family, CatalogVariant $variant, FamilyMatch $familyMatch, array $variantDifferences): CatalogMatch

@@ -33,7 +33,7 @@ class CatalogEntryBuilder
         return $family->merged_into_id === null ? $family : (CatalogSurvivor::family($family->id) ?? $family);
     }
 
-    public function variant(CatalogProduct $family, array $observation): CatalogVariant
+    public function variant(CatalogProduct $family, array $observation, ?string $splitFrom = null): CatalogVariant
     {
         $fields = [
             'pack_size' => $observation['pack_size'] ?? null,
@@ -41,8 +41,8 @@ class CatalogEntryBuilder
             'nafdac_number' => $observation['nafdac_number'] ?? null,
         ];
         $variant = CatalogVariant::firstOrCreate(
-            ['identity_key' => CatalogIdentityKey::variant($family->identity_key, $fields)],
-            [...$fields, 'catalog_product_id' => $family->id, 'origin' => 'auto'],
+            ['identity_key' => CatalogIdentityKey::variant($family->identity_key, $fields + ['split' => $splitFrom])],
+            [...$fields, 'catalog_product_id' => $family->id, 'origin' => 'auto', 'split_from_id' => $splitFrom],
         );
         if ($variant->wasRecentlyCreated) {
             $this->storeValues('variant', $variant->id, $fields);

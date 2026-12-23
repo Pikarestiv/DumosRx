@@ -14,14 +14,28 @@ class CatalogDecisionApplier
 
     private ?Collection $preloaded = null;
 
+    /** @var array<string, list<CatalogDecision>> */
+    private array $index = [];
+
     public function preload(): void
     {
         $this->preloaded = $this->active()->get();
+        $this->index = [];
+        foreach ($this->preloaded as $decision) {
+            $keys = array_unique(array_filter(array_map(
+                fn ($key) => isset($key['store_id'], $key['store_product_id']) ? $key['store_id'].'|'.$key['store_product_id'] : null,
+                [$decision->target['observation'] ?? null, $decision->target['a']['observation'] ?? null, $decision->target['b']['observation'] ?? null],
+            )));
+            foreach ($keys as $key) {
+                $this->index[$key][] = $decision;
+            }
+        }
     }
 
     public function forget(): void
     {
         $this->preloaded = null;
+        $this->index = [];
     }
 
     /**
@@ -100,7 +114,7 @@ class CatalogDecisionApplier
 
     private function decisionsFor(array $key): Collection
     {
-        $decisions = $this->preloaded ?? $this->active()->where(function ($q) use ($key) {
+        $decisions = $this->preloaded !== null ? collect($this->index[$key[0].'|'.$key[1]] ?? []) : $this->active()->where(function ($q) use ($key) {
             foreach (['target->observation', 'target->a->observation', 'target->b->observation'] as $path) {
                 $q->orWhere(fn ($w) => $w->where("{$path}->store_id", $key[0])->where("{$path}->store_product_id", $key[1]));
             }

@@ -14,17 +14,20 @@ class CatalogCandidateFinder
     private const MIN_BARCODE_LENGTH = 8;
 
     /**
-     * @return Collection<int, CatalogProduct> with `variants` loaded (merged variants excluded)
+     * @return Collection<int, CatalogProduct>
      */
     public function families(array $observation, string $familyKey): Collection
     {
         $ids = CatalogProduct::where('identity_key', $familyKey)->pluck('id');
 
-        $lead = CatalogNormalizer::leadWord($observation['name'] ?? null);
-        if ($lead !== '') {
+        $leads = array_values(array_unique(array_filter([
+            CatalogNormalizer::leadWord($observation['name'] ?? null),
+            CatalogNormalizer::leadWord($observation['generic_name'] ?? null),
+        ])));
+        if ($leads !== []) {
             $strength = CatalogNormalizer::strength($observation['strength'] ?? null);
-            $ids = $ids->merge(CatalogProduct::where('name_key', $lead)
-                ->whereIn('strength_key', array_unique([$strength, '']))
+            $ids = $ids->merge(CatalogProduct::whereIn('name_key', $leads)
+                ->when($strength !== '', fn ($q) => $q->whereIn('strength_key', [$strength, '']))
                 ->whereNull('merged_into_id')
                 ->orderBy('id')->limit(self::LIMIT)->pluck('id'));
         }
@@ -44,7 +47,7 @@ class CatalogCandidateFinder
     private function identifierFamilyIds(array $observation): Collection
     {
         $digits = CatalogNormalizer::barcode($observation['barcode'] ?? null) ?? '';
-        $barcodes = strlen($digits) >= self::MIN_BARCODE_LENGTH ? array_unique([trim((string) $observation['barcode']), $digits]) : [];
+        $barcodes = strlen($digits) >= self::MIN_BARCODE_LENGTH ? $this->barcodeForms(trim((string) $observation['barcode']), $digits) : [];
         $nrn = NafdacProduct::normalizeNrn($observation['nafdac_number'] ?? null);
         $nrn = NafdacProduct::isValidNormalizedNrn($nrn) ? $nrn : null;
         if ($barcodes === [] && $nrn === null) {
@@ -62,5 +65,19 @@ class CatalogCandidateFinder
         })->orderBy('id')->limit(self::LIMIT)->get(['id', 'catalog_product_id', 'merged_into_id'])
             ->map(fn (CatalogVariant $v) => $v->merged_into_id === null ? $v->catalog_product_id : CatalogSurvivor::variant($v->id)?->catalog_product_id)
             ->filter();
+    }
+
+    /** @return list<string> */
+    private function barcodeForms(string $raw, string $digits): array
+    {
+        $trimmed = ltrim($digits, '0');
+        $forms = [$raw, $digits, $trimmed];
+        foreach (CatalogMatcher::GTIN_LENGTHS as $length) {
+            if (strlen($trimmed) <= $length) {
+                $forms[] = str_pad($trimmed, $length, '0', STR_PAD_LEFT);
+            }
+        }
+
+        return array_values(array_unique($forms));
     }
 }

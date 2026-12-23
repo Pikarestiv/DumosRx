@@ -67,6 +67,30 @@ class CatalogFieldResolverTest extends TestCase
         $this->assertSame('resolved', $this->resolver()->resolve(CatalogProduct::sole())['strength']['state']);
     }
 
+    public function test_single_store_rename_resolves_to_the_new_value(): void
+    {
+        $observation = $this->observe('a', ['manufacturer' => 'GSK']);
+        $this->matcher()->matchObservation($observation);
+        $observation->update(['manufacturer' => 'Haleon']);
+        $this->matcher()->rebuild();
+
+        $manufacturer = $this->resolver()->resolve(CatalogProduct::sole())['manufacturer'];
+
+        $this->assertSame(['resolved', 'Haleon', 'Store'], [$manufacturer['state'], $manufacturer['value'], $manufacturer['source']]);
+        $this->assertSame(['Haleon'], array_column($manufacturer['values'], 'value'));
+    }
+
+    public function test_store_field_values_are_the_fallback_when_no_observation_is_live(): void
+    {
+        $observation = $this->observe('a', ['manufacturer' => 'GSK']);
+        $this->matcher()->matchObservation($observation);
+        $observation->update(['removed_at' => now()]);
+
+        $manufacturer = $this->resolver()->resolve(CatalogProduct::sole())['manufacturer'];
+
+        $this->assertSame(['resolved', 'GSK', 'Store'], [$manufacturer['state'], $manufacturer['value'], $manufacturer['source']]);
+    }
+
     public function test_category_ignores_store_and_suggestions_and_falls_back_to_uncategorised(): void
     {
         $family = $this->family();

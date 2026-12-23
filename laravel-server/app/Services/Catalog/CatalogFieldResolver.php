@@ -42,10 +42,10 @@ class CatalogFieldResolver
             ? $owner->variants()->whereNull('merged_into_id')->get(['id', 'greenbook_product_id'])
             : collect([$owner]);
 
-        $candidates = $this->stored($isFamily ? 'product' : 'variant', $owner->id)
-            ->merge($this->nafdac($variants))
-            ->merge($this->observed($variants->pluck('id')->all()))
-            ->whereIn('field', $fields);
+        $observed = $this->observed($variants->pluck('id')->all());
+        $stored = $this->stored($isFamily ? 'product' : 'variant', $owner->id)
+            ->when($observed->isNotEmpty(), fn (Collection $c) => $c->where('source', '!=', 'Store'));
+        $candidates = $stored->merge($this->nafdac($variants))->merge($observed)->whereIn('field', $fields);
 
         $resolved = [];
         foreach ($fields as $field) {

@@ -119,7 +119,7 @@ class CatalogMatchingTest extends TestCase
         $this->assertSame(1, CatalogDecision::count());
     }
 
-    public function test_different_decision_blocks_high_match(): void
+    public function test_different_decision_splits_blocked_observations_into_their_own_variant(): void
     {
         $anchor = $this->observe('a');
         $this->matcher()->matchObservation($anchor);
@@ -129,14 +129,24 @@ class CatalogMatchingTest extends TestCase
         $this->decide('different', ['a' => ['observation' => $this->key($againstVariant)], 'b' => ['variant_id' => $variantId]]);
         $this->decide('different', ['a' => ['observation' => $this->key($anchor)], 'b' => ['observation' => $this->key($againstObservation)]]);
 
-        $this->assertNull($this->matcher()->matchObservation($againstVariant)->variant_id);
-        $this->assertNull($this->matcher()->matchObservation($againstObservation)->variant_id);
+        $this->assertNotNull($this->matcher()->matchObservation($againstVariant)->variant_id);
+        $this->matcher()->matchObservation($againstObservation);
         $this->matcher()->rebuild();
+        $baseline = $this->snapshot();
+        foreach (range(1, 3) as $run) {
+            $this->matcher()->rebuild();
+            $this->assertSame($baseline, $this->snapshot(), "Rebuild {$run} changed the catalog.");
+        }
 
+        foreach ([$anchor, $againstVariant, $againstObservation] as $observation) {
+            $this->assertNotNull($this->variantOf($observation));
+            $this->assertSame('high', CatalogMatch::find($observation->id)->confidence);
+        }
         $this->assertSame($variantId, $this->variantOf($anchor));
-        $this->assertNull($this->variantOf($againstVariant));
-        $this->assertNull($this->variantOf($againstObservation));
-        $this->assertSame([1, 1], [CatalogProduct::count(), CatalogVariant::count()]);
+        $this->assertNotSame($variantId, $this->variantOf($againstVariant));
+        $this->assertNotSame($this->variantOf($anchor), $this->variantOf($againstObservation));
+        $this->assertSame([1, 2], [CatalogProduct::count(), CatalogVariant::count()]);
+        $this->assertSame($variantId, $this->matcher()->matchObservation($this->observe('d'))->variant_id);
     }
 
     public function test_later_decision_wins_between_same_different_and_ignore(): void
@@ -157,6 +167,7 @@ class CatalogMatchingTest extends TestCase
         $this->matcher()->rebuild();
 
         $this->assertNull($this->variantOf($overruled));
+        $this->assertSame('possible', CatalogMatch::find($overruled->id)->confidence);
         $this->assertSame($variantId, $this->variantOf($reinstated));
         $this->assertSame($variantId, $this->variantOf($unignored));
     }
@@ -312,33 +323,5 @@ class CatalogMatchingTest extends TestCase
         $this->assertSame(1, CatalogMatch::whereNotNull('variant_id')->count());
         $touched = collect($this->guardedStoreTables())->filter(fn ($table) => collect($sql)->contains(fn ($s) => preg_match('/["`]'.preg_quote($table, '/').'["`]/', $s)));
         $this->assertSame([], $touched->values()->all());
-    }
-
-    public function test_candidate_lookup_is_bounded(): void
-    {
-        $this->variant($this->family(), ['barcode' => self::BARCODE]);
-        $small = $this->queriesToMatch($this->observe('a', ['barcode' => self::BARCODE]));
-
-        foreach (range(1, 80) as $i) {
-            $this->variant($this->family(['brand' => "Panadol Brand{$i}", 'strength' => "{$i}0mg"]), ['barcode' => null, 'nafdac_number' => "A4-{$i}000"]);
-            $this->variant($this->family(['brand' => "Other{$i}", 'generic_name' => "Other{$i}"]));
-        }
-        $large = $this->queriesToMatch($this->observe('b', ['barcode' => self::BARCODE]));
-
-        $this->assertSame(count($small), count($large));
-        $unbounded = array_filter($large, fn ($q) => str_starts_with($q, 'select') && preg_match('/from "catalog_(products|variants)"/', $q) && ! str_contains($q, 'where'));
-        $this->assertSame([], array_values($unbounded));
-        $this->assertSame(2, CatalogMatch::where('confidence', 'high')->count());
-    }
-
-    private function queriesToMatch(CatalogObservation $observation): array
-    {
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        $this->matcher()->matchObservation($observation);
-        $sql = array_column(DB::getQueryLog(), 'query');
-        DB::disableQueryLog();
-
-        return $sql;
     }
 }

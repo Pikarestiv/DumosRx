@@ -16,12 +16,17 @@ class CatalogIdentityKey
 
     public static function variant(string $familyKey, array $fields): string
     {
-        return self::hash([
+        $parts = [
             $familyKey,
             CatalogNormalizer::packSize($fields['pack_size'] ?? null),
             CatalogNormalizer::barcode($fields['barcode'] ?? null) ?? '',
             CatalogNormalizer::name($fields['nafdac_number'] ?? null),
-        ]);
+        ];
+        if (($fields['split'] ?? '') !== '') {
+            $parts[] = ['split' => (string) $fields['split']];
+        }
+
+        return self::hash($parts);
     }
 
     private static function hash(array $parts): string

@@ -38,4 +38,18 @@ class CatalogIdentityKeyTest extends TestCase
         $this->assertNotSame($base, CatalogIdentityKey::variant(CatalogIdentityKey::family(['brand' => 'y']), ['pack_size' => '10x10', 'barcode' => '6001', 'nafdac_number' => 'A4-1234']));
         $this->assertNotSame($base, CatalogIdentityKey::variant($family, ['pack_size' => '10x10', 'barcode' => '', 'nafdac_number' => 'A4-1234']));
     }
+
+    public function test_split_variant_key_is_stable_distinct_and_leaves_unsplit_keys_unchanged(): void
+    {
+        $family = CatalogIdentityKey::family(['brand' => 'x']);
+        $fields = ['pack_size' => '12', 'barcode' => '', 'nafdac_number' => null];
+        $legacy = hash('sha256', json_encode([$family, '12', '', ''], JSON_UNESCAPED_UNICODE));
+
+        $this->assertSame($legacy, CatalogIdentityKey::variant($family, $fields));
+        $this->assertSame($legacy, CatalogIdentityKey::variant($family, $fields + ['split' => null]));
+        $split = CatalogIdentityKey::variant($family, $fields + ['split' => 'variant-1']);
+        $this->assertNotSame($legacy, $split);
+        $this->assertSame($split, CatalogIdentityKey::variant($family, $fields + ['split' => 'variant-1']));
+        $this->assertNotSame($split, CatalogIdentityKey::variant($family, $fields + ['split' => 'variant-2']));
+    }
 }

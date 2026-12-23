@@ -7,6 +7,7 @@ use App\Models\InventoryUnitConflict;
 use App\Models\OnlineOrder;
 use App\Models\OnlineOrderUnitAllocation;
 use App\Models\Product;
+use App\Services\Units\UnitAvailability;
 use Illuminate\Support\Facades\DB;
 
 class UnitAllocationService
@@ -23,6 +24,8 @@ class UnitAllocationService
     /** @param list<array{online_order_item_id: string, inventory_unit_id: string, picked_by?: string}> $units */
     public function allocate(string $storeId, string $orderId, string $token, array $units, OnlineOrderActor $actor): array
     {
+        UnitAvailability::warmSchemaFlags();
+
         return DB::transaction(function () use ($storeId, $orderId, $token, $units, $actor) {
             $order = $this->claims->lock($storeId, $orderId);
             $this->claims->assertPending($order);

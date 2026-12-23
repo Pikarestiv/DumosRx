@@ -42,6 +42,14 @@ class UnitAvailability
         return self::$enabled ??= Schema::hasColumn('products', 'unit_tracking');
     }
 
+    public static function warmSchemaFlags(): void
+    {
+        self::enabled();
+        self::allocationsEnabled();
+        OnlineOrderColumns::exist();
+        OnlineOrderColumns::notificationColumnsExist();
+    }
+
     /** @return list<string> */
     public function liveVerifiedIds(string $storeId, string $productId): array
     {

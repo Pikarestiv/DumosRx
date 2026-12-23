@@ -3,6 +3,7 @@
 namespace App\Services\OnlineOrders;
 
 use App\Models\OnlineOrder;
+use App\Services\Units\UnitAvailability;
 use Illuminate\Support\Facades\DB;
 
 class OnlineOrderCompletionService
@@ -17,6 +18,8 @@ class OnlineOrderCompletionService
     /** @return array{order: OnlineOrder, snapshot: array, replayed: bool} */
     public function complete(string $storeId, string $orderId, string $token, bool $paymentConfirmed, mixed $snapshot, OnlineOrderActor $actor): array
     {
+        UnitAvailability::warmSchemaFlags();
+
         $result = DB::transaction(function () use ($storeId, $orderId, $token, $paymentConfirmed, $snapshot, $actor) {
             $order = $this->claims->lock($storeId, $orderId);
 

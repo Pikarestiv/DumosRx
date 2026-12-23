@@ -1798,7 +1798,7 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
 - **Settlement** (`UnitIdentityService::settleUnits`) runs after
   `applyStockBatchDeltas`, inside the outer transaction, for every device the
   push touched and every key it holds or held, sorted, each key in its own
-  savepoint (a failure is logged and swept by `inventory-units:settle`, daily
+  savepoint (a failure is logged and swept by `inventory-units:settle`, every five minutes
   03:15). Holder: the current holder if live, else a continuation naming it
   (transfer handover), else the earliest-registered live candidate. Other live
   candidates open a conflict; a conflict whose holder left before the
@@ -1838,7 +1838,7 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
 - **Settlement retries.** Each identity key, sold-twice check and reservation
   check settles in its own transaction. If one throws, it is logged and
   reported, and the device's `identity_status` goes back to `NULL` (with a
-  `_version` bump), so the daily `inventory-units:settle` sweep, which takes
+  `_version` bump), so the `inventory-units:settle` sweep (every five minutes), which takes
   `identity_status IS NULL` devices, settles it again.
 - **Lock order for devices.** `allocate` and `complete` lock the order row,
   then every device the request names (`FulfilmentDeviceValidator::lockUnits`,

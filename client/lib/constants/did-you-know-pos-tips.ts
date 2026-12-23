@@ -103,4 +103,13 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Open Online Orders",
     gate: { key: "canUseEcommerce", planLabel: "Pro & Enterprise" },
   },
+  {
+    id: "pos-calculator",
+    title: "Work out sums right on the till",
+    description:
+      "Tap the calculator icon in the POS header or checkout (Alt + C on a computer). Drop in the cart total, take 10% off, copy the answer. It never changes the sale and works offline.",
+    permission: "process_sales",
+    href: "/pos",
+    actionLabel: "Open POS",
+  },
 ];

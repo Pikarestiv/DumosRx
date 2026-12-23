@@ -13,6 +13,7 @@ import { POSMainTabNav } from "./pos-main-tab-nav";
 import { POSTransactionHistory } from "./pos-transaction-history";
 import { POSMobileSearch } from "./pos-mobile-search";
 import { POSDialogs } from "./pos-dialogs";
+import { PosCalculatorHost } from "./calculator/pos-calculator-host";
 import { POSCartPanels } from "./pos-cart-panels";
 import { SpotSourceDialog } from "./spot-source-dialog";
 import { BarcodeDisambiguationDialog } from "./barcode-disambiguation-dialog";
@@ -72,13 +73,8 @@ export function POSSystem() {
     canUseSmartSuggestions,
     withRestriction,
     suggestions,
-    requirePaymentAccount,
-    requireSaleNotes,
-    enabledPaymentMethods,
-    paymentMethod,
-    setPaymentMethod,
-    amountPaid,
-    setAmountPaid,
+    requirePaymentAccount, requireSaleNotes, enabledPaymentMethods,
+    paymentMethod, setPaymentMethod, amountPaid, setAmountPaid,
     selectedAccountId,
     setSelectedAccountId,
     paymentSplits,
@@ -329,6 +325,7 @@ export function POSSystem() {
       />
       {isMobileScannerOpen && <POSScanModeHost pos={pos} />}
       <POSDialogs {...posDialogProps} />
+      <PosCalculatorHost cartTotal={total} currencyCode={storeProfile?.currency} />
       <SpotSourceDialog
         open={spotSourceProduct !== null}
         onOpenChange={(open) => !open && setSpotSourceProduct(null)}

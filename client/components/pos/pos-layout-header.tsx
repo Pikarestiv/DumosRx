@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { OnlineOrdersButton } from "./online-orders-button";
+import { CalculatorButton } from "./calculator/calculator-button";
 import {
   ChevronLeft,
   Maximize,
@@ -79,7 +80,7 @@ export function POSLayoutHeader({
   }, [setFullscreen]);
 
   return (
-    <header className="h-auto min-h-16 py-3 bg-background flex items-center px-4 sm:px-6 sticky top-0 z-10 shrink-0 border-b border-border/50">
+    <header data-pos-header="" className="h-auto min-h-16 py-3 bg-background flex items-center px-4 sm:px-6 sticky top-0 z-10 shrink-0 border-b border-border/50">
       {/* Left side: Title and Back button */}
       <div className="flex items-center gap-3">
         <Button
@@ -152,6 +153,8 @@ export function POSLayoutHeader({
 
       {/* Right side: Actions */}
       <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+        <CalculatorButton />
+
         {/* Fullscreen toggle (Desktop only): — docs/CLIENT_COMMENTS.md#block-components-pos-pos-layout-header-tsx-L180 */}
         <Button
           variant="outline"

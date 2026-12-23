@@ -123,7 +123,7 @@ export function POSCartPanels(props: POSCartPanelsProps) {
   return (
     <>
       {/* Right: customer + cart, full page height (Desktop only) */}
-      <div className="hidden lg:flex lg:w-[380px] xl:w-[420px] shrink-0 flex-col bg-background border-l border-border overflow-hidden h-full">
+      <div data-pos-cart-column="" className="hidden lg:flex lg:w-[380px] xl:w-[420px] shrink-0 flex-col bg-background border-l border-border overflow-hidden h-full">
         <POSCustomerSelector
           selectedCustomer={selectedCustomer}
           customers={customers}

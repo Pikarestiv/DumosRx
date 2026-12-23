@@ -8788,6 +8788,15 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
   - `<QuickCashTender />` displays smart tender chips (`Exact`, rounded bill denominations such as ₦1,000, ₦2,000, ₦5,000) for rapid cash handling.
   - In `PaymentSplits`, when splits under-cover the total, the exact shortfall is shown alongside a 1-click **"Cover Remaining ({shortage})"** button that fills the remaining balance into the split automatically.
 
+## POS Calculator (`components/pos/calculator/`)
+
+- Design handoff: `refs/UI-UX-focused-redesigns/dumosrx-pos-calculator/CLAUDE-CODE-PROMPT.md` (mockup hex colours are stand-ins; the UI uses `primary`, `muted`, `destructive` and `background` tokens).
+- Maths lives in `lib/pos/calculator/` and is pure: `calculator-math.ts` evaluates the key tokens as exact BigInt rationals (no float drift, no mathjs dependency), rounds answers to 12 significant digits, reports division by zero and results over 18 integer digits as safe states instead of `Infinity`/exponents; `calculator-input.ts` holds the key-press rules (operator replaces operator, one decimal point, 12 digits per number, `×` inserted after `%`, after `=` a digit starts fresh and an operator continues). A percent that is a whole `+`/`−` term is relative to the running total (`7250 − 10%` = 6525); anywhere else it is `/100`. Only strings matching a plain decimal are ever inserted.
+- State is `lib/store/use-pos-calculator.ts` (Zustand, memory only, never synced or written to storage). `clearLocalDrafts()` resets it, so sign-out, sign-in and store switch clear the sum and history on shared tills.
+- `PosCalculatorHost` (mounted once in `pos-system.tsx`) renders a non-modal, draggable `<section aria-label="Calculator">` portalled to `body` on `md+`, and a vaul bottom sheet below. The panel deliberately has no `role="dialog"`, because `useBarcodeWedge` stands down while any dialog is open. It carries `data-keeps-modal-open`, which `ResponsiveModal` honours so pressing keys never dismisses checkout. `ResponsiveModal` gained `headerActions` for the checkout button.
+- Focus: opening never moves focus, and key buttons `preventDefault` on `mousedown`, so the search field keeps focus for scans. Physical keys only reach the calculator when its display is focused, and `useCalculatorKeyboard` holds them for `WEDGE_MAX_KEY_GAP_MS + 30` ms, discarding a burst of `WEDGE_MIN_CODE_LENGTH`+ keys as a scan (the wedge consumes the Enter). Inside the desktop checkout dialog the Radix focus trap keeps the display from taking focus, so keyboard entry there is mouse/touch only.
+- Alt + C toggles it (matched on `event.code` because macOS turns Alt + C into `ç`).
+
 ## Barcode Scanning on the POS
 
 - **Camera scan mode (`components/pos/scan-mode/`, 2026-12-19, phase 1 of

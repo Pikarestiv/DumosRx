@@ -126,4 +126,20 @@ describe("clearLocalDrafts", () => {
     expect(useStockAdjustmentDraftStore.getState().drafts).toEqual({});
     expect(useStockAdjustmentDraftStore.getState().note).toBe("");
   });
+
+  it("forgets the calculator's sum and history so the next person on a shared till starts clean", async () => {
+    const { usePosCalculator } = await import("@/lib/store/use-pos-calculator");
+    const { clearLocalDrafts } = await import("@/lib/utils/clear-local-drafts");
+    const calculator = usePosCalculator.getState();
+    for (const key of ["9", "+", "1", "="] as const) calculator.press(key);
+    calculator.press("5");
+    calculator.toggle();
+
+    clearLocalDrafts({ preserveStoreAudit: true });
+
+    const after = usePosCalculator.getState();
+    expect(after.history).toEqual([]);
+    expect(after.calc.tokens).toEqual([]);
+    expect(after.isOpen).toBe(false);
+  });
 });

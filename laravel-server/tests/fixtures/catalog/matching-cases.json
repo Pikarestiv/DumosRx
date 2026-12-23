@@ -135,8 +135,8 @@
     },
     {
       "case": "shared_barcode_with_unrelated_name_is_possible_not_high",
-      "observation": {"name": "Emzor Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcode": "2000000012345"},
-      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["2000000012345"]},
+      "observation": {"name": "Emzor Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcode": "6151100012340"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["6151100012340"]},
       "confidence": "possible",
       "differences": ["name"]
     },
@@ -166,6 +166,83 @@
       "observation": {"name": "", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
       "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
       "confidence": "none",
+      "differences": ["name"]
+    },
+    {
+      "case": "mixtard_30_vs_50_sharing_a_barcode_is_possible_not_high",
+      "observation": {"name": "Mixtard 30 100IU/ml", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection", "barcode": "5000123456789"},
+      "family": {"brand": "Mixtard 50", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection", "barcodes": ["5000123456789"]},
+      "confidence": "possible",
+      "differences": ["name", "name_number"]
+    },
+    {
+      "case": "mixtard_30_vs_50_without_identifiers_is_none",
+      "observation": {"name": "Mixtard 30", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
+      "family": {"brand": "Mixtard 50", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
+      "confidence": "none",
+      "differences": ["name", "name_number"]
+    },
+    {
+      "case": "omega_3_vs_omega_3_6_9_sharing_a_barcode_is_possible_not_high",
+      "observation": {"name": "Omega 3", "generic_name": "Fish Oil", "strength": "1000mg", "dosage_form": "Capsules", "barcode": "5000123456789"},
+      "family": {"brand": "Omega 3-6-9", "generic_name": "Fish Oil", "strength": "1000mg", "dosage_form": "Capsules", "barcodes": ["5000123456789"]},
+      "confidence": "possible",
+      "differences": ["name", "name_number"]
+    },
+    {
+      "case": "vitamin_b_6_vs_b_12_is_possible_not_high",
+      "observation": {"name": "Vitamin B 6", "generic_name": "", "strength": "100mcg", "dosage_form": "Tablets"},
+      "family": {"brand": "Vitamin B 12", "generic_name": "", "strength": "100mcg", "dosage_form": "Tablets"},
+      "confidence": "possible",
+      "differences": ["generic_name_missing", "name", "name_number"]
+    },
+    {
+      "case": "l_carnitine_vs_carnitine_keeps_the_letter_and_is_possible",
+      "observation": {"name": "L-Carnitine", "generic_name": "", "strength": "500mg", "dosage_form": "Capsules"},
+      "family": {"brand": "Carnitine", "generic_name": "", "strength": "500mg", "dosage_form": "Capsules"},
+      "confidence": "possible",
+      "differences": ["generic_name_missing", "name"]
+    },
+    {
+      "case": "strength_and_pack_words_in_name_are_ignored",
+      "observation": {"name": "Panadol Extra 0.5 g 2x10 12s Tablets", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets"},
+      "confidence": "high",
+      "differences": []
+    },
+    {
+      "case": "matching_barcode_with_different_nafdac_number_is_conflict",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets", "barcode": "5000158062405", "nafdac_number": "B4-9999"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["5000158062405"], "nafdac_numbers": ["A41234"]},
+      "confidence": "conflict",
+      "differences": ["nafdac_number"]
+    },
+    {
+      "case": "restricted_circulation_gtin8_in_house_code_is_not_an_identifier",
+      "observation": {"name": "Paracetamol Emzor", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcode": "20000004"},
+      "family": {"brand": "", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["20000004"]},
+      "confidence": "possible",
+      "differences": ["name"]
+    },
+    {
+      "case": "restricted_circulation_ean13_prefix_2_is_not_an_identifier",
+      "observation": {"name": "Emzor Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcode": "2000000012346"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["2000000012346"]},
+      "confidence": "none",
+      "differences": ["name"]
+    },
+    {
+      "case": "bad_checksum_barcode_is_not_an_identifier",
+      "observation": {"name": "Emzor Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcode": "5000158062406"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["5000158062406"]},
+      "confidence": "none",
+      "differences": ["name"]
+    },
+    {
+      "case": "upc_12_and_its_ean_13_form_are_one_identifier",
+      "observation": {"name": "Emzor Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcode": "036000291452"},
+      "family": {"brand": "Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["0036000291452"]},
+      "confidence": "high",
       "differences": ["name"]
     }
   ],
@@ -246,6 +323,27 @@
       "variant": {"pack_size": "12", "barcode": "1234"},
       "outcome": "new_variant",
       "differences": ["pack_size_missing", "barcode_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "restricted_circulation_in_house_code_is_not_a_variant_identifier",
+      "observation": {"pack_size": "", "barcode": "20000004"},
+      "variant": {"pack_size": "12", "barcode": "20000004"},
+      "outcome": "new_variant",
+      "differences": ["pack_size_missing", "barcode_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "bad_checksum_barcode_is_not_a_variant_identifier",
+      "observation": {"pack_size": "", "barcode": "5000158062406"},
+      "variant": {"pack_size": "12", "barcode": "5000158062406"},
+      "outcome": "new_variant",
+      "differences": ["pack_size_missing", "barcode_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "upc_12_and_its_ean_13_form_are_the_same_variant",
+      "observation": {"pack_size": "", "barcode": "036000291452"},
+      "variant": {"pack_size": "12", "barcode": "0036000291452"},
+      "outcome": "same",
+      "differences": ["pack_size_missing", "nafdac_number_missing"]
     }
   ]
 }

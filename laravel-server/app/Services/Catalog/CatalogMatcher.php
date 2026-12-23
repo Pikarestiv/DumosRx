@@ -10,7 +10,11 @@ class CatalogMatcher
 
     public const NAME_POSSIBLE_THRESHOLD = 0.5;
 
-    public const MIN_BARCODE_LENGTH = 8;
+    public const GTIN_LENGTHS = [8, 12, 13, 14];
+
+    public const RESTRICTED_GTIN8_PREFIX = '/^[02]/';
+
+    public const RESTRICTED_GTIN13_PREFIX = '/^(?:2|0[24])/';
 
     public const SUFFIX_TOKENS = [
         'ds', 'ts', 'forte', 'extra', 'xtra', 'plus', 'max', 'strong', 'super', 'advance', 'advanced',
@@ -18,7 +22,11 @@ class CatalogMatcher
         'night', 'day', 'cold', 'flu', 'sinus', 'sr', 'xr', 'cr', 'er', 'mr', 'la', 'xl', 'od',
     ];
 
-    private const NOISE_TOKENS = ['and', 'with', 'mg', 'mcg', 'ug', 'g', 'kg', 'ml', 'l', 'iu'];
+    private const NOISE_TOKENS = ['and', 'with'];
+
+    private const UNIT_TOKENS = ['mg', 'mcg', 'ug', 'g', 'kg', 'ml', 'l', 'iu', 'pct', 's'];
+
+    private const MEASURE_PATTERN = '/^(?:\d+(?:p\d+)?(?:mg|mcg|ug|g|kg|ml|l|iu|pct|s)|\d*x\d+)$/';
 
     private const MATCH = 'match';
 
@@ -38,10 +46,9 @@ class CatalogMatcher
         $nameTokens = $this->nameTokens($observation['name'] ?? null);
         $familyTokens = $this->nameTokens(($family['brand'] ?? '') !== '' ? $family['brand'] : ($family['generic_name'] ?? null));
         $score = $this->overlap($nameTokens, $familyTokens);
-        $suffixDiffers = array_intersect(
-            array_merge(array_diff($nameTokens, $familyTokens), array_diff($familyTokens, $nameTokens)),
-            self::SUFFIX_TOKENS,
-        ) !== [];
+        $unshared = array_merge(array_diff($nameTokens, $familyTokens), array_diff($familyTokens, $nameTokens));
+        $suffixDiffers = array_intersect($unshared, self::SUFFIX_TOKENS) !== [];
+        $numberDiffers = preg_grep('/\d/', $unshared) !== [];
 
         $differences = $this->differences($fields);
         if ($score < self::NAME_HIGH_THRESHOLD) {
@@ -50,17 +57,26 @@ class CatalogMatcher
         if ($suffixDiffers) {
             $differences[] = 'name_suffix';
         }
+        if ($numberDiffers) {
+            $differences[] = 'name_number';
+        }
 
         $conflict = in_array(self::CONFLICT, $fields, true);
         $grounded = $fields['strength'] === self::MATCH
             && $fields['dosage_form'] === self::MATCH
             && $fields['generic_name'] !== self::DIFFERS;
 
-        if ($this->sharesIdentifier($observation, $family)) {
-            if ($conflict) {
-                return new FamilyMatch(FamilyMatch::CONFLICT, $differences);
+        $identifiers = [
+            'barcode' => $this->identifierState($this->barcode($observation['barcode'] ?? null), array_map($this->barcode(...), $family['barcodes'] ?? [])),
+            'nafdac_number' => $this->identifierState($this->nafdac($observation['nafdac_number'] ?? null), array_map($this->nafdac(...), $family['nafdac_numbers'] ?? [])),
+        ];
+
+        if (in_array(self::MATCH, $identifiers, true)) {
+            $identifierConflicts = array_keys($identifiers, self::CONFLICT, true);
+            if ($conflict || $identifierConflicts !== []) {
+                return new FamilyMatch(FamilyMatch::CONFLICT, [...$differences, ...$identifierConflicts]);
             }
-            $high = $grounded && ! $suffixDiffers && $score >= self::NAME_POSSIBLE_THRESHOLD;
+            $high = $grounded && ! $suffixDiffers && ! $numberDiffers && $score >= self::NAME_POSSIBLE_THRESHOLD;
 
             return new FamilyMatch($high ? FamilyMatch::HIGH : FamilyMatch::POSSIBLE, $differences);
         }
@@ -100,13 +116,15 @@ class CatalogMatcher
         return new VariantMatch($same ? VariantMatch::SAME : VariantMatch::NEW_VARIANT, $differences);
     }
 
-    private function sharesIdentifier(array $observation, array $family): bool
+    /** @param list<string> $familyValues */
+    private function identifierState(string $value, array $familyValues): string
     {
-        $barcode = $this->barcode($observation['barcode'] ?? null);
-        $nafdac = $this->nafdac($observation['nafdac_number'] ?? null);
+        $familyValues = array_filter($familyValues, fn (string $known) => $known !== '');
+        if ($value === '' || $familyValues === []) {
+            return self::MISSING;
+        }
 
-        return ($barcode !== '' && in_array($barcode, array_map($this->barcode(...), $family['barcodes'] ?? []), true))
-            || ($nafdac !== '' && in_array($nafdac, array_map($this->nafdac(...), $family['nafdac_numbers'] ?? []), true));
+        return in_array($value, $familyValues, true) ? self::MATCH : self::CONFLICT;
     }
 
     private function compareStrength(?string $a, ?string $b): string
@@ -179,15 +197,23 @@ class CatalogMatcher
     /** @return list<string> sorted, unique */
     private function nameTokens(?string $value): array
     {
-        $tokens = array_filter(
-            explode(' ', CatalogNormalizer::name($value)),
-            fn (string $token) => $token !== ''
-                && preg_match('/^x?\d/', $token) !== 1
-                && ! in_array($token, self::NOISE_TOKENS, true)
-                && ! array_key_exists($token, CatalogNormalizer::FORMS),
-        );
+        $words = array_values(array_filter(
+            explode(' ', CatalogNormalizer::name(preg_replace(['/(\d)\s*%/', '/(\d)\.(\d)/'], ['$1pct', '$1p$2'], (string) $value))),
+            fn (string $word) => $word !== '',
+        ));
 
-        return $this->sortedUnique($tokens);
+        $isNumber = fn (string $token) => preg_match('/^\d+(?:p\d+)?$/', $token) === 1;
+        $kept = [];
+        foreach ($words as $i => $word) {
+            $measure = preg_match(self::MEASURE_PATTERN, $word) === 1
+                || ($isNumber($word) && in_array($words[$i + 1] ?? '', self::UNIT_TOKENS, true))
+                || ($i > 0 && $isNumber($words[$i - 1]) && in_array($word, self::UNIT_TOKENS, true));
+            if (! $measure && ! in_array($word, self::NOISE_TOKENS, true) && ! array_key_exists($word, CatalogNormalizer::FORMS)) {
+                $kept[] = $word;
+            }
+        }
+
+        return $this->sortedUnique($kept);
     }
 
     /** @return list<string> sorted, unique */
@@ -208,9 +234,25 @@ class CatalogMatcher
 
     private function barcode(?string $value): string
     {
-        $barcode = CatalogNormalizer::barcode($value) ?? '';
+        $code = CatalogNormalizer::barcode($value) ?? '';
+        if (! in_array(strlen($code), self::GTIN_LENGTHS, true) || ltrim($code, '0') === '' || ! $this->validCheckDigit($code)) {
+            return '';
+        }
+        $restricted = strlen($code) === 8
+            ? preg_match(self::RESTRICTED_GTIN8_PREFIX, $code) === 1
+            : preg_match(self::RESTRICTED_GTIN13_PREFIX, str_pad(substr($code, -13), 13, '0', STR_PAD_LEFT)) === 1;
 
-        return strlen($barcode) >= self::MIN_BARCODE_LENGTH ? $barcode : '';
+        return $restricted ? '' : str_pad($code, 14, '0', STR_PAD_LEFT);
+    }
+
+    private function validCheckDigit(string $code): bool
+    {
+        $sum = 0;
+        foreach (str_split(strrev(substr($code, 0, -1))) as $position => $digit) {
+            $sum += (int) $digit * ($position % 2 === 0 ? 3 : 1);
+        }
+
+        return (10 - $sum % 10) % 10 === (int) substr($code, -1);
     }
 
     private function nafdac(?string $value): string

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pos calculator open</title>
+<style>
+@font-face{font-family:Inter;font-weight:100 900;src:url(fonts/inter-latin-ext.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:100 900;src:url(fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}
+body{margin:0}
+button,input{font-family:inherit}
+button{cursor:pointer}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; background: #F4F5F7; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-direction: column">
+  <header style="background: #fff; border-bottom: 1px solid #E5E7EB; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <button aria-label="Back" style="width: 44px; height: 44px; border: 1px solid #E5E7EB; border-radius: 12px; background: #fff; color: #374151; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+      </button>
+      <div style="display: flex; flex-direction: column">
+        <h1 style="margin: 0; font-size: 20px; font-weight: 700">Point of sale</h1>
+        <span style="font-size: 13px; color: #5B6474">Pikalocal Store</span>
+      </div>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+      <button aria-pressed="true" aria-label="Calculator" title="Calculator (Alt + C)" style="width: 44px; height: 44px; border: 1px solid #0B3B7A; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"></rect><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"></path></svg>
+      </button>
+      <button style="height: 44px; padding: 0 16px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #111827; font-size: 14px; font-weight: 600">Parked sales</button>
+      <button style="height: 44px; padding: 0 16px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #111827; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 8v8M12 8v8M16 8v8"></path></svg>
+        Scan mode
+      </button>
+    </div>
+  </header>
+  <main style="flex: 1; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; max-width: 1400px; width: 100%; box-sizing: border-box; margin: 0 auto">
+    <section aria-label="Products" style="flex: 999 1 520px; min-width: 0; position: relative; display: flex; flex-direction: column; gap: 16px">
+      <input aria-label="Search products" placeholder="Search products or scan a barcode" style="width: 100%; height: 48px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 12px; padding: 0 16px; font-size: 15px; background: #fff">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button style="height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-size: 14px; font-weight: 600">All</button>
+        <button style="height: 44px; padding: 0 16px; border: 1px solid #E5E7EB; border-radius: 22px; background: #fff; color: #374151; font-size: 14px">Pain relief</button>
+        <button style="height: 44px; padding: 0 16px; border: 1px solid #E5E7EB; border-radius: 22px; background: #fff; color: #374151; font-size: 14px">Vitamins</button>
+        <button style="height: 44px; padding: 0 16px; border: 1px solid #E5E7EB; border-radius: 22px; background: #fff; color: #374151; font-size: 14px">Groceries</button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px">
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Emzor Paracetamol 500mg</span>
+            <span style="font-size: 12px; color: #5B6474">84 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦350</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Vitamin C 1000mg</span>
+            <span style="font-size: 12px; color: #5B6474">22 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦1,500</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Peak Milk Full Cream 400g</span>
+            <span style="font-size: 12px; color: #5B6474">16 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦2,600</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Dettol Antiseptic 250ml</span>
+            <span style="font-size: 12px; color: #5B6474">1 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦2,100</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Ibuprofen 400mg</span>
+            <span style="font-size: 12px; color: #5B6474">40 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦600</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Zinc tablets 20mg</span>
+            <span style="font-size: 12px; color: #5B6474">35 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦800</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Golden Penny Spaghetti 500g</span>
+            <span style="font-size: 12px; color: #5B6474">58 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦1,100</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Oral rehydration salts</span>
+            <span style="font-size: 12px; color: #5B6474">90 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦250</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Cotton wool 100g</span>
+            <span style="font-size: 12px; color: #5B6474">27 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦900</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Milo 400g refill</span>
+            <span style="font-size: 12px; color: #5B6474">12 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦3,200</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Hand sanitiser 100ml</span>
+            <span style="font-size: 12px; color: #5B6474">19 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦1,000</span>
+          </button>
+          <button style="min-height: 124px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.35">Digital thermometer</span>
+            <span style="font-size: 12px; color: #5B6474">6 in stock</span>
+            <span style="margin-top: auto; font-size: 16px; font-weight: 700">₦2,500</span>
+          </button>
+      </div>
+        <div style="position: absolute; top: 60px; right: 0; width: 320px; max-width: 100%; z-index: 5; border-radius: 18px; box-shadow: 0 18px 44px rgba(17,24,39,0.20), 0 2px 6px rgba(17,24,39,0.08); transform: translate(0px, 0px)">
+          <div style="width: 100%; height: 506px; box-sizing: border-box; background: #fff; border: 1px solid #E5E7EB; border-radius: 18px; font-family: Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #111827; display: flex; flex-direction: column; overflow: hidden; padding: 0 16px">
+  <div style="height: 48px; margin: 0 -10px 0 0; flex-shrink: 0; display: flex; align-items: center; gap: 8px; cursor: grab; user-select: none">
+      <svg width="10" height="16" viewBox="0 0 10 16" fill="#9CA3AF" aria-hidden="true"><circle cx="2" cy="3" r="1.4"></circle><circle cx="8" cy="3" r="1.4"></circle><circle cx="2" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="2" cy="13" r="1.4"></circle><circle cx="8" cy="13" r="1.4"></circle></svg>
+    <h2 style="margin: 0; flex: 1; font-size: 15px; font-weight: 600">Calculator</h2>
+    <button type="button" aria-pressed="false" aria-label="History" title="History" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7.5V12l3 2"></path></svg>
+    </button>
+    <button type="button" aria-label="Close calculator" title="Close" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+    </button>
+  </div>
+    <div style="height: 92px; box-sizing: border-box; flex-shrink: 0; border: 2px solid #E5E7EB; border-radius: 14px; background: #F9FAFB; padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+      <input aria-label="Calculation" inputmode="none" autocomplete="off" value="7,250 − 10%" style="width: 100%; height: 24px; box-sizing: border-box; border: 0; outline: none; background: transparent; padding: 0; font-family: inherit; font-size: 15px; font-variant-numeric: tabular-nums; color: #4B5563; text-align: right">
+      <div aria-live="polite" style="height: 42px; line-height: 42px; text-align: right; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; color: #111827; white-space: nowrap; overflow: hidden">6,525</div>
+    </div>
+    <div style="display: flex; gap: 8px; margin: 10px 0; flex-shrink: 0">
+        <button type="button" style="flex: 1; min-width: 0; height: 44px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; font-family: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer">Cart total <b style="font-weight: 600; color: #111827">₦7,250</b></button>
+      <button type="button" style="flex: 0 0 auto; min-width: 96px; height: 44px; padding: 0 12px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; font-family: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"></path></svg>
+        Copy
+      </button>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+        <button type="button" aria-label="Clear all" style="height: 50px; padding: 0; border: 1px solid #D1D5DB; border-radius: 12px; background: #FFFFFF; color: #B42318; font-family: inherit; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          AC
+        </button>
+        <button type="button" aria-label="Delete last digit" style="height: 50px; padding: 0; border: 1px solid #D1D5DB; border-radius: 12px; background: #FFFFFF; color: #111827; font-family: inherit; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-7 7 7 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"></path><path d="m17 9.5-5 5M12 9.5l5 5"></path></svg>
+        </button>
+        <button type="button" aria-label="Percent" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          %
+        </button>
+        <button type="button" aria-label="Divide" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          ÷
+        </button>
+        <button type="button" aria-label="7" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          7
+        </button>
+        <button type="button" aria-label="8" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          8
+        </button>
+        <button type="button" aria-label="9" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          9
+        </button>
+        <button type="button" aria-label="Multiply" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          ×
+        </button>
+        <button type="button" aria-label="4" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          4
+        </button>
+        <button type="button" aria-label="5" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          5
+        </button>
+        <button type="button" aria-label="6" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          6
+        </button>
+        <button type="button" aria-label="Subtract" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          −
+        </button>
+        <button type="button" aria-label="1" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          1
+        </button>
+        <button type="button" aria-label="2" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          2
+        </button>
+        <button type="button" aria-label="3" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          3
+        </button>
+        <button type="button" aria-label="Add" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          +
+        </button>
+        <button type="button" aria-label="0" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          0
+        </button>
+        <button type="button" aria-label="00" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          00
+        </button>
+        <button type="button" aria-label="Decimal point" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          .
+        </button>
+        <button type="button" aria-label="Equals" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #0B3B7A; color: #FFFFFF; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          =
+        </button>
+    </div>
+</div>
+        </div>
+    </section>
+    <section aria-label="Cart" style="flex: 1 1 380px; min-width: 0; background: #fff; border: 1px solid #E5E7EB; border-radius: 18px; display: flex; flex-direction: column">
+      <div style="padding: 18px 20px 12px; display: flex; align-items: baseline; justify-content: space-between">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700">Cart</h2>
+        <span style="font-size: 13px; color: #5B6474">6 items</span>
+      </div>
+      <button style="margin: 0 20px 8px; height: 44px; border: 1px solid #E5E7EB; border-radius: 12px; background: #F9FAFB; padding: 0 12px; font-size: 14px; color: #374151; text-align: left"><b style="font-weight: 600">Walk-in customer</b> · tap to search or add</button>
+      <div style="padding: 0 12px">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 11px 8px; border-top: 1px solid #F1F2F4">
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Emzor Paracetamol 500mg</span><span style="font-size: 12px; color: #5B6474">₦350 · 12 tabs</span></div>
+            <div style="display: flex; align-items: center; border: 1px solid #D1D5DB; border-radius: 12px; height: 44px"><button aria-label="Remove one" style="width: 40px; height: 44px; border: 0; background: transparent; font-size: 18px; color: #374151">−</button><span style="width: 24px; text-align: center; font-weight: 600">3</span><button aria-label="Add one" style="width: 40px; height: 44px; border: 0; background: transparent; font-size: 18px; color: #374151">+</button></div>
+            <span style="width: 66px; text-align: right; font-size: 14px; font-weight: 600">₦1,050</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 11px 8px; border-top: 1px solid #F1F2F4">
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Vitamin C 1000mg</span><span style="font-size: 12px; color: #5B6474">₦1,500 · tube of 20</span></div>
+            <div style="display: flex; align-items: center; border: 1px solid #D1D5DB; border-radius: 12px; height: 44px"><button aria-label="Remove one" style="width: 40px; height: 44px; border: 0; background: transparent; font-size: 18px; color: #374151">−</button><span style="width: 24px; text-align: center; font-weight: 600">1</span><button aria-label="Add one" style="width: 40px; height: 44px; border: 0; background: transparent; font-size: 18px; color: #374151">+</button></div>
+            <span style="width: 66px; text-align: right; font-size: 14px; font-weight: 600">₦1,500</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 11px 8px; border-top: 1px solid #F1F2F4">
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Peak Milk Full Cream 400g</span><span style="font-size: 12px; color: #5B6474">₦2,600 · tin</span></div>
+            <div style="display: flex; align-items: center; border: 1px solid #D1D5DB; border-radius: 12px; height: 44px"><button aria-label="Remove one" style="width: 40px; height: 44px; border: 0; background: transparent; font-size: 18px; color: #374151">−</button><span style="width: 24px; text-align: center; font-weight: 600">1</span><button aria-label="Add one" style="width: 40px; height: 44px; border: 0; background: transparent; font-size: 18px; color: #374151">+</button></div>
+            <span style="width: 66px; text-align: right; font-size: 14px; font-weight: 600">₦2,600</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 11px 8px; border-top: 1px solid #F1F2F4">
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Dettol Antiseptic 250ml</span><span style="font-size: 12px; color: #5B6474">₦2,100 · bottle</span></div>
+            <div style="display: flex; align-items: center; border: 1px solid #D1D5DB; border-radius: 12px; height: 44px"><button aria-label="Remove one" style="width: 40px; height: 44px; border: 0; background: transparent; font-size: 18px; color: #374151">−</button><span style="width: 24px; text-align: center; font-weight: 600">1</span><button aria-label="Add one" style="width: 40px; height: 44px; border: 0; background: transparent; font-size: 18px; color: #374151">+</button></div>
+            <span style="width: 66px; text-align: right; font-size: 14px; font-weight: 600">₦2,100</span>
+          </div>
+      </div>
+      <div style="margin-top: 12px; padding: 16px 20px 20px; border-top: 1px solid #E5E7EB; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between; font-size: 14px; color: #4B5563"><span>Subtotal</span><span>₦7,250</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px; color: #4B5563"><span>Discount</span><span>₦0</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px"><span style="font-size: 15px; font-weight: 600">Total</span><span style="font-size: 26px; font-weight: 700">₦7,250</span></div>
+        <button style="margin-top: 8px; height: 54px; border: 0; border-radius: 14px; background: #0B3B7A; color: #fff; font-size: 16px; font-weight: 600">Checkout ₦7,250</button>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

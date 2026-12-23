@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout calculator open</title>
+<style>
+@font-face{font-family:Inter;font-weight:100 900;src:url(fonts/inter-latin-ext.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:100 900;src:url(fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}
+body{margin:0}
+button,input{font-family:inherit}
+button{cursor:pointer}
+</style>
+</head>
+<body>
+<div style="width: 900px; height: 640px; box-sizing: border-box; padding: 0 36px; background: #8D929B; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; align-items: center; justify-content: center; gap: 16px">
+  <section aria-label="Checkout" style="width: 492px; background: #fff; border-radius: 18px; box-shadow: 0 18px 44px rgba(17,24,39,0.24); display: flex; flex-direction: column">
+    <div style="padding: 14px 14px 14px 24px; border-bottom: 1px solid #E5E7EB; display: flex; align-items: center; gap: 4px">
+      <h1 style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">Checkout</h1>
+      <button aria-pressed="true" aria-label="Calculator" title="Calculator (Alt + C)" style="width: 44px; height: 44px; border: 1px solid #0B3B7A; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"></rect><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"></path></svg>
+      </button>
+      <button aria-label="Close checkout" style="width: 44px; height: 44px; border: 0; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+    </div>
+    <div style="padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: 15px; font-weight: 600">Total to pay</span><span style="font-size: 30px; font-weight: 700">₦7,250</span></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button style="height: 44px; padding: 0 14px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; font-size: 14px">Cash</button>
+        <button style="height: 44px; padding: 0 14px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; font-size: 14px">Card (POS machine)</button>
+        <button style="height: 44px; padding: 0 14px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; font-size: 14px">Bank transfer</button>
+        <button style="height: 44px; padding: 0 14px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; font-size: 14px">Credit (pay later)</button>
+        <button aria-pressed="true" style="height: 44px; padding: 0 14px; border: 1px solid #0B3B7A; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-size: 14px; font-weight: 600">Split payment</button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="k-cash" style="font-size: 13px; font-weight: 500; color: #374151">Cash</label><input id="k-cash" value="₦4,000" style="width: 100%; height: 48px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 12px; padding: 0 14px; font-size: 16px; font-weight: 600"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="k-tr" style="font-size: 13px; font-weight: 500; color: #374151">Bank transfer</label><input id="k-tr" placeholder="₦0" style="width: 100%; height: 48px; box-sizing: border-box; border: 1px solid #D1D5DB; border-radius: 12px; padding: 0 14px; font-size: 16px; font-weight: 600"></div>
+      </div>
+      <button style="height: 54px; border: 0; border-radius: 14px; background: #0B3B7A; color: #fff; font-size: 16px; font-weight: 600">Complete sale</button>
+    </div>
+  </section>
+    <div style="width: 320px; flex-shrink: 0; border-radius: 18px; box-shadow: 0 18px 44px rgba(17,24,39,0.24)">
+      <div style="width: 100%; height: 506px; box-sizing: border-box; background: #fff; border: 1px solid #E5E7EB; border-radius: 18px; font-family: Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #111827; display: flex; flex-direction: column; overflow: hidden; padding: 0 16px">
+  <div style="height: 48px; margin: 0 -10px 0 0; flex-shrink: 0; display: flex; align-items: center; gap: 8px; cursor: grab; user-select: none">
+      <svg width="10" height="16" viewBox="0 0 10 16" fill="#9CA3AF" aria-hidden="true"><circle cx="2" cy="3" r="1.4"></circle><circle cx="8" cy="3" r="1.4"></circle><circle cx="2" cy="8" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="2" cy="13" r="1.4"></circle><circle cx="8" cy="13" r="1.4"></circle></svg>
+    <h2 style="margin: 0; flex: 1; font-size: 15px; font-weight: 600">Calculator</h2>
+    <button type="button" aria-pressed="false" aria-label="History" title="History" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7.5V12l3 2"></path></svg>
+    </button>
+    <button type="button" aria-label="Close calculator" title="Close" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+    </button>
+  </div>
+    <div style="height: 92px; box-sizing: border-box; flex-shrink: 0; border: 2px solid #E5E7EB; border-radius: 14px; background: #F9FAFB; padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+      <input aria-label="Calculation" inputmode="none" autocomplete="off" value="7,250 − 4,000" style="width: 100%; height: 24px; box-sizing: border-box; border: 0; outline: none; background: transparent; padding: 0; font-family: inherit; font-size: 15px; font-variant-numeric: tabular-nums; color: #4B5563; text-align: right">
+      <div aria-live="polite" style="height: 42px; line-height: 42px; text-align: right; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; color: #111827; white-space: nowrap; overflow: hidden">3,250</div>
+    </div>
+    <div style="display: flex; gap: 8px; margin: 10px 0; flex-shrink: 0">
+        <button type="button" style="flex: 1; min-width: 0; height: 44px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; font-family: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer">Cart total <b style="font-weight: 600; color: #111827">₦7,250</b></button>
+      <button type="button" style="flex: 0 0 auto; min-width: 96px; height: 44px; padding: 0 12px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; font-family: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"></path></svg>
+        Copy
+      </button>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+        <button type="button" aria-label="Clear all" style="height: 50px; padding: 0; border: 1px solid #D1D5DB; border-radius: 12px; background: #FFFFFF; color: #B42318; font-family: inherit; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          AC
+        </button>
+        <button type="button" aria-label="Delete last digit" style="height: 50px; padding: 0; border: 1px solid #D1D5DB; border-radius: 12px; background: #FFFFFF; color: #111827; font-family: inherit; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-7 7 7 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"></path><path d="m17 9.5-5 5M12 9.5l5 5"></path></svg>
+        </button>
+        <button type="button" aria-label="Percent" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          %
+        </button>
+        <button type="button" aria-label="Divide" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          ÷
+        </button>
+        <button type="button" aria-label="7" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          7
+        </button>
+        <button type="button" aria-label="8" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          8
+        </button>
+        <button type="button" aria-label="9" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          9
+        </button>
+        <button type="button" aria-label="Multiply" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          ×
+        </button>
+        <button type="button" aria-label="4" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          4
+        </button>
+        <button type="button" aria-label="5" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          5
+        </button>
+        <button type="button" aria-label="6" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          6
+        </button>
+        <button type="button" aria-label="Subtract" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          −
+        </button>
+        <button type="button" aria-label="1" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          1
+        </button>
+        <button type="button" aria-label="2" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          2
+        </button>
+        <button type="button" aria-label="3" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          3
+        </button>
+        <button type="button" aria-label="Add" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, #0B3B7A 10%, white); color: #0B3B7A; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          +
+        </button>
+        <button type="button" aria-label="0" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          0
+        </button>
+        <button type="button" aria-label="00" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          00
+        </button>
+        <button type="button" aria-label="Decimal point" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #F3F4F6; color: #111827; font-family: inherit; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          .
+        </button>
+        <button type="button" aria-label="Equals" style="height: 50px; padding: 0; border: 1px solid transparent; border-radius: 12px; background: #0B3B7A; color: #FFFFFF; font-family: inherit; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation">
+          =
+        </button>
+    </div>
+</div>
+    </div>
+</div>
+</body>
+</html>

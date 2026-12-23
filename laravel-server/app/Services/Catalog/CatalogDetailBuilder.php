@@ -2,6 +2,7 @@
 
 namespace App\Services\Catalog;
 
+use App\Models\Catalog\CatalogDecision;
 use App\Models\Catalog\CatalogProduct;
 use App\Models\Catalog\CatalogVariant;
 use Illuminate\Database\Query\Builder;
@@ -24,6 +25,7 @@ class CatalogDetailBuilder
         $family = CatalogProduct::findOrFail($familyId);
         $variants = $family->variants()->whereNull('merged_into_id')->orderBy('id')->get();
         $variantIds = $variants->pluck('id')->all();
+        $decisions = $this->decisionIds([$family->id, ...$variantIds]);
         $perVariant = $this->base($variantIds)->groupBy('m.variant_id')->selectRaw('m.variant_id, count(distinct o.store_id) as total')->pluck('total', 'variant_id');
 
         return [
@@ -31,15 +33,17 @@ class CatalogDetailBuilder
             'status' => $family->status,
             'merged_into_id' => $family->merged_into_id,
             'survivor_id' => CatalogSurvivor::family($family->id)?->id,
+            'archive_decision_id' => $this->archived($family->status, $decisions['archive'][$family->id] ?? null),
+            'merge_decision_id' => $decisions['merge'][$family->id] ?? null,
             'fields' => $this->resolver->resolve($family),
             'store_count' => (int) $this->base($variantIds)->distinct()->count('o.store_id'),
-            'variants' => $variants->map(fn (CatalogVariant $variant) => $this->variant($variant, (int) ($perVariant[$variant->id] ?? 0)))->all(),
+            'variants' => $variants->map(fn (CatalogVariant $variant) => $this->variant($variant, (int) ($perVariant[$variant->id] ?? 0), $decisions))->all(),
             'store_differences' => $this->storeDifferences($variantIds),
             'possible_matches' => $this->matches->forFamily($family->id),
         ];
     }
 
-    private function variant(CatalogVariant $variant, int $storeCount): array
+    private function variant(CatalogVariant $variant, int $storeCount, array $decisions): array
     {
         $fields = $this->resolver->resolve($variant);
 
@@ -51,9 +55,32 @@ class CatalogDetailBuilder
             'greenbook_product_id' => $variant->greenbook_product_id,
             'registration_number' => $fields['nafdac_number']['value'],
             'status' => $variant->status,
+            'archive_decision_id' => $this->archived($variant->status, $decisions['archive'][$variant->id] ?? null),
+            'merge_decision_id' => $decisions['merge'][$variant->id] ?? null,
             'store_count' => $storeCount,
             'fields' => $fields,
         ];
+    }
+
+    private function archived(string $status, ?string $decisionId): ?string
+    {
+        return $status === 'archived' ? $decisionId : null;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array{archive: array<string, string>, merge: array<string, string>}
+     */
+    private function decisionIds(array $ids): array
+    {
+        $archive = CatalogDecision::whereNull('reverted_at')->where('type', 'override')->where('target->field', 'status')
+            ->whereIn('target->owner_id', $ids)->orderBy('created_at')->orderBy('id')->get(['id', 'target'])
+            ->mapWithKeys(fn (CatalogDecision $d) => [$d->target['owner_id'] => $d->id])->all();
+        $merge = CatalogDecision::whereNull('reverted_at')->where('type', 'merge')
+            ->whereIn('target->absorbed_id', $ids)->orderBy('created_at')->orderBy('id')->get(['id', 'target'])
+            ->mapWithKeys(fn (CatalogDecision $d) => [$d->target['absorbed_id'] => $d->id])->all();
+
+        return ['archive' => $archive, 'merge' => $merge];
     }
 
     private function base(array $variantIds): Builder

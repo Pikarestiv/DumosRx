@@ -60,11 +60,12 @@ class CatalogQueryDetailTest extends TestCase
         $detail = $this->detail($family->id);
 
         $this->assertSame([], array_values(array_intersect($this->keys($detail), self::FORBIDDEN)));
-        $this->assertSame(['fields', 'id', 'merged_into_id', 'possible_matches', 'status', 'store_count', 'store_differences', 'survivor_id', 'variants'], $this->sortedKeys($detail));
-        $this->assertSame(['barcode', 'fields', 'greenbook_product_id', 'id', 'nafdac_number', 'pack_size', 'registration_number', 'status', 'store_count'], $this->sortedKeys($detail['variants'][0]));
+        $this->assertSame(['archive_decision_id', 'fields', 'id', 'merge_decision_id', 'merged_into_id', 'possible_matches', 'status', 'store_count', 'store_differences', 'survivor_id', 'variants'], $this->sortedKeys($detail));
+        $this->assertSame(['archive_decision_id', 'barcode', 'fields', 'greenbook_product_id', 'id', 'merge_decision_id', 'nafdac_number', 'pack_size', 'registration_number', 'status', 'store_count'], $this->sortedKeys($detail['variants'][0]));
         $observationKeys = ['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'confidence', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'store_id', 'store_product_id', 'strength'];
         $this->assertSame([...$observationKeys, 'variant_id'], $this->sortedKeys($detail['store_differences'][0]));
-        $this->assertSame($observationKeys, $this->sortedKeys($detail['possible_matches'][0]));
+        $this->assertSame(['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'candidates', 'confidence', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'store_id', 'store_product_id', 'strength'], $this->sortedKeys($detail['possible_matches'][0]));
+        $this->assertSame(['family_id', 'family_name', 'pack_size', 'variant_id'], $this->sortedKeys($detail['possible_matches'][0]['candidates'][0]));
         $this->assertSame(['brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category'], array_keys($detail['fields']));
         $this->assertSame(['source', 'state', 'value', 'values'], $this->sortedKeys($detail['fields']['brand']));
         $this->assertSame(['id', 'brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category', 'variant_count', 'store_count', 'status', 'provenance', 'needs_review'], array_keys(app(CatalogQueryService::class)->list([], 1)->items()[0]));
@@ -110,6 +111,31 @@ class CatalogQueryDetailTest extends TestCase
 
         $this->assertSame([$survivor->id, $survivor->id, $middle->id], [$this->detail($absorbed->id)['survivor_id'], $this->detail($middle->id)['survivor_id'], $this->detail($absorbed->id)['merged_into_id']]);
         $this->assertSame([$survivor->id, null], [$this->detail($survivor->id)['survivor_id'], $this->detail($survivor->id)['merged_into_id']]);
+    }
+
+    public function test_detail_exposes_the_active_archive_and_merge_decision_ids(): void
+    {
+        $family = $this->family(['brand' => 'Archived', 'status' => 'archived']);
+        $variant = $this->variant($family, ['status' => 'archived']);
+        $this->decide('override', ['owner_type' => 'family', 'owner_id' => $family->id, 'field' => 'status', 'value' => 'archived'], '2026-01-01 00:00:00');
+        $latest = $this->decide('override', ['owner_type' => 'family', 'owner_id' => $family->id, 'field' => 'status', 'value' => 'archived'], '2026-01-02 00:00:00');
+        $reverted = $this->decide('override', ['owner_type' => 'family', 'owner_id' => $family->id, 'field' => 'status', 'value' => 'archived'], '2026-01-03 00:00:00');
+        $reverted->forceFill(['reverted_at' => now()])->save();
+        $variantDecision = $this->decide('override', ['owner_type' => 'variant', 'owner_id' => $variant->id, 'field' => 'status', 'value' => 'archived']);
+        $survivor = $this->family(['brand' => 'Survivor']);
+        $merged = $this->family(['brand' => 'Merged', 'status' => 'merged', 'merged_into_id' => $survivor->id]);
+        $merge = $this->decide('merge', ['kind' => 'families', 'absorbed_id' => $merged->id, 'survivor_id' => $survivor->id]);
+        $undone = $this->family(['brand' => 'Undone', 'status' => 'merged', 'merged_into_id' => $survivor->id]);
+        $this->decide('merge', ['kind' => 'families', 'absorbed_id' => $undone->id, 'survivor_id' => $survivor->id])->forceFill(['reverted_at' => now()])->save();
+        $active = $this->family(['brand' => 'Active']);
+        $this->decide('override', ['owner_type' => 'family', 'owner_id' => $active->id, 'field' => 'status', 'value' => 'archived'])->forceFill(['reverted_at' => now()])->save();
+
+        $archived = $this->detail($family->id);
+        $this->assertSame([$latest->id, null], [$archived['archive_decision_id'], $archived['merge_decision_id']]);
+        $this->assertSame([$variantDecision->id, null], [$archived['variants'][0]['archive_decision_id'], $archived['variants'][0]['merge_decision_id']]);
+        $this->assertSame([null, $merge->id], [$this->detail($merged->id)['archive_decision_id'], $this->detail($merged->id)['merge_decision_id']]);
+        $this->assertSame(null, $this->detail($undone->id)['merge_decision_id']);
+        $this->assertSame([null, null], [$this->detail($active->id)['archive_decision_id'], $this->detail($survivor->id)['merge_decision_id']]);
     }
 
     private function spanStores(int $stores, string $variantId, string $prefix, array $differences): void

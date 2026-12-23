@@ -22,7 +22,7 @@ class CatalogPossibleMatches
             ->orderBy('m.observation_id')
             ->paginate(self::PER_PAGE, self::COLUMNS, 'page', max(1, $page));
 
-        return $paginator->setCollection($paginator->getCollection()->map(fn ($row) => self::row($row)));
+        return $paginator->setCollection(collect($this->withCandidates($paginator->getCollection()->map(fn ($row) => self::row($row))->all())));
     }
 
     /** @return array{possible: int, conflict: int, unmatched: int} */
@@ -43,7 +43,29 @@ class CatalogPossibleMatches
         return $this->base()->whereIn('m.confidence', ['possible', 'conflict'])
             ->whereJsonContains('m.differences->candidate_family_ids', $familyId)
             ->orderByRaw("case m.confidence when 'conflict' then 0 else 1 end")->orderBy('m.observation_id')
-            ->limit(self::PER_PAGE)->get(self::COLUMNS)->map(fn ($row) => self::row($row))->all();
+            ->limit(self::PER_PAGE)->get(self::COLUMNS)->map(fn ($row) => self::row($row))->pipe(fn ($rows) => $this->withCandidates($rows->all()));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function withCandidates(array $rows): array
+    {
+        $variantIds = array_values(array_unique(array_merge(...array_column($rows, 'candidate_variant_ids') ?: [[]])));
+        $known = $variantIds === [] ? collect() : DB::table('catalog_variants as v')->join('catalog_products as p', 'p.id', '=', 'v.catalog_product_id')
+            ->whereIn('v.id', $variantIds)->get(['v.id as variant_id', 'p.id as family_id', 'p.brand as family_name', 'v.pack_size'])->keyBy('variant_id');
+
+        return array_map(function (array $row) use ($known) {
+            $row['candidates'] = collect($row['candidate_variant_ids'])->filter(fn ($id) => $known->has($id))->map(fn ($id) => [
+                'variant_id' => $id,
+                'family_id' => $known[$id]->family_id,
+                'family_name' => $known[$id]->family_name,
+                'pack_size' => $known[$id]->pack_size,
+            ])->values()->all();
+
+            return $row;
+        }, $rows);
     }
 
     /** @param list<string> $familyIds

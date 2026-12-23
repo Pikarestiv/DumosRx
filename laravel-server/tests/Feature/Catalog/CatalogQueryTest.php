@@ -229,6 +229,29 @@ class CatalogQueryTest extends TestCase
         $this->assertSame(['Panadol Conflict', 'Panadol Possible'], array_column($this->query()->detail($family->id)['possible_matches'], 'name'));
     }
 
+    public function test_possible_matches_carry_candidate_labels_with_a_constant_query_count(): void
+    {
+        $family = $this->family(['brand' => 'Panadol']);
+        $variant = $this->variant($family, ['pack_size' => '24']);
+        $this->seedPossible(1, $family, $variant);
+        $one = $this->queriesDuring(fn () => $this->query()->possibleMatches(1));
+
+        foreach (range(1, 8) as $n) {
+            $other = $this->family(['brand' => "Other {$n}", 'strength' => "{$n}mg"]);
+            $this->seedPossible(10 + $n, $other, $this->variant($other, ['pack_size' => "{$n}0"]));
+        }
+        $many = $this->queriesDuring(fn () => $this->query()->possibleMatches(1));
+
+        $this->assertCount(count($one), $many);
+        $first = collect($this->query()->possibleMatches(1)->items())->firstWhere('name', 'Candidate 1');
+        $this->assertSame([['variant_id' => $variant->id, 'family_id' => $family->id, 'family_name' => 'Panadol', 'pack_size' => '24']], $first['candidates']);
+    }
+
+    private function seedPossible(int $n, $family, $variant): void
+    {
+        CatalogMatch::create(['observation_id' => $this->observe("c{$n}", ['name' => "Candidate {$n}"])->id, 'variant_id' => null, 'confidence' => 'possible', 'differences' => ['family' => ['strength'], 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => [$variant->id]]]);
+    }
+
     public function test_query_service_never_queries_store_tables(): void
     {
         $family = $this->complete('Panadol');

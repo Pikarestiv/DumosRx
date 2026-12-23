@@ -186,6 +186,8 @@ export const queryKeys = {
   sync: {
     queueCount: () => resource(["syncQueueCount"] as const, ["_sync_queue"]),
     queueBreakdown: () => resource(["syncQueueBreakdown"] as const, ["_sync_queue"]),
+    activity: () => resource(["syncActivity"] as const, ["_sync_queue"]),
+    summary: () => resource(["syncSummary"] as const, ["_sync_queue", "_sync_state"]),
     peerFreshness: () => resource(["syncPeerFreshness"] as const, []),
   },
   licensing: {

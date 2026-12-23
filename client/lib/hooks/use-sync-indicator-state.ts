@@ -46,7 +46,7 @@ export function useSyncQueueCount() {
   return data || 0;
 }
 
-export function useSyncIndicatorState() {
+export function useSyncIndicatorState({ runDaemon = true }: { runDaemon?: boolean } = {}) {
   const hydrated = useHydrated();
   const [observedStatus, setStatus] = useState<SyncConnectionStatus | null>(null);
   const [observedLastSync, setLastSync] = useState<string | null>(null);
@@ -165,7 +165,7 @@ export function useSyncIndicatorState() {
     let unsubscribe: (() => void) | null = null;
     let disposed = false;
 
-    if (storeProfile?.auto_sync_enabled === 1 && isLinked && !isImpersonating && !isReadOnlyTab) {
+    if (runDaemon && storeProfile?.auto_sync_enabled === 1 && isLinked && !isImpersonating && !isReadOnlyTab) {
       const intervalMinutes = storeProfile?.auto_sync_interval ?? 15;
 
       if (intervalMinutes === 0) {
@@ -214,7 +214,7 @@ export function useSyncIndicatorState() {
       if (debounceTimer) clearTimeout(debounceTimer);
       unsubscribe?.();
     };
-  }, [storeProfile?.auto_sync_enabled, storeProfile?.auto_sync_interval, isLinked, isImpersonating, isReadOnlyTab, runSync]);
+  }, [runDaemon, storeProfile?.auto_sync_enabled, storeProfile?.auto_sync_interval, isLinked, isImpersonating, isReadOnlyTab, runSync]);
 
   return {
     status,

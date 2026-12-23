@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone checkout, manager view</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</head>
+<body>
+
+<div style="width: 390px; min-height: 844px; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827">
+
+
+<div style="min-height: 100vh; background: #F4F5F7; font-family: Inter, system-ui, sans-serif; color: #111827; position: relative; overflow: hidden">
+<header style="background: #fff; border-bottom: 1px solid #E5E7EB; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="min-width: 0"><h1 style="margin: 0; font-size: 17px; font-weight: 700; white-space: nowrap">Point of sale</h1><div style="font-size: 13px; color: #5B6474; white-space: nowrap">Pikalocal Store</div></div>
+<div style="display: flex; align-items: center; gap: 8px; position: relative">
+<button type="button" aria-expanded="true" aria-label="Sync: 2 things need attention" style="height: 44px; padding: 0 14px; border: 1px solid #FEC84B; border-radius: 12px; background: #FFFAEB; color: #93370D; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3zM12 10v4M12 17.5v.01"></path></svg>2</button>
+<button type="button" aria-label="Calculator" style="width: 44px; height: 44px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"></rect><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"></path></svg></button>
+
+<button type="button" aria-label="Scan mode" style="width: 44px; height: 44px; border: 1px solid #D1D5DB; border-radius: 12px; background: #fff; color: #374151; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 8v8M12 8v8M16 8v8"></path></svg></button>
+</div>
+</header>
+<main style="padding: 16px; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section aria-label="Products" style="flex: 999 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<input aria-label="Search products" placeholder="Search products or scan a barcode" style="width: 100%; height: 48px; box-sizing: border-box; border: 1px solid rgb(209, 213, 219); border-radius: 12px; padding: 0px 16px; font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-size: 15px; background: rgb(255, 255, 255);">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px">
+<button type="button" style="min-height: 116px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; line-height: 1.35">Emzor Paracetamol 500mg</span><span style="font-size: 12px; color: #5B6474">84 in stock</span><span style="margin-top: auto; font-size: 16px; font-weight: 700">₦350</span></button><button type="button" style="min-height: 116px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; line-height: 1.35">Vitamin C 1000mg</span><span style="font-size: 12px; color: #5B6474">22 in stock</span><span style="margin-top: auto; font-size: 16px; font-weight: 700">₦1,500</span></button><button type="button" style="min-height: 116px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; line-height: 1.35">Peak Milk Full Cream 400g</span><span style="font-size: 12px; color: #5B6474">40 in stock</span><span style="margin-top: auto; font-size: 16px; font-weight: 700">₦2,600</span></button><button type="button" style="min-height: 116px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; line-height: 1.35">Dettol Antiseptic 250ml</span><span style="font-size: 12px; color: #5B6474">1 in stock</span><span style="margin-top: auto; font-size: 16px; font-weight: 700">₦2,250</span></button><button type="button" style="min-height: 116px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; line-height: 1.35">Ibuprofen 400mg</span><span style="font-size: 12px; color: #5B6474">40 in stock</span><span style="margin-top: auto; font-size: 16px; font-weight: 700">₦600</span></button><button type="button" style="min-height: 116px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; line-height: 1.35">Zinc tablets 20mg</span><span style="font-size: 12px; color: #5B6474">35 in stock</span><span style="margin-top: auto; font-size: 16px; font-weight: 700">₦800</span></button><button type="button" style="min-height: 116px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; line-height: 1.35">Golden Penny Spaghetti 500g</span><span style="font-size: 12px; color: #5B6474">58 in stock</span><span style="margin-top: auto; font-size: 16px; font-weight: 700">₦1,100</span></button><button type="button" style="min-height: 116px; padding: 14px; border: 1px solid #E5E7EB; border-radius: 16px; background: #fff; color: #111827; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600; line-height: 1.35">Oral rehydration salts</span><span style="font-size: 12px; color: #5B6474">90 in stock</span><span style="margin-top: auto; font-size: 16px; font-weight: 700">₦250</span></button>
+</div>
+</section>
+
+</main>
+
+<button type="button" aria-label="Close" style="position: absolute; inset: 0; width: 100%; border: 0; background: rgba(16,24,40,0.45)"></button>
+<div role="dialog" aria-label="Sync" style="background: #fff; overflow: hidden; box-shadow: 0 18px 44px rgba(17,24,39,0.20), 0 2px 6px rgba(17,24,39,0.08); position: absolute; left: 0; right: 0; bottom: 0; border-radius: 18px 18px 0 0">
+<div style="padding: 18px 20px 14px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">2 things need attention</h2>
+<p style="margin: 5px 0 0; font-size: 14px; color: #4B5563; line-height: 1.5">Your sales are saved on this device. You can keep selling.</p>
+</div>
+<div style="padding: 0 20px">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid #EEF0F3; font-size: 14px"><span>Sending by themselves</span><b style="font-weight: 600">5</b></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid #EEF0F3; font-size: 14px"><span>Stuck</span><b style="font-weight: 600; color: #93370D">2</b></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid #EEF0F3; font-size: 14px"><span>Last synced</span><span style="color: #4B5563">2:41 PM</span></div>
+</div>
+
+<div style="padding: 14px 20px 20px; border-top: 1px solid #EEF0F3"><a href="#" style="height: 48px; border-radius: 10px; background: #1D6FD8; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center">See what's stuck</a></div>
+</div>
+
+</div>
+
+</div>
+</body>
+</html>

@@ -25,7 +25,7 @@ const mockSync = vi.fn((_isManual?: boolean) => Promise.resolve({
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: 0 }),
+  useQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "syncSummary" ? { visible: 0, queued: 0, failures: [], lastReceivedAt: null } : 0, refetch: () => {} }),
 }));
 
 vi.mock("@/lib/db/queries/setup", () => ({
@@ -49,7 +49,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/query-keys", () => ({
-  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }) } },
+  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }), summary: () => ({ queryKey: ["syncSummary"] }) } },
 }));
 
 vi.mock("@/lib/context/auth-context", () => ({
@@ -113,7 +113,7 @@ describe("SyncIndicator surfaces an unreachable server", () => {
     const text = await renderAndAutoSync("Failed to fetch");
 
     expect(mockSync).toHaveBeenCalledTimes(1);
-    expect(text).toContain("Sync Error");
+    expect(text).toContain("Can't reach cloud");
   });
 
   it("still stays quiet for a plan restriction, which is the server telling it to wait", async () => {
@@ -122,6 +122,6 @@ describe("SyncIndicator surfaces an unreachable server", () => {
     );
 
     expect(mockSync).toHaveBeenCalledTimes(1);
-    expect(text).not.toContain("Sync Error");
+    expect(text).not.toContain("Can't reach cloud");
   });
 });

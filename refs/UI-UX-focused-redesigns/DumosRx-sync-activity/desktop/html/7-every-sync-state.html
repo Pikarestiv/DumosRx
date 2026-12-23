@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every sync state</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{text-align:left;vertical-align:middle;padding:15px 20px;border-bottom:1px solid #EEF0F3;font-size:14px;line-height:1.5}
+.t thead th{padding:12px 20px;font-size:13px;font-weight:600;color:#5B6474;background:#F9FAFB}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.p{display:inline-flex;align-items:center;gap:8px;height:44px;box-sizing:border-box;padding:0 14px;border-radius:12px;border:1px solid #D1D5DB;background:#fff;color:#344054;font-weight:600;white-space:nowrap}
+.a{border-color:#FEC84B;background:#FFFAEB;color:#93370D}
+.b{color:#1559B0}
+</style>
+</head>
+<body>
+
+<div style="min-height: 100vh; box-sizing: border-box; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827; padding: 32px">
+<h1 style="margin: 0 0 18px; font-size: 22px; font-weight: 700">Sync states, highest priority first</h1>
+<div style="overflow-x: auto">
+<table class="t" style="width: 100%; min-width: 980px; background: #fff; border: 1px solid #E3E6EB; border-radius: 12px">
+<thead><tr><th scope="col" style="width: 19%">Badge in the header</th><th scope="col" style="width: 45%">Headline in Data &amp; sync</th><th scope="col" style="width: 36%">Shown when</th></tr></thead>
+<tbody>
+<tr><td><span class="p a"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3zM12 10v4M12 17.5v.01"></path></svg>Sign in</span></td><td><b style="font-weight: 600">Sign in to keep syncing</b><br>12 changes are saved on this device and will send after you sign in.</td><td>The cloud says this session has ended. One cause, one card, however many changes wait on it.</td></tr>
+<tr><td><span class="p a"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3zM12 10v4M12 17.5v.01"></path></svg>2 stuck</span></td><td><b style="font-weight: 600">2 things need you</b><br>Everything is saved on this device. 5 other changes are sending as normal.</td><td>At least one change was refused and trying again won't fix it.</td></tr>
+<tr><td><span class="p"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 01-.6-9A6 6 0 0118 8a4 4 0 01-.5 10zM4 4l16 17"></path></svg>Offline · 47</span></td><td><b style="font-weight: 600">Waiting for internet</b><br>47 changes are saved on this device. They'll send by themselves when you're back online.</td><td>No connection. Grey, because offline is normal here and nobody has to act.</td></tr>
+<tr><td><span class="p b"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0014 4.5l2-2.5M20 20v-5h-5"></path></svg>Syncing 5</span></td><td><b style="font-weight: 600">Sending 9 of 14 changes</b><br>You can keep selling while this runs.</td><td>A sync is running now. The badge counts down as changes go.</td></tr>
+<tr><td><span class="p"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2"></path></svg>7 waiting</span></td><td><b style="font-weight: 600">We can't reach DumosRx right now</b><br>7 changes are saved on this device. Trying again in 40 seconds.</td><td>Internet works but our server doesn't answer. Not the shop's problem, so never "stuck".</td></tr>
+<tr><td><span class="p"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2"></path></svg>7 waiting</span></td><td><b style="font-weight: 600">Next sync at 5:30 PM</b><br>7 changes are saved on this device and will go then.</td><td>Between scheduled syncs, for example Starter's 3 hours. Waiting on schedule is never "stuck".</td></tr>
+<tr><td><span class="p" style="color: #067647"><svg role="img" aria-label="Up to date" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 01-.6-9A6 6 0 0118 8a4 4 0 01-.5 10zM9.5 13l2 2 3.5-4"></path></svg></span></td><td><b style="font-weight: 600">Up to date</b><br>Everything on this device is in the cloud.</td><td>Nothing waiting to send, and the last download finished. Icon only, so it stays quiet.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</body>
+</html>

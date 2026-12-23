@@ -2,6 +2,9 @@ import { execute, query, awaitSettledTransactions } from "./core";
 import { truncateForLog } from "../utils/error-truncation";
 import type { SyncQueueItem } from "@/lib/types/sync";
 import { recordAcceptedQueueAges } from "./sync-engine/delivery-age";
+import { isPermanentRefusal } from "../utils/sync-failure";
+
+export const PARKED_RETRY_AT = "9999-12-31T00:00:00.000Z";
 
 // The record's pending UPDATE, if it has exactly one and nothing else queued.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-base-helpers-ts-L428
@@ -58,6 +61,17 @@ export async function addToSyncQueue(
     }
   }
 
+  if (operation !== "INSERT") {
+    await execute(
+      `UPDATE _sync_queue SET next_retry_at = NULL WHERE table_name = ? AND record_id = ? AND next_retry_at = ?`,
+      [table, recordId, PARKED_RETRY_AT],
+    );
+  }
+  if (nextRetryAt === PARKED_RETRY_AT) {
+    retryCount = 0;
+    nextRetryAt = null;
+  }
+
   await execute(
     `INSERT INTO _sync_queue (table_name, record_id, operation, payload, created_at, retry_count, next_retry_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -103,6 +117,14 @@ export async function markSynced(
       console.warn(`[Sync] Failed to flag ${table_name}/${record_id} as synced:`, err);
     }
   }
+}
+
+export async function resetSyncBackoff(table: string, recordId: string): Promise<void> {
+  await execute(
+    `UPDATE _sync_queue SET retry_count = 0, next_retry_at = NULL, last_error = NULL
+     WHERE table_name = ? AND record_id = ?`,
+    [table, recordId],
+  );
 }
 
 // Flags a source row as settled after the server terminally rejected its push (version_conflict/stale_timestamp) and the queue row was dropped.
@@ -173,7 +195,9 @@ export async function recordSyncFailure(
 
   const nextRetryCount = (item.retry_count || 0) + 1;
   const delay = Math.min(SYNC_FAILURE_BASE_DELAY_MS * 2 ** (nextRetryCount - 1), SYNC_FAILURE_MAX_DELAY_MS);
-  const nextRetryAt = new Date(Date.now() + delay).toISOString();
+  const nextRetryAt = isPermanentRefusal(errorMessage)
+    ? PARKED_RETRY_AT
+    : new Date(Date.now() + delay).toISOString();
   const alreadyReported = item.last_error?.startsWith("[REPORTED]") ?? false;
   const pastReportThreshold =
     reportImmediately || nextRetryCount >= SYNC_FAILURE_REPORT_THRESHOLD;

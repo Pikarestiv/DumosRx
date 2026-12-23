@@ -222,6 +222,16 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 3 — sync reliability, observability, latent hazards
 
+#### A-483. both — a pushed `DELETE` of a stock batch that has movements can never apply (seen after undoing a product import), so the till shows "pending sync" for ever
+
+- **Found:** 2026-12-23, reading a dev till's local `_sync_queue` (read-only copy of the IndexedDB database) for "5 local changes pending sync".
+- **What's wrong:** the undo in `client/lib/db/queries/product-import-runs.ts` (the only code path that zeroes a batch with an adjustment and then soft-deletes it, matching the queued rows' history; a generic `useLocalMutation` batch delete would hit the same refusal) writes a negative `adjustment` movement and then `softDelete("stock_batches", …)`, which queues a `DELETE`. On push, `SyncController` calls `$target->delete()` on `StockBatch`, which has no `SoftDeletes`, so MySQL refuses it with `1451` because the batch's `purchase` and `adjustment` rows in `stock_movements` reference it (`stock_movements_inventory_id_foreign`). The device records a failure, backs off (capped at one hour) and retries for ever; the reason canonicalises to `server_error`.
+- **Seen:** five `stock_batches` DELETEs (test paracetamol 500mg, test amoxicillin 250mg, test vitamin c 1000mg, test ibuprofen 400mg, test cough syrup 100ml, each "Opening Stock"), queued 22/12/2026 12:46, 24 attempts each.
+- **State on each side (inferred from the local copy and the server code):** the undo synced its zeroing adjustment, the batch UPDATE (quantity 0) and the product deletes, so the cloud holds the five batches live at quantity 0 under deleted products while this device holds them as tombstones. Stock totals agree (0), so this is not stock drift, but a Force Full Resync would bring the zero batches back here and other devices keep them.
+- **Should the app block the delete?** Not for the import undo, which is correct locally; the server should accept it. A generic batch delete on a batch with history should be refused up front with a message, or be a soft delete on both sides.
+- **Since 2026-12-23** automatic sync parks this refusal (`PARKED_RETRY_AT`) instead of retrying it hourly, and Data & sync shows it as one Needs you card.
+- **Fix:** the server should soft-delete stock batches (an `_deleted`/`deleted_at` tombstone that pulls carry), or treat a `DELETE` of a batch with movements as "set `_deleted = 1`", with a feature test that pushes the undo's exact sequence. Then a one-off client sweep or the next push clears the stuck rows. The Sync activity panel marks these as Blocked meanwhile.
+
 #### A-459. `laravel-server/` — `product_addons` is pulled by restaurant tills on builds that predate it, so each pull logs a "missing from local schema" crash
 
 - **Found:** 2026-12-09, vetting PR #416 (dev to main).
@@ -505,6 +515,12 @@ suggested tackle order rather than a strict ranking.
 - **Next step:** a device report that lists sample ids of the orphaned rows, compared against the server by id.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
+
+#### A-484. `client/` — the sync pill's tooltip says changes are pending "since" the last sync, not since they were queued
+
+- **Found:** 2026-12-23, alongside A-483: the tooltip read "5 local changes pending sync since 2 minutes ago" for changes queued a day earlier.
+- **What's wrong:** the `pending` tooltip in `components/dashboard/sync-indicator-status-config.tsx` builds the "since" from `lastSync`, the last successful sync, which keeps advancing while the stuck changes stay put.
+- **Fix:** pass the oldest queued `created_at` (already read by `readSyncActivity` / `buildQueueStateReport`) and word it "waiting since …", or drop the "since" and say "Last synced …" separately.
 
 #### A-462. `client/` — "Undo Last Restore" is offered for the current browser session only, although the pre-restore snapshot stays on disk
 

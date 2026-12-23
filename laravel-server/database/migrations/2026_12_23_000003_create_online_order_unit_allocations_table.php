@@ -16,7 +16,7 @@ return new class extends Migration
             $table->uuid('claim_token');
             $table->string('picked_by', 10)->nullable();
             $table->timestamps();
-            $table->unique(['online_order_id', 'inventory_unit_id']);
+            $table->unique(['online_order_id', 'inventory_unit_id'], 'ooua_order_unit_unique');
         });
     }
 

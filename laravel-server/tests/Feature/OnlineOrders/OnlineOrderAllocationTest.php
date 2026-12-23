@@ -211,4 +211,26 @@ class OnlineOrderAllocationTest extends OnlineOrderTestCase
         $this->assertLessThan($this->firstIndex($complete, 'from "online_order_items"'), $devices);
         $this->assertSame(0, $devices);
     }
+
+    public function test_devices_in_more_than_two_hundred_unsynced_fulfilments_all_stay_held(): void
+    {
+        $extra = [];
+        for ($i = 0; $i < 201; $i++) {
+            $unit = InventoryUnit::create(['store_id' => $this->store->id, 'product_id' => $this->product->id, 'stock_batch_id' => $this->batch->id, 'imei_1' => (string) (100000000000000 + $i)]);
+            $unit->forceFill(['identity_status' => 'verified'])->save();
+            $extra[] = $unit->id;
+            (new OnlineOrder)->forceFill([
+                'store_id' => $this->store->id, 'customer_name' => "C{$i}", 'customer_phone' => '0', 'total_amount' => 500, 'payment_method' => 'in_store',
+                'payment_status' => 'paid', 'order_status' => 'fulfilled', 'fulfilled_at' => now(),
+                'fulfilment_snapshot' => ['stock_movements' => [['inventory_unit_id' => $unit->id]]],
+            ])->save();
+        }
+
+        $held = app(\App\Services\Units\UnitAvailability::class)->heldBySnapshots($this->store->id);
+        $this->assertCount(201, $held);
+
+        $order = $this->order([], 1);
+        $token = $this->claimed($order);
+        $this->allocate($order, $token, [end($extra)])->assertStatus(409)->assertJsonPath('code', 'unit_unavailable');
+    }
 }

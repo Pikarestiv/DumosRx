@@ -77,11 +77,13 @@ class UnitAvailability
         OnlineOrder::where('store_id', $storeId)->where('order_status', 'fulfilled')->whereNull('sale_recorded_at')
             ->whereNotNull('fulfilment_snapshot')->when($exceptOrderId, fn ($q) => $q->where('id', '!=', $exceptOrderId))
             ->when($locking, fn ($q) => $q->sharedLock())
-            ->limit(200)->get(['id', 'fulfilment_snapshot'])
-            ->each(function (OnlineOrder $order) use (&$held) {
-                foreach ($order->fulfilment_snapshot['stock_movements'] ?? [] as $movement) {
-                    if (is_string($movement['inventory_unit_id'] ?? null)) {
-                        $held[$movement['inventory_unit_id']] = $order->id;
+            ->select(['id', 'fulfilment_snapshot'])
+            ->chunkById(100, function ($orders) use (&$held) {
+                foreach ($orders as $order) {
+                    foreach ($order->fulfilment_snapshot['stock_movements'] ?? [] as $movement) {
+                        if (is_string($movement['inventory_unit_id'] ?? null)) {
+                            $held[$movement['inventory_unit_id']] = $order->id;
+                        }
                     }
                 }
             });

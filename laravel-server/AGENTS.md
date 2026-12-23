@@ -5043,7 +5043,7 @@ method, so there is a single place to delete when the shim retires.
 - **A new table added to the pull list is the exception.** One missing table
   in `SyncController::pull()` 500s every till's pull, not one feature, so the
   pull drops `inventory_units` while `Schema::hasTable` says it is absent
-  (`SyncPullBeforeDeviceMigrationTest`). Retire the probe once
+  (`SyncPullBeforeDeviceMigrationTest`, A-482). Retire the probe once
   `2026_12_23_000002_create_inventory_units_tables` has run on every host.
 
 ## Testing

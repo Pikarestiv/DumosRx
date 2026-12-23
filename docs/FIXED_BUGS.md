@@ -1,3 +1,9 @@
+### A-482 — every till's pull would fail between the backend upload and running the device migration
+- **Fixed:** 2026-12-23, server (`SyncController::pull`), found in the pre-merge review of PR #426 before it reached production.
+- **Was:** the pull list named `inventory_units` unconditionally, so on a host whose `2026_12_23_000002` migration had not run yet every till's pull returned 500 (`no such table`) until someone ran it in Admin > Maintenance.
+- **Now:** the pull leaves `inventory_units` out while `Schema::hasTable` says it is absent and serves every other table. Retire the probe once the migration has run on every host.
+- **Coverage:** `laravel-server/tests/Feature/SyncPullBeforeDeviceMigrationTest.php`.
+
 ### A-481 — a row refused by a unique key sent the raw SQL error to the till as its reason
 - **Fixed:** 2026-12-23, server (`SyncController::push`), found by the MySQL concurrency harness (S6a: the losing copy of a sale pushed twice at once). Pre-existing: unhandled per-row exceptions have returned `getMessage()` as the reason since before A-167 (12e030df, 2026-10-06).
 - **Was:** the refused row's `reason` was the full `SQLSTATE[23000] … 1062 Duplicate entry … SQL: insert into …` text, exposing table, column and connection details. No client code matched on it.

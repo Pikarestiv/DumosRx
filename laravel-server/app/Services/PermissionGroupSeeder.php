@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\PermissionGroup;
 use App\Models\Store;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /** Port of the client's permission-group seeding and catalog backfill; see
@@ -247,7 +248,11 @@ class PermissionGroupSeeder
                 'is_default' => true,
                 'permissions' => $permissions,
             ]);
-            $group->save();
+            try {
+                $group->save();
+            } catch (UniqueConstraintViolationException) {
+                continue;
+            }
         }
 
         foreach (array_keys(self::DEFAULT_GROUP_PERMISSIONS) as $role) {

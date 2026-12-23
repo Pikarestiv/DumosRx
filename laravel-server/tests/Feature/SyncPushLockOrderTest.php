@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-class SyncPushBatchLockOrderTest extends TestCase
+class SyncPushLockOrderTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -40,5 +40,26 @@ class SyncPushBatchLockOrderTest extends TestCase
         $this->assertNotNull($first('insert into "sales"'));
         $this->assertLessThan($first('insert into "sales"'), $first('from "stock_batches" where "id" in'));
         $this->assertSame(4.0, (float) DB::table('stock_batches')->where('id', 'batch-1')->value('quantity'));
+    }
+
+    public function test_the_till_is_recorded_outside_the_push_transaction_so_its_store_lock_is_not_held_through_the_push(): void
+    {
+        \App\Models\SystemConfig::setVal('subscription_plans', ['tiers' => ['free' => ['features' => ['cloud_sync' => true], 'limits' => ['stores' => -1]]]]);
+        $this->withoutMiddleware();
+        $owner = User::create(['first_name' => 'Till', 'last_name' => 'Owner', 'email' => 'till-record@dumosrx.com', 'password' => bcrypt('password'), 'role' => 'admin']);
+        $store = Store::create(['user_id' => $owner->id, 'name' => 'Till', 'device_id' => 'WEB-TILL']);
+        $owner->update(['store_id' => $store->id]);
+        $entry = DB::transactionLevel();
+        $levels = [];
+        DB::listen(function ($q) use (&$levels) {
+            if (str_starts_with(strtolower($q->sql), 'insert into "user_devices"')) {
+                $levels[] = DB::transactionLevel();
+            }
+        });
+
+        $this->actingAs($owner)->withHeaders(['X-Device-Id' => 'DRX-NEW', 'X-Store-Id' => $store->id])
+            ->postJson('/api/v1/app/sync/push', ['setup' => true, 'changes' => []])->assertOk();
+
+        $this->assertSame([$entry + 1], $levels, 'updateOrCreate adds one savepoint; the push transaction must not wrap it');
     }
 }

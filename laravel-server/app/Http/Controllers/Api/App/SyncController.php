@@ -115,9 +115,6 @@ class SyncController extends Controller
 
         $processed = 0;
 
-        $entryTransactionLevel = DB::transactionLevel();
-        DB::beginTransaction();
-
         $crossStoreGuard = app(\App\Services\Sync\CrossStoreReferenceGuard::class);
 
         $hasSyncedAtCache = [];
@@ -133,6 +130,9 @@ class SyncController extends Controller
         $currentStoreId = $currentUser ? $this->ownership()->resolvePushStoreId($request, $currentUser) : null;
         UserDeviceTracker::touch($request, $currentUser, $currentStoreId);
         $activity->recordQueueState($request, $currentUser, $currentStoreId);
+
+        $entryTransactionLevel = DB::transactionLevel();
+        DB::beginTransaction();
 
         $isSuperAdmin = $currentUser && $currentUser->hasRole('super_admin');
         $allowedStoreIds = [];

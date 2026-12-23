@@ -36,5 +36,5 @@ export function buildSeed(sourceSha256: string) {
 
 if (require.main === module) {
   const sha = createHash("sha256").update(readFileSync(SOURCE_PATH)).digest("hex");
-  writeFileSync(OUTPUT_PATH, JSON.stringify(buildSeed(sha), null, 2) + "\n");
+  writeFileSync(process.argv[2] ?? OUTPUT_PATH, JSON.stringify(buildSeed(sha), null, 2) + "\n");
 }

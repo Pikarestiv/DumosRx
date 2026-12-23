@@ -11,20 +11,19 @@ use App\Models\NafdacProduct;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Throwable;
 
 class CatalogImportService
 {
     private const FAMILY_FIELDS = ['brand', 'generic_name', 'strength', 'dosage_form'];
 
-    private CatalogStrengthSanity $sanity;
-
     public function importSuggestions(string $path): CatalogImport
     {
         $seed = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
 
-        return $this->run('suggestions', function (CatalogImport $import) use ($seed): void {
+        return $this->run('suggestions', function (CatalogImport $import, CatalogStrengthSanity $sanity) use ($seed): void {
             foreach ($seed['products'] as $product) {
-                $this->ingest($import, 'Suggestions', [
+                $this->ingest($import, $sanity, 'Suggestions', [
                     'brand' => $product['name'],
                     'generic_name' => $product['generic_name'] ?? null,
                     'strength' => $product['strength'] ?? null,
@@ -37,10 +36,10 @@ class CatalogImportService
 
     public function importNafdac(): CatalogImport
     {
-        return $this->run('nafdac', function (CatalogImport $import): void {
-            NafdacProduct::query()->chunkById(500, function ($chunk) use ($import): void {
+        return $this->run('nafdac', function (CatalogImport $import, CatalogStrengthSanity $sanity): void {
+            NafdacProduct::query()->chunkById(500, function ($chunk) use ($import, $sanity): void {
                 foreach ($chunk as $row) {
-                    $this->ingest($import, 'NAFDAC', [
+                    $this->ingest($import, $sanity, 'NAFDAC', [
                         'brand' => $row->product_name,
                         'generic_name' => $row->active_ingredients,
                         'strength' => $row->strength,
@@ -71,51 +70,66 @@ class CatalogImportService
 
     private function run(string $source, callable $work): CatalogImport
     {
-        $this->sanity = new CatalogStrengthSanity;
         $import = CatalogImport::create(['source' => $source, 'status' => 'running']);
-        $work($import);
+
+        try {
+            $work($import, new CatalogStrengthSanity);
+        } catch (Throwable $e) {
+            $import->update(['status' => 'failed']);
+
+            throw $e;
+        }
+
         $import->update(['status' => 'completed']);
 
         return $import;
     }
 
-    private function ingest(CatalogImport $import, string $source, array $row): void
+    private function ingest(CatalogImport $import, CatalogStrengthSanity $sanity, string $source, array $row): void
     {
         if (trim((string) $row['brand']) === '') {
             return;
         }
 
-        $familyKey = CatalogIdentityKey::family($row);
-        $family = CatalogProduct::where('identity_key', $familyKey)->first();
+        DB::transaction(function () use ($import, $sanity, $source, $row): void {
+            $familyKey = CatalogIdentityKey::family($row);
+            $family = CatalogProduct::where('identity_key', $familyKey)->first();
 
-        if ($family === null) {
-            $family = CatalogProduct::create([
-                'brand' => $row['brand'],
-                'generic_name' => $row['generic_name'],
-                'strength' => $row['strength'],
-                'dosage_form' => $row['dosage_form'],
-                'manufacturer' => $row['manufacturer'],
-                'identity_key' => $familyKey,
-                'origin' => 'import',
-            ]);
-            $this->record($import, 'product', $family->id, 'created', null);
-            $this->writeFamilyValues($family, $source, $row);
-        } elseif ($family->manufacturer === null && ($row['manufacturer'] ?? null) !== null) {
-            $this->fillManufacturer($import, $family, $source, $row);
-        }
+            if ($family === null) {
+                $family = CatalogProduct::create([
+                    'brand' => $row['brand'],
+                    'generic_name' => $row['generic_name'],
+                    'strength' => $row['strength'],
+                    'dosage_form' => $row['dosage_form'],
+                    'manufacturer' => $row['manufacturer'],
+                    'identity_key' => $familyKey,
+                    'origin' => 'import',
+                ]);
+                $ids = $this->writeFamilyValues($family, $source, $row, $sanity);
+                $this->record($import, 'product', $family->id, 'created', ['field_value_ids' => $ids]);
+            } else {
+                $this->enrichFamily($import, $family, $source, $row, $sanity);
+            }
 
-        $this->ensureVariant($import, $family, $row);
+            $this->ensureVariant($import, $family, $row);
+        });
     }
 
-    private function fillManufacturer(CatalogImport $import, CatalogProduct $family, string $source, array $row): void
+    private function enrichFamily(CatalogImport $import, CatalogProduct $family, string $source, array $row, CatalogStrengthSanity $sanity): void
     {
-        if ($this->hasYouValue('product', $family->id, 'manufacturer')) {
-            return;
+        $ids = $this->writeFamilyValues($family, $source, $row, $sanity);
+        $attributes = [];
+        $written = [];
+
+        if ($family->manufacturer === null && ($row['manufacturer'] ?? null) !== null && ! $this->hasYouValue('product', $family->id, 'manufacturer')) {
+            $attributes = ['manufacturer' => null];
+            $written = ['manufacturer' => $row['manufacturer']];
+            $family->update($written);
         }
 
-        $value = $this->putValue('product', $family->id, 'manufacturer', $row['manufacturer'], $source, $row['greenbook_product_id'] ?? null);
-        $family->update(['manufacturer' => $row['manufacturer']]);
-        $this->record($import, 'product', $family->id, 'updated', ['attributes' => ['manufacturer' => null], 'field_value_ids' => [$value->id]]);
+        if ($ids !== [] || $written !== []) {
+            $this->record($import, 'product', $family->id, 'updated', ['attributes' => $attributes, 'written' => $written, 'field_value_ids' => $ids]);
+        }
     }
 
     private function ensureVariant(CatalogImport $import, CatalogProduct $family, array $row): void
@@ -137,17 +151,28 @@ class CatalogImportService
         $this->record($import, 'variant', $variant->id, 'created', null);
     }
 
-    private function writeFamilyValues(CatalogProduct $family, string $source, array $row): void
+    /**
+     * @return list<string>
+     */
+    private function writeFamilyValues(CatalogProduct $family, string $source, array $row, CatalogStrengthSanity $sanity): array
     {
-        $warning = $this->sanity->check($row);
+        $warning = $sanity->check($row);
+        $ids = [];
 
         foreach ([...self::FAMILY_FIELDS, 'manufacturer'] as $field) {
             if (($row[$field] ?? null) === null || $row[$field] === '') {
                 continue;
             }
+            $exists = CatalogFieldValue::where(['owner_type' => 'product', 'owner_id' => $family->id, 'field' => $field])
+                ->whereIn('source', [$source, 'You'])->exists();
+            if ($exists) {
+                continue;
+            }
             $ref = trim(($row['greenbook_product_id'] ?? '').' '.($field === 'strength' ? (string) $warning : ''));
-            $this->putValue('product', $family->id, $field, $row[$field], $source, $ref === '' ? null : $ref);
+            $ids[] = $this->putValue('product', $family->id, $field, $row[$field], $source, $ref === '' ? null : $ref)->id;
         }
+
+        return $ids;
     }
 
     private function putValue(string $type, string $id, string $field, ?string $value, string $source, ?string $ref): CatalogFieldValue
@@ -175,10 +200,11 @@ class CatalogImportService
             return;
         }
 
-        CatalogFieldValue::where(['owner_type' => $row->owner_type, 'owner_id' => $row->owner_id])->where('source', '!=', 'You')->delete();
+        CatalogFieldValue::whereIn('id', $row->before['field_value_ids'] ?? [])->where('source', '!=', 'You')->delete();
 
         $keep = $this->hasAnyYouValue($row) || ($model instanceof CatalogProduct && $model->variants()->exists());
         if (! $keep) {
+            CatalogFieldValue::where(['owner_type' => $row->owner_type, 'owner_id' => $row->owner_id])->where('source', '!=', 'You')->delete();
             $model->delete();
         }
     }
@@ -191,7 +217,13 @@ class CatalogImportService
         }
 
         CatalogFieldValue::whereIn('id', $row->before['field_value_ids'] ?? [])->where('source', '!=', 'You')->delete();
-        $model->update($row->before['attributes'] ?? []);
+
+        foreach ($row->before['attributes'] ?? [] as $field => $prior) {
+            $untouched = $model->getAttribute($field) === ($row->before['written'][$field] ?? null);
+            if ($untouched && ! $this->hasYouValue($row->owner_type, $row->owner_id, $field)) {
+                $model->update([$field => $prior]);
+            }
+        }
     }
 
     private function hasAnyYouValue(CatalogImportRow $row): bool

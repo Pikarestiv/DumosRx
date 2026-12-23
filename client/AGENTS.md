@@ -2010,7 +2010,10 @@ page is hidden.
   `PARKED_RETRY_AT` for a permanent refusal (`isPermanentRefusal`), so
   automatic sync stops resending it; a new UPDATE/DELETE of the record
   unparks it in `addToSyncQueue()`, and a manual Sync now still sends
-  everything (`ignoreBackoff`).
+  everything (`ignoreBackoff`). Only integrity-constraint and
+  `unsupported_operation` refusals park. `forbidden` keeps its backoff because
+  an owner session can accept it (A-165), and a 1452 child row (its parent not
+  in the cloud yet) is retrying until the automatic attempts run out.
 - **Data & sync** (`components/settings/data-settings.tsx`): the status card
   is `sync-activity/sync-status-header.tsx` (headline, Sync now, last sent /
   last received, progress bar, offline browser-data warning), then Needs you

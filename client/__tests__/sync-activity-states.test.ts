@@ -15,6 +15,7 @@ describe("classifyFailure: only the reason makes a change stuck", () => {
     ["a 429", "429 Too Many Requests", false, "throttled"],
     ["offline fetch", "Failed to fetch", false, "network"],
     ["a refused delete", FK, true, "conflict"],
+    ["a child row whose parent has not synced yet", "SQLSTATE[23000]: Integrity constraint violation: 1452 Cannot add or update a child row", false, "unknown"],
     ["a refused write", "[REPORTED] forbidden", true, "forbidden"],
     ["an older app", "schema_mismatch", true, "app_update"],
     ["an ended session", "Unauthenticated.", true, "session"],

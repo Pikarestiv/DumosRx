@@ -146,11 +146,23 @@ describe("sync activity queries on the local queue", () => {
       expect(Date.parse(nextRetry) - Date.now()).toBeLessThanOrEqual(60_000);
     });
 
+    it.each([
+      ["a child row sent before its parent reached the cloud", "SQLSTATE[23000]: Integrity constraint violation: 1452 Cannot add or update a child row: a foreign key constraint fails"],
+      ["a forbidden refusal an owner session can still accept (A-165)", "[REPORTED] forbidden"],
+    ])("keeps retrying automatically after %s", async (_label, reason) => {
+      enqueue("sale_items", "si1");
+      const [[id]] = db.exec("SELECT id FROM _sync_queue")[0].values as [[number]];
+      await queue.recordSyncFailure(id, reason);
+      const [[nextRetry]] = db.exec("SELECT next_retry_at FROM _sync_queue")[0].values as [[string]];
+      expect(nextRetry).not.toBe(queue.PARKED_RETRY_AT);
+      expect(Date.parse(nextRetry) - Date.now()).toBeLessThanOrEqual(60_000);
+    });
+
     it("sends it again once the record changes", async () => {
       db.run("INSERT INTO products (id, name) VALUES ('p1', 'x')");
       enqueue("products", "p1", { op: "UPDATE" });
       const [[id]] = db.exec("SELECT id FROM _sync_queue")[0].values as [[number]];
-      await queue.recordSyncFailure(id, "[REPORTED] forbidden");
+      await queue.recordSyncFailure(id, `[REPORTED] ${FK}`);
       expect(await pendingIds(false)).toEqual([]);
 
       await queue.addToSyncQueue("products", "p1", "UPDATE", { name: "y" });

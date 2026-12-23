@@ -28,6 +28,7 @@ const STUCK_CAUSES = new Map<string, FailureCause>([
 ]);
 
 const CONSTRAINT_REFUSAL = /SQLSTATE\[23|integrity constraint|duplicate entry|foreign key/i;
+const PARENT_NOT_SYNCED = /\b1452\b|cannot add or update a child row/i;
 const SESSION_ENDED = /unauthenticated|\b401\b/i;
 const NETWORK = /failed to fetch|network|timeout|timed out|abort|offline|ECONN/i;
 const THROTTLED = /throttl|\b429\b|too many/i;
@@ -44,14 +45,14 @@ export function classifyFailure(raw: string | null, attempts: number): FailureVe
   const code = canonicaliseReason(text);
 
   if (SESSION_ENDED.test(text)) return { stuck: true, cause: "session", code: "unauthenticated" };
-  if (CONSTRAINT_REFUSAL.test(text)) return { stuck: true, cause: "conflict", code };
+  if (CONSTRAINT_REFUSAL.test(text) && !PARENT_NOT_SYNCED.test(text)) return { stuck: true, cause: "conflict", code };
 
   const stuckCause = STUCK_CAUSES.get(code);
   if (stuckCause) return { stuck: true, cause: stuckCause, code };
 
   if (THROTTLED.test(text) || code === "sync_throttled") return { stuck: false, cause: "throttled", code };
   if (NETWORK.test(text)) return { stuck: false, cause: "network", code: "network" };
-  if (code === "server_error") return { stuck: false, cause: "server", code };
+  if (code === "server_error" && !PARENT_NOT_SYNCED.test(text)) return { stuck: false, cause: "server", code };
 
   return attempts >= STUCK_AFTER_ATTEMPTS
     ? { stuck: true, cause: "unknown", code }
@@ -59,10 +60,11 @@ export function classifyFailure(raw: string | null, attempts: number): FailureVe
 }
 
 /** Refusals no resend of the same payload can change: automatic sync parks
- *  them until the record changes or someone presses Sync now. */
+ *  them until the record changes or someone presses Sync now. `forbidden`
+ *  is left retrying: an owner session can accept it (A-165). */
 export function isPermanentRefusal(raw: string | null): boolean {
   const verdict = classifyFailure(raw, 0);
-  return !!verdict?.stuck && (verdict.cause === "conflict" || verdict.cause === "forbidden" || verdict.cause === "unsupported");
+  return !!verdict?.stuck && (verdict.cause === "conflict" || verdict.cause === "unsupported");
 }
 
 export const RETRY_COPY = new Map<FailureCause, string>([

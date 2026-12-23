@@ -13,8 +13,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/context/store-context", () => ({
   useStore: () => ({ storeProfile: { id: "st1", name: "Pikalocal", currency: "NGN", auto_sync_enabled: 0, auto_sync_interval: 15 } }),
 }));
+let mockRole = "store_owner";
 vi.mock("@/lib/context/auth-context", () => ({
-  useAuth: () => ({ isImpersonating: false, user: { id: "u1", role: "store_owner" }, permissionGroup: null }),
+  useAuth: () => ({ isImpersonating: false, user: { id: "u1", role: mockRole }, permissionGroup: null }),
 }));
 vi.mock("@/lib/hooks/use-feature-gate", () => ({
   useFeatureGate: () => ({ canCloudSync: true, minimumSyncIntervalMinutes: 15, getUpgradeMessage: () => "", withRestriction: (fn: () => void) => fn }),
@@ -50,6 +51,7 @@ describe("Data & sync with the sync activity design", () => {
     db.run("DELETE FROM _sync_queue; DELETE FROM products; DELETE FROM stock_batches; DELETE FROM sales;");
     core.setActiveStoreId(null);
     handleSync.mockReset();
+    mockRole = "store_owner";
     fetchSpy.mockReset().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
     vi.stubGlobal("fetch", fetchSpy);
     localStorage.setItem("auth_token", "t");
@@ -221,6 +223,34 @@ describe("Data & sync with the sync activity design", () => {
 
     expect(await screen.findByText("New customer · Ngozi Eze", undefined, { timeout: 1000 })).toBeTruthy();
     expect(await screen.findByText("1 change waiting to send")).toBeTruthy();
+  });
+
+  const PLAN_OFF = "Cloud sync is disabled on your current plan. Please upgrade to a premium plan to backup your data.";
+  const refuseByPlan = async () => {
+    const { recordSyncOutcome } = await import("@/lib/db/sync-engine/sync-outcome");
+    recordSyncOutcome({ success: false, pushed: 0, pulled: 0, error: PLAN_OFF, code: "SYNC_DISABLED" });
+  };
+
+  it("says the plan has no cloud sync, not that DumosRx is unreachable, and offers Billing to the owner", async () => {
+    db.run("INSERT INTO sales (id, transaction_number, subtotal, total_amount) VALUES ('s1', 'T1', 100, 100)");
+    enqueue(1, "sales", "s1", "INSERT", 0, null);
+    await refuseByPlan();
+    mount();
+
+    expect(await screen.findByText("Cloud sync isn't included in your plan")).toBeTruthy();
+    expect(await screen.findByText("1 change is saved on this device. Upgrade to back it up and sync other devices.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Billing" }).getAttribute("href")).toBe("/settings/billing");
+    expect(screen.queryByText(/can't reach DumosRx/i)).toBeNull();
+    expect(screen.queryByText(/needs? you/)).toBeNull();
+  });
+
+  it("asks staff who can't open Billing to go to the owner", async () => {
+    mockRole = "cashier";
+    await refuseByPlan();
+    mount();
+
+    expect(await screen.findByText("Your work is saved on this device. Ask the owner to upgrade the plan to back it up and sync other devices.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open Billing" })).toBeNull();
   });
 
   it("offers Retry now on a retrying change, which clears its backoff and syncs", async () => {

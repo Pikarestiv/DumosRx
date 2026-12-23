@@ -5,6 +5,7 @@ import { useSyncIndicatorState } from "@/lib/hooks/use-sync-indicator-state";
 import { useSyncSummary } from "@/lib/hooks/use-sync-summary";
 import { SyncPill } from "./sync-pill";
 import { SyncBadge } from "./sync-badge";
+import { isExpectedPlanRestriction } from "@/lib/utils/error-logger";
 
 export function SyncIndicator({
   collapsed = false,
@@ -29,7 +30,7 @@ export function SyncIndicator({
   const sessionEnded = !!errorMessage && /unauthenticated|re-link/i.test(errorMessage);
   const summary = useSyncSummary({
     syncingOverride: isSyncInProgress,
-    failedOverride: status === "error" && !sessionEnded,
+    failedOverride: status === "error" && !sessionEnded && !isExpectedPlanRestriction(errorMessage),
     sessionEndedOverride: sessionEnded,
   });
 

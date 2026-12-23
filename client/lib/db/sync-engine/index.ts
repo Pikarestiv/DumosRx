@@ -234,6 +234,7 @@ async function runSync(
       pushed: 0,
       pulled: 0,
       error: error instanceof Error ? error.message : error,
+      code: (error as { code?: string } | null)?.code,
     };
   } finally {
     await refreshPendingCount();

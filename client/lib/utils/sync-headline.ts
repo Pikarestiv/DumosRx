@@ -11,11 +11,17 @@ export interface HeadlineInput {
   syncing: boolean;
   progress: { sent: number; total: number } | null;
   lastAttemptFailed: boolean;
+  planRefusal?: PlanRefusal | null;
+  canManageBilling?: boolean;
   visible: number;
   queued: number;
   nextSyncAt: string | null;
   formatTime: (iso: string) => string;
 }
+
+export type PlanRefusal = "sync_disabled" | "store_limit_exceeded";
+
+export const PLAN_REFUSALS: ReadonlySet<string> = new Set<PlanRefusal>(["sync_disabled", "store_limit_exceeded"]);
 
 export interface SyncHeadline {
   kind: HeadlineKind;
@@ -24,6 +30,7 @@ export interface SyncHeadline {
   sentence: string;
   badge: string | null;
   badgeShort: string | null;
+  fix?: "billing";
   progress?: { sent: number; total: number };
 }
 
@@ -46,6 +53,22 @@ export function deriveSyncHeadline(input: HeadlineInput): SyncHeadline {
         : n > 0 ? `${saved(n)} and will send after you sign in.` : "New changes are saved on this device until you sign in.",
       badge: input.linked ? "Sign in" : "Not linked",
       badgeShort: null,
+    };
+  }
+  if (input.planRefusal) {
+    const them = n === 1 ? "it" : "them";
+    const lead = n > 0 ? `${sentenceCase(saved(n))}.` : "Your work is saved on this device.";
+    const action = input.planRefusal === "sync_disabled"
+      ? `back ${n > 0 ? them : "it"} up and sync other devices`
+      : "sync this store again";
+    return {
+      kind: "disabled",
+      tone: "grey",
+      title: input.planRefusal === "sync_disabled" ? "Cloud sync isn't included in your plan" : "This store is over your plan's store limit",
+      sentence: input.canManageBilling ? `${lead} Upgrade to ${action}.` : `${lead} Ask the owner to upgrade the plan to ${action}.`,
+      badge: "Sync off",
+      badgeShort: null,
+      ...(input.canManageBilling ? { fix: "billing" as const } : {}),
     };
   }
   if (input.stuckCards > 0) {

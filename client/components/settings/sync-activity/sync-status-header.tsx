@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SyncStateIcon, TONE_ICON_TILE } from "@/components/dashboard/sync-tone";
@@ -5,6 +6,7 @@ import { WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-c
 import { cn } from "@/lib/utils";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import type { SyncSummaryState } from "@/lib/hooks/use-sync-summary";
+import { BILLING_ROUTE } from "@/lib/hooks/use-billing-link";
 
 function when(iso: string | null, now: Date): string {
   if (!iso) return "never";
@@ -43,7 +45,11 @@ export function SyncStatusHeader({
             <p className="text-sm text-muted-foreground">{headline.sentence}</p>
           </div>
         </div>
-        {isCloudLinked ? (
+        {headline.fix === "billing" ? (
+          <Button asChild className="min-h-11">
+            <Link href={BILLING_ROUTE}>Open Billing</Link>
+          </Button>
+        ) : isCloudLinked ? (
           <Button
             variant="outline"
             className="min-h-11"

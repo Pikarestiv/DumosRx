@@ -1,0 +1,116 @@
+import { vi } from "vitest";
+import { render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
+import CatalogPage from "@/app/admin/products/page";
+import { webApiClient } from "@/lib/api/client";
+import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
+import type { CatalogFieldValue, CatalogSource, CatalogFamilyDetail, CatalogFamilyRow, CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
+
+import { nav } from "./nav-mock";
+
+export { nav };
+
+export const field = (value: string | null, source: string | null, state = "resolved", values: unknown[] = []) => ({ state, value, source: source as CatalogSource | null, values: values as CatalogFieldValue[] });
+
+export const detail = (over: Partial<CatalogFamilyDetail> = {}): CatalogFamilyDetail =>
+  ({
+    id: "fam-1",
+    status: "active",
+    merged_into_id: null,
+    survivor_id: null,
+    archive_decision_id: null,
+    merge_decision_id: null,
+    fields: {
+      brand: field("Panadol", "NAFDAC"),
+      generic_name: field("Paracetamol", "Store"),
+      strength: field(null, null, "unresolved", [
+        { value: "500mg", source: "Store", source_ref: "Store scan", stores: 3 },
+        { value: "650mg", source: "Suggestions", source_ref: null, stores: 1 },
+      ]),
+      dosage_form: field("Tablet", "You"),
+      manufacturer: field(null, null, "missing"),
+      category: field("Analgesics", "NAFDAC"),
+    },
+    store_count: 4,
+    variants: [
+      { id: "var-1", pack_size: "20 tablets", barcode: "6001", nafdac_number: "A4-1", greenbook_product_id: null, registration_number: null, status: "active", archive_decision_id: null, merge_decision_id: null, store_count: 3, fields: {} },
+      { id: "var-2", pack_size: "10 tablets", barcode: "6002", nafdac_number: null, greenbook_product_id: null, registration_number: null, status: "active", archive_decision_id: null, merge_decision_id: null, store_count: 1, fields: {} },
+    ],
+    store_differences: [
+      {
+        observation_id: "obs-9", store_id: "ab12cd34ef56", store_product_id: "sp-9", confidence: "possible",
+        name: "Panadol 500", generic_name: "Paracetamol", strength: "500mg", dosage_form: "Tablet", pack_size: "24 tablets",
+        barcode: "6009", nafdac_number: null, manufacturer: "GSK", candidate_family_ids: ["fam-1"], candidate_variant_ids: ["var-1"],
+        differing_fields: ["pack_size"], variant_id: "var-1",
+      },
+    ],
+    possible_matches: [],
+    ...over,
+  }) as CatalogFamilyDetail;
+
+export const row = (id: string, brand: string): CatalogFamilyRow => ({
+  id, brand, generic_name: "Paracetamol", strength: "500mg", dosage_form: "Tablet", manufacturer: "Acme",
+  category: "Analgesics", variant_count: 2, store_count: 4, status: "active",
+  provenance: { brand: "NAFDAC", generic_name: null, strength: null, dosage_form: null, manufacturer: null, category: null },
+  needs_review: false,
+});
+
+export const match = (over: Partial<CatalogPossibleMatchRow> = {}): CatalogPossibleMatchRow => ({
+  observation_id: "obs-1", store_id: "ab12cd34ef56", store_product_id: "sp-1", confidence: "conflict",
+  name: "Panadol Extra", generic_name: "Paracetamol", strength: "500mg", dosage_form: "Tablet", pack_size: "24 tablets",
+  barcode: "6009", nafdac_number: null, manufacturer: null, candidate_family_ids: ["fam-1"], candidate_variant_ids: ["var-1"],
+  differing_fields: ["strength", "pack_size"],
+  candidates: [{ variant_id: "var-1", family_id: "fam-1", family_name: "Panadol", pack_size: "20 tablets" }], ...over,
+});
+
+export const state = { matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void> };
+
+export const request = vi.spyOn(webApiClient, "request");
+export const mutations = () =>
+  request.mock.calls.filter((c) => ((c[1] as { method?: string } | undefined)?.method ?? "GET") !== "GET");
+
+export function wire() {
+  request.mockImplementation((url: string, init?: { method?: string; body?: unknown }) => {
+    const method = init?.method ?? "GET";
+    if (method !== "GET") {
+      if (state.failPatch && init?.method === "PATCH") return Promise.reject({ response: { status: 422, data: { message: "SQLSTATE[23000] secret" } } });
+      if (state.failMerge && url.includes("merge")) return Promise.reject({ response: { status: 422, data: { message: "SQLSTATE[23000] secret" } } });
+      if (state.failRevert && method === "DELETE") return Promise.reject({ response: { status: 422, data: { message: "SQLSTATE[23000] secret" } } });
+      if (state.hold) return new Promise((resolve) => state.held.push(() => resolve({ id: "dec-77", type: "x", target: "t", actor_id: "u1", reverted_at: null } as never)));
+      return Promise.resolve({ id: "dec-77", type: "x", target: "t", actor_id: "u1", reverted_at: null } as never);
+    }
+    if (url.includes("possible-matches")) {
+      const rows = state.matches as CatalogPossibleMatchRow[];
+      return Promise.resolve({ matches: { data: rows, current_page: 1, last_page: 1, total: rows.length }, counts: { possible: 2, conflict: 1, unmatched: 3 } } as never);
+    }
+    if (url.includes("missing-counts")) return Promise.resolve({ category: 0, barcode: 0, nafdac: 0, details: 0 } as never);
+    if (url.includes("families/")) return Promise.resolve(state.detail as never);
+    const rows = state.list as CatalogFamilyRow[];
+    return Promise.resolve({ data: rows, current_page: 1, last_page: 1, total: rows.length } as never);
+  });
+}
+
+export const asRole = (role: string) =>
+  useAdminAuthStore.setState({ user: { id: "u1", email: "a@b.c", first_name: "A", last_name: "B", role } });
+
+export function renderUi(ui: React.ReactElement = <CatalogPage />) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+export const undoAction = () => {
+  const options = vi.mocked(toast.success).mock.calls.at(-1)?.[1] as { action: { label: string; onClick: () => void } };
+  return options.action;
+};
+
+export function resetCatalogMocks() {
+  request.mockReset();
+  vi.mocked(toast.success).mockReset();
+  vi.mocked(toast.error).mockReset();
+  Object.assign(state, { matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] });
+  state.detail = detail();
+  nav.url = "";
+  asRole("super_admin");
+  wire();
+}

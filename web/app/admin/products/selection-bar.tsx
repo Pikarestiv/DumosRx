@@ -22,10 +22,10 @@ export function SelectionBar({ selected, onClear }: SelectionBarProps) {
         {selected.size} selected{selected.size !== 2 ? " · select exactly two to merge" : ""}
       </p>
       <div className="flex gap-2">
-        <Button size="sm" variant="outline" onClick={onClear}>
+        <Button size="sm" variant="outline" disabled={actions.busy} onClick={onClear}>
           Clear selection
         </Button>
-        <Button size="sm" disabled={selected.size !== 2} onClick={() => setMerging(true)}>
+        <Button size="sm" disabled={selected.size !== 2 || actions.busy} onClick={() => setMerging(true)}>
           Merge families
         </Button>
       </div>

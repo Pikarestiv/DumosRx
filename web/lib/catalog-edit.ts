@@ -20,7 +20,7 @@ export const DOSAGE_FORMS = [
 ] as const;
 
 export const CATEGORIES = [
-  "Analgesics", "Antibiotics", "Antimalarials", "Antihypertensives", "Antidiabetics", "Antihistamines", "Vitamins and supplements", "Gastrointestinal", "Respiratory", "Dermatological", "Contraceptives", "Uncategorised",
+  "Analgesics", "Antibiotics", "Antimalarials", "Antihypertensives", "Antidiabetics", "Antihistamines", "Vitamins and supplements", "Gastrointestinal", "Respiratory", "Dermatological", "Contraceptives",
 ] as const;
 
 export const CHOICE_FIELD_OPTIONS = new Map<string, readonly string[]>([
@@ -34,3 +34,21 @@ export const fieldsForTarget = (target: CatalogTarget): readonly string[] =>
 export const isOwnerField = (target: CatalogTarget, field: string) => fieldsForTarget(target).includes(field);
 
 export const fieldLabel = (field: string) => CATALOG_FIELD_LABELS.get(field) ?? field.replace(/_/g, " ");
+
+export const UNCATEGORISED = "Uncategorised";
+
+export const initialFieldValue = (field: string, value: string | null | undefined) =>
+  field === "category" && value === UNCATEGORISED ? "" : (value ?? "");
+
+export function choiceOptions(field: string, current: string): readonly string[] {
+  const options = CHOICE_FIELD_OPTIONS.get(field);
+  if (!options) return [];
+  return current && !options.includes(current) ? [current, ...options] : options;
+}
+
+export function catalogEditError(field: string, value: string, initial: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed === "" && initial !== "") return `${fieldLabel(field)} can't be empty.`;
+  if (field === "category" && trimmed === UNCATEGORISED) return "Choose a real category.";
+  return null;
+}

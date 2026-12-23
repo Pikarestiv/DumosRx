@@ -4,12 +4,14 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useDebounce } from "@/hooks/use-debounce";
 import { useAdminCatalogList } from "@/lib/hooks/use-admin-catalog";
 import { normalizeCatalogSearch } from "@/lib/catalog-filters";
 import type { CatalogFilters } from "@/lib/types/admin-catalog";
 import type { MergeSide } from "./merge-dialog";
 
 const MAX_CHOICES = 8;
+const SEARCH_DEBOUNCE_MS = 300;
 
 interface MergeIntoPickerProps {
   excludeId: string;
@@ -19,7 +21,7 @@ interface MergeIntoPickerProps {
 
 export function MergeIntoPicker({ excludeId, onPick, onClose }: MergeIntoPickerProps) {
   const [term, setTerm] = useState("");
-  const search = normalizeCatalogSearch(term);
+  const search = normalizeCatalogSearch(useDebounce(term, SEARCH_DEBOUNCE_MS));
   const filters: CatalogFilters = { search, missing: "", status: "active", source: "", page: 1 };
   const list = useAdminCatalogList(filters);
   const choices = (list.data?.data ?? []).filter((row) => row.id !== excludeId).slice(0, MAX_CHOICES);

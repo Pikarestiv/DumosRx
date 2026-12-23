@@ -5,18 +5,18 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCatalogPossibleMatches } from "@/lib/hooks/use-admin-catalog";
 import { fieldLabel } from "@/lib/catalog-edit";
-import type { CatalogObservationRow } from "@/lib/types/admin-catalog";
+import type { CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
 import { CatalogPagination } from "./catalog-pagination";
 import { DecisionActions } from "./decision-actions";
-import { useCandidateOptions } from "./use-candidate-options";
+import { candidateOptions } from "./candidate-options";
 
-export const shortStoreId = (storeId: string) => `${storeId.slice(0, 4)}…`;
+export const shortStoreId = (storeId: string) => `${storeId.slice(0, 8)}…`;
 
-const identityLine = (row: CatalogObservationRow) =>
+const identityLine = (row: CatalogPossibleMatchRow) =>
   [row.strength, row.dosage_form, row.pack_size, row.barcode].filter(Boolean).join(" · ");
 
-function MatchRow({ row }: { row: CatalogObservationRow }) {
-  const options = useCandidateOptions(row);
+function MatchRow({ row }: { row: CatalogPossibleMatchRow }) {
+  const options = candidateOptions(row);
   const differing = row.differing_fields.map((field) => fieldLabel(field).toLowerCase()).join(", ");
   return (
     <li className="space-y-2 p-4">

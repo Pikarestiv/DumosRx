@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import { useAdminCatalogPossibleMatches } from "@/lib/hooks/use-admin-catalog";
 import { CatalogSkeleton } from "./catalog-states";
@@ -32,13 +32,13 @@ function CatalogView() {
             {reviewCount > 0 && <Badge className="ml-2">{reviewCount}</Badge>}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="catalog">
+          <CatalogTab filters={filters} searchInput={searchInput} onSearchChange={setSearchInput} onFilters={setFilters} onOpen={openFamily} />
+        </TabsContent>
+        <TabsContent value="matches">
+          <PossibleMatches />
+        </TabsContent>
       </Tabs>
-
-      {tab === "catalog" ? (
-        <CatalogTab filters={filters} searchInput={searchInput} onSearchChange={setSearchInput} onFilters={setFilters} onOpen={openFamily} />
-      ) : (
-        <PossibleMatches />
-      )}
 
       {family && <ProductPanel familyId={family} onClose={() => openFamily(null)} onOpenFamily={openFamily} />}
     </div>

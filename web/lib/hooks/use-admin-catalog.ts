@@ -1,6 +1,6 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "@/lib/api/client";
-import { useScopedKey, useScopeId } from "@/lib/api/query-scope";
+import { useScopedKey } from "@/lib/api/query-scope";
 import { catalogFiltersToParams } from "@/lib/catalog-filters";
 import type {
   CatalogDecision,
@@ -14,7 +14,7 @@ import type {
 } from "@/lib/types/admin-catalog";
 
 const CATALOG_BASE = "admin/catalog";
-const CATALOG_KEY = "admin-catalog";
+export const CATALOG_KEY = "admin-catalog";
 
 export const catalogListPath = (filters: CatalogFilters) => {
   const query = catalogFiltersToParams(filters).toString();
@@ -44,16 +44,6 @@ export const useAdminCatalogDetail = (familyId: string | null) =>
     enabled: Boolean(familyId),
   });
 
-export const useAdminCatalogDetails = (familyIds: string[]) => {
-  const scopeId = useScopeId();
-  return useQueries({
-    queries: familyIds.map((id) => ({
-      queryKey: [CATALOG_KEY, "detail", id, scopeId],
-      queryFn: () => fetchDetail(id),
-    })),
-  });
-};
-
 export const useAdminCatalogPossibleMatches = (page = 1, enabled = true) =>
   useQuery({
     queryKey: useScopedKey([CATALOG_KEY, "possible-matches", page]),
@@ -65,6 +55,7 @@ export const useAdminCatalogPossibleMatches = (page = 1, enabled = true) =>
 function useCatalogMutation<TVars>(run: (vars: TVars) => Promise<CatalogDecision>) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: [CATALOG_KEY],
     mutationFn: run,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [CATALOG_KEY] }),
   });

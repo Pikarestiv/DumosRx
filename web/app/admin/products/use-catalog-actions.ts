@@ -1,6 +1,8 @@
+import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { isOwnerField } from "@/lib/catalog-edit";
 import {
+  CATALOG_KEY,
   useCatalogArchive,
   useCatalogMerge,
   useCatalogOverride,
@@ -12,29 +14,29 @@ import type { CatalogDecision, CatalogDecisionInput, CatalogTarget } from "@/lib
 export const MERGE_REJECTED = "This merge can't be applied right now.";
 export const SAVE_REJECTED = "That change can't be applied. Check the value and try again.";
 export const DECISION_REJECTED = "That decision can't be applied right now.";
+export const REVERT_REJECTED = "This can't be undone right now. Undo the later change first.";
 export const ACTION_FAILED = "Something went wrong. Please try again.";
+export const UNDO_TOAST_MS = 10000;
+
+const MUTATION_FILTER = { mutationKey: [CATALOG_KEY] };
 
 const errorStatus = (error: unknown): number | undefined =>
   (error as { response?: { status?: number } } | null)?.response?.status;
 
 export function useCatalogActions() {
+  const queryClient = useQueryClient();
+  const inFlight = useIsMutating(MUTATION_FILTER);
   const overrideMutation = useCatalogOverride();
   const archiveMutation = useCatalogArchive();
   const mergeMutation = useCatalogMerge();
   const decisionMutation = useCatalogRecordDecision();
   const revertMutation = useCatalogRevert();
 
-  const undo = (decision: CatalogDecision) => {
-    revertMutation.mutateAsync(decision.id).then(
-      () => toast.success("Change undone"),
-      () => toast.error(ACTION_FAILED),
-    );
-  };
-
-  const run = async (call: () => Promise<CatalogDecision>, message: string, rejected: string) => {
+  const run = async (call: () => Promise<CatalogDecision>, message: string, rejected: string, undoable = true) => {
+    if (queryClient.isMutating(MUTATION_FILTER) > 0) return false;
     try {
       const decision = await call();
-      toast.success(message, { action: { label: "Undo", onClick: () => undo(decision) } });
+      toast.success(message, undoable ? { duration: UNDO_TOAST_MS, action: { label: "Undo", onClick: () => void undo(decision.id) } } : undefined);
       return true;
     } catch (error) {
       toast.error(errorStatus(error) === 422 ? rejected : ACTION_FAILED);
@@ -42,8 +44,10 @@ export function useCatalogActions() {
     }
   };
 
+  const undo = (decisionId: string) => run(() => revertMutation.mutateAsync(decisionId), "Change undone", REVERT_REJECTED, false);
+
   return {
-    busy: [overrideMutation, archiveMutation, mergeMutation, decisionMutation, revertMutation].some((m) => m.isPending),
+    busy: inFlight > 0,
     override: (args: { target: CatalogTarget; id: string; field: string; value: string }) =>
       isOwnerField(args.target, args.field)
         ? run(() => overrideMutation.mutateAsync(args), "Saved as You", SAVE_REJECTED)
@@ -54,5 +58,7 @@ export function useCatalogActions() {
       run(() => mergeMutation.mutateAsync(args), "Merged", MERGE_REJECTED),
     decide: (input: CatalogDecisionInput, message: string) =>
       run(() => decisionMutation.mutateAsync(input), message, DECISION_REJECTED),
+    revert: (decisionId: string, message: string) =>
+      run(() => revertMutation.mutateAsync(decisionId), message, REVERT_REJECTED, false),
   };
 }

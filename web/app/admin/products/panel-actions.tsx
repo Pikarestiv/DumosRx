@@ -29,21 +29,21 @@ export function PanelActions({ detail, name, selectedVariants, onEdit, onMerged 
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" onClick={onEdit}>
+      <Button size="sm" disabled={actions.busy} onClick={onEdit}>
         Edit
       </Button>
       {mergeable && (
         <>
-          <Button size="sm" variant="outline" onClick={() => setArchiving(true)}>
+          <Button size="sm" variant="outline" disabled={actions.busy} onClick={() => setArchiving(true)}>
             Archive
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setPicking(true)}>
+          <Button size="sm" variant="outline" disabled={actions.busy} onClick={() => setPicking(true)}>
             Merge into another family
           </Button>
         </>
       )}
       {mergeable && detail.variants.length > 1 && (
-        <Button size="sm" variant="outline" disabled={selectedVariants.length !== 2} onClick={() => setMergingVariants(true)}>
+        <Button size="sm" variant="outline" disabled={selectedVariants.length !== 2 || actions.busy} onClick={() => setMergingVariants(true)}>
           Merge variants
         </Button>
       )}

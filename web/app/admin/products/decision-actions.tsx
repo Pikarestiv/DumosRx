@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildMatchDecision, type MatchDecisionKind } from "@/lib/catalog-decisions";
 import type { CatalogObservationRow } from "@/lib/types/admin-catalog";
-import type { CandidateOption } from "./use-candidate-options";
+import type { CandidateOption } from "./candidate-options";
 import { useCatalogActions } from "./use-catalog-actions";
 
 const COPY = new Map<MatchDecisionKind, { title: string; description: string; done: string }>([
@@ -29,6 +29,7 @@ export function DecisionActions({ row, options }: DecisionActionsProps) {
   const actions = useCatalogActions();
   const [choosing, setChoosing] = useState<MatchDecisionKind | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [decided, setDecided] = useState(false);
   const label = row.name ?? "store product";
 
   const start = (kind: MatchDecisionKind) => {
@@ -39,20 +40,21 @@ export function DecisionActions({ row, options }: DecisionActionsProps) {
 
   const copy = pending ? COPY.get(pending.kind) : undefined;
   const hasCandidate = options.length > 0;
+  if (decided) return null;
 
   return (
     <div className="flex flex-wrap gap-2">
       {hasCandidate && (
         <>
-          <Button size="sm" aria-label={`Same: ${label}`} onClick={() => start("same")}>
+          <Button size="sm" disabled={actions.busy} aria-label={`Same: ${label}`} onClick={() => start("same")}>
             Same
           </Button>
-          <Button size="sm" variant="outline" aria-label={`Different: ${label}`} onClick={() => start("different")}>
+          <Button size="sm" variant="outline" disabled={actions.busy} aria-label={`Different: ${label}`} onClick={() => start("different")}>
             Different
           </Button>
         </>
       )}
-      <Button size="sm" variant="ghost" aria-label={`Ignore: ${label}`} onClick={() => start("ignore")}>
+      <Button size="sm" variant="ghost" disabled={actions.busy} aria-label={`Ignore: ${label}`} onClick={() => start("ignore")}>
         Ignore
       </Button>
 
@@ -90,7 +92,7 @@ export function DecisionActions({ row, options }: DecisionActionsProps) {
         variant="default"
         onConfirm={() => {
           if (!pending || !copy) return;
-          void actions.decide(buildMatchDecision(pending.kind, row, pending.variantId), copy.done);
+          void actions.decide(buildMatchDecision(pending.kind, row, pending.variantId), copy.done).then((saved) => saved && setDecided(true));
         }}
       />
     </div>

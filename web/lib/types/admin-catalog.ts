@@ -64,6 +64,8 @@ export interface CatalogVariant {
   greenbook_product_id: string | null;
   registration_number: string | null;
   status: string;
+  archive_decision_id: string | null;
+  merge_decision_id: string | null;
   store_count: number;
   fields: Record<string, CatalogFieldState>;
 }
@@ -88,6 +90,17 @@ export interface CatalogObservationRow {
   differing_fields: string[];
 }
 
+export interface CatalogCandidate {
+  variant_id: string;
+  family_id: string;
+  family_name: string | null;
+  pack_size: string | null;
+}
+
+export interface CatalogPossibleMatchRow extends CatalogObservationRow {
+  candidates: CatalogCandidate[];
+}
+
 export interface CatalogStoreDifference extends CatalogObservationRow {
   variant_id: string | null;
 }
@@ -97,11 +110,13 @@ export interface CatalogFamilyDetail {
   status: string;
   merged_into_id: string | null;
   survivor_id: string | null;
+  archive_decision_id: string | null;
+  merge_decision_id: string | null;
   fields: Record<string, CatalogFieldState>;
   store_count: number;
   variants: CatalogVariant[];
   store_differences: CatalogStoreDifference[];
-  possible_matches: CatalogObservationRow[];
+  possible_matches: CatalogPossibleMatchRow[];
 }
 
 export interface CatalogPossibleMatchCounts {
@@ -112,7 +127,7 @@ export interface CatalogPossibleMatchCounts {
 
 export interface CatalogPossibleMatchesResponse {
   matches: {
-    data: CatalogObservationRow[];
+    data: CatalogPossibleMatchRow[];
     current_page: number;
     last_page: number;
     total: number;

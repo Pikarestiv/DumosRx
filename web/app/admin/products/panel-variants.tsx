@@ -1,9 +1,8 @@
-import { Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CatalogVariant } from "@/lib/types/admin-catalog";
+import { VariantRowActions } from "./variant-row-actions";
 
 interface PanelVariantsProps {
   variants: CatalogVariant[];
@@ -29,7 +28,7 @@ export function PanelVariants({ variants, canManage, selected, onToggle, onEdit 
           <TableHead>NAFDAC number</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="text-right">Stores</TableHead>
-          {canManage && <TableHead className="w-10" />}
+          {canManage && <TableHead className="w-40" />}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -53,9 +52,7 @@ export function PanelVariants({ variants, canManage, selected, onToggle, onEdit 
             <TableCell className="text-right tabular-nums">{variant.store_count}</TableCell>
             {canManage && (
               <TableCell>
-                <Button size="icon" variant="ghost" aria-label={`Edit variant ${variantLabel(variant)}`} onClick={() => onEdit(variant)}>
-                  <Pencil className="h-4 w-4" />
-                </Button>
+                <VariantRowActions variant={variant} label={variantLabel(variant)} onEdit={onEdit} />
               </TableCell>
             )}
           </TableRow>

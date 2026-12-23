@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCatalogDetail } from "@/lib/hooks/use-admin-catalog";
 import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
-import { FAMILY_EDIT_FIELDS } from "@/lib/catalog-edit";
+import { FAMILY_EDIT_FIELDS, initialFieldValue } from "@/lib/catalog-edit";
 import type { CatalogFamilyDetail, CatalogVariant } from "@/lib/types/admin-catalog";
 import { EditDialog } from "./edit-dialog";
 import { PanelActions } from "./panel-actions";
+import { PanelBanner } from "./panel-banner";
 import { PanelFields } from "./panel-fields";
 import { PanelStores } from "./panel-stores";
 import { PanelVariants } from "./panel-variants";
@@ -25,29 +25,7 @@ interface ProductPanelProps {
 type Editing = { target: "families"; id: string } | { target: "variants"; id: string; variant: CatalogVariant };
 
 const familyInitial = (detail: CatalogFamilyDetail) =>
-  Object.fromEntries(FAMILY_EDIT_FIELDS.map((field) => [field, detail.fields[field]?.value ?? null]));
-
-function Banner({ detail, onOpenFamily }: { detail: CatalogFamilyDetail; onOpenFamily: (id: string) => void }) {
-  const survivorId = detail.survivor_id ?? detail.merged_into_id;
-  if (survivorId) {
-    return (
-      <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-        This family was merged into another one.{" "}
-        <Button variant="link" className="h-auto p-0" onClick={() => onOpenFamily(survivorId)}>
-          Open the surviving family
-        </Button>
-      </div>
-    );
-  }
-  if (detail.status === "archived") {
-    return (
-      <div role="status" className="rounded-2xl border border-slate-300 bg-slate-50 p-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-        This family is archived and hidden from the active catalog.
-      </div>
-    );
-  }
-  return null;
-}
+  Object.fromEntries(FAMILY_EDIT_FIELDS.map((field) => [field, initialFieldValue(field, detail.fields[field]?.value)]));
 
 export function ProductPanel({ familyId, onClose, onOpenFamily }: ProductPanelProps) {
   const user = useAdminAuthStore((state) => state.user);
@@ -90,7 +68,7 @@ export function ProductPanel({ familyId, onClose, onOpenFamily }: ProductPanelPr
           )}
           {detail && (
             <>
-              <Banner detail={detail} onOpenFamily={onOpenFamily} />
+              <PanelBanner detail={detail} name={name} canManage={canManage} onOpenFamily={onOpenFamily} />
               {canManage && (
                 <PanelActions
                   detail={detail}

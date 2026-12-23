@@ -2014,10 +2014,18 @@ component itself only renders.
   which iOS/Android can misreport as false right after wake before the radio
   settles — disabling the user's own escape hatch on a device that is
   actually online. `sync()` already checks and fails gracefully.
-- The Sync Now button calls `stopPropagation()` because the whole card also
-  handles click: without it a click fired twice, the second hit `sync()`'s
-  mutex, toasted a spurious error, and its `finally` cleared
-  `isSyncInProgress` while the first call was still running.
+- **The whole expanded pill is the one Sync now control** (2026-12-23): a
+  single `<button id="tour-sync-indicator">` with no inner button, so a click
+  can never fire two syncs (the old inner RefreshCw button needed
+  `stopPropagation()` for exactly that). The right-hand `Info` icon is only a
+  hint that hovering shows the details tooltip (1000ms delay, ends "Click to
+  sync now." when a click would do something). While syncing the left status
+  icon becomes a `motion-safe:animate-spin` RefreshCw and the button carries
+  `aria-busy`/`aria-disabled` rather than native `disabled`, which would
+  swallow the pointer events the tooltip needs; `runSync` already ignores a
+  click mid-sync. Hover is a `bg-sidebar-foreground/5` overlay above the state
+  colour, not a per-state hover colour. Collapsed rail and the mobile header
+  pill are unchanged apart from the spinner respecting reduced motion.
 - **Visibility is driven by the pending count alone**; `isSyncOverdue`
   (30 min) only escalates the visual urgency. Gating visibility on it let a
   real backlog of unsynced sales sit behind a green "Cloud Active".

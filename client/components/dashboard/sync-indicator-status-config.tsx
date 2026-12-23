@@ -58,9 +58,9 @@ export function getSyncStatusConfig({
   const configMap = {
     syncing: {
       label: "Syncing...",
-      icon: <RefreshCw className={cn(iconClass, "text-blue-500 animate-spin")} />,
+      icon: <RefreshCw className={cn(iconClass, "text-blue-500 motion-safe:animate-spin")} />,
       border: "border-blue-500/50",
-      desktopBg: "bg-blue-500/10 hover:bg-blue-500/20",
+      desktopBg: "bg-blue-500/10",
       mobileBg: "bg-blue-500/10",
       tooltip: "Syncing your changes to the cloud...",
     },
@@ -68,7 +68,7 @@ export function getSyncStatusConfig({
       label: "Offline",
       icon: <CloudOff className={cn(iconClass, "text-muted-foreground")} />,
       border: "border-muted-foreground/30",
-      desktopBg: "bg-sidebar-accent/5 hover:bg-sidebar-accent/10",
+      desktopBg: "bg-sidebar-accent/5",
       mobileBg: "bg-muted/50",
       tooltip: "Offline mode. Changes are saved locally.",
     },
@@ -78,7 +78,7 @@ export function getSyncStatusConfig({
         ? <SolidAlertCircle className={cn(iconClass, "text-destructive")} />
         : <AlertCircle className={cn(iconClass, "text-destructive")} />,
       border: "border-destructive/50",
-      desktopBg: "bg-destructive/10 hover:bg-destructive/20",
+      desktopBg: "bg-destructive/10",
       mobileBg: "bg-destructive/10",
       tooltip: errorMessage || "Sync failed. Please try again.",
     },
@@ -95,8 +95,8 @@ export function getSyncStatusConfig({
       ),
       border: isSyncOverdue ? "border-destructive/50" : "border-amber-500/50",
       desktopBg: isSyncOverdue
-        ? "bg-destructive/10 hover:bg-destructive/20"
-        : "bg-amber-500/10 hover:bg-amber-500/20",
+        ? "bg-destructive/10"
+        : "bg-amber-500/10",
       mobileBg: isSyncOverdue ? "bg-destructive/10" : "bg-amber-500/10",
       tooltip: isLinked
         ? `${pendingCount} local change${pendingCount > 1 ? "s" : ""} pending sync since ${lastSync ? formatDistanceSafe(lastSync) + " ago" : "a while"}.`
@@ -106,7 +106,7 @@ export function getSyncStatusConfig({
       label: "Cloud Active",
       icon: <Cloud className={cn(iconClass, "text-emerald-500")} {...fillProp} />,
       border: "border-emerald-500/50",
-      desktopBg: "bg-sidebar-accent/5 hover:bg-sidebar-accent/10",
+      desktopBg: "bg-sidebar-accent/5",
       mobileBg: "bg-muted/50",
       tooltip: "Your data is securely backed up to the DumosRx cloud.",
     },
@@ -122,7 +122,7 @@ export function getSyncStatusConfig({
       label: "Not Linked",
       icon: <CloudOff className={cn(iconClass, "text-muted-foreground")} />,
       border: "border-muted-foreground/30",
-      desktopBg: "bg-sidebar-accent/5 hover:bg-sidebar-accent/10",
+      desktopBg: "bg-sidebar-accent/5",
       mobileBg: "bg-muted/50",
       tooltip: "Connect your cloud account to enable backups.",
     },

@@ -109,13 +109,13 @@ describe("SyncIndicator during an impersonated session", () => {
     expect(container.textContent).toContain("Sync Disabled");
   });
 
-  it("disables the manual Sync Now button", async () => {
+  it("marks the Sync now pill as disabled", async () => {
     await render(true);
     const button = container.querySelector<HTMLButtonElement>(
       '[data-testid="sync-now-button"]',
     );
     expect(button).not.toBeNull();
-    expect(button?.disabled).toBe(true);
+    expect(button?.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("never installs the auto-sync daemon, so no background sync can fire", async () => {
@@ -148,7 +148,7 @@ describe("SyncIndicator during an impersonated session", () => {
     const button = container.querySelector<HTMLButtonElement>(
       '[data-testid="sync-now-button"]',
     );
-    expect(button?.disabled).toBe(false);
+    expect(button?.getAttribute("aria-disabled")).toBeNull();
 
     expect(registeredListener).not.toBeNull();
     await act(() => {

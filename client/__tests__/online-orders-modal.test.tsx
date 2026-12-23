@@ -90,6 +90,16 @@ describe("online orders modal", () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(expect.stringContaining("call 677123456")));
   });
 
+  it("tells staff without the permission to ask a manager instead of showing the server's wording", async () => {
+    getOrders.mockResolvedValue({ orders: [order({ customer_email: null })] });
+    markReady.mockRejectedValue(Object.assign(new Error("You need the process_sales permission to do this."), { status: 403, code: "forbidden", details: { code: "forbidden", message: "You need the process_sales permission to do this." } }));
+    renderModal();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Mark ready" }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("You don't have permission to do this. Ask a manager."));
+  });
+
   it("shows an error, never 'No online orders found', when the request fails", async () => {
     getOrders.mockRejectedValue(Object.assign(new Error("Network Error"), { status: undefined }));
     renderModal();

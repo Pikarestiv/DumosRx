@@ -51,6 +51,8 @@ export function refusalMessage(failure: ApiFailure): string {
       return `Your hold on this order lapsed. ${NOTHING_RECORDED}`;
     case "claim_lost":
       return `Someone else now holds this order. ${NOTHING_RECORDED}`;
+    case "forbidden":
+      return "You don't have permission to do this. Ask a manager.";
     case "claim_hold_limit":
       return "This order has been held for 30 minutes. Claim it again to continue.";
     case undefined:

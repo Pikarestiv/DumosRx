@@ -189,6 +189,10 @@ class OnlineOrderCompleteTest extends OnlineOrderTestCase
             ->postJson("/api/v1/app/online-orders/{$order->id}/fulfill", ['status' => 'cancelled'])->assertStatus(403);
         $this->assertSame('pending', $order->refresh()->order_status);
 
+        $this->act("{$order->id}/ready", [], $outsider)->assertStatus(403)->assertJsonPath('code', 'forbidden');
+        $this->assertNull($order->refresh()->ready_at);
+        $this->act("{$order->id}/ready", [], $this->cashier)->assertOk();
+
         $this->claim($order, $this->cashier)->assertOk();
     }
 

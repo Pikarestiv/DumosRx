@@ -87,6 +87,7 @@ class OnlineOrderController extends Controller
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [
             new OA\Response(response: 200, description: 'Marked ready; `emailed` says whether a customer email was sent'),
+            new OA\Response(response: 403, description: 'Missing process_sales'),
             new OA\Response(response: 404, ref: '#/components/responses/NotFound'),
             new OA\Response(response: 409, description: 'Order is no longer pending'),
         ],
@@ -99,6 +100,7 @@ class OnlineOrderController extends Controller
         }
 
         $order = OnlineOrder::with('store')->where('store_id', $storeId)->findOrFail($id);
+        OnlineOrderActor::resolve($request, $order->store)->authorize('process_sales');
 
         if ($order->order_status !== 'pending') {
             return response()->json(['message' => "This order is already {$order->order_status}.", 'order' => $order], 409);

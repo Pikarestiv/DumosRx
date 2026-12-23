@@ -730,6 +730,9 @@ class SyncController extends Controller
         $tables = ['products', 'stock_batches', 'categories', 'customers', 'suppliers', 'sales', 'sale_items', 'sale_item_batches', 'services', 'sale_services', 'return_services', 'stores', 'users', 'stock_movements', 'purchase_orders', 'purchase_order_items', 'expenses', 'payment_accounts', 'requested_products', 'supplier_payments', 'returns', 'return_items', 'prescriptions', 'prescription_items', 'loyalty_tiers', 'loyalty_redemption_options', 'stock_audits', 'held_transactions', 'loyalty_transactions', 'customer_payments', 'audit_logs', 'permission_groups', 'inventory_units'];
 
         $tables = LegacyServicesPullGate::tables($tables, $request->header('X-App-Version'));
+        if (! \Illuminate\Support\Facades\Schema::hasTable('inventory_units')) {
+            $tables = array_values(array_diff($tables, ['inventory_units']));
+        }
 
         $isStoresOnlyOverride = app(SyncGate::class)->isStoresOnlySetupOverridePull($request, $lastSyncedMap);
         if ($isStoresOnlyOverride) {

@@ -142,7 +142,10 @@ export function useOnlineOrderFulfilment(order: OnlineOrder | null) {
         heldToken.current = null;
         setPhase({ name: "refused", code: failure.code, message: refusalMessage(failure) });
       }
-      return { ok: false, message: isNoAnswer(failure) ? OFFLINE_MESSAGE : refusalMessage(failure), unitId: details?.inventory_unit_id };
+      const message = failure.status === undefined
+        ? OFFLINE_MESSAGE
+        : failure.status >= 500 ? "The cloud couldn't hold that device just now. Try again." : refusalMessage(failure);
+      return { ok: false, message, unitId: details?.inventory_unit_id };
     }
   }, [phase, order, storeId]);
 

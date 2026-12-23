@@ -1837,14 +1837,15 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
   decisions re-settle the key, which then ignores the pair.
 - **Lock order for devices.** `allocate` and `complete` lock the order row,
   then every device the request names (`FulfilmentDeviceValidator::lockUnits`,
-  id order), before any other read. MySQL's repeatable-read snapshot starts
-  at the first plain read, so reading items or products first would let a
-  racing transaction's committed hold stay invisible. Other orders' holds and
-  unrecorded snapshots are read with shared locks. Every path takes the order
-  lock before device locks, so they cannot deadlock against each other. The
-  SQLite test suite only checks statement order
-  (`OnlineOrderAllocationTest`); the real two-connection race needs a MySQL
-  check.
+  id order), before any other read, and run with `DB::transaction(…, 3)`
+  deadlock retries. MySQL runs at its default REPEATABLE READ (no isolation
+  override in `config/database.php`), whose snapshot starts at the first plain
+  read: because that read now comes after the device locks, a second order
+  wanting the same device waits on the device row and then sees the first
+  order's committed hold. Other orders' rows are read without locks; locking
+  them would deadlock two orders that each hold their own order row. The
+  SQLite suite only checks statement order (`OnlineOrderAllocationTest`); the
+  real two-connection race needs a MySQL check.
 - **Where it lives.** The per-change push checks for devices and duplicate
   sales are `App\Services\Sync\DevicePushChecks` (one call each for
   normalise, refuse, accepted and settle in `SyncController`), and the

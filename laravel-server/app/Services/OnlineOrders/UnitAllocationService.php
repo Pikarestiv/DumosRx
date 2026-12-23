@@ -18,6 +18,8 @@ class UnitAllocationService
 {
     private const PICKED_BY = ['scan', 'typed', 'list'];
 
+    private const DEADLOCK_ATTEMPTS = 3;
+
     public function __construct(
         private readonly OnlineOrderClaimService $claims,
         private readonly FulfilmentDeviceValidator $devices,
@@ -74,7 +76,7 @@ class UnitAllocationService
             OnlineOrderAudit::log('ONLINE_ORDER_DEVICES_ALLOCATED', $order, $actor, ['inventory_unit_ids' => $ids, 'released_unit_ids' => array_values(array_diff($previous, $ids))]);
 
             return $ids;
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     /** Closes reservation conflicts for devices this order no longer holds, with who resolved them. */

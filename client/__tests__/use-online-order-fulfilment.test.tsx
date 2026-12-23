@@ -157,6 +157,17 @@ describe("useOnlineOrderFulfilment", () => {
     expect(result.current.phase).toMatchObject({ name: "refused", code: "claim_expired" });
   });
 
+  it("reports a server failure while holding a device as a real error, not as being offline", async () => {
+    const { result } = await held();
+    api.allocateOnlineOrderUnits.mockRejectedValueOnce(Object.assign(new Error("Server Error"), { status: 500, details: { message: "Server Error" } }));
+
+    let outcome: unknown;
+    await act(async () => { outcome = await result.current.allocate({ i1: [{ id: "u1", pickedBy: "scan" }] }); });
+
+    expect(outcome).toEqual({ ok: false, message: "The cloud couldn't hold that device just now. Try again.", unitId: undefined });
+    expect(result.current.phase.name).toBe("held");
+  });
+
   it("never asks the server to hold devices while offline", async () => {
     const { result } = await held();
     Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });

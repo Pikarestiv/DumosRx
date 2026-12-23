@@ -111,8 +111,8 @@ class FulfilmentDeviceValidator
     /** Devices another order holds: allocated under its live claim, or in its fulfilled snapshot whose sale is not recorded. */
     public function heldElsewhere(OnlineOrder $order): array
     {
-        return $this->availability->heldBySnapshots($order->store_id, $order->id, true)
-            + array_map(fn () => 'allocated', $this->availability->liveAllocations($order->store_id, $order->id, true));
+        return $this->availability->heldBySnapshots($order->store_id, $order->id)
+            + array_map(fn () => 'allocated', $this->availability->liveAllocations($order->store_id, $order->id));
     }
 
     /** @return list<string> this order's devices under its live claim, sorted */

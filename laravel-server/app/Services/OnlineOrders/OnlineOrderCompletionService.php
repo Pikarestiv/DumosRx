@@ -55,7 +55,7 @@ class OnlineOrderCompletionService
             ReservationConflicts::closeForOrder($order->id, $actor);
 
             return ['order' => $order, 'snapshot' => $valid, 'replayed' => false];
-        });
+        }, 3);
 
         if (! $result['replayed']) {
             $this->transitions->markNotificationsRead($result['order']);

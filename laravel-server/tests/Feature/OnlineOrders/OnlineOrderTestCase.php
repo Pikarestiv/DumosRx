@@ -80,7 +80,7 @@ abstract class OnlineOrderTestCase extends TestCase
         return $order;
     }
 
-    protected function till(User $user, string $device = 'DRX-A', string $label = 'Front till', ?string $version = '0.0.44'): array
+    protected function till(User $user, string $device = 'DRX-A', string $label = 'Front till', ?string $version = '0.0.43'): array
     {
         return array_filter([
             'X-Store-Id' => $this->store->id,
@@ -97,7 +97,7 @@ abstract class OnlineOrderTestCase extends TestCase
             ->postJson("/api/v1/app/online-orders/{$order->id}/claim");
     }
 
-    protected function act(string $path, array $body = [], ?User $as = null, string $device = 'DRX-A', ?string $version = '0.0.44'): TestResponse
+    protected function act(string $path, array $body = [], ?User $as = null, string $device = 'DRX-A', ?string $version = '0.0.43'): TestResponse
     {
         return $this->flushHeaders()->actingAs($this->owner)->withHeaders($this->till($as ?? $this->cashier, $device, 'Front till', $version))
             ->postJson('/api/v1/app/online-orders/'.$path, $body);
@@ -112,7 +112,7 @@ abstract class OnlineOrderTestCase extends TestCase
 
         return array_replace_recursive([
             'schema_version' => 1,
-            'app_version' => '0.0.44',
+            'app_version' => '0.0.43',
             'order_id' => $order->id,
             'planned_at' => now()->toIso8601String(),
             'sale' => [

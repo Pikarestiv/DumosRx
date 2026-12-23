@@ -177,20 +177,19 @@ class OnlineOrderCompleteTest extends OnlineOrderTestCase
         $this->act("{$order->id}/cancel", [], $this->manager, 'DRX-B')->assertStatus(409)->assertJsonPath('code', 'not_pending');
     }
 
-    public function test_permission_gate_is_log_only_until_enforced_and_then_only_for_new_versions(): void
+    public function test_staff_without_the_permission_are_refused_on_every_fulfilment_path(): void
     {
         $outsider = $this->user('viewer', 'sales_staff', $this->store->id, []);
         $order = $this->order();
 
-        $this->claim($order, $outsider)->assertOk();
-        $this->act("{$order->id}/claim/release", ['claim_token' => $order->refresh()->claim_token], $outsider)->assertOk();
-
-        config(['dumos.storefront.enforce_online_order_permissions' => true]);
-        $this->claim($order, $outsider)->assertStatus(403);
+        $this->claim($order, $outsider)->assertStatus(403)->assertJsonPath('code', 'forbidden');
+        $this->assertNull($order->refresh()->claim_token);
 
         $this->flushHeaders()->actingAs($this->owner)->withHeaders(['X-Store-Id' => $this->store->id, 'X-Acting-User-Id' => $outsider->id])
-            ->postJson("/api/v1/app/online-orders/{$order->id}/fulfill", ['status' => 'cancelled'])->assertOk();
-        $this->assertSame('cancelled', $order->refresh()->order_status);
+            ->postJson("/api/v1/app/online-orders/{$order->id}/fulfill", ['status' => 'cancelled'])->assertStatus(403);
+        $this->assertSame('pending', $order->refresh()->order_status);
+
+        $this->claim($order, $this->cashier)->assertOk();
     }
 
     public function test_an_acting_user_from_another_store_is_ignored_in_favour_of_the_token_user(): void

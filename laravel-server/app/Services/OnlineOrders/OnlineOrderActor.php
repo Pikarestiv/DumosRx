@@ -7,7 +7,6 @@ use App\Models\PermissionGroup;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Who is acting on an online order: the staff member named by X-Acting-User-Id when they belong
@@ -16,8 +15,6 @@ use Illuminate\Support\Facades\Log;
  */
 final class OnlineOrderActor
 {
-    public const INTRODUCED_IN = '0.0.44';
-
     private function __construct(
         public readonly User $user,
         public readonly Store $store,
@@ -44,11 +41,6 @@ final class OnlineOrderActor
             self::header($request, 'X-Device-Label'),
             self::header($request, 'X-App-Version'),
         );
-    }
-
-    public function isLegacyCaller(): bool
-    {
-        return $this->appVersion === null;
     }
 
     public function isOwner(): bool
@@ -84,38 +76,9 @@ final class OnlineOrderActor
         return $this->deviceId;
     }
 
-    /** Always enforced: endpoints only new clients call (takeover, recover, cancel, repair). */
     public function authorize(string $permission): void
     {
         if (! $this->can($permission)) {
-            throw new OnlineOrderRefusal('forbidden', "You need the {$permission} permission to do this.", 403);
-        }
-    }
-
-    /**
-     * Log-only in R1 (online-order design section 8, D-13); enforced for new versions once
-     * `dumos.storefront.enforce_online_order_permissions` is switched on. Legacy callers stay log-only.
-     */
-    public function gate(string $permission, string $action): void
-    {
-        if ($this->can($permission)) {
-            return;
-        }
-
-        $enforce = (bool) config('dumos.storefront.enforce_online_order_permissions')
-            && ! $this->isLegacyCaller()
-            && version_compare($this->appVersion, self::INTRODUCED_IN, '>=');
-
-        Log::info('online_order_permission_denial', [
-            'action' => $action,
-            'permission' => $permission,
-            'user_id' => $this->user->id,
-            'store_id' => $this->store->id,
-            'app_version' => $this->appVersion,
-            'enforced' => $enforce,
-        ]);
-
-        if ($enforce) {
             throw new OnlineOrderRefusal('forbidden', "You need the {$permission} permission to do this.", 403);
         }
     }

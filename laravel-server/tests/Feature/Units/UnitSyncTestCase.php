@@ -96,7 +96,7 @@ abstract class UnitSyncTestCase extends TestCase
     }
 
     /** @param list<array{0: string, 1: array}> $rows [table, payload] */
-    protected function push(Store $store, array $rows, ?User $as = null, string $operation = 'INSERT', ?string $version = '0.0.44'): TestResponse
+    protected function push(Store $store, array $rows, ?User $as = null, string $operation = 'INSERT', ?string $version = '0.0.43'): TestResponse
     {
         $changes = array_map(fn ($r) => ['table_name' => $r[0], 'operation' => $r[2] ?? $operation, 'record_id' => $r[1]['id'], 'payload' => $r[1]], $rows);
 

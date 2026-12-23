@@ -1736,13 +1736,13 @@ Design: `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`
 - **Permissions.** `OnlineOrderActor` resolves the acting user from
   `X-Acting-User-Id` when they belong to the store, else the token user, and
   checks a staff permission group first (as `StockBatchWriteGuard`). New-only
-  endpoints (takeover, recover, cancel, duplicate repair) always enforce.
-  `process_sales` on list/claim/complete and `void_refund_sales` on the legacy
-  `/fulfill` cancel go through `gate()`: log-only
-  (`online_order_permission_denial`) until
-  `ONLINE_ORDER_ENFORCE_PERMISSIONS=true`, then enforced for
-  `X-App-Version >= OnlineOrderActor::INTRODUCED_IN` (`0.0.44`); callers with
-  no version stay log-only until the shims retire.
+  endpoints (takeover, recover, cancel, duplicate repair) enforce, and so do
+  `process_sales` on claim/allocate/complete/resume/awaiting-sale and on the
+  legacy `/fulfill` fulfil, and `void_refund_sales` on its cancel. Every check
+  is enforced (403 `forbidden`) for every caller: the R1 log-only rollout and
+  its `X-App-Version` switch were dropped on 2026-12-23, because no store took
+  online orders yet and the PWA updates quickly, so there was no old-client
+  population to protect.
 - **Old-app shims (retire on the device version census, design section 10
   rollout steps 4 and 5).** A list call without `X-App-Version` sees a live
   claim as `packed` (display only) and gets no claim fields. Legacy `/fulfill`
@@ -1805,9 +1805,11 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
   Past 10 incidents in a day for a business the rest are not emailed one by
   one; `inventory-units:sold-twice-summary` (21:30 Lagos) sends one summary per
   store of the overflow. It closes itself at `on_hand` ≥ 0.
-- **Pull**: `inventory_units` is served only to `X-App-Version >=
-  LegacyInventoryUnitsPullGate::INTRODUCED_IN` (`0.0.44`), scoped by
-  `store_id`. Old clients drop the new columns on pull and never send them.
+- **Pull**: `inventory_units` is served to every caller, scoped by
+  `store_id`; there is no version gate (the client is still `0.0.43`, so a
+  semver gate would have withheld it from new tills too). A bundle without the
+  table skips it without stamping a watermark, so it pulls the table in full
+  once it updates. Old clients drop the new columns on pull and never send them.
 - **Storefront availability** for a tracked product is
   `min(quantity side, device side)`: live verified devices not named in another
   fulfilled order's unrecorded snapshot, minus pending demand; any unattributed

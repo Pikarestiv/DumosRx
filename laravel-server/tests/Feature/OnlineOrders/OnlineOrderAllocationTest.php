@@ -123,7 +123,7 @@ class OnlineOrderAllocationTest extends OnlineOrderTestCase
         $this->allocate($order, $token, [$this->units[0]->id])->assertOk();
 
         $movement = ['id' => (string) Str::uuid(), 'stock_batch_id' => $this->batch->id, 'product_id' => $this->product->id, 'store_id' => $this->store->id, 'movement_type' => 'sale', 'quantity' => -1, 'reference_id' => (string) Str::uuid(), 'reference_type' => 'sale', 'inventory_unit_id' => $this->units[0]->id];
-        $this->flushHeaders()->actingAs($this->owner)->withHeaders(['X-Store-Id' => $this->store->id, 'X-Device-Id' => 'DRX-OFF', 'X-App-Version' => '0.0.44'])
+        $this->flushHeaders()->actingAs($this->owner)->withHeaders(['X-Store-Id' => $this->store->id, 'X-Device-Id' => 'DRX-OFF', 'X-App-Version' => '0.0.43'])
             ->postJson('/api/v1/app/sync/push', ['changes' => [['table_name' => 'stock_movements', 'operation' => 'INSERT', 'record_id' => $movement['id'], 'payload' => $movement]]])
             ->assertOk()->assertJsonCount(0, 'failed');
 

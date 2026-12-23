@@ -138,7 +138,7 @@ class OnlineOrderClaimTest extends OnlineOrderTestCase
     {
         $order = $this->order();
 
-        $this->flushHeaders()->actingAs($this->owner)->withHeaders(['X-Store-Id' => $this->store->id, 'X-App-Version' => '0.0.44'])
+        $this->flushHeaders()->actingAs($this->owner)->withHeaders(['X-Store-Id' => $this->store->id, 'X-App-Version' => '0.0.43'])
             ->postJson("/api/v1/app/online-orders/{$order->id}/claim")
             ->assertStatus(422)->assertJsonPath('code', 'device_required');
     }
@@ -149,7 +149,7 @@ class OnlineOrderClaimTest extends OnlineOrderTestCase
         \App\Models\Store::create(['user_id' => $intruder->id, 'name' => 'Other', 'store_slug' => 'other-store', 'device_id' => 'WEB-OTHER']);
         $order = $this->order();
 
-        $this->flushHeaders()->actingAs($intruder)->withHeaders(['X-Store-Id' => $this->store->id, 'X-Device-Id' => 'DRX-X', 'X-App-Version' => '0.0.44'])
+        $this->flushHeaders()->actingAs($intruder)->withHeaders(['X-Store-Id' => $this->store->id, 'X-Device-Id' => 'DRX-X', 'X-App-Version' => '0.0.43'])
             ->postJson("/api/v1/app/online-orders/{$order->id}/claim")->assertNotFound();
         $this->assertNull($order->refresh()->claim_token);
     }

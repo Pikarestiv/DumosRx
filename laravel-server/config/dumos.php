@@ -95,7 +95,6 @@ return [
             'in_store' => (int) env('STOREFRONT_PICKUP_HOLD_MINUTES', 1440),
         ],
         'unrecorded_reservation_hours' => (int) env('STOREFRONT_UNRECORDED_RESERVATION_HOURS', 24),
-        'enforce_online_order_permissions' => (bool) env('ONLINE_ORDER_ENFORCE_PERMISSIONS', false),
     ],
 
     'client_app_url' => env('CLIENT_APP_URL', 'https://app.dumosrx.com'),

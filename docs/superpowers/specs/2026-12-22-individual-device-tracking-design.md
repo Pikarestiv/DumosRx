@@ -695,7 +695,7 @@ The first three work offline and take effect when the server settles them. "Diff
   - a product or batch mismatch, or `|quantity| ≠ 1`, is accepted and reported to Sentry;
   - `unit_attribution` movements need `adjust_stock_counts`.
 - **No identifier dedupe.** `findDuplicateInsertConflict()` must not dedupe devices by identifier.
-- **Registration.** The table joins `STORE_ID_BACKFILL_TABLES`, `getModelForTable()`, `PullTenantScope` (`whereIn('store_id')`), `CountsSyncedTableRows` / `TableAgreementService`, and the pull list behind `LegacyInventoryUnitsPullGate::INTRODUCED_IN`.
+- **Registration.** The table joins `STORE_ID_BACKFILL_TABLES`, `getModelForTable()`, `PullTenantScope` (`whereIn('store_id')`), `CountsSyncedTableRows` / `TableAgreementService`, and the pull list (ungated since 2026-12-23; see section 11).
 
 ## 8. Permissions
 
@@ -736,7 +736,7 @@ No new permission keys: a new key needs a catalogue version and an old-bundle sh
 | Client registries | `STORE_SCOPED_TABLES`, `LOCAL_WIPE_TABLES`, `FORCE_SYNC_TABLES`, `reconcile-identity.ts`, `PUSH_ORDER_RANK` (rank 2), pull ordering |
 | Client domain | New `client/lib/db/queries/inventory-units-{register,state,attribution}.ts`, each under 350 lines, plus `identifier-normalise.ts`. Changes to `recordSaleItemStock`, `planOnlineOrderSale`, `recordReturnDisposition`, `transferStock`, `voidPurchaseOrderReceipt`, `submitStockAudit` (`needs_attribution`), and `HIDDEN_MOVEMENT_TYPES` |
 | Server migrations | Release 0, migration only (A-225): `inventory_units`, `inventory_unit_identifiers`, `inventory_unit_conflicts` (with `type` and `sale_ids`), `products.unit_tracking`, `stock_movements.inventory_unit_id`, `stores.device_alert_emails` (synced: also in client `schema.ts` and sync). Phase 2: `online_order_unit_allocations` |
-| Server code | `InventoryUnit` model; `InventoryUnitGuard`, `InventoryUnitWriteGuard`, `UnitIdentityService` with its sweep command; `isUnitOutsideScope()`; `ProductBehaviourGuard`; `LegacyInventoryUnitsPullGate`; the server-owned field strip; registry entries (7.7); `InventoryUnitLookupService` plus `GET …/lookup`, `GET …/conflicts`, `POST …/conflicts/{id}/resolve`, `POST …/conflicts/{id}/override`; snapshot validation of unit movements at `complete` (`picked_by`, `confirmed_by_user_id`); sold-twice incidents, alerts and email (`SoldTwiceNotifier`); reset and purge handling. Phase 2: `UnitAllocationService` plus the allocate endpoint and `allocated_unit_ids` in the online-order list |
+| Server code | `InventoryUnit` model; `InventoryUnitGuard`, `InventoryUnitWriteGuard`, `UnitIdentityService` with its sweep command; `isUnitOutsideScope()`; `ProductBehaviourGuard`; the server-owned field strip; registry entries (7.7); `InventoryUnitLookupService` plus `GET …/lookup`, `GET …/conflicts`, `POST …/conflicts/{id}/resolve`, `POST …/conflicts/{id}/override`; snapshot validation of unit movements at `complete` (`picked_by`, `confirmed_by_user_id`); sold-twice incidents, alerts and email (`SoldTwiceNotifier`); reset and purge handling. Phase 2: `UnitAllocationService` plus the allocate endpoint and `allocated_unit_ids` in the online-order list |
 
 Existing response shapes don't change. The online-order list and `complete` gain fields and checks (section 17).
 
@@ -772,12 +772,11 @@ House design rules apply (`.agents/AGENTS.md` §6). Pending devices carry a mute
   3. client.
 - **Dependency on online-order R1.** Device Phase 1's fulfilment piece needs R1's claim, `complete` and snapshot. If R1 slips, unit-tracked products are hidden from storefront checkout ("Available in store") until it ships. That is a one-line gate in `StorefrontCheckoutRules`.
 - **Old tills:**
-  - The table is withheld below `INTRODUCED_IN`, and the new columns are dropped.
+  - The table is pulled by every bundle (2026-12-23: the version gate was dropped, since the PWA still reports `0.0.43` and a semver gate withheld the table from new tills too); a bundle without the table skips it, and old clients drop the new columns.
   - Old-client product resends keep `unit_tracking` (add a `ProductPartialUpdateDefaultsTest` case). Old-client movement UPDATEs keep `inventory_unit_id` (add a test).
   - Old-till quantity sales and counts of unit-tracked products end up as `unregistered < 0`, then attribution.
   - Old apps' legacy `/fulfill` of a unit-tracked order has no units, which also leads to attribution.
-- **Before switching tracking on**, the product form warns about tills below `INTRODUCED_IN`, using `user_devices`.
-- **Retiring the shim:** drop `LegacyInventoryUnitsPullGate` once no active device runs an older version.
+- **Before switching tracking on**, the product form warns about tills below `INTRODUCED_IN`, using `user_devices`. Not built: dropped with the version gate (DEC-030).
 
 ## 12. Implementation phases and estimates
 

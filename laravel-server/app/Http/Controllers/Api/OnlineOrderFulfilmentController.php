@@ -35,7 +35,7 @@ class OnlineOrderFulfilmentController extends Controller
     public function claim(Request $request, string $id): JsonResponse
     {
         [$storeId, $actor] = $this->context($request);
-        $actor->gate('process_sales', 'claim');
+        $actor->authorize('process_sales');
 
         return $this->claimed($this->claims->claim($storeId, $id, $actor));
     }
@@ -72,7 +72,7 @@ class OnlineOrderFulfilmentController extends Controller
     public function allocate(Request $request, string $id, \App\Services\OnlineOrders\UnitAllocationService $allocations): JsonResponse
     {
         [$storeId, $actor] = $this->context($request);
-        $actor->gate('process_sales', 'allocate');
+        $actor->authorize('process_sales');
         $units = $request->validate([
             'units' => 'present|array|max:50',
             'units.*.online_order_item_id' => 'required|string',
@@ -100,7 +100,7 @@ class OnlineOrderFulfilmentController extends Controller
     public function complete(Request $request, string $id, OnlineOrderCompletionService $completion): JsonResponse
     {
         [$storeId, $actor] = $this->context($request);
-        $actor->gate('process_sales', 'complete');
+        $actor->authorize('process_sales');
         $validated = $request->validate(['payment_confirmed' => 'sometimes|boolean', 'snapshot' => 'required|array']);
 
         $result = $completion->complete($storeId, $id, $this->token($request), (bool) ($validated['payment_confirmed'] ?? false), $request->input('snapshot'), $actor);
@@ -136,7 +136,7 @@ class OnlineOrderFulfilmentController extends Controller
     public function awaitingSale(Request $request, OnlineOrderRecoveryService $recovery): JsonResponse
     {
         [$storeId, $actor] = $this->context($request);
-        $actor->gate('process_sales', 'awaiting_sale');
+        $actor->authorize('process_sales');
 
         return response()->json(['orders' => $recovery->awaitingSale($storeId)->values()]);
     }

@@ -15,7 +15,7 @@ class UnitConflictEndpointsTest extends UnitSyncTestCase
     private function api(string $method, string $path, array $body = [], $as = null): TestResponse
     {
         return $this->flushHeaders()->actingAs($as ?? $this->owner)
-            ->withHeaders(['X-Store-Id' => $this->storeA->id, 'X-Device-Id' => 'DRX-T', 'X-Device-Label' => 'Front till', 'X-App-Version' => '0.0.44'])
+            ->withHeaders(['X-Store-Id' => $this->storeA->id, 'X-Device-Id' => 'DRX-T', 'X-Device-Label' => 'Front till', 'X-App-Version' => '0.0.43'])
             ->json($method, '/api/v1/app/inventory-units/'.$path, $body);
     }
 

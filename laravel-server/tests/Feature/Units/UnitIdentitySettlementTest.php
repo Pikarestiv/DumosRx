@@ -157,7 +157,7 @@ class UnitIdentitySettlementTest extends UnitSyncTestCase
         $this->assertSame('serial', Product::find($this->phoneA->id)->unit_tracking);
     }
 
-    public function test_devices_are_pulled_only_by_new_bundles_and_only_for_the_callers_store(): void
+    public function test_devices_are_pulled_by_every_bundle_but_only_for_the_callers_store(): void
     {
         $mine = $this->unitRow($this->storeA);
         $theirs = $this->unitRow($this->storeB, ['imei_1' => '666666666666666']);
@@ -168,8 +168,8 @@ class UnitIdentitySettlementTest extends UnitSyncTestCase
             ->withHeaders(array_filter(['X-Store-Id' => $this->storeA->id, 'X-App-Version' => $version]))
             ->postJson('/api/v1/app/sync/pull', ['last_synced' => []]);
 
-        $this->assertArrayNotHasKey('inventory_units', $pull('0.0.43')->json('changes'));
-        $rows = collect($pull('0.0.44')->json('changes.inventory_units'));
+        $this->assertSame([$mine['id']], collect($pull(null)->json('changes.inventory_units'))->pluck('id')->all());
+        $rows = collect($pull('0.0.43')->json('changes.inventory_units'));
         $this->assertSame([$mine['id']], $rows->pluck('id')->all());
         $this->assertSame('verified', $rows->first()['identity_status']);
     }

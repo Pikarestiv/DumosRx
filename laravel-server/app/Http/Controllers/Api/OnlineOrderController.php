@@ -159,7 +159,7 @@ class OnlineOrderController extends Controller
         ]);
 
         $actor = OnlineOrderActor::resolve($request, $order->store);
-        $actor->gate($validated['status'] === 'cancelled' ? 'void_refund_sales' : 'process_sales', 'legacy_'.$validated['status']);
+        $actor->authorize($validated['status'] === 'cancelled' ? 'void_refund_sales' : 'process_sales');
 
         [$order, $transitioned] = $transitions->commit($storeId, $id, $validated, $actor);
 

@@ -48,7 +48,7 @@ class OnlineOrderRecoveryService
     public function resume(string $storeId, string $orderId, OnlineOrderActor $actor): array
     {
         $deviceId = $actor->requireDevice();
-        $actor->gate('process_sales', 'resume');
+        $actor->authorize('process_sales');
 
         return $this->handOut($storeId, $orderId, $actor, function (OnlineOrder $order) use ($deviceId) {
             if ($order->fulfilled_device_id !== $deviceId) {

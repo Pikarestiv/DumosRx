@@ -95,7 +95,7 @@ stateDiagram-v2
 1. **MySQL EDT vs UTC Watermark Gap**: If direct DB queries write timestamps using MySQL `NOW()`, the timestamp is recorded ~4 hours behind UTC (Rule 7). The client pull filter `updated_at > lastSynced` permanently skips those rows.
 2. **Orphaned Unsynced Rows**: If the app crashes between writing the local table and inserting into `_sync_queue`, the row is left with `_synced = 0`. The boot sweeper ([`queue-state.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/queue-state.ts)) inspects tables and re-queues them.
 3. **Out-of-Order Foreign Key Resolution**: A `sale_items` row pulled before its parent `sales` row fails SQLite foreign key checks unless deferred foreign keys are active or tables are pulled in topological dependency order.
-4. **Second online-order sale (2026-12-23):** a pushed `sales` INSERT numbered `ONL-{order}` whose order already has a different authoritative sale is refused, with its `sale_items`, `sale_services`, `sale_item_batches` and `stock_movements`, reason `online_order_duplicate` (terminal on bundles from 0.0.44; older ones retry it). See `laravel-server/AGENTS.md`, "Online-order claims, snapshots and the duplicate guard".
+4. **Second online-order sale (2026-12-23):** a pushed `sales` INSERT numbered `ONL-{order}` whose order already has a different authoritative sale is refused, with its `sale_items`, `sale_services`, `sale_item_batches` and `stock_movements`, reason `online_order_duplicate` (terminal on bundles that list the reason; older ones retry it). See `laravel-server/AGENTS.md`, "Online-order claims, snapshots and the duplicate guard".
 
 ---
 

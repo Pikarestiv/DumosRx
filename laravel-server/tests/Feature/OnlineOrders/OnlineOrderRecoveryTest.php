@@ -29,7 +29,7 @@ class OnlineOrderRecoveryTest extends OnlineOrderTestCase
             ->assertOk()->json('snapshot');
     }
 
-    private function push(array $snapshot, string $device, ?string $version = '0.0.44'): TestResponse
+    private function push(array $snapshot, string $device, ?string $version = '0.0.43'): TestResponse
     {
         $changes = [['table_name' => 'sales', 'operation' => 'INSERT', 'record_id' => $snapshot['sale']['id'], 'payload' => $snapshot['sale']]];
         foreach (['sale_items', 'sale_item_batches', 'stock_movements'] as $table) {

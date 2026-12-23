@@ -17,10 +17,7 @@ class OnlineOrderClaimService
         return DB::transaction(function () use ($storeId, $orderId, $actor, $deviceId, $takeover) {
             $order = $this->lock($storeId, $orderId);
             $this->assertPending($order);
-
-            if ($order->sale_recorded_at !== null) {
-                throw new OnlineOrderRefusal('sale_exists', 'A sale for this order already reached the cloud from another till. Ask a manager to check it before fulfilling.');
-            }
+            $this->assertNoRecordedSale($order);
 
             $previousHolder = $order->hasLiveClaim() ? $order->claimed_by_user_id : null;
             $sameHolder = $order->claimed_by_user_id === $actor->user->id && $order->claimed_device_id === $deviceId;
@@ -97,6 +94,13 @@ class OnlineOrderClaimService
             'fulfilled_device_label' => $order->fulfilled_device_label ?: null,
             'fulfilled_at' => $order->fulfilled_at?->toIso8601String(),
         ]);
+    }
+
+    public function assertNoRecordedSale(OnlineOrder $order): void
+    {
+        if ($order->sale_recorded_at !== null) {
+            throw new OnlineOrderRefusal('sale_exists', 'A sale for this order already reached the cloud from another till. Ask a manager to check it before fulfilling.');
+        }
     }
 
     public function assertToken(OnlineOrder $order, string $token): void

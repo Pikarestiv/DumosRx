@@ -1,3 +1,9 @@
+### A-477 — an online order could be completed after an older till's sale for it had already reached the cloud
+- **Fixed:** 2026-12-23, server (`OnlineOrderCompletionService::complete`), found in the PR #426 release review.
+- **Was:** `claim` refused with `sale_exists` once `sale_recorded_at` was set, but `complete` did not. An older app writes its `ONL-` sale locally before calling `/fulfill`; when that call got 409 under a newer till's live claim (or never ran offline), its sale still pushed and stamped `sale_recorded_at` on the pending order. The claiming till could then complete, and its own sale failed the unique transaction number at push while its children landed, deducting stock twice (the A-476 shape).
+- **Now:** `complete` refuses with `sale_exists` (409) after the replay check, so the order stays pending for a manager to check; a replay of an already-committed completion is unaffected.
+- **Coverage:** `laravel-server/tests/Feature/OnlineOrders/OnlineOrderCompleteTest.php` (`test_complete_refuses_when_an_older_tills_sale_for_the_order_reached_the_cloud_during_the_claim`).
+
 ### A-475 — two tills could both fulfil one online order, recording two sales and deducting stock twice
 - **Fixed:** 2026-12-23, server + client, online-order design R1 (`docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`).
 - **Was:** fulfilment was local-first: each till wrote its sale (`ONL-{order}`) before calling `/fulfill`, so a second till wrote a sale before it received the 409. The second `sales` row then failed its unique number at push while its children could land.

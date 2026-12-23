@@ -28,6 +28,7 @@ class OnlineOrderCompletionService
             }
 
             $this->claims->assertPending($order);
+            $this->claims->assertNoRecordedSale($order);
             $this->claims->assertToken($order, $token);
             $lockedUnits = $this->devices->lockUnits(FulfilmentDeviceValidator::snapshotUnitIds($snapshot));
             $order->load(['items', 'serviceItems']);

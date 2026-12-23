@@ -48,6 +48,22 @@ class OnlineOrderCompleteTest extends OnlineOrderTestCase
         $this->assertTrue($fulfilledAt->equalTo($order->refresh()->fulfilled_at));
     }
 
+    public function test_complete_refuses_when_an_older_tills_sale_for_the_order_reached_the_cloud_during_the_claim(): void
+    {
+        $order = $this->order();
+        $token = $this->claim($order)->json('claim_token');
+        $legacySaleId = (string) Str::uuid();
+        (new \App\Models\Sale)->forceFill(['id' => $legacySaleId, 'transaction_number' => "ONL-{$order->id}", 'store_id' => $this->store->id, 'cashier_id' => $this->manager->id, 'subtotal' => 1000, 'total_amount' => 1000, 'amount_paid' => 1000, 'payment_method' => 'in_store'])->save();
+
+        $this->act("{$order->id}/complete", ['claim_token' => $token, 'snapshot' => $this->snapshot($order)])
+            ->assertStatus(409)->assertJsonPath('code', 'sale_exists');
+
+        $order->refresh();
+        $this->assertSame('pending', $order->order_status);
+        $this->assertNull($order->fulfilment_snapshot);
+        $this->assertNotSame($legacySaleId, $order->fulfilment_sale_id);
+    }
+
     public function test_complete_check_order_not_pending_then_claim_lost_then_claim_expired(): void
     {
         $order = $this->order();

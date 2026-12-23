@@ -58,6 +58,7 @@ export const formatAgo = (iso: string | null) => (iso ? `${formatDistanceSafe(is
 
 export interface SyncSummaryState {
   headline: SyncHeadline;
+  planRefusal: PlanRefusal | null;
   cards: StuckCard[];
   online: boolean;
   syncing: boolean;
@@ -115,6 +116,7 @@ export function useSyncSummary(options: SyncSummaryOptions = {}): SyncSummarySta
 
   return {
     headline,
+    planRefusal,
     cards,
     online,
     syncing: engineSyncing,

@@ -17,8 +17,9 @@ let mockRole = "store_owner";
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({ isImpersonating: false, user: { id: "u1", role: mockRole }, permissionGroup: null }),
 }));
+let mockCanCloudSync = true;
 vi.mock("@/lib/hooks/use-feature-gate", () => ({
-  useFeatureGate: () => ({ canCloudSync: true, minimumSyncIntervalMinutes: 15, getUpgradeMessage: () => "", withRestriction: (fn: () => void) => fn }),
+  useFeatureGate: () => ({ canCloudSync: mockCanCloudSync, minimumSyncIntervalMinutes: 15, getUpgradeMessage: () => "", withRestriction: (fn: () => void) => fn }),
 }));
 
 if (!window.matchMedia) {
@@ -52,6 +53,7 @@ describe("Data & sync with the sync activity design", () => {
     core.setActiveStoreId(null);
     handleSync.mockReset();
     mockRole = "store_owner";
+    mockCanCloudSync = true;
     fetchSpy.mockReset().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
     vi.stubGlobal("fetch", fetchSpy);
     localStorage.setItem("auth_token", "t");
@@ -251,6 +253,39 @@ describe("Data & sync with the sync activity design", () => {
 
     expect(await screen.findByText("Your work is saved on this device. Ask the owner to upgrade the plan to back it up and sync other devices.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open Billing" })).toBeNull();
+  });
+
+  it("says the plan has no cloud sync once, not again in an amber note", async () => {
+    mockCanCloudSync = false;
+    await refuseByPlan();
+    mount();
+
+    expect(await screen.findByText("Cloud sync isn't included in your plan")).toBeTruthy();
+    expect(screen.queryByText(/doesn't include cloud backups/)).toBeNull();
+  });
+
+  it("keeps the plan note while no sync has been refused yet", async () => {
+    mockCanCloudSync = false;
+    mount();
+
+    expect(await screen.findByText(/doesn't include cloud backups/)).toBeTruthy();
+  });
+
+  it("turns a change refused as sync_disabled into a Billing fix, or an ask to the owner, never Send to support", async () => {
+    db.run("INSERT INTO products (id, name) VALUES ('p1', 'peak milk')");
+    enqueue(1, "products", "p1", "UPDATE", 1, "sync_disabled");
+    mount();
+
+    const card = (await screen.findByText("Cloud sync isn't included in your plan")).closest("li") as HTMLElement;
+    expect(within(card).getByRole("button", { name: "Open Billing" })).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Send to support" })).toBeNull();
+
+    cleanup();
+    mockRole = "cashier";
+    mount();
+    const staffCard = (await screen.findByText("Cloud sync isn't included in your plan")).closest("li") as HTMLElement;
+    expect(within(staffCard).getByText("Ask the owner to upgrade the plan.")).toBeTruthy();
+    expect(within(staffCard).queryByRole("button", { name: "Open Billing" })).toBeNull();
   });
 
   it("offers Retry now on a retrying change, which clears its backoff and syncs", async () => {

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
 import { useSendSyncReport } from "@/lib/hooks/use-send-sync-report";
+import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { stuckCardFingerprint, type StuckCard as StuckCardModel } from "@/lib/utils/sync-activity";
 import type { SyncActivityRow } from "@/lib/db/queries/sync-activity";
 
@@ -31,6 +32,7 @@ export function StuckCard({
   supportText: (card: StuckCardModel, rows: SyncActivityRow[]) => string;
 }) {
   const [rows, setRows] = useState<SyncActivityRow[] | null>(null);
+  const canManageBilling = useHasPermission("manage_billing");
   const report = useSendSyncReport(card.key, stuckCardFingerprint(card));
   const reportBusy = report.status === "sending" || report.throttled;
   const open = rows !== null;
@@ -68,6 +70,8 @@ export function StuckCard({
                 {report.status === "sending" ? "Sending…" : "Send to support"}
               </Button>
             )
+          ) : card.fix === "billing" && !canManageBilling ? (
+            <span className="text-sm text-muted-foreground">Ask the owner to upgrade the plan.</span>
           ) : (
             <Button variant={primary ? "default" : "outline"} className="min-h-11" onClick={() => onFix(card)}>
               {FIX_LABELS.get(card.fix)}

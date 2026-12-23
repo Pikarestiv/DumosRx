@@ -48,11 +48,14 @@ export function DataSettings(props: DataSettingsProps) {
           onLink={openLink}
           now={now}
         />
-        {!canCloudSync && (
+        {!canCloudSync && !summary.planRefusal && (
           <p className="px-5 py-4 text-sm text-amber-800 sm:px-6 dark:text-amber-300">
             Your plan doesn&apos;t include cloud backups or sync between devices.{" "}
             {getUpgradeMessage("cloud_sync", "Upgrade your plan to protect your data in the cloud.")}
           </p>
+        )}
+        {summary.planRefusal === "sync_disabled" && (
+          <p className="px-5 pb-4 text-sm text-muted-foreground sm:px-6">{getUpgradeMessage("cloud_sync", "")}</p>
         )}
         <DataSettingsAutoSync
           canCloudSync={canCloudSync}

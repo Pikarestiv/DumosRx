@@ -2005,7 +2005,13 @@ page is hidden.
   sync header); without it the sentence asks the owner to upgrade. Throttle
   stays the calm scheduled/waiting state. The indicator's manual-sync error
   status ignores plan restrictions (`isExpectedPlanRestriction`) so it never
-  forces "unreachable"; background refusals stay quiet as before.
+  forces "unreachable"; background refusals stay quiet as before. Data &
+  sync hides its amber "plan doesn't include cloud backups" note once the
+  headline says it (`summary.planRefusal`), keeping only the "available on
+  the X plan" line. A row whose `last_error` is `sync_disabled` (no server
+  path sends it per row; plan meaning only) is a "Cloud sync isn't included
+  in your plan" card with the Billing fix; billing cards show "Ask the owner
+  to upgrade the plan." to anyone without `manage_billing`.
 - **Counting:** `VISIBLE_CHANGE_SQL` (`sync-activity-sql.ts`) counts one row
   per thing a person did: `audit_logs`, crash reports, and the `sale_items` /
   `sale_services` / `sale_item_batches` / sale `stock_movements` / sale

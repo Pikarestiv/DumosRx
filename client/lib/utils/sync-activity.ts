@@ -54,7 +54,7 @@ function cardCopy(cause: FailureCause, operation: string, phrase: string, count:
     case "plan_limit":
       return { title: `Your plan's limit stopped ${changes}`, body: "Upgrade your plan or remove something you no longer need, and these send by themselves.", fix: "billing" };
     case "sync_disabled":
-      return { title: "Sync is switched off for this store", body: `${sentenceCase(changes)} ${count === 1 ? "is" : "are"} saved on this device. Send us a report and we'll switch it back on.`, fix: "support" };
+      return { title: "Cloud sync isn't included in your plan", body: `${sentenceCase(changes)} ${count === 1 ? "is" : "are"} saved on this device. Upgrade your plan and these send by themselves.`, fix: "billing" };
     case "forbidden":
       return { title: `${count} ${phrase} ${were} allowed`, body: `${made} ${age}. The cloud says this account can't make this change. Ask the owner to check your role, or send us a report.`, fix: "support" };
     case "unsupported":

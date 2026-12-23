@@ -9,10 +9,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/**
- * Crash recovery (online-order design 5.6). The server only hands out the stored snapshot; a till
- * writes it with the original ids, so a second copy is a resent insert and moves stock once.
- */
 class OnlineOrderRecoveryService
 {
     private const LIMIT = 50;
@@ -59,7 +55,6 @@ class OnlineOrderRecoveryService
         });
     }
 
-    /** Called from the Sale created hook: a pushed sale for an order marks it recorded on every till. */
     public static function markRecorded(Sale $sale): void
     {
         if (! OnlineOrderColumns::exist()) {
@@ -73,7 +68,6 @@ class OnlineOrderRecoveryService
             ->update(['sale_recorded_at' => now()]);
     }
 
-    /** Owner and managers hear once about each fulfilment whose sale never reached the cloud (D-30). */
     public function alertOrphans(): int
     {
         $alerted = 0;

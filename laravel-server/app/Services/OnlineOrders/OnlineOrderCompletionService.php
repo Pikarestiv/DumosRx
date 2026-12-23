@@ -5,10 +5,6 @@ namespace App\Services\OnlineOrders;
 use App\Models\OnlineOrder;
 use Illuminate\Support\Facades\DB;
 
-/**
- * `complete`: checks in the order of online-order design 5.4, so a retry after the lease lapsed
- * still replays what the server already committed. The till writes nothing before a 200.
- */
 class OnlineOrderCompletionService
 {
     public function __construct(

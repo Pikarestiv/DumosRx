@@ -7,7 +7,6 @@ use App\Services\OnlineOrders\OnlineOrderColumns;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/** Server-side device availability (device-tracking design 4.4 and 6.8.3). Derived on read, never stored. */
 class UnitAvailability
 {
     private ?bool $movementsSoftDelete = null;
@@ -21,7 +20,7 @@ class UnitAvailability
         return self::$allocations ??= Schema::hasTable('online_order_unit_allocations');
     }
 
-    /** @return array<string, object> unit id => {online_order_id, online_order_item_id, product_id, claimed_by_user_id, claimed_device_label}, live claims only */
+    /** @return array<string, object> */
     public function liveAllocations(string $storeId, ?string $exceptOrderId = null): array
     {
         if (! self::allocationsEnabled() || ! OnlineOrderColumns::exist()) {
@@ -38,13 +37,12 @@ class UnitAvailability
             ->keyBy('inventory_unit_id')->all();
     }
 
-    /** Lets the storefront run before the device migration (rollout step 0). */
     public static function enabled(): bool
     {
         return self::$enabled ??= Schema::hasColumn('products', 'unit_tracking');
     }
 
-    /** @return list<string> live, verified devices of this product in this store */
+    /** @return list<string> */
     public function liveVerifiedIds(string $storeId, string $productId): array
     {
         $this->movementsSoftDelete ??= Schema::hasColumn('stock_movements', 'deleted_at');
@@ -66,7 +64,7 @@ class UnitAvailability
             ->where('status', 'needs_attribution')->exists();
     }
 
-    /** @return array<string, string> unit id => order id, for devices in a fulfilled order whose sale is not recorded yet */
+    /** @return array<string, string> */
     public function heldBySnapshots(string $storeId, ?string $exceptOrderId = null): array
     {
         if (! OnlineOrderColumns::exist()) {
@@ -89,7 +87,6 @@ class UnitAvailability
         return $held;
     }
 
-    /** Device side of the storefront formula: available devices minus pending demand with no allocation yet. */
     public function deviceSide(string $storeId, string $productId, float $pendingDemand): float
     {
         $allocated = $this->liveAllocations($storeId);

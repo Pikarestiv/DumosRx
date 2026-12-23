@@ -9,11 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
-/**
- * Settlement (device-tracking design 7.3): one claim row per (business, kind, value) arbitrates which
- * registration holds an identifier. Conflicts are recorded, never refused; each key runs in its own
- * savepoint so one failure never rolls back the push that triggered it.
- */
 class UnitIdentityService
 {
     public const RESOLVED_PAIRS = ['distinct_devices', 'imei_override'];
@@ -96,7 +91,6 @@ class UnitIdentityService
         }
     }
 
-    /** verified unless an open identity conflict names this unit as the challenger on any key. */
     public function project(InventoryUnit $unit): void
     {
         $conflictId = InventoryUnitConflict::whereNull('resolved_at')->where('type', InventoryUnitConflict::TYPE_IDENTITY)

@@ -12,10 +12,6 @@ use App\Services\Storefront\StorefrontOrderNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Pending-only transitions committed under a row lock before any provider call (A-82), plus the
- * refund-or-flag and notification side effects that follow a cancel.
- */
 class OnlineOrderTransitions
 {
     public function __construct(

@@ -4,8 +4,6 @@ namespace App\Services\Units;
 
 use Illuminate\Support\Str;
 
-/** Identifier normalisation shared by push and settlement; mirrors client/lib/units/identifier-normalise.ts.
- * Serials fold accents and case, as utf8mb4_unicode_ci compares them, so the claim row's unique key and the app agree. */
 final class UnitIdentifiers
 {
     public static function imei(mixed $value): ?string
@@ -22,7 +20,7 @@ final class UnitIdentifiers
         return $text === '' ? null : substr($text, 0, 100);
     }
 
-    /** @return list<array{0: string, 1: string}> [kind, value] keys this unit claims */
+    /** @return list<array{0: string, 1: string}> */
     public static function keys(object|array $unit): array
     {
         $get = fn (string $k) => is_array($unit) ? ($unit[$k] ?? null) : ($unit->{$k} ?? null);

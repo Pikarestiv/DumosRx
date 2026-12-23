@@ -12,11 +12,6 @@ use App\Services\OnlineOrders\OnlineOrderActor;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
-/**
- * Settlement rule 8 (device-tracking design 6.11): a device whose derived on_hand drops below zero
- * was sold twice. One incident per device; alerts in-app and by email; it closes itself once the
- * device is back at zero or above. Both sales stand: nothing is undone.
- */
 class SoldTwiceIncidents
 {
     public const DAILY_EMAIL_CAP = 10;
@@ -81,7 +76,6 @@ class SoldTwiceIncidents
         $this->send($store, $message, 'A device was recorded as sold twice');
     }
 
-    /** Recipients follow stores.device_alert_emails: null = owner, owner_and_managers, off. */
     public function send(Store $store, string $message, string $subject): void
     {
         $setting = $store->getAttribute('device_alert_emails');

@@ -8,10 +8,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/**
- * The single-holder fulfilment lease (online-order design 5.4, 5.5 and 5.7). Every call locks the
- * order row, and liveness is computed from claim_expires_at on read, so nothing needs a cleanup job.
- */
 class OnlineOrderClaimService
 {
     public function claim(string $storeId, string $orderId, OnlineOrderActor $actor, bool $takeover = false): OnlineOrder

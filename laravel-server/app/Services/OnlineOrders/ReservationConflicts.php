@@ -10,12 +10,6 @@ use App\Models\Store;
 use App\Services\Units\UnitAvailability;
 use App\Services\Units\UnitStock;
 
-/**
- * A device held for an online order left stock through another sale, usually an offline POS sale that
- * could not see the reservation (DEC-026, device-tracking design 1.2). The POS sale is kept; the order's
- * holder and managers are told to pick another device. The incident closes when the order drops the device
- * (`reallocated`), or when the order is fulfilled or cancelled (`order_closed`). Nothing is undone.
- */
 class ReservationConflicts
 {
     public const TYPE = 'reservation';

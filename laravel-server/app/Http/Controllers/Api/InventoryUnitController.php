@@ -11,7 +11,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
-/** Server-side device reads and the two server decisions on conflicts (device-tracking design 7.5, 7.6). */
 class InventoryUnitController extends Controller
 {
     use ResolvesOnlineOrderStore;

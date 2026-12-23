@@ -16,10 +16,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
-/**
- * Server-first fulfilment (online-order design 5.4): claim, renew, release, takeover, complete,
- * cancel, recover and resume. Each runs under a lock on the order row in its service.
- */
 class OnlineOrderFulfilmentController extends Controller
 {
     use ResolvesOnlineOrderStore;

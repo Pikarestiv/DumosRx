@@ -46,7 +46,6 @@ class ProductBehaviourGuard
         return $corrected;
     }
 
-    /** Device tracking (device-tracking design 4.2): 'imei', 'serial' or null, and never on an untracked product. */
     private function normalizesUnitTracking(Model $model): bool
     {
         $raw = $model->getAttribute('unit_tracking');

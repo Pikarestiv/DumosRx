@@ -4,7 +4,6 @@ namespace App\Services\OnlineOrders;
 
 use Illuminate\Support\Facades\Schema;
 
-/** Lets code shared with old paths run before the claim migration (rollout step 0). */
 final class OnlineOrderColumns
 {
     private static ?bool $claims = null;

@@ -7,11 +7,6 @@ use App\Models\User;
 use App\Services\OnlineOrders\OnlineOrderActor;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Push-time rules for devices (device-tracking design 7.7 and 8). Device rows are otherwise always
- * accepted; identity is settled after the per-change loop, never refused here.
- * One instance per push request.
- */
 class InventoryUnitPushRules
 {
     private const REGISTRATION_KEYS = ['receive_purchase_orders', 'adjust_stock_counts', 'manage_products'];

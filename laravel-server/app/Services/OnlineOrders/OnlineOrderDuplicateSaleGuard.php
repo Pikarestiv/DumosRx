@@ -9,11 +9,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
-/**
- * Refuses a second sale for one online order at push, and every child row of it, so a
- * duplicate written by an old local-first app never reaches cloud stock or revenue
- * (online-order design section 10). One instance per push request.
- */
 class OnlineOrderDuplicateSaleGuard
 {
     public const REASON = 'online_order_duplicate';

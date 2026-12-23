@@ -9,11 +9,6 @@ use App\Models\OnlineOrderUnitAllocation;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 
-/**
- * `claim/allocate` (online-order design 5.4, device-tracking design 6.8 and 6.8.1): replaces this order's
- * device set under its live claim, all or nothing. Allocations never extend the lease and are never stored
- * as void: they stop counting the moment the token changes, the lease lapses or the order leaves pending.
- */
 class UnitAllocationService
 {
     private const PICKED_BY = ['scan', 'typed', 'list'];
@@ -79,7 +74,6 @@ class UnitAllocationService
         }, self::DEADLOCK_ATTEMPTS);
     }
 
-    /** Closes reservation conflicts for devices this order no longer holds, with who resolved them. */
     public function resolveReservationConflicts(OnlineOrder $order, array $unitIds, ?OnlineOrderActor $actor, string $resolution): void
     {
         if ($unitIds === []) {

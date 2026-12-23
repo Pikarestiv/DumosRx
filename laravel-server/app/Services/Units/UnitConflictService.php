@@ -12,11 +12,6 @@ use App\Models\User;
 use App\Services\OnlineOrders\OnlineOrderActor;
 use Illuminate\Support\Facades\DB;
 
-/**
- * The two server decisions on identity conflicts (device-tracking design 7.5 and 7.6), the
- * business-wide conflict list and the branch lookup. Both decisions need a connection; the
- * normal resolutions (fix the number, remove, merge) are synced writes settled on push.
- */
 class UnitConflictService
 {
     public const OVERRIDE_REASON_MIN = 20;
@@ -93,7 +88,6 @@ class UnitConflictService
         return $conflict;
     }
 
-    /** A reserved device sold at the till, closed by hand once a manager has dealt with the order (audited). */
     public function acknowledgeReservation(string $conflictId, OnlineOrderActor $actor, string $note): InventoryUnitConflict
     {
         if (! $actor->can('manage_online_store') && ! $actor->can('adjust_stock_counts')) {
@@ -120,7 +114,6 @@ class UnitConflictService
         });
     }
 
-    /** Live registrations of an identifier at the business's other branches (device-tracking design 6.2 step 3). */
     public function lookup(string $ownerId, string $raw, ?string $exceptStoreId): array
     {
         $imei = UnitIdentifiers::imei($raw);

@@ -15,10 +15,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use OpenApi\Attributes as OA;
 
-/**
- * Phantom repair (online-order design section 10, D-32): the server, not the till, decides which
- * local sale is a refused duplicate; the till then purges it and reports back.
- */
 class OnlineOrderDuplicateSaleController extends Controller
 {
     use ResolvesOnlineOrderStore;

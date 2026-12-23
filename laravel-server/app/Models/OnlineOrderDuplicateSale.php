@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** A second sale for one online order, refused at push (online-order design section 10). Server-only. */
 class OnlineOrderDuplicateSale extends Model
 {
     use HasUuids;

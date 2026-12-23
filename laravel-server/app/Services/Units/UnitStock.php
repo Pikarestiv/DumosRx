@@ -6,7 +6,6 @@ use App\Models\InventoryUnit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/** A device's stock state, derived from its movements (device-tracking design 4.4); never stored. */
 class UnitStock
 {
     private ?bool $movementsSoftDelete = null;
@@ -28,7 +27,6 @@ class UnitStock
         return $this->onHand($unit) >= 1 && ! $this->isSuperseded($unit);
     }
 
-    /** True when the device left stock (an exit movement or a transfer handover) before $moment. */
     public function leftBefore(InventoryUnit $unit, mixed $moment): bool
     {
         $exit = $this->movements($unit->id)->where('quantity', '<', 0)->orderByDesc('movement_date')
@@ -39,7 +37,7 @@ class UnitStock
         return $left !== null && strtotime((string) $left) <= strtotime((string) $moment);
     }
 
-    /** @return list<string> sale ids that took this device out */
+    /** @return list<string> */
     public function saleIds(string $unitId): array
     {
         return $this->movements($unitId)->where('movement_type', 'sale')->pluck('reference_id')->filter()->unique()->values()->all();

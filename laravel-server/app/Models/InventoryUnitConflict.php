@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-/** Server-only identity conflicts and sold-twice incidents (device-tracking design 4.2, 7.3, 6.11). */
 class InventoryUnitConflict extends Model
 {
     use HasUuids;

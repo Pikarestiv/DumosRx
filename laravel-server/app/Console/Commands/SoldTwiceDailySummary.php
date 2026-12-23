@@ -8,7 +8,6 @@ use App\Models\Store;
 use App\Services\Units\SoldTwiceIncidents;
 use Illuminate\Console\Command;
 
-/** Past SoldTwiceIncidents::DAILY_EMAIL_CAP incidents a day, the rest go out in one summary per store (device-tracking design 6.11). */
 class SoldTwiceDailySummary extends Command
 {
     protected $signature = 'inventory-units:sold-twice-summary';

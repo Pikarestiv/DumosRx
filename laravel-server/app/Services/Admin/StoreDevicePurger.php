@@ -7,16 +7,11 @@ use App\Services\Units\UnitIdentityService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Server-only device rows are keyed by owner or order, not store, so a store purge removes its share by hand
- * and then re-settles every identifier its devices held: a device at a surviving branch that was in conflict
- * with a purged one becomes the holder again (device-tracking design 6.9).
- */
 class StoreDevicePurger
 {
     public function __construct(private readonly UnitIdentityService $identity) {}
 
-    /** @return list<array{0: string, 1: string}> [kind, value] keys the store's devices claim */
+    /** @return list<array{0: string, 1: string}> */
     public function keysOf(string $storeId): array
     {
         if (! Schema::hasTable('inventory_units')) {
@@ -32,7 +27,7 @@ class StoreDevicePurger
         return array_values($keys);
     }
 
-    /** @return array<string, int> rows removed per table */
+    /** @return array<string, int> */
     public function purge(string $storeId): array
     {
         if (! Schema::hasTable('inventory_units')) {

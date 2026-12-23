@@ -301,7 +301,6 @@ class AdminStoreDeletionService
             ->delete();
     }
 
-    /** @return string[] */
     /** @return list<string> */
     private function storeScopedTables(): array
     {

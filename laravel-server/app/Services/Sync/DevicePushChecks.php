@@ -8,7 +8,6 @@ use App\Services\Units\InventoryUnitPushRules;
 use App\Services\Units\UnitIdentityService;
 use Illuminate\Http\Request;
 
-/** The per-change push checks added for online orders and devices, kept out of SyncController. One instance per push. */
 class DevicePushChecks
 {
     private readonly OnlineOrderDuplicateSaleGuard $duplicateSales;
@@ -26,7 +25,6 @@ class DevicePushChecks
         return $this->units->normalize($table, $payload);
     }
 
-    /** The refusal reason for this change, or null to carry on. */
     public function refusal(array $change, array $payload, ?string $recordId, Request $request, ?User $user, bool $isSuperAdmin, array $allowedStoreIds, ?string $storeId): ?string
     {
         if ($user && ! $isSuperAdmin) {

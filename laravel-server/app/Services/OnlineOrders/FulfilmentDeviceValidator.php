@@ -11,10 +11,6 @@ use App\Services\Units\UnitAvailability;
 use App\Services\Units\UnitStock;
 use Illuminate\Database\Eloquent\Collection;
 
-/**
- * Device lines in a `complete` snapshot (online-order design 5.3, device-tracking design 6.8):
- * a structural 422, then a 409 `unit_unavailable` per device, under locks on each unit in id order.
- */
 class FulfilmentDeviceValidator
 {
     private const PICKED_BY = ['scan', 'typed', 'list'];
@@ -22,10 +18,6 @@ class FulfilmentDeviceValidator
     public function __construct(private readonly UnitStock $stock, private readonly UnitAvailability $availability) {}
 
     /**
-     * Locks the named devices in id order. Callers run this straight after the order lock and before any plain
-     * read, because MySQL's repeatable-read snapshot starts at the transaction's first plain read: locking first
-     * means a racing allocate or complete that held these devices has committed before our snapshot is taken.
-     *
      * @param  iterable<mixed>  $ids
      * @return Collection<string, InventoryUnit>
      */
@@ -39,7 +31,7 @@ class FulfilmentDeviceValidator
         return InventoryUnit::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
     }
 
-    /** @return list<mixed> device ids named by a raw snapshot's movements */
+    /** @return list<mixed> */
     public static function snapshotUnitIds(mixed $snapshot): array
     {
         $movements = is_array($snapshot) && is_array($snapshot['stock_movements'] ?? null) ? $snapshot['stock_movements'] : [];
@@ -108,14 +100,13 @@ class FulfilmentDeviceValidator
         OnlineOrderAudit::log('ONLINE_ORDER_DEVICE_TYPED_ENTRY', $order, $actor, ['inventory_unit_id' => $unit->id, 'packer_user_id' => $packer, 'confirmed_by_user_id' => $confirmer->id]);
     }
 
-    /** Devices another order holds: allocated under its live claim, or in its fulfilled snapshot whose sale is not recorded. */
     public function heldElsewhere(OnlineOrder $order): array
     {
         return $this->availability->heldBySnapshots($order->store_id, $order->id)
             + array_map(fn () => 'allocated', $this->availability->liveAllocations($order->store_id, $order->id));
     }
 
-    /** @return list<string> this order's devices under its live claim, sorted */
+    /** @return list<string> */
     public function allocatedTo(OnlineOrder $order): array
     {
         if (! UnitAvailability::allocationsEnabled() || ! $order->hasLiveClaim()) {

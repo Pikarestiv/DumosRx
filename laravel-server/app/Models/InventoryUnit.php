@@ -8,9 +8,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * One physical device during one stay in one store's stock (device-tracking design 4.2).
- * Stock state is derived from its stock_movements; identity_status is server-owned.
- *
  * @property string $id
  * @property string|null $store_id
  * @property string $product_id

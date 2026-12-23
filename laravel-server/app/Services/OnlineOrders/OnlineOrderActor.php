@@ -64,7 +64,6 @@ final class OnlineOrderActor
         return $actingMay && (! $this->actsForAnother() || self::holds($this->tokenUser, $permission) || $this->tokenUser->id === $this->store->user_id);
     }
 
-    /** Same order as StockBatchWriteGuard: a staff permission group decides, else the role. */
     public static function holds(User $user, string $permission): bool
     {
         if (in_array($user->role, ['store_owner', 'admin', 'super_admin'], true)) {

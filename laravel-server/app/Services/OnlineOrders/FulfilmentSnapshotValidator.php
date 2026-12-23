@@ -6,11 +6,6 @@ use App\Exceptions\OnlineOrderRefusal;
 use App\Models\OnlineOrder;
 use App\Models\StockBatch;
 
-/**
- * Trust-boundary checks on the sale snapshot sent with `complete` (online-order design 5.3). It
- * compares the snapshot with the stored order and checks store scope; it never recomputes FEFO,
- * cost, tax or discounts, which stay with the till as for every POS sale.
- */
 class FulfilmentSnapshotValidator
 {
     public const MAX_BYTES = 262144;

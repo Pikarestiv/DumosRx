@@ -6,11 +6,6 @@ use App\Models\OnlineOrder;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
-/**
- * Shapes orders for `GET /app/online-orders`. A caller without X-App-Version is an app that
- * predates claims: it sees a live claim as `packed`, which hides its Fulfil button
- * (online-order design section 10, shim 1). Display only, never stored.
- */
 class OnlineOrderPresenter
 {
     /** @param Collection<int, OnlineOrder> $orders */

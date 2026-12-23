@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Services\Catalog;
+
+use Illuminate\Support\Str;
+
+class CatalogNormalizer
+{
+    private const FORMS = [
+        'tab' => 'tablet', 'tabs' => 'tablet', 'tablet' => 'tablet', 'tablets' => 'tablet',
+        'cap' => 'capsule', 'caps' => 'capsule', 'capsule' => 'capsule', 'capsules' => 'capsule',
+        'caplet' => 'caplet', 'caplets' => 'caplet',
+        'syrup' => 'syrup', 'syrups' => 'syrup', 'syp' => 'syrup',
+        'suspension' => 'suspension', 'suspensions' => 'suspension', 'susp' => 'suspension',
+        'injection' => 'injection', 'injections' => 'injection', 'inj' => 'injection',
+        'cream' => 'cream', 'creams' => 'cream',
+        'ointment' => 'ointment', 'ointments' => 'ointment',
+        'drop' => 'drops', 'drops' => 'drops',
+        'sachet' => 'sachet', 'sachets' => 'sachet',
+    ];
+
+    public static function name(?string $value): string
+    {
+        $text = str_replace('&', ' and ', self::lower($value));
+
+        return trim(preg_replace('/[^a-z0-9]+/', ' ', $text));
+    }
+
+    public static function strength(?string $value): string
+    {
+        return trim(preg_replace('/[^a-z0-9.\/%]/', '', self::lower($value)), '.');
+    }
+
+    public static function form(?string $value): string
+    {
+        $text = self::name($value);
+
+        return self::FORMS[$text] ?? $text;
+    }
+
+    public static function packSize(?string $value): string
+    {
+        return trim(preg_replace('/[^a-z0-9.\/*]/', '', self::lower($value)), '.');
+    }
+
+    public static function barcode(?string $value): ?string
+    {
+        $digits = preg_replace('/[\s-]+/', '', (string) $value);
+
+        return preg_match('/^\d+$/', $digits) === 1 ? $digits : null;
+    }
+
+    private static function lower(?string $value): string
+    {
+        return mb_strtolower(Str::ascii(trim((string) $value)));
+    }
+}

@@ -387,6 +387,10 @@ Route::prefix('v1')->group(function () {
                 Route::post('/online-orders/{id}/cancel', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'cancel']);
                 Route::post('/online-orders/{id}/recover', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'recover']);
                 Route::post('/online-orders/{id}/resume', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'resume']);
+                Route::get('/inventory-units/conflicts', [\App\Http\Controllers\Api\InventoryUnitController::class, 'conflicts']);
+                Route::get('/inventory-units/lookup', [\App\Http\Controllers\Api\InventoryUnitController::class, 'lookup']);
+                Route::post('/inventory-units/conflicts/{id}/resolve', [\App\Http\Controllers\Api\InventoryUnitController::class, 'resolve']);
+                Route::post('/inventory-units/conflicts/{id}/override', [\App\Http\Controllers\Api\InventoryUnitController::class, 'override']);
 
                 // Staff email pre-check
                 Route::get('/staff/email-available', [\App\Http\Controllers\Api\App\StaffEmailController::class, 'available'])->middleware('permission:manage_staff');

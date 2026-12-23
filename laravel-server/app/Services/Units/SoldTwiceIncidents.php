@@ -78,13 +78,23 @@ class SoldTwiceIncidents
         if ($today > self::DAILY_EMAIL_CAP) {
             return;
         }
+        $this->send($store, $message, 'A device was recorded as sold twice');
+    }
+
+    /** Recipients follow stores.device_alert_emails: null = owner, owner_and_managers, off. */
+    public function send(Store $store, string $message, string $subject): void
+    {
+        $setting = $store->getAttribute('device_alert_emails');
+        if ($setting === 'off') {
+            return;
+        }
         $to = User::whereKey($store->user_id)->pluck('email');
         if ($setting === 'owner_and_managers') {
             $to = $to->merge(User::where('store_id', $store->id)->get()->filter(fn (User $u) => OnlineOrderActor::holds($u, 'adjust_stock_counts'))->pluck('email'));
         }
         foreach ($to->filter()->unique() as $address) {
             try {
-                Mail::to($address)->send(new AdminNotification($message, 'A device was recorded as sold twice'));
+                Mail::to($address)->send(new AdminNotification($message, $subject));
             } catch (\Throwable $e) {
                 Log::warning('Sold-twice email could not be sent: '.$e->getMessage());
             }

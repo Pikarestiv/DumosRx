@@ -24,8 +24,10 @@ export function OnlineOrdersButton() {
       aria-label={label}
       title={label}
       className={cn(
-        "relative h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background hover:text-foreground transition-colors",
-        pendingCount > 0 ? "text-emerald-700 border-emerald-500/30 hover:bg-emerald-500/10" : "text-muted-foreground",
+        "relative h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background transition-colors",
+        pendingCount > 0
+          ? "text-emerald-700 border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+          : "text-muted-foreground hover:text-accent-foreground",
       )}
     >
       <Globe className="h-5 w-5" />

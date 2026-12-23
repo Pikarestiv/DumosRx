@@ -87,7 +87,7 @@ export function POSLayoutHeader({
           variant="outline"
           size="icon"
           aria-label="Back to dashboard"
-          className="md:hidden h-9 w-9 rounded-xl bg-muted/50 border-border/50 text-muted-foreground hover:text-foreground shrink-0"
+          className="md:hidden h-9 w-9 rounded-xl bg-muted/50 border-border/50 text-muted-foreground hover:text-accent-foreground shrink-0"
           onClick={() => router.push("/dashboard")}
         >
           <ChevronLeft className="h-5 w-5" />
@@ -161,7 +161,7 @@ export function POSLayoutHeader({
           size="icon"
           aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
           aria-pressed={isFullscreen}
-          className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-foreground hidden lg:flex"
+          className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-accent-foreground hidden lg:flex"
           onClick={() => {
             if (!document.fullscreenElement) {
               document.documentElement
@@ -189,7 +189,7 @@ export function POSLayoutHeader({
             variant="outline"
             size="icon"
             onClick={() => setIsTransferOpen(true)}
-            className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-foreground"
+            className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-accent-foreground"
             aria-label="Request stock from another store"
             title="Request stock from another store"
           >
@@ -210,10 +210,10 @@ export function POSLayoutHeader({
               : "Held transactions"
           }
           className={cn(
-            "relative h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background hover:text-foreground transition-colors",
+            "relative h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background transition-colors",
             heldSalesCount > 0
               ? "text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 border-amber-500/20"
-              : "text-muted-foreground",
+              : "text-muted-foreground hover:text-accent-foreground",
           )}
         >
           <FileClock className="h-5 w-5" />

@@ -28,7 +28,7 @@ export function CalculatorButton({ className }: { className?: string }) {
               "h-10 w-10 shrink-0 rounded-xl transition-colors",
               isOpen
                 ? "border-primary bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary dark:border-primary dark:bg-primary/15"
-                : "border-border/50 bg-background text-muted-foreground hover:text-foreground",
+                : "border-border/50 bg-background text-muted-foreground hover:text-accent-foreground",
               className,
             )}
           >

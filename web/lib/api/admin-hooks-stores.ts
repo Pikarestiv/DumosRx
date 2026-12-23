@@ -183,17 +183,6 @@ export const useAdminErrors = () => {
   });
 };
 
-export const useStandardizeProductsMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => webApiClient.request<{ message: string }>("admin/products/standardize", { method: "POST" }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-products"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
-    },
-  });
-};
-
 export const useImpersonateStoreMutation = () => {
   return useMutation({
     mutationFn: (id: string) => webApiClient.impersonateStore(id),

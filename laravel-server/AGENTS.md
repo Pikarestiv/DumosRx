@@ -38,7 +38,7 @@ without updating that.
   panel work (`docs/superpowers/specs/2026-10-06-admin-panel-phase-1-design.md`):
   `AdminSummaryService` (the Overview payload), `AdminHealthService`
   (health probes + the Sentry issue feed), `AdminCatalogService` (global
-  product list, catalog metrics, standardization) and `AdminActivityService`
+  product list, catalog metrics) and `AdminActivityService`
   (platform-wide activity log + global search). `AdminPlatformController`
   is a thin delegator over the four. Add a new admin aggregation as its own
   service rather than growing one of these — Phases 2-6 (sync health,

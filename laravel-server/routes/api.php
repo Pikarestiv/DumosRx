@@ -255,7 +255,6 @@ Route::prefix('v1')->group(function () {
                 Route::post('/users/{id}/activate-plan', [AdminUserController::class, 'activateUserPlan'])->middleware('permission:grant_trials');
                 Route::get('/users/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forUser'])->middleware('permission:grant_trials');
                 Route::get('/products', [AdminPlatformController::class, 'products'])->middleware('role:super_admin');
-                Route::post('/products/standardize', [AdminPlatformController::class, 'standardize'])->middleware('role:super_admin');
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');
                 Route::get('/users/{id}/permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('role:super_admin');
                 Route::get('/users/{id}/devices', [AdminUserController::class, 'devices'])->middleware('permission:view_platform_data');

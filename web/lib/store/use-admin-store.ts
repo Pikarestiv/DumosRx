@@ -10,7 +10,6 @@ interface AdminState {
   latency: number;
 
   fetchSummary: (force?: boolean) => Promise<void>;
-  standardizeProducts: () => Promise<unknown>;
   setLatency: (ms: number) => void;
   /** Wipes the in-memory state *and* the persisted `admin-storage` copy of
    * it. Called from useAdminAuthStore.logout(): `summary` holds platform-wide
@@ -60,21 +59,6 @@ export const useAdminStore = create<AdminState>()(
             error: err instanceof Error ? err.message : "Failed to fetch admin summary",
             loading: false,
           });
-        }
-      },
-
-      standardizeProducts: async () => {
-        set({ loading: true, error: null });
-        try {
-          const response = await webApiClient.request<unknown>("admin/products/standardize", { method: "POST" });
-          set({ loading: false });
-          return response;
-        } catch (err) {
-          set({
-            error: err instanceof Error ? err.message : "Failed to standardize products",
-            loading: false,
-          });
-          throw err;
         }
       },
 

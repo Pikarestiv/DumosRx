@@ -3,7 +3,6 @@
 namespace App\Services\Admin;
 
 use App\Models\Product;
-use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\DB;
 
 class AdminCatalogService
@@ -107,38 +106,6 @@ class AdminCatalogService
                 'rate' => $complianceRate.'%',
                 'status' => $complianceRate > 90 ? 'Verified' : 'Action Required',
             ],
-        ];
-    }
-
-    public function standardizeCatalog(bool $dryRun = false, ?string $storeId = null)
-    {
-        $blankGeneric = fn () => Product::query()
-            ->when($storeId, fn ($q) => $q->where('store_id', $storeId))
-            ->where(fn ($q) => $q->whereNull('generic_name')->orWhere('generic_name', ''));
-
-        $blankManufacturer = fn () => Product::query()
-            ->when($storeId, fn ($q) => $q->where('store_id', $storeId))
-            ->where(fn ($q) => $q->whereNull('manufacturer')->orWhere('manufacturer', ''));
-
-        if ($dryRun) {
-            $count = $blankGeneric()->count() + $blankManufacturer()->count();
-
-            return [
-                'count' => $count,
-                'dry_run' => true,
-                'store_id' => $storeId,
-                'message' => "{$count} blank catalog fields would be backfilled. Nothing was written.",
-            ];
-        }
-
-        $count = $blankGeneric()->update(['generic_name' => 'General', ...SyncRowStamp::for('products')])
-            + $blankManufacturer()->update(['manufacturer' => 'Unknown', ...SyncRowStamp::for('products')]);
-
-        return [
-            'count' => $count,
-            'dry_run' => false,
-            'store_id' => $storeId,
-            'message' => "Backfilled {$count} blank catalog fields.",
         ];
     }
 

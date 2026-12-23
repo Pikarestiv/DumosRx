@@ -162,8 +162,7 @@ export function GlobalProductsTable({
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator className="bg-muted/50" />
                   {/* Not yet implemented: there's no per-product detail page,
-                      no admin product-edit endpoint, and no per-entry
-                      standardize endpoint. Shown disabled rather than as live
+                      no admin product-edit endpoint. Shown disabled rather than as live
                       controls that only raise a toast. */}
                   <DropdownMenuItem disabled className="rounded-xl font-bold">
                     <Eye className="h-4 w-4 mr-2 text-slate-400" />
@@ -175,14 +174,6 @@ export function GlobalProductsTable({
                   <DropdownMenuItem disabled className="rounded-xl font-bold">
                     <Plus className="h-4 w-4 mr-2 text-slate-400" />
                     Edit Product
-                    <span className="ml-auto text-[10px] uppercase tracking-widest text-slate-400">
-                      Soon
-                    </span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-muted/50" />
-                  <DropdownMenuItem disabled className="rounded-xl font-bold">
-                    <FileCheck className="h-4 w-4 mr-2 text-slate-400" />
-                    Standardize Entry
                     <span className="ml-auto text-[10px] uppercase tracking-widest text-slate-400">
                       Soon
                     </span>

@@ -1,3 +1,9 @@
+### A-185 — catalog standardization defaulted to an unscoped, platform-wide write that re-pulled every touched product to every client
+- **Fixed:** 2026-12-23, server (`POST /admin/products/standardize`, `AdminPlatformController::standardize`, `AdminCatalogService::standardizeCatalog`) and web (the "Standardize Catalog" button), as Task 1 of the global products catalog.
+- **Was:** the operation wrote `"General"`/`"Unknown"` into blank `generic_name`/`manufacturer` on live store rows across every store, bumping `updated_at` so each product re-pulled to its client.
+- **Now:** the endpoint, service method, store action, mutation hook and button are removed; the global catalog is read-only and never writes store rows.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminStandardizeRemovedTest.php`.
+
 ### A-482 — every till's pull would fail between the backend upload and running the device migration
 - **Fixed:** 2026-12-23, server (`SyncController::pull`), found in the pre-merge review of PR #426 before it reached production.
 - **Was:** the pull list named `inventory_units` unconditionally, so on a host whose `2026_12_23_000002` migration had not run yet every till's pull returned 500 (`no such table`) until someone ran it in Admin > Maintenance.

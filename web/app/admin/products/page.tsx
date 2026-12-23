@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Loader2,
   Download,
-  Plus,
   Filter,
   ChevronLeft,
 } from "lucide-react";
@@ -21,16 +20,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import {
   buildGlobalProductMetricsCsv,
   downloadCsv,
 } from "@/lib/admin-metrics-export";
-import {
-  useAdminProducts,
-  useStandardizeProductsMutation,
-} from "@/lib/api/admin-hooks";
+import { useAdminProducts } from "@/lib/api/admin-hooks";
 import { useDebounce } from "@/hooks/use-debounce";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
 import { GlobalProductsMetrics } from "./global-products-metrics";
@@ -42,7 +37,6 @@ export default function GlobalProductsManagement() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
-  const [isStandardizeConfirmOpen, setIsStandardizeConfirmOpen] = useState(false);
   const debouncedSearch = useDebounce(search, 500);
 
   const {
@@ -55,7 +49,6 @@ export default function GlobalProductsManagement() {
     debouncedSearch,
     category === "all" ? "" : category,
   );
-  const standardizeMutation = useStandardizeProductsMutation();
 
   const handlePageChange = (newPage: number) => {
     if (
@@ -95,24 +88,6 @@ export default function GlobalProductsManagement() {
     });
   };
 
-  const runStandardize = () => {
-    toast.info("Standardization Started", {
-      description: "Scanning catalog for inconsistencies...",
-    });
-    standardizeMutation.mutate(undefined, {
-      onSuccess: (res) => {
-        toast.success("Standardization Complete", {
-          description: res.message,
-        });
-      },
-      onError: (err) => {
-        toast.error("Standardization Failed", {
-          description: err.message,
-        });
-      },
-    });
-  };
-
   const productList = response?.data || [];
   const productMeta = response?.meta;
   const productMetrics = response?.metrics;
@@ -141,18 +116,6 @@ export default function GlobalProductsManagement() {
           >
             <Download className="h-4 w-4 mr-2" />
             Export Metrics
-          </Button>
-          <Button
-            className="bg-indigo-600 hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-600/20 w-full sm:w-auto"
-            onClick={() => setIsStandardizeConfirmOpen(true)}
-            disabled={standardizeMutation.isPending}
-          >
-            {standardizeMutation.isPending ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Plus className="h-4 w-4 mr-2" />
-            )}
-            Standardize Catalog
           </Button>
         </div>
       </div>
@@ -258,17 +221,6 @@ export default function GlobalProductsManagement() {
           )}
         </CardContent>
       </Card>
-
-      <ConfirmDialog
-        open={isStandardizeConfirmOpen}
-        onOpenChange={setIsStandardizeConfirmOpen}
-        title="Standardize the entire platform catalog?"
-        description={`This rewrites product records across every store on the platform${
-          productMeta?.total ? ` (${productMeta.total} catalog entries)` : ""
-        }, not just the ones shown here. It runs immediately and cannot be undone.`}
-        confirmLabel="Standardize catalog"
-        onConfirm={runStandardize}
-      />
     </div>
   );
 }

@@ -71,6 +71,31 @@ describe("sync activity queries on the local queue", () => {
     expect((await queries.readSyncSummary()).visible).toBe(3);
   });
 
+  it("counts a batch edit on its own unless a queued sale's queued movement touched it", async () => {
+    queueSale("s1", 4200);
+    db.run("INSERT INTO stock_batches (id, product_id, batch_number) VALUES ('b-free', 'p-s1', 'B2')");
+    enqueue("stock_batches", "b-free", { op: "UPDATE" });
+    db.run(
+      "INSERT INTO stock_movements (id, stock_batch_id, product_id, movement_type, quantity, reference_id, reference_type) VALUES ('m-old', 'b-free', 'p-s1', 'sale', -1, 's-synced', 'sale')",
+    );
+
+    expect((await queries.readSyncSummary()).visible).toBe(2);
+  });
+
+  it("finds sale-touched batches through the queued movements only, never by scanning stock_movements", async () => {
+    const { VISIBLE_CHANGE_SQL } = await import("@/lib/db/queries/sync-activity-sql");
+    db.run("CREATE INDEX IF NOT EXISTS idx_stock_movements_stock_batch_id ON stock_movements(stock_batch_id)");
+    db.run("CREATE INDEX IF NOT EXISTS idx_stock_movements_reference_id ON stock_movements(reference_id)");
+
+    const plan = db
+      .exec(`EXPLAIN QUERY PLAN SELECT SUM(CASE WHEN ${VISIBLE_CHANGE_SQL} THEN 1 ELSE 0 END) FROM _sync_queue q`)[0]
+      .values.map((row) => String(row[3]));
+    const movementSteps = plan.filter((step) => /\bm\b|stock_movements/.test(step));
+
+    expect(movementSteps.length).toBeGreaterThan(0);
+    expect(movementSteps.filter((step) => !/^SEARCH m USING INDEX sqlite_autoindex_stock_movements_1 \(id=\?\)$/.test(step))).toEqual([]);
+  });
+
   it("leaves automatic crash reports out of every count", async () => {
     db.run("INSERT INTO feedback (id, type, content, fingerprint) VALUES ('f1', 'bug', 'crash', 'fp')");
     enqueue("feedback", "f1");

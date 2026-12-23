@@ -3,6 +3,12 @@ import { CRASH_REPORT_QUEUE_ROW_SQL } from "@/lib/db/crash-report-sync";
 const QUEUED_SALE = (saleIdSql: string) =>
   `EXISTS (SELECT 1 FROM _sync_queue ps WHERE ps.table_name = 'sales' AND ps.record_id = ${saleIdSql})`;
 
+const SALE_TOUCHED_BATCHES_SQL = `SELECT m.stock_batch_id
+    FROM _sync_queue qm
+    JOIN stock_movements m ON m.id = qm.record_id
+   WHERE qm.table_name = 'stock_movements' AND m.reference_type = 'sale'
+     AND ${QUEUED_SALE("m.reference_id")}`;
+
 /** One row per thing a person did: telemetry and the records a queued sale
  *  wrote alongside itself are counted with that sale, not on their own. */
 export const VISIBLE_CHANGE_SQL = `(
@@ -17,9 +23,7 @@ export const VISIBLE_CHANGE_SQL = `(
   AND NOT (q.table_name = 'stock_movements'
     AND ${QUEUED_SALE(`(SELECT m.reference_id FROM stock_movements m WHERE m.id = q.record_id AND m.reference_type = 'sale')`)})
   AND NOT (q.table_name = 'stock_batches' AND q.operation = 'UPDATE'
-    AND EXISTS (SELECT 1 FROM stock_movements m
-                  JOIN _sync_queue ps ON ps.table_name = 'sales' AND ps.record_id = m.reference_id
-                 WHERE m.stock_batch_id = q.record_id AND m.reference_type = 'sale'))
+    AND q.record_id IN (${SALE_TOUCHED_BATCHES_SQL}))
 )`;
 
 /** Label columns for a (table_name, record_id) pair named `t`. */

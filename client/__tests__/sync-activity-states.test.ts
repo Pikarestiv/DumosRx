@@ -170,3 +170,12 @@ describe("describeChange", () => {
     expect(describeChange(detail({ table_name: "expenses" }), money).title).toBe("New expense · abcdef12");
   });
 });
+
+describe("isCountedQueueChange", () => {
+  it("skips a refresh for activity-log-only writes and keeps it for anything counted", async () => {
+    const { isCountedQueueChange } = await import("@/lib/hooks/use-sync-summary");
+    expect(isCountedQueueChange(["audit_logs"])).toBe(false);
+    expect(isCountedQueueChange(["audit_logs", "sales"])).toBe(true);
+    expect(isCountedQueueChange([])).toBe(true);
+  });
+});

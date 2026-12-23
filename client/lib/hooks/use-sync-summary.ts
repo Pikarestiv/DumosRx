@@ -30,12 +30,18 @@ export function useOnline(): boolean {
   return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }
 
+const UNCOUNTED_TABLES = new Set(["audit_logs"]);
+
+export function isCountedQueueChange(tables: string[]): boolean {
+  return tables.length === 0 || tables.some((table) => !UNCOUNTED_TABLES.has(table));
+}
+
 /** Refetches on local queue writes, at most once per burst window. */
 export function useQueueChangeRefetch(refetch: () => unknown): void {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const unsubscribe = addSyncQueueChangeListener(() => {
-      if (timer) return;
+    const unsubscribe = addSyncQueueChangeListener((tables) => {
+      if (timer || !isCountedQueueChange(tables)) return;
       timer = setTimeout(() => {
         timer = null;
         void refetch();

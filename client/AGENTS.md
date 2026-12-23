@@ -1995,7 +1995,13 @@ page is hidden.
 - **Counting:** `VISIBLE_CHANGE_SQL` (`sync-activity-sql.ts`) counts one row
   per thing a person did: `audit_logs`, crash reports, and the `sale_items` /
   `sale_services` / `sale_item_batches` / sale `stock_movements` / sale
-  stock-batch updates of a queued sale are counted with the sale. The pill's
+  stock-batch updates of a queued sale are counted with the sale. The
+  batch rule resolves the sale-touched batches once, from the queued
+  `stock_movements` rows by primary key (an uncorrelated `IN`), never by
+  scanning a batch's movement history: that history walk cost 46 ms to
+  800 ms per refresh on a 100k-sale store; now under 2 ms (EXPLAIN QUERY
+  PLAN pinned in `sync-activity-queries.test.ts`). Activity-log-only writes
+  do not trigger a refresh (`isCountedQueueChange`). The pill's
   old `getSyncQueueCount()` is unchanged for the logout warning.
 - **States** (`lib/utils/sync-activity.ts`, `sync-failure.ts`): sending,
   waiting, retrying, stuck. Only the failure reason makes a change stuck

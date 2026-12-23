@@ -6,7 +6,6 @@ import type {
   AdminSummary,
   AdminHealth,
   AdminErrors,
-  AdminProductsResponse,
   PaginatedResponse,
   AdminStoreSummary,
   RegisteredStoreSummary,
@@ -157,13 +156,6 @@ export const useUpdateAdminStoreProfileMutation = () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-my-registered-stores"] });
     },
-  });
-};
-
-export const useAdminProducts = (page = 1, search = "", category = "") => {
-  return useQuery({
-    queryKey: useScopedKey(["admin-products", page, search, category]),
-    queryFn: () => webApiClient.request<AdminProductsResponse>(`admin/products?page=${page}${search ? `&search=${encodeURIComponent(search)}` : ""}${category ? `&category=${encodeURIComponent(category)}` : ""}`),
   });
 };
 

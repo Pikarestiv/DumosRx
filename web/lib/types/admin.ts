@@ -163,27 +163,6 @@ export type {
   AdminStoreProfileUpdate,
 } from "./admin-store-detail";
 
-export interface GlobalProductSummary {
-  id: string;
-  name: string;
-  category?: string;
-  instances?: number;
-  avgPrice?: string;
-  stockLevel?: "High" | "Critical" | string;
-  status?: string;
-}
-
-export interface GlobalProductMetrics {
-  mostStockedCategory?: { name: string; growth?: string };
-  stockAlerts?: { rate?: string; count?: number };
-  compliance?: { rate?: string; status?: "Verified" | "Action Required" | string };
-}
-
-export interface AdminProductsResponse extends PaginatedResponse<GlobalProductSummary> {
-  metrics?: GlobalProductMetrics;
-  categories?: string[];
-}
-
 export interface EmailTemplateSummary {
   id: number;
   key: string;

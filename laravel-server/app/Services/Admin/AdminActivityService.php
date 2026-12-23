@@ -28,7 +28,7 @@ class AdminActivityService
             ->orWhere('generic_name', 'like', "%{$query}%")
             ->limit(5)
             ->get()
-            ->map(fn ($m) => ['id' => $m->id, 'title' => $m->name, 'type' => 'Product', 'href' => "/admin/products?search={$m->name}"]);
+            ->map(fn ($m) => ['id' => $m->id, 'title' => $m->name, 'type' => 'Product', 'href' => '/admin/products?search='.urlencode($m->name)]);
 
         return [
             'stores' => $stores,

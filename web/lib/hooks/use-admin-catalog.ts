@@ -1,0 +1,89 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { webApiClient } from "@/lib/api/client";
+import { useScopedKey } from "@/lib/api/query-scope";
+import { catalogFiltersToParams } from "@/lib/catalog-filters";
+import type {
+  CatalogDecision,
+  CatalogDecisionInput,
+  CatalogFamilyDetail,
+  CatalogFilters,
+  CatalogListResponse,
+  CatalogMissingCounts,
+  CatalogPossibleMatchesResponse,
+  CatalogTarget,
+} from "@/lib/types/admin-catalog";
+
+const CATALOG_BASE = "admin/catalog";
+const CATALOG_KEY = "admin-catalog";
+
+export const catalogListPath = (filters: CatalogFilters) => {
+  const query = catalogFiltersToParams(filters).toString();
+  return query ? `${CATALOG_BASE}?${query}` : CATALOG_BASE;
+};
+
+export const useAdminCatalogList = (filters: CatalogFilters) =>
+  useQuery({
+    queryKey: useScopedKey([CATALOG_KEY, "list", filters]),
+    queryFn: () => webApiClient.request<CatalogListResponse>(catalogListPath(filters)),
+    placeholderData: (previous) => previous,
+  });
+
+export const useAdminCatalogMissingCounts = () =>
+  useQuery({
+    queryKey: useScopedKey([CATALOG_KEY, "missing-counts"]),
+    queryFn: () => webApiClient.request<CatalogMissingCounts>(`${CATALOG_BASE}/missing-counts`),
+  });
+
+export const useAdminCatalogDetail = (familyId: string | null) =>
+  useQuery({
+    queryKey: useScopedKey([CATALOG_KEY, "detail", familyId]),
+    queryFn: () => webApiClient.request<CatalogFamilyDetail>(`${CATALOG_BASE}/families/${encodeURIComponent(familyId ?? "")}`),
+    enabled: Boolean(familyId),
+  });
+
+export const useAdminCatalogPossibleMatches = (page = 1, enabled = true) =>
+  useQuery({
+    queryKey: useScopedKey([CATALOG_KEY, "possible-matches", page]),
+    queryFn: () => webApiClient.request<CatalogPossibleMatchesResponse>(`${CATALOG_BASE}/possible-matches?page=${page}`),
+    enabled,
+    placeholderData: (previous) => previous,
+  });
+
+function useCatalogMutation<TVars>(run: (vars: TVars) => Promise<CatalogDecision>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [CATALOG_KEY] }),
+  });
+}
+
+export const useCatalogOverride = () =>
+  useCatalogMutation(({ target, id, field, value }: { target: CatalogTarget; id: string; field: string; value: string }) =>
+    webApiClient.request<CatalogDecision>(`${CATALOG_BASE}/${target}/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: { field, value },
+    }),
+  );
+
+export const useCatalogArchive = () =>
+  useCatalogMutation(({ target, id }: { target: CatalogTarget; id: string }) =>
+    webApiClient.request<CatalogDecision>(`${CATALOG_BASE}/${target}/${encodeURIComponent(id)}/archive`, { method: "POST" }),
+  );
+
+export const useCatalogMerge = () =>
+  useCatalogMutation(({ target, absorbedId, survivorId }: { target: CatalogTarget; absorbedId: string; survivorId: string }) =>
+    webApiClient.request<CatalogDecision>(`${CATALOG_BASE}/${target}/merge`, {
+      method: "POST",
+      body: { absorbed_id: absorbedId, survivor_id: survivorId },
+    }),
+  );
+
+export const useCatalogRecordDecision = () =>
+  useCatalogMutation((input: CatalogDecisionInput) =>
+    webApiClient.request<CatalogDecision>(`${CATALOG_BASE}/decisions`, { method: "POST", body: input }),
+  );
+
+export const useCatalogRevert = () =>
+  useCatalogMutation((decisionId: string) =>
+    webApiClient.request<CatalogDecision>(`${CATALOG_BASE}/decisions/${encodeURIComponent(decisionId)}`, { method: "DELETE" }),
+  );

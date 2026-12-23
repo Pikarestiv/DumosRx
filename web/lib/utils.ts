@@ -15,7 +15,7 @@ export function calculateDiscountPercent(monthlyPrice: number, yearlyPrice: numb
 }
 
 /**
- * Quotes one CSV cell the way `app/admin/products/page.tsx` already does
+ * Quotes one CSV cell the way the admin CSV exports do
  * (wrap in double quotes, double any inner quote) so a value containing a
  * comma, quote or newline can't shift the following columns, and neutralises
  * spreadsheet formula injection: Excel/Sheets execute a cell starting with

@@ -1,0 +1,145 @@
+export const CATALOG_FIELDS = ["brand", "generic_name", "strength", "dosage_form", "manufacturer", "category"] as const;
+export type CatalogField = (typeof CATALOG_FIELDS)[number];
+
+export type CatalogSource = "You" | "NAFDAC" | "Suggestions" | "Store";
+export type CatalogMissing = "category" | "barcode" | "nafdac" | "details";
+export type CatalogStatusFilter = "active" | "archived" | "all";
+
+export interface CatalogFilters {
+  search: string;
+  missing: CatalogMissing | "";
+  status: CatalogStatusFilter;
+  source: CatalogSource | "";
+  page: number;
+}
+
+export interface CatalogFamilyRow {
+  id: string;
+  brand: string;
+  generic_name: string | null;
+  strength: string | null;
+  dosage_form: string | null;
+  manufacturer: string | null;
+  category: string;
+  variant_count: number;
+  store_count: number;
+  status: "active" | "archived" | string;
+  provenance: Record<CatalogField, CatalogSource | null>;
+  needs_review: boolean;
+}
+
+export interface CatalogListResponse {
+  data: CatalogFamilyRow[];
+  current_page: number;
+  last_page: number;
+  total: number;
+}
+
+export interface CatalogMissingCounts {
+  category: number;
+  barcode: number;
+  nafdac: number;
+  details: number;
+}
+
+export interface CatalogFieldValue {
+  value: string | null;
+  source: CatalogSource;
+  source_ref: string | null;
+  stores: number;
+}
+
+export interface CatalogFieldState {
+  state: string;
+  value: string | null;
+  source: CatalogSource | null;
+  values: CatalogFieldValue[];
+}
+
+export interface CatalogVariant {
+  id: string;
+  pack_size: string | null;
+  barcode: string | null;
+  nafdac_number: string | null;
+  greenbook_product_id: string | null;
+  registration_number: string | null;
+  status: string;
+  store_count: number;
+  fields: Record<string, CatalogFieldState>;
+}
+
+export type CatalogMatchConfidence = "conflict" | "possible" | "none";
+
+export interface CatalogObservationRow {
+  observation_id: string;
+  store_id: string;
+  store_product_id: string;
+  confidence: CatalogMatchConfidence;
+  name: string | null;
+  generic_name: string | null;
+  strength: string | null;
+  dosage_form: string | null;
+  pack_size: string | null;
+  barcode: string | null;
+  nafdac_number: string | null;
+  manufacturer: string | null;
+  candidate_family_ids: string[];
+  candidate_variant_ids: string[];
+  differing_fields: string[];
+}
+
+export interface CatalogStoreDifference extends CatalogObservationRow {
+  variant_id: string | null;
+}
+
+export interface CatalogFamilyDetail {
+  id: string;
+  status: string;
+  merged_into_id: string | null;
+  survivor_id: string | null;
+  fields: Record<string, CatalogFieldState>;
+  store_count: number;
+  variants: CatalogVariant[];
+  store_differences: CatalogStoreDifference[];
+  possible_matches: CatalogObservationRow[];
+}
+
+export interface CatalogPossibleMatchCounts {
+  possible: number;
+  conflict: number;
+  unmatched: number;
+}
+
+export interface CatalogPossibleMatchesResponse {
+  matches: {
+    data: CatalogObservationRow[];
+    current_page: number;
+    last_page: number;
+    total: number;
+  };
+  counts: CatalogPossibleMatchCounts;
+}
+
+export interface CatalogDecision {
+  id: string;
+  type: string;
+  target: string;
+  actor_id: string | null;
+  reverted_at: string | null;
+}
+
+export type CatalogTarget = "families" | "variants";
+
+export interface CatalogObservationRef {
+  store_id: string;
+  store_product_id: string;
+}
+
+export type CatalogDecisionInput =
+  | { type: "same"; observation: CatalogObservationRef; variant_id: string }
+  | {
+      type: "different";
+      a: { observation: CatalogObservationRef };
+      b: { observation: CatalogObservationRef } | { variant_id: string };
+    }
+  | { type: "ignore"; observation: CatalogObservationRef };

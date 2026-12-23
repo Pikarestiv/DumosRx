@@ -1,0 +1,33 @@
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SERVER_FAULT_MESSAGE } from "@/lib/api/base-client";
+
+export function CatalogSkeleton() {
+  return (
+    <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading catalog">
+      {Array.from({ length: 8 }, (_, i) => (
+        <Skeleton key={i} className="h-14 w-full bg-slate-200/60 dark:bg-slate-800/60" />
+      ))}
+    </div>
+  );
+}
+
+export function CatalogEmpty() {
+  return (
+    <div className="p-12 text-center">
+      <p className="font-bold text-slate-900 dark:text-white">No products match these filters</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Clear a filter or change the search.</p>
+    </div>
+  );
+}
+
+export function CatalogError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="alert" className="p-12 text-center">
+      <p className="font-bold text-amber-700 dark:text-amber-300">{SERVER_FAULT_MESSAGE}</p>
+      <Button variant="outline" className="mt-4" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  );
+}

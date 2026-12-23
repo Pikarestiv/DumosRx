@@ -105,6 +105,14 @@ export async function markSynced(
   }
 }
 
+export async function resetSyncBackoff(table: string, recordId: string): Promise<void> {
+  await execute(
+    `UPDATE _sync_queue SET retry_count = 0, next_retry_at = NULL, last_error = NULL
+     WHERE table_name = ? AND record_id = ?`,
+    [table, recordId],
+  );
+}
+
 // Flags a source row as settled after the server terminally rejected its push (version_conflict/stale_timestamp) and the queue row was dropped.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-base-helpers-ts-L547
 export async function markConflictSettled(table: string, recordId: string): Promise<void> {

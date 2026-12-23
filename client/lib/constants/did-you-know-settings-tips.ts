@@ -20,6 +20,15 @@ export const SETTINGS_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Open Data & sync",
   },
   {
+    id: "sync-activity",
+    title: "See exactly what is waiting to sync",
+    description:
+      "Settings > Data & sync > Sync activity lists each change this device has not sent yet, how long it has waited and why it failed, with Retry now for the ones that can go again. It works offline.",
+    permission: "backup_restore_data",
+    href: "/settings/data-sync",
+    actionLabel: "Open Data & sync",
+  },
+  {
     id: "change-business-type",
     title: "Switch a branch's business type safely",
     description:

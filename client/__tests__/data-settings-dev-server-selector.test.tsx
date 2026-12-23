@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DataSettings } from "../components/settings/data-settings";
 
 if (!window.matchMedia) {
@@ -27,6 +28,13 @@ vi.mock("@/lib/hooks/use-feature-gate", () => ({
 vi.mock("@/components/ui/server-selector", () => ({
   ServerSelector: () => <button>Server Config</button>,
 }));
+
+const renderSettings = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+      <DataSettings {...baseProps} />
+    </QueryClientProvider>,
+  );
 
 const baseProps = {
   isCloudLinked: false,
@@ -56,7 +64,7 @@ describe("DataSettings dev-only API server control", () => {
   it("shows the API server control outside production", () => {
     vi.stubEnv("NODE_ENV", "development");
 
-    render(<DataSettings {...baseProps} />);
+    renderSettings();
 
     expect(screen.getByText("Developer")).toBeTruthy();
     expect(screen.getByText("API Server")).toBeTruthy();
@@ -66,7 +74,7 @@ describe("DataSettings dev-only API server control", () => {
   it("hides the API server control in a production build", () => {
     vi.stubEnv("NODE_ENV", "production");
 
-    render(<DataSettings {...baseProps} />);
+    renderSettings();
 
     expect(screen.queryByText("Developer")).toBeNull();
     expect(screen.queryByText("API Server")).toBeNull();

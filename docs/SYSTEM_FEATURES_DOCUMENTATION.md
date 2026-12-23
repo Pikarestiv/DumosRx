@@ -251,6 +251,8 @@ We take the safety of your business data seriously.
 
 **How Long a Change Has Been Waiting:** Alongside "did the last sync succeed", we now track how long the oldest unsent change on a till has actually been waiting, and how quickly recent changes reached the cloud. The question support can answer is no longer just "is the connection working" but "has anything been sitting on this till longer than it should".
 
+**See What Is Waiting to Sync, on the Till Itself:** Settings > Data & sync now has a Sync activity panel listing every change the device has not sent yet: what it is (for example a named product or a sale number), how long it has waited, how many times it was tried and, if it failed, why in plain words. It updates live and works with no connection. Changes that can go again have Retry now; changes the cloud refused are marked Blocked, so nobody keeps retrying something that cannot succeed. The sidebar sync pill is now one button: click it to sync, hover it for the details.
+
 **Ask a Till for a Report, and See Whether It Arrived:** Support can request a diagnostic report from one of your tills, and the request now shows its own outcome — sent to the till, received at a given time, or the reason the till refused — and can simply be asked again. No more wondering whether a silent request ever got there.
 
 **Deletions and Corrections Reach Every Till:** When a record is removed or corrected in one place, it now reliably disappears or updates everywhere instead of lingering on some tills. Voided sales now carry their line items to every till as well, so a cancelled sale reads the same on every machine, and a stock correction made for one store can no longer be overwritten by a till that has been offline since before it.

@@ -1980,6 +1980,28 @@ in `pull-round-end.ts`.
   clobbered, and invalidates `["storeProfile"]`/`["allStores"]` as
   prefix-only keys so every store/user-scoped variant matches.
 
+#### Sync activity panel (`components/settings/sync-activity/`, 2026-12-23)
+
+Settings > Data & sync's live list of what this device still has to push.
+`lib/db/queries/sync-activity.ts` (`readSyncActivity`) reads `_sync_queue`
+(crash-report rows excluded, same as the pill's count) with a per-table
+`record_name` join and whole-queue counts, capped at
+`SYNC_ACTIVITY_LIMIT` = 50 rows, most-attempted first.
+`lib/utils/sync-activity.ts` is pure: status (`pending`/`syncing`/`retrying`/
+`stuck` at `STUCK_AFTER_ATTEMPTS` from `queue-state.ts`), `blocked` when a
+stuck row's `canonicaliseReason()` is a refusal resending cannot change
+(`server_error` included, e.g. A-483), friendly copy per reason (never the
+raw `last_error`), labels via `formatTableLabel()`, grouping by table.
+`lib/hooks/use-sync-activity.ts` is live through `addSyncQueueChangeListener`,
+the `_sync_queue` query tag that `refreshPendingCount()` invalidates after a
+sync, and a 3s refetch for the syncing state. Retry now calls
+`resetSyncBackoff()` (`sync-queue.ts`, shared with the operator `retry`
+command) and then the page's Sync now unless offline. There is deliberately
+**no discard**: the only one is the super-admin `abandon` command, limited to
+telemetry tables (see `docs/FEATURE_ROADMAP_SPEC.md`, Sync activity
+follow-ups). "Synced just now" is `readLastDelivery()` from
+`delivery-age.ts`, in memory per run.
+
 #### The sync indicator (`components/dashboard/sync-indicator.tsx`)
 
 The state, `runSync` and the auto-sync daemon live in

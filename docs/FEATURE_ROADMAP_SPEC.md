@@ -225,11 +225,12 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
   2. Enforce unique usernames across an owner's fleet or assign one global staff account across multiple stores.
 - **Dependencies:** Offline PIN login (`client/lib/context/auth-login.ts`) and staff sync (`docs/state-machines/11-staff-accounts-and-tombstones.md`).
 
-### "Waiting to sync" list & live queue view on Data & sync *(Idea, raised 2026-12-10)*
+### Sync activity follow-ups *(To Investigate, raised 2026-12-23)*
 
-- **Problem:** The dashboard card and sidebar pill show only a pending count; Data & sync shows only the last sync time, so owners cannot see what is waiting, how long it has waited, or why it keeps failing (`_sync_queue`).
-- **Idea:** A `"Waiting to sync"` section on Data & sync listing each queued change in plain words with a readable error summary and a `Retry now` action, plus an optional collapsible live view following items moving pending → syncing → done (capped at 50 rows).
-- **Open questions:** Mapping changes into plain language (reusing `describeActivity`?), mapping SQL/server `last_error` messages into safe owner-facing text, role access, and whether `Retry now` bypasses retry back-off.
+- **Shipped 2026-12-23:** the Sync activity panel on Data & sync (see `docs/FEATURE_LIST.md`). Left out on purpose:
+  1. **No in-app Discard.** Today the only discard is the super-admin `abandon` sync command (`client/lib/db/sync-engine/sync-commands.ts`), limited to `feedback`/`audit_logs`. An owner-facing discard for business tables needs a product decision on data loss, an `AlertDialog` naming what is lost, a permission (likely `backup_restore_data` or owner-only) and `markConflictSettled` so the row is not re-queued as an orphan.
+  2. **No pending → syncing → done timeline per item.** "Synced just now" is a per-run count held in memory (`readLastDelivery()`), lost on reload.
+  3. **Blocked items point to support only.** A server-side fix for each blocking reason (for example A-483) is what clears them.
 
 ### Admin Maintenance / No-Sync & Server-Actions Mode *(Idea, raised 2026-12-22)*
 

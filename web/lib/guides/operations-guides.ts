@@ -37,8 +37,10 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "To restore, press Restore… and pick a .drx file. DumosRx asks first, because everything on this device is replaced and anything that hasn't synced to the cloud yet is lost.",
       "In the browser app, a banner offers Undo restore until you close DumosRx. The desktop app can't undo a restore, so download a fresh backup first.",
       "If this device shows different data from your other devices after a normal sync, use Re-download everything under Troubleshooting. Changes this device hasn't sent yet go up first and are never thrown away.",
+      "Sync activity lists every change this device still has to send, grouped by type, with how long it has waited, how many attempts it took and, if it failed, why in plain words. It updates on its own and works offline.",
+      "A change marked Retrying or Stuck has a Retry now button that sends it again straight away. A change marked Blocked was refused by the cloud and retrying will not help: send a diagnostics report to support so they can clear it.",
     ],
-    proTip: "Sync now before you restore, so the cloud already holds this device's latest sales.",
+    proTip: "Sync now before you restore, so the cloud already holds this device's latest sales. Hovering the sync pill at the bottom of the sidebar shows the same pending count, and clicking it syncs.",
     videoPlaceholderText: "Video Walkthrough: Syncing, downloading a backup and restoring with Undo",
   },
   {

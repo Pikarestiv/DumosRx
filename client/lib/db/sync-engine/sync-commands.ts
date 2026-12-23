@@ -1,6 +1,7 @@
 import { query, execute } from "../core";
 import { sendDeviceReportOnRequest } from "./device-report-command";
 import { markConflictSettled } from "../base-helpers";
+import { resetSyncBackoff } from "../sync-queue";
 
 export interface SyncCommand {
   id: string;
@@ -117,11 +118,7 @@ async function retryQueued(command: SyncCommand): Promise<SyncCommandResult> {
     return { id: command.id, status: "refused", result: "no matching queue row" };
   }
 
-  await execute(
-    `UPDATE _sync_queue SET retry_count = 0, next_retry_at = NULL, last_error = NULL
-     WHERE table_name = ? AND record_id = ?`,
-    [command.table_name, command.record_id],
-  );
+  await resetSyncBackoff(command.table_name as string, command.record_id as string);
 
   return { id: command.id, status: "applied", result: `requeued ${rows.length} row(s)` };
 }

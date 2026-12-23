@@ -57,8 +57,17 @@ function read(): DeliveredAges | null {
 
 // How long each just-accepted edit waited between being queued and being delivered.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-delivery-age-ts-L61
+let lastDelivery: { count: number; at: number } | null = null;
+
+export function readLastDelivery(): { count: number; at: number } | null {
+  return lastDelivery;
+}
+
 export function recordDeliveredAges(createdAt: string[]): void {
   if (typeof window === "undefined" || createdAt.length === 0) return;
+
+  const carried = lastDelivery && Date.now() - lastDelivery.at < 60_000 ? lastDelivery.count : 0;
+  lastDelivery = { count: carried + createdAt.length, at: Date.now() };
 
   const totals = read() ?? { ...EMPTY };
   const now = Date.now();

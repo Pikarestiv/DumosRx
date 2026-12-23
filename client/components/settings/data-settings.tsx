@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { DataSettingsAutoSync } from "./data-settings-auto-sync";
 import { DataSettingsSyncMaintenance } from "./data-settings-sync-maintenance";
 import { DataSettingsBackups } from "./data-settings-backups";
+import { SyncActivityCard } from "./sync-activity/sync-activity-card";
 
 interface DataSettingsProps {
   isCloudLinked: boolean;
@@ -102,6 +103,8 @@ export function DataSettings(props: DataSettingsProps) {
           saveAutoSync={props.handleSaveAutoSyncSettings}
         />
       </SettingsCard>
+
+      <SyncActivityCard onSyncNow={props.handleSync} />
 
       <DataSettingsBackups
         isTauri={props.isTauri}

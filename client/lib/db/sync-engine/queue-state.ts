@@ -3,7 +3,7 @@ import { drainDeliveredAges, type DeliveredAges } from "./delivery-age";
 
 /** Matches sync-queue.ts's SYNC_FAILURE_REPORT_THRESHOLD: an item at or
  *  past this has exhausted its retries and is not moving on its own. */
-const STUCK_AFTER_ATTEMPTS = 5;
+export const STUCK_AFTER_ATTEMPTS = 5;
 
 /** Bounds the request. The true count is sent separately, so the cap never
  *  understates the problem. */

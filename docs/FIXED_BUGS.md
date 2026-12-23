@@ -1,3 +1,9 @@
+### A-479 — two tills pushing sales from the same batch at once deadlocked and the whole push failed
+- **Fixed:** 2026-12-23, server (`SyncController::push`), found by the MySQL concurrency harness (S6c, 99 of 100 iterations returned 500 "Sync failed" with the whole push rolled back; S6b failed 1 in 100 the same way). Pre-existing: the lazy batch lock dates from 005b6339 (2026-10-25, in `main`) and the foreign-key shared lock from `sale_items.stock_batch_id`; the online-order work did not change the ordering.
+- **Was:** `lockMovementBatches()` ran only when the loop reached the first `stock_movements` change, which is sorted last. By then each push's `sale_items` inserts held a shared foreign-key lock on the batch row, so both pushes asked for an exclusive lock the other's shared lock blocked. Any two tills selling from one batch could hit it, not only online sales.
+- **Now:** the push locks every batch its movements name (sorted by id) before the per-change loop, so the second push waits for the first instead of deadlocking. Sync results, duplicate refusals and the same-sale-pushed-twice behaviour are unchanged (S6a, S6b pass 100 of 100).
+- **Coverage:** `laravel-server/tests/Concurrency/OnlineSalePushConcurrencyTest.php` (S6c, 0 deadlocks in 100), `tests/Feature/SyncPushBatchLockOrderTest.php`.
+
 ### A-478 — two orders allocating different devices in one store deadlocked on MySQL
 - **Fixed:** 2026-12-23, server (`UnitAllocationService::allocate`), found by the MySQL concurrency harness (S4, 91 of 100 iterations deadlocked; the 3-attempt retry hid it, three in a row would 500). Introduced with online device holds (26d7cb94), never in `main`.
 - **Was:** `allocate` cleared the order's allocations with `DELETE … WHERE online_order_id = ?`. With no rows to delete, InnoDB took a gap lock on `ooua_order_unit_unique`; time-ordered order ids fall in the same last gap, so two orders' inserts each waited on the other's gap lock.

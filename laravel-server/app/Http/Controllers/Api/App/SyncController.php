@@ -150,7 +150,7 @@ class SyncController extends Controller
             $stockBatchDeltas = [];
             $stockBatchInbound = [];
             $deltaApplier = app(StockBatchDeltaApplier::class);
-            $movementBatchesLocked = false;
+            $deltaApplier->lockMovementBatches($changes);
             $failed = [];
             $versions = [];
 
@@ -164,11 +164,6 @@ class SyncController extends Controller
                     Log::warning('Sync push ignored unknown table: '.$change['table_name']);
 
                     continue;
-                }
-
-                if ($change['table_name'] === 'stock_movements' && ! $movementBatchesLocked) {
-                    $deltaApplier->lockMovementBatches($changes);
-                    $movementBatchesLocked = true;
                 }
 
                 DB::beginTransaction();

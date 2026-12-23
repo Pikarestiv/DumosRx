@@ -67,7 +67,9 @@ export function POSMobileSearch({
         </div>
         <Button
           variant="default"
-          className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl h-10 w-10 p-0 shrink-0 flex items-center justify-center"
+          size="field-icon"
+          aria-label="Scan barcode"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl size-10 p-0 shrink-0 flex items-center justify-center"
           onClick={() => setIsMobileScannerOpen(true)}
         >
           <Scan className="h-5 w-5" />

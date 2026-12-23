@@ -142,6 +142,7 @@ export function POSLayoutHeader({
             )}
           </div>
           <Button
+            size="field"
             className="flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl h-10 px-4 md:mr-3"
             onClick={onOpenScanMode}
           >

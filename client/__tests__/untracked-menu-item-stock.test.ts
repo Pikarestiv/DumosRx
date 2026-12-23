@@ -1,8 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
-import { renderHook, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
-import React, { type ReactNode } from "react";
 import type { OnlineOrder } from "@/lib/types/online-order";
 
 vi.mock("idb-keyval", () => ({
@@ -10,15 +7,13 @@ vi.mock("idb-keyval", () => ({
   set: vi.fn(() => Promise.resolve(undefined)),
 }));
 
-vi.mock("@/lib/api/client", () => ({
-  apiClient: { fulfillOnlineOrder: vi.fn(() => Promise.resolve(undefined)) },
-}));
 
 describe("untracked menu items and stock", () => {
   let db: Database;
   let stock: typeof import("@/lib/db/queries/inventory-sale-stock");
   let returns: typeof import("@/lib/db/queries/returns");
-  let fulfilment: typeof import("@/lib/hooks/use-fulfill-online-order-mutation");
+  let gaps: typeof import("@/lib/online-orders/stock-gaps");
+  let plan: typeof import("@/lib/online-orders/sale-plan");
 
   const count = (table: string) => Number(db.exec(`SELECT COUNT(*) FROM ${table}`)[0].values[0][0]);
 
@@ -26,7 +21,8 @@ describe("untracked menu items and stock", () => {
     const core = await import("@/lib/db/core");
     stock = await import("@/lib/db/queries/inventory-sale-stock");
     returns = await import("@/lib/db/queries/returns");
-    fulfilment = await import("@/lib/hooks/use-fulfill-online-order-mutation");
+    gaps = await import("@/lib/online-orders/stock-gaps");
+    plan = await import("@/lib/online-orders/sale-plan");
     const { SCHEMA_SQL } = await import("@/lib/db/schema");
     const SQL = await initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") });
     db = new SQL.Database();
@@ -163,20 +159,15 @@ describe("untracked menu items and stock", () => {
   });
 
   it("an online order of an untracked item has no stock gap, a tracked item at zero stock has one", async () => {
-    expect(await fulfilment.findOnlineOrderStockGaps(orderOf("pizza", 2))).toEqual([]);
-    expect(await fulfilment.findOnlineOrderStockGaps(orderOf("para", 2))).toHaveLength(1);
+    expect(await gaps.findOnlineOrderStockGaps(orderOf("pizza", 2))).toEqual([]);
+    expect(await gaps.findOnlineOrderStockGaps(orderOf("para", 2))).toHaveLength(1);
   });
 
   it("an online order line marked unavailable after ordering is still fulfilled", async () => {
     db.run("UPDATE products SET is_available = 0 WHERE id = 'para'");
     db.run(`INSERT INTO stock_batches (id, product_id, quantity, cost_price, is_active, _deleted) VALUES ('b1', 'para', 5, 60, 1, 0)`);
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      React.createElement(QueryClientProvider, { client: new QueryClient() }, children);
-    const { result } = renderHook(() => fulfilment.useFulfillOnlineOrderMutation(), { wrapper });
-
-    await act(async () => {
-      await result.current.mutateAsync({ order: orderOf("para", 2), storeId: "store1", cashierId: "c1", storeType: "general" });
-    });
+    const snapshot = await plan.planOnlineOrderSale({ order: orderOf("para", 2), saleId: "sale-para", storeId: "store1", cashierId: "c1", storeType: "general" });
+    await plan.applySalePlan(snapshot);
 
     expect(count("sales")).toBe(1);
     expect(count("sale_items")).toBe(1);
@@ -189,10 +180,6 @@ describe("untracked menu items and stock", () => {
     db.run(`INSERT INTO products (id, name, selling_price, track_stock, default_cost_price) VALUES ('unknown-cost', 'Custom Cake', 10000, 0, NULL)`);
     db.run(`INSERT INTO stock_batches (id, product_id, quantity, cost_price, is_active, _deleted) VALUES ('b-para', 'para', 5, 60, 1, 0)`);
     db.run("UPDATE products SET default_cost_price = 9999 WHERE id = 'para'");
-
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      React.createElement(QueryClientProvider, { client: new QueryClient() }, children);
-    const { result } = renderHook(() => fulfilment.useFulfillOnlineOrderMutation(), { wrapper });
 
     const multiOrder: OnlineOrder = {
       id: "order-costs",
@@ -209,9 +196,10 @@ describe("untracked menu items and stock", () => {
       ],
     };
 
-    await act(async () => {
-      await result.current.mutateAsync({ order: multiOrder, storeId: "store1", cashierId: "c1", storeType: "fashion" });
-    });
+    const params = { order: multiOrder, saleId: "sale-costs", storeId: "store1", cashierId: "c1", storeType: "fashion" as const };
+    const original = await plan.planOnlineOrderSale(params);
+    expect(count("sales")).toBe(0);
+    await plan.applySalePlan(original);
 
     const snapshots = () =>
       db.exec("SELECT product_id, stock_batch_id, cost_price FROM sale_items ORDER BY product_id ASC")[0].values;
@@ -223,11 +211,8 @@ describe("untracked menu items and stock", () => {
       ["unknown-cost", null, null],
     ]);
 
-    // Later edits + repeated fulfilment attempt must NOT overwrite the historical snapshot.
     db.run("UPDATE products SET default_cost_price = 2900 WHERE id = 'pizza'");
-    await act(async () => {
-      await result.current.mutateAsync({ order: multiOrder, storeId: "store1", cashierId: "c1", storeType: "fashion" });
-    });
+    expect(await plan.applySalePlan(original)).toBe("already_recorded");
 
     expect(snapshots()).toEqual([
       ["freebie", null, 0],

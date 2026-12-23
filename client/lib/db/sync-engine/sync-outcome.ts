@@ -1,5 +1,6 @@
 import { STORAGE_KEYS } from "@/lib/storage-keys";
-import { canonicaliseReason } from "./queue-state";
+import type { SyncOutcome } from "./sync-outcome-read";
+import { canonicaliseReason } from "./sync-reasons";
 import { SYNC_DISABLED_IMPERSONATION_MESSAGE } from "@/lib/utils/impersonation";
 import type { SyncResult } from "./types";
 import { STORE_REFUSED_MESSAGE } from "./store-refusal";
@@ -31,8 +32,22 @@ const NOT_AN_ATTEMPT = new Set<string>([
 
 // `canonicaliseReason` knows the SERVER's refusal vocabulary, so every sync-level failure collapsed to "other" — including the stuck-push case…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-sync-outcome-ts-L27
-function classifyReason(error: unknown): string {
+const PLAN_REFUSAL_CODES = new Map([
+  ["SYNC_DISABLED", "sync_disabled"],
+  ["STORE_LIMIT_EXCEEDED", "store_limit_exceeded"],
+  ["SYNC_THROTTLED", "throttled"],
+]);
+
+const PLAN_REFUSAL_MESSAGES: [RegExp, string][] = [
+  [/Cloud sync is disabled on your current plan/i, "sync_disabled"],
+  [/^Sync rejected\. Your .* plan limits you to/i, "store_limit_exceeded"],
+  [/^Sync limit reached/i, "throttled"],
+];
+
+function classifyReason(error: unknown, code?: string): string {
   const message = typeof error === "string" ? error : error ? String(error) : "";
+  const planReason = (code && PLAN_REFUSAL_CODES.get(code)) ?? PLAN_REFUSAL_MESSAGES.find(([pattern]) => pattern.test(message))?.[1];
+  if (planReason) return planReason;
 
   if (/^Offline/i.test(message) || /network|Failed to fetch/i.test(message)) {
     return "network";
@@ -45,15 +60,7 @@ function classifyReason(error: unknown): string {
   return canonicaliseReason(message || null);
 }
 
-// The last sync ATTEMPT, not the last success.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-sync-outcome-L45
-export interface SyncOutcome {
-  at: string;
-  success: boolean;
-  pushed: number;
-  pulled: number;
-  reason: string | null;
-}
+export { readSyncOutcome, type SyncOutcome } from "./sync-outcome-read";
 
 export function recordSyncOutcome(result: SyncResult): void {
   if (typeof window === "undefined") return;
@@ -64,27 +71,13 @@ export function recordSyncOutcome(result: SyncResult): void {
     success: result.success,
     pushed: result.pushed ?? 0,
     pulled: result.pulled ?? 0,
-    reason: result.success ? null : classifyReason(result.error),
+    reason: result.success ? null : classifyReason(result.error, result.code),
   };
 
   try {
     localStorage.setItem(STORAGE_KEYS.lastSyncOutcome, JSON.stringify(outcome));
   } catch {
     /* storage unavailable; the outcome is a diagnostic, never load-bearing */
-  }
-}
-
-export function readSyncOutcome(): SyncOutcome | null {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.lastSyncOutcome);
-    if (!raw) return null;
-
-    const parsed = JSON.parse(raw) as SyncOutcome;
-    return parsed?.at ? parsed : null;
-  } catch {
-    return null;
   }
 }
 

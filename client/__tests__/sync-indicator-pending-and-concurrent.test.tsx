@@ -23,7 +23,7 @@ let mockEngineSyncing = false;
 
 let mockPendingCount = 0;
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: mockPendingCount }),
+  useQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "syncSummary" ? { visible: mockPendingCount, queued: mockPendingCount, failures: [], lastReceivedAt: null } : mockPendingCount, refetch: () => {} }),
 }));
 
 vi.mock("@/lib/db/queries/setup", () => ({
@@ -49,7 +49,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/query-keys", () => ({
-  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }) } },
+  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }), summary: () => ({ queryKey: ["syncSummary"] }) } },
 }));
 
 vi.mock("@/lib/context/store-context", () => ({
@@ -103,8 +103,8 @@ describe("SyncIndicator pending state and concurrent-sync handling", () => {
 
     await render();
 
-    expect(container.textContent).toContain("Pending Sync");
-    expect(container.textContent).not.toContain("Cloud Active");
+    expect(container.textContent).toContain("4 waiting");
+    expect(container.textContent).not.toContain("Up to date");
   });
 
   it("tells the cashier the backlog is not backed up when the till is unlinked", async () => {
@@ -113,8 +113,8 @@ describe("SyncIndicator pending state and concurrent-sync handling", () => {
 
     await render();
 
-    expect(container.textContent).toContain("Not Backed Up");
-    expect(container.textContent).not.toContain("Pending Sync");
+    expect(container.textContent).toContain("Not linked");
+    expect(container.textContent).not.toContain("waiting");
   });
 
   it("still reports an unlinked till with no backlog as Not Linked", async () => {
@@ -123,7 +123,7 @@ describe("SyncIndicator pending state and concurrent-sync handling", () => {
 
     await render();
 
-    expect(container.textContent).toContain("Not Linked");
+    expect(container.textContent).toContain("Not linked");
   });
 
   it("still shows cloud active when there is no backlog", async () => {
@@ -132,7 +132,7 @@ describe("SyncIndicator pending state and concurrent-sync handling", () => {
 
     await render();
 
-    expect(container.textContent).toContain("Cloud Active");
+    expect(container.textContent).toContain("Up to date");
   });
 
   it("treats a concurrent-sync refusal as a no-op rather than a sync error", async () => {
@@ -146,7 +146,7 @@ describe("SyncIndicator pending state and concurrent-sync handling", () => {
     });
 
     expect(mockSync).toHaveBeenCalled();
-    expect(container.textContent).not.toContain("Sync Error");
+    expect(container.textContent).not.toContain("Can't reach cloud");
   });
 
   it("keeps showing the sync in progress when a click lands while another caller's sync is still running", async () => {
@@ -161,8 +161,8 @@ describe("SyncIndicator pending state and concurrent-sync handling", () => {
       await Promise.resolve();
     });
 
-    expect(container.textContent).toContain("Syncing...");
-    expect(container.textContent).not.toContain("Pending Sync");
+    expect(container.textContent).toContain("Syncing 3");
+    expect(container.textContent).not.toContain("waiting");
   });
 
   it("still reports a genuine sync failure", async () => {
@@ -175,6 +175,6 @@ describe("SyncIndicator pending state and concurrent-sync handling", () => {
       await Promise.resolve();
     });
 
-    expect(container.textContent).toContain("Sync Error");
+    expect(container.textContent).toContain("Can't reach cloud");
   });
 });

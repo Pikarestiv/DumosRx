@@ -169,6 +169,8 @@ export const queryKeys = {
     // Remote API data, not a local table: never invalidated by local
     // mutations, only ever refetched explicitly.
     all: () => resource(["online_orders"] as const, []),
+    list: (storeId: string | null) => resource(["online_orders", "list", storeId] as const, []),
+    pending: (storeId: string | null) => resource(["online_orders", "pending", storeId] as const, []),
   },
   paymentAccounts: {
     all: (storeId?: string) =>
@@ -184,6 +186,8 @@ export const queryKeys = {
   sync: {
     queueCount: () => resource(["syncQueueCount"] as const, ["_sync_queue"]),
     queueBreakdown: () => resource(["syncQueueBreakdown"] as const, ["_sync_queue"]),
+    activity: () => resource(["syncActivity"] as const, ["_sync_queue"]),
+    summary: () => resource(["syncSummary"] as const, ["_sync_queue", "_sync_state"]),
     peerFreshness: () => resource(["syncPeerFreshness"] as const, []),
   },
   licensing: {

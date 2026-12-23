@@ -24,6 +24,10 @@ export const DIAGNOSTICS_SETTINGS_TAB = "diagnostics";
 
 export const SETTINGS_FALLBACK_TAB = "appearance";
 
+export const settingsTabRoute = (tab: string) => `/settings/${tab}`;
+
+export const DATA_SYNC_ROUTE = settingsTabRoute("data-sync");
+
 export const ACCOUNT_MANAGER_ROUTE = "/settings/help-support#contact-specialist";
 
 export const ALL_SETTINGS_TABS = [

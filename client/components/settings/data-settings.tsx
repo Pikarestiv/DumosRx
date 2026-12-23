@@ -1,16 +1,15 @@
 "use client";
 
-import { Cloud, CloudOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ServerSelector } from "@/components/ui/server-selector";
-import { SettingRow, SettingsCard, WRAP_ROW, WRAP_ROW_TEXT } from "@/components/settings/shared/settings-card";
+import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
-import { getLastSyncTime } from "@/lib/storage-keys";
-import { formatDateSafe } from "@/lib/utils/date-utils";
-import { cn } from "@/lib/utils";
+import { useSyncSummary } from "@/lib/hooks/use-sync-summary";
+import { useSharedNow } from "@/lib/hooks/use-shared-now";
 import { DataSettingsAutoSync } from "./data-settings-auto-sync";
 import { DataSettingsSyncMaintenance } from "./data-settings-sync-maintenance";
 import { DataSettingsBackups } from "./data-settings-backups";
+import { SyncStatusHeader } from "./sync-activity/sync-status-header";
+import { SyncActivitySections } from "./sync-activity/sync-activity-sections";
 
 interface DataSettingsProps {
   isCloudLinked: boolean;
@@ -30,67 +29,33 @@ interface DataSettingsProps {
   setSyncAfterLink?: (val: boolean) => void;
 }
 
-function SyncStatus({
-  isCloudLinked,
-  onSync,
-  onLink,
-}: {
-  isCloudLinked: boolean;
-  onSync: () => void;
-  onLink: () => void;
-}) {
-  const lastSync = isCloudLinked ? getLastSyncTime() : null;
-  return (
-    <div className={cn(WRAP_ROW, "gap-4 px-5 py-5 sm:px-6")}>
-      <div className={cn(WRAP_ROW_TEXT, "flex items-center gap-4")}>
-        <div
-          className={
-            isCloudLinked
-              ? "flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40"
-              : "flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950/40"
-          }
-        >
-          {isCloudLinked ? <Cloud className="h-5 w-5" /> : <CloudOff className="h-5 w-5" />}
-        </div>
-        <div className="min-w-0">
-          <p className="font-semibold">{isCloudLinked ? "Linked to the cloud" : "Not linked to the cloud"}</p>
-          <p className="text-sm text-muted-foreground">
-            {isCloudLinked
-              ? `Last synced ${formatDateSafe(lastSync, "dd/MM/yyyy HH:mm", "never")}`
-              : "Link this device to back it up and share data with your other devices."}
-          </p>
-        </div>
-      </div>
-      {isCloudLinked ? (
-        <Button variant="outline" onClick={onSync}>
-          Sync now
-        </Button>
-      ) : (
-        <Button onClick={onLink}>Link this device</Button>
-      )}
-    </div>
-  );
-}
-
 export function DataSettings(props: DataSettingsProps) {
   const { canCloudSync, minimumSyncIntervalMinutes, getUpgradeMessage } = useFeatureGate();
+  const summary = useSyncSummary();
+  const now = useSharedNow();
+  const openLink = () => {
+    props.setSyncAfterLink?.(false);
+    props.setIsCloudLinkOpen(true);
+  };
 
   return (
     <>
       <SettingsCard>
-        <SyncStatus
+        <SyncStatusHeader
+          summary={summary}
           isCloudLinked={props.isCloudLinked}
           onSync={props.handleSync}
-          onLink={() => {
-            props.setSyncAfterLink?.(false);
-            props.setIsCloudLinkOpen(true);
-          }}
+          onLink={openLink}
+          now={now}
         />
-        {!canCloudSync && (
+        {!canCloudSync && !summary.planRefusal && (
           <p className="px-5 py-4 text-sm text-amber-800 sm:px-6 dark:text-amber-300">
             Your plan doesn&apos;t include cloud backups or sync between devices.{" "}
             {getUpgradeMessage("cloud_sync", "Upgrade your plan to protect your data in the cloud.")}
           </p>
+        )}
+        {summary.planRefusal === "sync_disabled" && (
+          <p className="px-5 pb-4 text-sm text-muted-foreground sm:px-6">{getUpgradeMessage("cloud_sync", "")}</p>
         )}
         <DataSettingsAutoSync
           canCloudSync={canCloudSync}
@@ -102,6 +67,8 @@ export function DataSettings(props: DataSettingsProps) {
           saveAutoSync={props.handleSaveAutoSyncSettings}
         />
       </SettingsCard>
+
+      <SyncActivitySections summary={summary} onSyncNow={props.handleSync} onSignIn={openLink} />
 
       <DataSettingsBackups
         isTauri={props.isTauri}

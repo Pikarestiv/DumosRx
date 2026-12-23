@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PendingOnlineOrdersChip } from "@/components/pos/online-orders-button";
 import { usePathname } from "next/navigation";
 import { useStore } from "@/lib/context/store-context";
 import { MobileMoreDrawer } from "./mobile-more-drawer";
@@ -104,6 +105,9 @@ export function MobileBottomNav({
                 strokeWidth={pathname.startsWith("/pos") ? 2.5 : 2}
                 fill={pathname.startsWith("/pos") ? "currentColor" : "none"}
               />
+              <span className="absolute -top-1 -right-1">
+                <PendingOnlineOrdersChip />
+              </span>
             </Link>
           </div>
 

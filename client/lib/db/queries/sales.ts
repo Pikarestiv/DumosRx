@@ -15,9 +15,10 @@ export async function getSaleItems(saleId: string, storeType: StoreType) {
   // Products joined unfiltered on purpose, so a deleted product still names the
   // line: client/AGENTS.md, pinned by deleted-product-sales-history.test.ts.
   const rows = await query<SaleItemDetail & SaleLineNameSource>(
-    "SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength FROM sale_items si JOIN products m ON si.product_id = m.id WHERE si.sale_id = ?",
+    `SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength FROM sale_items si JOIN products m ON si.product_id = m.id WHERE si.sale_id = ?`,
     [saleId]
   );
+  await attachDeviceIdentifiers(rows, saleId);
   return groupParentAndChildLines(
     withResolvedSaleLineNames(rows, storeType),
     (row) => row.id,
@@ -43,6 +44,7 @@ export async function getTransactionDetails(saleId: string, storeType: StoreType
     );
 
     withResolvedSaleLineNames(items, storeType);
+    await attachDeviceIdentifiers(items, saleId);
     const riCols = await query<{ name: string }>("PRAGMA table_info(return_items)");
     const hasSaleItemId = riCols.some((c) => c.name === "sale_item_id");
     const returnRows = await query<ReturnItemAttributionRow>(
@@ -128,6 +130,8 @@ export {
   getTransactionCountByDate,
   getTopStaffByDate,
 } from "./sales-eod";
+import { attachDeviceIdentifiers } from "./sale-line-devices";
+
 
 export async function getSaleById(saleId: string) {
   const rows = await query<SaleWithDetails>(

@@ -4,6 +4,20 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-014 — Run a Personalised Field-Sales Campaign in Awka and Amawbia (Not a Bulk Message)
+- **Source:** Owner chat with ChatGPT about cold outreach to businesses found on billboards (2026-12-23)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Secure about five demos from the first batch instead of broadcasting. Phone numbers stay in a private sales spreadsheet, not in this repo.
+  - **Approach (preferred by the owner):** introduce DumosRx in one short message, then ask two questions: do they use any software for sales and inventory today, and what challenges or limits have they hit with it. The answers double as market research. Do not push a switch from an existing system; ask what they wish it did better, which is where DumosRx differs. Ask the owner or manager, and get permission before sending follow-up details on WhatsApp.
+  - **Not a bulk send:** no bulk WhatsApp or SMS blast to the whole list. Reasons raised: unsolicited bulk messages risk blocks or restrictions on the business WhatsApp number (WhatsApp's business messaging policy expects recipient permission), Nigerian data protection guidance treats direct marketing as needing consent, and generic broadcasts convert poorly. Both policy points came from the chat and are unchecked: verify the WhatsApp Business Messaging Policy and the NDPC 2025 General Application and Implementation Directive before quoting them.
+  - **Priority order:** pharmacies first (Amawbia cluster: Nistel, Makhillz, Greenlyne, Right Health; plus Pharmcore in Awka; then Joez, Picadaily, Pharm Ezumike, Resol), then Magduke Pharmaceutical (establish whether it runs retail outlets or wholesale), then supermarkets (Roselife, Anabel Maranatha), then gadget shops (Exodus Homes & Gadgets, Samtop Gadgets, RBTech), and telecom retailers last (Bigwiz, Maranatha Communications). Start with five pharmacies. Exodus and Samtop are already known on WhatsApp, so a normal business conversation is fine.
+  - **Open gaps:** UPS Pharmacy (Amawbia) and Man of God Pharmacy (Awka) still have no contact number. A few numbers were noted with question marks and need verifying. Two numbers at one business are one lead, not two.
+  - **Pitch variants:** pharmacy (sales, stock, expiry tracking, low-stock alerts, staff monitoring, remote monitoring) versus supermarkets and gadget stores (general retail POS, inventory and the online storefront).
+  - **Tracker columns:** business, location, phone, decision maker, current system, pain point, status (not contacted, visited, interested, demo scheduled, converted), WhatsApp permission, next follow-up.
+  - **Record the answers:** write real answers into `customer-insights.md` as they arrive (anonymised, never invented). Combine with the referral programme and personal introductions.
+
 ### ACT-013 — Put the API Behind Cloudflare Proxy (Carrier-IP Firewall Blocks)
 - **Source:** Cutis Aesthetics sync failures on an MTN 5G ODU router (2026-12-22)
 - **Owner:** Platform
@@ -14,9 +28,9 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 ### ACT-012 — Report PDF Table Dates Ignore the Time Format Preference
 - **Source:** DEC-024 review (2026-12-22)
 - **Owner:** Client
-- **Status:** Open
+- **Status:** Completed (`2026-12-23`)
 - **Priority:** Low
-- **Outcome needed:** Left 24-hour on purpose: CSV/XLSX exports, the license clock readout, filenames and server-formatted times. The report PDF table body also stays 24-hour, because it reuses the CSV rows (`getRows`), so the PDF header stamp follows the preference while its rows do not. Decide whether to format PDF rows separately (display formatter) while CSV/XLSX keep `formatDateExact`.
+- **Outcome:** Fixed. `getRows()` in `client/lib/hooks/use-report-export.ts` takes a `dateTimeStyle` (`"export"` default, `"display"`); the report PDF and print path asks for `"display"`, so its date-time cells use `formatDateSafe` and follow the device preference (`22/12/2026 01:43 PM`, or `13:43` in 24-hour mode). CSV export and the on-screen report table keep `"export"` (`formatDateExact`, 24-hour). Calendar-only columns stay date-only. Covered by `client/__tests__/report-export-datetime-24h.test.ts`.
 
 ### ACT-011 — Decide who sees profit on Daily Close, and whether staff keep the store-wide day view
 - **Source:** Reports redesign round 3 (2026-12-15)

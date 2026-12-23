@@ -375,6 +375,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/online-orders', [\App\Http\Controllers\Api\OnlineOrderController::class, 'index']);
                 Route::post('/online-orders/{id}/ready', [\App\Http\Controllers\Api\OnlineOrderController::class, 'markReady']);
                 Route::post('/online-orders/{id}/fulfill', [\App\Http\Controllers\Api\OnlineOrderController::class, 'markFulfilled']);
+                require __DIR__.'/app-online-orders.php';
 
                 // Staff email pre-check
                 Route::get('/staff/email-available', [\App\Http\Controllers\Api\App\StaffEmailController::class, 'available'])->middleware('permission:manage_staff');

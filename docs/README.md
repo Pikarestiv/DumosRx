@@ -94,4 +94,6 @@ Read only the specific file(s) for the subsystem you are modifying, and check ag
 | `marketing/` | Customer feature copy & video plan (`README.md` + 10 pages) | 2026-12-01 | **Verified 2026-12-01** | READ WHEN RELEVANT |
 | `partner-sop/` | Partner SOP (`DumosRx-Partner-SOP.docx`) | 2026-11-17 | Static Binary Export | **NEVER AUTO-LOAD** |
 | `storefront-redesign/` | Design PNG screenshots | Reference | Static Assets | **NEVER AUTO-LOAD** |
+| `../refs/UI-UX-focused-redesigns/dumosrx-pos-calculator/` | POS calculator design handoff (`CLAUDE-CODE-PROMPT.md`, desktop/mobile PNGs and static HTML) | 2026-12-23 | Design Reference (mockup colours are stand-ins; use theme tokens) | **NEVER AUTO-LOAD** (read `CLAUDE-CODE-PROMPT.md` only when working on the calculator) |
+| `../refs/UI-UX-focused-redesigns/DumosRx-sync-activity/` | Sync activity and sync badge design handoff (`sync-activity-brief.md`, desktop/mobile PNGs and static HTML) | 2026-12-23 | Design Reference (mockup colours are stand-ins; use theme tokens) | **NEVER AUTO-LOAD** (read `sync-activity-brief.md` only when working on sync status UI) |
 | `*.pdf` | Exported client flyers & feature PDFs (3 files) | 2026-09-04 / 09-18 | **Stale Exports** (predate Oct–Nov changes) | **NEVER AUTO-LOAD** |

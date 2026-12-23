@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
+import { PendingOnlineOrdersChip } from "@/components/pos/online-orders-button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -140,6 +141,7 @@ export function DashboardSidebar({
             {collapsed && name === "Inventory" && actionableItemsCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-sidebar" />
             )}
+            {collapsed && href === "/pos" && <PendingOnlineOrdersChip dotOnly />}
           </span>
           {!collapsed && (
             <span className="truncate transition-all duration-200">{name}</span>
@@ -147,6 +149,7 @@ export function DashboardSidebar({
         </div>
         {!collapsed && (
           <div className="flex items-center gap-2">
+            {href === "/pos" && <PendingOnlineOrdersChip />}
             {name === "Inventory" && actionableItemsCount > 0 && (
               <span className="bg-destructive text-destructive-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">
                 {actionableItemsCount > 99 && "99+"}

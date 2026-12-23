@@ -26,7 +26,7 @@ export function MobileCartBar({ storeSlug, currency }: MobileCartBarProps) {
   if (!mounted || count === 0 || pathname?.endsWith("/checkout")) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 print:hidden p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden">
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event(OPEN_CART_EVENT))}

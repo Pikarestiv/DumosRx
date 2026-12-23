@@ -9,7 +9,7 @@ const mockSync = vi.fn();
 const toastError = vi.fn();
 const toastSuccess = vi.fn();
 
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: 0 }) }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "syncSummary" ? { visible: 0, queued: 0, failures: [], lastReceivedAt: null } : 0, refetch: () => {} }) }));
 vi.mock("@/lib/db/queries/setup", () => ({ getSyncQueueCount: vi.fn(() => Promise.resolve(0)) }));
 vi.mock("@/lib/db/sync-engine", () => ({
   sync: (...args: unknown[]) => mockSync(...args),
@@ -21,7 +21,7 @@ vi.mock("sonner", () => ({
   toast: { success: (...a: unknown[]) => toastSuccess(...a), error: (...a: unknown[]) => toastError(...a), info: vi.fn() },
 }));
 vi.mock("@/lib/query-keys", () => ({
-  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }) } },
+  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }), summary: () => ({ queryKey: ["syncSummary"] }) } },
 }));
 vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ isImpersonating: false, user: { store_id: undefined } }) }));
 vi.mock("@/lib/db/DatabaseProvider", () => ({ useDatabase: () => ({ isReadOnlyTab: false }) }));

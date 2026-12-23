@@ -255,3 +255,12 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     scrollbar-gutter: stable;
   }
 }
+
+@media print {
+  #smartsupp-widget-container,
+  div[id^="smartsupp"],
+  iframe[name^="smartsupp"],
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+}

@@ -76,7 +76,7 @@ export function ScanModeCameraPanel({
           </div>
         </BarcodeCamera>
       ) : (
-        <div className={cn("relative flex flex-col items-center justify-center gap-2 bg-slate-900 text-white/80", CAMERA_BOX)}>
+        <div className={cn("relative flex flex-col items-center justify-center gap-2 bg-slate-800 text-white/80", CAMERA_BOX)}>
           <CameraOff className="h-6 w-6" aria-hidden="true" />
           <p className="text-sm">Camera paused. The barcode box still works.</p>
           <div className="absolute right-4 top-4">{toggle}</div>

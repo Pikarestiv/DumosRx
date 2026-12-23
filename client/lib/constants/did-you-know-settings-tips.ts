@@ -20,6 +20,15 @@ export const SETTINGS_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Open Data & sync",
   },
   {
+    id: "sync-activity",
+    title: "See what's sending and what needs you",
+    description:
+      "Settings > Data & sync says in one sentence whether your data is in the cloud. Needs you shows anything the cloud refused, with a fix or Send to support; On the way shows what sends by itself. It works offline.",
+    permission: "backup_restore_data",
+    href: "/settings/data-sync",
+    actionLabel: "Open Data & sync",
+  },
+  {
     id: "change-business-type",
     title: "Switch a branch's business type safely",
     description:

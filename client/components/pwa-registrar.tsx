@@ -81,6 +81,7 @@ export function PwaRegistrar() {
         action: { label: "Update now", onClick: reloadAfterFlush },
         cancel: { label: "Later", onClick: later },
         onDismiss: later,
+        classNames: { toast: "flex-wrap", content: "basis-full", actionButton: "mt-1", cancelButton: "mt-1" },
       });
     };
 

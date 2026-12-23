@@ -61,6 +61,13 @@ class Sale extends Model
                 $model->transaction_number = $candidate;
             }
         });
+        static::created(function (Sale $sale) {
+            try {
+                \App\Services\OnlineOrders\OnlineOrderRecoveryService::markRecorded($sale);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Online order sale_recorded_at stamp skipped: '.$e->getMessage());
+            }
+        });
     }
 
     /**

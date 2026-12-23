@@ -37,5 +37,6 @@ export interface SyncResult {
   pushed: number;
   pulled: number;
   error?: unknown;
+  code?: string;
   refusal?: StoreRefusal;
 }

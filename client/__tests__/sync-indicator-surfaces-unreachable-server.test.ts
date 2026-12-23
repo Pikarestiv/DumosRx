@@ -25,7 +25,7 @@ const mockSync = vi.fn((_isManual?: boolean) => Promise.resolve({
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: 0 }),
+  useQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "syncSummary" ? { visible: 0, queued: 0, failures: [], lastReceivedAt: null } : 0, refetch: () => {} }),
 }));
 
 vi.mock("@/lib/db/queries/setup", () => ({
@@ -49,7 +49,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/query-keys", () => ({
-  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }) } },
+  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }), summary: () => ({ queryKey: ["syncSummary"] }) } },
 }));
 
 vi.mock("@/lib/context/auth-context", () => ({
@@ -84,6 +84,7 @@ describe("SyncIndicator surfaces an unreachable server", () => {
     act(() => root?.unmount());
     container.remove();
     localStorage.removeItem("auth_token");
+    localStorage.removeItem("dumos_last_sync_outcome");
     vi.useRealTimers();
   });
 
@@ -113,7 +114,29 @@ describe("SyncIndicator surfaces an unreachable server", () => {
     const text = await renderAndAutoSync("Failed to fetch");
 
     expect(mockSync).toHaveBeenCalledTimes(1);
-    expect(text).toContain("Sync Error");
+    expect(text).toContain("Can't reach cloud");
+  });
+
+  it("shows Sync off, not Can't reach cloud, when a manual sync is refused because the plan has no cloud sync", async () => {
+    const error = "Cloud sync is disabled on your current plan. Please upgrade to a premium plan to backup your data.";
+    mockSync.mockImplementation(() => {
+      localStorage.setItem("dumos_last_sync_outcome", JSON.stringify({ at: "2026-12-23T19:00:00.000Z", success: false, pushed: 0, pulled: 0, reason: "sync_disabled" }));
+      return Promise.resolve({ success: false, pushed: 0, pulled: 0, error });
+    });
+    mockStoreProfile = { auto_sync_enabled: 0, auto_sync_interval: 0 };
+    const { SyncIndicator } = await import("@/components/dashboard/sync-indicator");
+    root = createRoot(container);
+    await act(() => {
+      root.render(React.createElement(SyncIndicator, { collapsed: false }));
+    });
+    await act(async () => {
+      (container.querySelector("[data-testid='sync-now-button']") as HTMLButtonElement | null)?.click();
+      await Promise.resolve();
+    });
+
+    expect(mockSync).toHaveBeenCalledWith(true);
+    expect(container.textContent).toContain("Sync off");
+    expect(container.textContent).not.toContain("Can't reach cloud");
   });
 
   it("still stays quiet for a plan restriction, which is the server telling it to wait", async () => {
@@ -122,6 +145,6 @@ describe("SyncIndicator surfaces an unreachable server", () => {
     );
 
     expect(mockSync).toHaveBeenCalledTimes(1);
-    expect(text).not.toContain("Sync Error");
+    expect(text).not.toContain("Can't reach cloud");
   });
 });

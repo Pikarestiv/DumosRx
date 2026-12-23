@@ -1,3 +1,63 @@
+### A-482 — every till's pull would fail between the backend upload and running the device migration
+- **Fixed:** 2026-12-23, server (`SyncController::pull`), found in the pre-merge review of PR #426 before it reached production.
+- **Was:** the pull list named `inventory_units` unconditionally, so on a host whose `2026_12_23_000002` migration had not run yet every till's pull returned 500 (`no such table`) until someone ran it in Admin > Maintenance.
+- **Now:** the pull leaves `inventory_units` out while `Schema::hasTable` says it is absent and serves every other table. Retire the probe once the migration has run on every host.
+- **Coverage:** `laravel-server/tests/Feature/SyncPullBeforeDeviceMigrationTest.php`.
+
+### A-481 — a row refused by a unique key sent the raw SQL error to the till as its reason
+- **Fixed:** 2026-12-23, server (`SyncController::push`), found by the MySQL concurrency harness (S6a: the losing copy of a sale pushed twice at once). Pre-existing: unhandled per-row exceptions have returned `getMessage()` as the reason since before A-167 (12e030df, 2026-10-06).
+- **Was:** the refused row's `reason` was the full `SQLSTATE[23000] … 1062 Duplicate entry … SQL: insert into …` text, exposing table, column and connection details. No client code matched on it.
+- **Now:** a `UniqueConstraintViolationException` reports `duplicate`; the full error is still logged. Other unexpected errors still return their message.
+- **Coverage:** `laravel-server/tests/Feature/SyncPushDuplicateReasonTest.php`, `tests/Concurrency/OnlineSalePushConcurrencyTest.php` (S6a accepts only `duplicate` from the loser).
+
+### A-480 — a new store's first push from two tills at once failed on one of them
+- **Fixed:** 2026-12-23, server (`PermissionGroupSeeder::ensureSeeded`, `SyncController::push`), found by the MySQL concurrency harness (S6d, 100 of 100 iterations returned 500 on one till). Pre-existing: both causes are in `main` (seeding from a5f40463, 2026-09-27; the till record inside the push transaction predates this branch).
+- **Was:** both tills read "no default groups yet" and inserted the same deterministic group ids; the loser got a 1062 duplicate key and a 500. With that fixed, a second cause showed: `UserDeviceTracker::touch` inserted the new till's `user_devices` row inside the push transaction, holding a shared foreign-key lock on the store row through the push, so the two pushes deadlocked on the store's `last_sync_at` update at the end.
+- **Now:** a default group another till already inserted is skipped (`UniqueConstraintViolationException`), and the till and its queue report are recorded before the push transaction opens. Both are best-effort records that never fail a push.
+- **Coverage:** `laravel-server/tests/Concurrency/OnlineSalePushConcurrencyTest.php` (S6d, 100 of 100), `tests/Feature/PermissionGroupConcurrentSeedTest.php`, `tests/Feature/SyncPushLockOrderTest.php` (`test_the_till_is_recorded_outside_the_push_transaction_so_its_store_lock_is_not_held_through_the_push`).
+
+### A-479 — two tills pushing sales from the same batch at once deadlocked and the whole push failed
+- **Fixed:** 2026-12-23, server (`SyncController::push`), found by the MySQL concurrency harness (S6c, 99 of 100 iterations returned 500 "Sync failed" with the whole push rolled back; S6b failed 1 in 100 the same way). Pre-existing: the lazy batch lock dates from 005b6339 (2026-10-25, in `main`) and the foreign-key shared lock from `sale_items.stock_batch_id`; the online-order work did not change the ordering.
+- **Was:** `lockMovementBatches()` ran only when the loop reached the first `stock_movements` change, which is sorted last. By then each push's `sale_items` inserts held a shared foreign-key lock on the batch row, so both pushes asked for an exclusive lock the other's shared lock blocked. Any two tills selling from one batch could hit it, not only online sales.
+- **Now:** the push locks every batch its movements name (sorted by id) before the per-change loop, so the second push waits for the first instead of deadlocking. Sync results, duplicate refusals and the same-sale-pushed-twice behaviour are unchanged (S6a, S6b pass 100 of 100).
+- **Coverage:** `laravel-server/tests/Concurrency/OnlineSalePushConcurrencyTest.php` (S6c, 0 deadlocks in 100), `tests/Feature/SyncPushLockOrderTest.php` (`test_a_push_locks_its_movement_batches_before_writing_any_row_that_references_them`).
+
+### A-478 — two orders allocating different devices in one store deadlocked on MySQL
+- **Fixed:** 2026-12-23, server (`UnitAllocationService::allocate`), found by the MySQL concurrency harness (S4, 91 of 100 iterations deadlocked; the 3-attempt retry hid it, three in a row would 500). Introduced with online device holds (26d7cb94), never in `main`.
+- **Was:** `allocate` cleared the order's allocations with `DELETE … WHERE online_order_id = ?`. With no rows to delete, InnoDB took a gap lock on `ooua_order_unit_unique`; time-ordered order ids fall in the same last gap, so two orders' inserts each waited on the other's gap lock.
+- **Now:** it reads the order's allocations with a plain read and deletes by primary key only when rows exist. The order row lock already serialises writers for one order.
+- **Coverage:** `laravel-server/tests/Concurrency/DeviceFulfilmentConcurrencyTest.php` (S4 allocate+allocate, 0 deadlocks in 100), `tests/Feature/OnlineOrders/OnlineOrderAllocationTest.php` (`test_allocate_deletes_only_existing_allocations_by_primary_key_so_it_never_gap_locks_the_order_index`).
+
+### A-477 — an online order could be completed after an older till's sale for it had already reached the cloud
+- **Fixed:** 2026-12-23, server (`OnlineOrderCompletionService::complete`), found in the PR #426 release review.
+- **Was:** `claim` refused with `sale_exists` once `sale_recorded_at` was set, but `complete` did not. An older app writes its `ONL-` sale locally before calling `/fulfill`; when that call got 409 under a newer till's live claim (or never ran offline), its sale still pushed and stamped `sale_recorded_at` on the pending order. The claiming till could then complete, and its own sale failed the unique transaction number at push while its children landed, deducting stock twice (the A-476 shape).
+- **Now:** `complete` refuses with `sale_exists` (409) after the replay check, so the order stays pending for a manager to check; a replay of an already-committed completion is unaffected.
+- **Coverage:** `laravel-server/tests/Feature/OnlineOrders/OnlineOrderCompleteTest.php` (`test_complete_refuses_when_an_older_tills_sale_for_the_order_reached_the_cloud_during_the_claim`).
+
+### A-475 — two tills could both fulfil one online order, recording two sales and deducting stock twice
+- **Fixed:** 2026-12-23, server + client, online-order design R1 (`docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`).
+- **Was:** fulfilment was local-first: each till wrote its sale (`ONL-{order}`) before calling `/fulfill`, so a second till wrote a sale before it received the 409. The second `sales` row then failed its unique number at push while its children could land.
+- **Now:** fulfilment claims the order on the server (5-minute renewable lease, 30-minute cap), plans the sale locally without writing, and writes it only after `complete` returns 200 with the snapshot; a lost response is retried with the same token and replays. Recovery from another till replays the same ids. Old apps see a claimed order as `packed`, their `/fulfill` gets 409 under a live claim, and a second `ONL-` sale and all its children are refused at push (`online_order_duplicate`) with a manager repair on the till. Older cloud duplicates: A-476.
+- **Coverage:** `laravel-server/tests/Feature/OnlineOrders/` (`OnlineOrderClaimTest`, `OnlineOrderCompleteTest`, `OnlineOrderRecoveryTest`), `client/__tests__/online-order-sale-plan.test.ts`, `online-order-fulfilment.test.ts`, `use-online-order-fulfilment.test.tsx`.
+
+### A-474 — the till's Online Orders list showed "No online orders found" for a failed request, another store's orders, or a stale list
+- **Fixed:** 2026-12-23, client, online-order design R1 (RC-1 to RC-3).
+- **Was:** the three online-order calls sent no `X-Store-Id`, so a multi-store owner got their first store's orders (the server's fallback was also unordered); the modal never read `isError`, so a failed or offline request rendered the empty state; and the list was cached for 5 minutes under a key with no store. The bell was the only way in.
+- **Now:** every online-order call sends `syncHeaders()` (store, till, version, acting user); the list is keyed per store, refetches on open, and shows offline, loading, error and empty as different states. The server falls back to the oldest store. POS has an Online Orders button with a badge, the POS nav items show the count, and new orders toast and chime.
+- **Coverage:** `client/__tests__/online-orders-modal.test.tsx`, `client/__tests__/online-order-alerts.test.ts`.
+
+### A-472 — expired batches counted as available stock on the storefront
+- **Fixed:** 2026-12-23, server (`StorefrontCheckoutService::availableQuantity`).
+- **Was:** availability summed every batch, while the till's fulfil check (`getBatchesForProduct`) skips expired and inactive batches, so customers bought stock that existed only in expired batches.
+- **Now:** only active batches with no expiry or an expiry after today (store timezone) count, matching the till's rule.
+- **Coverage:** `laravel-server/tests/Feature/OnlineOrders/StorefrontReservationTest.php` (`test_expired_and_inactive_batches_are_not_offered_online`).
+
+### A-471 — the storefront offered the same units again between an order's fulfilment and its sale reaching the cloud
+- **Fixed:** 2026-12-23, server (`StorefrontCheckoutService::availableQuantity`, `Sale::created` hook).
+- **Was:** only `pending` orders counted as reserved, but stock only moves when the till pushes the sale, so for seconds, hours (offline till) or forever (orphan) the units were offered again.
+- **Now:** a `fulfilled` order whose sale has not reached the cloud (`sale_recorded_at` null) stays reserved for 24 hours after `fulfilled_at` (`dumos.storefront.unrecorded_reservation_hours`); the pushed sale stamps `sale_recorded_at`. Orders fulfilled before the change have no `fulfilled_at` and are not reserved.
+- **Coverage:** `StorefrontReservationTest` (`test_a_fulfilled_order_keeps_its_units_reserved_until_its_sale_reaches_the_cloud`, `test_an_unrecorded_fulfilment_stops_reserving_after_the_cutoff`).
+
 ### A-470 — a product's two stock batches with the same batch number never both reach the cloud
 - **Fixed:** 2026-12-21, server (`2026_12_21_000001_relax_stock_batches_unique_batch_number.php`) + client (`product-import.ts`), TDD.
 - **Was:** `stock_batches` enforced `UNIQUE(product_id, batch_number)`, so any device pushing two batches with the same `(product_id, batch_number)` (e.g. PO partial receipts without a lot number, or queued blank-number inserts backfilled to `"Opening Stock"`) failed with a unique violation and stranded the batch and its `stock_movements` row in `_sync_queue`.

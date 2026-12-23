@@ -24,7 +24,7 @@ const mockSync = vi.fn((_isManual?: boolean) => Promise.resolve({
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: 0 }),
+  useQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "syncSummary" ? { visible: 0, queued: 0, failures: [], lastReceivedAt: null } : 0, refetch: () => {} }),
 }));
 
 vi.mock("@/lib/db/queries/setup", () => ({
@@ -38,11 +38,14 @@ vi.mock("@/lib/db/sync-engine", () => ({
 }));
 
 let registeredListener: ((tables: string[]) => void) | null = null;
+const listenerSet = new Set<(tables: string[]) => void>();
 vi.mock("@/lib/db/core", () => ({
   addSyncQueueChangeListener: vi.fn((fn: (tables: string[]) => void) => {
-    registeredListener = fn;
+    listenerSet.add(fn);
+    registeredListener = (tables: string[]) => listenerSet.forEach((listener) => listener(tables));
     return () => {
-      registeredListener = null;
+      listenerSet.delete(fn);
+      if (listenerSet.size === 0) registeredListener = null;
     };
   }),
 }));
@@ -54,7 +57,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/query-keys", () => ({
-  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }) } },
+  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }), summary: () => ({ queryKey: ["syncSummary"] }) } },
 }));
 
 vi.mock("@/lib/context/auth-context", () => ({
@@ -81,6 +84,7 @@ describe("SyncIndicator background sync is not flagged manual", () => {
     vi.useFakeTimers();
     mockSync.mockClear();
     registeredListener = null;
+    listenerSet.clear();
     container = document.createElement("div");
     document.body.appendChild(container);
     localStorage.setItem("auth_token", "test-token");

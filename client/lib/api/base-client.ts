@@ -254,9 +254,11 @@ export class BaseApiClient {
         const apiError = new Error(errorMessage + serverError) as Error & {
           status?: number;
           code?: string;
+          details?: Record<string, unknown>;
         };
         apiError.status = response.status;
         apiError.code = errorData.code;
+        apiError.details = errorData;
         throw apiError;
       }
 

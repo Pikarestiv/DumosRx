@@ -24,6 +24,7 @@ import {
   Product,
 } from "./product-details/use-product-details";
 import { ProductOverviewCards } from "./product-details/product-overview-cards";
+import { ProductDevicesSection } from "./devices/product-devices-section";
 import { ProductBatchHistory } from "./product-details/product-batch-history";
 import { ProductHistory } from "./product-details/product-history";
 import { ProductImageSection } from "./product-details/product-image-section";
@@ -252,6 +253,9 @@ export function CatalogDetailPanel({
               notCountedLabel={terminology(storeType).stock_not_counted}
               onEditBatch={canEditBatch ? openBatchEditor : undefined}
             />
+            {product.unitTracking && (
+              <ProductDevicesSection productId={product.id} tracking={product.unitTracking} batches={batches} />
+            )}
             <div className="pt-2">
               <ProductImageSection
                 productId={product.id}

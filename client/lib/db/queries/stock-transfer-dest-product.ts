@@ -3,6 +3,7 @@ import { query, insert } from "@/lib/db/local-database";
 interface SourceProductRow {
   id: string;
   name: string;
+  unit_tracking?: string | null;
   generic_name: string | null;
   category_id: string | null;
   manufacturer: string | null;
@@ -140,6 +141,7 @@ export async function createDestProduct(
       units_per_bulk: product.units_per_bulk ?? 1,
       location: product.location ?? null,
       variant_group: product.variant_group ?? null,
+      unit_tracking: product.unit_tracking ?? null,
       show_online: product.is_controlled ? 0 : 1,
       store_id: destStoreId,
     },

@@ -3,6 +3,7 @@
 import { PaymentMethodSelector } from "./payment-method-selector";
 import { PaymentSplits } from "./payment-splits";
 import { QuickCashTender } from "./quick-cash-tender";
+import { CalculatorButton } from "./calculator/calculator-button";
 
 import { useCallback, useEffect, useRef } from "react";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
@@ -152,6 +153,7 @@ export function POSPaymentDialog({
       title={<>Payment</>}
       description={<>Total amount: {formatCurrency(total, currencyCode)}</>}
       className="max-w-md"
+      headerActions={<CalculatorButton />}
       footer={
         <div className="flex gap-2">
           <Button

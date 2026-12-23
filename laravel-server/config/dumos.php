@@ -94,6 +94,7 @@ return [
             'transfer' => (int) env('STOREFRONT_TRANSFER_HOLD_MINUTES', 1440),
             'in_store' => (int) env('STOREFRONT_PICKUP_HOLD_MINUTES', 1440),
         ],
+        'unrecorded_reservation_hours' => (int) env('STOREFRONT_UNRECORDED_RESERVATION_HOURS', 24),
     ],
 
     'client_app_url' => env('CLIENT_APP_URL', 'https://app.dumosrx.com'),

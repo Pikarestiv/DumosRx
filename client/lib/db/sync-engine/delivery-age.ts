@@ -57,6 +57,20 @@ function read(): DeliveredAges | null {
 
 // How long each just-accepted edit waited between being queued and being delivered.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-delivery-age-ts-L61
+export interface DeliveredChange {
+  table_name: string;
+  record_id: string;
+  operation: string;
+  delivered_at: number;
+}
+
+const RECENT_DELIVERIES_KEPT = 200;
+let recentDeliveries: DeliveredChange[] = [];
+
+export function readRecentDeliveries(): DeliveredChange[] {
+  return recentDeliveries;
+}
+
 export function recordDeliveredAges(createdAt: string[]): void {
   if (typeof window === "undefined" || createdAt.length === 0) return;
 
@@ -103,12 +117,17 @@ export async function recordAcceptedQueueAges(queueIds: number[]): Promise<void>
 
   try {
     const placeholders = queueIds.map(() => "?").join(", ");
-    const queued = await query<{ created_at: string }>(
-      `SELECT created_at FROM _sync_queue WHERE id IN (${placeholders})`,
+    const queued = await query<{ created_at: string } & Omit<DeliveredChange, "delivered_at">>(
+      `SELECT created_at, table_name, record_id, operation FROM _sync_queue WHERE id IN (${placeholders})`,
       queueIds,
     );
 
     recordDeliveredAges(queued.map((row) => row.created_at));
+    const deliveredAt = Date.now();
+    recentDeliveries = [
+      ...queued.map(({ table_name, record_id, operation }) => ({ table_name, record_id, operation, delivered_at: deliveredAt })),
+      ...recentDeliveries,
+    ].slice(0, RECENT_DELIVERIES_KEPT);
   } catch (err) {
     console.warn("[Sync] Could not record delivered edit ages:", err);
   }

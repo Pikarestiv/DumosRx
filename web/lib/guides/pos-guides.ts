@@ -278,5 +278,24 @@ export const POS_GUIDES: GuideItem[] = [
       "Add-on-only items do not take up a catalog slot on your public storefront—customers customize them inside each dish's add-on picker instead.",
     videoPlaceholderText: "Video Walkthrough: Picking add-ons at the till, scaling cart lines, and processing partial returns",
   },
+  {
+    id: "pos-calculator",
+    title: "POS Calculator: Quick Sums Without Leaving the Till",
+    category: "Point of Sale",
+    badge: "New",
+    readTime: "1 min read",
+    videoDuration: "1:00",
+    summary:
+      "Work out a discount, a bulk price or change due from a calculator button in the POS header and the checkout window. It never changes the sale, works offline, and a barcode scan still adds the product to the cart while it is open.",
+    steps: [
+      "Tap the calculator icon in the POS header, or the same icon in the checkout window. On a computer, Alt + C opens and closes it.",
+      "Type with the keys, or click the display and use your keyboard. 'Cart total' drops the current total into the sum, and the answer updates as you type.",
+      "Percent works the way a till needs it: 7,250 − 10% gives 6,525, and 7,250 + 7.5% gives 7,793.75.",
+      "Tap 'Copy' to copy the plain number, then paste it where you need it. Tap the clock icon to see your last 20 answers and tap one to reuse it.",
+    ],
+    proTip:
+      "History stays on this device only and is cleared when you sign out, so the next cashier on a shared till starts clean.",
+    videoPlaceholderText: "Video Walkthrough: Working out a discount and change due with the POS calculator",
+  },
 ];
 

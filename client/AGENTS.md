@@ -1980,6 +1980,99 @@ in `pull-round-end.ts`.
   clobbered, and invalidates `["storeProfile"]`/`["allStores"]` as
   prefix-only keys so every store/user-scoped variant matches.
 
+#### Sync status and Sync activity (2026-12-23, design `refs/UI-UX-focused-redesigns/DumosRx-sync-activity/`)
+
+One shared summary drives every sync surface: `lib/hooks/use-sync-summary.ts`
+(aggregate queries only, `readSyncSummary()` in `lib/db/queries/sync-activity.ts`,
+refetched on `addSyncQueueChangeListener` at most once per 250ms and on the
+`_sync_queue` tag `refreshPendingCount()` invalidates; no polling of the
+database) plus `lib/utils/sync-headline.ts` (`deriveSyncHeadline`, first
+match wins: sign in / link, N things need you, waiting for internet, sending
+x of y, can't reach DumosRx, next sync at / N waiting, up to date). Ages and
+countdowns tick from one shared clock, `use-shared-now.ts`, paused while the
+page is hidden.
+
+- **Plan refusals** (SyncGate `SYNC_DISABLED` / `STORE_LIMIT_EXCEEDED` /
+  `SYNC_THROTTLED`): the whole request is refused, the queue rows are never
+  marked, and `sync()` keeps the server's `code` on `SyncResult.code`.
+  `recordSyncOutcome` maps the code (falling back to the SyncGate message) to
+  `sync_disabled` / `store_limit_exceeded` / `throttled`, never `other`, so a
+  plan without cloud sync is not "can't reach DumosRx". `deriveSyncHeadline`
+  shows `sync_disabled` / `store_limit_exceeded` right after sign in as a grey
+  `disabled` headline ("Cloud sync isn't included in your plan" / "This store
+  is over your plan's store limit", badge "Sync off", no stuck cards). With
+  `manage_billing` it carries `fix: "billing"` (Open Billing in the Data &
+  sync header); without it the sentence asks the owner to upgrade. Throttle
+  stays the calm scheduled/waiting state. The indicator's manual-sync error
+  status ignores plan restrictions (`isExpectedPlanRestriction`) so it never
+  forces "unreachable"; background refusals stay quiet as before. Data &
+  sync hides its amber "plan doesn't include cloud backups" note once the
+  headline says it (`summary.planRefusal`), keeping only the "available on
+  the X plan" line. A row whose `last_error` is `sync_disabled` (no server
+  path sends it per row; plan meaning only) is a "Cloud sync isn't included
+  in your plan" card with the Billing fix; billing cards show "Ask the owner
+  to upgrade the plan." to anyone without `manage_billing`.
+- **Counting:** `VISIBLE_CHANGE_SQL` (`sync-activity-sql.ts`) counts one row
+  per thing a person did: `audit_logs`, crash reports, and the `sale_items` /
+  `sale_services` / `sale_item_batches` / sale `stock_movements` / sale
+  stock-batch updates of a queued sale are counted with the sale. The
+  batch rule resolves the sale-touched batches once, from the queued
+  `stock_movements` rows by primary key (an uncorrelated `IN`), never by
+  scanning a batch's movement history: that history walk cost 46 ms to
+  800 ms per refresh on a 100k-sale store; now under 2 ms (EXPLAIN QUERY
+  PLAN pinned in `sync-activity-queries.test.ts`). Activity-log-only writes
+  do not trigger a refresh (`isCountedQueueChange`). The pill's
+  old `getSyncQueueCount()` is unchanged for the logout warning.
+- **States** (`lib/utils/sync-activity.ts`, `sync-failure.ts`): sending,
+  waiting, retrying, stuck. Only the failure reason makes a change stuck
+  (`classifyFailure`): integrity-constraint refusals, `forbidden`,
+  `unsupported_operation`, `schema_mismatch`, `store_limit_exceeded`,
+  `sync_disabled`, an ended session, or an unknown reason once the automatic
+  attempts run out. Network, timeouts, 429 and other 5xx are retrying. Stuck
+  changes are grouped into one card per cause + table + operation
+  (`buildStuckCards`); an ended session is one card whatever it holds.
+  "Held back" is not shown: a refused row does not block the others in a push.
+- **Reason codes** live in `lib/db/sync-engine/sync-reasons.ts` (pure, so
+  the indicator does not import the database layer): `KNOWN_REASONS` mirrors
+  the server's canonical list and `canonicaliseReason()` never passes a raw
+  driver error on (it embeds the failing SQL and its bindings, i.e. customer
+  names and amounts), collapsing it to `server_error` or `other`.
+  `STUCK_AFTER_ATTEMPTS` matches `SYNC_FAILURE_REPORT_THRESHOLD` in
+  `sync-queue.ts`. Labels are present tense in the list ("Deleted stock
+  batch", "New customer", "Edited product") and show today's clock time or an
+  age for older changes, with the exact time only in Details.
+- **Parking:** `recordSyncFailure()` sets `next_retry_at` to
+  `PARKED_RETRY_AT` for a permanent refusal (`isPermanentRefusal`), so
+  automatic sync stops resending it; a new UPDATE/DELETE of the record
+  unparks it in `addToSyncQueue()`, and a manual Sync now still sends
+  everything (`ignoreBackoff`). Only integrity-constraint and
+  `unsupported_operation` refusals park. `forbidden` keeps its backoff because
+  an owner session can accept it (A-165), and a 1452 child row (its parent not
+  in the cloud yet) is retrying until the automatic attempts run out.
+- **Data & sync** (`components/settings/data-settings.tsx`): the status card
+  is `sync-activity/sync-status-header.tsx` (headline, Sync now, last sent /
+  last received, progress bar, offline browser-data warning), then Needs you
+  (`needs-you-section.tsx`, `stuck-card.tsx`: one fix button or Send to
+  support, which sends the existing diagnostics report and only says "Report
+  sent" once the server took it; Details with names, reason code and Copy for
+  support; a successful send is remembered per card in `dumos_sync_reports_sent` with a
+  fingerprint of the stuck set (`stuckCardFingerprint`), so the card shows
+  "Report sent <time>" with a secondary Send again, held for 60s after each
+  send; a changed stuck set asks again, and a failed or offline send stores
+  nothing), then On the way (`on-the-way-section.tsx`): rows load only while
+  the page is open (`use-sync-activity.ts`), over 10 changes collapse into
+  one row per type from `COUNT`/`SUM` queries, opening 50 at a time, and
+  Just synced lists the last 20 delivered this session
+  (`readRecentDeliveries()` in `delivery-age.ts`, memory only).
+- **Badge** (`components/dashboard/sync-badge.tsx`): the checkout header
+  (`SyncIndicator variant="badge"`, which does not install a second auto-sync
+  daemon) and the mobile dashboard header. Popover on desktop, bottom sheet on
+  phones; "See what's stuck" for `backup_restore_data`, otherwise "Ask the
+  owner or a manager…". The panel never takes focus, so a barcode scan is not
+  captured.
+- **No discard.** The only discard remains the super-admin `abandon` sync
+  command, limited to `feedback`/`audit_logs`.
+
 #### The sync indicator (`components/dashboard/sync-indicator.tsx`)
 
 The state, `runSync` and the auto-sync daemon live in
@@ -2014,13 +2107,19 @@ component itself only renders.
   which iOS/Android can misreport as false right after wake before the radio
   settles — disabling the user's own escape hatch on a device that is
   actually online. `sync()` already checks and fails gracefully.
-- The Sync Now button calls `stopPropagation()` because the whole card also
-  handles click: without it a click fired twice, the second hit `sync()`'s
-  mutex, toasted a spurious error, and its `finally` cleared
-  `isSyncInProgress` while the first call was still running.
-- **Visibility is driven by the pending count alone**; `isSyncOverdue`
-  (30 min) only escalates the visual urgency. Gating visibility on it let a
-  real backlog of unsynced sales sit behind a green "Cloud Active".
+- **The sidebar pill** (`sync-pill.tsx`) is one `<button id="tour-sync-indicator">`
+  that runs Sync now, labelled with the headline badge text and coloured by its
+  tone (amber for stuck and sign in, grey offline, blue syncing, emerald up to
+  date; red is kept for Danger zone). Beside it, never inside it, an Info
+  button opens the same details as hovering the pill for 1000ms: a Radix
+  Popover anchored to the pill (a Tooltip cannot hold a link), with the
+  headline, last sync and an "Open Data & sync" link (`DATA_SYNC_ROUTE`)
+  that stops propagation so it never starts a sync. While syncing the left
+  icon is a `motion-safe:animate-spin` RefreshCw and the button carries
+  `aria-busy`/`aria-disabled` rather than native `disabled`.
+- **Visibility is driven by the queue, not by the last sync time**: gating
+  it on staleness once let a real backlog sit behind a green "Cloud Active".
+  `isSyncOverdue` no longer changes the colour.
 - The queue count is event-driven via `addSyncQueueChangeListener`, with a
   30s `refetchInterval` as a slow safety net — it is no longer the 5s poll
   against main-thread sql.js it once was. The sync engine's own drain
@@ -7798,25 +7897,82 @@ fetched from the API, never synced into local SQLite — there is no
 `online_orders` table in `lib/db/schema.ts`. Fulfilling one is what turns it
 into local data.
 
-**`useFulfillOnlineOrderMutation` writes locally FIRST, in one
-`transaction()`, and only then calls the server. Don't re-invert that.** The
-original order (server first, local writes after) meant any failure in the
-local leg — a SQLite write error, the writer-tab lock, the app being killed
-mid-loop, one item of several throwing — left the order server-side
-`fulfilled` and therefore hidden from this modal's `pending`-only actionable
-list, with no sale recorded and stock never deducted: revenue missing from
-every report, inventory permanently overstated, silent and unrecoverable
-through the UI. Now a server failure is a retryable error with correct local
-books already queued in `_sync_queue`, and a local failure rolls back whole.
-The retry is only safe because the server rejects a non-`pending` transition
-with a 409. Full writeup: `docs/FIXED_BUGS.md` (SF-P2-5/SF-P3-6).
+**Server-first fulfilment (2026-12-23, online-order design R1; reverses the
+old "local first, don't re-invert" rule, decision D-4).** Fulfilling needs a
+live connection and a server claim; it is never done locally and queued
+(DEC-026). Flow (`lib/hooks/use-online-order-fulfilment.ts`):
 
-`apiClient.fulfillOnlineOrder()` sends `payment_confirmed: true` explicitly —
-the server no longer infers payment from fulfilment, and "Fulfill & Deduct
-Stock" is pressed at the counter as the goods are handed over and the money
-is taken. `GET /app/online-orders` is now bounded to 50 newest-first with a
-`has_more` flag; the modal renders whatever it's given, so a deeper history
-needs a real paginated view.
+1. **Claim** (`POST …/claim`): the server locks the order for this user and
+   till and returns a `claim_token`, a fixed `fulfilment_sale_id`, a 5-minute
+   lease and the 30-minute hold end. Server times are shifted onto the local
+   clock with `server_time` (`toLocalClaim`). The dialog renews every 60 s
+   while the tab is visible and someone touched the till in the last 5
+   minutes; a renew with no answer disables Confirm and says when the hold
+   ends. Close, sign-out, unmount and `pagehide` release with `keepalive`
+   (never queued).
+2. **Plan** (`lib/online-orders/sale-plan.ts`, `planOnlineOrderSale`): reads
+   only, and returns every row the sale will write with its id and
+   `created_at` (the snapshot). It reuses the POS writer through
+   `planSaleItemStock()` with a shared `SaleStockPlanContext`, so a later line
+   sees earlier lines' planned deductions and the batch they last touched, as
+   the sequential writer would. POS checkout still calls the combined
+   `recordSaleItemStock()`, which is now plan-then-`applySaleRows()`; the
+   equivalence test is `online-order-sale-plan.test.ts`. Ties on
+   `updated_at` in the old "most recent batch" fallback were arbitrary; the
+   plan resolves them to the batch last touched.
+3. **Complete** (`lib/online-orders/fulfilment.ts`, `completeAndApply`): the
+   attempt is saved in `localStorage["dumosrx.onlineOrderClaim.{storeId}"]`
+   first, then sent with the token. Only a 200 writes: `applySalePlan()`
+   inserts the server's copy of the snapshot verbatim in one `transaction()`
+   (no price, cost, tax, FEFO or setting is read). A 4xx forgets the attempt
+   and wrote nothing. No answer or a 5xx is "result unknown": nothing is
+   written and the same token is retried (`resolvePendingComplete`) before
+   this till claims anything else, and on every poll.
+4. **Recovery**: `resumeOwnFulfilments()` (run from the layout poll) finishes
+   this till's own confirmed fulfilments that have no local sale, via
+   `POST …/resume`. Managers recover another till's orphan with
+   `recoverOrphanedSale()`: sync first (`pullBeforeCount`), then
+   `POST …/recover`, then apply; a snapshot naming a batch this till does not
+   have refuses with `SnapshotRecordsMissingError` and writes nothing.
+   Identical ids make any second copy a resent insert on the server.
+
+**Alerts and access.** `useOnlineOrderAlerts()` (mounted in
+`DashboardLayout`) polls `GET /app/online-orders?status=pending` every 60 s,
+plus focus and reconnect, for the active store when the till is cloud-linked,
+online, the storefront is on and the user holds `process_sales`. It toasts
+(15 s, View) and chimes once per new order per till, using
+`localStorage["dumosrx.seenOnlineOrderIds.{storeId}"]`; the first run seeds
+silently except orders under 10 minutes old. The chime is on by default and
+per device (`lib/store/use-online-order-chime.ts`, Settings > Appearance); an
+autoplay refusal is swallowed. Badges: the POS header Online Orders button
+beside Held Sales, the sidebar POS item and the bottom-nav POS button, all
+from the same query (`50+` when `has_more`, muted offline). The count is the
+server's `pending` state; dismissing a notification changes nothing. Deep
+link: `/pos?panel=online-orders&order={id}`; the bell opens the order, or asks
+to switch store when the notification names another store.
+
+**List states.** `useOnlineOrdersList()` keys by store
+(`queryKeys.onlineOrders.list(storeId)`), refetches on open, sends
+`X-Store-Id` and the till headers (`syncHeaders`) on every online-order call,
+and the modal shows offline, loading, error and empty as different states;
+"No online orders found" only follows a successful empty answer. Cards show
+who holds a live claim ("Ada is handling this on Front till."), Take over for
+`manage_online_store`, Cancel for `void_refund_sales` (server-enforced), and
+"Sale not recorded" with Recover (managers) or "Ask a manager" for an
+orphaned fulfilment.
+
+**Blocked duplicate sales.** The server refuses a second `ONL-` sale and its
+children at push with reason `online_order_duplicate`, which this bundle
+treats as terminal. `PhantomSaleBanner` (POS) lists this till's refused
+duplicates that still exist locally; the owner or a `void_refund_sales`
+holder removes one with `repairPhantomSale()`: the server verifies it first,
+then one local transaction soft-deletes the sale and its children (batch
+quantities rebuild from movements), drops their queue entries and the
+quantity-only batch updates the deletes produced, rewinds the
+`stock_batches` pull window and reports back.
+
+`GET /app/online-orders` is bounded to 50 newest-first with `has_more`; a
+deeper history needs a real paginated view.
 
 **Booked services (2026-11-17).** A storefront order can carry service lines.
 The server returns them in `service_items` (each with `service.name`), never in
@@ -7824,10 +7980,106 @@ The server returns them in `service_items` (each with `service.name`), never in
 `laravel-server/AGENTS.md`, "Storefront service bookings". The modal lists them
 under the products with a "Booking" badge, the stock check ignores them, and
 fulfilment writes one `sale_services` row per line (name and price snapshotted
-from the order) in the same local transaction as the sale, with no stock
-movement (`use-fulfill-online-order-mutation.test.ts`). An older till that
+from the order) in the same snapshot and local transaction as the sale, with
+no stock movement (`online-order-sale-plan.test.ts`). An older till that
 fulfils a mixed order records the sale at the order's full total but without
 the service lines.
+
+## Individual device tracking (IMEI and serial, 2026-12-23, Phase 1 foundation)
+
+Design: `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`.
+`products.unit_tracking` (`'imei'` / `'serial'` / null, set under Stock in
+the product form, never for restaurants or add-ons) turns a product into
+devices. Each device is an `inventory_units` row (synced, store-scoped, rank
+2 in the push order); `store_id`, `product_id` and `stock_batch_id` never
+change. Registering writes no movement. Every exit or re-entry is a ±1
+`stock_movements` row carrying `inventory_unit_id`, so a device's state is
+derived (`lib/db/queries/inventory-units-state.ts`): `on_hand = (deleted ? 0
+: 1) + Σ movements`, the last exit movement names why it left, a device named
+as another's `source_unit_id` is superseded. `identity_status` is written by
+the server (the till only writes NULL on register or identifier edit);
+verified means `'verified'`, synced and not queued, or a transfer
+continuation of a verified device with the same identifiers. Unconfirmed
+means the product has a `needs_attribution` count movement in the store:
+such a device sells by scan only.
+
+- **Register** (`inventory-units-register.ts`): normalised identifiers
+  (`lib/units/identifier-normalise.ts`, mirrored on the server), Luhn as a
+  warning the user confirms, blocked when live on this till, capped at the
+  batch's unregistered capacity. Product details show a Devices section with
+  Register devices (scan, paste, dual-SIM pairing).
+- **Sell** (`inventory-sale-units.ts`): a cart line carries `unit_picks`
+  (`{id, pickedBy}`); `recordSaleItemStock({ units })` skips FEFO and writes
+  one `'sale'` −1 per device at its batch cost, re-checking each device in the
+  same transaction. `writeSaleTransaction` refuses a unit-tracked line without
+  one pick per unit (`UnitRequiredError`), except spot-sourced lines. Adding a
+  tracked product opens `DevicePickerDialog`; a POS scan that matches no
+  barcode is looked up as an IMEI or serial (`use-pos-device-scan.ts`).
+  Device lines can't change quantity by +/-.
+- **Transfer** (`stock-transfer-units.ts`): `transferStock({ unitIds })` is
+  required for tracked products; one `transfer_out` per device, and the
+  destination gets a continuing row (`source_unit_id`, same identifiers,
+  `registered_via = 'transfer'`). `createDestProduct` copies `unit_tracking`.
+- **Returns** (`inventory-units-returns.ts`): `'return'` +1 per device, plus
+  `'adjustment'` −1 `Damage: …` for faulty ones, only for devices on that sale.
+- **Counts and attribution** (`inventory-units-attribution.ts`): a cycle-count
+  shortfall on a tracked product is written with `status =
+  'needs_attribution'`; `attributeShortfall()` ticks the missing devices as
+  `unit_attribution` pairs (+1 no unit, −1 unit; the batch nets to zero) and
+  marks the source `attributed`. `reassignSale()` moves a sold-twice exit to
+  the device that really left. `unit_attribution` is in
+  `HIDDEN_MOVEMENT_TYPES`.
+- **Online orders**: the fulfil dialog asks for each tracked line's devices
+  (`OnlineOrderDevicePicks`); a fast keystroke burst counts as a scan, a typed
+  number needs a manager other than the packer to confirm with their PIN. The
+  plan carries the device movements and `device_picks` (identifiers as
+  committed); recovery refuses with `SnapshotDevicesMissingError` when a
+  device hasn't reached this till.
+- **Units needing attention** (`DeviceAttentionPanel`, product details, for
+  `adjust_stock_counts`): "Which devices are missing?" for an open count
+  shortfall, and Reassign for a device recorded as sold twice.
+- **Identify and sell** (`inventory-units-identify.ts`): the device picker's
+  "New device?" field registers the number as `'pos'` on the oldest batch with
+  unregistered capacity and adds it as a pending line. `PendingDeviceStrip`
+  polls the device every 2 s, triggers one sync, and after 20 s (or offline)
+  offers Retry and Remove line, with Hold sale through the normal Hold button.
+  Only Pay waits: `guardPendingDevices` gates the checkout, and the writer
+  refuses a pending device anyway.
+- **Registration branch check** (`lib/units/branch-lookup.ts`): online, each
+  number is looked up at the business's other branches with a 2 s timeout
+  (`GET /app/inventory-units/lookup`); a live match blocks with "Transfer it
+  instead". Offline or slow, the check is skipped and the dialog says so.
+- **Receipts and reprints**: cart lines carry each pick's `label`; sale lines
+  get `device_identifiers` and `devices` from `attachDeviceIdentifiers()`
+  (`sale-line-devices.ts`, a separate query so a missing table never breaks a
+  receipt), and the receipt prints them under the line.
+- **Returns**: a device line in the return dialog shows `ReturnDeviceTicksRow`;
+  ticks set the quantity, "Faulty" sets the discard, and the mutation calls
+  `recordUnitReturns()`. Without ticks, `returnSaleLineDevices()` still returns
+  a whole line.
+- **Inventory > Find IMEI / serial** (`components/devices/`, hidden for
+  restaurants): Find (offline, with the device timeline across the transfer
+  chain) and Conflicts (online, `GET /app/inventory-units/conflicts`): fix
+  the number or remove the registration (synced, `edit_batch_details`, only
+  for a device here; removal refuses a device with movements), "Different
+  devices" for serials (`adjust_stock_counts`, note required), and "Record an
+  IMEI exception" for the owner only, with a PIN and a 20-character reason.
+- **Settings > Stock alerts > Device alerts** sets `stores.device_alert_emails`
+  (Owner / Owner and managers / Off).
+- **Online device holds** (Phase 2): every change to the fulfil dialog's
+  device picks is sent to `claim/allocate` first and kept only if the server
+  accepts it (`allocate` in `use-online-order-fulfilment.ts`); offline it is
+  refused without a request. The POS reads the last poll's
+  `allocated_unit_ids` (`lib/online-orders/reservations.ts`, straight from the
+  query cache) and refuses those devices in scans and the picker with "Being
+  packed for online order #… by … on …". That is display data up to 60 s old
+  and absent offline, so an offline till can still sell a held device; the
+  server raises a reservation incident, shown in Inventory > Find IMEI /
+  serial > Conflicts with a Close action for managers.
+- The count done screen lists tracked products that came up short, linking to
+  each product's Devices panel (`audit-device-shortfalls.tsx`).
+- Device writers use `atomically()` (`lib/db/atomically.ts`), which joins an
+  open transaction instead of queueing behind it.
 
 ## Publishing products to the online storefront
 
@@ -8635,6 +8887,15 @@ Currency amount inputs use `step="any"`. The arrow keys still move by 1 (a hundr
   - `<QuickCashTender />` displays smart tender chips (`Exact`, rounded bill denominations such as ₦1,000, ₦2,000, ₦5,000) for rapid cash handling.
   - In `PaymentSplits`, when splits under-cover the total, the exact shortfall is shown alongside a 1-click **"Cover Remaining ({shortage})"** button that fills the remaining balance into the split automatically.
 
+## POS Calculator (`components/pos/calculator/`)
+
+- Design handoff: `refs/UI-UX-focused-redesigns/dumosrx-pos-calculator/CLAUDE-CODE-PROMPT.md` (mockup hex colours are stand-ins; the UI uses `primary`, `muted`, `destructive` and `background` tokens).
+- Maths lives in `lib/pos/calculator/` and is pure: `calculator-math.ts` evaluates the key tokens as exact BigInt rationals (no float drift, no mathjs dependency), rounds answers to 12 significant digits, reports division by zero and results over 18 integer digits as safe states instead of `Infinity`/exponents; `calculator-input.ts` holds the key-press rules (operator replaces operator, one decimal point, 12 digits per number, `×` inserted after `%`, after `=` a digit starts fresh and an operator continues). A percent that is a whole `+`/`−` term is relative to the running total (`7250 − 10%` = 6525); anywhere else it is `/100`. Only strings matching a plain decimal are ever inserted.
+- State is `lib/store/use-pos-calculator.ts` (Zustand, memory only, never synced or written to storage). `clearLocalDrafts()` resets it, so sign-out, sign-in and store switch clear the sum and history on shared tills.
+- `PosCalculatorHost` (mounted once in `pos-system.tsx`) renders a non-modal, draggable `<section aria-label="Calculator">` portalled to `body` on `md+`, and a vaul bottom sheet below. The panel deliberately has no `role="dialog"`, because `useBarcodeWedge` stands down while any dialog is open. It carries `data-keeps-modal-open`, which `ResponsiveModal` honours so pressing keys never dismisses checkout. `ResponsiveModal` gained `headerActions` for the checkout button.
+- Focus: opening never moves focus, and key buttons `preventDefault` on `mousedown`, so the search field keeps focus for scans. Physical keys only reach the calculator when its display is focused, and `useCalculatorKeyboard` holds them for `WEDGE_MAX_KEY_GAP_MS + 30` ms, discarding a burst of `WEDGE_MIN_CODE_LENGTH`+ keys as a scan (the wedge consumes the Enter). Inside the desktop checkout dialog the Radix focus trap keeps the display from taking focus, so keyboard entry there is mouse/touch only.
+- Alt + C toggles it (matched on `event.code` because macOS turns Alt + C into `ç`), except while an input, textarea, select or contenteditable has focus, so Option + C still types `ç` there. Every key the display handles, Esc included, calls `stopPropagation()` so the POS window shortcuts (`usePOSKeyboardShortcuts`: Esc clears search or asks to clear the cart) never also fire; the barcode wedge is unaffected because it listens in the window capture phase, before the display sees the key.
+
 ## Barcode Scanning on the POS
 
 - **Camera scan mode (`components/pos/scan-mode/`, 2026-12-19, phase 1 of
@@ -9183,7 +9444,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - **Gates:** `canAccessSettingsTab(tab, isAdmin, hasKey, { inspecting, impersonating })`. Billing needs `manage_billing`, which `hasPermission` grants the owner implicitly and no built-in role by default (DEC-015; the server enforces the same rule). Help & support is open to every role. Online store needs `manage_online_store`; Checkout, Receipts, Business info and Branches need `manage_store_settings`; Payment methods `manage_payment_accounts`; Data & sync `backup_restore_data`; App & updates `manage_device_settings`; the rest fall back to `isAdmin`.
 - **Branch switcher:** `SettingsBranchSwitcher` wraps `HeaderStoreSwitcher` (same audit-draft reminder, same `switchStore`), so choosing a branch in Settings switches the whole device's active branch. `useGuardedBranchSwitch` runs the audit reminder first, then, if checkout has items, `OpenSaleSwitchDialog` (dialog on desktop, bottom sheet on mobile): Hold sale and switch writes a `held_transactions` row for the outgoing branch via `parkOpenSale()` (`lib/pos/park-open-sale.ts`, walk-in customer, same row shape as the POS Hold button via `heldTransactionRow`), Discard clears the cart, Cancel stays. A toast says where the sale went. If the hold fails the branch is not switched. Branches > Open settings does the same, then opens Business info. Users with a fixed `store_id` see the name only.
 - **Shared components** (`components/settings/shared/`): `SettingsCard`, `SettingRow` (rows separated by dividers, `nested` for a dependent row), `SettingsLinkCard`, `EditableSection` plus `ReadOnlyField` (pattern B: Edit, blue border, Cancel / Save changes, registers `useUnsavedEdit`), `SavedPill` with `useSavedFlash` (2 s), `ScopeChip` (`device`, `this-device`, `billing`, `all-branches`, `branch`, `this-branch`), `SegmentedControl` (radio group for single choices) and `RowActions` (edit icon plus a ⋯ menu). `Tabs variant="underline"` is for page-level tabs. `Switch` now reads off with a grey track and a white knob, and has a 44 px hit area.
-- **Time format (Appearance > Time, 2026-12-22):** `TimeFormatCard` sets `timeFormat` (`"12h"` default, `"24h"`) and `showClockSeconds` (default on) in `useTimeFormatPreference` (`lib/store/use-time-format-preference.ts`, zustand `persist` v1 to localStorage key `drx_time_format_preference`; device-local, never synced, scope chip `device`). `merge`/`migrate` run every stored value through `sanitizeTimeFormatPreference`: an unknown `timeFormat` or a non-boolean `showClockSeconds` (including the string `"false"`) falls back to the default; a valid pre-version (v0) value is kept. A `storage` event for the key rehydrates, so other open tabs follow. `formatDateSafe` reads it through `displayTimePattern`: in 12-hour mode `HH:mm` / `HH:mm:ss` / `HH:mm:ss.SSS` become `hh:mm a` / `hh:mm:ss a` / `hh:mm:ss.SSS a` (`22/12/2026 01:43 PM`, midnight `12:05 AM`, noon `12:00 PM`); text inside quoted literals is never rewritten, and a lone `HH` without `:mm` (e.g. `HH'h'`) is deliberately left 24-hour; calendar-only patterns pass through. `formatDateLong({ withTime })` (and so `formatDateTime`) formats the time the same way, zero-padded (`01:43 PM` / `13:43`). `displayHourLabel(hour)` gives `01:00 PM` / `13:00` for whole hours (Analytics busiest-times windows: `12:00 PM – 03:00 PM` / `12:00–15:00`). `formatGeneratedStamp()` is the PDF "generated" stamp (report, purchase order and daily close PDFs: `22 Dec 2026, 01:43 PM`), and the printed receipt date uses `formatDateSafe`, so both follow the preference. Only these stay 24-hour: CSV/XLSX export date-time columns (`formatDateExact` in `use-report-export.ts`; the report PDF table body shares those rows, so its date-time column is 24-hour too), anything machine-read, keyed, sorted or persisted, the license clock-tamper readout (`license-blocked-card.tsx`) and server-formatted strings. Components that don't subscribe to the store pick up a change on their next render; `LiveClock` subscribes and ticks on each second boundary with seconds shown, or on each minute boundary with them hidden (seconds were dropped on 2026-12-15 and restored behind the switch). Display sites should call `formatDateSafe` with `HH:mm`, never `h:mm a` or `toLocaleTimeString`, so they follow the preference; give 12-hour times a `whitespace-nowrap` cell wide enough for `hh:mm AM` (Staff > Activity log time column is `w-20`).
+- **Time format (Appearance > Time, 2026-12-22):** `TimeFormatCard` sets `timeFormat` (`"12h"` default, `"24h"`) and `showClockSeconds` (default on) in `useTimeFormatPreference` (`lib/store/use-time-format-preference.ts`, zustand `persist` v1 to localStorage key `drx_time_format_preference`; device-local, never synced, scope chip `device`). `merge`/`migrate` run every stored value through `sanitizeTimeFormatPreference`: an unknown `timeFormat` or a non-boolean `showClockSeconds` (including the string `"false"`) falls back to the default; a valid pre-version (v0) value is kept. A `storage` event for the key rehydrates, so other open tabs follow. `formatDateSafe` reads it through `displayTimePattern`: in 12-hour mode `HH:mm` / `HH:mm:ss` / `HH:mm:ss.SSS` become `hh:mm a` / `hh:mm:ss a` / `hh:mm:ss.SSS a` (`22/12/2026 01:43 PM`, midnight `12:05 AM`, noon `12:00 PM`); text inside quoted literals is never rewritten, and a lone `HH` without `:mm` (e.g. `HH'h'`) is deliberately left 24-hour; calendar-only patterns pass through. `formatDateLong({ withTime })` (and so `formatDateTime`) formats the time the same way, zero-padded (`01:43 PM` / `13:43`). `displayHourLabel(hour)` gives `01:00 PM` / `13:00` for whole hours (Analytics busiest-times windows: `12:00 PM – 03:00 PM` / `12:00–15:00`). `formatGeneratedStamp()` is the PDF "generated" stamp (report, purchase order and daily close PDFs: `22 Dec 2026, 01:43 PM`), and the printed receipt date uses `formatDateSafe`, so both follow the preference. Report PDF table date-time cells follow it as well: `buildReportPdfBlob` calls `getRows(…, "display")`, which formats `dateTimeColumns` with `formatDateSafe` (ACT-012). Only these stay 24-hour: CSV/XLSX export date-time columns and the on-screen Report Center table (`getRows` default `"export"`, `formatDateExact` in `use-report-export.ts`), anything machine-read, keyed, sorted or persisted, the license clock-tamper readout (`license-blocked-card.tsx`) and server-formatted strings. Components that don't subscribe to the store pick up a change on their next render; `LiveClock` subscribes and ticks on each second boundary with seconds shown, or on each minute boundary with them hidden (seconds were dropped on 2026-12-15 and restored behind the switch). Display sites should call `formatDateSafe` with `HH:mm`, never `h:mm a` or `toLocaleTimeString`, so they follow the preference; give 12-hour times a `whitespace-nowrap` cell wide enough for `hh:mm AM` (Staff > Activity log time column is `w-20`).
 - **Scope chips mark real data scope:** the colour theme and Sync automatically are `stores` columns, so they carry "Every device at this branch" inside This device pages; "Let staff request transfers" (`stores.staff_can_request_transfers`) lives on Checkout, whose scope it matches; paper width is device-local.
 - **Data & sync:** `DataSettingsBackups` asks before every restore. A web restore that saved its pre-restore snapshot calls `offerRestoreUndo()` (sessionStorage), and the page shows an "Undo restore" banner until the tab closes. The snapshot itself stays in IndexedDB until the next restore. The desktop app keeps no undo. Unsynced local changes are lost on restore, which the confirm says.
 - **Roles:** `RolesPanel` shows one role at a time (`RoleDetail`, `RolePermissionGroups`), with labels from `role-labels.ts`. Edit permissions saves the whole set in one `setPermissions` write. A role's permissions reach a device when that device next syncs (`auth-context` reloads the group on `syncCompleted`). Compare all roles shows the old `PermissionMatrix`.

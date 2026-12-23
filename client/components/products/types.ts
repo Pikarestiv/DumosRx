@@ -47,6 +47,7 @@ export const transformProduct = (apiData: ProductWithDetails): Product => {
     requiresPrescription: apiData.requires_prescription === 1,
     isControlled: apiData.is_controlled === 1,
     trackStock: tracksStock,
+    unitTracking: tracksStock && (apiData.unit_tracking === "imei" || apiData.unit_tracking === "serial") ? apiData.unit_tracking : null,
     variantGroup: apiData.variant_group || "",
     isAddon: apiData.is_addon === 1,
     status: (() => {

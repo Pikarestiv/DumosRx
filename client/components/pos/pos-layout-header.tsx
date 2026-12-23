@@ -1,6 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { OnlineOrdersButton } from "./online-orders-button";
+import { CalculatorButton } from "./calculator/calculator-button";
+import { SyncIndicator } from "@/components/dashboard/sync-indicator";
 import {
   ChevronLeft,
   Maximize,
@@ -78,14 +81,14 @@ export function POSLayoutHeader({
   }, [setFullscreen]);
 
   return (
-    <header className="h-auto min-h-16 py-3 bg-background flex items-center px-4 sm:px-6 sticky top-0 z-10 shrink-0 border-b border-border/50">
+    <header data-pos-header="" className="h-auto min-h-16 py-3 bg-background flex items-center px-4 sm:px-6 sticky top-0 z-10 shrink-0 border-b border-border/50">
       {/* Left side: Title and Back button */}
       <div className="flex items-center gap-3">
         <Button
           variant="outline"
           size="icon"
           aria-label="Back to dashboard"
-          className="md:hidden h-9 w-9 rounded-xl bg-muted/50 border-border/50 text-muted-foreground hover:text-foreground shrink-0"
+          className="md:hidden h-9 w-9 rounded-xl bg-muted/50 border-border/50 text-muted-foreground hover:text-accent-foreground shrink-0"
           onClick={() => router.push("/dashboard")}
         >
           <ChevronLeft className="h-5 w-5" />
@@ -140,6 +143,7 @@ export function POSLayoutHeader({
             )}
           </div>
           <Button
+            size="field"
             className="flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl h-10 px-4 md:mr-3"
             onClick={onOpenScanMode}
           >
@@ -151,13 +155,16 @@ export function POSLayoutHeader({
 
       {/* Right side: Actions */}
       <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+        <SyncIndicator variant="badge" />
+        <CalculatorButton />
+
         {/* Fullscreen toggle (Desktop only): — docs/CLIENT_COMMENTS.md#block-components-pos-pos-layout-header-tsx-L180 */}
         <Button
           variant="outline"
           size="icon"
           aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
           aria-pressed={isFullscreen}
-          className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-foreground hidden lg:flex"
+          className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-accent-foreground hidden lg:flex"
           onClick={() => {
             if (!document.fullscreenElement) {
               document.documentElement
@@ -185,13 +192,15 @@ export function POSLayoutHeader({
             variant="outline"
             size="icon"
             onClick={() => setIsTransferOpen(true)}
-            className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-foreground"
+            className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-accent-foreground"
             aria-label="Request stock from another store"
             title="Request stock from another store"
           >
             <ArrowLeftRight className="h-4 w-4" />
           </Button>
         )}
+
+        <OnlineOrdersButton />
 
         {/* Held Sales Button */}
         <Button
@@ -204,10 +213,10 @@ export function POSLayoutHeader({
               : "Held transactions"
           }
           className={cn(
-            "relative h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background hover:text-foreground transition-colors",
+            "relative h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background transition-colors",
             heldSalesCount > 0
               ? "text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 border-amber-500/20"
-              : "text-muted-foreground",
+              : "text-muted-foreground hover:text-accent-foreground",
           )}
         >
           <FileClock className="h-5 w-5" />

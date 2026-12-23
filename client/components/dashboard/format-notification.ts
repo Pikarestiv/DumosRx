@@ -7,6 +7,8 @@ export interface NotificationItem {
   isRead: boolean;
   category: string;
   link?: string | null;
+  storeId?: string | null;
+  onlineOrderId?: string | null;
 }
 
 const ACTION_TITLE_MAP: Record<string, string> = {

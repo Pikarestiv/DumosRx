@@ -141,7 +141,7 @@ export function OrderConfirmation({ storeSlug }: { storeSlug: string }) {
         {order.items.some((item) => item.is_service) ? <p className="text-sm">{t("order.bookingNote")}</p> : null}
       </div>
 
-      <section aria-label={t("order.items")} className="space-y-3 rounded-[var(--sf-card-radius)] border border-black/10 bg-white p-5">
+      <section aria-label={t("order.items")} className="space-y-3 rounded-[var(--sf-card-radius)] border border-black/10 bg-white p-5 print:break-inside-avoid">
         <h2 className="font-semibold">{t("order.items")}</h2>
         <ul className="space-y-1 text-sm">
           {groupedItems.map(({ parent, children }, index) => (
@@ -171,7 +171,7 @@ export function OrderConfirmation({ storeSlug }: { storeSlug: string }) {
       </section>
 
       {order.payment_method === "transfer" && order.payment_instructions ? (
-        <section className="space-y-2 rounded-[var(--sf-card-radius)] border border-black/10 bg-white p-5">
+        <section className="space-y-2 rounded-[var(--sf-card-radius)] border border-black/10 bg-white p-5 print:break-inside-avoid">
           <h2 className="font-semibold">{t("checkout.instructions.heading")}</h2>
           <p className="whitespace-pre-line text-sm">{order.payment_instructions}</p>
         </section>

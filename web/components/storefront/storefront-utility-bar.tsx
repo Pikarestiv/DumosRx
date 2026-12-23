@@ -7,7 +7,7 @@ export function StorefrontUtilityBar({ deliveryAvailable = false }: { deliveryAv
   const { t } = useStorefrontI18n();
 
   return (
-    <div className="bg-[color:var(--sf-ink)] text-[color:var(--sf-page)]">
+    <div className="bg-[color:var(--sf-ink)] text-[color:var(--sf-page)] print:hidden">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 text-xs sm:px-6 lg:px-8">
         <p>{t(deliveryAvailable ? "utility.pickupDelivery" : "utility.pickup")}</p>
         <LanguageSwitch />

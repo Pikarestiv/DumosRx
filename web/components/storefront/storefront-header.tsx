@@ -51,7 +51,7 @@ export function StorefrontHeader({ storeSlug, store, storefront, branches, selec
         {t("skip.toContent")}
       </a>
       <StorefrontUtilityBar deliveryAvailable={storefront?.delivery_available} />
-      <header className="sticky top-0 z-40 border-b border-black/10 bg-white/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-black/10 bg-white/95 backdrop-blur-sm print:static print:border-0 print:bg-white print:backdrop-blur-none">
         <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-3 px-4 py-2 sm:gap-6 sm:px-6 lg:px-8">
           <Link href={home} title={brandName} className={`flex min-w-0 items-center gap-3 ${FOCUS_RING}`}>
             <StoreLogo name={brandName} logo={logo} />
@@ -63,7 +63,7 @@ export function StorefrontHeader({ storeSlug, store, storefront, branches, selec
             </span>
           </Link>
 
-          <form action={`${home}/catalog`} method="get" role="search" className="relative ml-auto hidden max-w-xl flex-1 sm:ml-4 sm:block">
+          <form action={`${home}/catalog`} method="get" role="search" className="relative ml-auto hidden max-w-xl flex-1 sm:ml-4 sm:block print:hidden">
             <Search aria-hidden="true" className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 opacity-60" />
             <input
               type="search"
@@ -74,7 +74,7 @@ export function StorefrontHeader({ storeSlug, store, storefront, branches, selec
             />
           </form>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0 print:hidden">
             <Link href={`${home}/catalog`} aria-label={t("header.search.label")} className={`inline-flex h-11 w-11 items-center justify-center rounded-[var(--sf-button-radius)] border border-black/10 sm:hidden ${FOCUS_RING}`}>
               <Search aria-hidden="true" className="h-5 w-5" />
             </Link>
@@ -83,7 +83,7 @@ export function StorefrontHeader({ storeSlug, store, storefront, branches, selec
           </div>
         </div>
         {hasBranches && (
-          <div className="flex items-center justify-between border-t border-black/10 px-4 py-2 sm:hidden">
+          <div className="flex items-center justify-between border-t border-black/10 px-4 py-2 sm:hidden print:hidden">
             <span className="text-xs font-medium opacity-70">{t("header.branch")}</span>
             {branchSelector}
           </div>

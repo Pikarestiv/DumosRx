@@ -21,6 +21,8 @@ class Notification extends Model
         'message',
         'type',
         'is_read',
+        'store_id',
+        'online_order_id',
     ];
 
     protected $casts = [

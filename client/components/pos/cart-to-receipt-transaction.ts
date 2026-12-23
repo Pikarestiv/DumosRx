@@ -35,6 +35,7 @@ export function cartToReceiptTransaction(
       quantity: item.quantity,
       unit_price: item.unit_price,
       subtotal: item.subtotal,
+      device_labels: item.unit_picks?.map((p) => p.label).filter((l): l is string => Boolean(l)),
     })),
     customer: selectedCustomer
       ? {

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useState } from "react";
+import { PosDevicePanels, guardPendingDevices } from "./pos-device-panels";
 import { useSearchParams } from "next/navigation";
 import type { SaleWithDetails } from "@/lib/types/sale";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -12,6 +13,7 @@ import { POSMainTabNav } from "./pos-main-tab-nav";
 import { POSTransactionHistory } from "./pos-transaction-history";
 import { POSMobileSearch } from "./pos-mobile-search";
 import { POSDialogs } from "./pos-dialogs";
+import { PosCalculatorHost } from "./calculator/pos-calculator-host";
 import { POSCartPanels } from "./pos-cart-panels";
 import { SpotSourceDialog } from "./spot-source-dialog";
 import { BarcodeDisambiguationDialog } from "./barcode-disambiguation-dialog";
@@ -71,13 +73,8 @@ export function POSSystem() {
     canUseSmartSuggestions,
     withRestriction,
     suggestions,
-    requirePaymentAccount,
-    requireSaleNotes,
-    enabledPaymentMethods,
-    paymentMethod,
-    setPaymentMethod,
-    amountPaid,
-    setAmountPaid,
+    requirePaymentAccount, requireSaleNotes, enabledPaymentMethods,
+    paymentMethod, setPaymentMethod, amountPaid, setAmountPaid,
     selectedAccountId,
     setSelectedAccountId,
     paymentSplits,
@@ -101,6 +98,7 @@ export function POSSystem() {
     isPrescriptionLocked,
     handleEditPrescription,
     handleAddToCart,
+    addToCart,
     addServiceToCart,
     spotSourceProduct,
     setSpotSourceProduct,
@@ -185,6 +183,7 @@ export function POSSystem() {
               : undefined
           }
         />
+        <PosDevicePanels cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} />
 
         <div className="p-4 sm:p-6 sm:pt-3 sm:py-4 flex-1 overflow-hidden flex flex-col">
           <Tabs
@@ -306,7 +305,7 @@ export function POSSystem() {
         updateQuantity={updateQuantity}
         removeFromCart={removeFromCart}
         onRequestClearCart={() => setShowClearCartDialog(true)}
-        onCheckout={withRestriction(() => setShowPaymentDialog(true))}
+        onCheckout={withRestriction(() => guardPendingDevices(() => setShowPaymentDialog(true)))}
         onHoldSale={() => void handleHoldTransaction()}
         heldSalesCount={heldSalesCount}
         onOpenHeldSales={() => setShowHeldDialog(true)}
@@ -326,6 +325,7 @@ export function POSSystem() {
       />
       {isMobileScannerOpen && <POSScanModeHost pos={pos} />}
       <POSDialogs {...posDialogProps} />
+      <PosCalculatorHost cartTotal={total} currencyCode={storeProfile?.currency} />
       <SpotSourceDialog
         open={spotSourceProduct !== null}
         onOpenChange={(open) => !open && setSpotSourceProduct(null)}

@@ -1,4 +1,4 @@
-import { insert, update, transaction } from "@/lib/db/local-database";
+import { insert, update, transaction, query } from "@/lib/db/local-database";
 import {
   ADJUSTMENT_REFERENCE_TYPE,
   AUDIT_REFERENCE_TYPE,
@@ -10,6 +10,7 @@ import {
   getOrCreateTargetBatchForProduct,
   getProductStockQuantity,
 } from "./inventory-batches";
+import { NEEDS_ATTRIBUTION_STATUS } from "./inventory-units-attribution";
 
 export async function createStockMovement(movement: {
   id: string;
@@ -141,11 +142,17 @@ export async function submitStockAudit(
         batchNumberPrefix: "AUDIT",
         performedBy,
         correlationId,
+        shortfallStatus: diff < 0 && (await tracksUnits(item.productId)) ? NEEDS_ATTRIBUTION_STATUS : null,
       });
     }
 
     return auditIds;
   });
+}
+
+async function tracksUnits(productId: string): Promise<boolean> {
+  const rows = await query<{ unit_tracking: string | null }>("SELECT unit_tracking FROM products WHERE id = ?", [productId]).catch(() => []);
+  return Boolean(rows?.[0]?.unit_tracking);
 }
 
 interface StockAdjustmentDelta {
@@ -159,6 +166,7 @@ interface StockAdjustmentDelta {
   batchNumberPrefix: string;
   performedBy: string | null;
   correlationId?: string;
+  shortfallStatus?: string | null;
 }
 
 // The one implementation of "move a product's on-hand stock by `delta`, spread across its batches, leaving a stock_movements trail".
@@ -174,6 +182,7 @@ async function applyStockAdjustmentDelta({
   batchNumberPrefix,
   performedBy,
   correlationId,
+  shortfallStatus = null,
 }: StockAdjustmentDelta) {
   if (delta === 0) return;
 
@@ -222,6 +231,7 @@ async function applyStockAdjustmentDelta({
       reference_type: referenceType,
       performed_by: performedBy || null,
       movement_date: new Date().toISOString(),
+      ...(shortfallStatus ? { status: shortfallStatus } : {}),
     }, { correlationId });
     remaining -= deductQty;
   }
@@ -247,6 +257,7 @@ async function applyStockAdjustmentDelta({
         reference_type: referenceType,
         performed_by: performedBy || null,
         movement_date: new Date().toISOString(),
+        ...(shortfallStatus ? { status: shortfallStatus } : {}),
       }, { correlationId });
     }
   }

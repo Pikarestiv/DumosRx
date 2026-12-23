@@ -23,6 +23,12 @@ import { ScrollFade } from "@/components/ui/scroll-fade";
 
 const FOCUS_RING_ROOM = "-mx-1 px-1 -my-1 py-1";
 
+export const KEEPS_MODAL_OPEN_ATTRIBUTE = "data-keeps-modal-open";
+
+function isKeepOpenTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(`[${KEEPS_MODAL_OPEN_ATTRIBUTE}]`) !== null;
+}
+
 export function ResponsiveModalBody({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -53,6 +59,7 @@ interface ResponsiveModalProps {
   /** False prevents clicking or tapping outside the modal from closing it. */
   dismissOnOutsideClick?: boolean;
   onOpenAutoFocus?: (event: Event) => void;
+  headerActions?: React.ReactNode;
 }
 
 export function ResponsiveModal({
@@ -67,6 +74,7 @@ export function ResponsiveModal({
   swipeToDismiss = true,
   dismissOnOutsideClick = true,
   onOpenAutoFocus,
+  headerActions,
 }: ResponsiveModalProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
   // Renders nothing until hydrated so only one of Dialog/Drawer ever mounts.
@@ -74,6 +82,10 @@ export function ResponsiveModal({
   const mounted = useHydrated();
 
   if (!mounted) return null;
+
+  const keepOpenOrDismiss = (blockAll: boolean) => (event: Event) => {
+    if (blockAll || isKeepOpenTarget(event.target)) event.preventDefault();
+  };
 
   // A full-bleed drawer (px-0/p-0) has no padding to borrow, so its content owns the inset.
   const callerRemovedDrawerInset = /(^|\s)px?-0(\s|$)/.test(className ?? "");
@@ -84,14 +96,11 @@ export function ResponsiveModal({
         <DialogContent
           className={cn(className, "p-6")}
           onOpenAutoFocus={onOpenAutoFocus}
-          onPointerDownOutside={
-            !dismissOnOutsideClick ? (e) => e.preventDefault() : undefined
-          }
-          onInteractOutside={
-            !dismissOnOutsideClick ? (e) => e.preventDefault() : undefined
-          }
+          onPointerDownOutside={keepOpenOrDismiss(!dismissOnOutsideClick)}
+          onInteractOutside={keepOpenOrDismiss(!dismissOnOutsideClick)}
         >
-          <DialogHeader className={headerClassName}>
+          {headerActions && <div className="absolute top-2.5 right-11 flex items-center gap-2">{headerActions}</div>}
+          <DialogHeader className={cn(headerActions && "pr-24", headerClassName)}>
             <DialogTitle>{title}</DialogTitle>
             {description && (
               <DialogDescription>{description}</DialogDescription>
@@ -120,16 +129,8 @@ export function ResponsiveModal({
           bottom: "var(--kb-inset, 0px)",
           maxHeight: "calc(var(--vv-height, 100dvh) * 0.95)",
         }}
-        onPointerDownOutside={
-          !dismissOnOutsideClick ? (event) => event.preventDefault() : undefined
-        }
-        onInteractOutside={
-          !dismissOnOutsideClick
-            ? (event) => event.preventDefault()
-            : swipeToDismiss
-              ? undefined
-              : (event) => event.preventDefault()
-        }
+        onPointerDownOutside={keepOpenOrDismiss(!dismissOnOutsideClick)}
+        onInteractOutside={keepOpenOrDismiss(!dismissOnOutsideClick || !swipeToDismiss)}
       >
         <DrawerHeader
           className={cn(
@@ -145,6 +146,7 @@ export function ResponsiveModal({
               </DrawerDescription>
             )}
           </div>
+          {headerActions && <div className="ml-auto mr-2 flex items-center gap-2">{headerActions}</div>}
           <button
             type="button"
             className="p-1"

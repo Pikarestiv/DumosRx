@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { Fragment, useState, useMemo } from "react";
 import { DialogFooter } from "@/components/ui/dialog";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import { Loader2, RotateCcw } from "lucide-react";
 import { useAuth } from "@/lib/context/auth-context";
 import { useStore } from "@/lib/context/store-context";
 import { ReturnItemRow } from "./return-item-row";
+import { ReturnDeviceTicksRow } from "./return-device-ticks";
 import { ReturnServiceRow } from "./return-service-row";
 import { ReturnConfirmDialog } from "./return-confirm-dialog";
 import { useReturnSelection } from "./use-return-selection";
@@ -87,6 +88,7 @@ function ReturnDialogContent({
     handleQtyChange,
     handleDiscardQtyChange,
     handleDiscardReasonChange,
+    handleDeviceTicks,
     handleToggleService,
     handleServiceQtyChange,
     resetSelection,
@@ -252,8 +254,8 @@ function ReturnDialogContent({
                     const maxQty = getMaxReturnable(item);
                     const selection = selectedItems.get(item.id);
                     return (
+                      <Fragment key={item.id}>
                       <ReturnItemRow
-                        key={item.id}
                         item={item}
                         quantity={selection?.quantity ?? maxQty}
                         discardQuantity={selection?.discardQuantity ?? 0}
@@ -267,6 +269,11 @@ function ReturnDialogContent({
                         onDiscardQtyChange={(dQty) => handleDiscardQtyChange(item.id, dQty)}
                         onDiscardReasonChange={(dReason) => handleDiscardReasonChange(item.id, dReason)}
                       />
+                      {item.devices && (
+                        <ReturnDeviceTicksRow devices={item.devices} unitIds={selection?.unitIds ?? []} faultyUnitIds={selection?.faultyUnitIds ?? []}
+                          onChange={(restock, faulty) => handleDeviceTicks(item.id, restock, faulty)} />
+                      )}
+                      </Fragment>
                     );
                   })}
                 {!loadingSaleItems &&

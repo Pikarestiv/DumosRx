@@ -8,9 +8,12 @@ export const RECONCILIATION_REVERSAL_MOVEMENT_TYPE = "sync_reconciliation_revers
 
 /** Sync bookkeeping, never a stock event: excluded from every owner-facing
  * movement list. `HIDDEN_MOVEMENT_TYPES_SQL` matches its arity. */
+export const UNIT_ATTRIBUTION_MOVEMENT_TYPE = "unit_attribution";
+
 export const HIDDEN_MOVEMENT_TYPES = [
   RECONCILIATION_MOVEMENT_TYPE,
   RECONCILIATION_REVERSAL_MOVEMENT_TYPE,
+  UNIT_ATTRIBUTION_MOVEMENT_TYPE,
 ] as const;
 
 export const HIDDEN_MOVEMENT_TYPES_SQL = `(${HIDDEN_MOVEMENT_TYPES.map(() => "?").join(", ")})`;

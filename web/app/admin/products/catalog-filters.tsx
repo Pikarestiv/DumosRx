@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CATALOG_STATUSES } from "@/lib/catalog-filters";
+import { CATALOG_SEARCH_MAX, CATALOG_STATUSES } from "@/lib/catalog-filters";
 import type { CatalogFilters, CatalogSource, CatalogStatusFilter } from "@/lib/types/admin-catalog";
 
 const ALL_SOURCES = "all";
@@ -35,6 +35,7 @@ export function CatalogFiltersBar({ filters, searchInput, onSearchChange, onChan
           aria-label="Search the catalog"
           placeholder="Search name, ingredient, barcode or NAFDAC number"
           className="pl-10"
+          maxLength={CATALOG_SEARCH_MAX}
           value={searchInput}
           onChange={(event) => onSearchChange(event.target.value)}
         />

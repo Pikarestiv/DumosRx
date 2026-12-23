@@ -69,7 +69,19 @@ export function CatalogTable({ rows, onOpen }: CatalogTableProps) {
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.id} className="cursor-pointer" onClick={() => onOpen(row.id)}>
+              <TableRow
+                key={row.id}
+                tabIndex={0}
+                aria-label={`Open ${row.brand}`}
+                className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                onClick={() => onOpen(row.id)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onOpen(row.id);
+                  }
+                }}
+              >
                 <TableCell>
                   <p className="font-bold text-slate-900 dark:text-white">{row.brand}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">{detailLine(row)}</p>

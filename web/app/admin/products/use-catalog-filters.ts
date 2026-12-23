@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useDebounce } from "@/hooks/use-debounce";
-import { catalogFiltersToParams, parseCatalogFilters } from "@/lib/catalog-filters";
+import { catalogFiltersToParams, normalizeCatalogSearch, parseCatalogFilters } from "@/lib/catalog-filters";
 import type { CatalogFilters } from "@/lib/types/admin-catalog";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -38,14 +38,15 @@ export function useCatalogFilters() {
   const openFamily = useCallback((id: string | null) => navigate(filters, id), [filters, navigate]);
 
   useEffect(() => {
-    if (debounced !== filters.search && debounced === searchInput) {
-      setFilters({ search: debounced });
+    const next = normalizeCatalogSearch(debounced);
+    if (next !== filters.search && debounced === searchInput) {
+      setFilters({ search: next });
     }
   }, [debounced, searchInput, filters.search, setFilters]);
 
   if (filters.search !== seenUrlSearch) {
     setSeenUrlSearch(filters.search);
-    if (filters.search !== debounced) setSearchInput(filters.search);
+    if (filters.search !== normalizeCatalogSearch(debounced)) setSearchInput(filters.search);
   }
 
   return { filters, family, searchInput, setSearchInput, setFilters, openFamily };

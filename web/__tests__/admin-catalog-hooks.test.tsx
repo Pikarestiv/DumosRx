@@ -21,6 +21,32 @@ describe("catalog filters URL round-trip", () => {
   });
 });
 
+describe("catalog filter limits", () => {
+  const parse = (qs: string) => parseCatalogFilters(new URLSearchParams(qs));
+
+  it("truncates a long search to the server limit of 100", () => {
+    expect(parse(`search=${"a".repeat(150)}`).search).toHaveLength(100);
+  });
+
+  it("treats a whitespace-only search as empty and sends no search param", () => {
+    const filters = parse("search=%20%20%20");
+    expect(filters.search).toBe("");
+    expect(catalogFiltersToParams(filters).has("search")).toBe(false);
+  });
+
+  it("trims surrounding whitespace from a search", () => {
+    expect(parse("search=%20panadol%20").search).toBe("panadol");
+  });
+
+  it.each(["abc", "1e20", "99999999999999999999", "-1", "0", "1.5", "100001"])("falls back to page 1 for page=%s", (value) => {
+    expect(parse(`page=${value}`).page).toBe(1);
+  });
+
+  it("falls back to defaults for an invalid status", () => {
+    expect(parse("status=%3Cscript%3E").status).toBe("active");
+  });
+});
+
 describe("catalog hooks", () => {
   beforeEach(() => request.mockReset());
 

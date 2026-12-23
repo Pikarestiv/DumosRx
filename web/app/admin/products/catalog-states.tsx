@@ -21,10 +21,16 @@ export function CatalogEmpty() {
   );
 }
 
-export function CatalogError({ onRetry }: { onRetry: () => void }) {
+const messageFor = (status: number | undefined) => {
+  if (status === 403) return "You do not have access to this page.";
+  if (status === 422) return "That filter could not be applied. Change it and try again.";
+  return SERVER_FAULT_MESSAGE;
+};
+
+export function CatalogError({ status, onRetry }: { status?: number; onRetry: () => void }) {
   return (
     <div role="alert" className="p-12 text-center">
-      <p className="font-bold text-amber-700 dark:text-amber-300">{SERVER_FAULT_MESSAGE}</p>
+      <p className="font-bold text-amber-700 dark:text-amber-300">{messageFor(status)}</p>
       <Button variant="outline" className="mt-4" onClick={onRetry}>
         Retry
       </Button>

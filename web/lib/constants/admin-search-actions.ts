@@ -22,7 +22,6 @@ export const ADMIN_SEARCH_ACTIONS: AdminSearchAction[] = [
   
   // Products
   { id: 'view-products', title: 'Global Product Catalog', type: 'Page', href: '/admin/products', icon: 'Package', description: 'Global product and product database' },
-  { id: 'new-product', title: 'Add New Global Product', type: 'Action', href: '/admin/products/new', icon: 'Plus', description: 'Create a new product in the global catalog' },
   
   // System & Infrastructure
   { id: 'sys-health', title: 'System Health & Node Status', type: 'Page', href: '/admin/system', icon: 'Server', description: 'Monitor cluster health and node latency' },

@@ -62,6 +62,16 @@ class ActivityLogActorRoleFilterTest extends TestCase
         $this->assertContains('TEST_ADMIN_UNFILTERED', $actions);
     }
 
+    public function test_global_search_links_products_to_the_catalog_search_param_encoded(): void
+    {
+        $owner = $this->makeUser('super_admin');
+        \App\Models\Product::create(['name' => 'Para & Co', 'selling_price' => 100, 'user_id' => $owner->id]);
+
+        $result = $this->service->globalSearch('Para');
+
+        $this->assertSame('/admin/products?search=Para+%26+Co', $result['products']->first()['href']);
+    }
+
     private function makeUser(string $role, ?string $roleId = null): User
     {
         $user = User::create([

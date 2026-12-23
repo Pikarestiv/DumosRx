@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, within, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CatalogPage from "@/app/admin/products/page";
 import { ProvenanceChip } from "@/app/admin/products/provenance-chip";
@@ -31,7 +31,7 @@ vi.mock("next/navigation", async () => {
       );
       return new URLSearchParams(s);
     },
-    useRouter: () => ({ replace: nav.replace, push: nav.replace }),
+    useRouter: () => ({ replace: (u: string) => nav.replace(u), push: (u: string) => nav.replace(u) }),
     usePathname: () => "/admin/products",
   };
 });
@@ -145,14 +145,78 @@ describe("admin catalog page", () => {
     expect(url).not.toContain("page=-3");
   });
 
-  it("debounces search into the URL and resets the page", async () => {
-    nav.url = "page=3";
-    respond(page([row(1)], 3, 5, 200));
+  it("debounces search: one URL update and one list request after typing stops", async () => {
+    respond(page([row(1)]));
     renderPage();
     const input = await screen.findByPlaceholderText(/search/i);
-    fireEvent.change(input, { target: { value: "amox" } });
-    await waitFor(() => expect(nav.url).toContain("search=amox"));
-    expect(nav.url).not.toContain("page=");
+    await screen.findAllByText("Brand 1");
+    vi.useFakeTimers();
+    try {
+      const replaceSpy = vi.spyOn(nav, "replace");
+      const before = listCalls().length;
+      for (const value of ["a", "am", "amo"]) {
+        fireEvent.change(input, { target: { value } });
+        await act(() => vi.advanceTimersByTimeAsync(100));
+      }
+      expect(replaceSpy).not.toHaveBeenCalled();
+      expect(listCalls()).toHaveLength(before);
+      await act(() => vi.advanceTimersByTimeAsync(400));
+      expect(replaceSpy).toHaveBeenCalledTimes(1);
+      expect(nav.url).toBe("search=amo");
+      expect(listCalls()).toHaveLength(before + 1);
+      expect(listCalls().at(-1)).toContain("search=amo");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("limits the search input to the server maximum of 100 characters", async () => {
+    respond(page([row(1)]));
+    renderPage();
+    expect(await screen.findByPlaceholderText(/search/i)).toHaveAttribute("maxlength", "100");
+  });
+
+  it("opens a family from the keyboard on the desktop table", async () => {
+    respond(page([row(1)]));
+    renderPage();
+    const table = await screen.findByRole("table");
+    const cells = within(table).getAllByRole("row")[1];
+    expect(cells).toHaveAttribute("tabindex", "0");
+    fireEvent.keyDown(cells, { key: "Enter" });
+    expect(nav.url).toContain("family=fam-1");
+    nav.url = "";
+    fireEvent.keyDown(cells, { key: " " });
+    expect(nav.url).toContain("family=fam-1");
+  });
+
+  it("marks the list busy while a new page loads and does not present stale paging as current", async () => {
+    const lists: Array<(v: unknown) => void> = [];
+    request.mockImplementation((url: string) =>
+      url.includes("missing-counts")
+        ? Promise.resolve(counts as never)
+        : new Promise((resolve) => lists.push(resolve as (v: unknown) => void)),
+    );
+    renderPage();
+    await waitFor(() => expect(lists).toHaveLength(1));
+    lists[0](page(Array.from({ length: 2 }, (_, i) => row(i)), 1, 3, 120));
+    await screen.findByText(/Page 1 of 3/);
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    await waitFor(() => expect(lists).toHaveLength(2));
+    expect(screen.getByTestId("catalog-results")).toHaveAttribute("aria-busy", "true");
+    lists[1](page([row(9)], 2, 3, 120));
+    await screen.findByText(/Page 2 of 3/);
+    expect(screen.getByTestId("catalog-results")).toHaveAttribute("aria-busy", "false");
+  });
+
+  it.each([
+    [403, /do not have access/i],
+    [422, /filter could not be applied/i],
+    [500, new RegExp(SERVER_FAULT_MESSAGE.slice(0, 20))],
+  ])("shows a fixed message for a %i without server text", async (status, expected) => {
+    request.mockRejectedValue(Object.assign(new Error("RAW server words"), { response: { status, data: { message: "RAW server words" } } }));
+    renderPage();
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText(/RAW server words/)).not.toBeInTheDocument();
   });
 
   it("opens a family through the family URL param", async () => {

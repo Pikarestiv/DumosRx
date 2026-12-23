@@ -30,9 +30,10 @@ class OnlineOrderCompletionService
 
             $this->claims->assertPending($order);
             $this->claims->assertToken($order, $token);
+            $lockedUnits = $this->devices->lockUnits(FulfilmentDeviceValidator::snapshotUnitIds($snapshot));
             $order->load(['items', 'serviceItems']);
             $valid = $this->validator->validate($order, $snapshot);
-            $this->devices->validate($order, $valid, $actor);
+            $this->devices->validate($order, $valid, $actor, $lockedUnits);
             $valid['claim_token_hash'] = hash('sha256', $token);
 
             $order->forceFill([

@@ -3,7 +3,6 @@
 namespace App\Services\OnlineOrders;
 
 use App\Exceptions\OnlineOrderRefusal;
-use App\Models\InventoryUnit;
 use App\Models\InventoryUnitConflict;
 use App\Models\OnlineOrder;
 use App\Models\OnlineOrderUnitAllocation;
@@ -31,14 +30,15 @@ class UnitAllocationService
             $order = $this->claims->lock($storeId, $orderId);
             $this->claims->assertPending($order);
             $this->claims->assertToken($order, $token);
-            $order->load('items');
-
-            $items = $order->items->keyBy('id');
-            $tracked = Product::whereIn('id', $order->items->pluck('product_id'))->whereNotNull('unit_tracking')->pluck('id')->all();
             $ids = array_column($units, 'inventory_unit_id');
             if (count($ids) !== count(array_unique($ids))) {
                 throw new OnlineOrderRefusal('invalid_allocation', 'A device was picked twice.', 422);
             }
+            $locked = $this->devices->lockUnits($ids);
+            $order->load('items');
+
+            $items = $order->items->keyBy('id');
+            $tracked = Product::whereIn('id', $order->items->pluck('product_id'))->whereNotNull('unit_tracking')->pluck('id')->all();
             $perLine = [];
             foreach ($units as $u) {
                 $item = $items->get($u['online_order_item_id']);
@@ -52,7 +52,6 @@ class UnitAllocationService
             }
 
             sort($ids);
-            $locked = InventoryUnit::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $held = $this->devices->heldElsewhere($order);
             foreach ($units as $u) {
                 $unit = $locked->get($u['inventory_unit_id']);

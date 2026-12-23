@@ -22,7 +22,7 @@ class UnitAvailability
     }
 
     /** @return array<string, object> unit id => {online_order_id, online_order_item_id, product_id, claimed_by_user_id, claimed_device_label}, live claims only */
-    public function liveAllocations(string $storeId, ?string $exceptOrderId = null): array
+    public function liveAllocations(string $storeId, ?string $exceptOrderId = null, bool $locking = false): array
     {
         if (! self::allocationsEnabled() || ! OnlineOrderColumns::exist()) {
             return [];
@@ -34,6 +34,7 @@ class UnitAvailability
             ->where('o.store_id', $storeId)->where('o.order_status', 'pending')
             ->whereColumn('o.claim_token', 'a.claim_token')->where('o.claim_expires_at', '>=', now())
             ->when($exceptOrderId, fn ($q) => $q->where('o.id', '!=', $exceptOrderId))
+            ->when($locking, fn ($q) => $q->sharedLock())
             ->get(['a.inventory_unit_id', 'a.online_order_id', 'a.online_order_item_id', 'i.product_id', 'o.claimed_by_user_id', 'o.claimed_device_label'])
             ->keyBy('inventory_unit_id')->all();
     }
@@ -67,7 +68,7 @@ class UnitAvailability
     }
 
     /** @return array<string, string> unit id => order id, for devices in a fulfilled order whose sale is not recorded yet */
-    public function heldBySnapshots(string $storeId, ?string $exceptOrderId = null): array
+    public function heldBySnapshots(string $storeId, ?string $exceptOrderId = null, bool $locking = false): array
     {
         if (! OnlineOrderColumns::exist()) {
             return [];
@@ -75,6 +76,7 @@ class UnitAvailability
         $held = [];
         OnlineOrder::where('store_id', $storeId)->where('order_status', 'fulfilled')->whereNull('sale_recorded_at')
             ->whereNotNull('fulfilment_snapshot')->when($exceptOrderId, fn ($q) => $q->where('id', '!=', $exceptOrderId))
+            ->when($locking, fn ($q) => $q->sharedLock())
             ->limit(200)->get(['id', 'fulfilment_snapshot'])
             ->each(function (OnlineOrder $order) use (&$held) {
                 foreach ($order->fulfilment_snapshot['stock_movements'] ?? [] as $movement) {

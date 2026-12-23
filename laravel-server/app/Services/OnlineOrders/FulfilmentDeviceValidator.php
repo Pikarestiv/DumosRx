@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Units\UnitAvailability;
 use App\Services\Units\UnitStock;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Device lines in a `complete` snapshot (online-order design 5.3, device-tracking design 6.8):
@@ -20,7 +21,34 @@ class FulfilmentDeviceValidator
 
     public function __construct(private readonly UnitStock $stock, private readonly UnitAvailability $availability) {}
 
-    public function validate(OnlineOrder $order, array $snapshot, OnlineOrderActor $actor): void
+    /**
+     * Locks the named devices in id order. Callers run this straight after the order lock and before any plain
+     * read, because MySQL's repeatable-read snapshot starts at the transaction's first plain read: locking first
+     * means a racing allocate or complete that held these devices has committed before our snapshot is taken.
+     *
+     * @param  iterable<mixed>  $ids
+     * @return Collection<string, InventoryUnit>
+     */
+    public function lockUnits(iterable $ids): Collection
+    {
+        $ids = collect($ids)->filter(fn ($id) => is_string($id) && $id !== '')->unique()->sort()->values();
+        if ($ids->isEmpty() || ! UnitAvailability::enabled()) {
+            return new Collection;
+        }
+
+        return InventoryUnit::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+    }
+
+    /** @return list<mixed> device ids named by a raw snapshot's movements */
+    public static function snapshotUnitIds(mixed $snapshot): array
+    {
+        $movements = is_array($snapshot) && is_array($snapshot['stock_movements'] ?? null) ? $snapshot['stock_movements'] : [];
+
+        return array_values(array_filter(array_map(fn ($m) => is_array($m) ? ($m['inventory_unit_id'] ?? null) : null, $movements)));
+    }
+
+    /** @param Collection<string, InventoryUnit>|null $locked devices already locked by lockUnits() */
+    public function validate(OnlineOrder $order, array $snapshot, OnlineOrderActor $actor, ?Collection $locked = null): void
     {
         if (! UnitAvailability::enabled()) {
             return;
@@ -42,7 +70,7 @@ class FulfilmentDeviceValidator
         }
 
         $ids = $unitMovements->pluck('inventory_unit_id')->unique()->sort()->values();
-        $units = InventoryUnit::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $units = $locked ?? $this->lockUnits($ids);
         $held = $this->heldElsewhere($order);
         $mine = $this->allocatedTo($order);
         if ($mine !== [] && $ids->all() !== $mine) {
@@ -80,8 +108,8 @@ class FulfilmentDeviceValidator
     /** Devices another order holds: allocated under its live claim, or in its fulfilled snapshot whose sale is not recorded. */
     public function heldElsewhere(OnlineOrder $order): array
     {
-        return $this->availability->heldBySnapshots($order->store_id, $order->id)
-            + array_map(fn () => 'allocated', $this->availability->liveAllocations($order->store_id, $order->id));
+        return $this->availability->heldBySnapshots($order->store_id, $order->id, true)
+            + array_map(fn () => 'allocated', $this->availability->liveAllocations($order->store_id, $order->id, true));
     }
 
     /** @return list<string> this order's devices under its live claim, sorted */

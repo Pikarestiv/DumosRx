@@ -168,4 +168,47 @@ class OnlineOrderAllocationTest extends OnlineOrderTestCase
         $this->assertArrayNotHasKey('allocated_unit_ids', $legacy);
         $this->assertSame('packed', $legacy['order_status']);
     }
+
+    /** @return list<string> data statements run after the order row lock while $work runs (schema probes dropped) */
+    private function statements(callable $work): array
+    {
+        $sql = [];
+        \Illuminate\Support\Facades\DB::listen(function ($q) use (&$sql) {
+            $sql[] = strtolower($q->sql);
+        });
+        $work();
+        $lock = $this->firstIndex($sql, 'from "online_orders" where "store_id" = ? and "id" = ?');
+
+        return array_values(array_filter(array_slice($sql, $lock + 1), fn ($q) => ! str_contains($q, 'pragma_') && ! str_contains($q, 'sqlite_master')));
+    }
+
+    private function firstIndex(array $sql, string $needle): int
+    {
+        foreach ($sql as $i => $statement) {
+            if (str_contains($statement, $needle)) {
+                return $i;
+            }
+        }
+
+        return PHP_INT_MAX;
+    }
+
+    public function test_allocate_and_complete_lock_the_devices_before_any_other_read_after_the_order_lock(): void
+    {
+        $order = $this->order([], 1);
+        $token = $this->claimed($order);
+
+        $allocate = $this->statements(fn () => $this->allocate($order, $token, [$this->units[0]->id])->assertOk());
+        $devices = $this->firstIndex($allocate, 'from "inventory_units"');
+        $this->assertLessThan($this->firstIndex($allocate, 'from "online_order_items"'), $devices);
+        $this->assertSame(0, $devices);
+
+        $snapshot = $this->snapshot($order);
+        $snapshot['stock_movements'][0]['inventory_unit_id'] = $this->units[0]->id;
+        $snapshot['device_picks'] = [['inventory_unit_id' => $this->units[0]->id, 'picked_by' => 'scan']];
+        $complete = $this->statements(fn () => $this->act("{$order->id}/complete", ['claim_token' => $token, 'snapshot' => $snapshot])->assertOk());
+        $devices = $this->firstIndex($complete, 'from "inventory_units"');
+        $this->assertLessThan($this->firstIndex($complete, 'from "online_order_items"'), $devices);
+        $this->assertSame(0, $devices);
+    }
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Catalog;
 
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\AssertionFailedError;
 use Tests\Concerns\AssertsStoreTablesUntouched;
@@ -42,6 +43,27 @@ class ReadOnlyGuardTest extends TestCase
             $this->travel(1)->minutes();
             Product::whereKey($product->id)->update(['updated_at' => now()]);
         });
+    }
+
+    public function test_helper_detects_a_delete(): void
+    {
+        $product = $this->product();
+
+        $this->expectException(AssertionFailedError::class);
+
+        $this->assertStoreTablesUntouched(fn () => $product->forceDelete());
+    }
+
+    public function test_helper_detects_a_change_to_a_non_utf8_value(): void
+    {
+        $product = $this->product();
+        DB::table('products')->where('id', $product->id)->update(['name' => "\xB1\xB2"]);
+
+        $this->expectException(AssertionFailedError::class);
+
+        $this->assertStoreTablesUntouched(
+            fn () => DB::table('products')->where('id', $product->id)->update(['name' => "\xB3\xB4"])
+        );
     }
 
     public function test_helper_detects_an_insert(): void

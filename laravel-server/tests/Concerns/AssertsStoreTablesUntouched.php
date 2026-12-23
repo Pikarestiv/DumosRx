@@ -43,7 +43,7 @@ trait AssertsStoreTablesUntouched
             $query = DB::table($table);
             $key = collect(Schema::getColumns($table))->pluck('name')->first(fn ($c) => $c === 'id');
             $rows = ($key ? $query->orderBy($key) : $query)->get()
-                ->map(fn ($row) => json_encode($row))
+                ->map(fn ($row) => serialize((array) $row))
                 ->sort()
                 ->values();
             $fingerprints[$table] = md5($rows->implode("\n"));

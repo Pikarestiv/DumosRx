@@ -14,6 +14,8 @@ class CatalogDetailBuilder
 
     private const CHUNK = 100;
 
+    private const MERGED_VARIANT_LIMIT = 50;
+
     public function __construct(
         private readonly CatalogFieldResolver $resolver,
         private readonly CatalogPossibleMatches $matches,
@@ -25,7 +27,8 @@ class CatalogDetailBuilder
         $family = CatalogProduct::findOrFail($familyId);
         $variants = $family->variants()->whereNull('merged_into_id')->orderBy('id')->get();
         $variantIds = $variants->pluck('id')->all();
-        $decisions = $this->decisionIds([$family->id, ...$variantIds]);
+        $merged = $family->variants()->whereNotNull('merged_into_id')->orderBy('id')->limit(self::MERGED_VARIANT_LIMIT)->get(['id', 'pack_size', 'merged_into_id']);
+        $decisions = $this->decisionIds([$family->id, ...$variantIds, ...$merged->pluck('id')->all()]);
         $perVariant = $this->base($variantIds)->groupBy('m.variant_id')->selectRaw('m.variant_id, count(distinct o.store_id) as total')->pluck('total', 'variant_id');
 
         return [
@@ -38,6 +41,12 @@ class CatalogDetailBuilder
             'fields' => $this->resolver->resolve($family),
             'store_count' => (int) $this->base($variantIds)->distinct()->count('o.store_id'),
             'variants' => $variants->map(fn (CatalogVariant $variant) => $this->variant($variant, (int) ($perVariant[$variant->id] ?? 0), $decisions))->all(),
+            'merged_variants' => $merged->map(fn (CatalogVariant $variant) => [
+                'id' => $variant->id,
+                'pack_size' => $variant->pack_size,
+                'merged_into_id' => $variant->merged_into_id,
+                'merge_decision_id' => $decisions['merge'][$variant->id] ?? null,
+            ])->all(),
             'store_differences' => $this->storeDifferences($variantIds),
             'possible_matches' => $this->matches->forFamily($family->id),
         ];

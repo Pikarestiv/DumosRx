@@ -237,6 +237,23 @@ class AdminCatalogControllerTest extends TestCase
         });
     }
 
+    public function test_a_variant_merge_can_be_undone_from_the_detail_merged_variants(): void
+    {
+        $w = $this->world();
+        $this->as('super_admin');
+        $merge = $this->postJson(self::BASE.'/variants/merge', ['absorbed_id' => $w['variant24'], 'survivor_id' => $w['variant12']])->assertCreated();
+
+        $detail = $this->getJson(self::BASE."/families/{$w['family']}")->assertOk();
+        $this->assertSame([$w['variant12']], collect($detail->json('variants'))->pluck('id')->all());
+        $this->assertSame([['id' => $w['variant24'], 'pack_size' => '24', 'merged_into_id' => $w['variant12'], 'merge_decision_id' => $merge->json('id')]], $detail->json('merged_variants'));
+
+        $this->deleteJson(self::BASE.'/decisions/'.$detail->json('merged_variants.0.merge_decision_id'))->assertOk();
+
+        $after = $this->getJson(self::BASE."/families/{$w['family']}")->assertOk();
+        $this->assertSame([], $after->json('merged_variants'));
+        $this->assertEqualsCanonicalizing([$w['variant12'], $w['variant24']], collect($after->json('variants'))->pluck('id')->all());
+    }
+
     public function test_responses_never_expose_price_cost_or_stock(): void
     {
         $w = $this->world();

@@ -54,7 +54,7 @@ class CatalogPossibleMatches
     {
         $variantIds = array_values(array_unique(array_merge(...array_column($rows, 'candidate_variant_ids') ?: [[]])));
         $known = $variantIds === [] ? collect() : DB::table('catalog_variants as v')->join('catalog_products as p', 'p.id', '=', 'v.catalog_product_id')
-            ->whereIn('v.id', $variantIds)->get(['v.id as variant_id', 'p.id as family_id', 'p.brand as family_name', 'v.pack_size'])->keyBy('variant_id');
+            ->whereIn('v.id', $variantIds)->whereNull('v.merged_into_id')->get(['v.id as variant_id', 'p.id as family_id', 'p.brand as family_name', 'v.pack_size'])->keyBy('variant_id');
 
         return array_map(function (array $row) use ($known) {
             $row['candidates'] = collect($row['candidate_variant_ids'])->filter(fn ($id) => $known->has($id))->map(fn ($id) => [

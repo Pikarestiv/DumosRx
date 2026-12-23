@@ -247,6 +247,18 @@ class CatalogQueryTest extends TestCase
         $this->assertSame([['variant_id' => $variant->id, 'family_id' => $family->id, 'family_name' => 'Panadol', 'pack_size' => '24']], $first['candidates']);
     }
 
+    public function test_merged_variants_are_never_offered_as_candidates(): void
+    {
+        $family = $this->family(['brand' => 'Panadol']);
+        $live = $this->variant($family, ['pack_size' => '12']);
+        $merged = $this->variant($family, ['pack_size' => '24', 'status' => 'merged', 'merged_into_id' => $live->id]);
+        CatalogMatch::create(['observation_id' => $this->observe('m1', ['name' => 'Candidate M'])->id, 'variant_id' => null, 'confidence' => 'possible', 'differences' => ['family' => ['strength'], 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => [$live->id, $merged->id]]]);
+
+        $row = $this->query()->possibleMatches(1)->items()[0];
+
+        $this->assertSame([$live->id], array_column($row['candidates'], 'variant_id'));
+    }
+
     private function seedPossible(int $n, $family, $variant): void
     {
         CatalogMatch::create(['observation_id' => $this->observe("c{$n}", ['name' => "Candidate {$n}"])->id, 'variant_id' => null, 'confidence' => 'possible', 'differences' => ['family' => ['strength'], 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => [$variant->id]]]);

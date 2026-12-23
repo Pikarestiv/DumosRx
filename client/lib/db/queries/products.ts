@@ -150,6 +150,7 @@ export async function getProductsWithStock(): Promise<POSProduct[]> {
       category_name: m.category_name || "",
       image_key: m.image_key ?? null,
       track_stock: tracksStock,
+      unit_tracking: tracksStock && (m.unit_tracking === "imei" || m.unit_tracking === "serial") ? m.unit_tracking : null,
       is_available: m.is_available !== 0,
       variant_group: m.variant_group ?? null,
       is_addon: m.is_addon === 1,

@@ -16,6 +16,7 @@ use App\Models\StorefrontPaymentIntent;
 use App\Models\User;
 use App\Services\OnlineOrders\OnlineOrderColumns;
 use App\Services\Payment\PaymentService;
+use App\Services\Units\UnitAvailability;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
@@ -39,19 +40,26 @@ class StorefrontCheckoutService
             ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>', $today))
             ->sum('quantity');
 
-        $committed = (float) OnlineOrderItem::where('product_id', $productId)
-            ->whereHas('order', fn ($q) => $q
-                ->where('store_id', $store->id)
-                ->where(fn ($q) => $q->where('order_status', 'pending')->when(
-                    OnlineOrderColumns::exist(),
-                    fn ($q) => $q->orWhere(fn ($q) => $q
-                        ->where('order_status', 'fulfilled')
-                        ->whereNull('sale_recorded_at')
-                        ->where('fulfilled_at', '>=', now()->subHours((int) config('dumos.storefront.unrecorded_reservation_hours', 24)))),
-                )))
-            ->sum('quantity');
+        $pending = $this->committedQuantity($store, $productId, fn ($q) => $q->where('order_status', 'pending'));
+        $unrecorded = OnlineOrderColumns::exist() ? $this->committedQuantity($store, $productId, fn ($q) => $q
+            ->where('order_status', 'fulfilled')
+            ->whereNull('sale_recorded_at')
+            ->where('fulfilled_at', '>=', now()->subHours((int) config('dumos.storefront.unrecorded_reservation_hours', 24))),
+        ) : 0.0;
 
-        return $inStock - $committed;
+        $quantitySide = $inStock - $pending - $unrecorded;
+        if (! UnitAvailability::enabled() || ! Product::whereKey($productId)->whereNotNull('unit_tracking')->exists()) {
+            return $quantitySide;
+        }
+
+        return min($quantitySide, app(UnitAvailability::class)->deviceSide($store->id, $productId, $pending));
+    }
+
+    private function committedQuantity(Store $store, string $productId, callable $status): float
+    {
+        return (float) OnlineOrderItem::where('product_id', $productId)
+            ->whereHas('order', fn ($q) => $q->where('store_id', $store->id)->where($status))
+            ->sum('quantity');
     }
 
     /**

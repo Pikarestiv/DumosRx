@@ -1,4 +1,5 @@
-import { query, transaction } from "@/lib/db/core";
+import { query } from "@/lib/db/core";
+import { atomically } from "@/lib/db/atomically";
 import { insert } from "@/lib/db/base-helpers";
 import { getBatchesForProduct, productTracksStock } from "@/lib/db/queries/inventory";
 import {
@@ -14,10 +15,16 @@ import type { FulfilmentSnapshot, OnlineOrder, SnapshotRow } from "@/lib/types/o
 import { saleLineLabel } from "@/lib/utils/sale-line-label";
 import { orderParentLinesFirst } from "@/lib/utils/sale-lines-hierarchy";
 import { generateId } from "@/lib/db/core";
+import type { SaleUnitPick } from "@/lib/db/queries/inventory-sale-units";
+import { getUnitStates } from "@/lib/db/queries/inventory-units-state";
 
 export const SNAPSHOT_SCHEMA_VERSION = 1;
 
 export const onlineTransactionNumber = (orderId: string) => `ONL-${orderId}`;
+
+export interface OnlineOrderUnitPick extends SaleUnitPick {
+  confirmedByUserId?: string | null;
+}
 
 export interface PlanOnlineOrderSaleParams {
   order: OnlineOrder;
@@ -26,6 +33,8 @@ export interface PlanOnlineOrderSaleParams {
   cashierId: string | null;
   recordShortfallAsOwed?: boolean;
   storeType: StoreType;
+  /** Devices per order line id, for unit-tracked products. */
+  unitPicks?: Record<string, OnlineOrderUnitPick[]>;
 }
 
 export class SnapshotRecordsMissingError extends Error {
@@ -106,6 +115,7 @@ export async function planOnlineOrderSale(p: PlanOnlineOrderSaleParams): Promise
     stock_movements: [],
     sale_services: [],
     stock_batches: [],
+    device_picks: [],
   };
 
   const saleItemIdFor = new Map<string, string>();
@@ -122,9 +132,26 @@ export async function planOnlineOrderSale(p: PlanOnlineOrderSaleParams): Promise
       recordShortfallAsOwed: p.recordShortfallAsOwed,
       productName: item.product ? saleLineLabel(item.product.name, item.product.strength, p.storeType) : null,
       parentLineId: item.parent_line_id ? saleItemIdFor.get(item.parent_line_id) ?? null : null,
+      units: p.unitPicks?.[item.id],
     }, ctx);
     saleItemIdFor.set(item.id, saleItemId);
     for (const { table, row } of rows) snapshot[table].push(row);
+  }
+
+  const picks = Object.values(p.unitPicks ?? {}).flat();
+  const states = new Map((await getUnitStates(picks.map((u) => u.id))).map((u) => [u.id, u]));
+  const devicePicks: SnapshotRow[] = [];
+  snapshot.device_picks = devicePicks;
+  for (const pick of picks) {
+    const unit = states.get(pick.id);
+    devicePicks.push({
+      inventory_unit_id: pick.id,
+      picked_by: pick.pickedBy,
+      confirmed_by_user_id: pick.confirmedByUserId ?? null,
+      imei_1: unit?.imei_1 ?? null,
+      imei_2: unit?.imei_2 ?? null,
+      serial_number: unit?.serial_number ?? null,
+    });
   }
 
   for (const line of order.service_items ?? []) {
@@ -146,6 +173,20 @@ export async function planOnlineOrderSale(p: PlanOnlineOrderSaleParams): Promise
 }
 
 const SNAPSHOT_TABLE_ORDER = ["stock_batches", "sale_items", "sale_item_batches", "stock_movements", "sale_services"] as const;
+
+export class SnapshotDevicesMissingError extends Error {
+  constructor() {
+    super("This till hasn't received the device records yet. Sync and try again.");
+    this.name = "SnapshotDevicesMissingError";
+  }
+}
+
+async function missingUnitIds(snapshot: FulfilmentSnapshot): Promise<string[]> {
+  const ids = [...new Set(snapshot.stock_movements.map((m) => m.inventory_unit_id).filter((v): v is string => typeof v === "string" && v !== ""))];
+  if (ids.length === 0) return [];
+  const found = new Set((await query<{ id: string }>(`SELECT id FROM inventory_units WHERE id IN (${ids.map(() => "?").join(", ")})`, ids)).map((r) => r.id));
+  return ids.filter((id) => !found.has(id));
+}
 
 async function missingBatchIds(snapshot: FulfilmentSnapshot): Promise<string[]> {
   const planned = new Set(snapshot.stock_batches.map((b) => String(b.id)));
@@ -176,8 +217,9 @@ export async function applySalePlan(snapshot: FulfilmentSnapshot): Promise<"appl
   const saleId = String(snapshot.sale.id);
   if (await rowExists("sales", saleId)) return "already_recorded";
   if ((await missingBatchIds(snapshot)).length > 0) throw new SnapshotRecordsMissingError();
+  if ((await missingUnitIds(snapshot)).length > 0) throw new SnapshotDevicesMissingError();
 
-  return transaction(async () => {
+  return atomically(async () => {
     if (await rowExists("sales", saleId)) return "already_recorded" as const;
     await insert("sales", stripServerKeys(snapshot.sale), { correlationId: saleId });
     for (const table of SNAPSHOT_TABLE_ORDER) {

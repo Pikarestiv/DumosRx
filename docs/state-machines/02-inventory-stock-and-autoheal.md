@@ -82,6 +82,8 @@ stateDiagram-v2
 
 ---
 
+- **Invariant (devices, 2026-12-23):** a unit-tracked product's devices (`inventory_units`) never carry a stored stock state. A device's `on_hand` is `(deleted ? 0 : 1) + Σ` of the ±1 movements carrying its `inventory_unit_id`, on the same batch log; registering writes no movement, and `unit_attribution` pairs net to zero on the batch. `identity_status` is server-owned identity, not stock. See `client/AGENTS.md`, "Individual device tracking", and `laravel-server/AGENTS.md`, "Individual devices: identity settlement and push rules".
+
 ## 6. Latent Edge-Case Bugs & Traps
 
 1. **Clock Desync Skipping Pull Deltas**: Server MySQL runs on EDT while Laravel writes UTC (Rule 7). Raw DB timestamp edits in the past cause sync pull to skip movement rows, resulting in `diverged` verdicts that auto-heal cannot resolve until movement log catches up.

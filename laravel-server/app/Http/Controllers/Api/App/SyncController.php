@@ -129,6 +129,7 @@ class SyncController extends Controller
         $rowWriter = app(PushRowWriter::class);
         $normalizer = app(PushPayloadNormalizer::class);
         $duplicateSales = new \App\Services\OnlineOrders\OnlineOrderDuplicateSaleGuard;
+        $unitRules = new \App\Services\Units\InventoryUnitPushRules;
         $currentUser = $request->user();
         $currentStoreId = $currentUser ? $this->ownership()->resolvePushStoreId($request, $currentUser) : null;
         UserDeviceTracker::touch($request, $currentUser, $currentStoreId);
@@ -206,6 +207,7 @@ class SyncController extends Controller
                     $clientNamedStoreId = ! empty($payload['store_id']);
 
                     $payload = $normalizer->normalizePushPayload($request, $change, $payload, $currentStoreId, $currentUser, $isSuperAdmin, $allowedStoreIds, $allowedUserIds, $ownerId);
+                    $payload = $unitRules->normalize($change['table_name'], $payload);
                     if ($change['table_name'] === 'purchase_orders') {
                         $payload = $lockFence->prepareOrderPayload($payload);
                     }
@@ -243,6 +245,16 @@ class SyncController extends Controller
                             'record_id' => $recordId,
                             'reason' => 'draft_locked',
                         ];
+
+                        continue;
+                    }
+
+                    $unitRefusal = $currentUser && ! $isSuperAdmin
+                        ? $unitRules->refusal($change['table_name'], $change['operation'], $payload, $recordId, $currentUser, $allowedStoreIds)
+                        : null;
+                    if ($unitRefusal !== null) {
+                        DB::commit();
+                        $failed[] = ['id' => $change['id'] ?? null, 'table_name' => $change['table_name'], 'record_id' => $recordId, 'reason' => $unitRefusal];
 
                         continue;
                     }
@@ -612,6 +624,7 @@ class SyncController extends Controller
                     $crossStoreGuard->commitChange($restamper);
                     $storelessProducts->commitChange();
                     $restamper->commitChange();
+                    $unitRules->remember($change['table_name'], $payload, $recordId);
                     $processed++;
                     DB::commit();
                 } catch (\Exception $e) {
@@ -636,6 +649,7 @@ class SyncController extends Controller
             }
 
             $deltaApplier->applyStockBatchDeltas($stockBatchDeltas, $failed, $isSuperAdmin ? null : $allowedStoreIds, $stockBatchInbound);
+            app(\App\Services\Units\UnitIdentityService::class)->settleUnits($unitRules->touchedUnitIds());
 
             $firstSyncedStore = $activity->touchStoreLastSyncAt($request);
 
@@ -736,6 +750,7 @@ class SyncController extends Controller
         $tables = ['products', 'stock_batches', 'categories', 'customers', 'suppliers', 'sales', 'sale_items', 'sale_item_batches', 'services', 'sale_services', 'return_services', 'stores', 'users', 'stock_movements', 'purchase_orders', 'purchase_order_items', 'expenses', 'payment_accounts', 'requested_products', 'supplier_payments', 'returns', 'return_items', 'prescriptions', 'prescription_items', 'loyalty_tiers', 'loyalty_redemption_options', 'stock_audits', 'held_transactions', 'loyalty_transactions', 'customer_payments', 'audit_logs', 'permission_groups'];
 
         $tables = LegacyServicesPullGate::tables($tables, $request->header('X-App-Version'));
+        $tables = \App\Services\Sync\LegacyInventoryUnitsPullGate::tables($tables, $request->header('X-App-Version'));
 
         $isStoresOnlyOverride = app(SyncGate::class)->isStoresOnlySetupOverridePull($request, $lastSyncedMap);
         if ($isStoresOnlyOverride) {
@@ -942,6 +957,7 @@ class SyncController extends Controller
             'loyalty_transactions' => \App\Models\LoyaltyTransaction::class,
             'customer_payments' => \App\Models\CustomerPayment::class,
             'product_addons' => ProductAddon::class,
+            'inventory_units' => \App\Models\InventoryUnit::class,
         ];
 
         return $map[$tableName] ?? null;

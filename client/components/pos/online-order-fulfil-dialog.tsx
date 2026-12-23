@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle, Loader2, WifiOff } from "lucide-react";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
@@ -14,6 +14,9 @@ import { useOnlineOrderFulfilment } from "@/lib/hooks/use-online-order-fulfilmen
 import { UNKNOWN_RESULT_MESSAGE } from "@/lib/online-orders/claim-messages";
 import { describeStockGap } from "@/lib/online-orders/stock-gaps";
 import type { OnlineOrder } from "@/lib/types/online-order";
+import type { OnlineOrderUnitPick } from "@/lib/online-orders/sale-plan";
+import { useAuth } from "@/lib/context/auth-context";
+import { OnlineOrderDevicePicks } from "./online-order-device-picks";
 
 interface Props {
   order: OnlineOrder | null;
@@ -29,6 +32,8 @@ export function OnlineOrderFulfilDialog({ order, takeover, onClose }: Props) {
   const { canSeeQuantities } = useStockVisibility();
   const capsClass = useUppercaseDisplayClass();
   const startedFor = useRef<string | null>(null);
+  const { user } = useAuth();
+  const [picks, setPicks] = useState<Record<string, (OnlineOrderUnitPick & { label: string })[]>>({});
 
   useEffect(() => {
     if (order && startedFor.current !== order.id) {
@@ -47,11 +52,15 @@ export function OnlineOrderFulfilDialog({ order, takeover, onClose }: Props) {
   }, [phase.name, close, onClose]);
 
   const dismiss = () => {
+    setPicks({});
     close();
     onClose();
   };
 
   const held = phase.name === "held" ? phase : null;
+  const deviceLines = held && order ? order.items.filter((i) => held.deviceLineIds.includes(i.id)) : [];
+  const devicesComplete = deviceLines.every((l) => (picks[l.id]?.length ?? 0) === Number(l.quantity));
+  const unitPicks = Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, v.map(({ label: _l, ...p }) => p)]));
   const holdEnds = held ? formatDateSafe(new Date(held.claim.holdEndsAt).toISOString(), "HH:mm", "") : "";
 
   return (
@@ -85,6 +94,9 @@ export function OnlineOrderFulfilDialog({ order, takeover, onClose }: Props) {
                 </ul>
               </div>
             )}
+            {deviceLines.length > 0 && storeProfile?.id && (
+              <OnlineOrderDevicePicks lines={deviceLines} storeId={storeProfile.id} packerId={user?.id ?? null} picks={picks} onChange={setPicks} />
+            )}
             {held.connectionLost && (
               <p className="flex items-start gap-2 text-destructive" role="alert">
                 <WifiOff className="h-4 w-4 mt-0.5 shrink-0" />
@@ -111,8 +123,8 @@ export function OnlineOrderFulfilDialog({ order, takeover, onClose }: Props) {
           {held && (
             <Button
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
-              disabled={held.lapsed || held.connectionLost}
-              onClick={() => void confirm()}
+              disabled={held.lapsed || held.connectionLost || !devicesComplete}
+              onClick={() => void confirm(deviceLines.length ? unitPicks : undefined).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Could not record the devices"))}
             >
               <CheckCircle className="mr-2 h-4 w-4" />
               {held.gaps.length > 0 ? "Fulfil anyway" : "Confirm fulfilment"}

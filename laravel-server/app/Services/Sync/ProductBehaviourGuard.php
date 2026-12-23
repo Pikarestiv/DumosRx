@@ -39,7 +39,29 @@ class ProductBehaviourGuard
             $corrected = true;
         }
 
+        if ($this->normalizesUnitTracking($model)) {
+            $corrected = true;
+        }
+
         return $corrected;
+    }
+
+    /** Device tracking (device-tracking design 4.2): 'imei', 'serial' or null, and never on an untracked product. */
+    private function normalizesUnitTracking(Model $model): bool
+    {
+        $raw = $model->getAttribute('unit_tracking');
+        if ($raw === null) {
+            return false;
+        }
+
+        $normal = in_array($raw, ['imei', 'serial'], true) && $model->getAttribute('track_stock') !== false ? $raw : null;
+        if ($normal === $raw) {
+            return false;
+        }
+
+        $model->setAttribute('unit_tracking', $normal);
+
+        return true;
     }
 
     private function normalizesVariantGroup(Model $model): bool

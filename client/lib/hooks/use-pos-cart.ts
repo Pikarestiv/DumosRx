@@ -100,6 +100,10 @@ export function usePOSCart(products: Product[]) {
 
       const currentItem = cart.find((item) => item.id === id);
       if (!currentItem) return;
+      if (currentItem.unit_picks && newQuantity !== currentItem.unit_picks.length) {
+        toast.info("Scan or pick each device to change how many are sold.");
+        return;
+      }
       if (currentItem.item_type === "service") {
         setCart((prev) => applyCartQuantityUpdate(prev, id, newQuantity));
         return;
@@ -219,7 +223,11 @@ export function usePOSCart(products: Product[]) {
       }
 
       const untracked = product.track_stock === false;
-      const newLines = buildConfiguredCartLines(product, options, buildNewCartItem);
+      const configured = buildConfiguredCartLines(product, options, buildNewCartItem);
+      const unitPicks = options?.unitPicks;
+      const newLines = unitPicks
+        ? configured.map((line, i) => (i === 0 ? { ...line, quantity: unitPicks.length, unit_picks: unitPicks } : line))
+        : configured;
 
       if (!options?.isSpotSourced) {
         const currentDemand = sumTrackedDemandByProduct(cart);

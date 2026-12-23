@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api/client";
-import { execute, logAction, query, transaction } from "@/lib/db/core";
+import { execute, logAction, query } from "@/lib/db/core";
+import { atomically } from "@/lib/db/atomically";
 import { softDelete } from "@/lib/db/base-helpers";
 import { rewindPullWindow } from "@/lib/db/sync-engine/pull-window";
 import { QUANTITY_ONLY_BATCH_KEYS } from "@/lib/db/sync-engine/pull-apply";
@@ -34,7 +35,7 @@ export async function findLocalPhantoms(storeId: string): Promise<DuplicateSaleE
 }
 
 async function purgeLocally(saleId: string, storeId: string): Promise<Record<string, number>> {
-  return transaction(async () => {
+  return atomically(async () => {
     const saleItems = await ids("SELECT id FROM sale_items WHERE sale_id = ? AND _deleted = 0", [saleId]);
     const rows: Record<string, string[]> = {
       sale_item_batches: saleItems.length ? await ids(`SELECT id FROM sale_item_batches WHERE sale_item_id IN (${placeholders(saleItems)}) AND _deleted = 0`, saleItems) : [],

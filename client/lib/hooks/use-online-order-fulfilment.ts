@@ -10,7 +10,8 @@ import { queryKeys } from "@/lib/query-keys";
 import type { FulfilmentSnapshot, OnlineOrder, OnlineOrderClaim } from "@/lib/types/online-order";
 import { OFFLINE_MESSAGE, isNoAnswer, readApiFailure, refusalMessage } from "@/lib/online-orders/claim-messages";
 import { completeAndApply, readPendingComplete, resolvePendingComplete } from "@/lib/online-orders/fulfilment";
-import { planOnlineOrderSale } from "@/lib/online-orders/sale-plan";
+import { planOnlineOrderSale, type OnlineOrderUnitPick } from "@/lib/online-orders/sale-plan";
+import { productUnitTracking } from "@/lib/db/queries/inventory-units-register";
 import { findOnlineOrderStockGaps, type OnlineOrderStockGap } from "@/lib/online-orders/stock-gaps";
 
 export const RENEW_EVERY_MS = 60_000;
@@ -26,7 +27,7 @@ export interface HeldClaim {
 export type FulfilmentPhase =
   | { name: "idle" }
   | { name: "claiming" }
-  | { name: "held"; claim: HeldClaim; snapshot: FulfilmentSnapshot; gaps: OnlineOrderStockGap[]; connectionLost: boolean; lapsed: boolean }
+  | { name: "held"; claim: HeldClaim; snapshot: FulfilmentSnapshot | null; gaps: OnlineOrderStockGap[]; connectionLost: boolean; lapsed: boolean; deviceLineIds: string[] }
   | { name: "completing"; claim: HeldClaim }
   | { name: "unknown" }
   | { name: "done" }
@@ -53,6 +54,7 @@ export function useOnlineOrderFulfilment(order: OnlineOrder | null) {
   const [phase, setPhase] = useState<FulfilmentPhase>({ name: "idle" });
   const lastActivity = useRef(0);
   const heldToken = useRef<string | null>(null);
+  const plannedOrder = useRef<OnlineOrder | null>(null);
 
   const refreshLists = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.onlineOrders.list(storeId).queryKey });
@@ -88,26 +90,34 @@ export function useOnlineOrderFulfilment(order: OnlineOrder | null) {
       heldToken.current = held.token;
       const claimedOrder = claim.order ?? order;
       const gaps = await findOnlineOrderStockGaps(claimedOrder);
-      const snapshot = await planOnlineOrderSale({
-        order: claimedOrder,
-        saleId: held.saleId,
-        storeId,
-        cashierId: userId,
-        recordShortfallAsOwed: canSellWithoutStock,
-        storeType,
-      });
+      const deviceLineIds: string[] = [];
+      for (const item of claimedOrder.items) if (await productUnitTracking(item.product_id)) deviceLineIds.push(item.id);
+      const snapshot = deviceLineIds.length
+        ? null
+        : await planOnlineOrderSale({ order: claimedOrder, saleId: held.saleId, storeId, cashierId: userId, recordShortfallAsOwed: canSellWithoutStock, storeType });
+      plannedOrder.current = claimedOrder;
       lastActivity.current = Date.now();
-      setPhase({ name: "held", claim: held, snapshot, gaps, connectionLost: false, lapsed: false });
+      setPhase({ name: "held", claim: held, snapshot, gaps, connectionLost: false, lapsed: false, deviceLineIds });
     } catch (error) {
       const failure = readApiFailure(error);
       setPhase({ name: "refused", code: failure.code, message: isNoAnswer(failure) ? OFFLINE_MESSAGE : refusalMessage(failure) });
     }
   }, [order, storeId, userId, canSellWithoutStock, storeType, refreshLists]);
 
-  const confirm = useCallback(async () => {
+  const confirm = useCallback(async (unitPicks?: Record<string, OnlineOrderUnitPick[]>) => {
     if (phase.name !== "held" || !order || !storeId || phase.lapsed || phase.connectionLost) return;
-    setPhase({ name: "completing", claim: phase.claim });
-    const outcome = await completeAndApply(storeId, order.id, phase.claim.token, phase.snapshot);
+    const held = phase;
+    setPhase({ name: "completing", claim: held.claim });
+    let snapshot = held.snapshot;
+    if (!snapshot) {
+      try {
+        snapshot = await planOnlineOrderSale({ order: plannedOrder.current ?? order, saleId: held.claim.saleId, storeId, cashierId: userId, recordShortfallAsOwed: canSellWithoutStock, storeType, unitPicks });
+      } catch (error) {
+        setPhase(held);
+        throw error;
+      }
+    }
+    const outcome = await completeAndApply(storeId, order.id, held.claim.token, snapshot);
     heldToken.current = null;
     if (outcome.kind === "recorded") {
       refreshLists();
@@ -116,7 +126,7 @@ export function useOnlineOrderFulfilment(order: OnlineOrder | null) {
     if (outcome.kind === "unknown") return setPhase({ name: "unknown" });
     refreshLists();
     setPhase({ name: "refused", code: outcome.failure.code, message: outcome.message });
-  }, [phase, order, storeId, refreshLists]);
+  }, [phase, order, storeId, refreshLists, userId, canSellWithoutStock, storeType]);
 
   const retryUnknown = useCallback(async () => {
     if (!storeId) return;

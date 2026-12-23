@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Services\OnlineOrders;
+
+use App\Exceptions\OnlineOrderRefusal;
+use App\Models\InventoryUnit;
+use App\Models\OnlineOrder;
+use App\Models\Product;
+use App\Models\User;
+use App\Services\Units\UnitAvailability;
+use App\Services\Units\UnitStock;
+
+/**
+ * Device lines in a `complete` snapshot (online-order design 5.3, device-tracking design 6.8):
+ * a structural 422, then a 409 `unit_unavailable` per device, under locks on each unit in id order.
+ */
+class FulfilmentDeviceValidator
+{
+    private const PICKED_BY = ['scan', 'typed', 'list'];
+
+    public function __construct(private readonly UnitStock $stock, private readonly UnitAvailability $availability) {}
+
+    public function validate(OnlineOrder $order, array $snapshot, OnlineOrderActor $actor): void
+    {
+        if (! UnitAvailability::enabled()) {
+            return;
+        }
+        $tracked = Product::whereIn('id', $order->items->pluck('product_id'))->whereNotNull('unit_tracking')->pluck('id')->all();
+        $picks = collect($snapshot['device_picks'] ?? [])->keyBy('inventory_unit_id');
+        $unitMovements = collect($snapshot['stock_movements'])->filter(fn ($m) => ! empty($m['inventory_unit_id']));
+        if ($tracked === [] && $unitMovements->isEmpty()) {
+            return;
+        }
+
+        foreach ($tracked as $productId) {
+            $expected = (int) $order->items->where('product_id', $productId)->sum('quantity');
+            $named = $unitMovements->where('product_id', $productId);
+            if ($named->count() !== $expected || $named->pluck('inventory_unit_id')->unique()->count() !== $expected
+                || $named->contains(fn ($m) => (int) $m['quantity'] !== -1 || ($m['movement_type'] ?? null) !== 'sale')) {
+                $this->refuse('Each device line needs exactly one sale movement per device, with no device repeated.');
+            }
+        }
+
+        $ids = $unitMovements->pluck('inventory_unit_id')->unique()->sort()->values();
+        $units = InventoryUnit::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $held = $this->availability->heldBySnapshots($order->store_id, $order->id);
+
+        foreach ($unitMovements as $movement) {
+            $unit = $units->get($movement['inventory_unit_id']);
+            if (! $unit || $unit->store_id !== $order->store_id || $unit->product_id !== ($movement['product_id'] ?? null) || ! in_array($unit->product_id, $tracked, true)) {
+                $this->refuse('A device in the sale is not this order\'s product in this store.');
+            }
+            $pick = $picks->get($unit->id);
+            $this->checkPick($pick, $order, $actor, $unit);
+            $this->checkState($unit, $order, $pick, $held);
+        }
+    }
+
+    private function checkPick(?array $pick, OnlineOrder $order, OnlineOrderActor $actor, InventoryUnit $unit): void
+    {
+        if (! $pick || ! in_array($pick['picked_by'] ?? null, self::PICKED_BY, true)) {
+            $this->refuse('Each device needs a pick record saying how it was picked.');
+        }
+        if ($pick['picked_by'] !== 'typed') {
+            return;
+        }
+        $confirmer = isset($pick['confirmed_by_user_id']) ? User::find($pick['confirmed_by_user_id']) : null;
+        $packer = $order->claimed_by_user_id ?? $actor->user->id;
+        $belongs = $confirmer && ($confirmer->id === $actor->store->user_id || $confirmer->store_id === $order->store_id);
+        if (! $belongs || $confirmer->id === $packer || ! ($confirmer->id === $actor->store->user_id || OnlineOrderActor::holds($confirmer, 'manage_online_store'))) {
+            $this->refuse('A typed IMEI or serial needs a manager, other than the packer, to confirm it.');
+        }
+        OnlineOrderAudit::log('ONLINE_ORDER_DEVICE_TYPED_ENTRY', $order, $actor, ['inventory_unit_id' => $unit->id, 'packer_user_id' => $packer, 'confirmed_by_user_id' => $confirmer->id]);
+    }
+
+    private function checkState(InventoryUnit $unit, OnlineOrder $order, ?array $pick, array $held): void
+    {
+        $name = $unit->imei_1 ? "IMEI {$unit->imei_1}" : "S/N {$unit->serial_number}";
+        $reason = match (true) {
+            $unit->identity_status !== 'verified' => 'is waiting for the cloud check or under review',
+            ! $this->stock->isLive($unit) => 'is no longer in stock',
+            isset($held[$unit->id]) => 'is in another online order that was already fulfilled',
+            ($pick['picked_by'] ?? null) !== 'scan' && $this->availability->hasUnattributedShortfall($order->store_id, $unit->product_id) => 'was not confirmed at the last count; scan it to sell',
+            default => null,
+        };
+        if ($reason !== null) {
+            throw new OnlineOrderRefusal('unit_unavailable', "{$name} ({$unit->product?->name}) {$reason}. Pick another device.", 409, ['inventory_unit_id' => $unit->id]);
+        }
+    }
+
+    private function refuse(string $message): never
+    {
+        throw new OnlineOrderRefusal('invalid_snapshot', $message, 422);
+    }
+}

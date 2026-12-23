@@ -26,6 +26,7 @@ const FORCE_SYNC_TABLES = [
   "loyalty_transactions",
   "feedback",
   "stock_movements",
+  "inventory_units",
   "payment_accounts",
   "system_configs",
   "services",

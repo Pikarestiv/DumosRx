@@ -10,6 +10,8 @@ import {
   getOrCreateTargetBatchForProduct,
   getProductStockQuantity,
 } from "./inventory-batches";
+import { productUnitTracking } from "./inventory-units-register";
+import { NEEDS_ATTRIBUTION_STATUS } from "./inventory-units-attribution";
 
 export async function createStockMovement(movement: {
   id: string;
@@ -141,6 +143,7 @@ export async function submitStockAudit(
         batchNumberPrefix: "AUDIT",
         performedBy,
         correlationId,
+        shortfallStatus: diff < 0 && (await productUnitTracking(item.productId)) ? NEEDS_ATTRIBUTION_STATUS : null,
       });
     }
 
@@ -159,6 +162,8 @@ interface StockAdjustmentDelta {
   batchNumberPrefix: string;
   performedBy: string | null;
   correlationId?: string;
+  /** Unit-tracked count shortfall: which devices left is attributed later (device-tracking design 6.6). */
+  shortfallStatus?: string | null;
 }
 
 // The one implementation of "move a product's on-hand stock by `delta`, spread across its batches, leaving a stock_movements trail".
@@ -174,6 +179,7 @@ async function applyStockAdjustmentDelta({
   batchNumberPrefix,
   performedBy,
   correlationId,
+  shortfallStatus = null,
 }: StockAdjustmentDelta) {
   if (delta === 0) return;
 
@@ -222,6 +228,7 @@ async function applyStockAdjustmentDelta({
       reference_type: referenceType,
       performed_by: performedBy || null,
       movement_date: new Date().toISOString(),
+      ...(shortfallStatus ? { status: shortfallStatus } : {}),
     }, { correlationId });
     remaining -= deductQty;
   }
@@ -247,6 +254,7 @@ async function applyStockAdjustmentDelta({
         reference_type: referenceType,
         performed_by: performedBy || null,
         movement_date: new Date().toISOString(),
+        ...(shortfallStatus ? { status: shortfallStatus } : {}),
       }, { correlationId });
     }
   }

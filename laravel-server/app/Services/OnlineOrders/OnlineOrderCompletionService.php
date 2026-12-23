@@ -15,6 +15,7 @@ class OnlineOrderCompletionService
         private readonly OnlineOrderClaimService $claims,
         private readonly FulfilmentSnapshotValidator $validator,
         private readonly OnlineOrderTransitions $transitions,
+        private readonly FulfilmentDeviceValidator $devices,
     ) {}
 
     /** @return array{order: OnlineOrder, snapshot: array, replayed: bool} */
@@ -31,6 +32,7 @@ class OnlineOrderCompletionService
             $this->claims->assertToken($order, $token);
             $order->load(['items', 'serviceItems']);
             $valid = $this->validator->validate($order, $snapshot);
+            $this->devices->validate($order, $valid, $actor);
             $valid['claim_token_hash'] = hash('sha256', $token);
 
             $order->forceFill([

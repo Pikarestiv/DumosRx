@@ -38,6 +38,7 @@ class PullTenantScope
             'stock_movements' => $query->whereIn('store_id', $storeIds),
             'supplier_payments' => $query->whereIn('store_id', $storeIds),
             'services' => $query->whereIn('store_id', $storeIds),
+            'inventory_units' => $query->whereIn('store_id', $storeIds),
             'sale_items' => $query->whereIn('sale_id', $this->tenantSaleIds($storeIds)),
             'sale_services' => $query->whereIn('sale_id', $this->tenantSaleIds($storeIds)),
             'return_items' => $query->whereIn('return_id', \App\Models\SaleReturn::withTrashed()->select('id')->whereIn('store_id', $storeIds)),

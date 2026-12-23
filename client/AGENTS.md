@@ -7886,6 +7886,70 @@ no stock movement (`online-order-sale-plan.test.ts`). An older till that
 fulfils a mixed order records the sale at the order's full total but without
 the service lines.
 
+## Individual device tracking (IMEI and serial, 2026-12-23, Phase 1 foundation)
+
+Design: `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`.
+`products.unit_tracking` (`'imei'` / `'serial'` / null, set under Stock in
+the product form, never for restaurants or add-ons) turns a product into
+devices. Each device is an `inventory_units` row (synced, store-scoped, rank
+2 in the push order); `store_id`, `product_id` and `stock_batch_id` never
+change. Registering writes no movement. Every exit or re-entry is a ±1
+`stock_movements` row carrying `inventory_unit_id`, so a device's state is
+derived (`lib/db/queries/inventory-units-state.ts`): `on_hand = (deleted ? 0
+: 1) + Σ movements`, the last exit movement names why it left, a device named
+as another's `source_unit_id` is superseded. `identity_status` is written by
+the server (the till only writes NULL on register or identifier edit);
+verified means `'verified'`, synced and not queued, or a transfer
+continuation of a verified device with the same identifiers. Unconfirmed
+means the product has a `needs_attribution` count movement in the store:
+such a device sells by scan only.
+
+- **Register** (`inventory-units-register.ts`): normalised identifiers
+  (`lib/units/identifier-normalise.ts`, mirrored on the server), Luhn as a
+  warning the user confirms, blocked when live on this till, capped at the
+  batch's unregistered capacity. Product details show a Devices section with
+  Register devices (scan, paste, dual-SIM pairing).
+- **Sell** (`inventory-sale-units.ts`): a cart line carries `unit_picks`
+  (`{id, pickedBy}`); `recordSaleItemStock({ units })` skips FEFO and writes
+  one `'sale'` −1 per device at its batch cost, re-checking each device in the
+  same transaction. `writeSaleTransaction` refuses a unit-tracked line without
+  one pick per unit (`UnitRequiredError`), except spot-sourced lines. Adding a
+  tracked product opens `DevicePickerDialog`; a POS scan that matches no
+  barcode is looked up as an IMEI or serial (`use-pos-device-scan.ts`).
+  Device lines can't change quantity by +/-.
+- **Transfer** (`stock-transfer-units.ts`): `transferStock({ unitIds })` is
+  required for tracked products; one `transfer_out` per device, and the
+  destination gets a continuing row (`source_unit_id`, same identifiers,
+  `registered_via = 'transfer'`). `createDestProduct` copies `unit_tracking`.
+- **Returns** (`inventory-units-returns.ts`): `'return'` +1 per device, plus
+  `'adjustment'` −1 `Damage: …` for faulty ones, only for devices on that sale.
+- **Counts and attribution** (`inventory-units-attribution.ts`): a cycle-count
+  shortfall on a tracked product is written with `status =
+  'needs_attribution'`; `attributeShortfall()` ticks the missing devices as
+  `unit_attribution` pairs (+1 no unit, −1 unit; the batch nets to zero) and
+  marks the source `attributed`. `reassignSale()` moves a sold-twice exit to
+  the device that really left. `unit_attribution` is in
+  `HIDDEN_MOVEMENT_TYPES`.
+- **Online orders**: the fulfil dialog asks for each tracked line's devices
+  (`OnlineOrderDevicePicks`); a fast keystroke burst counts as a scan, a typed
+  number needs a manager other than the packer to confirm with their PIN. The
+  plan carries the device movements and `device_picks` (identifiers as
+  committed); recovery refuses with `SnapshotDevicesMissingError` when a
+  device hasn't reached this till.
+- **Units needing attention** (`DeviceAttentionPanel`, product details, for
+  `adjust_stock_counts`): "Which devices are missing?" for an open count
+  shortfall, and Reassign for a device recorded as sold twice.
+- **Not built yet** (Phase 1 remainder): Identify and sell at the POS
+  (registering an unknown device mid-sale), receipt IMEI/serial lines, the
+  return dialog's device ticks and "identify the returned unit", the transfer
+  dialog's device picker, the count done summary's link to the attention
+  panel, the device conflicts screen (fix number, remove, merge, serial
+  "different devices", IMEI override), Find IMEI on Inventory and the device
+  timeline, and the device alert email setting UI. Until the transfer and
+  return dialogs pass devices, `transferStock` refuses a tracked product
+  without `unitIds` and a tracked line can only be returned through
+  `recordUnitReturns`.
+
 ## Publishing products to the online storefront
 
 `products.show_online` defaults **on** since storefront Phase 1 (2026-11-02);

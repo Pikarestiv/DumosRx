@@ -9,6 +9,8 @@ interface Params {
   setSearchTerm: (term: string) => void;
   addToCart: (product: POSProduct) => boolean | void;
   onMultipleMatches?: (matches: POSProduct[], scannedBarcode: string) => void;
+  /** Tried when no barcode matches, e.g. a device's IMEI or serial; resolves true when it handled the code. */
+  onUnknownCode?: (code: string) => Promise<boolean>;
 }
 
 /** Barcode-scan handling for the POS search box: Enter-to-scan and the shared scan-success lookup. */
@@ -18,6 +20,7 @@ export function usePOSScan({
   setSearchTerm,
   addToCart,
   onMultipleMatches,
+  onUnknownCode,
 }: Params) {
   const displayName = useDisplayName();
 
@@ -47,6 +50,11 @@ export function usePOSScan({
           `Multiple items have this barcode. Added ${displayName(matches[0].name)}.`,
         );
       }
+    } else if (onUnknownCode) {
+      void onUnknownCode(scannedBarcode.trim()).then((handled) => {
+        setSearchTerm("");
+        if (!handled) toast.error(`No product found for barcode: ${scannedBarcode}`);
+      });
     } else {
       toast.error(`No product found for barcode: ${scannedBarcode}`);
     }

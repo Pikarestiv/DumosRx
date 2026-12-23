@@ -651,6 +651,9 @@ class DashboardService
                             Log::info("Clearing stock movements for user's stock batches: {$userId}");
                             StockMovement::whereIn('stock_batch_id', $batchIds)->delete();
                         }
+                        if (Schema::hasTable('inventory_units') && $batchIds->isNotEmpty()) {
+                            DB::table('inventory_units')->whereIn('stock_batch_id', $batchIds)->delete();
+                        }
                         if (Schema::hasTable('sale_item_batches') && $batchIds->isNotEmpty()) {
                             Log::info("Clearing sale item batches for user's stock batches: {$userId}");
                             DB::table('sale_item_batches')->whereIn('stock_batch_id', $batchIds)->delete();

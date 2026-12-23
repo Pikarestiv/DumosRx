@@ -1,3 +1,4 @@
+import { continueUnitsAtDestination, drawUnitsForTransfer } from "./stock-transfer-units";
 import {
   query,
   insert,
@@ -39,6 +40,8 @@ export interface StockTransferParams {
   // The initiating user's role.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-stock-transfers-ts-L26
   initiatedByRole?: string;
+  /** Unit-tracked products: the exact devices moving, one per unit of quantity. */
+  unitIds?: string[];
 }
 
 export interface StockTransferResult {
@@ -122,8 +125,12 @@ export async function transferStock(
       throw new Error("Product not found in the source store");
     }
 
-    const batches = await getAvailableSourceBatches(productId, sourceStoreId);
-    const totalAvailable = batches.reduce((sum, b) => sum + b.quantity, 0);
+    const unitIds = params.unitIds ?? [];
+    if (sourceProduct.unit_tracking && unitIds.length !== quantity) {
+      throw new Error("Pick each device to transfer.");
+    }
+    const batches = sourceProduct.unit_tracking ? [] : await getAvailableSourceBatches(productId, sourceStoreId);
+    const totalAvailable = sourceProduct.unit_tracking ? quantity : batches.reduce((sum, b) => sum + b.quantity, 0);
     if (totalAvailable < quantity) {
       throw new Error(
         `Insufficient stock: only ${totalAvailable} unit(s) available, requested ${quantity}`,
@@ -136,7 +143,15 @@ export async function transferStock(
     let remaining = quantity;
     let totalCost = 0;
     let earliestExpiry: string | null = null;
-    const drawn: { batchId: string; qty: number; cost: number }[] = [];
+    const drawn: { batchId: string; qty: number; cost: number; unitId?: string }[] = [];
+    if (sourceProduct.unit_tracking) {
+      for (const d of await drawUnitsForTransfer(unitIds, productId, sourceStoreId)) {
+        drawn.push(d);
+        totalCost += d.cost;
+        if (d.expiry && (!earliestExpiry || d.expiry < earliestExpiry)) earliestExpiry = d.expiry;
+      }
+      remaining = 0;
+    }
 
     for (const batch of batches) {
       if (remaining <= 0) break;
@@ -186,6 +201,7 @@ export async function transferStock(
           product_id: productId,
           stock_batch_id: d.batchId,
           movement_type: "transfer_out",
+          ...(d.unitId ? { inventory_unit_id: d.unitId } : {}),
           quantity: -Math.abs(d.qty),
           unit_cost: d.cost,
           total_cost: roundMoney(d.cost * d.qty),
@@ -220,6 +236,10 @@ export async function transferStock(
       },
       { storeId: destStoreId },
     );
+
+    if (sourceProduct.unit_tracking) {
+      await continueUnitsAtDestination({ unitIds, destProductId, destBatchId, destStoreId, transferId, performedBy });
+    }
 
     return {
       transferId,

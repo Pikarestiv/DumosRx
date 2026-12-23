@@ -4,6 +4,7 @@ import { roundMoney } from "@/lib/utils/pos-calculations";
 import { BACKORDER_REASON, BACKORDER_REFERENCE_TYPE, OVERSELL_COMPENSATION_REASON, OVERSELL_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
 import { movementLogIsComplete } from "@/lib/db/sync-engine/stock-auto-heal";
 import { getLastPurchaseCost } from "./products";
+import { planUnitLineRows, type SaleUnitPick } from "./inventory-sale-units";
 import {
   getBatchesForProduct,
   getAnyActiveBatchForProduct,
@@ -31,6 +32,8 @@ interface RecordSaleItemStockParams {
   parentLineId?: string | null;
   /** Stamped on every planned row; left unset, insert() scopes rows to the active store. */
   storeId?: string | null;
+  /** Unit-tracked line: the exact devices sold, which replaces FEFO. */
+  units?: SaleUnitPick[];
 }
 
 export type SaleRowTable = "stock_batches" | "sale_items" | "sale_item_batches" | "stock_movements";
@@ -140,7 +143,9 @@ export async function planSaleItemStock(
     rows.push({ table, row: { ...base, ...row, id } });
     return id;
   };
-  const saleItemId = await planLineRows(params, ctx, push);
+  const saleItemId = params.units && params.units.length > 0
+    ? await planUnitLineRows({ ...params, units: params.units }, ctx, push)
+    : await planLineRows(params, ctx, push);
   return { saleItemId, rows };
 }
 
@@ -293,9 +298,10 @@ async function planLineRows({
   const compensate =
     !recordShortfallAsOwed && shortfallByBatchId.size > 0 && (await movementLogIsComplete());
   for (const [batchId, deduction] of deductionByBatchId) {
-    const before = batchById.get(batchId)?.quantity ?? 0;
+    const touched = batchById.get(batchId);
+    const before = touched?.quantity ?? 0;
     ctx.consumed.set(batchId, (ctx.consumed.get(batchId) ?? 0) + deduction);
-    if (Math.max(0, before - deduction) !== before) ctx.lastTouched.set(productId, batchById.get(batchId)!);
+    if (touched && Math.max(0, before - deduction) !== before) ctx.lastTouched.set(productId, touched);
     push("sale_item_batches", {
       sale_item_id: saleItemId,
       stock_batch_id: batchId,

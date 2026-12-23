@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useState } from "react";
-import { PhantomSaleBanner } from "./phantom-sale-banner";
+import { PosDevicePanels } from "./pos-device-panels";
 import { useSearchParams } from "next/navigation";
 import type { SaleWithDetails } from "@/lib/types/sale";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -102,6 +102,7 @@ export function POSSystem() {
     isPrescriptionLocked,
     handleEditPrescription,
     handleAddToCart,
+    addToCart,
     addServiceToCart,
     spotSourceProduct,
     setSpotSourceProduct,
@@ -186,7 +187,7 @@ export function POSSystem() {
               : undefined
           }
         />
-        <PhantomSaleBanner />
+        <PosDevicePanels cart={cart} addToCart={addToCart} />
 
         <div className="p-4 sm:p-6 sm:pt-3 sm:py-4 flex-1 overflow-hidden flex flex-col">
           <Tabs

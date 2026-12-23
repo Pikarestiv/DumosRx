@@ -13,6 +13,7 @@ import type { Sale, SaleWithDetails, SaleItemDetail } from "@/lib/types/sale";
 import { getStoredUser } from "@/lib/storage-keys";
 import { roundMoney } from "@/lib/utils/pos-calculations";
 import { resellerPatchAfterReturn } from "@/lib/utils/reseller-return-adjustment";
+import { returnSaleLineDevices } from "@/lib/db/queries/inventory-units-returns";
 
 export type ReturnableItem = SaleItemDetail & {
   returnQuantity: number;
@@ -103,7 +104,16 @@ export function useProcessReturnMutation() {
             subtotal: roundMoney(item.unit_price * totalReturnQty * capScale),
           });
 
-          await recordReturnDisposition({
+          const deviceLine = await returnSaleLineDevices({
+            saleId: sale.id,
+            productId: item.product_id,
+            returnId,
+            quantity: totalReturnQty,
+            discardQuantity: discardQty,
+            damageReason: item.discardReason,
+            performedBy: dumosUser?.id ?? null,
+          });
+          if (!deviceLine) await recordReturnDisposition({
             saleItemId: item.id,
             productId: item.product_id,
             costPrice: item.cost_price || 0,

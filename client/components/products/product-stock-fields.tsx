@@ -6,6 +6,7 @@ import { cn, formatMetricCurrency, getCurrencySymbol } from "@/lib/utils";
 import { profitPerSale } from "./add-product-form-state";
 import { CurrencyInput } from "./currency-input";
 import { ProductPackagingFields } from "./product-packaging-fields";
+import { ProductUnitTrackingField } from "./product-unit-tracking-field";
 import type { Product } from "./types";
 
 interface Props {
@@ -65,6 +66,9 @@ export function ProductStockFields({ formData, onInputChange }: Props) {
         <p className="text-xs text-muted-foreground">Sell or adjust the remaining stock to zero first.</p>
       )}
       <p className="text-sm text-muted-foreground">{description}</p>
+      {tracksStock && !isRestaurant && !formData.isAddon && (
+        <ProductUnitTrackingField formData={formData} onChange={(value) => onInputChange("unitTracking", value)} />
+      )}
       {tracksStock ? (
         <ProductPackagingFields formData={formData} onInputChange={onInputChange} />
       ) : (

@@ -359,4 +359,25 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "The Greenbook downloads in the background the first time a pharmacy device syncs and then only fetches changes. Use Force Full Resync in Settings if lookups look out of date.",
     videoPlaceholderText: "Video Walkthrough: NAFDAC number lookup, status badge, and barcode prefill",
   },
+  {
+    id: "track-devices-by-imei-or-serial",
+    title: "Track Phones and Gadgets by IMEI or Serial Number",
+    category: "Inventory",
+    badge: "New Feature",
+    readTime: "3 min read",
+    videoDuration: "2:30",
+    summary:
+      "Know exactly which phone, laptop or TV you hold, sold, took back or moved, by its IMEI or serial number, while stock still counts by quantity as before.",
+    steps: [
+      "Open the product and, under Stock, set Track each unit to IMEI (phones and tablets) or Serial (laptops, TVs, consoles). Update every till first: older app versions can't sell tracked devices.",
+      "Receive or count the stock as usual, then open the product's details and press Register devices. Scan or paste one number per line; turn on 'Two IMEIs per device' for dual-SIM phones. A number whose check digit looks wrong is flagged until you tick 'I've checked these numbers'.",
+      "New devices show 'Waiting for cloud check' until the till syncs and the cloud confirms no other branch holds the same number. A device recorded twice shows 'Under review' and can't be sold until a manager sorts it out. Register phones when they arrive so they're ready to sell offline.",
+      "At the till, scan the phone's IMEI or serial to add it straight to the cart, or tap the product and tick the devices the customer is taking. Checked devices sell offline like any sale.",
+      "Moving devices to another branch picks the exact devices; they stay checked at the other branch. Returns put the device back in stock, or write it off when faulty.",
+      "If a count comes up short, the product's devices show 'Not confirmed at count' until someone ticks which ones are missing. They can still be sold by scanning them.",
+    ],
+    proTip:
+      "Two tills that are offline can't see each other's sales, so the same phone can occasionally be recorded as sold twice. DumosRx keeps both sales, alerts the owner when it syncs, and a manager fixes the record by moving the sale to the device the customer actually got.",
+    videoPlaceholderText: "Video Walkthrough: Turning on device tracking, registering IMEIs, and selling a phone by scanning it",
+  },
 ];

@@ -75,6 +75,7 @@ export interface FulfilmentSnapshot {
   stock_movements: SnapshotRow[];
   sale_services: SnapshotRow[];
   stock_batches: SnapshotRow[];
+  device_picks?: SnapshotRow[];
   claim_token_hash?: string;
 }
 

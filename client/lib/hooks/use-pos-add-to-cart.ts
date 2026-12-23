@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import type { ResolvedProductAddon } from "@/lib/db/queries/product-addons";
+import { useDevicePicker } from "@/lib/store/use-device-picker";
 import type {
   AddToCartOptions,
   CartItem,
@@ -68,6 +69,10 @@ export function usePOSAddToCart({
         toast.info(
           "Cart is locked to this prescription. Edit the prescription to change medications.",
         );
+        return false;
+      }
+      if (product.unit_tracking) {
+        useDevicePicker.getState().open(product);
         return false;
       }
       if (product.is_addon) {

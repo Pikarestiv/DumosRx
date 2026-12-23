@@ -1769,6 +1769,61 @@ Design: `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`
   `/fulfill` never arrived), because a claimed sale would then be refused as a
   duplicate.
 
+## Individual devices: identity settlement and push rules (2026-12-23)
+
+Design: `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`
+(sections 4, 7, 8). Migration `2026_12_23_000002_create_inventory_units_tables`
+adds `inventory_units` (synced), the server-only `inventory_unit_identifiers`
+(unique `(owner_user_id, kind, value)`, one claim row per identifier per
+business) and `inventory_unit_conflicts` (identity conflicts and sold-twice
+incidents, `open_key` unique while open), plus `products.unit_tracking`,
+`stock_movements.inventory_unit_id` and `stores.device_alert_emails`.
+
+- **Push never refuses a device for its identity.** `InventoryUnitPushRules`
+  (one per push) strips `identity_status` / `identity_conflict_id`, normalises
+  identifiers (`UnitIdentifiers`), and refuses only: a row with no
+  identifier (`invalid`), a change of `store_id` / `product_id` /
+  `stock_batch_id` (`forbidden`), a movement naming another business's device
+  (`forbidden`), and permissions (`permission_denied`: registering outside a
+  sale needs `receive_purchase_orders` / `adjust_stock_counts` /
+  `manage_products`, `'pos'` / `'return'` need `process_sales`, identifier
+  edits and deletes need `edit_batch_details`, `unit_attribution` needs
+  `adjust_stock_counts`; a delete with movements is `unit_has_history`). Like
+  `StockBatchWriteGuard`, it checks the token user.
+- **Settlement** (`UnitIdentityService::settleUnits`) runs after
+  `applyStockBatchDeltas`, inside the outer transaction, for every device the
+  push touched and every key it holds or held, sorted, each key in its own
+  savepoint (a failure is logged and swept by `inventory-units:settle`, daily
+  03:15). Holder: the current holder if live, else a continuation naming it
+  (transfer handover), else the earliest-registered live candidate. Other live
+  candidates open a conflict; a conflict whose holder left before the
+  challenger registered resolves as `superseded`. Status is projected onto
+  every candidate and re-versioned so tills pull it.
+- **Sold twice** (`SoldTwiceIncidents`): a device below `on_hand` 0 opens one
+  incident, notifies the owner and `adjust_stock_counts` holders, and emails
+  per `stores.device_alert_emails` (null = owner, `owner_and_managers`, `off`;
+  shortcut: more than 10 incidents a day are not emailed, and the daily
+  summary the design asks for is not built). It closes itself at `on_hand` ≥ 0.
+- **Pull**: `inventory_units` is served only to `X-App-Version >=
+  LegacyInventoryUnitsPullGate::INTRODUCED_IN` (`0.0.44`), scoped by
+  `store_id`. Old clients drop the new columns on pull and never send them.
+- **Storefront availability** for a tracked product is
+  `min(quantity side, device side)`: live verified devices not named in another
+  fulfilled order's unrecorded snapshot, minus pending demand; any unattributed
+  count shortfall makes the device side zero (`UnitAvailability`).
+- **`complete` device checks** (`FulfilmentDeviceValidator`, after the
+  snapshot validator, units locked in id order): one `'sale'` −1 movement per
+  device per tracked line (422), each device in the order's store and product,
+  verified, live, not in another fulfilled order's unrecorded snapshot, and
+  not in an unattributed shortfall unless `picked_by = 'scan'` (409
+  `unit_unavailable`, naming the device). A `typed` pick needs a confirmer who
+  is the owner or holds `manage_online_store` and is not the packer (422), and
+  is logged `ONLINE_ORDER_DEVICE_TYPED_ENTRY`.
+- **Not built yet**: the conflict endpoints (`GET …/conflicts`,
+  `POST …/resolve` for serial `distinct_devices`, the owner IMEI override),
+  `GET …/inventory-units/lookup`, `TableAgreementService` counts for the
+  table, reset/purge handling, and Phase 2 allocations.
+
 ## Known gotcha: MySQL timezone vs. Laravel's UTC clock
 
 See `.agents/AGENTS.md` §6 for the full writeup (Namecheap shared hosting's

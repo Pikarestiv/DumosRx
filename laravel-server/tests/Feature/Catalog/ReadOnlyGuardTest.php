@@ -4,8 +4,8 @@ namespace Tests\Feature\Catalog;
 
 use App\Models\Product;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\AssertionFailedError;
 use Tests\Concerns\AssertsStoreTablesUntouched;
 use Tests\TestCase;

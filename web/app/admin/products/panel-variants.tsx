@@ -1,7 +1,8 @@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { CatalogVariant } from "@/lib/types/admin-catalog";
+import type { CatalogMergedVariant, CatalogVariant } from "@/lib/types/admin-catalog";
+import { MergedVariantRow } from "./merged-variant-row";
 import { VariantRowActions } from "./variant-row-actions";
 
 interface PanelVariantsProps {
@@ -10,14 +11,31 @@ interface PanelVariantsProps {
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onEdit: (variant: CatalogVariant) => void;
+  merged: CatalogMergedVariant[];
 }
 
 export const variantLabel = (variant: CatalogVariant) => variant.pack_size ?? variant.barcode ?? "Variant";
 
-export function PanelVariants({ variants, canManage, selected, onToggle, onEdit }: PanelVariantsProps) {
-  if (variants.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">No variants yet.</p>;
-  }
+export function PanelVariants({ variants, canManage, selected, onToggle, onEdit, merged }: PanelVariantsProps) {
+  return (
+    <div className="space-y-4">
+      {variants.length === 0 ? (
+        <p className="text-sm text-slate-500 dark:text-slate-400">No variants yet.</p>
+      ) : (
+        <VariantTable variants={variants} canManage={canManage} selected={selected} onToggle={onToggle} onEdit={onEdit} />
+      )}
+      {canManage && merged.some((entry) => entry.merge_decision_id) && (
+        <ul aria-label="Merged variants" className="space-y-1">
+          {merged.map((entry) => (
+            <MergedVariantRow key={entry.id} entry={entry} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function VariantTable({ variants, canManage, selected, onToggle, onEdit }: Omit<PanelVariantsProps, "merged">) {
   return (
     <Table>
       <TableHeader>

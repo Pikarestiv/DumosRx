@@ -5,7 +5,7 @@ import { ProductPanel } from "@/app/admin/products/product-panel";
 import { isOwnerField } from "@/lib/catalog-edit";
 import { asRole, detail, row, mutations, nav, renderUi, request, resetCatalogMocks, state, undoAction } from "./helpers/admin-catalog";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
 
 describe("catalog detail panel", () => {

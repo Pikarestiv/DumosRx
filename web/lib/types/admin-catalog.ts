@@ -97,6 +97,13 @@ export interface CatalogCandidate {
   pack_size: string | null;
 }
 
+export interface CatalogMergedVariant {
+  id: string;
+  pack_size: string | null;
+  merged_into_id: string;
+  merge_decision_id: string | null;
+}
+
 export interface CatalogPossibleMatchRow extends CatalogObservationRow {
   candidates: CatalogCandidate[];
 }
@@ -115,6 +122,7 @@ export interface CatalogFamilyDetail {
   fields: Record<string, CatalogFieldState>;
   store_count: number;
   variants: CatalogVariant[];
+  merged_variants: CatalogMergedVariant[];
   store_differences: CatalogStoreDifference[];
   possible_matches: CatalogPossibleMatchRow[];
 }

@@ -19,7 +19,7 @@ const ARCHIVED_STYLE = "rounded-2xl border border-slate-300 bg-slate-50 p-3 text
 export function PanelBanner({ detail, name, canManage, onOpenFamily }: PanelBannerProps) {
   const actions = useCatalogActions();
   const [confirming, setConfirming] = useState(false);
-  const survivorId = detail.survivor_id ?? detail.merged_into_id;
+  const survivorId = detail.merged_into_id ? (detail.survivor_id ?? detail.merged_into_id) : null;
   const decisionId = survivorId ? detail.merge_decision_id : detail.archive_decision_id;
   const verb = survivorId ? "Undo merge" : "Unarchive";
   if (!survivorId && detail.status !== "archived") return null;

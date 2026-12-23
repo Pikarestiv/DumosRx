@@ -18,7 +18,7 @@ export const detail = (over: Partial<CatalogFamilyDetail> = {}): CatalogFamilyDe
     id: "fam-1",
     status: "active",
     merged_into_id: null,
-    survivor_id: null,
+    survivor_id: "fam-1",
     archive_decision_id: null,
     merge_decision_id: null,
     fields: {
@@ -37,6 +37,7 @@ export const detail = (over: Partial<CatalogFamilyDetail> = {}): CatalogFamilyDe
       { id: "var-1", pack_size: "20 tablets", barcode: "6001", nafdac_number: "A4-1", greenbook_product_id: null, registration_number: null, status: "active", archive_decision_id: null, merge_decision_id: null, store_count: 3, fields: {} },
       { id: "var-2", pack_size: "10 tablets", barcode: "6002", nafdac_number: null, greenbook_product_id: null, registration_number: null, status: "active", archive_decision_id: null, merge_decision_id: null, store_count: 1, fields: {} },
     ],
+    merged_variants: [],
     store_differences: [
       {
         observation_id: "obs-9", store_id: "ab12cd34ef56", store_product_id: "sp-9", confidence: "possible",

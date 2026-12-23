@@ -3,7 +3,7 @@ import { screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { row, mutations, nav, renderUi, resetCatalogMocks, state, undoAction } from "./helpers/admin-catalog";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
 
 describe("catalog merge selection", () => {

@@ -16,6 +16,8 @@ export const SAVE_REJECTED = "That change can't be applied. Check the value and 
 export const DECISION_REJECTED = "That decision can't be applied right now.";
 export const REVERT_REJECTED = "This can't be undone right now. Undo the later change first.";
 export const ACTION_FAILED = "Something went wrong. Please try again.";
+export const BUSY_MESSAGE = "Another change is still saving. Try again in a moment.";
+const BUSY_TOAST_ID = "catalog-busy";
 export const UNDO_TOAST_MS = 10000;
 
 const MUTATION_FILTER = { mutationKey: [CATALOG_KEY] };
@@ -32,19 +34,36 @@ export function useCatalogActions() {
   const decisionMutation = useCatalogRecordDecision();
   const revertMutation = useCatalogRevert();
 
+  const saving = () => queryClient.isMutating(MUTATION_FILTER) > 0;
+
+  const refuseWhileSaving = () => {
+    toast.info(BUSY_MESSAGE, { id: BUSY_TOAST_ID });
+    return false;
+  };
+
+  const offerUndo = (message: string, decision: CatalogDecision) =>
+    toast.success(message, { duration: UNDO_TOAST_MS, action: { label: "Undo", onClick: () => void undo(message, decision) } });
+
+  const undo = async (message: string, decision: CatalogDecision) => {
+    if (saving()) {
+      offerUndo(message, decision);
+      return refuseWhileSaving();
+    }
+    return run(() => revertMutation.mutateAsync(decision.id), "Change undone", REVERT_REJECTED, false);
+  };
+
   const run = async (call: () => Promise<CatalogDecision>, message: string, rejected: string, undoable = true) => {
-    if (queryClient.isMutating(MUTATION_FILTER) > 0) return false;
+    if (saving()) return refuseWhileSaving();
     try {
       const decision = await call();
-      toast.success(message, undoable ? { duration: UNDO_TOAST_MS, action: { label: "Undo", onClick: () => void undo(decision.id) } } : undefined);
+      if (undoable) offerUndo(message, decision);
+      else toast.success(message);
       return true;
     } catch (error) {
       toast.error(errorStatus(error) === 422 ? rejected : ACTION_FAILED);
       return false;
     }
   };
-
-  const undo = (decisionId: string) => run(() => revertMutation.mutateAsync(decisionId), "Change undone", REVERT_REJECTED, false);
 
   return {
     busy: inFlight > 0,

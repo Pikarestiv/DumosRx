@@ -88,6 +88,7 @@ export function ProductPanel({ familyId, onClose, onOpenFamily }: ProductPanelPr
                   canManage={canManage}
                   selected={selectedIds}
                   onToggle={toggle}
+                  merged={detail.merged_variants}
                   onEdit={(variant) => setEditing({ target: "variants", id: variant.id, variant })}
                 />
               </section>

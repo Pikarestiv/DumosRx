@@ -7,7 +7,7 @@ import { ProductPanel } from "@/app/admin/products/product-panel";
 import { useCatalogActions } from "@/app/admin/products/use-catalog-actions";
 import { asRole, detail, field, match, mutations, nav, renderUi, request, resetCatalogMocks, row, state } from "./helpers/admin-catalog";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
 
 const archivedDetail = () => detail({ status: "archived", archive_decision_id: "dec-arch" });

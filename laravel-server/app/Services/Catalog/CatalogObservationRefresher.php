@@ -113,8 +113,12 @@ class CatalogObservationRefresher
         }
 
         if ($rows !== []) {
-            CatalogObservation::upsert($rows, ['store_id', 'store_product_id'], self::UPDATE_COLUMNS);
-            $this->match(CatalogObservation::where('store_id', $storeId)->whereIn('store_product_id', array_column($rows, 'store_product_id'))->get(), $stats);
+            $matched = DB::transaction(function () use ($rows, $storeId) {
+                CatalogObservation::upsert($rows, ['store_id', 'store_product_id'], self::UPDATE_COLUMNS);
+
+                return $this->match(CatalogObservation::where('store_id', $storeId)->whereIn('store_product_id', array_column($rows, 'store_product_id'))->get());
+            });
+            array_push($stats->changedObservationIds, ...$matched);
         }
 
         return count($rows);
@@ -124,18 +128,20 @@ class CatalogObservationRefresher
     {
         $count = 0;
         foreach (array_chunk($observations->pluck('id')->all(), self::CHUNK) as $ids) {
-            $count += CatalogObservation::whereIn('id', $ids)->update(['removed_at' => $now]);
-            $this->match(CatalogObservation::whereIn('id', $ids)->get(), $stats);
+            [$updated, $matched] = DB::transaction(fn () => [
+                CatalogObservation::whereIn('id', $ids)->update(['removed_at' => $now]),
+                $this->match(CatalogObservation::whereIn('id', $ids)->get()),
+            ]);
+            $count += $updated;
+            array_push($stats->changedObservationIds, ...$matched);
         }
 
         return $count;
     }
 
-    private function match($observations, RefreshStats $stats): void
+    /** @return list<string> */
+    private function match($observations): array
     {
-        foreach ($observations as $observation) {
-            $this->matcher->matchObservation($observation);
-            $stats->changedObservationIds[] = $observation->id;
-        }
+        return $observations->map(fn (CatalogObservation $o) => $this->matcher->matchObservation($o)->observation_id)->values()->all();
     }
 }

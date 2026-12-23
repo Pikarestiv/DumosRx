@@ -4,11 +4,15 @@ namespace Tests\Feature\Catalog;
 
 use App\Models\Catalog\CatalogMatch;
 use App\Models\Catalog\CatalogObservation;
+use App\Models\Catalog\CatalogProduct;
+use App\Models\Catalog\CatalogRefreshState;
+use App\Models\Catalog\CatalogVariant;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Catalog\CatalogObservationRefresher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\TestCase;
 
 class CatalogRefreshMatchingTest extends TestCase
@@ -65,5 +69,41 @@ class CatalogRefreshMatchingTest extends TestCase
         config(['catalog.refresh_enabled' => true]);
         $this->artisan('catalog:rebuild')->assertSuccessful();
         $this->assertNotNull(CatalogMatch::find($this->observationId($product))?->variant_id);
+    }
+
+    public function test_failed_matching_rolls_back_the_chunk_and_the_next_refresh_retries(): void
+    {
+        [$store, [$product]] = $this->storeWith('a', ['Panadol 500mg']);
+        $failing = true;
+        $fail = function () use (&$failing) {
+            if ($failing) {
+                throw new RuntimeException('matching failed');
+            }
+        };
+        CatalogMatch::saving($fail);
+        CatalogMatch::retrieved($fail);
+        $refresher = app(CatalogObservationRefresher::class);
+
+        $failed = $refresher->refresh();
+
+        $this->assertSame(1, $failed->failedStores);
+        $this->assertSame(0, CatalogObservation::count());
+        $this->assertSame([0, 0], [CatalogProduct::count(), CatalogVariant::count()]);
+        $this->assertNull(CatalogRefreshState::find($store->id)?->watermark_at);
+
+        $failing = false;
+        $retried = $refresher->refresh();
+
+        $this->assertSame(0, $retried->failedStores);
+        $this->assertNotNull(CatalogMatch::find($this->observationId($product))?->variant_id);
+        $this->assertNotNull(CatalogRefreshState::find($store->id)->watermark_at);
+
+        $failing = true;
+        $store->delete();
+        $this->assertSame(1, $refresher->refresh()->failedStores);
+        $this->assertNull(CatalogObservation::sole()->removed_at);
+        $failing = false;
+        $this->assertSame(1, $refresher->refresh()->tombstoned);
+        $this->assertNotNull(CatalogObservation::sole()->removed_at);
     }
 }

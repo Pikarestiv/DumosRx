@@ -23,7 +23,7 @@ class CatalogMergeService
                 $collapsed[] = ['id' => $variant->id, 'into_id' => $into->id, 'previous_status' => $variant->status];
                 $variant->update(['merged_into_id' => $into->id, 'status' => 'merged']);
             } else {
-                $moved[] = ['id' => $variant->id, 'identity_key' => $variant->identity_key];
+                $moved[] = ['id' => $variant->id, 'identity_key' => $variant->identity_key, 'new_identity_key' => $key];
                 $variant->update(['catalog_product_id' => $survivor->id, 'identity_key' => $key]);
             }
         }
@@ -54,8 +54,8 @@ class CatalogMergeService
     {
         $model = $target['kind'] === 'families' ? CatalogProduct::class : CatalogVariant::class;
         $absorbed = $model::find($target['absorbed_id']);
-        if ($absorbed === null || $absorbed->merged_into_id !== $target['survivor_id']) {
-            throw new InvalidArgumentException('The merge no longer holds and cannot be undone.');
+        if ($absorbed === null || $absorbed->merged_into_id !== $target['survivor_id'] || ! $this->stillHolds($target, $absorbed)) {
+            throw new InvalidArgumentException('The merge no longer holds; revert the later merge first.');
         }
         $absorbed->update(['merged_into_id' => null, 'status' => $target['previous_status']]);
         if ($target['kind'] === 'variants') {
@@ -63,13 +63,34 @@ class CatalogMergeService
         }
 
         foreach ($target['collapsed'] as $row) {
-            CatalogVariant::whereKey($row['id'])->first()?->update(['merged_into_id' => null, 'status' => $row['previous_status']]);
+            CatalogVariant::find($row['id'])->update(['merged_into_id' => null, 'status' => $row['previous_status']]);
         }
         foreach ($target['moved'] as $row) {
-            CatalogVariant::whereKey($row['id'])->first()?->update(['catalog_product_id' => $absorbed->id, 'identity_key' => $row['identity_key']]);
+            CatalogVariant::find($row['id'])->update(['catalog_product_id' => $absorbed->id, 'identity_key' => $row['identity_key']]);
         }
 
         return [...array_column($target['moved'], 'id'), ...array_column($target['collapsed'], 'into_id')];
+    }
+
+    private function stillHolds(array $target, CatalogProduct|CatalogVariant $absorbed): bool
+    {
+        if ($target['kind'] === 'variants') {
+            return CatalogVariant::whereKey($target['survivor_id'])->value('catalog_product_id') === $absorbed->catalog_product_id;
+        }
+        $variants = CatalogVariant::whereIn('id', [...array_column($target['moved'], 'id'), ...array_column($target['collapsed'], 'id')])->get()->keyBy('id');
+        foreach ($target['moved'] as $row) {
+            $variant = $variants->get($row['id']);
+            if ($variant?->catalog_product_id !== $target['survivor_id'] || $variant->merged_into_id !== null || $variant->identity_key !== ($row['new_identity_key'] ?? null)) {
+                return false;
+            }
+        }
+        foreach ($target['collapsed'] as $row) {
+            if ($variants->get($row['id'])?->merged_into_id !== $row['into_id']) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

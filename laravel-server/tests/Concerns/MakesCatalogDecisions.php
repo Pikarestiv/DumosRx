@@ -5,12 +5,14 @@ namespace Tests\Concerns;
 use App\Models\Catalog\CatalogDecision;
 use App\Models\User;
 use App\Services\Catalog\CatalogDecisionService;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 trait MakesCatalogDecisions
 {
     use AssertsStoreTablesUntouched {
         guardedStoreTables as allGuardedStoreTables;
+        assertStoreTablesUntouched as assertOtherStoreTablesUntouched;
     }
 
     private ?User $admin = null;
@@ -18,6 +20,26 @@ trait MakesCatalogDecisions
     protected function guardedStoreTables(): array
     {
         return array_values(array_diff($this->allGuardedStoreTables(), ['activity_logs']));
+    }
+
+    protected function assertStoreTablesUntouched(callable $action): void
+    {
+        $before = $this->activityRows();
+
+        $this->assertOtherStoreTablesUntouched($action);
+
+        $after = $this->activityRows();
+        $this->assertSame($before, array_intersect_key($after, $before), 'An existing activity_logs row was modified.');
+        foreach (array_diff_key($after, $before) as $row) {
+            $this->assertNull($row['store_id'], 'Catalog activity rows must be platform scoped.');
+            $this->assertStringStartsWith('CATALOG_', $row['action']);
+        }
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private function activityRows(): array
+    {
+        return DB::table('activity_logs')->get()->mapWithKeys(fn ($row) => [(string) $row->id => (array) $row])->all();
     }
 
     protected function admin(): string

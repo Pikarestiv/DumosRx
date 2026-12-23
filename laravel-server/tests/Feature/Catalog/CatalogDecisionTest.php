@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Services\Catalog\CatalogFieldResolver;
 use App\Services\Catalog\CatalogObservationRefresher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsCatalogEntries;
 use Tests\Concerns\MakesCatalogDecisions;
@@ -224,18 +226,24 @@ class CatalogDecisionTest extends TestCase
         $variant12 = CatalogVariant::find($this->variantOf($pack12));
         $variant24 = $this->variantOf($pack24);
         $service = $this->decisions();
-        $made = [
-            $service->same($this->key($pack12), $variant24, $this->admin()),
-            $service->different($this->key($pack12), $this->key($pack24), $this->admin()),
-            $service->ignore($this->key($pack12), $this->admin()),
-            $service->override('variant', $variant12->id, 'pack_size', '12 tabs', $this->admin()),
-            $service->archive('family', $this->family(['brand' => 'Retired'])->id, $this->admin()),
-            $service->mergeFamilies($this->family(['brand' => 'Imported'])->id, $variant12->catalog_product_id, $this->admin()),
-            $service->mergeVariants($variant24, $variant12->id, $this->admin()),
-        ];
-        $service->revert($made[0]->id, $this->admin());
+        $existing = ActivityLog::create(['user_id' => $this->admin(), 'action' => 'LOGIN', 'description' => 'Signed in'])->fresh()->toArray();
+        $made = [];
+        $this->assertStoreTablesUntouched(function () use ($service, $pack12, $pack24, $variant12, $variant24, &$made) {
+            $made = [
+                $service->same($this->key($pack12), $variant24, $this->admin()),
+                $service->different($this->key($pack12), $this->key($pack24), $this->admin()),
+                $service->ignore($this->key($pack12), $this->admin()),
+                $service->override('variant', $variant12->id, 'pack_size', '12 tabs', $this->admin()),
+                $service->archive('family', $this->family(['brand' => 'Retired'])->id, $this->admin()),
+                $service->mergeFamilies($this->family(['brand' => 'Imported'])->id, $variant12->catalog_product_id, $this->admin()),
+                $service->mergeVariants($variant24, $variant12->id, $this->admin()),
+            ];
+            $service->revert($made[0]->id, $this->admin());
+        });
 
-        $logs = ActivityLog::orderBy('id')->get();
+        $this->assertSame($existing, ActivityLog::find($existing['id'])->toArray());
+        $logs = ActivityLog::where('id', '!=', $existing['id'])->orderBy('id')->get();
+        $this->assertSame([null], $logs->pluck('store_id')->unique()->values()->all());
         $this->assertSame(['CATALOG_SAME', 'CATALOG_DIFFERENT', 'CATALOG_IGNORE', 'CATALOG_OVERRIDE', 'CATALOG_ARCHIVE', 'CATALOG_MERGE_FAMILIES', 'CATALOG_MERGE_VARIANTS', 'CATALOG_REVERT'], $logs->pluck('action')->all());
         $this->assertSame([$this->admin()], $logs->pluck('user_id')->unique()->values()->all());
         $this->assertSame([...array_map(fn ($d) => $d->id, $made), $made[0]->id], $logs->pluck('properties.decision_id')->all());
@@ -243,6 +251,31 @@ class CatalogDecisionTest extends TestCase
         $this->assertStringNotContainsString((string) self::PRICE, $serialized);
         $this->assertStringNotContainsStringIgnoringCase('price', $serialized);
         $this->assertStringNotContainsString('o@dumosrx.com', $serialized);
+    }
+
+    public function test_store_table_guard_still_catches_activity_log_changes(): void
+    {
+        $existing = ActivityLog::create(['user_id' => $this->admin(), 'action' => 'LOGIN', 'description' => 'Signed in']);
+        $violations = [
+            fn () => $existing->update(['description' => 'Edited']),
+            fn () => $existing->delete(),
+            fn () => ActivityLog::create(['user_id' => $this->admin(), 'action' => 'LOGIN']),
+            fn () => ActivityLog::create(['user_id' => $this->admin(), 'action' => 'CATALOG_SAME', 'store_id' => $this->storeId('a')]),
+        ];
+
+        foreach ($violations as $violation) {
+            DB::beginTransaction();
+            try {
+                $this->assertStoreTablesUntouched($violation);
+                $caught = false;
+            } catch (AssertionFailedError) {
+                $caught = true;
+            } finally {
+                DB::rollBack();
+            }
+            $this->assertTrue($caught, 'The guard let an activity_logs change through.');
+        }
+        $this->assertStoreTablesUntouched(fn () => ActivityLog::create(['user_id' => $this->admin(), 'action' => 'CATALOG_SAME']));
     }
 
     public function test_revert_twice_is_rejected(): void

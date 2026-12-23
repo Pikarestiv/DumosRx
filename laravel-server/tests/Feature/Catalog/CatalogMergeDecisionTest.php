@@ -3,6 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Catalog\CatalogDecision;
+use App\Models\Catalog\CatalogMatch;
 use App\Models\Catalog\CatalogVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsCatalogEntries;
@@ -101,5 +102,56 @@ class CatalogMergeDecisionTest extends TestCase
         $this->assertRejected(fn () => $this->decisions()->mergeVariants($absorbed12->id, $survivor12->id, $this->admin()));
         $this->assertRejected(fn () => $this->decisions()->mergeVariants($absorbed24->id, $absorbed12->id, $this->admin()));
         $this->assertSame(2, CatalogDecision::count());
+    }
+
+    public function test_stacked_family_merges_undo_only_newest_first(): void
+    {
+        [$absorbed, , , $survivor, , $obs12, $obs24] = $this->absorbedFamilyWithObservations();
+        $outer = $this->family(['brand' => 'Calpol']);
+        $start = $this->state();
+        $placements = [$this->variantOf($obs12), $this->variantOf($obs24)];
+        $inner = $this->decisions()->mergeFamilies($absorbed->id, $survivor->id, $this->admin());
+        $later = $this->decisions()->mergeFamilies($survivor->id, $outer->id, $this->admin());
+        $merged = $this->state();
+
+        $this->assertRejected(fn () => $this->decisions()->revert($inner->id, $this->admin()));
+        $this->assertSame($merged, $this->state());
+
+        $this->decisions()->revert($later->id, $this->admin());
+        $this->decisions()->revert($inner->id, $this->admin());
+
+        $this->assertSame($start, $this->state());
+        $this->assertSame($placements, [$this->variantOf($obs12), $this->variantOf($obs24)]);
+    }
+
+    public function test_family_merge_undo_is_rejected_after_a_later_variant_merge(): void
+    {
+        [$absorbed, , $absorbed24, $survivor, $survivor12] = $this->absorbedFamilyWithObservations();
+        $start = $this->state();
+        $family = $this->decisions()->mergeFamilies($absorbed->id, $survivor->id, $this->admin());
+        $variant = $this->decisions()->mergeVariants($absorbed24->id, $survivor12->id, $this->admin());
+        $merged = $this->state();
+
+        $this->assertRejected(fn () => $this->decisions()->revert($family->id, $this->admin()));
+        $this->assertSame($merged, $this->state());
+
+        $this->decisions()->revert($variant->id, $this->admin());
+        $this->decisions()->revert($family->id, $this->admin());
+
+        $this->assertSame($start, $this->state());
+    }
+
+    public function test_rebuild_three_times_after_merge_leaves_counts_and_associations_identical(): void
+    {
+        [$absorbed, , , $survivor] = $this->absorbedFamilyWithObservations();
+        $this->decisions()->mergeFamilies($absorbed->id, $survivor->id, $this->admin());
+        $this->matcher()->rebuild();
+        $first = $this->snapshot();
+
+        $this->matcher()->rebuild();
+        $this->matcher()->rebuild();
+
+        $this->assertSame($first, $this->snapshot());
+        $this->assertSame([3, 2], [CatalogVariant::count(), CatalogMatch::whereNotNull('variant_id')->count()]);
     }
 }

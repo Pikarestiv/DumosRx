@@ -127,6 +127,43 @@ describe("deriveSyncHeadline", () => {
   it("is not up to date while hidden background records are still queued", () => {
     expect(deriveSyncHeadline({ ...base, visible: 0, queued: 2 }).kind).toBe("waiting");
   });
+
+  it("tells an owner whose plan has no cloud sync the truth, calmly, with a way to Billing", () => {
+    expect(deriveSyncHeadline({ ...base, planRefusal: "sync_disabled", canManageBilling: true })).toEqual({
+      kind: "disabled",
+      tone: "grey",
+      title: "Cloud sync isn't included in your plan",
+      sentence: "Your work is saved on this device. Upgrade to back it up and sync other devices.",
+      badge: "Sync off",
+      badgeShort: null,
+      fix: "billing",
+    });
+  });
+
+  it("counts queued changes for a plan without cloud sync and never makes them stuck or unreachable", () => {
+    const h = deriveSyncHeadline({ ...base, planRefusal: "sync_disabled", canManageBilling: true, lastAttemptFailed: true, visible: 3, queued: 3 });
+    expect(h).toMatchObject({ kind: "disabled", tone: "grey", badge: "Sync off" });
+    expect(h.sentence).toBe("3 changes are saved on this device. Upgrade to back them up and sync other devices.");
+  });
+
+  it("sends staff who can't open Billing to the owner, with no Billing fix", () => {
+    const h = deriveSyncHeadline({ ...base, planRefusal: "sync_disabled", canManageBilling: false, visible: 1, queued: 1 });
+    expect(h.sentence).toBe("1 change is saved on this device. Ask the owner to upgrade the plan to back it up and sync other devices.");
+    expect(h.fix).toBeUndefined();
+  });
+
+  it("names a store paused by the plan's store limit", () => {
+    expect(deriveSyncHeadline({ ...base, planRefusal: "store_limit_exceeded", canManageBilling: true })).toMatchObject({
+      kind: "disabled",
+      title: "This store is over your plan's store limit",
+      sentence: "Your work is saved on this device. Upgrade to sync this store again.",
+      fix: "billing",
+    });
+  });
+
+  it("still says unreachable for a real network or server failure", () => {
+    expect(deriveSyncHeadline({ ...base, planRefusal: null, lastAttemptFailed: true }).kind).toBe("unreachable");
+  });
 });
 
 describe("nextScheduledSync", () => {

@@ -11,7 +11,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { getAuthToken, getLastSyncTime } from "@/lib/storage-keys";
 import { formatDateSafe, formatDistanceSafe } from "@/lib/utils/date-utils";
 import { buildStuckCards, stuckRecordCount, type StuckCard } from "@/lib/utils/sync-activity";
-import { deriveSyncHeadline, nextScheduledSync, type SyncHeadline } from "@/lib/utils/sync-headline";
+import { deriveSyncHeadline, nextScheduledSync, PLAN_REFUSALS, type PlanRefusal, type SyncHeadline } from "@/lib/utils/sync-headline";
+import { useHasPermission } from "./use-permissions";
 import { useSharedNow } from "./use-shared-now";
 
 const BURST_MS = 250;
@@ -57,6 +58,7 @@ export const formatAgo = (iso: string | null) => (iso ? `${formatDistanceSafe(is
 
 export interface SyncSummaryState {
   headline: SyncHeadline;
+  planRefusal: PlanRefusal | null;
   cards: StuckCard[];
   online: boolean;
   syncing: boolean;
@@ -78,6 +80,7 @@ export function useSyncSummary(options: SyncSummaryOptions = {}): SyncSummarySta
   const online = useOnline();
   const { storeProfile } = useStore();
   const { isImpersonating } = useAuth();
+  const canManageBilling = useHasPermission("manage_billing");
   const { data, refetch } = useQuery({ ...queryKeys.sync.summary(), queryFn: async () => (await import("@/lib/db/queries/sync-activity")).readSyncSummary() });
   useQueueChangeRefetch(refetch);
 
@@ -91,6 +94,7 @@ export function useSyncSummary(options: SyncSummaryOptions = {}): SyncSummarySta
   const lastSync = getLastSyncTime();
   const stuckChanges = stuckRecordCount(cards);
   const total = Math.max(run.total, visible);
+  const planRefusal = outcome && !outcome.success && PLAN_REFUSALS.has(outcome.reason ?? "") ? (outcome.reason as PlanRefusal) : null;
 
   const headline = deriveSyncHeadline({
     impersonating: isImpersonating,
@@ -101,6 +105,8 @@ export function useSyncSummary(options: SyncSummaryOptions = {}): SyncSummarySta
     online,
     syncing: engineSyncing,
     progress: engineSyncing ? { total, sent: Math.max(0, total - visible) } : null,
+    planRefusal,
+    canManageBilling,
     lastAttemptFailed: !!options.failedOverride || (!!outcome && !outcome.success && UNREACHABLE_REASONS.has(outcome.reason ?? "other")),
     visible,
     queued: data?.queued ?? 0,
@@ -110,6 +116,7 @@ export function useSyncSummary(options: SyncSummaryOptions = {}): SyncSummarySta
 
   return {
     headline,
+    planRefusal,
     cards,
     online,
     syncing: engineSyncing,

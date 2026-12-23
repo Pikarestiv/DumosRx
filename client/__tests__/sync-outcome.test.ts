@@ -89,6 +89,23 @@ describe("sync outcome", () => {
     }
   });
 
+  it("names the server's plan refusals by their code, and by message when the code is missing", () => {
+    const cases: [string, string | undefined, string][] = [
+      ["Cloud sync is disabled on your current plan. Please upgrade to a premium plan to backup your data.", "SYNC_DISABLED", "sync_disabled"],
+      ["Cloud sync is disabled on your current plan. Please upgrade to a premium plan to backup your data.", undefined, "sync_disabled"],
+      ["Sync rejected. Your Starter plan limits you to 1 store(s). This store exceeds your limit and has been temporarily paused from cloud syncing.", undefined, "store_limit_exceeded"],
+      ["anything", "STORE_LIMIT_EXCEEDED", "store_limit_exceeded"],
+      ["Sync limit reached. Your current plan synchronizes once every 3 hours. Last sync: 1 hour ago. Please upgrade your plan for faster sync.", undefined, "throttled"],
+      ["HTTP error! status: 500", undefined, "other"],
+      ["Failed to fetch", undefined, "network"],
+    ];
+
+    for (const [error, code, expected] of cases) {
+      recordSyncOutcome({ success: false, pushed: 0, pulled: 0, error, code });
+      expect(readSyncOutcome()?.reason, `${code}: ${error}`).toBe(expected);
+    }
+  });
+
   it("does not record a refused pre-flight, which would overwrite a real outcome", async () => {
     const { SYNC_IN_PROGRESS_ERROR, READ_ONLY_TAB_MESSAGE } = await import(
       "@/lib/db/sync-engine/sync-outcome"

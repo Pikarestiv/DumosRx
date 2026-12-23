@@ -1992,6 +1992,26 @@ x of y, can't reach DumosRx, next sync at / N waiting, up to date). Ages and
 countdowns tick from one shared clock, `use-shared-now.ts`, paused while the
 page is hidden.
 
+- **Plan refusals** (SyncGate `SYNC_DISABLED` / `STORE_LIMIT_EXCEEDED` /
+  `SYNC_THROTTLED`): the whole request is refused, the queue rows are never
+  marked, and `sync()` keeps the server's `code` on `SyncResult.code`.
+  `recordSyncOutcome` maps the code (falling back to the SyncGate message) to
+  `sync_disabled` / `store_limit_exceeded` / `throttled`, never `other`, so a
+  plan without cloud sync is not "can't reach DumosRx". `deriveSyncHeadline`
+  shows `sync_disabled` / `store_limit_exceeded` right after sign in as a grey
+  `disabled` headline ("Cloud sync isn't included in your plan" / "This store
+  is over your plan's store limit", badge "Sync off", no stuck cards). With
+  `manage_billing` it carries `fix: "billing"` (Open Billing in the Data &
+  sync header); without it the sentence asks the owner to upgrade. Throttle
+  stays the calm scheduled/waiting state. The indicator's manual-sync error
+  status ignores plan restrictions (`isExpectedPlanRestriction`) so it never
+  forces "unreachable"; background refusals stay quiet as before. Data &
+  sync hides its amber "plan doesn't include cloud backups" note once the
+  headline says it (`summary.planRefusal`), keeping only the "available on
+  the X plan" line. A row whose `last_error` is `sync_disabled` (no server
+  path sends it per row; plan meaning only) is a "Cloud sync isn't included
+  in your plan" card with the Billing fix; billing cards show "Ask the owner
+  to upgrade the plan." to anyone without `manage_billing`.
 - **Counting:** `VISIBLE_CHANGE_SQL` (`sync-activity-sql.ts`) counts one row
   per thing a person did: `audit_logs`, crash reports, and the `sale_items` /
   `sale_services` / `sale_item_batches` / sale `stock_movements` / sale

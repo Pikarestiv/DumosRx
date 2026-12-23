@@ -18,6 +18,7 @@ function summary(): SyncSummaryState {
       impersonating: false, linked: true, sessionEnded: false, stuckCards: 2, stuckChanges: 6, online: true,
       syncing: false, progress: null, lastAttemptFailed: false, visible: 11, queued: 11, nextSyncAt: null, formatTime: () => "",
     }),
+    planRefusal: null,
     cards: [
       { key: "a", cause: "conflict", tableName: "stock_batches", operation: "DELETE", count: 5, attempts: 3, oldest: null, code: "server_error", errors: [], title: "", body: "", fix: "support" },
       { key: "b", cause: "forbidden", tableName: "products", operation: "UPDATE", count: 1, attempts: 1, oldest: null, code: "forbidden", errors: [], title: "", body: "", fix: "support" },

@@ -1721,7 +1721,8 @@ Design: `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`
   (A-287) still guards the movement when it lands. It never recomputes FEFO,
   cost, tax or discounts. The stored snapshot gets `claim_token_hash`.
 - **Recording.** `Sale::created` stamps `sale_recorded_at` on the order whose
-  `fulfilment_sale_id` matches, or whose id follows `ONL-` (legacy). The
+  `fulfilment_sale_id` matches, or whose id follows `ONL-` (legacy), in the
+  sale's own store only, so another tenant's `ONL-` number never marks it. The
   storefront keeps counting a `fulfilled` order with `sale_recorded_at` null as
   reserved for `dumos.storefront.unrecorded_reservation_hours` (24) after
   `fulfilled_at` (A-471). `sale_state` (`awaiting` under 10 minutes,
@@ -1750,8 +1751,8 @@ Design: `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`
   `fulfilled_at`/`fulfilled_by_user_id`/`fulfilled_device_*` but no snapshot.
   `ExpireUnpaidOnlineOrders` skips orders with a live claim.
 - **Duplicate guard at push.** `OnlineOrderDuplicateSaleGuard` (one per push)
-  refuses a `sales` INSERT whose `transaction_number` is `ONL-{order}` when
-  the order's authoritative sale is a different id: `fulfilment_sale_id` for
+  refuses a `sales` INSERT whose `transaction_number` is `ONL-{order}`, for an
+  order in the sale's own store, when the order's authoritative sale is a different id: `fulfilment_sale_id` for
   a claim-completed order, else the first `ONL-` sale already stored. It
   records the sale in `online_order_duplicate_sales` (server-only; a table
   rather than the spec's `duplicate_sale_ids` JSON column so child checks are

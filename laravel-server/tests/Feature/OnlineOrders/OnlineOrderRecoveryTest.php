@@ -157,6 +157,24 @@ class OnlineOrderRecoveryTest extends OnlineOrderTestCase
         $this->assertSame(1, Notification::where('title', 'Duplicate online-order sale blocked')->where('user_id', $this->owner->id)->count());
     }
 
+    public function test_another_tenants_sale_numbered_like_the_order_neither_records_nor_refuses_it(): void
+    {
+        $order = $this->order();
+        $this->fulfil($order);
+        $intruder = $this->user('intruder', 'store_owner');
+        $theirs = \App\Models\Store::create(['user_id' => $intruder->id, 'name' => 'Other', 'store_slug' => 'other-'.Str::random(5), 'device_id' => 'WEB-OTHER']);
+        $sale = ['id' => (string) Str::uuid(), 'transaction_number' => "ONL-{$order->id}", 'store_id' => $theirs->id, 'user_id' => $intruder->id,
+            'subtotal' => 500, 'total_amount' => 500, 'amount_paid' => 500, 'change_given' => 0, 'payment_method' => 'cash', 'payment_status' => 'completed'];
+
+        $this->flushHeaders()->actingAs($intruder)->withHeaders(['X-Store-Id' => $theirs->id, 'X-Device-Id' => 'DRX-THEIRS'])
+            ->postJson('/api/v1/app/sync/push', ['setup' => true, 'changes' => [['table_name' => 'sales', 'operation' => 'INSERT', 'record_id' => $sale['id'], 'payload' => $sale]]])
+            ->assertOk()->assertJsonCount(0, 'failed');
+
+        $this->assertNull($order->refresh()->sale_recorded_at);
+        $this->assertSame(0, OnlineOrderDuplicateSale::count());
+        $this->assertSame(0, Notification::where('title', 'Duplicate online-order sale blocked')->count());
+    }
+
     public function test_a_legacy_sale_arriving_before_the_claimed_sale_is_refused_and_the_claimed_one_kept(): void
     {
         $order = $this->order();

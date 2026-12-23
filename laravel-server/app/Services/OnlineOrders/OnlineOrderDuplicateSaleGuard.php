@@ -68,13 +68,13 @@ class OnlineOrderDuplicateSaleGuard
         }
 
         $order = OnlineOrder::withTrashed()->find(substr($number, 4));
-        if (! $order) {
+        if (! $order || $order->store_id !== ($payload['store_id'] ?? $storeId)) {
             return false;
         }
 
         $authoritative = $order->fulfilled_claim_token !== null
             ? $order->fulfilment_sale_id
-            : Sale::withTrashed()->where('transaction_number', $number)->value('id');
+            : Sale::withTrashed()->where('store_id', $order->store_id)->where('transaction_number', $number)->value('id');
         if (! $authoritative || $authoritative === $saleId) {
             return false;
         }

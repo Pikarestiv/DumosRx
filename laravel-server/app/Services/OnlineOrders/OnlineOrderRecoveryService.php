@@ -68,7 +68,7 @@ class OnlineOrderRecoveryService
 
         $orderId = Str::startsWith((string) $sale->transaction_number, 'ONL-') ? substr($sale->transaction_number, 4) : null;
 
-        OnlineOrder::whereNull('sale_recorded_at')
+        OnlineOrder::whereNull('sale_recorded_at')->where('store_id', $sale->store_id)
             ->where(fn ($q) => $q->where('fulfilment_sale_id', $sale->id)->when($orderId, fn ($q) => $q->orWhere('id', $orderId)))
             ->update(['sale_recorded_at' => now()]);
     }

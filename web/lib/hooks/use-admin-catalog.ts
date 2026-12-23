@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "@/lib/api/client";
-import { useScopedKey } from "@/lib/api/query-scope";
+import { useScopedKey, useScopeId } from "@/lib/api/query-scope";
 import { catalogFiltersToParams } from "@/lib/catalog-filters";
 import type {
   CatalogDecision,
@@ -21,6 +21,9 @@ export const catalogListPath = (filters: CatalogFilters) => {
   return query ? `${CATALOG_BASE}?${query}` : CATALOG_BASE;
 };
 
+const fetchDetail = (familyId: string) =>
+  webApiClient.request<CatalogFamilyDetail>(`${CATALOG_BASE}/families/${encodeURIComponent(familyId)}`);
+
 export const useAdminCatalogList = (filters: CatalogFilters) =>
   useQuery({
     queryKey: useScopedKey([CATALOG_KEY, "list", filters]),
@@ -37,9 +40,19 @@ export const useAdminCatalogMissingCounts = () =>
 export const useAdminCatalogDetail = (familyId: string | null) =>
   useQuery({
     queryKey: useScopedKey([CATALOG_KEY, "detail", familyId]),
-    queryFn: () => webApiClient.request<CatalogFamilyDetail>(`${CATALOG_BASE}/families/${encodeURIComponent(familyId ?? "")}`),
+    queryFn: () => fetchDetail(familyId ?? ""),
     enabled: Boolean(familyId),
   });
+
+export const useAdminCatalogDetails = (familyIds: string[]) => {
+  const scopeId = useScopeId();
+  return useQueries({
+    queries: familyIds.map((id) => ({
+      queryKey: [CATALOG_KEY, "detail", id, scopeId],
+      queryFn: () => fetchDetail(id),
+    })),
+  });
+};
 
 export const useAdminCatalogPossibleMatches = (page = 1, enabled = true) =>
   useQuery({

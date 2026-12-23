@@ -8,6 +8,8 @@ import type { CatalogFilters } from "@/lib/types/admin-catalog";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+export type CatalogTab = "catalog" | "matches";
+
 export function useCatalogFilters() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -15,25 +17,29 @@ export function useCatalogFilters() {
   const query = searchParams.toString();
   const filters = useMemo(() => parseCatalogFilters(new URLSearchParams(query)), [query]);
   const family = searchParams.get("family");
+  const tab: CatalogTab = searchParams.get("tab") === "matches" ? "matches" : "catalog";
 
   const [searchInput, setSearchInput] = useState(filters.search);
   const debounced = useDebounce(searchInput, SEARCH_DEBOUNCE_MS);
   const [seenUrlSearch, setSeenUrlSearch] = useState(filters.search);
 
   const navigate = useCallback(
-    (next: CatalogFilters, familyId: string | null) => {
+    (next: CatalogFilters, familyId: string | null, nextTab: CatalogTab = tab) => {
       const params = catalogFiltersToParams(next);
+      if (nextTab === "matches") params.set("tab", "matches");
       if (familyId) params.set("family", familyId);
       const qs = params.toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname);
     },
-    [router, pathname],
+    [router, pathname, tab],
   );
 
   const setFilters = useCallback(
     (patch: Partial<CatalogFilters>) => navigate({ ...filters, page: 1, ...patch }, null),
     [filters, navigate],
   );
+
+  const setTab = useCallback((next: CatalogTab) => navigate(filters, null, next), [filters, navigate]);
 
   const openFamily = useCallback((id: string | null) => navigate(filters, id), [filters, navigate]);
 
@@ -49,5 +55,5 @@ export function useCatalogFilters() {
     if (filters.search !== normalizeCatalogSearch(debounced)) setSearchInput(filters.search);
   }
 
-  return { filters, family, searchInput, setSearchInput, setFilters, openFamily };
+  return { filters, family, tab, setTab, searchInput, setSearchInput, setFilters, openFamily };
 }

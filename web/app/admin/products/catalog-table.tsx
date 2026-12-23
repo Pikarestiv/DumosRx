@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CATALOG_FIELDS } from "@/lib/types/admin-catalog";
 import type { CatalogFamilyRow } from "@/lib/types/admin-catalog";
@@ -51,15 +52,24 @@ function StatusChip({ status }: { status: string }) {
 interface CatalogTableProps {
   rows: CatalogFamilyRow[];
   onOpen: (id: string) => void;
+  selected: ReadonlyMap<string, string>;
+  onToggle: (row: CatalogFamilyRow) => void;
 }
 
-export function CatalogTable({ rows, onOpen }: CatalogTableProps) {
+function SelectBox({ row, selected, onToggle }: { row: CatalogFamilyRow; selected: boolean; onToggle: (row: CatalogFamilyRow) => void }) {
+  return (
+    <Checkbox aria-label={`Select ${row.brand}`} checked={selected} onCheckedChange={() => onToggle(row)} />
+  );
+}
+
+export function CatalogTable({ rows, onOpen, selected, onToggle }: CatalogTableProps) {
   return (
     <>
       <div className="hidden lg:block">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10" />
               <TableHead>Product</TableHead>
               <TableHead>Category</TableHead>
               <TableHead className="text-right">Variants</TableHead>
@@ -82,6 +92,12 @@ export function CatalogTable({ rows, onOpen }: CatalogTableProps) {
                   }
                 }}
               >
+                <TableCell
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => event.stopPropagation()}
+                >
+                  <SelectBox row={row} selected={selected.has(row.id)} onToggle={onToggle} />
+                </TableCell>
                 <TableCell>
                   <p className="font-bold text-slate-900 dark:text-white">{row.brand}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">{detailLine(row)}</p>
@@ -100,7 +116,10 @@ export function CatalogTable({ rows, onOpen }: CatalogTableProps) {
       </div>
       <ul className="divide-y divide-slate-100 dark:divide-slate-800 lg:hidden">
         {rows.map((row) => (
-          <li key={row.id}>
+          <li key={row.id} className="flex items-start gap-3 pl-4">
+            <div className="pt-4">
+              <SelectBox row={row} selected={selected.has(row.id)} onToggle={onToggle} />
+            </div>
             <button type="button" className="w-full p-4 text-left" onClick={() => onOpen(row.id)}>
               <div className="flex items-start justify-between gap-3">
                 <p className="font-bold text-slate-900 dark:text-white">{row.brand}</p>

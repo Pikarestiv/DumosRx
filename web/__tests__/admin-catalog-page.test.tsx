@@ -61,12 +61,15 @@ const page = (rows: CatalogFamilyRow[], current = 1, last = 1, total = rows.leng
 
 const counts = { category: 11, barcode: 22, nafdac: 33, details: 44 };
 
+const noMatches = { matches: { data: [], current_page: 1, last_page: 1, total: 0 }, counts: { possible: 0, conflict: 0, unmatched: 0 } };
+
 const request = vi.spyOn(webApiClient, "request");
 const respond = (list: unknown) =>
   request.mockImplementation((url: string) => {
+    if (url.includes("possible-matches")) return Promise.resolve(noMatches as never);
     return Promise.resolve((url.includes("missing-counts") ? counts : list) as never);
   });
-const listCalls = () => request.mock.calls.map((c) => c[0] as string).filter((u) => !u.includes("missing-counts"));
+const listCalls = () => request.mock.calls.map((c) => c[0] as string).filter((u) => !u.includes("missing-counts") && !u.includes("possible-matches"));
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -192,7 +195,9 @@ describe("admin catalog page", () => {
   it("marks the list busy while a new page loads and does not present stale paging as current", async () => {
     const lists: Array<(v: unknown) => void> = [];
     request.mockImplementation((url: string) =>
-      url.includes("missing-counts")
+      url.includes("possible-matches")
+        ? Promise.resolve(noMatches as never)
+        : url.includes("missing-counts")
         ? Promise.resolve(counts as never)
         : new Promise((resolve) => lists.push(resolve as (v: unknown) => void)),
     );

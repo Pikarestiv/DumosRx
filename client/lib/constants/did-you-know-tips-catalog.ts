@@ -28,7 +28,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "track-devices-by-imei",
     title: "Sell phones and gadgets by IMEI or serial",
     description:
-      "Set Track each unit on a product, register each device's IMEI or serial when it arrives, then scan it at the till so you always know which device each customer took.",
+      "Set Track each unit on a product, register each device's IMEI or serial when it arrives, then scan it at the till. The receipt prints the number, and Inventory > Find IMEI / serial shows any device's history.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "View Catalog",

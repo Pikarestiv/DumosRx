@@ -7939,16 +7939,36 @@ such a device sells by scan only.
 - **Units needing attention** (`DeviceAttentionPanel`, product details, for
   `adjust_stock_counts`): "Which devices are missing?" for an open count
   shortfall, and Reassign for a device recorded as sold twice.
-- **Not built yet** (Phase 1 remainder): Identify and sell at the POS
-  (registering an unknown device mid-sale), receipt IMEI/serial lines, the
-  return dialog's device ticks and "identify the returned unit", the transfer
-  dialog's device picker, the count done summary's link to the attention
-  panel, the device conflicts screen (fix number, remove, merge, serial
-  "different devices", IMEI override), Find IMEI on Inventory and the device
-  timeline, and the device alert email setting UI. Until the transfer and
-  return dialogs pass devices, `transferStock` refuses a tracked product
-  without `unitIds` and a tracked line can only be returned through
-  `recordUnitReturns`.
+- **Identify and sell** (`inventory-units-identify.ts`): the device picker's
+  "New device?" field registers the number as `'pos'` on the oldest batch with
+  unregistered capacity and adds it as a pending line. `PendingDeviceStrip`
+  polls the device every 2 s, triggers one sync, and after 20 s (or offline)
+  offers Retry and Remove line, with Hold sale through the normal Hold button.
+  Only Pay waits: `guardPendingDevices` gates the checkout, and the writer
+  refuses a pending device anyway.
+- **Registration branch check** (`lib/units/branch-lookup.ts`): online, each
+  number is looked up at the business's other branches with a 2 s timeout
+  (`GET /app/inventory-units/lookup`); a live match blocks with "Transfer it
+  instead". Offline or slow, the check is skipped and the dialog says so.
+- **Receipts and reprints**: cart lines carry each pick's `label`; sale lines
+  get `device_identifiers` and `devices` from `attachDeviceIdentifiers()`
+  (`sale-line-devices.ts`, a separate query so a missing table never breaks a
+  receipt), and the receipt prints them under the line.
+- **Returns**: a device line in the return dialog shows `ReturnDeviceTicksRow`;
+  ticks set the quantity, "Faulty" sets the discard, and the mutation calls
+  `recordUnitReturns()`. Without ticks, `returnSaleLineDevices()` still returns
+  a whole line.
+- **Inventory > Find IMEI / serial** (`components/devices/`, hidden for
+  restaurants): Find (offline, with the device timeline across the transfer
+  chain) and Conflicts (online, `GET /app/inventory-units/conflicts`): fix
+  the number or remove the registration (synced, `edit_batch_details`, only
+  for a device here; removal refuses a device with movements), "Different
+  devices" for serials (`adjust_stock_counts`, note required), and "Record an
+  IMEI exception" for the owner only, with a PIN and a 20-character reason.
+- **Settings > Stock alerts > Device alerts** sets `stores.device_alert_emails`
+  (Owner / Owner and managers / Off).
+- Device writers use `atomically()` (`lib/db/atomically.ts`), which joins an
+  open transaction instead of queueing behind it.
 
 ## Publishing products to the online storefront
 

@@ -1801,9 +1801,10 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
   every candidate and re-versioned so tills pull it.
 - **Sold twice** (`SoldTwiceIncidents`): a device below `on_hand` 0 opens one
   incident, notifies the owner and `adjust_stock_counts` holders, and emails
-  per `stores.device_alert_emails` (null = owner, `owner_and_managers`, `off`;
-  shortcut: more than 10 incidents a day are not emailed, and the daily
-  summary the design asks for is not built). It closes itself at `on_hand` ≥ 0.
+  per `stores.device_alert_emails` (null = owner, `owner_and_managers`, `off`).
+  Past 10 incidents in a day for a business the rest are not emailed one by
+  one; `inventory-units:sold-twice-summary` (21:30 Lagos) sends one summary per
+  store of the overflow. It closes itself at `on_hand` ≥ 0.
 - **Pull**: `inventory_units` is served only to `X-App-Version >=
   LegacyInventoryUnitsPullGate::INTRODUCED_IN` (`0.0.44`), scoped by
   `store_id`. Old clients drop the new columns on pull and never send them.
@@ -1819,10 +1820,18 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
   `unit_unavailable`, naming the device). A `typed` pick needs a confirmer who
   is the owner or holds `manage_online_store` and is not the packer (422), and
   is logged `ONLINE_ORDER_DEVICE_TYPED_ENTRY`.
-- **Not built yet**: the conflict endpoints (`GET …/conflicts`,
-  `POST …/resolve` for serial `distinct_devices`, the owner IMEI override),
-  `GET …/inventory-units/lookup`, `TableAgreementService` counts for the
-  table, reset/purge handling, and Phase 2 allocations.
+- **Conflict endpoints** (`InventoryUnitController`, `UnitConflictService`):
+  `GET /app/inventory-units/conflicts` (open conflicts and incidents for the
+  business, 50), `GET …/lookup?value=` (live registrations at the other
+  branches), `POST …/conflicts/{id}/resolve` (`distinct_devices`, serial only,
+  `adjust_stock_counts`, note required, `INVENTORY_UNIT_SERIAL_DISTINCT`) and
+  `POST …/conflicts/{id}/override` (owner only, reason of 20+ characters,
+  `override_snapshot`, `INVENTORY_UNIT_IMEI_OVERRIDE`, managers notified). Both
+  decisions re-settle the key, which then ignores the pair.
+- `inventory_units` is in `CountsSyncedTableRows::AGREEMENT_TABLES` (scoped by
+  `store_id`) and `BackfillStoreIds` derives it from `products`. The inventory
+  reset deletes devices with their batches. Not built: an admin purge entry
+  for claims and conflicts, and Phase 2 allocations.
 
 ## Known gotcha: MySQL timezone vs. Laravel's UTC clock
 

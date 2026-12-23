@@ -29,10 +29,10 @@ export default async function OrderPage({ params }: OrderPageProps) {
   const data = await getStorefrontData(store_slug);
 
   return (
-    <div className="min-h-screen bg-[color:var(--sf-page)] text-[color:var(--sf-ink)] flex flex-col">
+    <div className="min-h-screen bg-[color:var(--sf-page)] text-[color:var(--sf-ink)] flex flex-col print:min-h-0 print:bg-white print:text-black">
       <StorefrontHeader storeSlug={store_slug} store={data?.store} storefront={data?.storefront} />
 
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 outline-none sm:px-6 lg:px-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 outline-none sm:px-6 lg:px-8 print:max-w-none print:py-6">
         <OrderConfirmation storeSlug={store_slug} />
       </main>
 

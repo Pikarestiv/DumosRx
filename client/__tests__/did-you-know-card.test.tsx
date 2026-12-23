@@ -185,6 +185,26 @@ describe("DidYouKnowCard & role/plan tip filtering", () => {
     expect(screen.queryByText(/Did you know\?/i)).toBeNull();
   });
 
+  it("keeps the label and controls on the first row and gives the tip text the card's full width on phones", () => {
+    mockTier = "pro";
+    mockAuth = { user: { id: "u-owner", role: "store_owner" }, permissionGroup: null };
+    render(<DidYouKnowCard />);
+
+    const label = screen.getByText(/Did you know\?/i).parentElement as HTMLElement;
+    const controls = screen.getByRole("button", { name: "Dismiss feature tips for this session" }).parentElement as HTMLElement;
+    const body = screen.getByRole("heading", { level: 2 }).parentElement as HTMLElement;
+    const grid = label.parentElement as HTMLElement;
+
+    expect(controls.parentElement).toBe(grid);
+    expect(body.parentElement).toBe(grid);
+    expect(controls.contains(screen.getByRole("button", { name: "Next feature tip" }))).toBe(true);
+    expect(body.contains(controls)).toBe(false);
+    expect(label.className).toMatch(/\brow-start-1\b/);
+    expect(controls.className).toMatch(/\brow-start-1\b/);
+    expect(body.className).toMatch(/(^|\s)col-span-3(\s|$)/);
+    expect(body.className).toMatch(/\brow-start-2\b/);
+  });
+
   it("randomizes tip order via shuffleDidYouKnowTips without dropping items", () => {
     const input = ["a", "b", "c", "d", "e"];
     const deterministicRng = (() => {

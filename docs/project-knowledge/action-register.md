@@ -14,9 +14,9 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 ### ACT-012 — Report PDF Table Dates Ignore the Time Format Preference
 - **Source:** DEC-024 review (2026-12-22)
 - **Owner:** Client
-- **Status:** Open
+- **Status:** Completed (`2026-12-23`)
 - **Priority:** Low
-- **Outcome needed:** Left 24-hour on purpose: CSV/XLSX exports, the license clock readout, filenames and server-formatted times. The report PDF table body also stays 24-hour, because it reuses the CSV rows (`getRows`), so the PDF header stamp follows the preference while its rows do not. Decide whether to format PDF rows separately (display formatter) while CSV/XLSX keep `formatDateExact`.
+- **Outcome:** Fixed. `getRows()` in `client/lib/hooks/use-report-export.ts` takes a `dateTimeStyle` (`"export"` default, `"display"`); the report PDF and print path asks for `"display"`, so its date-time cells use `formatDateSafe` and follow the device preference (`22/12/2026 01:43 PM`, or `13:43` in 24-hour mode). CSV export and the on-screen report table keep `"export"` (`formatDateExact`, 24-hour). Calendar-only columns stay date-only. Covered by `client/__tests__/report-export-datetime-24h.test.ts`.
 
 ### ACT-011 — Decide who sees profit on Daily Close, and whether staff keep the store-wide day view
 - **Source:** Reports redesign round 3 (2026-12-15)

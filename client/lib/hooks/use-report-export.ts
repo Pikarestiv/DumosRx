@@ -5,7 +5,7 @@ import type { SalesFilters } from "@/lib/db/queries/reports";
 import { REPORT_CONFIG, SALES_TRANSACTION_COLUMN, type ReportConfigEntry, type ReportId } from "@/lib/constants/report-config";
 import { useStore } from "@/lib/context/store-context";
 import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
-import { formatDateExact, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
+import { formatDateExact, formatDateSafe, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { generateReportPdfBlob } from "@/lib/utils/report-pdf";
 import { formatReportCell, type ReportColumnLayout } from "@/lib/utils/report-cell-format";
 import { downloadBlob, openBlobForPrint } from "@/lib/utils/download-blob";
@@ -152,6 +152,9 @@ function formatMoneyForPrint(rows: Record<string, unknown>[], layout: ReportColu
   });
 }
 
+export type ReportDateTimeStyle = "export" | "display";
+const REPORT_DATE_TIME_PATTERN = "dd/MM/yyyy HH:mm";
+
 export interface UseReportExportOptions {
   canViewCost?: boolean;
 }
@@ -161,7 +164,13 @@ export function useReportExport(options?: UseReportExportOptions) {
   const canViewCost = options?.canViewCost ?? false;
 
   const getRows = useCallback(
-    async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {
+    async (
+      reportId: ReportId,
+      dateFrom?: string,
+      dateTo?: string,
+      filters?: SalesFilters,
+      dateTimeStyle: ReportDateTimeStyle = "export",
+    ) => {
       const config = REPORT_CONFIG[reportId] as ReportConfigEntry;
       let rows = await (config.takesSalesFilters
         ? (config.fetch as (from?: string, to?: string, filters?: SalesFilters) => Promise<Record<string, unknown>[]>)(dateFrom, dateTo, filters)
@@ -198,7 +207,11 @@ export function useReportExport(options?: UseReportExportOptions) {
         }
         for (const col of dateTimeColumns) {
           const value = formatted[col];
-          if (typeof value === "string") formatted[col] = formatDateExact(value, "dd/MM/yyyy HH:mm", "");
+          if (typeof value !== "string") continue;
+          formatted[col] =
+            dateTimeStyle === "display"
+              ? formatDateSafe(value, REPORT_DATE_TIME_PATTERN, "")
+              : formatDateExact(value, REPORT_DATE_TIME_PATTERN, "");
         }
         if (nameColumns) {
           for (const col of nameColumns) {
@@ -235,7 +248,7 @@ export function useReportExport(options?: UseReportExportOptions) {
   const buildReportPdfBlob = useCallback(
     async (reportId: ReportId, dateFrom?: string, dateTo?: string, filters?: SalesFilters) => {
       const config = REPORT_CONFIG[reportId];
-      const rows = await getRows(reportId, dateFrom, dateTo, filters);
+      const rows = await getRows(reportId, dateFrom, dateTo, filters, "display");
       const headers = getReportHeaders(reportId, canViewCost, filters);
       // Reports configured takesDateRange:
       // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-report-export-ts-L256

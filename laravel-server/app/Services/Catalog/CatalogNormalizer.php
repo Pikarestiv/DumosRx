@@ -28,7 +28,7 @@ class CatalogNormalizer
 
     public static function strength(?string $value): string
     {
-        return trim(preg_replace('/[^a-z0-9.\/%]/', '', self::lower($value)), '.');
+        return self::decimals(preg_replace('/[^a-z0-9.\/%]/', '', self::lower($value)));
     }
 
     public static function form(?string $value): string
@@ -40,7 +40,7 @@ class CatalogNormalizer
 
     public static function packSize(?string $value): string
     {
-        return trim(preg_replace('/[^a-z0-9.\/*]/', '', self::lower($value)), '.');
+        return self::decimals(preg_replace('/[^a-z0-9.\/*]/', '', self::lower($value)));
     }
 
     public static function barcode(?string $value): ?string
@@ -48,6 +48,11 @@ class CatalogNormalizer
         $digits = preg_replace('/[\s-]+/', '', (string) $value);
 
         return preg_match('/^\d+$/', $digits) === 1 ? $digits : null;
+    }
+
+    private static function decimals(string $value): string
+    {
+        return preg_replace('/(?<![0-9])\.(?=[0-9])/', '0.', rtrim($value, '.'));
     }
 
     private static function lower(?string $value): string

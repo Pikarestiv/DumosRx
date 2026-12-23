@@ -17,6 +17,18 @@ class CatalogNormalizerTest extends TestCase
         $this->assertSame('5mg/5ml', CatalogNormalizer::strength('5mg / 5ML'));
     }
 
+    public function test_leading_decimal_point_is_kept_as_a_decimal(): void
+    {
+        $this->assertNotSame(CatalogNormalizer::strength('25mg'), CatalogNormalizer::strength('.25mg'));
+        $this->assertSame('0.25mg', CatalogNormalizer::strength('.25 mg'));
+        $this->assertSame(CatalogNormalizer::strength('0.5mg'), CatalogNormalizer::strength('.5mg'));
+        $this->assertSame('500mg', CatalogNormalizer::strength('500mg.'));
+        $this->assertSame('5mg/0.5ml', CatalogNormalizer::strength('5mg/.5ml'));
+        $this->assertNotSame(CatalogNormalizer::packSize('5'), CatalogNormalizer::packSize('.5'));
+        $this->assertSame('0.5l', CatalogNormalizer::packSize('.5 L'));
+        $this->assertSame('100s', CatalogNormalizer::packSize('100s.'));
+    }
+
     public function test_form_synonyms(): void
     {
         foreach (['Tabs', 'Tab', 'Tablets', 'Tablet', 'TABLET.'] as $variant) {

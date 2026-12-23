@@ -73,6 +73,7 @@ class UnitAvailability
         $held = [];
         OnlineOrder::where('store_id', $storeId)->where('order_status', 'fulfilled')->whereNull('sale_recorded_at')
             ->whereNotNull('fulfilment_snapshot')->when($exceptOrderId, fn ($q) => $q->where('id', '!=', $exceptOrderId))
+            ->where('fulfilled_at', '>=', now()->subHours((int) config('dumos.storefront.unrecorded_reservation_hours', 24)))
             ->select(['id', 'fulfilment_snapshot'])
             ->chunkById(100, function ($orders) use (&$held) {
                 foreach ($orders as $order) {

@@ -233,4 +233,19 @@ class OnlineOrderAllocationTest extends OnlineOrderTestCase
         $token = $this->claimed($order);
         $this->allocate($order, $token, [end($extra)])->assertStatus(409)->assertJsonPath('code', 'unit_unavailable');
     }
+
+    public function test_a_device_in_an_unsynced_fulfilment_older_than_the_cutoff_is_no_longer_held(): void
+    {
+        foreach ([2, 25] as $hours) {
+            (new OnlineOrder)->forceFill([
+                'store_id' => $this->store->id, 'customer_name' => "H{$hours}", 'customer_phone' => '0', 'total_amount' => 500, 'payment_method' => 'in_store',
+                'payment_status' => 'paid', 'order_status' => 'fulfilled', 'fulfilled_at' => now()->subHours($hours),
+                'fulfilment_snapshot' => ['stock_movements' => [['inventory_unit_id' => $this->units[$hours === 2 ? 0 : 1]->id]]],
+            ])->save();
+        }
+
+        $held = app(\App\Services\Units\UnitAvailability::class)->heldBySnapshots($this->store->id);
+
+        $this->assertSame([$this->units[0]->id], array_keys($held));
+    }
 }

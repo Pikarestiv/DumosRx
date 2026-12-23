@@ -29,6 +29,18 @@ class CatalogNormalizerTest extends TestCase
         $this->assertSame('100s', CatalogNormalizer::packSize('100s.'));
     }
 
+    public function test_commas_are_thousands_separators_or_decimal_commas(): void
+    {
+        $this->assertNotSame(CatalogNormalizer::strength('25mg'), CatalogNormalizer::strength('2,5mg'));
+        $this->assertSame(CatalogNormalizer::strength('2.5mg'), CatalogNormalizer::strength('2,5mg'));
+        $this->assertSame('1000mg', CatalogNormalizer::strength('1,000mg'));
+        $this->assertSame('1000000iu', CatalogNormalizer::strength('1,000,000iu'));
+        $this->assertSame('0.5g', CatalogNormalizer::strength('0,5g'));
+        $this->assertSame('5mg/2.5ml', CatalogNormalizer::strength('5mg/2,5ml'));
+        $this->assertSame('1.5', CatalogNormalizer::packSize('1,5'));
+        $this->assertSame('1000', CatalogNormalizer::packSize('1,000'));
+    }
+
     public function test_form_synonyms(): void
     {
         foreach (['Tabs', 'Tab', 'Tablets', 'Tablet', 'TABLET.'] as $variant) {

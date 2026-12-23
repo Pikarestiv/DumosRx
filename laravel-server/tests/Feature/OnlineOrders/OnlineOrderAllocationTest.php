@@ -212,6 +212,21 @@ class OnlineOrderAllocationTest extends OnlineOrderTestCase
         $this->assertSame(0, $devices);
     }
 
+    public function test_allocate_deletes_only_existing_allocations_by_primary_key_so_it_never_gap_locks_the_order_index(): void
+    {
+        $order = $this->order([], 1);
+        $token = $this->claimed($order);
+
+        $first = $this->statements(fn () => $this->allocate($order, $token, [$this->units[0]->id])->assertOk());
+        $this->assertSame([], array_values(array_filter($first, fn ($q) => str_starts_with($q, 'delete from "online_order_unit_allocations"'))));
+
+        $again = $this->statements(fn () => $this->allocate($order, $token, [$this->units[1]->id])->assertOk());
+        $deletes = array_values(array_filter($again, fn ($q) => str_starts_with($q, 'delete from "online_order_unit_allocations"')));
+        $this->assertCount(1, $deletes);
+        $this->assertStringContainsString('where "online_order_unit_allocations"."id" in', $deletes[0]);
+        $this->assertSame([$this->units[1]->id], \App\Models\OnlineOrderUnitAllocation::where('online_order_id', $order->id)->pluck('inventory_unit_id')->all());
+    }
+
     public function test_devices_in_more_than_two_hundred_unsynced_fulfilments_all_stay_held(): void
     {
         $extra = [];

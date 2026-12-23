@@ -62,8 +62,11 @@ class UnitAllocationService
                 $this->devices->checkState($unit, $order, ['picked_by' => $u['picked_by'] ?? 'list'], $held);
             }
 
-            $previous = OnlineOrderUnitAllocation::where('online_order_id', $order->id)->where('claim_token', $token)->pluck('inventory_unit_id')->all();
-            OnlineOrderUnitAllocation::where('online_order_id', $order->id)->delete();
+            $existing = OnlineOrderUnitAllocation::where('online_order_id', $order->id)->get(['id', 'inventory_unit_id', 'claim_token']);
+            $previous = $existing->where('claim_token', $token)->pluck('inventory_unit_id')->all();
+            if ($existing->isNotEmpty()) {
+                OnlineOrderUnitAllocation::whereKey($existing->modelKeys())->delete();
+            }
             foreach ($units as $u) {
                 OnlineOrderUnitAllocation::create([
                     'online_order_id' => $order->id, 'online_order_item_id' => $u['online_order_item_id'],

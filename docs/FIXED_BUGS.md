@@ -1,3 +1,9 @@
+### A-478 — two orders allocating different devices in one store deadlocked on MySQL
+- **Fixed:** 2026-12-23, server (`UnitAllocationService::allocate`), found by the MySQL concurrency harness (S4, 91 of 100 iterations deadlocked; the 3-attempt retry hid it, three in a row would 500). Introduced with online device holds (26d7cb94), never in `main`.
+- **Was:** `allocate` cleared the order's allocations with `DELETE … WHERE online_order_id = ?`. With no rows to delete, InnoDB took a gap lock on `ooua_order_unit_unique`; time-ordered order ids fall in the same last gap, so two orders' inserts each waited on the other's gap lock.
+- **Now:** it reads the order's allocations with a plain read and deletes by primary key only when rows exist. The order row lock already serialises writers for one order.
+- **Coverage:** `laravel-server/tests/Concurrency/DeviceFulfilmentConcurrencyTest.php` (S4 allocate+allocate, 0 deadlocks in 100), `tests/Feature/OnlineOrders/OnlineOrderAllocationTest.php` (`test_allocate_deletes_only_existing_allocations_by_primary_key_so_it_never_gap_locks_the_order_index`).
+
 ### A-477 — an online order could be completed after an older till's sale for it had already reached the cloud
 - **Fixed:** 2026-12-23, server (`OnlineOrderCompletionService::complete`), found in the PR #426 release review.
 - **Was:** `claim` refused with `sale_exists` once `sale_recorded_at` was set, but `complete` did not. An older app writes its `ONL-` sale locally before calling `/fulfill`; when that call got 409 under a newer till's live claim (or never ran offline), its sale still pushed and stamped `sale_recorded_at` on the pending order. The claiming till could then complete, and its own sale failed the unique transaction number at push while its children landed, deducting stock twice (the A-476 shape).

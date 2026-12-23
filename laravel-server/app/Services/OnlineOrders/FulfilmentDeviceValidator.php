@@ -96,6 +96,9 @@ class FulfilmentDeviceValidator
         if ($pick['picked_by'] !== 'typed') {
             return;
         }
+        if (! OnlineOrderActor::isTillAccount($actor->tokenUser, $actor->store)) {
+            $this->refuse('A typed IMEI or serial can only be confirmed on a till signed in with the store account. Scan the device instead.');
+        }
         $confirmer = isset($pick['confirmed_by_user_id']) ? User::find($pick['confirmed_by_user_id']) : null;
         $packer = $order->claimed_by_user_id ?? $actor->user->id;
         $belongs = $confirmer && ($confirmer->id === $actor->store->user_id || $confirmer->store_id === $order->store_id);

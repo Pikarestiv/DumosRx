@@ -111,4 +111,16 @@ class OnlineOrderDeviceCompleteTest extends OnlineOrderTestCase
         $this->order([], 1);
         $this->assertSame(1.0, $service->availableQuantity($this->store, $this->product->id));
     }
+
+    public function test_a_typed_entry_from_a_staff_members_own_login_is_refused_because_no_till_pin_backs_it(): void
+    {
+        $order = $this->order([], 1);
+        $headers = ['X-Store-Id' => $this->store->id, 'X-Device-Id' => 'DRX-S'];
+        $token = $this->flushHeaders()->actingAs($this->cashier)->withHeaders($headers)->postJson("/api/v1/app/online-orders/{$order->id}/claim")->assertOk()->json('claim_token');
+        $snapshot = $this->deviceSnapshot($order, [$this->units[0]->id], ['picked_by' => 'typed', 'confirmed_by_user_id' => $this->manager->id]);
+
+        $this->flushHeaders()->actingAs($this->cashier)->withHeaders($headers)
+            ->postJson("/api/v1/app/online-orders/{$order->id}/complete", ['claim_token' => $token, 'snapshot' => $snapshot])
+            ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'store account'));
+    }
 }

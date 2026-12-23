@@ -1734,16 +1734,16 @@ Design: `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`
   `resume` is `process_sales` from `fulfilled_device_id` only. Both hand out
   the stored snapshot; the till writes it with the original ids, so a second
   copy is a resent insert and moves stock once.
-- **Permissions.** `OnlineOrderActor` resolves the acting user from
-  `X-Acting-User-Id` when they belong to the store, else the token user, and
-  checks a staff permission group first (as `StockBatchWriteGuard`). New-only
-  endpoints (takeover, recover, cancel, duplicate repair) enforce, and so do
-  `process_sales` on claim/allocate/complete/resume/awaiting-sale and on the
-  legacy `/fulfill` fulfil, and `void_refund_sales` on its cancel. Every check
-  is enforced (403 `forbidden`) for every caller: the R1 log-only rollout and
-  its `X-App-Version` switch were dropped on 2026-12-23, because no store took
-  online orders yet and the PWA updates quickly, so there was no old-client
-  population to protect.
+- **Permissions.** `OnlineOrderActor` honours `X-Acting-User-Id` only when the
+  token user is the store's till account (the owner, or a `store_owner` /
+  `admin` / `super_admin` login), because that is how a shared till signs
+  staff in by PIN, and only for a user of that store or its owner. A staff
+  member's own login ignores the header. The header can lower powers, never
+  raise them: `can()` needs the acting user and the token user to hold the
+  permission, and owner-only checks (`isOwner()`, the IMEI exception) need the
+  token to be the owner too. A typed IMEI confirmation is only accepted from a
+  till account, where the manager's PIN was checked. Staff permission groups
+  decide before roles, as in `StockBatchWriteGuard`.
 - **Old-app shims (retire on the device version census, design section 10
   rollout steps 4 and 5).** A list call without `X-App-Version` sees a live
   claim as `packed` (display only) and gets no claim fields. Legacy `/fulfill`

@@ -8,15 +8,11 @@ use App\Models\Store;
 use App\Models\User;
 use Illuminate\Http\Request;
 
-/**
- * Who is acting on an online order: the staff member named by X-Acting-User-Id when they belong
- * to the order's store, otherwise the token user, plus the till they act from. The header is
- * client-asserted (online-order design section 8), so this is defence in depth, not a boundary.
- */
 final class OnlineOrderActor
 {
     private function __construct(
         public readonly User $user,
+        public readonly User $tokenUser,
         public readonly Store $store,
         public readonly ?string $deviceId,
         public readonly ?string $deviceLabel,
@@ -28,7 +24,7 @@ final class OnlineOrderActor
         $tokenUser = $request->user();
         $actingId = $request->header('X-Acting-User-Id');
         $acting = null;
-        if ($actingId && $actingId !== $tokenUser->id) {
+        if ($actingId && $actingId !== $tokenUser->id && self::isTillAccount($tokenUser, $store)) {
             $acting = User::where('id', $actingId)
                 ->where(fn ($q) => $q->where('store_id', $store->id)->orWhere('id', $store->user_id))
                 ->first();
@@ -36,6 +32,7 @@ final class OnlineOrderActor
 
         return new self(
             $acting ?? $tokenUser,
+            $tokenUser,
             $store,
             self::header($request, 'X-Device-Id'),
             self::header($request, 'X-Device-Label'),
@@ -43,14 +40,28 @@ final class OnlineOrderActor
         );
     }
 
+    public static function isTillAccount(User $user, Store $store): bool
+    {
+        return $user->id === $store->user_id || in_array($user->role, ['store_owner', 'admin', 'super_admin'], true);
+    }
+
+    public function actsForAnother(): bool
+    {
+        return $this->user->id !== $this->tokenUser->id;
+    }
+
     public function isOwner(): bool
     {
-        return $this->user->id === $this->store->user_id || $this->user->hasRole('super_admin');
+        $tokenMayBeOwner = $this->tokenUser->id === $this->store->user_id || $this->tokenUser->hasRole('super_admin');
+
+        return $tokenMayBeOwner && ($this->user->id === $this->store->user_id || $this->user->hasRole('super_admin'));
     }
 
     public function can(string $permission): bool
     {
-        return $this->isOwner() || self::holds($this->user, $permission);
+        $actingMay = $this->isOwner() || self::holds($this->user, $permission);
+
+        return $actingMay && (! $this->actsForAnother() || self::holds($this->tokenUser, $permission) || $this->tokenUser->id === $this->store->user_id);
     }
 
     /** Same order as StockBatchWriteGuard: a staff permission group decides, else the role. */

@@ -57,7 +57,7 @@ class UnitConflictService
 
     public function overrideImei(string $conflictId, OnlineOrderActor $actor, string $reason): InventoryUnitConflict
     {
-        if ($actor->user->id !== $actor->store->user_id) {
+        if (! $actor->isOwner() || $actor->user->id !== $actor->store->user_id) {
             throw new OnlineOrderRefusal('owner_only', 'Only the store owner can record an IMEI exception.', 403);
         }
         if (mb_strlen(trim($reason)) < self::OVERRIDE_REASON_MIN) {

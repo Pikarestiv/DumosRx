@@ -30,12 +30,14 @@ export function useCalculatorKeyboard(press: (key: CalcKey) => void, onEscape: (
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         onEscape();
         return;
       }
       const key = KEY_MAP.get(event.key);
       if (!key) return;
       event.preventDefault();
+      event.stopPropagation();
       const now = Date.now();
       const queue = pending.current;
       if (queue.keys.length > 0 && now - queue.lastAt > WEDGE_MAX_KEY_GAP_MS) queue.burst = false;

@@ -11,6 +11,7 @@ import { KEEPS_MODAL_OPEN_ATTRIBUTE } from "@/components/ui/responsive-modal";
 import { CalculatorContent } from "./calculator-content";
 
 const PANEL_WIDTH = 320;
+const EDITABLE_SELECTOR = "input, textarea, select, [contenteditable='true'], [contenteditable='']";
 const GAP = 16;
 
 interface PosCalculatorHostProps {
@@ -35,6 +36,7 @@ function useAltCShortcut(toggle: () => void) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!event.altKey || event.ctrlKey || event.metaKey || event.code !== "KeyC") return;
+      if (event.target instanceof Element && event.target.closest(EDITABLE_SELECTOR)) return;
       event.preventDefault();
       toggle();
     };

@@ -5,6 +5,7 @@ import { CalculatorButton } from "@/components/pos/calculator/calculator-button"
 import { PosCalculatorHost } from "@/components/pos/calculator/pos-calculator-host";
 import { usePosCalculator } from "@/lib/store/use-pos-calculator";
 import { CALCULATOR_KEY_SETTLE_MS } from "@/lib/hooks/use-calculator-keyboard";
+import { usePOSKeyboardShortcuts } from "@/lib/hooks/use-pos-keyboard-shortcuts";
 
 vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));
 
@@ -116,6 +117,44 @@ describe("POS calculator panel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Calculator" }));
     expect(answer().textContent).toBe("4");
+  });
+
+  it("closes on Escape without also firing the POS's own Escape shortcut", () => {
+    const setShowClearCartDialog = vi.fn();
+    const setSearchTerm = vi.fn();
+    function PosShortcuts() {
+      usePOSKeyboardShortcuts({
+        searchInputRef: { current: null },
+        cartLength: 3,
+        selectedCustomer: null,
+        showPaymentDialog: false,
+        setShowPaymentDialog: () => {},
+        showReceiptDialog: false,
+        setShowReceiptDialog: () => {},
+        searchTerm: "",
+        setSearchTerm,
+        setShowClearCartDialog,
+        setPaymentMethod: () => {},
+      });
+      return null;
+    }
+    render(<PosShortcuts />);
+    renderPos();
+    act(() => usePosCalculator.getState().toggle());
+
+    fireEvent.keyDown(within(panel()).getByLabelText(/Calculator display/), { key: "Escape" });
+
+    expect(screen.queryByRole("region", { name: "Calculator" })).toBeNull();
+    expect(setShowClearCartDialog).not.toHaveBeenCalled();
+    expect(setSearchTerm).not.toHaveBeenCalled();
+  });
+
+  it("leaves Alt + C alone while typing in a text field so Option + C can still type", () => {
+    renderPos();
+    const search = screen.getByLabelText("Search products");
+    const notPrevented = fireEvent.keyDown(search, { key: "ç", code: "KeyC", altKey: true });
+    expect(notPrevented).toBe(true);
+    expect(screen.queryByRole("region", { name: "Calculator" })).toBeNull();
   });
 
   it("toggles with Alt + C", () => {

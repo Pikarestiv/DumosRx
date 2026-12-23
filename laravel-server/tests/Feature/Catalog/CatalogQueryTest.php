@@ -8,6 +8,7 @@ use App\Models\Catalog\CatalogProduct;
 use App\Models\NafdacProduct;
 use App\Services\Catalog\CatalogMissingCounts;
 use App\Services\Catalog\CatalogQueryService;
+use App\Services\Catalog\NafdacCatalogImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -246,5 +247,17 @@ class CatalogQueryTest extends TestCase
         foreach ($queries as $sql) {
             $this->assertDoesNotMatchRegularExpression('/["`\s.](products|stock_batches|stores|categories|batches|suppliers)["`\s.]/i', $sql, $sql);
         }
+    }
+
+    public function test_nafdac_catalog_import_refreshes_missing_counts(): void
+    {
+        $this->variant($this->family(['brand' => 'Panadol', 'category' => null]), ['greenbook_product_id' => '9500']);
+        $this->assertSame(1, $this->query()->missingCounts()['category']);
+
+        app(NafdacCatalogImportService::class)->importRecords([
+            ['productId' => 9500, 'productName' => 'Panadol', 'registrationNumber' => 'A4-9500', 'category' => 'Drugs', 'status' => 'Active'],
+        ]);
+
+        $this->assertSame(0, $this->query()->missingCounts()['category']);
     }
 }

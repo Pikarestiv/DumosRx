@@ -38,9 +38,12 @@ class NafdacCatalogImportService
      */
     public function importRecords(array $records, bool $markMissingWithdrawn = false): array
     {
-        return Cache::lock('nafdac_catalog_import', 120)->block(30, function () use ($records, $markMissingWithdrawn): array {
+        $result = Cache::lock('nafdac_catalog_import', 120)->block(30, function () use ($records, $markMissingWithdrawn): array {
             return $this->runImport($records, $markMissingWithdrawn);
         });
+        CatalogMissingCounts::refresh();
+
+        return $result;
     }
 
     /**

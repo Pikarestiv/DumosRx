@@ -4,9 +4,11 @@ namespace Tests\Feature\Catalog;
 
 use App\Models\Catalog\CatalogFieldValue;
 use App\Models\Catalog\CatalogMatch;
+use App\Models\Catalog\CatalogObservation;
 use App\Models\NafdacProduct;
 use App\Services\Catalog\CatalogQueryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\BuildsCatalogEntries;
 use Tests\TestCase;
 
@@ -20,6 +22,14 @@ class CatalogQueryDetailTest extends TestCase
     private function detail(string $id): array
     {
         return app(CatalogQueryService::class)->detail($id);
+    }
+
+    private function sortedKeys(array $row): array
+    {
+        $keys = array_keys($row);
+        sort($keys);
+
+        return $keys;
     }
 
     private function keys(array $data): array
@@ -45,9 +55,19 @@ class CatalogQueryDetailTest extends TestCase
         NafdacProduct::create(['greenbook_product_id' => 9100, 'product_name' => 'Panadol', 'normalized_name' => 'panadol', 'registration_number' => 'A4-9100', 'normalized_nrn' => 'A49100', 'catalog_version' => 1]);
         CatalogMatch::create(['observation_id' => $this->observe('a', ['manufacturer' => 'Emzor'])->id, 'variant_id' => $variant->id, 'confidence' => 'high', 'differences' => ['family' => ['manufacturer']]]);
 
+        CatalogMatch::create(['observation_id' => $this->observe('p')->id, 'variant_id' => null, 'confidence' => 'possible', 'differences' => ['family' => ['strength'], 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => [$variant->id]]]);
+
         $detail = $this->detail($family->id);
 
         $this->assertSame([], array_values(array_intersect($this->keys($detail), self::FORBIDDEN)));
+        $this->assertSame(['fields', 'id', 'merged_into_id', 'possible_matches', 'status', 'store_count', 'store_differences', 'survivor_id', 'variants'], $this->sortedKeys($detail));
+        $this->assertSame(['barcode', 'fields', 'greenbook_product_id', 'id', 'nafdac_number', 'pack_size', 'registration_number', 'status', 'store_count'], $this->sortedKeys($detail['variants'][0]));
+        $observationKeys = ['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'confidence', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'store_id', 'store_product_id', 'strength'];
+        $this->assertSame([...$observationKeys, 'variant_id'], $this->sortedKeys($detail['store_differences'][0]));
+        $this->assertSame($observationKeys, $this->sortedKeys($detail['possible_matches'][0]));
+        $this->assertSame(['brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category'], array_keys($detail['fields']));
+        $this->assertSame(['source', 'state', 'value', 'values'], $this->sortedKeys($detail['fields']['brand']));
+        $this->assertSame(['id', 'brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category', 'variant_count', 'store_count', 'status', 'provenance', 'needs_review'], array_keys(app(CatalogQueryService::class)->list([], 1)->items()[0]));
         $this->assertSame('A4-9100', $detail['variants'][0]['registration_number']);
         $this->assertSame(1, $detail['store_count']);
     }
@@ -90,5 +110,55 @@ class CatalogQueryDetailTest extends TestCase
 
         $this->assertSame([$survivor->id, $survivor->id, $middle->id], [$this->detail($absorbed->id)['survivor_id'], $this->detail($middle->id)['survivor_id'], $this->detail($absorbed->id)['merged_into_id']]);
         $this->assertSame([$survivor->id, null], [$this->detail($survivor->id)['survivor_id'], $this->detail($survivor->id)['merged_into_id']]);
+    }
+
+    private function spanStores(int $stores, string $variantId, string $prefix, array $differences): void
+    {
+        foreach (range(1, $stores) as $n) {
+            CatalogMatch::create(['observation_id' => $this->observe("{$prefix}{$n}")->id, 'variant_id' => $variantId, 'confidence' => 'high', 'differences' => $differences]);
+        }
+    }
+
+    private function queryCount(callable $work, array &$sql = []): int
+    {
+        $count = 0;
+        DB::listen(function ($query) use (&$count, &$sql) {
+            $count++;
+            $sql[] = $query->sql;
+        });
+        $work();
+
+        return $count;
+    }
+
+    public function test_detail_of_a_family_spanning_many_stores_is_bounded(): void
+    {
+        $small = $this->family(['brand' => 'Small']);
+        $this->spanStores(2, $this->variant($small)->id, 'sm', ['family' => ['manufacturer']]);
+        $smallQueries = $this->queryCount(fn () => $this->detail($small->id));
+
+        $family = $this->family(['brand' => 'Popular']);
+        $first = $this->variant($family, ['pack_size' => '12']);
+        $second = $this->variant($family, ['pack_size' => '24']);
+        $this->spanStores(100, $first->id, 'a', ['family' => ['manufacturer']]);
+        $this->spanStores(30, $first->id, 'noise', ['family' => [], 'variant' => ['split']]);
+        $this->spanStores(20, $second->id, 'b', ['family' => ['name']]);
+        foreach (range(1, 20) as $n) {
+            CatalogMatch::where('observation_id', CatalogObservation::where('store_id', $this->storeId("b{$n}"))->value('id'))->update(['variant_id' => $second->id]);
+        }
+
+        $detail = null;
+        $sql = [];
+        $queries = $this->queryCount(function () use (&$detail, $family) {
+            $detail = $this->detail($family->id);
+        }, $sql);
+
+        $this->assertCount(50, $detail['store_differences']);
+        $this->assertSame(150, $detail['store_count']);
+        $this->assertSame([150 - 20, 20], array_column($detail['variants'], 'store_count'));
+        $this->assertLessThanOrEqual($smallQueries + 6, $queries);
+        foreach (array_filter($sql, fn ($q) => str_contains($q, 'differences')) as $query) {
+            $this->assertStringContainsString('limit', $query);
+        }
     }
 }

@@ -39,6 +39,7 @@ export function saleToReceiptTransaction(
       quantity: item.quantity,
       unit_price: item.unit_price,
       subtotal: item.total_price ?? item.subtotal ?? item.unit_price * item.quantity,
+      device_labels: "device_identifiers" in item && item.device_identifiers ? item.device_identifiers.split(", ") : undefined,
     })),
     customer: sale.customer_name
       ? { name: sale.customer_name, phone: sale.customer_phone }

@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/lib/context/auth-context";
 import { registerUnits, UnitRegistrationError, type UnitEntry, type UnitEntryProblem, type UnitTracking } from "@/lib/db/queries/inventory-units-register";
 import { sync } from "@/lib/db/sync-engine";
+import { findAtOtherBranches } from "@/lib/units/branch-lookup";
 
 const PROBLEM_TEXT: Record<UnitEntryProblem["reason"], string> = {
   missing_identifier: "No number",
@@ -45,9 +46,18 @@ export function RegisterDevicesDialog({ open, onOpenChange, productId, tracking,
   const [dualImei, setDualImei] = useState(false);
   const [checked, setChecked] = useState(false);
   const [problems, setProblems] = useState<UnitEntryProblem[]>([]);
+  const [elsewhereRows, setElsewhereRows] = useState<string[]>([]);
+  const [note, setNote] = useState<string | null>(null);
   const entries = parseDeviceLines(text, tracking, dualImei).map((e) => ({ ...e, checkDigitConfirmed: checked }));
 
   const save = async () => {
+    const elsewhere = await findAtOtherBranches(entries);
+    setNote(elsewhere.skipped ? "Couldn't check your other branches; the cloud checks again when this till syncs." : null);
+    if (elsewhere.matches.length > 0) {
+      setElsewhereRows(elsewhere.matches.map((m) => `Line ${m.index + 1}: in stock at ${m.storeName}. Transfer it instead.`));
+      return;
+    }
+    setElsewhereRows([]);
     try {
       await registerUnits({ productId, batchId, tracking, entries, registeredVia: "stock", registeredBy: user?.id ?? null });
       toast.success(navigator.onLine ? "Devices saved. They can be sold once the cloud check finishes." : "Devices saved. They can be sold after this till syncs.");
@@ -87,6 +97,10 @@ export function RegisterDevicesDialog({ open, onOpenChange, productId, tracking,
           <Checkbox checked={checked} onCheckedChange={(on) => setChecked(on === true)} />
           <span>I&apos;ve checked these numbers</span>
         </label>
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
+        {elsewhereRows.length > 0 && (
+          <ul className="rounded-xl border border-amber-300 p-3" role="alert">{elsewhereRows.map((r) => <li key={r}>{r}</li>)}</ul>
+        )}
         {problems.length > 0 && (
           <ul className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200" role="alert">
             {problems.map((p, i) => <li key={i}>Line {p.index + 1}: {PROBLEM_TEXT[p.reason]}</li>)}

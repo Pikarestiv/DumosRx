@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useState } from "react";
-import { PosDevicePanels } from "./pos-device-panels";
+import { PosDevicePanels, guardPendingDevices } from "./pos-device-panels";
 import { useSearchParams } from "next/navigation";
 import type { SaleWithDetails } from "@/lib/types/sale";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -187,7 +187,7 @@ export function POSSystem() {
               : undefined
           }
         />
-        <PosDevicePanels cart={cart} addToCart={addToCart} />
+        <PosDevicePanels cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} />
 
         <div className="p-4 sm:p-6 sm:pt-3 sm:py-4 flex-1 overflow-hidden flex flex-col">
           <Tabs
@@ -309,7 +309,7 @@ export function POSSystem() {
         updateQuantity={updateQuantity}
         removeFromCart={removeFromCart}
         onRequestClearCart={() => setShowClearCartDialog(true)}
-        onCheckout={withRestriction(() => setShowPaymentDialog(true))}
+        onCheckout={withRestriction(() => guardPendingDevices(() => setShowPaymentDialog(true)))}
         onHoldSale={() => void handleHoldTransaction()}
         heldSalesCount={heldSalesCount}
         onOpenHeldSales={() => setShowHeldDialog(true)}

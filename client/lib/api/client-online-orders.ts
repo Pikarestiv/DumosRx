@@ -1,4 +1,4 @@
-import { StorefrontApiClient } from "./client-storefront";
+import { UnitsApiClient } from "./client-units";
 import { syncHeaders } from "./sync-headers";
 import type {
   FulfilmentSnapshot,
@@ -17,7 +17,7 @@ export interface DuplicateSaleEntry {
 const path = (orderId: string, action: string) => `/app/online-orders/${encodeURIComponent(orderId)}/${action}`;
 
 // Every call names the active store and till (syncHeaders), so the server scopes, attributes and gates it.
-export class OnlineOrdersApiClient extends StorefrontApiClient {
+export class OnlineOrdersApiClient extends UnitsApiClient {
   private postOnline<T>(endpoint: string, body: Record<string, unknown> = {}, storeId?: string | null, keepalive = false) {
     return this.request<T>(endpoint, {
       method: "POST",

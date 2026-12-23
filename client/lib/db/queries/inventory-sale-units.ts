@@ -8,6 +8,7 @@ export type UnitPickedBy = "scan" | "typed" | "list";
 export interface SaleUnitPick {
   id: string;
   pickedBy: UnitPickedBy;
+  label?: string;
 }
 
 export class UnitNotSellableError extends Error {

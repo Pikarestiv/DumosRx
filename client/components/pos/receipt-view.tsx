@@ -20,6 +20,7 @@ export interface ReceiptItem {
   quantity: number;
   unit_price: number;
   subtotal: number;
+  device_labels?: string[];
 }
 
 export interface ReceiptTransaction {
@@ -221,6 +222,9 @@ export function ReceiptView({
           >
             <span className={`flex-1 w-1/2 break-words pr-2 leading-tight ${capsClass}`}>
               {item.parent_line_id ? `+ ${item.name}` : item.name}
+              {item.device_labels?.map((label) => (
+                <span key={label} className="block text-[0.85em] normal-case">{label}</span>
+              ))}
             </span>
             <span className={`${qtyColClass} text-center`}>{item.quantity}</span>
             <span className={`${priceColClass} text-right`}>

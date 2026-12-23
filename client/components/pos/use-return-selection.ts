@@ -10,6 +10,8 @@ export interface ItemSelection {
   quantity: number;
   discardQuantity: number;
   discardReason: string;
+  unitIds?: string[];
+  faultyUnitIds?: string[];
 }
 
 export interface ServiceSelection {
@@ -176,6 +178,23 @@ export function useReturnSelection(
     });
   };
 
+  const handleDeviceTicks = (id: string, unitIds: string[], faultyUnitIds: string[]) => {
+    setSelectedItems((prev) => {
+      const next = new Map(prev);
+      const current = next.get(id);
+      const count = unitIds.length + faultyUnitIds.length;
+      next.set(id, {
+        selected: count > 0,
+        quantity: count,
+        discardQuantity: faultyUnitIds.length,
+        discardReason: current?.discardReason ?? "Damaged / Broken",
+        unitIds,
+        faultyUnitIds,
+      });
+      return next;
+    });
+  };
+
   const itemsToReturn: ReturnableItem[] = Array.from(selectedItems.entries()).flatMap(
     ([id, val]): ReturnableItem[] => {
       if (!val.selected) return [];
@@ -190,6 +209,8 @@ export function useReturnSelection(
           returnQuantity,
           discardQuantity: Math.min(val.discardQuantity, returnQuantity),
           discardReason: val.discardReason,
+          returnUnitIds: val.unitIds,
+          faultyUnitIds: val.faultyUnitIds,
         },
       ];
     },
@@ -222,6 +243,7 @@ export function useReturnSelection(
     handleQtyChange,
     handleDiscardQtyChange,
     handleDiscardReasonChange,
+    handleDeviceTicks,
     handleToggleService,
     handleServiceQtyChange,
     resetSelection,

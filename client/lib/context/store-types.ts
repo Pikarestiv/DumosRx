@@ -42,6 +42,7 @@ export interface StoreProfile {
   require_payment_account?: number;
   enabled_payment_methods?: string;
   online_store_enabled?: number;
+  device_alert_emails?: "owner_and_managers" | "off" | null;
   loyalty_program_enabled?: number;
   loyalty_points_per_currency?: number;
   uppercase_display_enabled?: number;

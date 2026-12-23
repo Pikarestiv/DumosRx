@@ -35,7 +35,7 @@ export function usePOSDeviceScan({ products, cart, addToCart }: Params) {
       toast.error(`${deviceIdentifier(unit)}: ${blocked ?? "this product isn't on sale here"}.`);
       return true;
     }
-    addToCart(product, { forceNewInstance: true, quantity: 1, unitPicks: [{ id: unit.id, pickedBy: "scan" }] });
+    addToCart(product, { forceNewInstance: true, quantity: 1, unitPicks: [{ id: unit.id, pickedBy: "scan", label: deviceIdentifier(unit) }] });
     return true;
   }, [products, cart, addToCart]);
 }

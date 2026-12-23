@@ -1,5 +1,6 @@
 import { STORAGE_KEYS } from "@/lib/storage-keys";
-import { canonicaliseReason } from "./queue-state";
+import type { SyncOutcome } from "./sync-outcome-read";
+import { canonicaliseReason } from "./sync-reasons";
 import { SYNC_DISABLED_IMPERSONATION_MESSAGE } from "@/lib/utils/impersonation";
 import type { SyncResult } from "./types";
 import { STORE_REFUSED_MESSAGE } from "./store-refusal";
@@ -45,15 +46,7 @@ function classifyReason(error: unknown): string {
   return canonicaliseReason(message || null);
 }
 
-// The last sync ATTEMPT, not the last success.
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#db-sync-engine-sync-outcome-L45
-export interface SyncOutcome {
-  at: string;
-  success: boolean;
-  pushed: number;
-  pulled: number;
-  reason: string | null;
-}
+export { readSyncOutcome, type SyncOutcome } from "./sync-outcome-read";
 
 export function recordSyncOutcome(result: SyncResult): void {
   if (typeof window === "undefined") return;
@@ -71,20 +64,6 @@ export function recordSyncOutcome(result: SyncResult): void {
     localStorage.setItem(STORAGE_KEYS.lastSyncOutcome, JSON.stringify(outcome));
   } catch {
     /* storage unavailable; the outcome is a diagnostic, never load-bearing */
-  }
-}
-
-export function readSyncOutcome(): SyncOutcome | null {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.lastSyncOutcome);
-    if (!raw) return null;
-
-    const parsed = JSON.parse(raw) as SyncOutcome;
-    return parsed?.at ? parsed : null;
-  } catch {
-    return null;
   }
 }
 

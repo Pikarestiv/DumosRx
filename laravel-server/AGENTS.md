@@ -1835,6 +1835,11 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
   `POST …/conflicts/{id}/override` (owner only, reason of 20+ characters,
   `override_snapshot`, `INVENTORY_UNIT_IMEI_OVERRIDE`, managers notified). Both
   decisions re-settle the key, which then ignores the pair.
+- **Settlement retries.** Each identity key, sold-twice check and reservation
+  check settles in its own transaction. If one throws, it is logged and
+  reported, and the device's `identity_status` goes back to `NULL` (with a
+  `_version` bump), so the daily `inventory-units:settle` sweep, which takes
+  `identity_status IS NULL` devices, settles it again.
 - **Lock order for devices.** `allocate` and `complete` lock the order row,
   then every device the request names (`FulfilmentDeviceValidator::lockUnits`,
   id order), before any other read, and run with `DB::transaction(…, 3)`

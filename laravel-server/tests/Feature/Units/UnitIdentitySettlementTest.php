@@ -185,4 +185,27 @@ class UnitIdentitySettlementTest extends UnitSyncTestCase
         $this->assertSame('SN-E01', InventoryUnit::find($first['id'])->serial_number);
         $this->assertSame('conflict', $this->identityOf($second['id']));
     }
+
+    public function test_a_device_whose_settlement_fails_is_left_for_the_settle_sweep_which_then_verifies_it(): void
+    {
+        $row = $this->unitRow($this->storeA);
+        $this->app->instance(\App\Services\Units\SoldTwiceIncidents::class, new class extends \App\Services\Units\SoldTwiceIncidents
+        {
+            public function __construct() {}
+
+            public function check(InventoryUnit $unit): void
+            {
+                throw new \RuntimeException('Deadlock found when trying to get lock');
+            }
+        });
+
+        $this->push($this->storeA, [['inventory_units', $row]])->assertOk();
+        $this->assertNull($this->identityOf($row['id']));
+
+        $this->app->forgetInstance(\App\Services\Units\SoldTwiceIncidents::class);
+        $this->app->forgetInstance(\App\Services\Units\UnitIdentityService::class);
+        $this->artisan('inventory-units:settle')->assertSuccessful();
+
+        $this->assertSame('verified', $this->identityOf($row['id']));
+    }
 }

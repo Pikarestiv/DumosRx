@@ -23,6 +23,7 @@ class UnitIdentityService
         }
         $units = InventoryUnit::withTrashed()->whereIn('id', $unitIds)->with('store:id,user_id')->get();
         $keys = [];
+        $unitsByKey = [];
         foreach ($units as $unit) {
             $owner = $unit->store?->user_id;
             if (! $owner) {
@@ -30,6 +31,7 @@ class UnitIdentityService
             }
             foreach (UnitIdentifiers::keys($unit) as [$kind, $value]) {
                 $keys["{$owner}|{$kind}|{$value}"] = [$owner, $kind, $value];
+                $unitsByKey["{$owner}|{$kind}|{$value}"][] = $unit->id;
             }
         }
         $previous = DB::table('inventory_unit_identifiers')->whereIn('holder_unit_id', $unitIds)->get(['owner_user_id', 'kind', 'value']);
@@ -42,13 +44,20 @@ class UnitIdentityService
         }
 
         ksort($keys);
-        foreach ($keys as [$owner, $kind, $value]) {
-            $this->isolated(fn () => $this->settleKey($owner, $kind, $value), "{$kind}:{$value}");
+        $failed = [];
+        foreach ($keys as $key => [$owner, $kind, $value]) {
+            if (! $this->isolated(fn () => $this->settleKey($owner, $kind, $value), "{$kind}:{$value}")) {
+                array_push($failed, ...($unitsByKey[$key] ?? []));
+            }
         }
         foreach ($units as $unit) {
-            $this->isolated(fn () => $this->soldTwice->check($unit), "sold_twice:{$unit->id}");
-            $this->isolated(fn () => app(\App\Services\OnlineOrders\ReservationConflicts::class)->check($unit), "reservation:{$unit->id}");
+            $ok = $this->isolated(fn () => $this->soldTwice->check($unit), "sold_twice:{$unit->id}");
+            $ok = $this->isolated(fn () => app(\App\Services\OnlineOrders\ReservationConflicts::class)->check($unit), "reservation:{$unit->id}") && $ok;
+            if (! $ok) {
+                $failed[] = $unit->id;
+            }
         }
+        $this->markForRetry(array_values(array_unique($failed)));
     }
 
     public function settleKey(string $owner, string $kind, string $value): void
@@ -147,15 +156,26 @@ class UnitIdentityService
         return implode('|', $pair);
     }
 
-    private function isolated(callable $work, string $label): void
+    private function isolated(callable $work, string $label): bool
     {
         try {
             DB::transaction($work);
+
+            return true;
         } catch (\Throwable $e) {
             Log::warning("Unit settlement skipped {$label}: ".$e->getMessage());
-            if (function_exists('report')) {
-                report($e);
-            }
+            report($e);
+
+            return false;
         }
+    }
+
+    /** @param list<string> $unitIds */
+    private function markForRetry(array $unitIds): void
+    {
+        if ($unitIds === []) {
+            return;
+        }
+        InventoryUnit::withTrashed()->whereIn('id', $unitIds)->update(['identity_status' => null, '_version' => DB::raw('_version + 1'), 'updated_at' => now()]);
     }
 }

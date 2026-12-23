@@ -16,6 +16,7 @@ class CatalogImport extends Model
 
     protected $casts = ['reverted_at' => 'datetime'];
 
+    /** @return HasMany<CatalogImportRow, $this> */
     public function rows(): HasMany
     {
         return $this->hasMany(CatalogImportRow::class, 'import_id');

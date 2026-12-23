@@ -16,6 +16,7 @@ class CatalogVariant extends Model
 
     protected $guarded = [];
 
+    /** @return BelongsTo<CatalogProduct, $this> */
     public function family(): BelongsTo
     {
         return $this->belongsTo(CatalogProduct::class, 'catalog_product_id');

@@ -1,0 +1,184 @@
+<?php
+
+namespace App\Services\Catalog;
+
+use App\Models\Catalog\CatalogMatch;
+use App\Models\Catalog\CatalogObservation;
+use App\Models\Catalog\CatalogProduct;
+use App\Models\Catalog\CatalogVariant;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class CatalogMatchService
+{
+    public const CHUNK = 500;
+
+    private const IDENTITY = ['name', 'generic_name', 'strength', 'dosage_form', 'pack_size', 'barcode', 'nafdac_number', 'manufacturer'];
+
+    private const RANK = [FamilyMatch::CONFLICT => 3, FamilyMatch::HIGH => 2, FamilyMatch::POSSIBLE => 1, FamilyMatch::NONE => 0];
+
+    public function __construct(
+        private readonly CatalogMatcher $matcher,
+        private readonly CatalogCandidateFinder $finder,
+        private readonly CatalogDecisionApplier $decisions,
+        private readonly CatalogEntryBuilder $builder,
+    ) {}
+
+    public function matchObservation(CatalogObservation $observation): CatalogMatch
+    {
+        if ($observation->removed_at !== null) {
+            return $this->keepRemoved($observation);
+        }
+
+        $outcome = $this->decisions->outcome($observation);
+        if ($outcome['ignored']) {
+            return $this->store($observation, null, FamilyMatch::NONE, ['decision' => 'ignore']);
+        }
+        if ($outcome['variant'] !== null) {
+            $this->builder->activate($outcome['variant']);
+            if ($outcome['variant']->family !== null) {
+                $this->builder->activate($outcome['variant']->family);
+            }
+
+            return $this->store($observation, $outcome['variant']->id, FamilyMatch::HIGH, ['decision' => 'same']);
+        }
+
+        return $this->evaluate($observation, $observation->only(self::IDENTITY), $outcome['forbidden']);
+    }
+
+    public function rebuild(): void
+    {
+        $this->decisions->preload();
+
+        try {
+            CatalogMatch::query()->delete();
+            CatalogObservation::whereNull('removed_at')->chunkById(self::CHUNK, function (Collection $chunk) {
+                $chunk->each(fn (CatalogObservation $o) => $this->matchObservation($o));
+            });
+            foreach ($this->decisions->observationKeys() as $key) {
+                $observation = CatalogObservation::where($key)->whereNull('removed_at')->first();
+                if ($observation !== null) {
+                    $this->matchObservation($observation);
+                }
+            }
+            $this->archiveOrphans();
+        } finally {
+            $this->decisions->forget();
+        }
+    }
+
+    /** @param list<string> $forbidden */
+    private function evaluate(CatalogObservation $observation, array $fields, array $forbidden): CatalogMatch
+    {
+        $familyKey = CatalogIdentityKey::family(CatalogEntryBuilder::familyFields($fields));
+        $ranked = $this->finder->families($fields, $familyKey)
+            ->map(fn (CatalogProduct $family) => [$family, $this->compare($fields, $family, $familyKey)])
+            ->sortBy(fn (array $pair) => [-self::RANK[$pair[1]->confidence], $pair[0]->identity_key === $familyKey ? 0 : 1, $pair[0]->id])
+            ->values();
+        [$best, $result] = $ranked->first() ?? [null, null];
+
+        if ($result === null || $result->confidence === FamilyMatch::NONE) {
+            $family = $this->builder->family($fields, $familyKey);
+            $family->setRelation('variants', $family->variants()->whereNull('merged_into_id')->orderBy('id')->get());
+
+            return $this->attach($observation, $fields, $family, $this->compare($fields, $family, $familyKey), $forbidden);
+        }
+        if ($result->confidence === FamilyMatch::HIGH) {
+            return $this->attach($observation, $fields, $best, $result, $forbidden);
+        }
+
+        $candidates = $ranked->filter(fn (array $pair) => $pair[1]->confidence !== FamilyMatch::NONE)->pluck(0);
+
+        return $this->store($observation, null, $result->confidence, [
+            'family' => $result->differences,
+            'candidate_family_ids' => $candidates->pluck('id')->all(),
+            'candidate_variant_ids' => $candidates->flatMap(fn (CatalogProduct $f) => $f->variants->pluck('id'))->all(),
+        ]);
+    }
+
+    /** @param list<string> $forbidden */
+    private function attach(CatalogObservation $observation, array $fields, CatalogProduct $family, FamilyMatch $familyMatch, array $forbidden): CatalogMatch
+    {
+        $conflicts = [];
+        foreach ($family->variants as $variant) {
+            $result = $this->matcher->matchVariant($fields, $variant->only(['pack_size', 'barcode', 'nafdac_number']));
+            if ($result->outcome === VariantMatch::SAME && ! in_array($variant->id, $forbidden, true)) {
+                return $this->grouped($observation, $family, $variant, $familyMatch, $result->differences);
+            }
+            if ($result->outcome === VariantMatch::CONFLICT) {
+                $conflicts[] = $variant->id;
+            }
+        }
+
+        if ($conflicts !== []) {
+            return $this->store($observation, null, FamilyMatch::CONFLICT, [
+                'family' => $familyMatch->differences, 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => $conflicts,
+            ]);
+        }
+
+        $variant = $this->builder->variant($family, $fields);
+        if (in_array($variant->id, $forbidden, true)) {
+            return $this->store($observation, null, FamilyMatch::NONE, [
+                'decision' => 'different', 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => [$variant->id],
+            ]);
+        }
+
+        return $this->grouped($observation, $family, $variant, $familyMatch, []);
+    }
+
+    private function grouped(CatalogObservation $observation, CatalogProduct $family, CatalogVariant $variant, FamilyMatch $familyMatch, array $variantDifferences): CatalogMatch
+    {
+        $this->builder->activate($family);
+        $this->builder->activate($variant);
+
+        return $this->store($observation, $variant->id, FamilyMatch::HIGH, ['family' => $familyMatch->differences, 'variant' => $variantDifferences]);
+    }
+
+    private function compare(array $fields, CatalogProduct $family, string $familyKey): FamilyMatch
+    {
+        $result = $this->matcher->matchFamily($fields, [
+            ...$family->only(['brand', 'generic_name', 'strength', 'dosage_form']),
+            'barcodes' => $family->variants->pluck('barcode')->filter()->values()->all(),
+            'nafdac_numbers' => $family->variants->pluck('nafdac_number')->filter()->values()->all(),
+        ]);
+        $exact = $family->identity_key === $familyKey && $result->confidence !== FamilyMatch::CONFLICT;
+
+        return $exact ? new FamilyMatch(FamilyMatch::HIGH, $result->differences) : $result;
+    }
+
+    private function store(CatalogObservation $observation, ?string $variantId, string $confidence, array $differences): CatalogMatch
+    {
+        return CatalogMatch::updateOrCreate(
+            ['observation_id' => $observation->id],
+            ['variant_id' => $variantId, 'confidence' => $confidence, 'differences' => $differences],
+        );
+    }
+
+    private function keepRemoved(CatalogObservation $observation): CatalogMatch
+    {
+        $match = CatalogMatch::find($observation->id);
+        if ($match === null) {
+            return new CatalogMatch(['observation_id' => $observation->id, 'variant_id' => null, 'confidence' => FamilyMatch::NONE]);
+        }
+        $survivor = CatalogSurvivor::variant($match->variant_id);
+        if ($match->variant_id !== null && $survivor?->id !== $match->variant_id) {
+            $match->update(['variant_id' => $survivor?->id]);
+        }
+
+        return $match;
+    }
+
+    private function archiveOrphans(): void
+    {
+        $referenced = $this->decisions->referencedIds();
+        $unreferenced = fn (Collection $rows) => $rows->pluck('id')->reject(fn (string $id) => isset($referenced[$id]))->all();
+
+        CatalogVariant::where('origin', 'auto')->where('status', 'active')->whereNull('merged_into_id')
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('catalog_matches')->whereColumn('catalog_matches.variant_id', 'catalog_variants.id'))
+            ->chunkById(self::CHUNK, fn (Collection $rows) => CatalogVariant::whereIn('id', $unreferenced($rows))->update(['status' => 'archived']));
+
+        CatalogProduct::where('origin', 'auto')->where('status', 'active')->whereNull('merged_into_id')
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('catalog_variants')->whereColumn('catalog_variants.catalog_product_id', 'catalog_products.id')->where('catalog_variants.status', 'active'))
+            ->chunkById(self::CHUNK, fn (Collection $rows) => CatalogProduct::whereIn('id', $unreferenced($rows))->update(['status' => 'archived']));
+    }
+}

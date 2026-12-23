@@ -26,6 +26,17 @@ class CatalogNormalizer
         return trim(preg_replace('/[^a-z0-9]+/', ' ', $text));
     }
 
+    public static function leadWord(?string $value): string
+    {
+        foreach (explode(' ', self::name($value)) as $word) {
+            if ($word !== '' && preg_match('/\d/', $word) !== 1 && ! array_key_exists($word, self::FORMS)) {
+                return mb_substr($word, 0, 100);
+            }
+        }
+
+        return '';
+    }
+
     public static function strength(?string $value): string
     {
         return self::decimals(preg_replace('/[^a-z0-9.\/%]/', '', self::lower($value)));

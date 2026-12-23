@@ -2017,7 +2017,11 @@ page is hidden.
   (`needs-you-section.tsx`, `stuck-card.tsx`: one fix button or Send to
   support, which sends the existing diagnostics report and only says "Report
   sent" once the server took it; Details with names, reason code and Copy for
-  support), then On the way (`on-the-way-section.tsx`): rows load only while
+  support; a successful send is remembered per card in `dumos_sync_reports_sent` with a
+  fingerprint of the stuck set (`stuckCardFingerprint`), so the card shows
+  "Report sent <time>" with a secondary Send again, held for 60s after each
+  send; a changed stuck set asks again, and a failed or offline send stores
+  nothing), then On the way (`on-the-way-section.tsx`): rows load only while
   the page is open (`use-sync-activity.ts`), over 10 changes collapse into
   one row per type from `COUNT`/`SUM` queries, opening 50 at a time, and
   Just synced lists the last 20 delivered this session

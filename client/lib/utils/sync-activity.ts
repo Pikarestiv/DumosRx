@@ -106,3 +106,11 @@ export function buildStuckCards(groups: FailureGroupRow[], formatAge: (iso: stri
 export function stuckRecordCount(cards: StuckCard[]): number {
   return cards.reduce((total, card) => total + card.count, 0);
 }
+
+/** Changes when the card's stuck set does: same cause, table, action, count and failures. */
+export function stuckCardFingerprint(card: StuckCard): string {
+  const source = [card.code, card.tableName, card.operation, card.count, card.oldest ?? "", ...[...card.errors].sort()].join("|");
+  let hash = 5381;
+  for (let i = 0; i < source.length; i++) hash = ((hash * 33) ^ source.charCodeAt(i)) >>> 0;
+  return `${card.code}:${card.count}:${hash.toString(36)}`;
+}

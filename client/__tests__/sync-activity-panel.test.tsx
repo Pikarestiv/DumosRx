@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, waitFor, fireEvent, cleanup, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import React from "react";
+import React, { act } from "react";
 import initSqlJs, { type Database } from "sql.js";
 
 vi.mock("idb-keyval", () => ({
@@ -120,28 +120,85 @@ describe("Data & sync with the sync activity design", () => {
     expect(within(card).getByText("server_error")).toBeTruthy();
   });
 
-  it("sends the diagnostics report from the card and says so only once it went", async () => {
+  const refusedCard = async () =>
+    (await screen.findByText(/deleted stock batches weren't accepted/)).closest("li") as HTMLElement;
+  const remount = async () => {
+    cleanup();
+    mount();
+    return refusedCard();
+  };
+
+  it("remembers a sent report on the device and offers Send again instead", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-23T10:00:00.000Z"));
     seedRefusedDeletes();
     mount();
-    const card = (await screen.findByText("5 deleted stock batches weren't accepted")).closest("li") as HTMLElement;
 
-    fireEvent.click(within(card).getByRole("button", { name: "Send to support" }));
+    fireEvent.click(within(await refusedCard()).getByRole("button", { name: "Send to support" }));
 
-    expect(await within(card).findByRole("button", { name: "Report sent" })).toBeTruthy();
+    const card = await remount();
+    expect(within(card).getByText(/^Report sent \d{2}\/\d{2}\/2026/)).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Send again" })).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Send to support" })).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(String(fetchSpy.mock.calls[0][0])).toMatch(/\/support$/);
+    vi.useRealTimers();
   });
 
-  it("keeps Send to support when the report fails", async () => {
+  it("holds Send again for 60 seconds after a send, then resends and moves the time on", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-23T10:00:00.000Z"));
+    seedRefusedDeletes();
+    mount();
+    const card = await refusedCard();
+
+    fireEvent.click(within(card).getByRole("button", { name: "Send to support" }));
+    const again = (await within(card).findByRole("button", { name: "Send again" })) as HTMLButtonElement;
+    expect(again.disabled).toBe(true);
+    const firstAt = JSON.parse(localStorage.getItem("dumos_sync_reports_sent") ?? "[]")[0].at;
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    await waitFor(() => expect(again.disabled).toBe(false));
+    fireEvent.click(again);
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem("dumos_sync_reports_sent") ?? "[]")[0].at).not.toBe(firstAt),
+    );
+    vi.useRealTimers();
+  });
+
+  it("asks again once the stuck set changes", async () => {
+    seedRefusedDeletes();
+    mount();
+    fireEvent.click(within(await refusedCard()).getByRole("button", { name: "Send to support" }));
+    await within(await refusedCard()).findByRole("button", { name: "Send again" });
+
+    db.run("INSERT INTO products (id, name) VALUES ('p6', 'test product 6')");
+    db.run("INSERT INTO stock_batches (id, product_id, batch_number) VALUES ('b6', 'p6', 'Opening Stock')");
+    enqueue(6, "stock_batches", "b6", "DELETE", 24, FK);
+    const card = await remount();
+
+    expect(within(card).getByText("6 deleted stock batches weren't accepted")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Send to support" })).toBeTruthy();
+  });
+
+  it("keeps Send to support and remembers nothing when the report fails", async () => {
     fetchSpy.mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
     seedRefusedDeletes();
     mount();
-    const card = (await screen.findByText("5 deleted stock batches weren't accepted")).closest("li") as HTMLElement;
+    const card = await refusedCard();
 
     fireEvent.click(within(card).getByRole("button", { name: "Send to support" }));
 
     expect(await within(card).findByText(/didn't send/)).toBeTruthy();
-    expect(within(card).getByRole("button", { name: "Send to support" })).toBeTruthy();
+    expect(localStorage.getItem("dumos_sync_reports_sent")).toBeNull();
+    expect(within(await remount()).getByRole("button", { name: "Send to support" })).toBeTruthy();
   });
 
   it("goes grey and waits offline, with Sync now disabled and the browser-data warning", async () => {

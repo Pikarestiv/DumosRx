@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
 import { useSendSyncReport } from "@/lib/hooks/use-send-sync-report";
-import type { StuckCard as StuckCardModel } from "@/lib/utils/sync-activity";
+import { stuckCardFingerprint, type StuckCard as StuckCardModel } from "@/lib/utils/sync-activity";
 import type { SyncActivityRow } from "@/lib/db/queries/sync-activity";
 
 const FIX_LABELS = new Map([
@@ -16,13 +16,6 @@ const FIX_LABELS = new Map([
   ["billing", "Open Billing"],
 ]);
 
-const REPORT_LABEL = new Map([
-  ["idle", "Send to support"],
-  ["sending", "Sending…"],
-  ["sent", "Report sent"],
-  ["offline", "Send to support"],
-  ["failed", "Send to support"],
-]);
 
 export function StuckCard({
   card,
@@ -38,7 +31,8 @@ export function StuckCard({
   supportText: (card: StuckCardModel, rows: SyncActivityRow[]) => string;
 }) {
   const [rows, setRows] = useState<SyncActivityRow[] | null>(null);
-  const report = useSendSyncReport();
+  const report = useSendSyncReport(card.key, stuckCardFingerprint(card));
+  const reportBusy = report.status === "sending" || report.throttled;
   const open = rows !== null;
   const detailsId = `sync-card-${card.key.replace(/[^a-z0-9]/gi, "-")}`;
 
@@ -62,14 +56,18 @@ export function StuckCard({
         <p className="mt-0.5 text-sm text-muted-foreground">{card.body}</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {card.fix === "support" ? (
-            <Button
-              variant="outline"
-              className="min-h-11"
-              onClick={() => void report.send()}
-              disabled={report.status === "sending" || report.status === "sent"}
-            >
-              {REPORT_LABEL.get(report.status)}
-            </Button>
+            report.sentAt ? (
+              <span className="inline-flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+                <span role="status">Report sent {formatDateSafe(report.sentAt, "dd/MM/yyyy HH:mm", "")}</span>
+                <Button variant="link" className="min-h-11 px-2" onClick={() => void report.send()} disabled={reportBusy}>
+                  {report.status === "sending" ? "Sending…" : "Send again"}
+                </Button>
+              </span>
+            ) : (
+              <Button variant="outline" className="min-h-11" onClick={() => void report.send()} disabled={reportBusy}>
+                {report.status === "sending" ? "Sending…" : "Send to support"}
+              </Button>
+            )
           ) : (
             <Button variant={primary ? "default" : "outline"} className="min-h-11" onClick={() => onFix(card)}>
               {FIX_LABELS.get(card.fix)}

@@ -13,7 +13,6 @@ interface Props {
   onChange: (unitIds: string[]) => void;
 }
 
-// Unit-tracked products move as exact devices; only devices in stock and checked by the cloud are offered (device-tracking design 6.4).
 export function TransferDevicePicker({ productId, sourceStoreId, value, onChange }: Props) {
   const [loaded, setLoaded] = useState<{ key: string; units: UnitState[] | null }>({ key: "", units: null });
   const key = `${productId}|${sourceStoreId}`;

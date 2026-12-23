@@ -12,7 +12,6 @@ interface Params {
   addToCart: (product: Product, options?: AddToCartOptions) => boolean | void;
 }
 
-// A scan that matched no barcode may be a device's IMEI or serial (device-tracking design 6.3 step 2).
 export function usePOSDeviceScan({ products, cart, addToCart }: Params) {
   return useCallback(async (code: string): Promise<boolean> => {
     const storeId = getActiveStoreId();

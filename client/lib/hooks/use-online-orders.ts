@@ -30,7 +30,6 @@ export interface OnlineOrdersAccess {
   allowed: boolean;
 }
 
-// Cloud-linked, storefront on, and allowed to sell. Online state is separate so the UI can say "offline" instead of hiding.
 export function useOnlineOrdersAccess(): OnlineOrdersAccess {
   const { storeProfile } = useStore();
   const canSell = useHasPermission("process_sales");

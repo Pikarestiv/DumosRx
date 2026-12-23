@@ -24,8 +24,6 @@ async function attributedSoFar(sourceId: string): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-// Ties a stock change that named no device to the devices it involved: per device a +1 on its batch with no unit and a −1 with the unit,
-// both 'unit_attribution', so the batch nets to zero (device-tracking design 6.6 step 3).
 export async function attributeShortfall(sourceMovementId: string, unitIds: string[], performedBy: string | null): Promise<{ remaining: number }> {
   return atomically(async () => {
     const [source] = await query<SourceMovement>(
@@ -49,7 +47,6 @@ export async function attributeShortfall(sourceMovementId: string, unitIds: stri
   });
 }
 
-// Sold twice, wrong device recorded: move the exit from the device that is still here to the one the customer actually got.
 export async function reassignSale(saleMovementId: string, wrongUnitId: string, rightUnitId: string, performedBy: string | null): Promise<void> {
   await atomically(async () => {
     const [states, [sale]] = await Promise.all([

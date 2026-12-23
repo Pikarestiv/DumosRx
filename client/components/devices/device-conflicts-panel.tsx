@@ -33,8 +33,6 @@ function DeviceLine({ title, unit }: { title: string; unit: RemoteUnit | null })
   );
 }
 
-// Device conflicts (device-tracking design 7.5, 7.6). Fixing a number and removing a registration are synced writes that work offline;
-// "different devices" and the IMEI exception are cloud decisions and need a connection.
 export function DeviceConflictsPanel() {
   const isOnline = useIsOnline();
   const { user, verifyPin } = useAuth();

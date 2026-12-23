@@ -24,7 +24,6 @@ interface Props {
   addToCart: (product: Product, options?: AddToCartOptions) => boolean | void;
 }
 
-// Picks the exact devices for a unit-tracked product (device-tracking design 6.3 step 1). Scanning a device skips this.
 export function DevicePickerDialog({ cart, addToCart }: Props) {
   const { product, close } = useDevicePicker();
   const [chosen, setChosen] = useState<string[]>([]);

@@ -42,7 +42,6 @@ interface UnitRow {
   unconfirmed: number;
 }
 
-// Derived on read (device-tracking design 4.4): nothing about a device's stock or availability is stored.
 const UNIT_STATE_SQL = `
   SELECT u.id, u.store_id, u.product_id, u.stock_batch_id, u.imei_1, u.imei_2, u.serial_number,
          u.identity_status, u.source_unit_id, u._deleted, u._synced,
@@ -101,7 +100,6 @@ export async function getProductUnits(productId: string, storeId: string | null)
   return rows.map(toState);
 }
 
-// Scan lookup across the three identifier columns (device-tracking design 6.3 step 2).
 export async function findUnitsByIdentifier(raw: string): Promise<UnitState[]> {
   const imei = normaliseImei(raw);
   const serial = normaliseSerial(raw);
@@ -112,7 +110,6 @@ export async function findUnitsByIdentifier(raw: string): Promise<UnitState[]> {
   return rows.map(toState);
 }
 
-// Stock with no device named yet, per batch; below zero means stock left without a device and needs attribution.
 export async function unregisteredCapacity(batchId: string): Promise<number> {
   const [row] = await query<{ quantity: number | null; live: number }>(
     `SELECT b.quantity,

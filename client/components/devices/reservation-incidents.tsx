@@ -13,7 +13,6 @@ import { readApiFailure } from "@/lib/online-orders/claim-messages";
 
 const code = (id: string | null) => (id ?? "").replace(/-/g, "").slice(0, 8).toUpperCase();
 
-// A device held for an online order that a till sold first (DEC-026). Picking another device for the order closes it; a manager can also close it with a note.
 export function ReservationIncidents({ incidents, onDone }: { incidents: UnitConflict[]; onDone: () => void }) {
   const canClose = useHasPermission(["manage_online_store", "adjust_stock_counts"]);
   const [note, setNote] = useState<Record<string, string>>({});

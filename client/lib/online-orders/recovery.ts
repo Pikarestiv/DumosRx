@@ -27,7 +27,6 @@ async function applyHandedOut(fetchSnapshot: () => Promise<{ snapshot: Fulfilmen
   }
 }
 
-// Manager action on another till (online-order design 5.6): pull first so the snapshot's batches exist here, then write the original rows.
 export async function recoverOrphanedSale(order: OnlineOrder, storeId: string): Promise<RecoveryOutcome> {
   if (!navigator.onLine) return { ok: false, message: OFFLINE_MESSAGE };
   const pulled = await pullBeforeCount();
@@ -37,7 +36,6 @@ export async function recoverOrphanedSale(order: OnlineOrder, storeId: string): 
   return applyHandedOut(() => apiClient.recoverOnlineOrderSale(order.id, storeId));
 }
 
-// The fulfilling till finishing its own write the server already confirmed (D-30); logged on the server, no manager needed.
 export async function resumeOwnFulfilments(awaiting: OnlineOrder[], storeId: string): Promise<number> {
   const deviceId = getDeviceId();
   let resumed = 0;

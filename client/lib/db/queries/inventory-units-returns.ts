@@ -12,7 +12,6 @@ export interface UnitReturnParams {
   performedBy: string | null;
 }
 
-// Device returns (device-tracking design 6.5): +1 on the device's batch; a faulty one is then written off with −1, both carrying the device.
 export async function recordUnitReturns(p: UnitReturnParams): Promise<void> {
   const all = [...p.restockUnitIds, ...p.faultyUnitIds];
   if (all.length === 0) return;
@@ -51,7 +50,6 @@ export async function recordUnitReturns(p: UnitReturnParams): Promise<void> {
   });
 }
 
-// A return from the existing dialog, which has no device ticks yet: unambiguous only when every device still out on that line comes back.
 export async function returnSaleLineDevices(p: {
   saleId: string;
   productId: string;

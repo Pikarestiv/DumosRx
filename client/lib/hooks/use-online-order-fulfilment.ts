@@ -33,7 +33,6 @@ export type FulfilmentPhase =
   | { name: "done" }
   | { name: "refused"; message: string; code?: string };
 
-// Server times shifted onto this device's clock, so a skewed till still lapses when the server does.
 export function toLocalClaim(claim: Pick<OnlineOrderClaim, "claim_token" | "fulfilment_sale_id" | "claim_expires_at" | "hold_ends_at" | "server_time">): HeldClaim {
   const skew = Date.parse(claim.server_time) - Date.now();
   return {
@@ -128,7 +127,6 @@ export function useOnlineOrderFulfilment(order: OnlineOrder | null) {
     setPhase({ name: "refused", code: outcome.failure.code, message: outcome.message });
   }, [phase, order, storeId, refreshLists, userId, canSellWithoutStock, storeType]);
 
-  // Online only and server-confirmed: on refusal the till keeps the server's previous set (online-order design 2A).
   const allocate = useCallback(async (unitPicks: Record<string, OnlineOrderUnitPick[]>): Promise<{ ok: true } | { ok: false; message: string; unitId?: string }> => {
     if (phase.name !== "held" || !order || !storeId) return { ok: false, message: "This order isn't held for you." };
     if (!navigator.onLine) return { ok: false, message: OFFLINE_MESSAGE };

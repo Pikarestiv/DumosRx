@@ -15,7 +15,6 @@ function readSeen(storeId: string): string[] | null {
   }
 }
 
-// Each till alerts once per order. The first run seeds silently, except orders still under 10 minutes old.
 export function takeNewOrders(storeId: string, pending: OnlineOrder[], now = Date.now()): OnlineOrder[] {
   const seen = readSeen(storeId);
   const firstRun = seen === null;
@@ -45,7 +44,6 @@ export function describeNewOrders(orders: OnlineOrder[]): string {
 
 type AudioContextCtor = typeof AudioContext;
 
-// Never loops; a play() refused by autoplay policy is swallowed (the toast and badges still show).
 export function playOnlineOrderChime(): void {
   try {
     const Ctor = (window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext) as AudioContextCtor | undefined;

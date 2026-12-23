@@ -6,7 +6,6 @@ interface PendingDevicesState {
   setLabels: (labels: string[]) => void;
 }
 
-// Devices in the cart still waiting for the cloud check; only Pay waits on them (device-tracking design 6.3 step 4).
 export const usePendingDevices = create<PendingDevicesState>((set) => ({
   labels: [],
   setLabels: (labels) => set({ labels }),

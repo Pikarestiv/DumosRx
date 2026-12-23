@@ -40,7 +40,6 @@ export interface StockTransferParams {
   // The initiating user's role.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-stock-transfers-ts-L26
   initiatedByRole?: string;
-  /** Unit-tracked products: the exact devices moving, one per unit of quantity. */
   unitIds?: string[];
 }
 

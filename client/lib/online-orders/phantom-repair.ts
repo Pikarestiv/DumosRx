@@ -24,7 +24,6 @@ function isQuantityOnlyPayload(payload: string | null): boolean {
 const ids = async (sql: string, params: string[]) => (await query<{ id: string }>(sql, params)).map((r) => r.id);
 const placeholders = (list: string[]) => list.map(() => "?").join(", ");
 
-// Refused duplicates the server knows about that this till still holds locally.
 export async function findLocalPhantoms(storeId: string): Promise<DuplicateSaleEntry[]> {
   const { duplicates } = await apiClient.getDuplicateOnlineSales(storeId);
   const local: DuplicateSaleEntry[] = [];
@@ -67,7 +66,6 @@ async function purgeLocally(saleId: string, storeId: string): Promise<Record<str
   });
 }
 
-// Online only, and the server decides what is a phantom (online-order design section 10, D-32).
 export async function repairPhantomSale(saleId: string, storeId: string): Promise<PhantomRepairOutcome> {
   if (!navigator.onLine) return { ok: false, message: OFFLINE_MESSAGE };
   try {

@@ -26,7 +26,6 @@ const MOVEMENT_LABEL: Record<string, string> = {
   unit_attribution: "Attributed",
 };
 
-// A device's history across the transfer chain (device-tracking design 6.7); times are rendered by the caller with formatDateSafe.
 export async function getUnitTimeline(unitId: string): Promise<TimelineEvent[]> {
   const chain: UnitRow[] = [];
   let cursor: string | null = unitId;
@@ -65,7 +64,6 @@ export class UnitHasHistoryError extends Error {
   }
 }
 
-// Removing a registration is only allowed before the device has any movement (device-tracking design 6.2 step 6, 7.5).
 export async function removeUnitRegistration(unitId: string): Promise<void> {
   const [row] = await query<{ n: number }>("SELECT COUNT(*) AS n FROM stock_movements WHERE inventory_unit_id = ? AND _deleted = 0", [unitId]);
   if (Number(row?.n ?? 0) > 0) throw new UnitHasHistoryError();

@@ -33,7 +33,6 @@ export interface PlanOnlineOrderSaleParams {
   cashierId: string | null;
   recordShortfallAsOwed?: boolean;
   storeType: StoreType;
-  /** Devices per order line id, for unit-tracked products. */
   unitPicks?: Record<string, OnlineOrderUnitPick[]>;
 }
 
@@ -61,7 +60,6 @@ async function lineCostPrice(item: OnlineOrder["items"][number], ctx: SaleStockP
   return fromOrder != null && fromOrder !== "" ? Number(fromOrder) : null;
 }
 
-// Reads only. Every row the sale will write, ids included, so any till can replay it identically.
 export async function planOnlineOrderSale(p: PlanOnlineOrderSaleParams): Promise<FulfilmentSnapshot> {
   const { order, saleId, storeId, cashierId } = p;
   const createdAt = new Date().toISOString();
@@ -212,7 +210,6 @@ async function rowExists(table: string, id: unknown): Promise<boolean> {
   return rows.length > 0;
 }
 
-// Writes the snapshot's rows verbatim in one transaction. Never re-reads prices, cost, tax, FEFO or settings.
 export async function applySalePlan(snapshot: FulfilmentSnapshot): Promise<"applied" | "already_recorded"> {
   const saleId = String(snapshot.sale.id);
   if (await rowExists("sales", saleId)) return "already_recorded";

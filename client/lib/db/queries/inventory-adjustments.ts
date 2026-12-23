@@ -166,7 +166,6 @@ interface StockAdjustmentDelta {
   batchNumberPrefix: string;
   performedBy: string | null;
   correlationId?: string;
-  /** Unit-tracked count shortfall: which devices left is attributed later (device-tracking design 6.6). */
   shortfallStatus?: string | null;
 }
 

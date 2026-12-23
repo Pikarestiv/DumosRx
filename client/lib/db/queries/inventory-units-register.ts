@@ -34,7 +34,6 @@ function normalised(entry: UnitEntry, tracking: UnitTracking) {
   return { imei_1, imei_2, serial_number, primary: tracking === "imei" ? imei_1 : serial_number };
 }
 
-// Local checks before saving (device-tracking design 6.2 step 3); the cloud check runs on push.
 export async function validateUnitEntries(batchId: string, tracking: UnitTracking, entries: UnitEntry[], options: { ignoreCapacity?: boolean } = {}): Promise<UnitEntryProblem[]> {
   const problems: UnitEntryProblem[] = [];
   const seen = new Set<string>();
@@ -65,7 +64,6 @@ export async function validateUnitEntries(batchId: string, tracking: UnitTrackin
   return problems;
 }
 
-// One local transaction of inserts, no movement: the batch's purchase already counted the stock. Each row waits for the cloud check.
 export async function registerUnits(params: {
   productId: string;
   batchId: string;
@@ -104,7 +102,6 @@ export async function registerUnits(params: {
   });
 }
 
-// An identifier correction makes the device wait for the cloud check again.
 export async function correctUnitIdentifiers(unitId: string, entry: UnitEntry, tracking: UnitTracking): Promise<void> {
   const n = normalised(entry, tracking);
   if (!n.primary) throw new UnitRegistrationError([{ index: 0, reason: "missing_identifier" }]);

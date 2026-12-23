@@ -17,7 +17,6 @@ interface Props {
   removeFromCart: (lineId: string) => void;
 }
 
-// The till keeps working while a newly identified device is checked; after 20 s (or offline) staff retry, remove the line, or hold the sale.
 export function PendingDeviceStrip({ cart, removeFromCart }: Props) {
   const unitIds = useMemo(() => cart.flatMap((l) => l.unit_picks?.map((p) => p.id) ?? []), [cart]);
   const [states, setStates] = useState<UnitState[]>([]);

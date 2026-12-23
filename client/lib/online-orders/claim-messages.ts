@@ -31,7 +31,6 @@ export function readApiFailure(error: unknown): ApiFailure {
   };
 }
 
-// No answer, or a gateway/server failure: whether the server committed is unknown.
 export const isNoAnswer = (failure: ApiFailure) => failure.status === undefined || failure.status >= 500;
 
 export function holderMessage(holder: OnlineOrderHolder | null | undefined): string {

@@ -6,7 +6,6 @@ export interface SaleLineDevice {
   out: boolean;
 }
 
-// The devices a sale line sold: labels for receipts and reprints, ids for per-device returns (device-tracking design 6.3 step 7, 6.5).
 export async function attachDeviceIdentifiers<T extends { product_id: string; device_identifiers?: string | null; devices?: SaleLineDevice[] }>(rows: T[], saleId: string): Promise<T[]> {
   try {
     const devices = await query<{ id: string; product_id: string; label: string; on_hand: number }>(

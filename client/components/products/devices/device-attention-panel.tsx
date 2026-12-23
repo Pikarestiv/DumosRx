@@ -19,7 +19,6 @@ interface Props {
   onChanged: () => void;
 }
 
-// Units needing attention (device-tracking design 6.6 and 6.11): tick the devices a count found missing, and fix a device recorded as sold twice.
 export function DeviceAttentionPanel({ productId, units, onChanged }: Props) {
   const { user } = useAuth();
   const [ticked, setTicked] = useState<string[]>([]);

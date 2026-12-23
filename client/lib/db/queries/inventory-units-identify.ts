@@ -10,7 +10,6 @@ export class NoUnregisteredStockError extends Error {
   }
 }
 
-// Identify and sell: register an unknown device mid-sale on the oldest batch with room, as 'pos'. It stays pending until the cloud checks it.
 export async function identifyDeviceForSale(params: {
   productId: string;
   tracking: UnitTracking;

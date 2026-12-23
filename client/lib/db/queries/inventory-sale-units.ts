@@ -40,7 +40,6 @@ interface UnitLineParams {
 
 const label = (u: { imei_1: string | null; serial_number: string | null }) => (u.imei_1 ? `IMEI ${u.imei_1}` : `S/N ${u.serial_number ?? "?"}`);
 
-// Skips FEFO: each device leaves its own batch with one 'sale' −1 movement carrying its id (device-tracking design 6.3 step 5).
 export async function planUnitLineRows(
   p: UnitLineParams,
   ctx: SaleStockPlanContext,

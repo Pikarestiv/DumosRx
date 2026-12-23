@@ -1,4 +1,3 @@
-// Mirrors laravel-server/app/Services/Units/UnitIdentifiers.php so a till and the cloud agree on every identifier.
 export function normaliseImei(value: unknown): string | null {
   const digits = String(value ?? "").replace(/\D+/g, "");
   return digits === "" ? null : digits.slice(0, 32);
@@ -25,7 +24,6 @@ export function isLuhnValid(digits: string): boolean {
 
 export type ImeiWarning = "length" | "check_digit";
 
-// A failed check digit is a warning the user can override ("I've checked this number"), never a block.
 export function imeiWarnings(imei: string): ImeiWarning[] {
   const warnings: ImeiWarning[] = [];
   if (imei.length !== 15) warnings.push("length");

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { getDatabase, query } from "@/lib/db/core";
 import { NEEDS_ATTRIBUTION_STATUS } from "@/lib/db/queries/inventory-units-attribution";
 
-// After a count, products that track devices and came up short need someone to tick which devices are missing (device-tracking design 6.6 step 3).
 export function AuditDeviceShortfalls() {
   const [products, setProducts] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {

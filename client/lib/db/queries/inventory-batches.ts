@@ -161,7 +161,6 @@ export async function getOrCreateTargetBatchForProduct(
   return batch;
 }
 
-// Pure: the row getOrCreateTargetBatchForProduct would insert, for callers that plan writes before making them.
 export async function newTargetBatchRow(
   productId: string,
   options: { unitCost: number; batchNumberPrefix?: string },

@@ -4,7 +4,6 @@ import { useStore } from "@/lib/context/store-context";
 
 type Choice = "owner" | "owner_and_managers" | "off";
 
-// Who is emailed when a device is recorded as sold twice (device-tracking design 6.11); the in-app alert always shows.
 export function DeviceAlertEmailCard() {
   const { storeProfile, updateStoreProfile } = useStore();
   const { showSaved, flashSaved } = useSavedFlash();

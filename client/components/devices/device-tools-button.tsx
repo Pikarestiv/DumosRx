@@ -9,7 +9,6 @@ import { useStore } from "@/lib/context/store-context";
 import { DeviceFindPanel } from "./device-find-panel";
 import { DeviceConflictsPanel } from "./device-conflicts-panel";
 
-// Inventory entry point for device tools; restaurants never track units.
 export function DeviceToolsButton() {
   const [open, setOpen] = useState(false);
   const { storeType } = useStore();

@@ -7,7 +7,6 @@ export interface ElsewhereMatch {
   storeName: string;
 }
 
-// Online only, 2 s per number: a live match at another branch blocks registration ("Transfer it instead"). Offline or slow, it is skipped.
 export async function findAtOtherBranches(entries: UnitEntry[]): Promise<{ matches: ElsewhereMatch[]; skipped: boolean }> {
   if (!navigator.onLine) return { matches: [], skipped: true };
   let skipped = false;

@@ -11,7 +11,6 @@ interface Props {
   onChange: (unitIds: string[], faultyUnitIds: string[]) => void;
 }
 
-// Tick each device coming back, and mark the faulty ones; quantity follows the ticks (device-tracking design 6.5).
 export function ReturnDeviceTicksRow({ devices, unitIds, faultyUnitIds, onChange }: Props) {
   const back = new Set([...unitIds, ...faultyUnitIds]);
   const toggle = (id: string, on: boolean) =>

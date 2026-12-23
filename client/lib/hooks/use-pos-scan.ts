@@ -9,7 +9,6 @@ interface Params {
   setSearchTerm: (term: string) => void;
   addToCart: (product: POSProduct) => boolean | void;
   onMultipleMatches?: (matches: POSProduct[], scannedBarcode: string) => void;
-  /** Tried when no barcode matches, e.g. a device's IMEI or serial; resolves true when it handled the code. */
   onUnknownCode?: (code: string) => Promise<boolean>;
 }
 

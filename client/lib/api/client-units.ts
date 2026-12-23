@@ -25,7 +25,6 @@ export interface UnitConflict {
   conflicting: RemoteUnit | null;
 }
 
-// The device reads and decisions that only the cloud can make (device-tracking design 7.5, 7.6).
 export class UnitsApiClient extends StorefrontApiClient {
   async getUnitConflicts() {
     return this.request<{ conflicts: UnitConflict[] }>("/app/inventory-units/conflicts", { headers: syncHeaders() });

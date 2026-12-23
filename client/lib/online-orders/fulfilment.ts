@@ -37,7 +37,6 @@ export function pushRecordedSale(): void {
   void sync(true).catch(() => undefined);
 }
 
-// The till writes nothing until the server answers 200; an unanswered call stays a pending question, never a queued success.
 export async function completeAndApply(
   storeId: string,
   orderId: string,
@@ -61,7 +60,6 @@ export async function completeAndApply(
   return { kind: "recorded", replayed: confirmed.replayed };
 }
 
-// Retries an unanswered complete with the same token before this till claims anything new.
 export async function resolvePendingComplete(storeId: string): Promise<CompleteOutcome | null> {
   const pending = readPendingComplete(storeId);
   if (!pending) return null;

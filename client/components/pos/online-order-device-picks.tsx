@@ -22,7 +22,6 @@ interface Props {
   onChange: (picks: Record<string, (OnlineOrderUnitPick & { label: string })[]>) => void;
 }
 
-// Scan preferred; a typed number needs a manager who is not the packer to confirm with their PIN (device-tracking design 6.8, C9).
 export function OnlineOrderDevicePicks({ lines, storeId, packerId, picks, onChange }: Props) {
   const [value, setValue] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);

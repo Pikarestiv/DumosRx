@@ -11,7 +11,6 @@ const STATE_LABEL: Record<string, string> = {
   voided: "Registration removed", sold_twice: "Sold twice", over_returned: "Returned more than sold",
 };
 
-// Find IMEI / serial (device-tracking design 6.7): works offline on this till's records.
 export function DeviceFindPanel() {
   const [value, setValue] = useState("");
   const [results, setResults] = useState<UnitState[] | null>(null);

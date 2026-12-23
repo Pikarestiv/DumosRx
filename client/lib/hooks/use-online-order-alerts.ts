@@ -10,7 +10,6 @@ import { describeNewOrders, playOnlineOrderChime, takeNewOrders } from "@/lib/on
 import { resumeOwnFulfilments } from "@/lib/online-orders/recovery";
 import { resolvePendingComplete } from "@/lib/online-orders/fulfilment";
 
-// Layout-level: polls the active store, toasts and chimes once per new order, and finishes this till's own confirmed writes.
 export function useOnlineOrderAlerts(): void {
   const { pending, awaitingSale, storeId, dataUpdatedAt } = usePendingOnlineOrdersQuery();
   const chimeEnabled = useOnlineOrderChime((s) => s.chimeEnabled);

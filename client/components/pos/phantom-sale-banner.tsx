@@ -22,7 +22,6 @@ import type { DuplicateSaleEntry } from "@/lib/api/client-online-orders";
 
 const shortCode = (id: string) => id.replace(/-/g, "").slice(0, 8).toUpperCase();
 
-// Blocking banner, not a modal: the till keeps selling while a manager removes the cloud-blocked duplicate.
 export function PhantomSaleBanner() {
   const { storeId, isOnline, allowed } = useOnlineOrdersAccess();
   const canRepair = useHasPermission("void_refund_sales");

@@ -30,9 +30,7 @@ interface RecordSaleItemStockParams {
   isSpotSourced?: boolean;
   productName?: string | null;
   parentLineId?: string | null;
-  /** Stamped on every planned row; left unset, insert() scopes rows to the active store. */
   storeId?: string | null;
-  /** Unit-tracked line: the exact devices sold, which replaces FEFO. */
   units?: SaleUnitPick[];
 }
 
@@ -43,11 +41,9 @@ export interface PlannedSaleRow {
   row: Record<string, unknown>;
 }
 
-/** Stock already planned by earlier lines of the same unwritten sale, so a later line sees it as gone. */
 export interface SaleStockPlanContext {
   consumed: Map<string, number>;
   createdBatches: Map<string, StockBatch>;
-  /** The batch an earlier line last changed, which a write would have made the most recently updated. */
   lastTouched: Map<string, StockBatch>;
 }
 
@@ -131,7 +127,6 @@ export function withPlannedQuantity(batches: StockBatch[], ctx: SaleStockPlanCon
   return positiveOnly ? adjusted.filter((b) => b.quantity > 0) : adjusted;
 }
 
-// Reads only: returns every row recordSaleItemStock() would write for one line, ids included.
 export async function planSaleItemStock(
   params: RecordSaleItemStockParams,
   ctx: SaleStockPlanContext = newSaleStockPlanContext(),

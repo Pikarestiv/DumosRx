@@ -10,7 +10,6 @@ export interface DrawnUnit {
   expiry: string | null;
 }
 
-// Only live, verified devices of this product in the source store can move (device-tracking design 6.4).
 export async function drawUnitsForTransfer(unitIds: string[], productId: string, sourceStoreId: string): Promise<DrawnUnit[]> {
   if (new Set(unitIds).size !== unitIds.length) throw new Error("A device was picked twice.");
   const states = await getUnitStates(unitIds);
@@ -34,7 +33,6 @@ export async function drawUnitsForTransfer(unitIds: string[], productId: string,
   });
 }
 
-// The destination row is the same verified device continuing: same identifiers, source_unit_id set, verified by inheritance.
 export async function continueUnitsAtDestination(params: {
   unitIds: string[];
   destProductId: string;

@@ -5,7 +5,6 @@ export function deviceIdentifier(u: Pick<UnitState, "imei_1" | "imei_2" | "seria
   return `S/N ${u.serial_number ?? "?"}`;
 }
 
-// Why a device can't be sold right now, in the words the till shows (device-tracking design 6.3 and 10).
 export function deviceBlockReason(u: UnitState, pickedBy: "scan" | "list"): string | null {
   if (u.identity === "pending") return "Waiting for cloud check";
   if (u.identity === "conflict") return "Under review: this number is recorded twice";

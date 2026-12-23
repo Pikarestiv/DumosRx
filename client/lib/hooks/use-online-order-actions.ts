@@ -11,7 +11,6 @@ import { recoverOrphanedSale } from "@/lib/online-orders/recovery";
 
 type ActionName = "ready" | "cancel" | "recover";
 
-// Server-confirmed only: a failure leaves the order as the server has it, with no optimistic local status.
 export function useOnlineOrderActions(storeId: string | null) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<{ id: string; action: ActionName } | null>(null);

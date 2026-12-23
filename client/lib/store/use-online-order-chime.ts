@@ -12,7 +12,6 @@ export function sanitizeChimePreference(persisted: unknown): Pick<OnlineOrderChi
   return { chimeEnabled: typeof value.chimeEnabled === "boolean" ? value.chimeEnabled : true };
 }
 
-// Per device, on by default (online-order design D-15): unattended tills are why orders were missed.
 export const useOnlineOrderChime = create<OnlineOrderChimeState>()(
   persist(
     (set) => ({

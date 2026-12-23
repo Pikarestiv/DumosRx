@@ -43,12 +43,19 @@ class CatalogMatcher
             'dosage_form' => $this->compareForm($observation['dosage_form'] ?? null, $family['dosage_form'] ?? null),
             'generic_name' => $this->compareTokens($observation['generic_name'] ?? null, $family['generic_name'] ?? null),
         ];
-        $nameTokens = $this->nameTokens($observation['name'] ?? null);
-        $familyTokens = $this->nameTokens(($family['brand'] ?? '') !== '' ? $family['brand'] : ($family['generic_name'] ?? null));
+        $nameTokens = $this->nameTokens(
+            $observation['name'] ?? null,
+            $this->numbersIn($observation['strength'] ?? null, $observation['pack_size'] ?? null),
+        );
+        $familyTokens = $this->nameTokens(
+            ($family['brand'] ?? '') !== '' ? $family['brand'] : ($family['generic_name'] ?? null),
+            $this->numbersIn($family['strength'] ?? null),
+        );
         $score = $this->overlap($nameTokens, $familyTokens);
         $unshared = array_merge(array_diff($nameTokens, $familyTokens), array_diff($familyTokens, $nameTokens));
         $suffixDiffers = array_intersect($unshared, self::SUFFIX_TOKENS) !== [];
         $numberDiffers = preg_grep('/\d/', $unshared) !== [];
+        $onlyNumbersDiffer = $numberDiffers && count(preg_grep('/\d/', $unshared)) === count($unshared);
 
         $differences = $this->differences($fields);
         if ($score < self::NAME_HIGH_THRESHOLD) {
@@ -72,7 +79,9 @@ class CatalogMatcher
         ];
 
         if (in_array(self::MATCH, $identifiers, true)) {
-            $identifierConflicts = array_keys($identifiers, self::CONFLICT, true);
+            $identifierConflicts = $identifiers['barcode'] === self::MATCH && $identifiers['nafdac_number'] === self::CONFLICT
+                ? ['nafdac_number']
+                : [];
             if ($conflict || $identifierConflicts !== []) {
                 return new FamilyMatch(FamilyMatch::CONFLICT, [...$differences, ...$identifierConflicts]);
             }
@@ -81,7 +90,7 @@ class CatalogMatcher
             return new FamilyMatch($high ? FamilyMatch::HIGH : FamilyMatch::POSSIBLE, $differences);
         }
 
-        if ($conflict || $score < self::NAME_POSSIBLE_THRESHOLD) {
+        if ($conflict || ($score < self::NAME_POSSIBLE_THRESHOLD && ! $onlyNumbersDiffer)) {
             return new FamilyMatch(FamilyMatch::NONE, $differences);
         }
         $high = $grounded && $score >= self::NAME_HIGH_THRESHOLD;
@@ -108,7 +117,10 @@ class CatalogMatcher
         $differences = $this->differences($fields);
         $conflict = in_array(self::CONFLICT, $fields, true);
 
-        if ($fields['barcode'] === self::MATCH || $fields['nafdac_number'] === self::MATCH) {
+        if ($fields['barcode'] === self::MATCH) {
+            return new VariantMatch($conflict ? VariantMatch::CONFLICT : VariantMatch::SAME, $differences);
+        }
+        if ($fields['nafdac_number'] === self::MATCH && $fields['pack_size'] !== self::CONFLICT) {
             return new VariantMatch($conflict ? VariantMatch::CONFLICT : VariantMatch::SAME, $differences);
         }
         $same = $fields['pack_size'] === self::MATCH && ! $conflict;
@@ -194,8 +206,19 @@ class CatalogMatcher
         return $union === [] ? 0.0 : count(array_intersect($a, $b)) / count($union);
     }
 
-    /** @return list<string> sorted, unique */
-    private function nameTokens(?string $value): array
+    /** @return list<string> */
+    private function numbersIn(?string ...$values): array
+    {
+        preg_match_all('/\d+(?:\.\d+)?/', implode(' ', $values), $matches);
+
+        return str_replace('.', 'p', $matches[0]);
+    }
+
+    /**
+     * @param  list<string>  $explainedNumbers
+     * @return list<string> sorted, unique
+     */
+    private function nameTokens(?string $value, array $explainedNumbers = []): array
     {
         $words = array_values(array_filter(
             explode(' ', CatalogNormalizer::name(preg_replace(['/(\d)\s*%/', '/(\d)\.(\d)/'], ['$1pct', '$1p$2'], (string) $value))),
@@ -205,9 +228,12 @@ class CatalogMatcher
         $isNumber = fn (string $token) => preg_match('/^\d+(?:p\d+)?$/', $token) === 1;
         $kept = [];
         foreach ($words as $i => $word) {
-            $measure = preg_match(self::MEASURE_PATTERN, $word) === 1
-                || ($isNumber($word) && in_array($words[$i + 1] ?? '', self::UNIT_TOKENS, true))
-                || ($i > 0 && $isNumber($words[$i - 1]) && in_array($word, self::UNIT_TOKENS, true));
+            $previous = $words[$i - 1] ?? '';
+            $next = $words[$i + 1] ?? '';
+            $measure = $word === 'x'
+                || preg_match(self::MEASURE_PATTERN, $word) === 1
+                || ($isNumber($word) && (in_array($next, self::UNIT_TOKENS, true) || $next === 'x' || $previous === 'x' || in_array($word, $explainedNumbers, true)))
+                || ($isNumber($previous) && in_array($word, self::UNIT_TOKENS, true));
             if (! $measure && ! in_array($word, self::NOISE_TOKENS, true) && ! array_key_exists($word, CatalogNormalizer::FORMS)) {
                 $kept[] = $word;
             }

@@ -176,10 +176,10 @@
       "differences": ["name", "name_number"]
     },
     {
-      "case": "mixtard_30_vs_50_without_identifiers_is_none",
+      "case": "mixtard_30_vs_50_without_identifiers_is_possible_never_high",
       "observation": {"name": "Mixtard 30", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
       "family": {"brand": "Mixtard 50", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
-      "confidence": "none",
+      "confidence": "possible",
       "differences": ["name", "name_number"]
     },
     {
@@ -244,6 +244,48 @@
       "family": {"brand": "Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["0036000291452"]},
       "confidence": "high",
       "differences": ["name"]
+    },
+    {
+      "case": "nafdac_match_with_a_new_pack_barcode_is_high_and_left_to_variant_matching",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets", "barcode": "6151100012340", "nafdac_number": "A4-1234"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["5000158062405"], "nafdac_numbers": ["A41234"]},
+      "confidence": "high",
+      "differences": []
+    },
+    {
+      "case": "coartem_80_480_in_name_is_explained_by_its_strength",
+      "observation": {"name": "Coartem 80/480", "generic_name": "Artemether, Lumefantrine", "strength": "80/480mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Coartem", "generic_name": "Artemether Lumefantrine", "strength": "80/480mg", "dosage_form": "Tablets"},
+      "confidence": "high",
+      "differences": []
+    },
+    {
+      "case": "panadol_500mg_x_12_in_name_is_a_pack_measure",
+      "observation": {"name": "Panadol 500mg x 12", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "confidence": "high",
+      "differences": []
+    },
+    {
+      "case": "panadol_2_x_10_in_name_is_a_pack_measure",
+      "observation": {"name": "Panadol 2 x 10", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "confidence": "high",
+      "differences": []
+    },
+    {
+      "case": "panadol_30_tabs_unexplained_number_is_possible_not_none",
+      "observation": {"name": "Panadol 30 tabs", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "confidence": "possible",
+      "differences": ["name", "name_number"]
+    },
+    {
+      "case": "mixtard_30_70_vs_50_50_is_possible_never_high",
+      "observation": {"name": "Mixtard 30/70", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
+      "family": {"brand": "Mixtard 50/50", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
+      "confidence": "possible",
+      "differences": ["name", "name_number"]
     }
   ],
   "variant": [
@@ -344,6 +386,13 @@
       "variant": {"pack_size": "12", "barcode": "0036000291452"},
       "outcome": "same",
       "differences": ["pack_size_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "new_pack_under_the_same_nafdac_number_is_new_variant",
+      "observation": {"pack_size": "24", "barcode": "6151100012340", "nafdac_number": "A4-1234"},
+      "variant": {"pack_size": "12", "barcode": "5000158062405", "nafdac_number": "A41234"},
+      "outcome": "new_variant",
+      "differences": ["pack_size", "barcode"]
     }
   ]
 }

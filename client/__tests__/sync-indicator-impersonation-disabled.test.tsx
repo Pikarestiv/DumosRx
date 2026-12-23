@@ -22,7 +22,7 @@ if (!window.matchMedia) {
 const mockSync = vi.fn(() => Promise.resolve({ success: true, pushed: 0, pulled: 0 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: 0 }),
+  useQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "syncSummary" ? { visible: 0, queued: 0, failures: [], lastReceivedAt: null } : 0, refetch: () => {} }),
 }));
 
 vi.mock("@/lib/db/queries/setup", () => ({
@@ -35,11 +35,14 @@ vi.mock("@/lib/db/sync-engine", () => ({
 }));
 
 let registeredListener: ((tables: string[]) => void) | null = null;
+const listenerSet = new Set<(tables: string[]) => void>();
 vi.mock("@/lib/db/core", () => ({
   addSyncQueueChangeListener: vi.fn((fn: (tables: string[]) => void) => {
-    registeredListener = fn;
+    listenerSet.add(fn);
+    registeredListener = (tables: string[]) => listenerSet.forEach((listener) => listener(tables));
     return () => {
-      registeredListener = null;
+      listenerSet.delete(fn);
+      if (listenerSet.size === 0) registeredListener = null;
     };
   }),
 }));
@@ -54,7 +57,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/query-keys", () => ({
-  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }) } },
+  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }), summary: () => ({ queryKey: ["syncSummary"] }) } },
 }));
 
 vi.mock("@/lib/context/store-context", () => ({
@@ -81,6 +84,7 @@ describe("SyncIndicator during an impersonated session", () => {
     mockSync.mockClear();
     toastInfo.mockClear();
     registeredListener = null;
+    listenerSet.clear();
     container = document.createElement("div");
     document.body.appendChild(container);
     localStorage.setItem("auth_token", "test-token");
@@ -106,7 +110,7 @@ describe("SyncIndicator during an impersonated session", () => {
 
   it("reports sync as disabled instead of showing a normal cloud status", async () => {
     await render(true);
-    expect(container.textContent).toContain("Sync Disabled");
+    expect(container.textContent).toContain("Sync off");
   });
 
   it("marks the Sync now pill as disabled", async () => {
@@ -143,7 +147,7 @@ describe("SyncIndicator during an impersonated session", () => {
 
   it("leaves a normal (non-impersonated) session fully syncing — no regression", async () => {
     await render(false);
-    expect(container.textContent).not.toContain("Sync Disabled");
+    expect(container.textContent).not.toContain("Sync off");
 
     const button = container.querySelector<HTMLButtonElement>(
       '[data-testid="sync-now-button"]',

@@ -227,10 +227,14 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 
 ### Sync activity follow-ups *(To Investigate, raised 2026-12-23)*
 
-- **Shipped 2026-12-23:** the Sync activity panel on Data & sync (see `docs/FEATURE_LIST.md`). Left out on purpose:
-  1. **No in-app Discard.** Today the only discard is the super-admin `abandon` sync command (`client/lib/db/sync-engine/sync-commands.ts`), limited to `feedback`/`audit_logs`. An owner-facing discard for business tables needs a product decision on data loss, an `AlertDialog` naming what is lost, a permission (likely `backup_restore_data` or owner-only) and `markConflictSettled` so the row is not re-queued as an orphan.
-  2. **No pending → syncing → done timeline per item.** "Synced just now" is a per-run count held in memory (`readLastDelivery()`), lost on reload.
-  3. **Blocked items point to support only.** A server-side fix for each blocking reason (for example A-483) is what clears them.
+- **Shipped 2026-12-23:** the Sync activity design (`refs/UI-UX-focused-redesigns/DumosRx-sync-activity/`, see `docs/FEATURE_LIST.md`). Not built yet:
+  1. **Other devices' stuck changes for the owner.** `DeviceQueueReport` already reaches the server; show "Counter 2 · 14 unsent · last seen 3 days ago" on the Branches and Security > Devices rows.
+  2. **"Put them back on this device"** for a refused delete (A-483): restore the cloud's copy and drop the refused queue row in one transaction, after checking for local edits made since. Proposed, not built; the server-side soft delete in A-483 is the better fix.
+  3. **Discard, if support ever needs it:** never for sales, payments or stock; revert the local record to the cloud's version in the same transaction; owner only; written to the activity log. Today only the super-admin `abandon` command exists, for telemetry tables.
+  4. **Unpark after an app update.** Parked refusals resend when the record changes or on a manual Sync now, not yet automatically after an update.
+  5. **A countdown for "We can't reach DumosRx".** The whole-sync retry has no stored next-attempt time, so the sentence says "on the next try".
+  6. **Fix buttons that open the record** ("Open product" for a duplicate barcode). None of the reasons that stay in the queue today points at a record the user can edit; the drop-and-toast reasons (`email_in_use`, `draft_locked`, …) leave the queue at once.
+  7. **Restore confirm with a count.** Restore says unsynced changes are lost but not how many; Re-download everything and sign-out already keep or count them.
 
 ### Admin Maintenance / No-Sync & Server-Actions Mode *(Idea, raised 2026-12-22)*
 

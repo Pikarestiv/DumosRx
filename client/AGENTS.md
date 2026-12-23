@@ -1980,27 +1980,56 @@ in `pull-round-end.ts`.
   clobbered, and invalidates `["storeProfile"]`/`["allStores"]` as
   prefix-only keys so every store/user-scoped variant matches.
 
-#### Sync activity panel (`components/settings/sync-activity/`, 2026-12-23)
+#### Sync status and Sync activity (2026-12-23, design `refs/UI-UX-focused-redesigns/DumosRx-sync-activity/`)
 
-Settings > Data & sync's live list of what this device still has to push.
-`lib/db/queries/sync-activity.ts` (`readSyncActivity`) reads `_sync_queue`
-(crash-report rows excluded, same as the pill's count) with a per-table
-`record_name` join and whole-queue counts, capped at
-`SYNC_ACTIVITY_LIMIT` = 50 rows, most-attempted first.
-`lib/utils/sync-activity.ts` is pure: status (`pending`/`syncing`/`retrying`/
-`stuck` at `STUCK_AFTER_ATTEMPTS` from `queue-state.ts`), `blocked` when a
-stuck row's `canonicaliseReason()` is a refusal resending cannot change
-(`server_error` included, e.g. A-483), friendly copy per reason (never the
-raw `last_error`), labels via `formatTableLabel()`, grouping by table.
-`lib/hooks/use-sync-activity.ts` is live through `addSyncQueueChangeListener`,
-the `_sync_queue` query tag that `refreshPendingCount()` invalidates after a
-sync, and a 3s refetch for the syncing state. Retry now calls
-`resetSyncBackoff()` (`sync-queue.ts`, shared with the operator `retry`
-command) and then the page's Sync now unless offline. There is deliberately
-**no discard**: the only one is the super-admin `abandon` command, limited to
-telemetry tables (see `docs/FEATURE_ROADMAP_SPEC.md`, Sync activity
-follow-ups). "Synced just now" is `readLastDelivery()` from
-`delivery-age.ts`, in memory per run.
+One shared summary drives every sync surface: `lib/hooks/use-sync-summary.ts`
+(aggregate queries only, `readSyncSummary()` in `lib/db/queries/sync-activity.ts`,
+refetched on `addSyncQueueChangeListener` at most once per 250ms and on the
+`_sync_queue` tag `refreshPendingCount()` invalidates; no polling of the
+database) plus `lib/utils/sync-headline.ts` (`deriveSyncHeadline`, first
+match wins: sign in / link, N things need you, waiting for internet, sending
+x of y, can't reach DumosRx, next sync at / N waiting, up to date). Ages and
+countdowns tick from one shared clock, `use-shared-now.ts`, paused while the
+page is hidden.
+
+- **Counting:** `VISIBLE_CHANGE_SQL` (`sync-activity-sql.ts`) counts one row
+  per thing a person did: `audit_logs`, crash reports, and the `sale_items` /
+  `sale_services` / `sale_item_batches` / sale `stock_movements` / sale
+  stock-batch updates of a queued sale are counted with the sale. The pill's
+  old `getSyncQueueCount()` is unchanged for the logout warning.
+- **States** (`lib/utils/sync-activity.ts`, `sync-failure.ts`): sending,
+  waiting, retrying, stuck. Only the failure reason makes a change stuck
+  (`classifyFailure`): integrity-constraint refusals, `forbidden`,
+  `unsupported_operation`, `schema_mismatch`, `store_limit_exceeded`,
+  `sync_disabled`, an ended session, or an unknown reason once the automatic
+  attempts run out. Network, timeouts, 429 and other 5xx are retrying. Stuck
+  changes are grouped into one card per cause + table + operation
+  (`buildStuckCards`); an ended session is one card whatever it holds.
+  "Held back" is not shown: a refused row does not block the others in a push.
+- **Parking:** `recordSyncFailure()` sets `next_retry_at` to
+  `PARKED_RETRY_AT` for a permanent refusal (`isPermanentRefusal`), so
+  automatic sync stops resending it; a new UPDATE/DELETE of the record
+  unparks it in `addToSyncQueue()`, and a manual Sync now still sends
+  everything (`ignoreBackoff`).
+- **Data & sync** (`components/settings/data-settings.tsx`): the status card
+  is `sync-activity/sync-status-header.tsx` (headline, Sync now, last sent /
+  last received, progress bar, offline browser-data warning), then Needs you
+  (`needs-you-section.tsx`, `stuck-card.tsx`: one fix button or Send to
+  support, which sends the existing diagnostics report and only says "Report
+  sent" once the server took it; Details with names, reason code and Copy for
+  support), then On the way (`on-the-way-section.tsx`): rows load only while
+  the page is open (`use-sync-activity.ts`), over 10 changes collapse into
+  one row per type from `COUNT`/`SUM` queries, opening 50 at a time, and
+  Just synced lists the last 20 delivered this session
+  (`readRecentDeliveries()` in `delivery-age.ts`, memory only).
+- **Badge** (`components/dashboard/sync-badge.tsx`): the checkout header
+  (`SyncIndicator variant="badge"`, which does not install a second auto-sync
+  daemon) and the mobile dashboard header. Popover on desktop, bottom sheet on
+  phones; "See what's stuck" for `backup_restore_data`, otherwise "Ask the
+  owner or a manager…". The panel never takes focus, so a barcode scan is not
+  captured.
+- **No discard.** The only discard remains the super-admin `abandon` sync
+  command, limited to `feedback`/`audit_logs`.
 
 #### The sync indicator (`components/dashboard/sync-indicator.tsx`)
 
@@ -2036,21 +2065,19 @@ component itself only renders.
   which iOS/Android can misreport as false right after wake before the radio
   settles — disabling the user's own escape hatch on a device that is
   actually online. `sync()` already checks and fails gracefully.
-- **The whole expanded pill is the one Sync now control** (2026-12-23): a
-  single `<button id="tour-sync-indicator">` with no inner button, so a click
-  can never fire two syncs (the old inner RefreshCw button needed
-  `stopPropagation()` for exactly that). The right-hand `Info` icon is only a
-  hint that hovering shows the details tooltip (1000ms delay, ends "Click to
-  sync now." when a click would do something). While syncing the left status
-  icon becomes a `motion-safe:animate-spin` RefreshCw and the button carries
-  `aria-busy`/`aria-disabled` rather than native `disabled`, which would
-  swallow the pointer events the tooltip needs; `runSync` already ignores a
-  click mid-sync. Hover is a `bg-sidebar-foreground/5` overlay above the state
-  colour, not a per-state hover colour. Collapsed rail and the mobile header
-  pill are unchanged apart from the spinner respecting reduced motion.
-- **Visibility is driven by the pending count alone**; `isSyncOverdue`
-  (30 min) only escalates the visual urgency. Gating visibility on it let a
-  real backlog of unsynced sales sit behind a green "Cloud Active".
+- **The sidebar pill** (`sync-pill.tsx`) is one `<button id="tour-sync-indicator">`
+  that runs Sync now, labelled with the headline badge text and coloured by its
+  tone (amber for stuck and sign in, grey offline, blue syncing, emerald up to
+  date; red is kept for Danger zone). Beside it, never inside it, an Info
+  button opens the same details as hovering the pill for 1000ms: a Radix
+  Popover anchored to the pill (a Tooltip cannot hold a link), with the
+  headline, last sync and an "Open Data & sync" link (`DATA_SYNC_ROUTE`)
+  that stops propagation so it never starts a sync. While syncing the left
+  icon is a `motion-safe:animate-spin` RefreshCw and the button carries
+  `aria-busy`/`aria-disabled` rather than native `disabled`.
+- **Visibility is driven by the queue, not by the last sync time**: gating
+  it on staleness once let a real backlog sit behind a green "Cloud Active".
+  `isSyncOverdue` no longer changes the colour.
 - The queue count is event-driven via `addSyncQueueChangeListener`, with a
   30s `refetchInterval` as a slow safety net — it is no longer the 5s poll
   against main-thread sql.js it once was. The sync engine's own drain

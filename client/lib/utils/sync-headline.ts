@@ -1,0 +1,122 @@
+export type HeadlineKind = "sign_in" | "stuck" | "offline" | "syncing" | "unreachable" | "waiting" | "up_to_date" | "disabled";
+export type HeadlineTone = "amber" | "grey" | "blue" | "emerald";
+
+export interface HeadlineInput {
+  impersonating: boolean;
+  linked: boolean;
+  sessionEnded: boolean;
+  stuckCards: number;
+  stuckChanges: number;
+  online: boolean;
+  syncing: boolean;
+  progress: { sent: number; total: number } | null;
+  lastAttemptFailed: boolean;
+  visible: number;
+  queued: number;
+  nextSyncAt: string | null;
+  formatTime: (iso: string) => string;
+}
+
+export interface SyncHeadline {
+  kind: HeadlineKind;
+  tone: HeadlineTone;
+  title: string;
+  sentence: string;
+  badge: string | null;
+  badgeShort: string | null;
+  progress?: { sent: number; total: number };
+}
+
+const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
+const saved = (n: number) => `${changes(n)} ${n === 1 ? "is" : "are"} saved on this device`;
+
+/** First match wins, highest priority first ("Every sync state" screen). */
+export function deriveSyncHeadline(input: HeadlineInput): SyncHeadline {
+  const n = input.visible;
+
+  if (input.impersonating) {
+    return { kind: "disabled", tone: "grey", title: "Sync is off in a support session", sentence: "Support access is read-only; nothing is sent or received.", badge: "Sync off", badgeShort: null };
+  }
+  if (!input.linked || input.sessionEnded) {
+    return {
+      kind: "sign_in",
+      tone: "amber",
+      title: input.linked ? "Sign in to keep syncing" : "Link this device to keep syncing",
+      sentence: !input.linked
+        ? `${n > 0 ? saved(n) : "Changes are saved on this device"} but not backed up. Link it in Settings > Data & sync with the owner's login or a code from the owner.`
+        : n > 0 ? `${saved(n)} and will send after you sign in.` : "New changes are saved on this device until you sign in.",
+      badge: input.linked ? "Sign in" : "Not linked",
+      badgeShort: null,
+    };
+  }
+  if (input.stuckCards > 0) {
+    const others = Math.max(0, n - input.stuckChanges);
+    return {
+      kind: "stuck",
+      tone: "amber",
+      title: input.stuckCards === 1 ? "1 thing needs you" : `${input.stuckCards} things need you`,
+      sentence: others > 0
+        ? `Everything is saved on this device. ${others} other ${others === 1 ? "change is" : "changes are"} sending as normal.`
+        : "Everything is saved on this device.",
+      badge: `${input.stuckCards} stuck`,
+      badgeShort: String(input.stuckCards),
+    };
+  }
+  if (!input.online) {
+    return {
+      kind: "offline",
+      tone: "grey",
+      title: "Waiting for internet",
+      sentence: n > 0 ? `${saved(n)}. They'll send by themselves when you're back online.` : "New changes are saved on this device and send when you're back online.",
+      badge: n > 0 ? `Offline · ${n}` : "Offline",
+      badgeShort: n > 0 ? String(n) : null,
+    };
+  }
+  if (input.syncing) {
+    const total = Math.max(input.progress?.total ?? n, 0);
+    const sent = Math.min(input.progress?.sent ?? 0, total);
+    return {
+      kind: "syncing",
+      tone: "blue",
+      title: total > 0 ? `Sending ${sent} of ${changes(total)}` : "Syncing",
+      sentence: "You can keep selling while this runs.",
+      badge: n > 0 ? `Syncing ${n}` : "Syncing",
+      badgeShort: n > 0 ? String(n) : null,
+      progress: { sent, total },
+    };
+  }
+  if (input.lastAttemptFailed) {
+    return {
+      kind: "unreachable",
+      tone: "grey",
+      title: "We can't reach DumosRx right now",
+      sentence: n > 0 ? `${saved(n)}. They'll send on the next try.` : "Nothing is waiting to send. We'll try again on the next sync.",
+      badge: n > 0 ? `${n} waiting` : "Can't reach cloud",
+      badgeShort: n > 0 ? String(n) : null,
+    };
+  }
+  if (input.queued > 0) {
+    const shown = Math.max(n, 1);
+    return {
+      kind: "waiting",
+      tone: "grey",
+      title: input.nextSyncAt ? `Next sync at ${input.formatTime(input.nextSyncAt)}` : `${changes(shown)} waiting to send`,
+      sentence: input.nextSyncAt ? `${saved(shown)} and will go then.` : `${sentenceCase(saved(shown))}. Press Sync now to send ${shown === 1 ? "it" : "them"}.`,
+      badge: `${shown} waiting`,
+      badgeShort: String(shown),
+    };
+  }
+  return { kind: "up_to_date", tone: "emerald", title: "Up to date", sentence: "Everything on this device is in the cloud.", badge: null, badgeShort: null };
+}
+
+function sentenceCase(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Between scheduled syncs, when the next one is due; null when sync runs on change or is off. */
+export function nextScheduledSync(lastSync: string | null, autoEnabled: boolean, intervalMinutes: number, now: number): string | null {
+  if (!autoEnabled || intervalMinutes <= 0) return null;
+  const base = lastSync ? Date.parse(lastSync) : NaN;
+  const next = (Number.isFinite(base) ? base : now) + intervalMinutes * 60_000;
+  return next > now ? new Date(next).toISOString() : null;
+}

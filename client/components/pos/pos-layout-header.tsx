@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { OnlineOrdersButton } from "./online-orders-button";
 import { CalculatorButton } from "./calculator/calculator-button";
+import { SyncIndicator } from "@/components/dashboard/sync-indicator";
 import {
   ChevronLeft,
   Maximize,
@@ -154,6 +155,7 @@ export function POSLayoutHeader({
 
       {/* Right side: Actions */}
       <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+        <SyncIndicator variant="badge" />
         <CalculatorButton />
 
         {/* Fullscreen toggle (Desktop only): — docs/CLIENT_COMMENTS.md#block-components-pos-pos-layout-header-tsx-L180 */}

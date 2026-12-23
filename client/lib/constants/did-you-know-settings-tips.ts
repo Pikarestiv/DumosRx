@@ -21,9 +21,9 @@ export const SETTINGS_TIPS: readonly DidYouKnowTipDefinition[] = [
   },
   {
     id: "sync-activity",
-    title: "See exactly what is waiting to sync",
+    title: "See what's sending and what needs you",
     description:
-      "Settings > Data & sync > Sync activity lists each change this device has not sent yet, how long it has waited and why it failed, with Retry now for the ones that can go again. It works offline.",
+      "Settings > Data & sync says in one sentence whether your data is in the cloud. Needs you shows anything the cloud refused, with a fix or Send to support; On the way shows what sends by itself. It works offline.",
     permission: "backup_restore_data",
     href: "/settings/data-sync",
     actionLabel: "Open Data & sync",

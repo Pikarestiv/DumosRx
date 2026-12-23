@@ -22,7 +22,7 @@ if (!window.matchMedia) {
 const mockSync = vi.fn(() => Promise.resolve({ success: true, pushed: 0, pulled: 0 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: 0 }),
+  useQuery: (o: { queryKey: unknown[] }) => ({ data: o.queryKey[0] === "syncSummary" ? { visible: 0, queued: 0, failures: [], lastReceivedAt: null } : 0, refetch: () => {} }),
 }));
 
 vi.mock("@/lib/db/queries/setup", () => ({
@@ -41,13 +41,16 @@ vi.mock("@/lib/db/sync-engine", () => ({
 }));
 
 let registeredListener: ((tables: string[]) => void) | null = null;
+const listenerSet = new Set<(tables: string[]) => void>();
 const unsubscribeSpy = vi.fn();
 vi.mock("@/lib/db/core", () => ({
   addSyncQueueChangeListener: vi.fn((fn: (tables: string[]) => void) => {
-    registeredListener = fn;
+    listenerSet.add(fn);
+    registeredListener = (tables: string[]) => listenerSet.forEach((listener) => listener(tables));
     return () => {
+      listenerSet.delete(fn);
       unsubscribeSpy();
-      registeredListener = null;
+      if (listenerSet.size === 0) registeredListener = null;
     };
   }),
 }));
@@ -61,7 +64,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/query-keys", () => ({
-  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }) } },
+  queryKeys: { sync: { queueCount: () => ({ queryKey: ["syncQueueCount"] }), summary: () => ({ queryKey: ["syncSummary"] }) } },
 }));
 
 // SyncIndicator reads isImpersonating from the auth context (sync is disabled wholesale during an impersonated session); t…
@@ -90,6 +93,7 @@ describe("SyncIndicator instant sync (auto_sync_interval === 0)", () => {
     hasPendingNonCrashFeedbackMock.mockClear();
     hasPendingNonCrashFeedbackMock.mockResolvedValue(false);
     registeredListener = null;
+    listenerSet.clear();
     unsubscribeSpy.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);

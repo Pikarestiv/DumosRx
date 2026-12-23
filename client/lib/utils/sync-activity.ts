@@ -1,132 +1,108 @@
-import { formatTableLabel } from "@/components/activity-log/describe-activity";
-import { capitalizeWords } from "@/lib/hooks/use-uppercase-display";
-import { canonicaliseReason, STUCK_AFTER_ATTEMPTS } from "@/lib/db/sync-engine/queue-state";
-import type { SyncActivityRow } from "@/lib/db/queries/sync-activity";
+import type { FailureGroupRow, SyncActivityRow } from "@/lib/db/queries/sync-activity";
+import { classifyFailure, type FailureCause } from "./sync-failure";
+import { actionPhrase } from "./sync-activity-labels";
 
-export type SyncItemStatus = "pending" | "syncing" | "retrying" | "stuck";
+export type QueuedState = "sending" | "waiting" | "retrying" | "stuck";
 
-export interface SyncActivityItem {
-  key: string;
-  tableName: string;
-  recordId: string;
-  label: string;
-  operation: string;
-  createdAt: string | null;
-  attempts: number;
-  status: SyncItemStatus;
-  blocked: boolean;
-  retryable: boolean;
-  error: string | null;
-}
-
-export interface SyncActivityGroup {
-  tableName: string;
-  title: string;
-  items: SyncActivityItem[];
-}
-
-const BLOCKING_REASONS = new Set([
-  "forbidden",
-  "permission_denied",
-  "unsupported_operation",
-  "quantity_received_exceeds_ordered",
-  "draft_locked",
-  "online_order_duplicate",
-  "email_in_use",
-  "server_error",
-]);
-
-const REASON_COPY = new Map<string, string>([
-  ["forbidden", "The cloud says this account is not allowed to change this record."],
-  ["permission_denied", "Your role does not have permission to make this change."],
-  ["unsupported_operation", "The cloud does not accept this kind of change for this record."],
-  ["quantity_received_exceeds_ordered", "More was received than the purchase order allows."],
-  ["draft_locked", "The purchase order is locked while it is being edited elsewhere."],
-  ["online_order_duplicate", "This online order was already recorded."],
-  ["version_conflict", "Someone changed this record more recently, so the cloud kept their version."],
-  ["stale_timestamp", "A newer copy of this record is already in the cloud."],
-  ["email_in_use", "That email is already used by another staff account."],
-  ["sync_disabled", "Sync is switched off for this store."],
-  ["sync_throttled", "Your plan limits how often this device can sync. It will try again later."],
-  ["store_limit_exceeded", "The store has reached a plan limit."],
-  ["schema_mismatch", "This device needs an app update before it can send this change."],
-  [
-    "server_error",
-    "The cloud refused to save this change because it conflicts with data already stored there.",
-  ],
-]);
-
-const UNKNOWN_FAILURE = "The last attempt did not get through. It will try again automatically.";
-
-export function friendlySyncError(raw: string | null): string | null {
-  if (!raw) return null;
-  return REASON_COPY.get(canonicaliseReason(raw)) ?? UNKNOWN_FAILURE;
-}
-
-function isBlockingReason(raw: string | null): boolean {
-  return !!raw && BLOCKING_REASONS.has(canonicaliseReason(raw));
-}
-
-function shortId(id: string): string {
-  return id.length > 8 ? id.slice(0, 8) : id;
-}
-
-function recordLabel(row: SyncActivityRow): string {
-  const noun = formatTableLabel(row.table_name);
-  const name = row.record_name?.trim();
-  if (row.table_name === "sales") return `Sale #${name || shortId(row.record_id)}`;
-  return name ? `${noun}: ${capitalizeWords(name)}` : `${noun} ${shortId(row.record_id)}`;
-}
-
-function statusOf(row: SyncActivityRow, engineSyncing: boolean, now: number): SyncItemStatus {
-  if (row.retry_count >= STUCK_AFTER_ATTEMPTS) return "stuck";
-  const nextRetry = row.next_retry_at ? Date.parse(row.next_retry_at) : NaN;
-  const due = !Number.isFinite(nextRetry) || nextRetry <= now;
-  if (engineSyncing && due) return "syncing";
-  return row.retry_count > 0 ? "retrying" : "pending";
-}
-
-export function toSyncActivityItem(
-  row: SyncActivityRow,
+/** Exactly one state per queued change; only the failure reason can make it stuck. */
+export function queuedState(
+  row: Pick<SyncActivityRow, "last_error" | "retry_count" | "next_retry_at">,
   engineSyncing: boolean,
-  now = Date.now(),
-): SyncActivityItem {
-  const status = statusOf(row, engineSyncing, now);
-  const blocked = status === "stuck" && isBlockingReason(row.last_error);
-
-  return {
-    key: String(row.id),
-    tableName: row.table_name,
-    recordId: row.record_id,
-    label: recordLabel(row),
-    operation: row.operation,
-    createdAt: row.created_at,
-    attempts: row.retry_count,
-    status,
-    blocked,
-    retryable: (status === "retrying" || status === "stuck") && !blocked,
-    error: friendlySyncError(row.last_error),
-  };
+  now: number,
+): QueuedState {
+  const verdict = classifyFailure(row.last_error, row.retry_count);
+  if (verdict?.stuck) return "stuck";
+  const nextTry = row.next_retry_at ? Date.parse(row.next_retry_at) : NaN;
+  const due = !Number.isFinite(nextTry) || nextTry <= now;
+  if (engineSyncing && due) return "sending";
+  return verdict ? "retrying" : "waiting";
 }
 
-export function groupSyncActivity(items: SyncActivityItem[]): SyncActivityGroup[] {
-  const groups = new Map<string, SyncActivityGroup>();
+export type CardFix = "support" | "sign_in" | "app_update" | "billing";
 
-  for (const item of items) {
-    const group = groups.get(item.tableName) ?? {
-      tableName: item.tableName,
-      title: formatTableLabel(item.tableName),
-      items: [],
+export interface StuckCard {
+  key: string;
+  cause: FailureCause;
+  tableName: string;
+  operation: string;
+  count: number;
+  attempts: number;
+  oldest: string | null;
+  code: string;
+  errors: string[];
+  title: string;
+  body: string;
+  fix: CardFix;
+}
+
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+const PAST = new Map([
+  ["DELETE", "Deleted"],
+  ["INSERT", "Added"],
+  ["UPDATE", "Changed"],
+]);
+
+function cardCopy(cause: FailureCause, operation: string, phrase: string, count: number, attempts: number, age: string): Pick<StuckCard, "title" | "body" | "fix"> {
+  const made = PAST.get(operation) ?? "Made";
+  const were = count === 1 ? "wasn't" : "weren't";
+  const changes = `${count} change${count === 1 ? "" : "s"}`;
+  switch (cause) {
+    case "session":
+      return { title: "Sign in to keep syncing", body: `${sentenceCase(changes)} ${count === 1 ? "is" : "are"} saved on this device and will send after you sign in.`, fix: "sign_in" };
+    case "app_update":
+      return { title: `Update DumosRx to send ${changes}`, body: "This app is older than the cloud expects. Update it and these send by themselves.", fix: "app_update" };
+    case "plan_limit":
+      return { title: `Your plan's limit stopped ${changes}`, body: "Upgrade your plan or remove something you no longer need, and these send by themselves.", fix: "billing" };
+    case "sync_disabled":
+      return { title: "Sync is switched off for this store", body: `${sentenceCase(changes)} ${count === 1 ? "is" : "are"} saved on this device. Send us a report and we'll switch it back on.`, fix: "support" };
+    case "forbidden":
+      return { title: `${count} ${phrase} ${were} allowed`, body: `${made} ${age}. The cloud says this account can't make this change. Ask the owner to check your role, or send us a report.`, fix: "support" };
+    case "unsupported":
+      return { title: `${count} ${phrase} can't be sent`, body: `${made} ${age}. The cloud doesn't accept this kind of change. Send us a report and we'll sort it out.`, fix: "support" };
+    case "conflict":
+      return { title: `${count} ${phrase} ${were} accepted`, body: `${made} ${age}. ${count === 1 ? "It conflicts" : "They conflict"} with data in the cloud, and trying again won't help. Send us a report and we'll fix it.`, fix: "support" };
+    case "unknown":
+    case "network":
+    case "throttled":
+    case "server":
+      return { title: `${count} ${phrase} didn't go through`, body: `${made} ${age}. We tried ${attempts} times. Send us a report and we'll look into it.`, fix: "support" };
+  }
+}
+
+/** One card per cause: the same action refused for the same reason is one
+ *  problem, and an ended session is one problem whatever it holds up. */
+export function buildStuckCards(groups: FailureGroupRow[], formatAge: (iso: string | null) => string): StuckCard[] {
+  const cards = new Map<string, Omit<StuckCard, "title" | "body" | "fix">>();
+
+  for (const group of groups) {
+    const verdict = classifyFailure(group.last_error, group.attempts);
+    if (!verdict?.stuck) continue;
+    const key = verdict.cause === "session" ? "session" : `${verdict.cause}:${group.table_name}:${group.operation}`;
+    const card = cards.get(key) ?? {
+      key,
+      cause: verdict.cause,
+      tableName: group.table_name,
+      operation: group.operation,
+      count: 0,
+      attempts: 0,
+      oldest: group.oldest,
+      code: verdict.code,
+      errors: [],
     };
-    group.items.push(item);
-    groups.set(item.tableName, group);
+    card.count += group.count;
+    card.attempts = Math.max(card.attempts, group.attempts);
+    if (group.oldest && (!card.oldest || group.oldest < card.oldest)) card.oldest = group.oldest;
+    card.errors.push(group.last_error);
+    cards.set(key, card);
   }
 
-  return Array.from(groups.values());
+  return Array.from(cards.values()).map((card) => ({
+    ...card,
+    ...cardCopy(card.cause, card.operation, actionPhrase(card.tableName, card.operation, card.count), card.count, card.attempts, formatAge(card.oldest)),
+  }));
 }
 
-export const OPERATION_LABELS = new Map([
-  ["INSERT", "New"],
-  ["UPDATE", "Edit"],
-  ["DELETE", "Delete"],
-]);
+export function stuckRecordCount(cards: StuckCard[]): number {
+  return cards.reduce((total, card) => total + card.count, 0);
+}

@@ -30,6 +30,7 @@ class CatalogMergeService
         $target = [
             'kind' => 'families', 'absorbed_id' => $absorbed->id, 'survivor_id' => $survivor->id,
             'previous_status' => $absorbed->status, 'moved' => $moved, 'collapsed' => $collapsed,
+            'merged_into_moved' => $this->mergedInto(array_column($moved, 'id'), array_column($collapsed, 'id')),
         ];
         $absorbed->update(['merged_into_id' => $survivor->id, 'status' => 'merged']);
 
@@ -75,9 +76,19 @@ class CatalogMergeService
     private function stillHolds(array $target, CatalogProduct|CatalogVariant $absorbed): bool
     {
         if ($target['kind'] === 'variants') {
-            return CatalogVariant::whereKey($target['survivor_id'])->value('catalog_product_id') === $absorbed->catalog_product_id;
+            $survivor = CatalogVariant::find($target['survivor_id']);
+
+            return $survivor?->merged_into_id === null && $survivor->catalog_product_id === $absorbed->catalog_product_id;
         }
-        $variants = CatalogVariant::whereIn('id', [...array_column($target['moved'], 'id'), ...array_column($target['collapsed'], 'id')])->get()->keyBy('id');
+        $movedIds = array_column($target['moved'], 'id');
+        $intoIds = array_column($target['collapsed'], 'into_id');
+        $mergedAway = CatalogProduct::whereKey($target['survivor_id'])->whereNotNull('merged_into_id')->exists()
+            || CatalogVariant::whereIn('id', $intoIds)->whereNotNull('merged_into_id')->exists()
+            || $this->mergedInto($movedIds, [...array_column($target['collapsed'], 'id'), ...($target['merged_into_moved'] ?? [])]) !== [];
+        if ($mergedAway) {
+            return false;
+        }
+        $variants = CatalogVariant::whereIn('id', [...$movedIds, ...array_column($target['collapsed'], 'id')])->get()->keyBy('id');
         foreach ($target['moved'] as $row) {
             $variant = $variants->get($row['id']);
             if ($variant?->catalog_product_id !== $target['survivor_id'] || $variant->merged_into_id !== null || $variant->identity_key !== ($row['new_identity_key'] ?? null)) {
@@ -91,6 +102,16 @@ class CatalogMergeService
         }
 
         return true;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @param  list<string>  $except
+     * @return list<string>
+     */
+    private function mergedInto(array $ids, array $except): array
+    {
+        return CatalogVariant::whereIn('merged_into_id', $ids)->whereNotIn('id', $except)->orderBy('id')->pluck('id')->all();
     }
 
     /**

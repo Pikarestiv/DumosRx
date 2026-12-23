@@ -154,4 +154,66 @@ class CatalogMergeDecisionTest extends TestCase
         $this->assertSame($first, $this->snapshot());
         $this->assertSame([3, 2], [CatalogVariant::count(), CatalogMatch::whereNotNull('variant_id')->count()]);
     }
+
+    public function test_family_merge_undo_is_rejected_after_a_survivor_variant_merged_into_a_moved_one(): void
+    {
+        [$absorbed, , $absorbed24, $survivor] = $this->absorbedFamilyWithObservations();
+        $survivor30 = $this->variant($survivor, ['pack_size' => '30']);
+        $start = $this->state();
+        $family = $this->decisions()->mergeFamilies($absorbed->id, $survivor->id, $this->admin());
+        $variant = $this->decisions()->mergeVariants($survivor30->id, $absorbed24->id, $this->admin());
+        $merged = $this->state();
+
+        $this->assertRejected(fn () => $this->decisions()->revert($family->id, $this->admin()));
+        $this->assertSame($merged, $this->state());
+
+        $this->decisions()->revert($variant->id, $this->admin());
+        $this->decisions()->revert($family->id, $this->admin());
+
+        $this->assertSame($start, $this->state());
+    }
+
+    public function test_family_merge_undo_is_rejected_after_its_collapse_target_merged_on(): void
+    {
+        [$absorbed, , , $survivor, $survivor12, $obs12] = $this->absorbedFamilyWithObservations();
+        $survivor30 = $this->variant($survivor, ['pack_size' => '30']);
+        $start = $this->state();
+        $placement = $this->variantOf($obs12);
+        $family = $this->decisions()->mergeFamilies($absorbed->id, $survivor->id, $this->admin());
+        $variant = $this->decisions()->mergeVariants($survivor12->id, $survivor30->id, $this->admin());
+        $merged = $this->state();
+
+        $this->assertRejected(fn () => $this->decisions()->revert($family->id, $this->admin()));
+        $this->assertSame($merged, $this->state());
+
+        $this->decisions()->revert($variant->id, $this->admin());
+        $this->decisions()->revert($family->id, $this->admin());
+
+        $this->assertSame($start, $this->state());
+        $this->assertSame($placement, $this->variantOf($obs12));
+    }
+
+    public function test_chained_variant_merges_undo_only_newest_first(): void
+    {
+        $family = $this->family();
+        $v12 = $this->variant($family);
+        $v24 = $this->variant($family, ['pack_size' => '24']);
+        $v30 = $this->variant($family, ['pack_size' => '30']);
+        $observation = $this->observe('a', ['name' => 'Panadol']);
+        $this->matchAll();
+        $start = $this->state();
+        $inner = $this->decisions()->mergeVariants($v12->id, $v24->id, $this->admin());
+        $outer = $this->decisions()->mergeVariants($v24->id, $v30->id, $this->admin());
+        $this->assertSame($v30->id, $this->variantOf($observation));
+        $merged = $this->state();
+
+        $this->assertRejected(fn () => $this->decisions()->revert($inner->id, $this->admin()));
+        $this->assertSame($merged, $this->state());
+
+        $this->decisions()->revert($outer->id, $this->admin());
+        $this->decisions()->revert($inner->id, $this->admin());
+
+        $this->assertSame($start, $this->state());
+        $this->assertSame($v12->id, $this->variantOf($observation));
+    }
 }

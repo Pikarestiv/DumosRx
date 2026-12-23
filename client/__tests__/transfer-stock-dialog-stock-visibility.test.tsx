@@ -32,6 +32,14 @@ vi.mock("@/lib/db/queries/stock-transfers", () => ({
   transferStock: () => Promise.reject(new Error("Insufficient stock: only 7 unit(s) available, requested 6")),
 }));
 
+vi.mock("@/lib/db/queries/inventory-units-register", () => ({
+  productUnitTracking: () => Promise.resolve(false),
+}));
+
+vi.mock("@/lib/db/queries/inventory-units-state", () => ({
+  getProductUnits: () => Promise.resolve([]),
+}));
+
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: (m: string) => state.toastErrors.push(m) },
 }));

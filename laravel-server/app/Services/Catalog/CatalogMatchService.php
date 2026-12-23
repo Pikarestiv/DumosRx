@@ -73,9 +73,10 @@ class CatalogMatchService
     private function evaluate(CatalogObservation $observation, array $fields, array $forbidden): CatalogMatch
     {
         $familyKey = CatalogIdentityKey::family(CatalogEntryBuilder::familyFields($fields));
+        $exactId = CatalogSurvivor::family(CatalogProduct::where('identity_key', $familyKey)->value('id'))?->id;
         $ranked = $this->finder->families($fields, $familyKey)
-            ->map(fn (CatalogProduct $family) => [$family, $this->compare($fields, $family, $familyKey)])
-            ->sortBy(fn (array $pair) => [-self::RANK[$pair[1]->confidence], $pair[0]->identity_key === $familyKey ? 0 : 1, $pair[0]->id])
+            ->map(fn (CatalogProduct $family) => [$family, $this->compare($fields, $family, $family->id === $exactId)])
+            ->sortBy(fn (array $pair) => [-self::RANK[$pair[1]->confidence], $pair[0]->id === $exactId ? 0 : 1, $pair[0]->id])
             ->values();
         [$best, $result] = $ranked->first() ?? [null, null];
 
@@ -83,7 +84,7 @@ class CatalogMatchService
             $family = $this->builder->family($fields, $familyKey);
             $family->setRelation('variants', $family->variants()->whereNull('merged_into_id')->orderBy('id')->get());
 
-            return $this->attach($observation, $fields, $family, $this->compare($fields, $family, $familyKey), $forbidden);
+            return $this->attach($observation, $fields, $family, $this->compare($fields, $family, true), $forbidden);
         }
         if ($result->confidence === FamilyMatch::HIGH) {
             return $this->attach($observation, $fields, $best, $result, $forbidden);
@@ -141,14 +142,14 @@ class CatalogMatchService
         return $this->store($observation, $variant->id, FamilyMatch::HIGH, ['family' => $familyMatch->differences, 'variant' => $variantDifferences]);
     }
 
-    private function compare(array $fields, CatalogProduct $family, string $familyKey): FamilyMatch
+    private function compare(array $fields, CatalogProduct $family, bool $exactKey): FamilyMatch
     {
         $result = $this->matcher->matchFamily($fields, [
             ...$family->only(['brand', 'generic_name', 'strength', 'dosage_form']),
             'barcodes' => $family->variants->pluck('barcode')->filter()->values()->all(),
             'nafdac_numbers' => $family->variants->pluck('nafdac_number')->filter()->values()->all(),
         ]);
-        $exact = $family->identity_key === $familyKey && $result->confidence !== FamilyMatch::CONFLICT;
+        $exact = $exactKey && $result->confidence !== FamilyMatch::CONFLICT;
 
         return $exact ? new FamilyMatch(FamilyMatch::HIGH, $result->differences) : $result;
     }

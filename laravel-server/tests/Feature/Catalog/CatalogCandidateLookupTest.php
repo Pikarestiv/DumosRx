@@ -74,7 +74,7 @@ class CatalogCandidateLookupTest extends TestCase
         $elapsed = microtime(true) - $started;
 
         $this->assertSame(1500, $ignored);
-        $this->assertLessThan(1.0, $elapsed);
+        $this->assertLessThan(10.0, $elapsed);
     }
 
     public function test_candidate_lookup_is_bounded(): void

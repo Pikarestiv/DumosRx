@@ -53,7 +53,7 @@ class CatalogEntryBuilder
 
     public function activate(CatalogProduct|CatalogVariant $entry): void
     {
-        if ($entry->status === 'archived' && $entry->origin === 'auto' && ! $this->decisions->references($entry->id)) {
+        if ($entry->status === 'archived' && $entry->origin === 'auto' && ! $this->decisions->archivedByDecision($entry->id)) {
             $entry->update(['status' => 'active']);
         }
     }

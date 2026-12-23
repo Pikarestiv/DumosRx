@@ -17,6 +17,8 @@ class CatalogObservationRefresher
 
     private const UPDATE_COLUMNS = [...self::IDENTITY, 'fingerprint', 'removed_at', 'observed_at'];
 
+    public function __construct(private readonly CatalogMatchService $matcher) {}
+
     public function refresh(bool $reconcile = false): RefreshStats
     {
         $stats = new RefreshStats;
@@ -42,7 +44,7 @@ class CatalogObservationRefresher
         $state = CatalogRefreshState::find($storeId);
 
         if ($storeDeleted) {
-            $stats->tombstoned += $this->tombstone(CatalogObservation::where('store_id', $storeId)->whereNull('removed_at'), $now);
+            $stats->tombstoned += $this->tombstone(CatalogObservation::where('store_id', $storeId)->whereNull('removed_at'), $now, $stats);
 
             return;
         }
@@ -56,7 +58,7 @@ class CatalogObservationRefresher
             ->when($watermark, fn ($q) => $q->where(fn ($w) => $w->where('updated_at', '>=', $watermark->toDateTimeString())->orWhereNull('updated_at')));
 
         $query->chunkById(self::CHUNK, function ($products) use ($storeId, $now, &$maxSeen, $stats) {
-            $stats->upserted += $this->sync($storeId, $products, $now);
+            $stats->upserted += $this->sync($storeId, $products, $now, $stats);
             $max = $products->max('updated_at');
             $maxSeen = $max !== null && ($maxSeen === null || $max > $maxSeen) ? $max : $maxSeen;
         });
@@ -69,7 +71,8 @@ class CatalogObservationRefresher
                         ->whereColumn('products.store_id', 'catalog_observations.store_id')
                         ->whereNull('products.deleted_at')
                 ),
-                $now
+                $now,
+                $stats
             );
         }
 
@@ -80,7 +83,7 @@ class CatalogObservationRefresher
         ]));
     }
 
-    private function sync(string $storeId, $products, Carbon $now): int
+    private function sync(string $storeId, $products, Carbon $now, RefreshStats $stats): int
     {
         $existing = CatalogObservation::where('store_id', $storeId)
             ->whereIn('store_product_id', $products->pluck('id'))
@@ -111,13 +114,28 @@ class CatalogObservationRefresher
 
         if ($rows !== []) {
             CatalogObservation::upsert($rows, ['store_id', 'store_product_id'], self::UPDATE_COLUMNS);
+            $this->match(CatalogObservation::where('store_id', $storeId)->whereIn('store_product_id', array_column($rows, 'store_product_id'))->get(), $stats);
         }
 
         return count($rows);
     }
 
-    private function tombstone($observations, Carbon $now): int
+    private function tombstone($observations, Carbon $now, RefreshStats $stats): int
     {
-        return $observations->update(['removed_at' => $now]);
+        $count = 0;
+        foreach (array_chunk($observations->pluck('id')->all(), self::CHUNK) as $ids) {
+            $count += CatalogObservation::whereIn('id', $ids)->update(['removed_at' => $now]);
+            $this->match(CatalogObservation::whereIn('id', $ids)->get(), $stats);
+        }
+
+        return $count;
+    }
+
+    private function match($observations, RefreshStats $stats): void
+    {
+        foreach ($observations as $observation) {
+            $this->matcher->matchObservation($observation);
+            $stats->changedObservationIds[] = $observation->id;
+        }
     }
 }

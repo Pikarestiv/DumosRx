@@ -11,4 +11,7 @@ class RefreshStats
     public int $tombstoned = 0;
 
     public int $failedStores = 0;
+
+    /** @var list<string> */
+    public array $changedObservationIds = [];
 }

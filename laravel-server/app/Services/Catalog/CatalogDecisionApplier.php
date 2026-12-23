@@ -102,9 +102,10 @@ class CatalogDecisionApplier
         return $ids;
     }
 
-    public function references(string $id): bool
+    public function archivedByDecision(string $id): bool
     {
-        return CatalogDecision::whereNull('reverted_at')->where('target', 'like', '%'.$id.'%')->exists();
+        return CatalogDecision::whereNull('reverted_at')->where('type', 'override')
+            ->where('target->field', 'status')->where('target->owner_id', $id)->exists();
     }
 
     private function active()

@@ -43,7 +43,11 @@ class FulfilmentDeviceValidator
 
         $ids = $unitMovements->pluck('inventory_unit_id')->unique()->sort()->values();
         $units = InventoryUnit::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-        $held = $this->availability->heldBySnapshots($order->store_id, $order->id);
+        $held = $this->heldElsewhere($order);
+        $mine = $this->allocatedTo($order);
+        if ($mine !== [] && $ids->all() !== $mine) {
+            throw new OnlineOrderRefusal('unit_unavailable', 'The devices in the sale are not the ones held for this order. Pick them again.', 409);
+        }
 
         foreach ($unitMovements as $movement) {
             $unit = $units->get($movement['inventory_unit_id']);
@@ -73,12 +77,31 @@ class FulfilmentDeviceValidator
         OnlineOrderAudit::log('ONLINE_ORDER_DEVICE_TYPED_ENTRY', $order, $actor, ['inventory_unit_id' => $unit->id, 'packer_user_id' => $packer, 'confirmed_by_user_id' => $confirmer->id]);
     }
 
-    private function checkState(InventoryUnit $unit, OnlineOrder $order, ?array $pick, array $held): void
+    /** Devices another order holds: allocated under its live claim, or in its fulfilled snapshot whose sale is not recorded. */
+    public function heldElsewhere(OnlineOrder $order): array
+    {
+        return $this->availability->heldBySnapshots($order->store_id, $order->id)
+            + array_map(fn () => 'allocated', $this->availability->liveAllocations($order->store_id, $order->id));
+    }
+
+    /** @return list<string> this order's devices under its live claim, sorted */
+    public function allocatedTo(OnlineOrder $order): array
+    {
+        if (! UnitAvailability::allocationsEnabled() || ! $order->hasLiveClaim()) {
+            return [];
+        }
+
+        return \App\Models\OnlineOrderUnitAllocation::where('online_order_id', $order->id)->where('claim_token', $order->claim_token)
+            ->orderBy('inventory_unit_id')->pluck('inventory_unit_id')->all();
+    }
+
+    public function checkState(InventoryUnit $unit, OnlineOrder $order, ?array $pick, array $held): void
     {
         $name = $unit->imei_1 ? "IMEI {$unit->imei_1}" : "S/N {$unit->serial_number}";
         $reason = match (true) {
             $unit->identity_status !== 'verified' => 'is waiting for the cloud check or under review',
             ! $this->stock->isLive($unit) => 'is no longer in stock',
+            ($held[$unit->id] ?? null) === 'allocated' => 'is being packed for another online order',
             isset($held[$unit->id]) => 'is in another online order that was already fulfilled',
             ($pick['picked_by'] ?? null) !== 'scan' && $this->availability->hasUnattributedShortfall($order->store_id, $unit->product_id) => 'was not confirmed at the last count; scan it to sell',
             default => null,

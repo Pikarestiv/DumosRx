@@ -17,6 +17,8 @@ class AdminStoreDeletionService
     private const OWNER_SCOPED_TABLES = [
         'subscriptions' => 'user_id',
         'payment_transactions' => 'user_id',
+        'inventory_unit_identifiers' => 'owner_user_id',
+        'inventory_unit_conflicts' => 'owner_user_id',
     ];
 
     public function __construct(
@@ -153,6 +155,7 @@ class AdminStoreDeletionService
             && array_values(array_diff($ownedStoreIds, [$store->id])) === [];
 
         $storeScopedTables = $this->storeScopedTables();
+        $deviceRows = $this->purgeDeviceRows($store->id);
 
         foreach ($storeScopedTables as $table) {
             $count = DB::table($table)->where('store_id', $store->id)->delete();
@@ -160,6 +163,7 @@ class AdminStoreDeletionService
                 $removed[$table] = $count;
             }
         }
+        $removed += array_filter($deviceRows);
 
         $this->purgeLegacyCashierSales($staffIds, $ownerId, $removed);
 
@@ -293,6 +297,28 @@ class AdminStoreDeletionService
     }
 
     /** @return string[] */
+    /**
+     * Server-only device rows keyed by owner or order, not store: drop this store's share before its units and orders go.
+     *
+     * @return array<string, int>
+     */
+    private function purgeDeviceRows(string $storeId): array
+    {
+        if (! Schema::hasTable('inventory_units')) {
+            return [];
+        }
+        $unitIds = DB::table('inventory_units')->where('store_id', $storeId)->pluck('id');
+
+        return [
+            'inventory_unit_conflicts' => DB::table('inventory_unit_conflicts')->whereIn('holder_unit_id', $unitIds)->orWhereIn('conflicting_unit_id', $unitIds)->delete(),
+            'inventory_unit_identifiers' => DB::table('inventory_unit_identifiers')->whereIn('holder_unit_id', $unitIds)->delete(),
+            'online_order_unit_allocations' => Schema::hasTable('online_order_unit_allocations')
+                ? DB::table('online_order_unit_allocations')->whereIn('online_order_id', DB::table('online_orders')->where('store_id', $storeId)->select('id'))->delete()
+                : 0,
+        ];
+    }
+
+    /** @return list<string> */
     private function storeScopedTables(): array
     {
         $tables = [];

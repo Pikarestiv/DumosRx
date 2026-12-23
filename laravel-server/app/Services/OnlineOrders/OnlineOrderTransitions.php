@@ -57,6 +57,9 @@ class OnlineOrderTransitions
                 $order->clearClaim();
             }
             $order->save();
+            if ($validated['status'] === 'cancelled' && \App\Services\Units\UnitAvailability::enabled()) {
+                ReservationConflicts::closeForOrder($order->id, $actor);
+            }
 
             return [$order, true];
         });

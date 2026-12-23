@@ -66,6 +66,23 @@ class OnlineOrderFulfilmentController extends Controller
         ]);
     }
 
+    #[OA\Post(path: '/app/online-orders/{id}/claim/allocate', summary: 'Replace the devices held for this order under its live claim', tags: ['Online Orders'], security: [['sanctum' => []]],
+        parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        responses: [new OA\Response(response: 200, description: 'inventory_unit_ids now held'), new OA\Response(response: 409, description: 'claim_expired, claim_lost, not_pending or unit_unavailable'), new OA\Response(response: 422, description: 'invalid_allocation')])]
+    public function allocate(Request $request, string $id, \App\Services\OnlineOrders\UnitAllocationService $allocations): JsonResponse
+    {
+        [$storeId, $actor] = $this->context($request);
+        $actor->gate('process_sales', 'allocate');
+        $units = $request->validate([
+            'units' => 'present|array|max:50',
+            'units.*.online_order_item_id' => 'required|string',
+            'units.*.inventory_unit_id' => 'required|string',
+            'units.*.picked_by' => 'sometimes|in:scan,typed,list',
+        ])['units'];
+
+        return response()->json(['inventory_unit_ids' => $allocations->allocate($storeId, $id, $this->token($request), $units, $actor)]);
+    }
+
     #[OA\Post(path: '/app/online-orders/{id}/claim/release', summary: 'Give the lease back; always 200', tags: ['Online Orders'], security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [new OA\Response(response: 200, description: 'Released, or nothing to release')])]

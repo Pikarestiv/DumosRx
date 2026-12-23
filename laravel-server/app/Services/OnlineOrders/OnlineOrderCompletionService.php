@@ -51,6 +51,7 @@ class OnlineOrderCompletionService
             $order->save();
 
             OnlineOrderAudit::log('ONLINE_ORDER_COMPLETED', $order, $actor, ['sale_id' => $order->fulfilment_sale_id]);
+            ReservationConflicts::closeForOrder($order->id, $actor);
 
             return ['order' => $order, 'snapshot' => $valid, 'replayed' => false];
         });

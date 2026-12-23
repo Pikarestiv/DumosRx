@@ -52,6 +52,7 @@ class UnitIdentityService
         }
         foreach ($units as $unit) {
             $this->isolated(fn () => $this->soldTwice->check($unit), "sold_twice:{$unit->id}");
+            $this->isolated(fn () => app(\App\Services\OnlineOrders\ReservationConflicts::class)->check($unit), "reservation:{$unit->id}");
         }
     }
 

@@ -58,6 +58,16 @@ class InventoryUnitController extends Controller
         return response()->json(['conflict' => $this->conflicts->overrideImei($id, $this->actor($request), $reason)]);
     }
 
+    #[OA\Post(path: '/app/inventory-units/conflicts/{id}/acknowledge', summary: 'Close a reserved-device-sold-at-the-till incident with a note', tags: ['Devices'], security: [['sanctum' => []]],
+        parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        responses: [new OA\Response(response: 200, description: 'Resolved'), new OA\Response(response: 403, description: 'Not a manager')])]
+    public function acknowledge(Request $request, string $id): JsonResponse
+    {
+        $note = (string) $request->validate(['note' => 'required|string|min:3|max:500'])['note'];
+
+        return response()->json(['conflict' => $this->conflicts->acknowledgeReservation($id, $this->actor($request), $note)]);
+    }
+
     private function actor(Request $request): OnlineOrderActor
     {
         $storeId = $this->resolveOrderStoreId($request);

@@ -93,6 +93,33 @@ class UnitConflictService
         return $conflict;
     }
 
+    /** A reserved device sold at the till, closed by hand once a manager has dealt with the order (audited). */
+    public function acknowledgeReservation(string $conflictId, OnlineOrderActor $actor, string $note): InventoryUnitConflict
+    {
+        if (! $actor->can('manage_online_store') && ! $actor->can('adjust_stock_counts')) {
+            throw new OnlineOrderRefusal('forbidden', 'You need manage_online_store or adjust_stock_counts to do this.', 403);
+        }
+
+        return DB::transaction(function () use ($conflictId, $actor, $note) {
+            $conflict = InventoryUnitConflict::where('owner_user_id', $actor->store->user_id)->where('type', \App\Services\OnlineOrders\ReservationConflicts::TYPE)
+                ->lockForUpdate()->findOrFail($conflictId);
+            if ($conflict->resolved_at !== null) {
+                throw new OnlineOrderRefusal('already_resolved', 'This was already resolved.', 409);
+            }
+            $conflict->forceFill([
+                'resolution' => 'acknowledged', 'note' => $note, 'resolved_at' => now(), 'open_key' => null,
+                'resolved_by_user_id' => $actor->user->id, 'resolved_device_id' => $actor->deviceId, 'resolved_device_label' => $actor->deviceLabel,
+            ])->save();
+            ActivityLog::create([
+                'user_id' => $actor->user->id, 'store_id' => $actor->store->id, 'action' => 'ONLINE_ORDER_RESERVATION_CONFLICT_RESOLVED',
+                'description' => 'Reserved device sold at the till', 'table_name' => 'online_orders', 'record_id' => $conflict->value,
+                'properties' => ['conflict_id' => $conflict->id, 'inventory_unit_id' => $conflict->holder_unit_id, 'note' => $note, 'device_label' => $actor->deviceLabel],
+            ]);
+
+            return $conflict;
+        });
+    }
+
     /** Live registrations of an identifier at the business's other branches (device-tracking design 6.2 step 3). */
     public function lookup(string $ownerId, string $raw, ?string $exceptStoreId): array
     {

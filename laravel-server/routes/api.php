@@ -381,6 +381,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/online-orders/duplicate-sales/{saleId}/repaired', [\App\Http\Controllers\Api\OnlineOrderDuplicateSaleController::class, 'repaired']);
                 Route::post('/online-orders/{id}/claim', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'claim']);
                 Route::post('/online-orders/{id}/claim/renew', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'renew']);
+                Route::post('/online-orders/{id}/claim/allocate', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'allocate']);
                 Route::post('/online-orders/{id}/claim/release', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'release']);
                 Route::post('/online-orders/{id}/claim/takeover', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'takeover']);
                 Route::post('/online-orders/{id}/complete', [\App\Http\Controllers\Api\OnlineOrderFulfilmentController::class, 'complete']);
@@ -390,6 +391,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/inventory-units/conflicts', [\App\Http\Controllers\Api\InventoryUnitController::class, 'conflicts']);
                 Route::get('/inventory-units/lookup', [\App\Http\Controllers\Api\InventoryUnitController::class, 'lookup']);
                 Route::post('/inventory-units/conflicts/{id}/resolve', [\App\Http\Controllers\Api\InventoryUnitController::class, 'resolve']);
+                Route::post('/inventory-units/conflicts/{id}/acknowledge', [\App\Http\Controllers\Api\InventoryUnitController::class, 'acknowledge']);
                 Route::post('/inventory-units/conflicts/{id}/override', [\App\Http\Controllers\Api\InventoryUnitController::class, 'override']);
 
                 // Staff email pre-check

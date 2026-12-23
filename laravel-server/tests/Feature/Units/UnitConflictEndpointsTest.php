@@ -126,4 +126,22 @@ class UnitConflictEndpointsTest extends UnitSyncTestCase
         Mail::assertNotSent(AdminNotification::class);
         $this->assertSame(1, Notification::where('title', 'Device sold twice')->count());
     }
+
+    public function test_purging_a_store_removes_its_device_claims_and_conflicts_but_keeps_the_other_branchs_devices(): void
+    {
+        $storeC = \App\Models\Store::create(['user_id' => $this->owner->id, 'name' => 'C', 'store_slug' => 'c-purge', 'device_id' => 'WEB-CP']);
+        $mine = InventoryUnit::create(['store_id' => $storeC->id, 'product_id' => $this->phoneA->id, 'imei_1' => '490154203237518']);
+        $theirs = InventoryUnit::create(['store_id' => $this->storeB->id, 'product_id' => $this->phoneB->id, 'imei_1' => '490154203237518']);
+        app(\App\Services\Units\UnitIdentityService::class)->settleUnits([$mine->id, $theirs->id]);
+        $this->assertSame(1, InventoryUnitConflict::count());
+        $admin = \App\Models\User::create(['first_name' => 'Ad', 'last_name' => 'Min', 'email' => 'admin-purge@dumosrx.com', 'password' => bcrypt('x'), 'role' => 'super_admin']);
+
+        $removed = app(\App\Services\Admin\AdminStoreDeletionService::class)->purgeStore($storeC->id, $admin);
+
+        $this->assertSame(1, $removed['inventory_unit_conflicts']);
+        $this->assertNull(InventoryUnit::withTrashed()->find($mine->id));
+        $this->assertNotNull(InventoryUnit::find($theirs->id));
+        $this->assertSame(0, InventoryUnitConflict::count());
+        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('inventory_unit_identifiers')->where('holder_unit_id', $mine->id)->count());
+    }
 }

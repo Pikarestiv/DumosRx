@@ -14,6 +14,30 @@ class UnitAvailability
 
     private static ?bool $enabled = null;
 
+    private static ?bool $allocations = null;
+
+    public static function allocationsEnabled(): bool
+    {
+        return self::$allocations ??= Schema::hasTable('online_order_unit_allocations');
+    }
+
+    /** @return array<string, object> unit id => {online_order_id, online_order_item_id, product_id, claimed_by_user_id, claimed_device_label}, live claims only */
+    public function liveAllocations(string $storeId, ?string $exceptOrderId = null): array
+    {
+        if (! self::allocationsEnabled() || ! OnlineOrderColumns::exist()) {
+            return [];
+        }
+
+        return DB::table('online_order_unit_allocations as a')
+            ->join('online_orders as o', 'o.id', '=', 'a.online_order_id')
+            ->leftJoin('online_order_items as i', 'i.id', '=', 'a.online_order_item_id')
+            ->where('o.store_id', $storeId)->where('o.order_status', 'pending')
+            ->whereColumn('o.claim_token', 'a.claim_token')->where('o.claim_expires_at', '>=', now())
+            ->when($exceptOrderId, fn ($q) => $q->where('o.id', '!=', $exceptOrderId))
+            ->get(['a.inventory_unit_id', 'a.online_order_id', 'a.online_order_item_id', 'i.product_id', 'o.claimed_by_user_id', 'o.claimed_device_label'])
+            ->keyBy('inventory_unit_id')->all();
+    }
+
     /** Lets the storefront run before the device migration (rollout step 0). */
     public static function enabled(): bool
     {
@@ -66,12 +90,15 @@ class UnitAvailability
     /** Device side of the storefront formula: available devices minus pending demand with no allocation yet. */
     public function deviceSide(string $storeId, string $productId, float $pendingDemand): float
     {
+        $allocated = $this->liveAllocations($storeId);
+        $allocatedHere = count(array_filter($allocated, fn ($a) => $a->product_id === $productId));
+        $unallocatedDemand = max(0, $pendingDemand - $allocatedHere);
         if ($this->hasUnattributedShortfall($storeId, $productId)) {
-            return 0 - $pendingDemand;
+            return 0 - $unallocatedDemand;
         }
         $held = $this->heldBySnapshots($storeId);
-        $available = array_filter($this->liveVerifiedIds($storeId, $productId), fn ($id) => ! isset($held[$id]));
+        $available = array_filter($this->liveVerifiedIds($storeId, $productId), fn ($id) => ! isset($held[$id]) && ! isset($allocated[$id]));
 
-        return count($available) - $pendingDemand;
+        return count($available) - $unallocatedDemand;
     }
 }

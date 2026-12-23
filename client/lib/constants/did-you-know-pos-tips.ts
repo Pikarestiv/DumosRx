@@ -97,7 +97,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-online-orders-claim",
     title: "Fulfil online orders once, from any till",
     description:
-      "New storefront orders pop up with a chime and a count on the Online Orders button in POS. Fulfilling holds the order for you while you pack it, and the sale is recorded only after the cloud confirms, so two tills can't fulfil the same order.",
+      "New storefront orders pop up with a chime and a count on the Online Orders button in POS. Fulfilling holds the order, and any phone you scan for it, while you pack, and the sale is recorded only after the cloud confirms, so two tills can't fulfil the same order.",
     permission: "process_sales",
     href: "/pos?panel=online-orders",
     actionLabel: "Open Online Orders",

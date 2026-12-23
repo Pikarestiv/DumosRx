@@ -7967,6 +7967,18 @@ such a device sells by scan only.
   IMEI exception" for the owner only, with a PIN and a 20-character reason.
 - **Settings > Stock alerts > Device alerts** sets `stores.device_alert_emails`
   (Owner / Owner and managers / Off).
+- **Online device holds** (Phase 2): every change to the fulfil dialog's
+  device picks is sent to `claim/allocate` first and kept only if the server
+  accepts it (`allocate` in `use-online-order-fulfilment.ts`); offline it is
+  refused without a request. The POS reads the last poll's
+  `allocated_unit_ids` (`lib/online-orders/reservations.ts`, straight from the
+  query cache) and refuses those devices in scans and the picker with "Being
+  packed for online order #… by … on …". That is display data up to 60 s old
+  and absent offline, so an offline till can still sell a held device; the
+  server raises a reservation incident, shown in Inventory > Find IMEI /
+  serial > Conflicts with a Close action for managers.
+- The count done screen lists tracked products that came up short, linking to
+  each product's Devices panel (`audit-device-shortfalls.tsx`).
 - Device writers use `atomically()` (`lib/db/atomically.ts`), which joins an
   open transaction instead of queueing behind it.
 

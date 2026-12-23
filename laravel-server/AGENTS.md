@@ -1828,10 +1828,37 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
   `POST …/conflicts/{id}/override` (owner only, reason of 20+ characters,
   `override_snapshot`, `INVENTORY_UNIT_IMEI_OVERRIDE`, managers notified). Both
   decisions re-settle the key, which then ignores the pair.
+- **Online device holds (Phase 2, 2026-12-23)**: `POST /app/online-orders/{id}/claim/allocate`
+  `{claim_token, units: [{online_order_item_id, inventory_unit_id, picked_by}]}`
+  (`UnitAllocationService`) replaces the order's set in
+  `online_order_unit_allocations`, all or nothing, under the order lock plus
+  each device locked in id order. Token checks come first (`claim_expired` /
+  `claim_lost`); each device gets the `complete` state check, and "held
+  elsewhere" now includes devices allocated under another order's live claim
+  (409 `unit_unavailable`, "being packed for another online order"). An
+  allocation counts only while the order is pending, its token is the order's
+  token and the lease is live; release, lapse, takeover and cancel void it
+  with no write. It never extends the lease. Once an order holds devices,
+  `complete` must name exactly that set. The poll returns
+  `allocated_unit_ids` per live claim (new callers only), and the storefront
+  device side subtracts held devices and only the pending demand not yet held.
+- **Reserved device sold at the till** (`ReservationConflicts`, run in
+  settlement for every touched device): a held device that is no longer live
+  opens one `inventory_unit_conflicts` row (`type = 'reservation'`, `value` =
+  order id) and notifies the claim holder, the owner and
+  `manage_online_store` holders. The POS sale is kept. It closes as
+  `reallocated` when the order's next allocate drops the device (by the
+  allocating user), as `order_closed` on complete or cancel, or as
+  `acknowledged` through `POST /app/inventory-units/conflicts/{id}/acknowledge`
+  (note required, `manage_online_store` or `adjust_stock_counts`,
+  `ONLINE_ORDER_RESERVATION_CONFLICT_RESOLVED`). After `complete`, a late POS
+  sale of the device is a sold-twice incident instead.
 - `inventory_units` is in `CountsSyncedTableRows::AGREEMENT_TABLES` (scoped by
   `store_id`) and `BackfillStoreIds` derives it from `products`. The inventory
-  reset deletes devices with their batches. Not built: an admin purge entry
-  for claims and conflicts, and Phase 2 allocations.
+  reset deletes devices with their batches. The admin store purge removes
+  conflicts and claims naming the store's devices and the allocations of its
+  orders (`purgeDeviceRows`), and the owner's claims and conflicts when the
+  owner goes too.
 
 ## Known gotcha: MySQL timezone vs. Laravel's UTC clock
 

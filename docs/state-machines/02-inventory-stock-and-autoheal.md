@@ -82,7 +82,7 @@ stateDiagram-v2
 
 ---
 
-- **Invariant (devices, 2026-12-23):** a unit-tracked product's devices (`inventory_units`) never carry a stored stock state. A device's `on_hand` is `(deleted ? 0 : 1) + Σ` of the ±1 movements carrying its `inventory_unit_id`, on the same batch log; registering writes no movement, and `unit_attribution` pairs net to zero on the batch. `identity_status` is server-owned identity, not stock. See `client/AGENTS.md`, "Individual device tracking", and `laravel-server/AGENTS.md`, "Individual devices: identity settlement and push rules".
+- **Invariant (devices, 2026-12-23):** a unit-tracked product's devices (`inventory_units`) never carry a stored stock state. A device's `on_hand` is `(deleted ? 0 : 1) + Σ` of the ±1 movements carrying its `inventory_unit_id`, on the same batch log; registering writes no movement, and `unit_attribution` pairs net to zero on the batch. `identity_status` is server-owned identity, not stock, and online holds live only on the server under the order's claim token. See `client/AGENTS.md`, "Individual device tracking", and `laravel-server/AGENTS.md`, "Individual devices: identity settlement and push rules".
 
 ## 6. Latent Edge-Case Bugs & Traps
 

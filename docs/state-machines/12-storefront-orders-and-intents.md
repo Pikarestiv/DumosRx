@@ -31,6 +31,7 @@ Key entities:
 - `order_status`: `'pending'` | `'packed'` | `'fulfilled'` | `'cancelled'`. `packed` is never stored; it is only the display mask an app without `X-App-Version` sees for a live claim.
 - Claim (orthogonal to `order_status`): `claim_token`, `claimed_at`, `claim_expires_at`, `claimed_by_user_id`, `claimed_device_id`/`_label`. Live iff `claim_token IS NOT NULL AND claim_expires_at >= now()`, computed on read.
 - Fulfilment: `fulfilment_sale_id` (minted on first claim, never changed), `fulfilment_snapshot`, `fulfilled_at`/`_by_user_id`/`_device_id`/`_device_label`/`_claim_token`, `sale_recorded_at` (stamped by `Sale::created`), `recovered_*`, `orphan_notified_at`. `sale_state` is derived: `awaiting` (< 10 min), `orphaned`, `recorded`, `none`.
+- `online_order_unit_allocations` (server-only): devices held for an order under its claim token; counted only while the order is pending, the token matches and the lease is live.
 - `online_order_duplicate_sales` (server-only): second `ONL-` sales refused at push and their refused child ids.
 
 ---
@@ -90,6 +91,7 @@ stateDiagram-v2
 - **Invariant 4 (Subscription Isolation):** Storefront payments use `storefront_payment_intents`, never `payment_transactions`.
 - **Invariant 5 (One live claim):** the token column holds one value and every mutating call compares it under the row lock; a dead token never revives.
 - **Invariant 6 (One way to fulfil):** `fulfilled` is reached only through `complete` with the live token, or legacy `/fulfill` with no live claim.
+- **Invariant 8 (Holds follow the claim):** a device held for an online order is held only by the live claim; no stored reservation state exists and no cleanup job is needed. Holds reduce double selling but cannot stop an offline till: a held device sold at the till opens a reservation incident and both sales stand.
 - **Invariant 7 (One sale per order):** the cloud keeps one `ONL-{order}` sale; a second is refused with all its children at push (`online_order_duplicate`).
 
 ---

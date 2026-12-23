@@ -19,6 +19,7 @@ export const DEVICE_GUIDES: GuideItem[] = [
       "Moving devices to another branch picks the exact devices; they stay checked at the other branch. On a return, tick each device coming back and mark any faulty one so it isn't restocked.",
       "If a count comes up short, the product's devices show 'Not confirmed at count' until someone ticks which ones are missing on the product's Devices panel. They can still be sold by scanning them.",
       "Inventory > Find IMEI / serial looks up any number on this till and shows its history. Its Conflicts tab lists numbers recorded twice across your branches: fix the number, remove the registration, or record two serials as different devices. Only the owner can record an IMEI exception, with their PIN and a reason.",
+      "When you fulfil an online order for a tracked product, each device you scan is held for that order while you pack it. Other tills that are online see 'Being packed for online order' and won't sell it. A till that is offline can't see the hold: if it sells the device, both sales are kept, you're alerted, and you pick another device for the order.",
       "Choose who gets an email when a device is recorded as sold twice in Settings > Stock alerts: the owner (the default), the owner and managers, or nobody. The alert always shows in the app.",
     ],
     proTip:

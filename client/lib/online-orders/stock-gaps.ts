@@ -14,7 +14,7 @@ export function describeStockGap(gap: OnlineOrderStockGap, canSeeQuantities: boo
 }
 
 // Lines the store cannot actually dispense:
-// Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-fulfill-online-order-mutation-ts-L29
+// Rationale: docs/CLIENT_LIB_COMMENTS.md#online-orders-stock-gaps-ts-L17
 export async function findOnlineOrderStockGaps(order: OnlineOrder): Promise<OnlineOrderStockGap[]> {
   const demandedByProduct = new Map<string, { name: string; requested: number }>();
   for (const item of order.items) {

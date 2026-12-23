@@ -6769,17 +6769,6 @@ config aliasing, -1 meaning unlimited, the alt-key feature fallback, the
 per-tier fallbacks used when the server config is missing, the upgrade
 message's plan hierarchy and withRestriction's mobile block — was not.
 
-## block-__tests__-use-fulfill-online-order-mutation-test-ts-L20
-
-`client/__tests__/use-fulfill-online-order-mutation.test.ts:20`
-
-Runs against a real in-memory SQLite engine (sql.js), not a mocked
-insert() - a mocked insert only checks the shape of the object handed to
-it and would happily "pass" while writing to columns that don't exist, or
-omitting a NOT NULL one (both of which this hook has actually done; see
-FIXED_BUGS.md). Only the network call (apiClient.fulfillOnlineOrder) is
-mocked.
-
 ## block-__tests__-use-has-permission-single-group-read-test-tsx-L42
 
 `client/__tests__/use-has-permission-single-group-read.test.tsx:42`
@@ -8280,15 +8269,6 @@ Sale button creates; the list itself stays readable without it.
 Only one delete is ever in flight per dialog instance, so the pending
 mutation's own variables (the id it was called with) double as the
 "which row is busy" flag — no separate local state needed.
-
-## line-components-pos-online-orders-modal-tsx-L72
-
-`client/components/pos/online-orders-modal.tsx:76`
-
-A store OWNER's own users.store_id is always null by design (they
-"have" a store via stores.user_id), so passing it straight through
-wrote sales.store_id = NULL and hid the revenue from every
-store-scoped report. storeProfile.id is the active store either way.
 
 ## line-components-pos-pos-cart-item-tsx-L37
 
@@ -11939,38 +11919,6 @@ The server compares the client's `audit_logs` against a different
 physical table, so it is not in its allowlist and the digest is
 discarded. Computing it is a full scan of the device's largest table
 (730-day retention) for a number with no reader.
-
-## block-__tests__-use-fulfill-online-order-mutation-test-ts-L254
-
-`client/__tests__/use-fulfill-online-order-mutation.test.ts:252`
-
-A-57: a product whose only batch is expired was fulfilled silently —
-full revenue, cost_price 0, no stock_movements row, no sale_item_batches
-row, and the expired units still counted as on hand.
-
-## block-__tests__-use-fulfill-online-order-mutation-test-ts-L207
-
-`client/__tests__/use-fulfill-online-order-mutation.test.ts:206`
-
-Second attempt (the user pressing Fulfill again): the server call now
-succeeds. Without recognizing the first attempt's local write, this
-would insert a second sales row and deduct stock a second time.
-
-## block-__tests__-use-fulfill-online-order-mutation-test-ts-L165
-
-`client/__tests__/use-fulfill-online-order-mutation.test.ts:165`
-
-sale_items.total_price is NOT NULL, so this line throws part-way through
-the loop - which previously left items 1..n-1 deducted for good, with
-the order already marked fulfilled server-side.
-
-## block-__tests__-use-fulfill-online-order-mutation-test-ts-L147
-
-`client/__tests__/use-fulfill-online-order-mutation.test.ts:147`
-
-The local books are correct and already queued for sync; the previous
-order (server first) left the order server-side fulfilled with no local
-sale and no stock deduction at all.
 
 ## components-dashboard-dashboard-lock-overlay-hard-navigation
 

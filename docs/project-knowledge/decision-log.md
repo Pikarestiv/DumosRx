@@ -241,3 +241,9 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Status:** Implemented on `feat/online-orders-device-tracking`, not yet merged
 - **Decision:** every online-order permission check enforces 403 for every caller, and `inventory_units` is pulled by every bundle. The R1 log-only rollout (`ONLINE_ORDER_ENFORCE_PERMISSIONS`) and `LegacyInventoryUnitsPullGate` both compared `X-App-Version` with `0.0.44`, but the PWA reports `0.0.43` for every build and the number is rarely bumped, so the gates withheld the feature from new tills and could never enforce. No store takes online orders yet and the PWA catches up quickly, so there is no old-client population to protect. If a gate is ever needed, key it off the build (`X-Build-Sha`, or a capability the build declares), never the semver. Supersedes the rollout in section 8 of the online-order design.
 - **Canonical Docs:** `laravel-server/AGENTS.md` ("Online-order claims, snapshots and the duplicate guard", "Individual devices"), DEC-027.
+
+### DEC-030 — Device locks come before the first plain read
+- **Date:** 2026-12-23
+- **Status:** Implemented on `feat/online-orders-device-tracking`, not yet merged; needs a two-connection MySQL check
+- **Decision:** `allocate` and `complete` lock the order row, then the devices named in the request in id order, before reading anything else, and read other orders' holds with shared locks. Under MySQL repeatable read the snapshot is taken at the first plain read, so locking devices later let two orders take one device.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Lock order for devices").

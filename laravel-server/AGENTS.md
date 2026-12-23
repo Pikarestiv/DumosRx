@@ -1780,6 +1780,10 @@ business) and `inventory_unit_conflicts` (identity conflicts and sold-twice
 incidents, `open_key` unique while open), plus `products.unit_tracking`,
 `stock_movements.inventory_unit_id` and `stores.device_alert_emails`.
 
+- **Serials fold accents and case** (`UnitIdentifiers::serial`, `Str::ascii`
+  then upper case; the client mirrors it with NFKD), matching how
+  `utf8mb4_unicode_ci` compares them, so the claim row's unique key and the
+  app agree.
 - **Push never refuses a device for its identity.** `InventoryUnitPushRules`
   (one per push) strips `identity_status` / `identity_conflict_id`, normalises
   identifiers (`UnitIdentifiers`), and refuses only: a row with no
@@ -1831,6 +1835,21 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
   `POST …/conflicts/{id}/override` (owner only, reason of 20+ characters,
   `override_snapshot`, `INVENTORY_UNIT_IMEI_OVERRIDE`, managers notified). Both
   decisions re-settle the key, which then ignores the pair.
+- **Lock order for devices.** `allocate` and `complete` lock the order row,
+  then every device the request names (`FulfilmentDeviceValidator::lockUnits`,
+  id order), before any other read. MySQL's repeatable-read snapshot starts
+  at the first plain read, so reading items or products first would let a
+  racing transaction's committed hold stay invisible. Other orders' holds and
+  unrecorded snapshots are read with shared locks. Every path takes the order
+  lock before device locks, so they cannot deadlock against each other. The
+  SQLite test suite only checks statement order
+  (`OnlineOrderAllocationTest`); the real two-connection race needs a MySQL
+  check.
+- **Where it lives.** The per-change push checks for devices and duplicate
+  sales are `App\Services\Sync\DevicePushChecks` (one call each for
+  normalise, refuse, accepted and settle in `SyncController`), and the
+  online-order and device routes are `routes/app-online-orders.php`, required
+  inside the `/app` group.
 - **Online device holds (Phase 2, 2026-12-23)**: `POST /app/online-orders/{id}/claim/allocate`
   `{claim_token, units: [{online_order_item_id, inventory_unit_id, picked_by}]}`
   (`UnitAllocationService`) replaces the order's set in
@@ -1860,8 +1879,10 @@ incidents, `open_key` unique while open), plus `products.unit_tracking`,
   `store_id`) and `BackfillStoreIds` derives it from `products`. The inventory
   reset deletes devices with their batches. The admin store purge removes
   conflicts and claims naming the store's devices and the allocations of its
-  orders (`purgeDeviceRows`), and the owner's claims and conflicts when the
-  owner goes too.
+  orders (`StoreDevicePurger`), then re-settles every identifier those devices
+  held so a surviving branch's device stops reading as in conflict, and drops
+  the owner's claims and conflicts when the owner goes too. Mark ready needs
+  `process_sales` like every other online-order action.
 
 ## Known gotcha: MySQL timezone vs. Laravel's UTC clock
 

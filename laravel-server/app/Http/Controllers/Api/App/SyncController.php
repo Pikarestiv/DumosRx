@@ -128,8 +128,7 @@ class SyncController extends Controller
         $conflicts = app(PushConflictResolver::class);
         $rowWriter = app(PushRowWriter::class);
         $normalizer = app(PushPayloadNormalizer::class);
-        $duplicateSales = new \App\Services\OnlineOrders\OnlineOrderDuplicateSaleGuard;
-        $unitRules = new \App\Services\Units\InventoryUnitPushRules;
+        $deviceChecks = new \App\Services\Sync\DevicePushChecks;
         $currentUser = $request->user();
         $currentStoreId = $currentUser ? $this->ownership()->resolvePushStoreId($request, $currentUser) : null;
         UserDeviceTracker::touch($request, $currentUser, $currentStoreId);
@@ -207,7 +206,7 @@ class SyncController extends Controller
                     $clientNamedStoreId = ! empty($payload['store_id']);
 
                     $payload = $normalizer->normalizePushPayload($request, $change, $payload, $currentStoreId, $currentUser, $isSuperAdmin, $allowedStoreIds, $allowedUserIds, $ownerId);
-                    $payload = $unitRules->normalize($change['table_name'], $payload);
+                    $payload = $deviceChecks->normalize($change['table_name'], $payload);
                     if ($change['table_name'] === 'purchase_orders') {
                         $payload = $lockFence->prepareOrderPayload($payload);
                     }
@@ -249,25 +248,9 @@ class SyncController extends Controller
                         continue;
                     }
 
-                    $unitRefusal = $currentUser && ! $isSuperAdmin
-                        ? $unitRules->refusal($change['table_name'], $change['operation'], $payload, $recordId, $currentUser, $allowedStoreIds)
-                        : null;
-                    if ($unitRefusal !== null) {
+                    if ($deviceRefusal = $deviceChecks->refusal($change, $payload, $recordId, $request, $currentUser, $isSuperAdmin, $allowedStoreIds, $currentStoreId)) {
                         DB::commit();
-                        $failed[] = ['id' => $change['id'] ?? null, 'table_name' => $change['table_name'], 'record_id' => $recordId, 'reason' => $unitRefusal];
-
-                        continue;
-                    }
-
-                    if ($change['operation'] === 'INSERT'
-                        && $duplicateSales->refuses($change['table_name'], $payload, $recordId, $request, $currentStoreId)) {
-                        DB::commit();
-                        $failed[] = [
-                            'id' => $change['id'] ?? null,
-                            'table_name' => $change['table_name'],
-                            'record_id' => $recordId,
-                            'reason' => \App\Services\OnlineOrders\OnlineOrderDuplicateSaleGuard::REASON,
-                        ];
+                        $failed[] = ['id' => $change['id'] ?? null, 'table_name' => $change['table_name'], 'record_id' => $recordId, 'reason' => $deviceRefusal];
 
                         continue;
                     }
@@ -624,7 +607,7 @@ class SyncController extends Controller
                     $crossStoreGuard->commitChange($restamper);
                     $storelessProducts->commitChange();
                     $restamper->commitChange();
-                    $unitRules->remember($change['table_name'], $payload, $recordId);
+                    $deviceChecks->accepted($change['table_name'], $payload, $recordId);
                     $processed++;
                     DB::commit();
                 } catch (\Exception $e) {
@@ -649,7 +632,7 @@ class SyncController extends Controller
             }
 
             $deltaApplier->applyStockBatchDeltas($stockBatchDeltas, $failed, $isSuperAdmin ? null : $allowedStoreIds, $stockBatchInbound);
-            app(\App\Services\Units\UnitIdentityService::class)->settleUnits($unitRules->touchedUnitIds());
+            $deviceChecks->settle();
 
             $firstSyncedStore = $activity->touchStoreLastSyncAt($request);
 

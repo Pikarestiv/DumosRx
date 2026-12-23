@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { findUnitsByIdentifier } from "@/lib/db/queries/inventory-units-state";
 import { getActiveStoreId } from "@/lib/db/core";
 import { deviceBlockReason, deviceIdentifier } from "@/lib/units/device-labels";
+import { describeOnlineHold, onlineHoldFor } from "@/lib/online-orders/reservations";
 import type { AddToCartOptions, CartItem, Product } from "@/lib/hooks/use-pos-cart";
 
 interface Params {
@@ -29,7 +30,8 @@ export function usePOSDeviceScan({ products, cart, addToCart }: Params) {
       toast.info(`${deviceIdentifier(unit)} is already in the cart.`);
       return true;
     }
-    const blocked = deviceBlockReason(unit, "scan");
+    const hold = onlineHoldFor(unit.id);
+    const blocked = hold ? describeOnlineHold(hold) : deviceBlockReason(unit, "scan");
     const product = products.find((p) => p.id === unit.product_id);
     if (blocked || !product) {
       toast.error(`${deviceIdentifier(unit)}: ${blocked ?? "this product isn't on sale here"}.`);

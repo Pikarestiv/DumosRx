@@ -19,6 +19,7 @@ import { sync } from "@/lib/db/sync-engine";
 import { deviceIdentifier } from "@/lib/units/device-labels";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import { readApiFailure } from "@/lib/online-orders/claim-messages";
+import { ReservationIncidents } from "./reservation-incidents";
 
 const OVERRIDE_MIN = 20;
 
@@ -53,6 +54,7 @@ export function DeviceConflictsPanel() {
     retry: false,
   });
   const conflicts = (data?.conflicts ?? []).filter((c) => c.type === "identity");
+  const reservations = (data?.conflicts ?? []).filter((c) => c.type === "reservation");
   const here = (u: RemoteUnit | null) => u && u.store_id === getActiveStoreId();
 
   const done = (message: string) => {
@@ -64,10 +66,11 @@ export function DeviceConflictsPanel() {
 
   if (!isOnline) return <p className="text-sm text-muted-foreground">Showing this till only. The business-wide conflict list needs an internet connection.</p>;
   if (isError) return <p className="text-sm text-destructive" role="alert">Couldn&apos;t load device conflicts. Try again.</p>;
-  if (conflicts.length === 0) return <p className="text-sm text-muted-foreground">No device numbers are recorded twice.</p>;
+  if (conflicts.length === 0 && reservations.length === 0) return <p className="text-sm text-muted-foreground">No device numbers are recorded twice.</p>;
 
   return (
     <div className="space-y-3 text-sm">
+      <ReservationIncidents incidents={reservations} onDone={() => void refetch()} />
       {conflicts.map((c) => {
         const challenger = c.conflicting;
         return (

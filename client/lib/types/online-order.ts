@@ -51,6 +51,7 @@ export interface OnlineOrder {
   fulfilled_device_id?: string | null;
   fulfilled_device_label?: string | null;
   fulfilled_at?: string | null;
+  allocated_unit_ids?: string[];
 }
 
 export type OnlineOrderSaleState = "none" | "awaiting" | "orphaned" | "recorded";

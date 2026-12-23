@@ -16,6 +16,7 @@ import { getProductUnits } from "@/lib/db/queries/inventory-units-state";
 import { getActiveStoreId } from "@/lib/db/core";
 import { useDevicePicker } from "@/lib/store/use-device-picker";
 import { deviceBlockReason, deviceIdentifier } from "@/lib/units/device-labels";
+import { describeOnlineHold, onlineHoldFor } from "@/lib/online-orders/reservations";
 import type { AddToCartOptions, CartItem, Product } from "@/lib/hooks/use-pos-cart";
 
 interface Props {
@@ -72,7 +73,8 @@ export function DevicePickerDialog({ cart, addToCart }: Props) {
         ) : (
           <ul className="max-h-[50vh] space-y-1 overflow-y-auto">
             {shown.map((unit) => {
-              const blocked = inCart.has(unit.id) ? "Already in the cart" : deviceBlockReason(unit, "list");
+              const hold = onlineHoldFor(unit.id);
+              const blocked = inCart.has(unit.id) ? "Already in the cart" : hold ? describeOnlineHold(hold) : deviceBlockReason(unit, "list");
               const checked = chosen.includes(unit.id);
               return (
                 <li key={unit.id}>

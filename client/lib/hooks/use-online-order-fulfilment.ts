@@ -128,6 +128,26 @@ export function useOnlineOrderFulfilment(order: OnlineOrder | null) {
     setPhase({ name: "refused", code: outcome.failure.code, message: outcome.message });
   }, [phase, order, storeId, refreshLists, userId, canSellWithoutStock, storeType]);
 
+  // Online only and server-confirmed: on refusal the till keeps the server's previous set (online-order design 2A).
+  const allocate = useCallback(async (unitPicks: Record<string, OnlineOrderUnitPick[]>): Promise<{ ok: true } | { ok: false; message: string; unitId?: string }> => {
+    if (phase.name !== "held" || !order || !storeId) return { ok: false, message: "This order isn't held for you." };
+    if (!navigator.onLine) return { ok: false, message: OFFLINE_MESSAGE };
+    const units = Object.entries(unitPicks).flatMap(([lineId, picks]) => picks.map((p) => ({ online_order_item_id: lineId, inventory_unit_id: p.id, picked_by: p.pickedBy })));
+    try {
+      await apiClient.allocateOnlineOrderUnits(order.id, phase.claim.token, units, storeId);
+      lastActivity.current = Date.now();
+      return { ok: true };
+    } catch (error) {
+      const failure = readApiFailure(error);
+      const details = (error as { details?: { inventory_unit_id?: string } }).details;
+      if (failure.code === "claim_expired" || failure.code === "claim_lost" || failure.code === "not_pending") {
+        heldToken.current = null;
+        setPhase({ name: "refused", code: failure.code, message: refusalMessage(failure) });
+      }
+      return { ok: false, message: isNoAnswer(failure) ? OFFLINE_MESSAGE : refusalMessage(failure), unitId: details?.inventory_unit_id };
+    }
+  }, [phase, order, storeId]);
+
   const retryUnknown = useCallback(async () => {
     if (!storeId) return;
     const outcome = await resolvePendingComplete(storeId);
@@ -184,5 +204,5 @@ export function useOnlineOrderFulfilment(order: OnlineOrder | null) {
     setPhase({ name: "idle" });
   }, [release]);
 
-  return { phase, start, confirm, close, retryUnknown };
+  return { phase, start, confirm, close, retryUnknown, allocate };
 }

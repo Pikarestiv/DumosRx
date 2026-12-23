@@ -50,6 +50,10 @@ export class OnlineOrdersApiClient extends UnitsApiClient {
     );
   }
 
+  async allocateOnlineOrderUnits(id: string, claimToken: string, units: { online_order_item_id: string; inventory_unit_id: string; picked_by: string }[], storeId?: string | null) {
+    return this.postOnline<{ inventory_unit_ids: string[] }>(path(id, "claim/allocate"), { claim_token: claimToken, units }, storeId);
+  }
+
   async releaseOnlineOrderClaim(id: string, claimToken: string, storeId?: string | null) {
     return this.postOnline<{ released: boolean }>(path(id, "claim/release"), { claim_token: claimToken }, storeId, true);
   }

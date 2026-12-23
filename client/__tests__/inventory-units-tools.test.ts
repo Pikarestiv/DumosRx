@@ -114,4 +114,26 @@ describe("device tools on the till", () => {
     expect(await lookup.findAtOtherBranches([{ imei_1: IMEI_A }])).toEqual({ matches: [], skipped: true });
     expect(api.lookupUnitAtOtherBranches).toHaveBeenCalledTimes(2);
   });
+
+  it("refuses at the POS a device the last online-order poll shows as being packed, and stops once the claim is gone", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const { queryClient } = await import("@/lib/query-client");
+    const { queryKeys } = await import("@/lib/query-keys");
+    const { usePOSDeviceScan } = await import("@/lib/hooks/use-pos-device-scan");
+    const [id] = await register.registerUnits({ productId: "phone", batchId: "b1", tracking: "imei", entries: [{ imei_1: IMEI_A }], registeredVia: "stock", registeredBy: "u1" });
+    verify();
+    const key = queryKeys.onlineOrders.pending("s1").queryKey;
+    queryClient.setQueryData(key, { orders: [{ id: "abcd1234-0000", claim_live: true, claimed_by_name: "Ada", claimed_device_label: "Front till", allocated_unit_ids: [id], order_status: "pending", items: [] }] });
+    const addToCart = vi.fn();
+    const product = { id: "phone", name: "Phone X", unit_tracking: "imei" } as never;
+    const { result } = renderHook(() => usePOSDeviceScan({ products: [product], cart: [], addToCart }));
+
+    expect(await result.current(IMEI_A)).toBe(true);
+    expect(addToCart).not.toHaveBeenCalled();
+
+    queryClient.setQueryData(key, { orders: [] });
+    expect(await result.current(IMEI_A)).toBe(true);
+    expect(addToCart).toHaveBeenCalledTimes(1);
+    queryClient.removeQueries({ queryKey: key });
+  });
 });

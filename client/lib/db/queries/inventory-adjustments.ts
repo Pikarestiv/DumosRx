@@ -1,4 +1,4 @@
-import { insert, update, transaction } from "@/lib/db/local-database";
+import { insert, update, transaction, query } from "@/lib/db/local-database";
 import {
   ADJUSTMENT_REFERENCE_TYPE,
   AUDIT_REFERENCE_TYPE,
@@ -10,7 +10,6 @@ import {
   getOrCreateTargetBatchForProduct,
   getProductStockQuantity,
 } from "./inventory-batches";
-import { productUnitTracking } from "./inventory-units-register";
 import { NEEDS_ATTRIBUTION_STATUS } from "./inventory-units-attribution";
 
 export async function createStockMovement(movement: {
@@ -143,12 +142,17 @@ export async function submitStockAudit(
         batchNumberPrefix: "AUDIT",
         performedBy,
         correlationId,
-        shortfallStatus: diff < 0 && (await productUnitTracking(item.productId)) ? NEEDS_ATTRIBUTION_STATUS : null,
+        shortfallStatus: diff < 0 && (await tracksUnits(item.productId)) ? NEEDS_ATTRIBUTION_STATUS : null,
       });
     }
 
     return auditIds;
   });
+}
+
+async function tracksUnits(productId: string): Promise<boolean> {
+  const rows = await query<{ unit_tracking: string | null }>("SELECT unit_tracking FROM products WHERE id = ?", [productId]).catch(() => []);
+  return Boolean(rows?.[0]?.unit_tracking);
 }
 
 interface StockAdjustmentDelta {

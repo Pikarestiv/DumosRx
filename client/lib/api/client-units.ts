@@ -16,7 +16,7 @@ export interface RemoteUnit {
 
 export interface UnitConflict {
   id: string;
-  type: "identity" | "sold_twice";
+  type: "identity" | "sold_twice" | "reservation";
   kind: "imei" | "serial" | null;
   value: string | null;
   detected_at: string;
@@ -41,6 +41,14 @@ export class UnitsApiClient extends StorefrontApiClient {
 
   async resolveUnitConflictAsDistinct(id: string, note: string) {
     return this.request<{ conflict: unknown }>(`/app/inventory-units/conflicts/${encodeURIComponent(id)}/resolve`, {
+      method: "POST",
+      headers: syncHeaders(),
+      body: JSON.stringify({ note }),
+    });
+  }
+
+  async acknowledgeReservationConflict(id: string, note: string) {
+    return this.request<{ conflict: unknown }>(`/app/inventory-units/conflicts/${encodeURIComponent(id)}/acknowledge`, {
       method: "POST",
       headers: syncHeaders(),
       body: JSON.stringify({ note }),

@@ -14,6 +14,7 @@ const { api } = vi.hoisted(() => ({
     renewOnlineOrderClaim: vi.fn(),
     releaseOnlineOrderClaim: vi.fn(() => Promise.resolve({ released: true })),
     completeOnlineOrder: vi.fn(),
+    allocateOnlineOrderUnits: vi.fn(),
   },
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
@@ -135,5 +136,35 @@ describe("useOnlineOrderFulfilment", () => {
     expect(api.claimOnlineOrder).toHaveBeenCalledTimes(1);
     expect(second.result.current.phase.name).toBe("done");
     expect(Number(db.exec("SELECT COUNT(*) FROM sales")[0].values[0][0])).toBe(1);
+  });
+
+  it("holds picked devices on the server, keeps nothing when it refuses, and drops the claim when the hold lapsed", async () => {
+    const { result } = await held();
+    api.allocateOnlineOrderUnits.mockResolvedValueOnce({ inventory_unit_ids: ["u1"] })
+      .mockRejectedValueOnce(Object.assign(new Error("x"), { status: 409, code: "unit_unavailable", details: { code: "unit_unavailable", message: "IMEI 1 is being packed for another online order. Pick another device.", inventory_unit_id: "u2" } }))
+      .mockRejectedValueOnce(Object.assign(new Error("x"), { status: 409, code: "claim_expired", details: { code: "claim_expired" } }));
+
+    let outcome: unknown;
+    await act(async () => { outcome = await result.current.allocate({ i1: [{ id: "u1", pickedBy: "scan" }] }); });
+    expect(outcome).toEqual({ ok: true });
+    expect(api.allocateOnlineOrderUnits).toHaveBeenCalledWith("o1", "T1", [{ online_order_item_id: "i1", inventory_unit_id: "u1", picked_by: "scan" }], "store1");
+
+    await act(async () => { outcome = await result.current.allocate({ i1: [{ id: "u2", pickedBy: "list" }] }); });
+    expect(outcome).toEqual({ ok: false, message: "IMEI 1 is being packed for another online order. Pick another device.", unitId: "u2" });
+    expect(result.current.phase.name).toBe("held");
+
+    await act(async () => { await result.current.allocate({ i1: [{ id: "u3", pickedBy: "scan" }] }); });
+    expect(result.current.phase).toMatchObject({ name: "refused", code: "claim_expired" });
+  });
+
+  it("never asks the server to hold devices while offline", async () => {
+    const { result } = await held();
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+
+    let outcome: unknown;
+    await act(async () => { outcome = await result.current.allocate({ i1: [{ id: "u1", pickedBy: "scan" }] }); });
+
+    expect(outcome).toMatchObject({ ok: false });
+    expect(api.allocateOnlineOrderUnits).not.toHaveBeenCalled();
   });
 });

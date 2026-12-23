@@ -27,7 +27,7 @@ interface Props {
 const RECLAIMABLE = new Set(["claim_expired", "claim_hold_limit", "claim_lost"]);
 
 export function OnlineOrderFulfilDialog({ order, takeover, onClose }: Props) {
-  const { phase, start, confirm, close, retryUnknown } = useOnlineOrderFulfilment(order);
+  const { phase, start, confirm, close, retryUnknown, allocate } = useOnlineOrderFulfilment(order);
   const { storeProfile } = useStore();
   const { canSeeQuantities } = useStockVisibility();
   const capsClass = useUppercaseDisplayClass();
@@ -50,6 +50,13 @@ export function OnlineOrderFulfilDialog({ order, takeover, onClose }: Props) {
       onClose();
     }
   }, [phase.name, close, onClose]);
+
+  const holdDevices = async (next: typeof picks) => {
+    const plain = Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v.map(({ label: _l, ...p }) => p)]));
+    const result = await allocate(plain);
+    if (result.ok) setPicks(next);
+    else toast.error(result.message);
+  };
 
   const dismiss = () => {
     setPicks({});
@@ -95,7 +102,7 @@ export function OnlineOrderFulfilDialog({ order, takeover, onClose }: Props) {
               </div>
             )}
             {deviceLines.length > 0 && storeProfile?.id && (
-              <OnlineOrderDevicePicks lines={deviceLines} storeId={storeProfile.id} packerId={user?.id ?? null} picks={picks} onChange={setPicks} />
+              <OnlineOrderDevicePicks lines={deviceLines} storeId={storeProfile.id} packerId={user?.id ?? null} picks={picks} onChange={(next) => void holdDevices(next)} />
             )}
             {held.connectionLost && (
               <p className="flex items-start gap-2 text-destructive" role="alert">

@@ -6,7 +6,7 @@ use Illuminate\Support\Str;
 
 class CatalogNormalizer
 {
-    private const FORMS = [
+    public const FORMS = [
         'tab' => 'tablet', 'tabs' => 'tablet', 'tablet' => 'tablet', 'tablets' => 'tablet',
         'cap' => 'capsule', 'caps' => 'capsule', 'capsule' => 'capsule', 'capsules' => 'capsule',
         'caplet' => 'caplet', 'caplets' => 'caplet',

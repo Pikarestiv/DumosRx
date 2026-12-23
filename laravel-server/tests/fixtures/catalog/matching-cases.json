@@ -1,0 +1,251 @@
+{
+  "family": [
+    {
+      "case": "panadol_extra_tabs_spelling_and_spacing_is_same_family_high",
+      "observation": {"name": "PANADOL Extra Tabs 500mg", "generic_name": "Paracetamol & Caffeine", "strength": "500 MG", "dosage_form": "Tabs", "pack_size": "12"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg.", "dosage_form": "Tablets"},
+      "confidence": "high",
+      "differences": []
+    },
+    {
+      "case": "panadol_extra_250mg_is_a_different_family",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "250mg", "dosage_form": "Tablets", "pack_size": "12"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets"},
+      "confidence": "none",
+      "differences": ["strength"]
+    },
+    {
+      "case": "same_name_different_strength_is_none",
+      "observation": {"name": "Amoxil", "generic_name": "Amoxicillin", "strength": "250mg", "dosage_form": "Capsules"},
+      "family": {"brand": "Amoxil", "generic_name": "Amoxicillin", "strength": "500mg", "dosage_form": "Caps"},
+      "confidence": "none",
+      "differences": ["strength"]
+    },
+    {
+      "case": "ds_vs_ts_same_brand_is_none",
+      "observation": {"name": "Septrin DS", "generic_name": "Co-trimoxazole", "strength": "960mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Septrin TS", "generic_name": "Co-trimoxazole", "strength": "960mg", "dosage_form": "Tablets"},
+      "confidence": "none",
+      "differences": ["name", "name_suffix"]
+    },
+    {
+      "case": "forte_vs_plain_same_brand_different_strength_is_none",
+      "observation": {"name": "Septrin Forte", "generic_name": "Co-trimoxazole", "strength": "960mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Septrin", "generic_name": "Co-trimoxazole", "strength": "480mg", "dosage_form": "Tablets"},
+      "confidence": "none",
+      "differences": ["strength", "name", "name_suffix"]
+    },
+    {
+      "case": "extra_suffix_with_same_strength_is_at_best_possible",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "confidence": "possible",
+      "differences": ["generic_name", "name", "name_suffix"]
+    },
+    {
+      "case": "ds_vs_forte_sharing_a_barcode_is_possible_not_high",
+      "observation": {"name": "Septrin DS", "generic_name": "Co-trimoxazole", "strength": "960mg", "dosage_form": "Tablets", "barcode": "5000158062405"},
+      "family": {"brand": "Septrin Forte", "generic_name": "Co-trimoxazole", "strength": "960mg", "dosage_form": "Tablets", "barcodes": ["5000158062405"]},
+      "confidence": "possible",
+      "differences": ["name", "name_suffix"]
+    },
+    {
+      "case": "same_barcode_conflicting_strength_is_conflict",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "250mg", "dosage_form": "Tablets", "barcode": "5000158062405"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["5000158062405"]},
+      "confidence": "conflict",
+      "differences": ["strength"]
+    },
+    {
+      "case": "same_nafdac_number_conflicting_mapped_form_is_conflict",
+      "observation": {"name": "Amoxil", "generic_name": "Amoxicillin", "strength": "250mg", "dosage_form": "Capsules", "nafdac_number": "A4-0123"},
+      "family": {"brand": "Amoxil", "generic_name": "Amoxicillin", "strength": "250mg", "dosage_form": "Syrup", "nafdac_numbers": ["A40123"]},
+      "confidence": "conflict",
+      "differences": ["dosage_form"]
+    },
+    {
+      "case": "same_barcode_disjoint_generic_is_conflict",
+      "observation": {"name": "Panadol", "generic_name": "Ibuprofen", "strength": "500mg", "dosage_form": "Tablets", "barcode": "5000158062405"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["5000158062405"]},
+      "confidence": "conflict",
+      "differences": ["generic_name"]
+    },
+    {
+      "case": "barcode_and_nafdac_both_equal_and_compatible_is_high",
+      "observation": {"name": "Panadol Extra Caplets", "generic_name": "", "strength": "500mg", "dosage_form": "Tablets", "barcode": "5000-1580-62405", "nafdac_number": "NAFDAC Reg No: A4-1234"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "tablet", "barcodes": ["5000158062405"], "nafdac_numbers": ["A41234"]},
+      "confidence": "high",
+      "differences": ["generic_name_missing"]
+    },
+    {
+      "case": "blank_strength_with_exact_name_is_at_most_possible",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "", "dosage_form": "Tablets"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets"},
+      "confidence": "possible",
+      "differences": ["strength_missing"]
+    },
+    {
+      "case": "blank_strength_with_matching_barcode_and_nafdac_is_never_high",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": null, "dosage_form": "Tablets", "barcode": "5000158062405", "nafdac_number": "A4-1234"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["5000158062405"], "nafdac_numbers": ["A41234"]},
+      "confidence": "possible",
+      "differences": ["strength_missing"]
+    },
+    {
+      "case": "blank_form_with_matching_barcode_is_never_high",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": " ", "barcode": "5000158062405"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["5000158062405"]},
+      "confidence": "possible",
+      "differences": ["dosage_form_missing"]
+    },
+    {
+      "case": "blank_strength_on_family_side_is_never_high",
+      "observation": {"name": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "500mg", "dosage_form": "Tablets", "barcode": "5000158062405"},
+      "family": {"brand": "Panadol Extra", "generic_name": "Paracetamol, Caffeine", "strength": "", "dosage_form": "Tablets", "barcodes": ["5000158062405"]},
+      "confidence": "possible",
+      "differences": ["strength_missing"]
+    },
+    {
+      "case": "unmapped_form_film_coated_tablets_vs_tablets_is_possible_not_conflict",
+      "observation": {"name": "Augmentin", "generic_name": "Amoxicillin Clavulanic Acid", "strength": "625mg", "dosage_form": "Film coated tablets"},
+      "family": {"brand": "Augmentin", "generic_name": "Amoxicillin, Clavulanic Acid", "strength": "625mg", "dosage_form": "Tablets"},
+      "confidence": "possible",
+      "differences": ["dosage_form"]
+    },
+    {
+      "case": "unmapped_form_with_shared_barcode_is_possible_not_conflict",
+      "observation": {"name": "Augmentin", "generic_name": "Amoxicillin Clavulanic Acid", "strength": "625mg", "dosage_form": "Film coated tablets", "barcode": "5000123456789"},
+      "family": {"brand": "Augmentin", "generic_name": "Amoxicillin, Clavulanic Acid", "strength": "625mg", "dosage_form": "Tablets", "barcodes": ["5000123456789"]},
+      "confidence": "possible",
+      "differences": ["dosage_form"]
+    },
+    {
+      "case": "unmapped_forms_with_distinct_known_form_tokens_are_conflict",
+      "observation": {"name": "Amoxil", "generic_name": "Amoxicillin", "strength": "125mg/5ml", "dosage_form": "Oral suspension", "barcode": "5000123456789"},
+      "family": {"brand": "Amoxil", "generic_name": "Amoxicillin", "strength": "125mg/5ml", "dosage_form": "Syrup", "barcodes": ["5000123456789"]},
+      "confidence": "conflict",
+      "differences": ["dosage_form"]
+    },
+    {
+      "case": "unmapped_forms_with_no_known_form_tokens_are_possible_not_conflict",
+      "observation": {"name": "Voltaren", "generic_name": "Diclofenac", "strength": "1%", "dosage_form": "Gel", "barcode": "5000123456789"},
+      "family": {"brand": "Voltaren", "generic_name": "Diclofenac", "strength": "1%", "dosage_form": "Emulgel", "barcodes": ["5000123456789"]},
+      "confidence": "possible",
+      "differences": ["dosage_form"]
+    },
+    {
+      "case": "shared_barcode_with_unrelated_name_is_possible_not_high",
+      "observation": {"name": "Emzor Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcode": "2000000012345"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["2000000012345"]},
+      "confidence": "possible",
+      "differences": ["name"]
+    },
+    {
+      "case": "short_in_house_barcode_is_not_an_identifier",
+      "observation": {"name": "Emzor Paracetamol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcode": "1234"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets", "barcodes": ["1234"]},
+      "confidence": "none",
+      "differences": ["name"]
+    },
+    {
+      "case": "unrelated_names_without_identifiers_are_none",
+      "observation": {"name": "Flagyl", "generic_name": "Metronidazole", "strength": "400mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "400mg", "dosage_form": "Tablets"},
+      "confidence": "none",
+      "differences": ["generic_name", "name"]
+    },
+    {
+      "case": "family_without_brand_matches_on_generic_name",
+      "observation": {"name": "Paracetamol 500mg Tablets", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablet"},
+      "family": {"brand": "", "generic_name": "Paracetamol", "strength": "500 mg", "dosage_form": "Tabs"},
+      "confidence": "high",
+      "differences": []
+    },
+    {
+      "case": "blank_observation_name_without_identifiers_is_none",
+      "observation": {"name": "", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablets"},
+      "confidence": "none",
+      "differences": ["name"]
+    }
+  ],
+  "variant": [
+    {
+      "case": "pack_12_vs_pack_12_is_same_variant",
+      "observation": {"pack_size": "12 ", "barcode": "", "nafdac_number": ""},
+      "variant": {"pack_size": "12", "barcode": null, "nafdac_number": null},
+      "outcome": "same",
+      "differences": ["barcode_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "pack_24_vs_pack_12_is_new_variant",
+      "observation": {"pack_size": "24"},
+      "variant": {"pack_size": "12"},
+      "outcome": "new_variant",
+      "differences": ["pack_size", "barcode_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "pack_48_vs_pack_12_is_new_variant",
+      "observation": {"pack_size": "48", "barcode": "5000158062412"},
+      "variant": {"pack_size": "12", "barcode": "5000158062405"},
+      "outcome": "new_variant",
+      "differences": ["pack_size", "barcode", "nafdac_number_missing"]
+    },
+    {
+      "case": "pack_48_vs_pack_24_is_new_variant",
+      "observation": {"pack_size": "48"},
+      "variant": {"pack_size": "24"},
+      "outcome": "new_variant",
+      "differences": ["pack_size", "barcode_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "matching_barcode_and_nafdac_with_equal_pack_is_same",
+      "observation": {"pack_size": "12", "barcode": "5000158062405", "nafdac_number": "A4-1234"},
+      "variant": {"pack_size": "12", "barcode": "5000158062405", "nafdac_number": "A41234"},
+      "outcome": "same",
+      "differences": []
+    },
+    {
+      "case": "matching_barcode_with_blank_pack_is_same",
+      "observation": {"pack_size": "", "barcode": "5000158062405"},
+      "variant": {"pack_size": "12", "barcode": "5000158062405"},
+      "outcome": "same",
+      "differences": ["pack_size_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "matching_barcode_with_conflicting_pack_is_conflict",
+      "observation": {"pack_size": "24", "barcode": "5000158062405"},
+      "variant": {"pack_size": "12", "barcode": "5000158062405"},
+      "outcome": "conflict",
+      "differences": ["pack_size", "nafdac_number_missing"]
+    },
+    {
+      "case": "matching_nafdac_with_different_barcode_is_conflict",
+      "observation": {"pack_size": "12", "barcode": "5000158062412", "nafdac_number": "A4-1234"},
+      "variant": {"pack_size": "12", "barcode": "5000158062405", "nafdac_number": "A41234"},
+      "outcome": "conflict",
+      "differences": ["barcode"]
+    },
+    {
+      "case": "equal_pack_with_different_barcode_is_new_variant",
+      "observation": {"pack_size": "12", "barcode": "5000158062412"},
+      "variant": {"pack_size": "12", "barcode": "5000158062405"},
+      "outcome": "new_variant",
+      "differences": ["barcode", "nafdac_number_missing"]
+    },
+    {
+      "case": "blank_pack_without_identifiers_is_new_variant_never_same",
+      "observation": {"pack_size": null},
+      "variant": {"pack_size": "12"},
+      "outcome": "new_variant",
+      "differences": ["pack_size_missing", "barcode_missing", "nafdac_number_missing"]
+    },
+    {
+      "case": "short_in_house_barcode_is_not_a_variant_identifier",
+      "observation": {"pack_size": "", "barcode": "1234"},
+      "variant": {"pack_size": "12", "barcode": "1234"},
+      "outcome": "new_variant",
+      "differences": ["pack_size_missing", "barcode_missing", "nafdac_number_missing"]
+    }
+  ]
+}

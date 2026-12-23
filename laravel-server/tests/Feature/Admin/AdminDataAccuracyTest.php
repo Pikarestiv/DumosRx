@@ -2,33 +2,17 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\Product;
 use App\Models\Sale;
-use App\Models\StockBatch;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Regression coverage for two AdminService bugs found via a Sentry crash
- * report and a "store fleet revenue looks wrong" report:
- *
- * 1. getGlobalProducts() called avg('selling_price') against the
- *    stock_batches query builder, but selling_price was dropped from
- *    stock_batches back when the schema moved to one canonical price per
- *    product (kept on products). This crashed with SQLSTATE[42S22].
- *
- * 2. getStores() summed store revenue filtered to
- *    payment_status = 'completed' only, while every other revenue figure
- *    in the app (the platform-wide total, and a store owner's own
- *    dashboard) sums every sale with no status filter — silently
- *    undercounting stores with pending or partial-payment (POS credit)
- *    sales.
- *
- * Both are asserted here against a real SQLite-backed request/response
- * cycle (not a mocked query), since the wrong-column and wrong-filter bugs
- * only show up against actual data.
+ * Regression coverage: getStores() summed store revenue filtered to
+ * payment_status = 'completed' only, while every other revenue figure
+ * in the app sums every sale with no status filter, silently
+ * undercounting stores with pending or partial-payment (POS credit) sales.
  */
 class AdminDataAccuracyTest extends TestCase
 {
@@ -206,52 +190,6 @@ class AdminDataAccuracyTest extends TestCase
 
         $this->assertSame('₦8,800', $storeARow['revenue']);
         $this->assertSame('₦0', $storeBRow['revenue']);
-    }
-
-    public function test_global_products_avg_price_reads_the_products_own_selling_price()
-    {
-        $owner = $this->makeStoreOwner();
-        $product = Product::create([
-            'name' => 'Paracetamol 500mg',
-            'generic_name' => 'Paracetamol',
-            'selling_price' => 750.50,
-            'user_id' => $owner->id,
-        ]);
-
-        StockBatch::create([
-            'product_id' => $product->id,
-            'batch_number' => 'B-'.uniqid(),
-            'quantity' => 40,
-            'cost_price' => 400,
-            'user_id' => $owner->id,
-        ]);
-
-        // Before the fix, this request 500'd with SQLSTATE[42S22]:
-        // Unknown column 'selling_price' in 'field list' — getGlobalProducts
-        // averaged that column against stock_batches, which doesn't have it.
-        $response = $this->actingAs($this->superAdmin)
-            ->getJson('/api/v1/admin/products');
-
-        $response->assertStatus(200);
-
-        $productRow = collect($response->json('data'))->firstWhere('id', $product->id);
-        $this->assertNotNull($productRow);
-        $this->assertSame('₦750.50', $productRow['avgPrice']);
-    }
-
-    public function test_global_products_endpoint_does_not_crash_when_a_product_has_no_stock_batches()
-    {
-        $owner = $this->makeStoreOwner();
-        Product::create([
-            'name' => 'Vitamin C 1000mg',
-            'selling_price' => 1200,
-            'user_id' => $owner->id,
-        ]);
-
-        $response = $this->actingAs($this->superAdmin)
-            ->getJson('/api/v1/admin/products');
-
-        $response->assertStatus(200);
     }
 
     /**

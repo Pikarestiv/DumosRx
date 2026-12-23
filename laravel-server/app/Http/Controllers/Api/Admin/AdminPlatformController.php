@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
-use App\Models\Product;
 use App\Services\Admin\AdminActivityService;
-use App\Services\Admin\AdminCatalogService;
 use App\Services\Admin\AdminHealthService;
 use App\Services\Admin\AdminSummaryService;
 use App\Services\Admin\ClientVersionService;
@@ -16,8 +14,6 @@ class AdminPlatformController extends AdminBaseController
 {
     protected $summaryService;
 
-    protected $catalogService;
-
     protected $healthService;
 
     protected $activityService;
@@ -26,13 +22,11 @@ class AdminPlatformController extends AdminBaseController
 
     public function __construct(
         AdminSummaryService $summaryService,
-        AdminCatalogService $catalogService,
         AdminHealthService $healthService,
         AdminActivityService $activityService,
         DownloadsManifestService $downloadsManifestService
     ) {
         $this->summaryService = $summaryService;
-        $this->catalogService = $catalogService;
         $this->healthService = $healthService;
         $this->activityService = $activityService;
         $this->downloadsManifestService = $downloadsManifestService;
@@ -54,44 +48,6 @@ class AdminPlatformController extends AdminBaseController
         return $this->withErrorResponse('Dashboard', 'Failed to fetch admin summary', function () {
             return response()->json($this->summaryService->getGlobalSummary());
         });
-    }
-
-    #[OA\Get(
-        path: '/admin/products',
-        summary: 'Global product catalog view (across all stores) + catalog metrics',
-        tags: ['Admin'],
-        security: [['sanctum' => []]],
-        parameters: [
-            new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', default: 1)),
-            new OA\Parameter(name: 'search', in: 'query', schema: new OA\Schema(type: 'string')),
-            new OA\Parameter(name: 'category', in: 'query', schema: new OA\Schema(type: 'string')),
-        ],
-        responses: [
-            new OA\Response(response: 200, description: 'Paginated products (flat `data`/`meta`, matching every other admin list endpoint) + metrics + distinct generic-name categories', content: new OA\JsonContent(properties: [
-                new OA\Property(property: 'data', type: 'array', items: new OA\Items(type: 'object')),
-                new OA\Property(property: 'meta', type: 'object'),
-                new OA\Property(property: 'metrics', type: 'object'),
-                new OA\Property(property: 'categories', type: 'array', items: new OA\Items(type: 'string')),
-            ])),
-            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Non-super_admin'),
-        ],
-    )]
-    public function products(Request $request)
-    {
-        $page = $request->get('page', 1);
-        $search = $request->get('search');
-        $category = $request->get('category');
-
-        $products = $this->catalogService->getGlobalProducts($page, $search, $category);
-
-        return response()->json([
-            ...$products,
-            'metrics' => $this->catalogService->getProductMetrics(),
-            'categories' => Product::select('generic_name')
-                ->whereNotNull('generic_name')
-                ->distinct()
-                ->pluck('generic_name'),
-        ]);
     }
 
     #[OA\Get(

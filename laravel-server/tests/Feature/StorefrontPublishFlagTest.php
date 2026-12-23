@@ -7,7 +7,6 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\SystemConfig;
 use App\Models\User;
-use App\Services\Admin\AdminCatalogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Concerns\BuildsStorefrontPlans;
@@ -118,15 +117,5 @@ class StorefrontPublishFlagTest extends TestCase
         $this->push('INSERT', $id, ['name' => 'Codeine', 'is_controlled' => 1, 'show_online' => 1, 'user_id' => $this->owner->id]);
 
         $this->assertFalse(Product::findOrFail($id)->show_online);
-    }
-
-    public function test_the_admin_catalog_labels_a_product_by_its_publish_flag_not_is_active(): void
-    {
-        $this->product(['name' => 'Inactive but online', 'is_active' => false, 'show_online' => true]);
-        $this->product(['name' => 'Offline', 'is_active' => true, 'show_online' => false]);
-
-        $rows = collect(app(AdminCatalogService::class)->getGlobalProducts()['data'])->pluck('status', 'name')->all();
-
-        $this->assertSame(['Inactive but online' => 'Online', 'Offline' => 'Not online'], $rows);
     }
 }

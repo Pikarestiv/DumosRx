@@ -166,6 +166,8 @@ class AppServiceProvider extends ServiceProvider
             return \in_array($role, ['super_admin', 'manager', 'admin'], true);
         });
 
+        Gate::policy(\App\Models\Catalog\CatalogProduct::class, \App\Policies\CatalogPolicy::class);
+
         Gate::define('manage-platform', function (User $user) {
             return $user->getAttribute('role') === 'super_admin';
         });

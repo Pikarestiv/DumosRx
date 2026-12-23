@@ -254,7 +254,20 @@ Route::prefix('v1')->group(function () {
                 Route::post('/users/{id}/grant-trial', [AdminUserController::class, 'grantUserTrial'])->middleware('permission:grant_trials');
                 Route::post('/users/{id}/activate-plan', [AdminUserController::class, 'activateUserPlan'])->middleware('permission:grant_trials');
                 Route::get('/users/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forUser'])->middleware('permission:grant_trials');
-                Route::get('/products', [AdminPlatformController::class, 'products'])->middleware('role:super_admin');
+                Route::prefix('catalog')->middleware(['role:super_admin', 'can:manage,App\Models\Catalog\CatalogProduct'])->group(function () {
+                    Route::get('/', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'index']);
+                    Route::get('/missing-counts', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'missingCounts']);
+                    Route::get('/possible-matches', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'possibleMatches']);
+                    Route::post('/families/merge', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'mergeFamilies']);
+                    Route::post('/variants/merge', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'mergeVariants']);
+                    Route::get('/families/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'show']);
+                    Route::patch('/families/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'overrideFamily']);
+                    Route::patch('/variants/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'overrideVariant']);
+                    Route::post('/families/{id}/archive', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'archiveFamily']);
+                    Route::post('/variants/{id}/archive', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'archiveVariant']);
+                    Route::post('/decisions', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'store']);
+                    Route::delete('/decisions/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'destroy']);
+                });
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');
                 Route::get('/users/{id}/permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('role:super_admin');
                 Route::get('/users/{id}/devices', [AdminUserController::class, 'devices'])->middleware('permission:view_platform_data');

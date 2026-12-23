@@ -73,7 +73,7 @@ class CatalogObservationRefresher
             );
         }
 
-        $watermarkAt = $maxSeen !== null ? Carbon::parse($maxSeen, 'UTC') : $state?->watermark_at;
+        $watermarkAt = $maxSeen !== null ? Carbon::parse($maxSeen, 'UTC')->min($now->copy()->utc()) : $state?->watermark_at;
         CatalogRefreshState::updateOrCreate(['store_id' => $storeId], array_filter([
             'watermark_at' => $watermarkAt,
             'last_reconciled_at' => $reconcile ? $now : null,

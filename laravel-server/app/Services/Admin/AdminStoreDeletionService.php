@@ -159,6 +159,10 @@ class AdminStoreDeletionService
         $deviceKeys = $this->devices->keysOf($store->id);
         $deviceRows = $this->devices->purge($store->id);
 
+        DB::table('catalog_matches')
+            ->whereIn('observation_id', DB::table('catalog_observations')->select('id')->where('store_id', $store->id))
+            ->delete();
+
         foreach ($storeScopedTables as $table) {
             $count = DB::table($table)->where('store_id', $store->id)->delete();
             if ($count > 0) {

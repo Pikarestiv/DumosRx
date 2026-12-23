@@ -192,6 +192,21 @@ class CatalogObservationRefreshTest extends TestCase
         $this->assertSame(1, CatalogObservation::where('store_id', $b->id)->count());
     }
 
+    public function test_future_dated_product_does_not_push_watermark_past_now(): void
+    {
+        $store = $this->store('a');
+        $skewed = $this->product($store, ['name' => 'Skewed clock']);
+        DB::table('products')->where('id', $skewed->id)->update(['updated_at' => now()->addDays(3)->toDateTimeString()]);
+        $this->refresh();
+        $this->assertTrue(CatalogRefreshState::find($store->id)->watermark_at->lte(now()));
+
+        $this->travel(5)->minutes();
+        $later = $this->product($store, ['name' => 'Real edit']);
+        $this->refresh();
+
+        $this->assertNotNull($this->observation($store, $later));
+    }
+
     public function test_command_refuses_when_flag_off(): void
     {
         config(['catalog.refresh_enabled' => false]);

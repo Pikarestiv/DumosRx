@@ -24,6 +24,7 @@ export interface Product {
   image_key?: string | null;
   location?: string | null;
   track_stock?: number | null;
+  unit_tracking?: "imei" | "serial" | null;
   is_available?: number | null;
   variant_group?: string | null;
   is_addon?: number | null;
@@ -71,6 +72,7 @@ export interface POSProduct {
   reorder_level?: number;
   image_key?: string | null;
   track_stock?: boolean;
+  unit_tracking?: "imei" | "serial" | null;
   is_available?: boolean;
   variant_group?: string | null;
   is_addon?: boolean;
@@ -140,6 +142,7 @@ export interface ProductViewModel {
   location?: string;
   missingExpiryBatches?: number;
   trackStock?: boolean;
+  unitTracking?: "imei" | "serial" | null;
   variantGroup?: string;
   isAddon?: boolean;
   greenbookProductId?: number | null;

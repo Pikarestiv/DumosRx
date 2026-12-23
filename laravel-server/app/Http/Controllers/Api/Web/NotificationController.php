@@ -50,6 +50,11 @@ class NotificationController extends Controller
                         }
                     }
 
+                    $onlineOrderId = $notif->getAttribute('online_order_id');
+                    if ($onlineOrderId) {
+                        $link = '/pos?panel=online-orders&order='.urlencode($onlineOrderId);
+                    }
+
                     return [
                         'id' => $notif->id,
                         'title' => $notif->title,
@@ -59,6 +64,8 @@ class NotificationController extends Controller
                         'isRead' => $notif->is_read,
                         'category' => 'system',
                         'link' => $link,
+                        'storeId' => $notif->getAttribute('store_id'),
+                        'onlineOrderId' => $onlineOrderId,
                     ];
                 });
 

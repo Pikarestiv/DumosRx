@@ -7798,25 +7798,82 @@ fetched from the API, never synced into local SQLite — there is no
 `online_orders` table in `lib/db/schema.ts`. Fulfilling one is what turns it
 into local data.
 
-**`useFulfillOnlineOrderMutation` writes locally FIRST, in one
-`transaction()`, and only then calls the server. Don't re-invert that.** The
-original order (server first, local writes after) meant any failure in the
-local leg — a SQLite write error, the writer-tab lock, the app being killed
-mid-loop, one item of several throwing — left the order server-side
-`fulfilled` and therefore hidden from this modal's `pending`-only actionable
-list, with no sale recorded and stock never deducted: revenue missing from
-every report, inventory permanently overstated, silent and unrecoverable
-through the UI. Now a server failure is a retryable error with correct local
-books already queued in `_sync_queue`, and a local failure rolls back whole.
-The retry is only safe because the server rejects a non-`pending` transition
-with a 409. Full writeup: `docs/FIXED_BUGS.md` (SF-P2-5/SF-P3-6).
+**Server-first fulfilment (2026-12-23, online-order design R1; reverses the
+old "local first, don't re-invert" rule, decision D-4).** Fulfilling needs a
+live connection and a server claim; it is never done locally and queued
+(DEC-026). Flow (`lib/hooks/use-online-order-fulfilment.ts`):
 
-`apiClient.fulfillOnlineOrder()` sends `payment_confirmed: true` explicitly —
-the server no longer infers payment from fulfilment, and "Fulfill & Deduct
-Stock" is pressed at the counter as the goods are handed over and the money
-is taken. `GET /app/online-orders` is now bounded to 50 newest-first with a
-`has_more` flag; the modal renders whatever it's given, so a deeper history
-needs a real paginated view.
+1. **Claim** (`POST …/claim`): the server locks the order for this user and
+   till and returns a `claim_token`, a fixed `fulfilment_sale_id`, a 5-minute
+   lease and the 30-minute hold end. Server times are shifted onto the local
+   clock with `server_time` (`toLocalClaim`). The dialog renews every 60 s
+   while the tab is visible and someone touched the till in the last 5
+   minutes; a renew with no answer disables Confirm and says when the hold
+   ends. Close, sign-out, unmount and `pagehide` release with `keepalive`
+   (never queued).
+2. **Plan** (`lib/online-orders/sale-plan.ts`, `planOnlineOrderSale`): reads
+   only, and returns every row the sale will write with its id and
+   `created_at` (the snapshot). It reuses the POS writer through
+   `planSaleItemStock()` with a shared `SaleStockPlanContext`, so a later line
+   sees earlier lines' planned deductions and the batch they last touched, as
+   the sequential writer would. POS checkout still calls the combined
+   `recordSaleItemStock()`, which is now plan-then-`applySaleRows()`; the
+   equivalence test is `online-order-sale-plan.test.ts`. Ties on
+   `updated_at` in the old "most recent batch" fallback were arbitrary; the
+   plan resolves them to the batch last touched.
+3. **Complete** (`lib/online-orders/fulfilment.ts`, `completeAndApply`): the
+   attempt is saved in `localStorage["dumosrx.onlineOrderClaim.{storeId}"]`
+   first, then sent with the token. Only a 200 writes: `applySalePlan()`
+   inserts the server's copy of the snapshot verbatim in one `transaction()`
+   (no price, cost, tax, FEFO or setting is read). A 4xx forgets the attempt
+   and wrote nothing. No answer or a 5xx is "result unknown": nothing is
+   written and the same token is retried (`resolvePendingComplete`) before
+   this till claims anything else, and on every poll.
+4. **Recovery**: `resumeOwnFulfilments()` (run from the layout poll) finishes
+   this till's own confirmed fulfilments that have no local sale, via
+   `POST …/resume`. Managers recover another till's orphan with
+   `recoverOrphanedSale()`: sync first (`pullBeforeCount`), then
+   `POST …/recover`, then apply; a snapshot naming a batch this till does not
+   have refuses with `SnapshotRecordsMissingError` and writes nothing.
+   Identical ids make any second copy a resent insert on the server.
+
+**Alerts and access.** `useOnlineOrderAlerts()` (mounted in
+`DashboardLayout`) polls `GET /app/online-orders?status=pending` every 60 s,
+plus focus and reconnect, for the active store when the till is cloud-linked,
+online, the storefront is on and the user holds `process_sales`. It toasts
+(15 s, View) and chimes once per new order per till, using
+`localStorage["dumosrx.seenOnlineOrderIds.{storeId}"]`; the first run seeds
+silently except orders under 10 minutes old. The chime is on by default and
+per device (`lib/store/use-online-order-chime.ts`, Settings > Appearance); an
+autoplay refusal is swallowed. Badges: the POS header Online Orders button
+beside Held Sales, the sidebar POS item and the bottom-nav POS button, all
+from the same query (`50+` when `has_more`, muted offline). The count is the
+server's `pending` state; dismissing a notification changes nothing. Deep
+link: `/pos?panel=online-orders&order={id}`; the bell opens the order, or asks
+to switch store when the notification names another store.
+
+**List states.** `useOnlineOrdersList()` keys by store
+(`queryKeys.onlineOrders.list(storeId)`), refetches on open, sends
+`X-Store-Id` and the till headers (`syncHeaders`) on every online-order call,
+and the modal shows offline, loading, error and empty as different states;
+"No online orders found" only follows a successful empty answer. Cards show
+who holds a live claim ("Ada is handling this on Front till."), Take over for
+`manage_online_store`, Cancel for `void_refund_sales` (server-enforced), and
+"Sale not recorded" with Recover (managers) or "Ask a manager" for an
+orphaned fulfilment.
+
+**Blocked duplicate sales.** The server refuses a second `ONL-` sale and its
+children at push with reason `online_order_duplicate`, which this bundle
+treats as terminal. `PhantomSaleBanner` (POS) lists this till's refused
+duplicates that still exist locally; the owner or a `void_refund_sales`
+holder removes one with `repairPhantomSale()`: the server verifies it first,
+then one local transaction soft-deletes the sale and its children (batch
+quantities rebuild from movements), drops their queue entries and the
+quantity-only batch updates the deletes produced, rewinds the
+`stock_batches` pull window and reports back.
+
+`GET /app/online-orders` is bounded to 50 newest-first with `has_more`; a
+deeper history needs a real paginated view.
 
 **Booked services (2026-11-17).** A storefront order can carry service lines.
 The server returns them in `service_items` (each with `service.name`), never in
@@ -7824,10 +7881,106 @@ The server returns them in `service_items` (each with `service.name`), never in
 `laravel-server/AGENTS.md`, "Storefront service bookings". The modal lists them
 under the products with a "Booking" badge, the stock check ignores them, and
 fulfilment writes one `sale_services` row per line (name and price snapshotted
-from the order) in the same local transaction as the sale, with no stock
-movement (`use-fulfill-online-order-mutation.test.ts`). An older till that
+from the order) in the same snapshot and local transaction as the sale, with
+no stock movement (`online-order-sale-plan.test.ts`). An older till that
 fulfils a mixed order records the sale at the order's full total but without
 the service lines.
+
+## Individual device tracking (IMEI and serial, 2026-12-23, Phase 1 foundation)
+
+Design: `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`.
+`products.unit_tracking` (`'imei'` / `'serial'` / null, set under Stock in
+the product form, never for restaurants or add-ons) turns a product into
+devices. Each device is an `inventory_units` row (synced, store-scoped, rank
+2 in the push order); `store_id`, `product_id` and `stock_batch_id` never
+change. Registering writes no movement. Every exit or re-entry is a ±1
+`stock_movements` row carrying `inventory_unit_id`, so a device's state is
+derived (`lib/db/queries/inventory-units-state.ts`): `on_hand = (deleted ? 0
+: 1) + Σ movements`, the last exit movement names why it left, a device named
+as another's `source_unit_id` is superseded. `identity_status` is written by
+the server (the till only writes NULL on register or identifier edit);
+verified means `'verified'`, synced and not queued, or a transfer
+continuation of a verified device with the same identifiers. Unconfirmed
+means the product has a `needs_attribution` count movement in the store:
+such a device sells by scan only.
+
+- **Register** (`inventory-units-register.ts`): normalised identifiers
+  (`lib/units/identifier-normalise.ts`, mirrored on the server), Luhn as a
+  warning the user confirms, blocked when live on this till, capped at the
+  batch's unregistered capacity. Product details show a Devices section with
+  Register devices (scan, paste, dual-SIM pairing).
+- **Sell** (`inventory-sale-units.ts`): a cart line carries `unit_picks`
+  (`{id, pickedBy}`); `recordSaleItemStock({ units })` skips FEFO and writes
+  one `'sale'` −1 per device at its batch cost, re-checking each device in the
+  same transaction. `writeSaleTransaction` refuses a unit-tracked line without
+  one pick per unit (`UnitRequiredError`), except spot-sourced lines. Adding a
+  tracked product opens `DevicePickerDialog`; a POS scan that matches no
+  barcode is looked up as an IMEI or serial (`use-pos-device-scan.ts`).
+  Device lines can't change quantity by +/-.
+- **Transfer** (`stock-transfer-units.ts`): `transferStock({ unitIds })` is
+  required for tracked products; one `transfer_out` per device, and the
+  destination gets a continuing row (`source_unit_id`, same identifiers,
+  `registered_via = 'transfer'`). `createDestProduct` copies `unit_tracking`.
+- **Returns** (`inventory-units-returns.ts`): `'return'` +1 per device, plus
+  `'adjustment'` −1 `Damage: …` for faulty ones, only for devices on that sale.
+- **Counts and attribution** (`inventory-units-attribution.ts`): a cycle-count
+  shortfall on a tracked product is written with `status =
+  'needs_attribution'`; `attributeShortfall()` ticks the missing devices as
+  `unit_attribution` pairs (+1 no unit, −1 unit; the batch nets to zero) and
+  marks the source `attributed`. `reassignSale()` moves a sold-twice exit to
+  the device that really left. `unit_attribution` is in
+  `HIDDEN_MOVEMENT_TYPES`.
+- **Online orders**: the fulfil dialog asks for each tracked line's devices
+  (`OnlineOrderDevicePicks`); a fast keystroke burst counts as a scan, a typed
+  number needs a manager other than the packer to confirm with their PIN. The
+  plan carries the device movements and `device_picks` (identifiers as
+  committed); recovery refuses with `SnapshotDevicesMissingError` when a
+  device hasn't reached this till.
+- **Units needing attention** (`DeviceAttentionPanel`, product details, for
+  `adjust_stock_counts`): "Which devices are missing?" for an open count
+  shortfall, and Reassign for a device recorded as sold twice.
+- **Identify and sell** (`inventory-units-identify.ts`): the device picker's
+  "New device?" field registers the number as `'pos'` on the oldest batch with
+  unregistered capacity and adds it as a pending line. `PendingDeviceStrip`
+  polls the device every 2 s, triggers one sync, and after 20 s (or offline)
+  offers Retry and Remove line, with Hold sale through the normal Hold button.
+  Only Pay waits: `guardPendingDevices` gates the checkout, and the writer
+  refuses a pending device anyway.
+- **Registration branch check** (`lib/units/branch-lookup.ts`): online, each
+  number is looked up at the business's other branches with a 2 s timeout
+  (`GET /app/inventory-units/lookup`); a live match blocks with "Transfer it
+  instead". Offline or slow, the check is skipped and the dialog says so.
+- **Receipts and reprints**: cart lines carry each pick's `label`; sale lines
+  get `device_identifiers` and `devices` from `attachDeviceIdentifiers()`
+  (`sale-line-devices.ts`, a separate query so a missing table never breaks a
+  receipt), and the receipt prints them under the line.
+- **Returns**: a device line in the return dialog shows `ReturnDeviceTicksRow`;
+  ticks set the quantity, "Faulty" sets the discard, and the mutation calls
+  `recordUnitReturns()`. Without ticks, `returnSaleLineDevices()` still returns
+  a whole line.
+- **Inventory > Find IMEI / serial** (`components/devices/`, hidden for
+  restaurants): Find (offline, with the device timeline across the transfer
+  chain) and Conflicts (online, `GET /app/inventory-units/conflicts`): fix
+  the number or remove the registration (synced, `edit_batch_details`, only
+  for a device here; removal refuses a device with movements), "Different
+  devices" for serials (`adjust_stock_counts`, note required), and "Record an
+  IMEI exception" for the owner only, with a PIN and a 20-character reason.
+- **Settings > Stock alerts > Device alerts** sets `stores.device_alert_emails`
+  (Owner / Owner and managers / Off).
+- **Online device holds** (Phase 2): every change to the fulfil dialog's
+  device picks is sent to `claim/allocate` first and kept only if the server
+  accepts it (`allocate` in `use-online-order-fulfilment.ts`); offline it is
+  refused without a request. The POS reads the last poll's
+  `allocated_unit_ids` (`lib/online-orders/reservations.ts`, straight from the
+  query cache) and refuses those devices in scans and the picker with "Being
+  packed for online order #… by … on …". That is display data up to 60 s old
+  and absent offline, so an offline till can still sell a held device; the
+  server raises a reservation incident, shown in Inventory > Find IMEI /
+  serial > Conflicts with a Close action for managers.
+- The count done screen lists tracked products that came up short, linking to
+  each product's Devices panel (`audit-device-shortfalls.tsx`).
+- Device writers use `atomically()` (`lib/db/atomically.ts`), which joins an
+  open transaction instead of queueing behind it.
 
 ## Publishing products to the online storefront
 

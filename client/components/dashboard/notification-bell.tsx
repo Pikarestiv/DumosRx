@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, type ComponentProps } from "react";
+import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -199,8 +200,12 @@ export function NotificationBell() {
   const handleNotificationClick = (notif: NotificationItem) => {
     void markAsRead(notif.id);
     setOpen(false);
-    if (notif.type === "online_order" || notif.title.includes("Online Order")) {
-      onOpen();
+    if (notif.onlineOrderId || notif.type === "online_order" || notif.title.includes("Online Order")) {
+      if (notif.storeId && storeProfile?.id && notif.storeId !== storeProfile.id) {
+        toast.info("This online order belongs to another of your stores. Switch store to handle it.");
+        return;
+      }
+      onOpen(notif.onlineOrderId ?? null);
     } else if (notif.link) {
       router.push(notif.link);
     } else {

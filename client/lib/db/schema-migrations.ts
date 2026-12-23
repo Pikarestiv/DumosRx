@@ -12,6 +12,7 @@ import { STORAGE_KEYS } from "@/lib/storage-keys";
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-schema-migrations-ts-L12
 export const STORE_SCOPED_TABLES = [
   "products",
+  "inventory_units",
   "product_addons",
   "stock_batches",
   "categories",
@@ -97,6 +98,9 @@ async function tryRun(adapter: DbAdapter, sql: string): Promise<void> {
 // Declarative table -> columns-to-ensure-exist list, consumed by runSyncColumnMigrations() below.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-schema-migrations-ts-L113
 const SYNC_COLUMN_MIGRATIONS: { table: string; columns: string[] }[] = [
+  { table: "products", columns: ["unit_tracking TEXT"] },
+  { table: "stock_movements", columns: ["inventory_unit_id TEXT"] },
+  { table: "stores", columns: ["device_alert_emails TEXT"] },
   {
     table: "products",
     columns: [
@@ -812,6 +816,13 @@ async function clearLegacyTransactionsOnce(
 // Every index the local read paths depend on (see docs/LOCAL_DB_INDEXES.md for which query each one serves).
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-schema-migrations-ts-L873
 const READ_PATH_INDEXES = [
+  `CREATE INDEX IF NOT EXISTS idx_inventory_units_product_id ON inventory_units(product_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_inventory_units_stock_batch_id ON inventory_units(stock_batch_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_inventory_units_imei_1 ON inventory_units(imei_1)`,
+  `CREATE INDEX IF NOT EXISTS idx_inventory_units_imei_2 ON inventory_units(imei_2)`,
+  `CREATE INDEX IF NOT EXISTS idx_inventory_units_serial_number ON inventory_units(serial_number)`,
+  `CREATE INDEX IF NOT EXISTS idx_inventory_units_source_unit_id ON inventory_units(source_unit_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_stock_movements_inventory_unit_id ON stock_movements(inventory_unit_id)`,
   `CREATE INDEX IF NOT EXISTS idx_stock_batches_product_id ON stock_batches(product_id)`,
   `CREATE INDEX IF NOT EXISTS idx_sale_items_sale_id ON sale_items(sale_id)`,
   `CREATE INDEX IF NOT EXISTS idx_returns_sale_id ON returns(sale_id)`,

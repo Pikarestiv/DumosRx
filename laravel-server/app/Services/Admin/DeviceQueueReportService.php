@@ -27,6 +27,7 @@ class DeviceQueueReportService
         'draft_locked',
         'version_conflict',
         'stale_timestamp',
+        'online_order_duplicate',
         'sync_disabled',
         'sync_throttled',
         'store_limit_exceeded',

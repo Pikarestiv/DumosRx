@@ -42,6 +42,7 @@ const PUSH_ORDER_RANK: Record<string, number> = {
   categories: 0,
   products: 1,
   product_addons: 2,
+  inventory_units: 2,
   sales: 3,
   sale_services: 4,
   sale_item_batches: 6,

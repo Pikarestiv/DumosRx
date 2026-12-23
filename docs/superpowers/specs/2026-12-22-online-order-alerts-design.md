@@ -467,7 +467,7 @@ sequenceDiagram
 | Receive orphan and duplicate alerts | Owner and `manage_online_store` holders |
 
 - **Who is checked:** the server checks the user named in `X-Acting-User-Id`, if they belong to the store, and otherwise the token user. The header is asserted by the client, so this is defence in depth against stale or buggy clients, not a boundary against a tampered one. Per-cashier tokens are out of scope (D-13).
-- **Rollout:** `OnlineOrderPermissionGate` (pattern of `LegacySaleWithoutStockGate`) logs would-be denials in R1. It enforces 403 for `X-App-Version >= INTRODUCED_IN` after 2 weeks of clean logs. Legacy callers stay log-only until the shims retire (section 10).
+- **Rollout:** superseded 2026-12-23. Every check enforces 403 from the start, for every caller. No store took online orders yet and the PWA reports `0.0.43` for every build, so a log-only phase keyed on `X-App-Version` protected no one and could never switch on.
 
 ## 9. Interface for device reservations (for the device-tracking design to align to)
 

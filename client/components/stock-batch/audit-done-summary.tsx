@@ -1,4 +1,5 @@
 import { CheckCircle2 } from "lucide-react";
+import { AuditDeviceShortfalls } from "./audit-device-shortfalls";
 
 export function AuditDoneSummary({ counted, adjusted }: { counted: number; adjusted: number }) {
   return (
@@ -10,6 +11,7 @@ export function AuditDoneSummary({ counted, adjusted }: { counted: number; adjus
       <div className="text-[13px] text-muted-foreground mb-6">
         {counted} items counted · {adjusted} adjusted
       </div>
+      {adjusted > 0 && <AuditDeviceShortfalls />}
     </div>
   );
 }

@@ -38,6 +38,7 @@ class BackfillStoreIds extends Command
         'loyalty_transactions' => [['customers', 'customer_id']],
         'customer_payments' => [['customers', 'customer_id']],
         'services' => [],
+        'inventory_units' => [['products', 'product_id']],
         'requested_products' => [],
     ];
 

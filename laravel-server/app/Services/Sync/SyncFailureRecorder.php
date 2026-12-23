@@ -20,6 +20,7 @@ class SyncFailureRecorder
         'version_conflict',
         'stale_timestamp',
         'email_in_use',
+        'online_order_duplicate',
         // Whole-request outcomes (PG-18). These never reach the per-change
         // loop, so without them a store that syncs nothing contributes
         // nothing and the platform success rate reads 100%.

@@ -23,6 +23,7 @@ import {
   transferStock,
   type TransferableProductRow,
 } from "@/lib/db/queries/stock-transfers";
+import { TransferDevicePicker } from "./transfer-device-picker";
 
 export interface TransferStockInitialPrefill {
   sourceStoreId: string;
@@ -139,6 +140,7 @@ export function TransferStockDialog({
     [products, productId],
   );
 
+  const [unitIds, setUnitIds] = useState<string[]>([]);
   const quantityNum = Number(quantity);
   const quantityValid = Number.isFinite(quantityNum) && quantityNum > 0;
   const exceedsAvailable =
@@ -167,6 +169,7 @@ export function TransferStockDialog({
         performedBy: user?.id ?? null,
         reason: reason.trim() || undefined,
         initiatedByRole: user?.role,
+        unitIds: unitIds.length ? unitIds : undefined,
       });
       toast.success(
         `Transferred ${result.quantityTransferred} unit(s) of ${selectedProduct?.name ?? "product"}`,
@@ -287,6 +290,7 @@ export function TransferStockDialog({
           />
         </div>
 
+        <TransferDevicePicker productId={productId} sourceStoreId={sourceStoreId} value={unitIds} onChange={(ids) => { setUnitIds(ids); setQuantity(ids.length ? String(ids.length) : ""); }} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="transfer-quantity">Quantity</Label>
           <Input

@@ -17,11 +17,14 @@ class AdminStoreDeletionService
     private const OWNER_SCOPED_TABLES = [
         'subscriptions' => 'user_id',
         'payment_transactions' => 'user_id',
+        'inventory_unit_identifiers' => 'owner_user_id',
+        'inventory_unit_conflicts' => 'owner_user_id',
     ];
 
     public function __construct(
         private ForeignKeyCascadeEmulator $cascades,
         private PurgedUserRowSweeper $userRows,
+        private StoreDevicePurger $devices,
     ) {}
 
     public function archiveStore(string $storeId, ?string $reason, User $actor): ?Store
@@ -153,12 +156,18 @@ class AdminStoreDeletionService
             && array_values(array_diff($ownedStoreIds, [$store->id])) === [];
 
         $storeScopedTables = $this->storeScopedTables();
+        $deviceKeys = $this->devices->keysOf($store->id);
+        $deviceRows = $this->devices->purge($store->id);
 
         foreach ($storeScopedTables as $table) {
             $count = DB::table($table)->where('store_id', $store->id)->delete();
             if ($count > 0) {
                 $removed[$table] = $count;
             }
+        }
+        $removed += $deviceRows;
+        if ($ownerId && ! $ownerIsSolelyThisStore) {
+            $this->devices->resettle($ownerId, $deviceKeys);
         }
 
         $this->purgeLegacyCashierSales($staffIds, $ownerId, $removed);
@@ -292,7 +301,7 @@ class AdminStoreDeletionService
             ->delete();
     }
 
-    /** @return string[] */
+    /** @return list<string> */
     private function storeScopedTables(): array
     {
         $tables = [];

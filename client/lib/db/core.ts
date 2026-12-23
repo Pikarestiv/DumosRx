@@ -1019,6 +1019,7 @@ if (typeof window !== "undefined" && process.env.NODE_ENV === "development") {
 // Shared by resetDatabase() and clearDatabaseForNewStore() so the two can't
 // drift (client/AGENTS.md, "Backup, restore, wipes and diagnostics").
 const LOCAL_WIPE_TABLES = [
+  "inventory_units",
   "prescription_items",
   "prescriptions",
   "return_items",

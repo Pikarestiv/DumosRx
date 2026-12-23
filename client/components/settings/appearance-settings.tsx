@@ -4,6 +4,7 @@ import { Theme } from "@/components/theme-provider";
 import { ThemeAppearanceCard } from "./theme-appearance-card";
 import { SidebarPreferencesCard } from "./sidebar-preferences-card";
 import { TimeFormatCard } from "./time-format-card";
+import { OnlineOrderChimeCard } from "./online-order-chime-card";
 
 interface AppearanceSettingsProps {
   theme: string | undefined;
@@ -17,6 +18,7 @@ export function AppearanceSettings({ theme, setTheme, activeTheme, setAppTheme }
     <div className="space-y-6">
       <ThemeAppearanceCard theme={theme} setTheme={setTheme} activeTheme={activeTheme} setAppTheme={setAppTheme} />
       <TimeFormatCard />
+      <OnlineOrderChimeCard />
       <SidebarPreferencesCard />
     </div>
   );

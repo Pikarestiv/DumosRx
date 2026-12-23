@@ -66,6 +66,7 @@ trait CountsSyncedTableRows
         'loyalty_redemption_options',
         'permission_groups',
         'product_addons',
+        'inventory_units',
     ];
 
     /**

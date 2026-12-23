@@ -11,6 +11,7 @@ import { StockBatchMetrics } from "./stock-batch-metrics";
 import { formatMetricCurrency } from "@/lib/utils";
 import { useStockBatchManagement } from "@/lib/hooks/use-stock-batch-management";
 import { useStore } from "@/lib/context/store-context";
+import { DeviceToolsButton } from "@/components/devices/device-tools-button";
 
 export function StockBatchManagement({
   currentTab = "overview",
@@ -39,6 +40,7 @@ export function StockBatchManagement({
           />
 
           {/* Desktop: shown as the header's secondary action (see dashboard-page-routes.ts's inventory routes). — docs/CLIENT_COMMENTS.md#block-components-stock-batch-stock-batch-management-tsx-L38 */}
+          <DeviceToolsButton />
           {canPerformStockAudit && (
             <Button className="md:hidden" onClick={() => setIsAuditing(true)}>
               Start Audit

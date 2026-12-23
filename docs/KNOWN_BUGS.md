@@ -41,23 +41,17 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
-#### A-471. `laravel-server/` — the storefront offers the same units again between an online order being fulfilled and its sale reaching the cloud
-
-- **Found:** 2026-12-22, tracing `placeOrder()` for the online-order alerts spec (`docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`, section 4A, R-1).
-- **What's wrong:** `StorefrontCheckoutService` counts only `pending` orders as reserved (`:38-42`). Fulfilling moves the order out of `pending`, but the stock movements only land when the till pushes its sale, so for seconds normally, hours if the till is offline, and forever for an orphaned fulfilment, the same units are offered to another customer.
-- **Fix:** keep counting fulfilled orders with no recorded sale as reserved, with a cutoff; planned in online-order R1.
-
-#### A-472. `laravel-server/` — expired batches count as available stock on the storefront
-
-- **Found:** 2026-12-22, same trace (R-2).
-- **What's wrong:** `availableQuantity()` sums every batch with no expiry filter, while the till's fulfil check (`findOnlineOrderStockGaps`) excludes expired batches, so a customer can buy stock that exists only in expired batches and the till then shows a shortfall.
-- **Fix, if wanted:** exclude expired batches for expiry-tracked products, after confirming the rule against `getBatchesForProduct`.
-
 #### A-473. `laravel-server/` — storefront availability counts store-less batches in every branch (to check)
 
 - **Found:** 2026-12-22, same trace (R-3).
-- **What's wrong:** `availableQuantity()` uses `orWhereNull('store_id')` (`:35`), so legacy batches with no store would be counted by every branch's storefront.
-- **Fix, if wanted:** check whether any NULL-store batches remain after the `StorelessProductAttributor` repairs; if none, drop the clause, otherwise attribute them first.
+- **What's wrong:** `availableQuantity()` uses `orWhereNull('store_id')`, so legacy batches with no store would be counted by every branch's storefront.
+- **Still open (2026-12-23):** A-471 and A-472 were fixed in the same function, but this needs a read-only production count of `stock_batches` rows with `store_id IS NULL` and positive quantity before choosing between dropping the clause and attributing them first. Dropping it blind would show store-less products as out of stock online.
+
+#### A-476. `laravel-server/` — second sales for one online order recorded before the duplicate guard may already be in the cloud
+
+- **Found:** 2026-12-23, shipping the online-order duplicate guard (online-order design section 10).
+- **What's wrong:** before 2026-12-23 two tills could both fulfil one online order (each wrote a local sale before the server's 409). The second `sales` row failed its unique `transaction_number` at push, but its `sale_items` and `stock_movements` were separate changes and were probably accepted, deducting stock twice in the cloud. The guard now refuses all of them, and phantom repair removes a refused duplicate from the till, but neither touches rows that landed earlier.
+- **Fix, if wanted:** support investigates per store: `stock_movements` with `movement_type = 'sale'` whose `reference_id` has no `sales` row, grouped by store, and the push failure logs for `ONL-` unique violations; reverse each confirmed orphan movement with an audited adjustment.
 
 #### A-377. `client/` — two tills counting the same store offline can both post a cycle-count correction for the same product
 

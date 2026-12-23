@@ -1,6 +1,5 @@
-import { StorefrontApiClient } from "./client-storefront";
+import { OnlineOrdersApiClient } from "./client-online-orders";
 import type { StoreOption, FleetStore, FleetStorePayload, FleetStats, WidgetSnapshotResponse } from "@/lib/types/store";
-import type { OnlineOrder } from "@/lib/types/online-order";
 import type {
   SubscriptionStatus,
   PaymentPayload,
@@ -12,7 +11,7 @@ import type {
 
 // Fleet (multi-store management), subscription/billing, notifications, online orders, and account-deletion endpoints — split out from ApiClien…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#api-client-fleet-billing-ts-L13
-export class FleetBillingApiClient extends StorefrontApiClient {
+export class FleetBillingApiClient extends OnlineOrdersApiClient {
   // Stores
   async getStores() {
     return this.request<StoreOption[]>("/stores");
@@ -137,24 +136,6 @@ export class FleetBillingApiClient extends StorefrontApiClient {
   async markAllNotificationsRead() {
     return this.request<unknown>("/alerts/read-all", {
       method: "POST",
-    });
-  }
-
-  // Online Orders
-  async getOnlineOrders() {
-    return this.request<{ orders?: OnlineOrder[] }>("/app/online-orders");
-  }
-
-  async markOnlineOrderReady(id: string) {
-    return this.request<{ order: OnlineOrder; emailed: boolean }>(`/app/online-orders/${id}/ready`, { method: "POST" });
-  }
-
-  // payment_confirmed is explicit because the server no longer infers payment from fulfilment alone:
-  // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-api-client-fleet-billing-ts-L147
-  async fulfillOnlineOrder(id: string) {
-    return this.request<unknown>(`/app/online-orders/${id}/fulfill`, {
-      method: "POST",
-      body: JSON.stringify({ status: "fulfilled", payment_confirmed: true }),
     });
   }
 

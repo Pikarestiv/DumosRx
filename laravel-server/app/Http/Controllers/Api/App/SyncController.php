@@ -128,6 +128,7 @@ class SyncController extends Controller
         $conflicts = app(PushConflictResolver::class);
         $rowWriter = app(PushRowWriter::class);
         $normalizer = app(PushPayloadNormalizer::class);
+        $deviceChecks = new \App\Services\Sync\DevicePushChecks;
         $currentUser = $request->user();
         $currentStoreId = $currentUser ? $this->ownership()->resolvePushStoreId($request, $currentUser) : null;
         UserDeviceTracker::touch($request, $currentUser, $currentStoreId);
@@ -205,6 +206,7 @@ class SyncController extends Controller
                     $clientNamedStoreId = ! empty($payload['store_id']);
 
                     $payload = $normalizer->normalizePushPayload($request, $change, $payload, $currentStoreId, $currentUser, $isSuperAdmin, $allowedStoreIds, $allowedUserIds, $ownerId);
+                    $payload = $deviceChecks->normalize($change['table_name'], $payload);
                     if ($change['table_name'] === 'purchase_orders') {
                         $payload = $lockFence->prepareOrderPayload($payload);
                     }
@@ -242,6 +244,13 @@ class SyncController extends Controller
                             'record_id' => $recordId,
                             'reason' => 'draft_locked',
                         ];
+
+                        continue;
+                    }
+
+                    if ($deviceRefusal = $deviceChecks->refusal($change, $payload, $recordId, $request, $currentUser, $isSuperAdmin, $allowedStoreIds, $currentStoreId)) {
+                        DB::commit();
+                        $failed[] = ['id' => $change['id'] ?? null, 'table_name' => $change['table_name'], 'record_id' => $recordId, 'reason' => $deviceRefusal];
 
                         continue;
                     }
@@ -598,6 +607,7 @@ class SyncController extends Controller
                     $crossStoreGuard->commitChange($restamper);
                     $storelessProducts->commitChange();
                     $restamper->commitChange();
+                    $deviceChecks->accepted($change['table_name'], $payload, $recordId);
                     $processed++;
                     DB::commit();
                 } catch (\Exception $e) {
@@ -622,6 +632,7 @@ class SyncController extends Controller
             }
 
             $deltaApplier->applyStockBatchDeltas($stockBatchDeltas, $failed, $isSuperAdmin ? null : $allowedStoreIds, $stockBatchInbound);
+            $deviceChecks->settle();
 
             $firstSyncedStore = $activity->touchStoreLastSyncAt($request);
 
@@ -719,7 +730,7 @@ class SyncController extends Controller
         $changes = [];
         $hasMore = [];
         $serverTimestamp = now()->subSeconds(self::PULL_WATERMARK_LAG_SECONDS)->toIso8601String();
-        $tables = ['products', 'stock_batches', 'categories', 'customers', 'suppliers', 'sales', 'sale_items', 'sale_item_batches', 'services', 'sale_services', 'return_services', 'stores', 'users', 'stock_movements', 'purchase_orders', 'purchase_order_items', 'expenses', 'payment_accounts', 'requested_products', 'supplier_payments', 'returns', 'return_items', 'prescriptions', 'prescription_items', 'loyalty_tiers', 'loyalty_redemption_options', 'stock_audits', 'held_transactions', 'loyalty_transactions', 'customer_payments', 'audit_logs', 'permission_groups'];
+        $tables = ['products', 'stock_batches', 'categories', 'customers', 'suppliers', 'sales', 'sale_items', 'sale_item_batches', 'services', 'sale_services', 'return_services', 'stores', 'users', 'stock_movements', 'purchase_orders', 'purchase_order_items', 'expenses', 'payment_accounts', 'requested_products', 'supplier_payments', 'returns', 'return_items', 'prescriptions', 'prescription_items', 'loyalty_tiers', 'loyalty_redemption_options', 'stock_audits', 'held_transactions', 'loyalty_transactions', 'customer_payments', 'audit_logs', 'permission_groups', 'inventory_units'];
 
         $tables = LegacyServicesPullGate::tables($tables, $request->header('X-App-Version'));
 
@@ -928,6 +939,7 @@ class SyncController extends Controller
             'loyalty_transactions' => \App\Models\LoyaltyTransaction::class,
             'customer_payments' => \App\Models\CustomerPayment::class,
             'product_addons' => ProductAddon::class,
+            'inventory_units' => \App\Models\InventoryUnit::class,
         ];
 
         return $map[$tableName] ?? null;

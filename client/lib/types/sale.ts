@@ -74,6 +74,8 @@ export interface SaleWithDetails extends Sale {
  * with the product name and cumulative returned quantity for that line. */
 export interface SaleItemDetail {
   id: string;
+  device_identifiers?: string | null;
+  devices?: { id: string; label: string; out: boolean }[];
   sale_id: string;
   product_id: string;
   parent_line_id?: string | null;

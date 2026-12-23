@@ -2,51 +2,21 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Concerns\ScopesToTenant;
+use App\Http\Controllers\Concerns\ResolvesOnlineOrderStore;
 use App\Http\Controllers\Controller;
-use App\Models\Notification;
 use App\Models\OnlineOrder;
-use App\Models\Store;
-use App\Models\User;
+use App\Services\OnlineOrders\OnlineOrderActor;
+use App\Services\OnlineOrders\OnlineOrderColumns;
+use App\Services\OnlineOrders\OnlineOrderPresenter;
+use App\Services\OnlineOrders\OnlineOrderTransitions;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use OpenApi\Attributes as OA;
 
 class OnlineOrderController extends Controller
 {
-    use ScopesToTenant;
+    use ResolvesOnlineOrderStore;
 
     private const MAX_ORDERS_PER_PAGE = 50;
-
-    /**
-     * Which store this request's online orders belong to. A store owner's
-     * own `users.store_id` column is deliberately always null (they "have"
-     * a store only via `stores.user_id`, not `users.store_id` — see
-     * `User::employerStore()`'s doc block) — gating on `$user->store_id`
-     * directly, as both endpoints below used to, always failed with "No
-     * store associated" for an owner, who is exactly who this endpoint is
-     * for. Resolves the same way `SyncOwnershipResolver::resolvePushStoreId` does:
-     * `X-Store-Id` when present and owned by the caller's tenant (letting a
-     * multi-store owner pick which store's orders they're viewing/
-     * fulfilling), else the caller's own `store_id` (staff), else their
-     * first owned store.
-     */
-    private function resolveOrderStoreId(Request $request): ?string
-    {
-        $user = $request->user();
-        $ownerId = $this->tenantOwnerId($request);
-
-        $requestedStoreId = $request->header('X-Store-Id');
-        if ($requestedStoreId) {
-            $owns = Store::where('id', $requestedStoreId)->where('user_id', $ownerId)->exists();
-            if ($owns) {
-                return $requestedStoreId;
-            }
-        }
-
-        return $user->store_id ?? Store::where('user_id', $ownerId)->value('id');
-    }
 
     #[OA\Get(
         path: '/app/online-orders',
@@ -77,10 +47,6 @@ class OnlineOrderController extends Controller
             'status' => 'sometimes|in:pending,packed,fulfilled,cancelled',
         ]);
 
-        // Bounded per .agents/AGENTS.md §8: this used to return every order the
-        // store had ever received, with items and products eager-loaded, and
-        // the POS modal rendered all of them. A deeper history needs a real
-        // paginated view rather than a bigger page.
         $orders = OnlineOrder::with(['items.product', 'serviceItems.service'])
             ->where('store_id', $storeId)
             ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('order_status', $status))
@@ -89,11 +55,27 @@ class OnlineOrderController extends Controller
             ->get();
 
         $hasMore = $orders->count() > self::MAX_ORDERS_PER_PAGE;
+        $legacyCaller = ! filled($request->header('X-App-Version'));
+        $presenter = app(OnlineOrderPresenter::class);
 
-        return response()->json([
-            'orders' => $orders->take(self::MAX_ORDERS_PER_PAGE)->values(),
+        $body = [
+            'orders' => $presenter->present($orders->take(self::MAX_ORDERS_PER_PAGE), $legacyCaller),
             'has_more' => $hasMore,
-        ]);
+        ];
+
+        if (! $legacyCaller && OnlineOrderColumns::exist()) {
+            $awaiting = OnlineOrder::where('store_id', $storeId)
+                ->where('order_status', 'fulfilled')
+                ->whereNull('sale_recorded_at')
+                ->whereNotNull('fulfilled_at')
+                ->orderBy('fulfilled_at')
+                ->limit(self::MAX_ORDERS_PER_PAGE)
+                ->get();
+            $body['awaiting_sale'] = $presenter->present($awaiting, false);
+            $body['server_time'] = now()->toIso8601String();
+        }
+
+        return response()->json($body);
     }
 
     #[OA\Post(
@@ -105,6 +87,7 @@ class OnlineOrderController extends Controller
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [
             new OA\Response(response: 200, description: 'Marked ready; `emailed` says whether a customer email was sent'),
+            new OA\Response(response: 403, description: 'Missing process_sales'),
             new OA\Response(response: 404, ref: '#/components/responses/NotFound'),
             new OA\Response(response: 409, description: 'Order is no longer pending'),
         ],
@@ -117,6 +100,7 @@ class OnlineOrderController extends Controller
         }
 
         $order = OnlineOrder::with('store')->where('store_id', $storeId)->findOrFail($id);
+        OnlineOrderActor::resolve($request, $order->store)->authorize('process_sales');
 
         if ($order->order_status !== 'pending') {
             return response()->json(['message' => "This order is already {$order->order_status}.", 'order' => $order], 409);
@@ -162,22 +146,24 @@ class OnlineOrderController extends Controller
             new OA\Response(response: 422, ref: '#/components/responses/ValidationError'),
         ],
     )]
-    public function markFulfilled(Request $request, $id, \App\Services\Payment\PaymentService $paymentService, \App\Services\Storefront\StorefrontOrderNotifier $notifier)
+    public function markFulfilled(Request $request, $id, OnlineOrderTransitions $transitions)
     {
-        $user = Auth::user();
         $storeId = $this->resolveOrderStoreId($request);
         if (! $storeId) {
             return response()->json(['error' => 'No store associated'], 400);
         }
 
-        OnlineOrder::where('store_id', $storeId)->findOrFail($id);
+        $order = OnlineOrder::with('store')->where('store_id', $storeId)->findOrFail($id);
 
         $validated = $request->validate([
             'status' => 'required|in:fulfilled,cancelled',
             'payment_confirmed' => 'sometimes|boolean',
         ]);
 
-        [$order, $transitioned] = $this->commitTransition($storeId, $id, $validated);
+        $actor = OnlineOrderActor::resolve($request, $order->store);
+        $actor->authorize($validated['status'] === 'cancelled' ? 'void_refund_sales' : 'process_sales');
+
+        [$order, $transitioned] = $transitions->commit($storeId, $id, $validated, $actor);
 
         if (! $transitioned) {
             return response()->json([
@@ -186,133 +172,15 @@ class OnlineOrderController extends Controller
             ], 409);
         }
 
-        if ($validated['status'] === 'cancelled' && $order->payment_status === 'paid') {
-            $this->refundOrFlag($order, $storeId, $paymentService);
-        }
-
         if ($validated['status'] === 'cancelled') {
-            $notifier->cancelled($order->refresh(), $order->store);
+            $transitions->afterCancel($order, $storeId);
         }
 
-        // Mark related notifications as read
-        Notification::where('user_id', $user->id)
-            ->where('type', 'online_order')
-            ->where('message', 'like', "%Order #{$order->id}%")
-            ->update(['is_read' => true]);
+        $transitions->markNotificationsRead($order, $validated['status'] === 'fulfilled' ? null : $actor->user->id);
 
         return response()->json([
             'message' => 'Order updated successfully',
             'order' => $order,
         ]);
-    }
-
-    /**
-     * The pending-only transition, committed under a row lock before any
-     * provider call is made. Two concurrent cancels of the same order would
-     * otherwise both read `pending`, both write `cancelled` and both refund —
-     * a double payout, or a correct refund flagged as still owed when the
-     * provider rejects the second (A-82). Returns the row plus whether this
-     * caller is the one that actually moved it; the loser gets a 409 and never
-     * reaches the provider. Fulfilment is not by itself evidence of payment (a
-     * `transfer` order may never have had its transfer confirmed, `in_store` is
-     * collected at handover), so `payment_confirmed` has to say so.
-     */
-    private function commitTransition(string $storeId, string $id, array $validated): array
-    {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($storeId, $id, $validated) {
-            $order = OnlineOrder::where('store_id', $storeId)
-                ->where('id', $id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($order->order_status !== 'pending') {
-                return [$order, false];
-            }
-
-            $order->order_status = $validated['status'];
-
-            if ($validated['status'] === 'cancelled') {
-                $order->cancel_reason = 'store';
-            }
-
-            if ($validated['status'] === 'fulfilled' && ($validated['payment_confirmed'] ?? false)) {
-                $order->payment_status = 'paid';
-            }
-
-            $order->save();
-
-            return [$order, true];
-        });
-    }
-
-    /**
-     * Cancelling an order whose money was already taken leaves an
-     * obligation behind. Refund via Paystack when there's a reference to
-     * refund; otherwise (in_store/transfer, or Paystack itself rejecting the
-     * refund) fall back to the log-and-notify flag rather than pretending
-     * it's handled. See docs/superpowers/specs/2026-09-26-storefront-
-     * paystack-subaccounts-design.md - a refund on an already-settled
-     * subaccount transaction comes out of DumosRx's own Paystack balance,
-     * accepted as a v1 cost rather than clawed back.
-     */
-    private function refundOrFlag(OnlineOrder $order, string $storeId, \App\Services\Payment\PaymentService $paymentService): void
-    {
-        if ($order->payment_method === 'paystack' && $order->paystack_reference) {
-            $result = $paymentService->refundTransaction($order->paystack_reference, 'paystack');
-
-            if ($result['success']) {
-                \Illuminate\Support\Facades\DB::transaction(fn () => $order->update(['payment_status' => 'refunded']));
-
-                if (! ($result['already_refunded'] ?? false)) {
-                    $this->notifyStore($order, $storeId, 'Refunded', "Online order #{$order->id} ({$order->total_amount}) was refunded to {$order->customer_name}.");
-                }
-
-                return;
-            }
-
-            Log::warning('Paystack refund failed for cancelled online order', [
-                'online_order_id' => $order->id,
-                'paystack_reference' => $order->paystack_reference,
-                'message' => $result['message'],
-            ]);
-        }
-
-        $this->flagRefundRequired($order, $storeId);
-    }
-
-    private function notifyStore(OnlineOrder $order, string $storeId, string $title, string $message): void
-    {
-        $storeUserIds = User::where('store_id', $storeId)
-            ->orWhereIn('id', Store::where('id', $storeId)->select('user_id'))
-            ->pluck('id');
-
-        Notification::bulkCreateFor($storeUserIds, [
-            'title' => $title,
-            'message' => $message,
-            'type' => 'online_order',
-        ]);
-    }
-
-    /**
-     * Fallback when a real Paystack refund wasn't possible or was rejected:
-     * makes the obligation loud instead of silent - a log line for
-     * reconciliation and a notification every user of the store sees.
-     */
-    private function flagRefundRequired(OnlineOrder $order, string $storeId): void
-    {
-        Log::warning('Cancelled online order requires a refund', [
-            'online_order_id' => $order->id,
-            'store_id' => $storeId,
-            'payment_method' => $order->payment_method,
-            'paystack_reference' => $order->paystack_reference,
-            'total_amount' => (string) $order->total_amount,
-        ]);
-
-        $this->notifyStore(
-            $order,
-            $storeId,
-            'Refund required',
-            "Cancelled online order #{$order->id} was already paid ({$order->total_amount}). Refund {$order->customer_name} manually.",
-        );
     }
 }

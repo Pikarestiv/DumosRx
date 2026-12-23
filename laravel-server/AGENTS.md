@@ -1692,6 +1692,204 @@ Despite the name, the gate does not read `X-App-Version`: it runs on every push 
 
 **Retire it** once no active device reports an `X-App-Version` below `0.0.42`: delete `LegacyServicesReturnGate`, its invocation in `normalizePushPayload()`, and `tests/Feature/LegacyServicesReturnGateTest.php`.
 
+## Online-order claims, snapshots and the duplicate guard (2026-12-23)
+
+Design: `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`
+(R1). Code: `app/Services/OnlineOrders/`, `OnlineOrderFulfilmentController`,
+`OnlineOrderDuplicateSaleController`, migration
+`2026_12_23_000001_add_fulfilment_claims_to_online_orders`.
+
+- **Claim lease.** `claim` / `claim/renew` / `claim/release` /
+  `claim/takeover` lock the `online_orders` row. A claim is live iff
+  `claim_token IS NOT NULL AND claim_expires_at >= now()`; nothing runs on
+  expiry. Lease 300 s from `now()` (PHP clock, never MySQL `NOW()`), renew
+  sets `min(now + 300, claimed_at + 1800)` and answers `claim_hold_limit` once
+  expiry already equals the hold end. A dead token never revives
+  (`claim_expired`), a foreign token is `claim_lost`, and a same user and
+  device re-claim mints a new token. `fulfilment_sale_id` is minted once.
+  Renewals are not written to `activity_logs` (one row a minute per open
+  dialog); claim, takeover, release, complete, cancel, recover, resume and
+  duplicate repair are.
+- **`complete`** checks, in order: replay (`fulfilled` with
+  `fulfilled_claim_token = token` returns the stored snapshot), `not_pending`,
+  `claim_lost`, `claim_expired`, then `FulfilmentSnapshotValidator` (422
+  `invalid_snapshot`). The validator compares the snapshot with the order
+  (sale id and `ONL-` number, store on every row, product lines by
+  product/quantity/unit price, services, totals, children belonging to the
+  sale, 256 KB, 50 lines) and refuses a batch that exists in another store. It
+  accepts a batch id the cloud has not received yet; the push authorizer
+  (A-287) still guards the movement when it lands. It never recomputes FEFO,
+  cost, tax or discounts. The stored snapshot gets `claim_token_hash`.
+- **Recording.** `Sale::created` stamps `sale_recorded_at` on the order whose
+  `fulfilment_sale_id` matches, or whose id follows `ONL-` (legacy), in the
+  sale's own store only, so another tenant's `ONL-` number never marks it. The
+  storefront keeps counting a `fulfilled` order with `sale_recorded_at` null as
+  reserved for `dumos.storefront.unrecorded_reservation_hours` (24) after
+  `fulfilled_at` (A-471). `sale_state` (`awaiting` under 10 minutes,
+  `orphaned`, `recorded`, `none`) is computed on read; orders fulfilled before
+  this migration have no `fulfilled_at` and read `none`.
+  `storefront:alert-orphaned-sales` (every 5 minutes) notifies the owner and
+  `manage_online_store` holders once per orphan (`orphan_notified_at`).
+- **Recovery.** `recover` is owner or `manage_online_store` (enforced);
+  `resume` is `process_sales` from `fulfilled_device_id` only. Both hand out
+  the stored snapshot; the till writes it with the original ids, so a second
+  copy is a resent insert and moves stock once.
+- **Permissions.** `OnlineOrderActor` honours `X-Acting-User-Id` only when the
+  token user is the store's till account (the owner, or a `store_owner` /
+  `admin` / `super_admin` login), because that is how a shared till signs
+  staff in by PIN, and only for a user of that store or its owner. A staff
+  member's own login ignores the header. The header can lower powers, never
+  raise them: `can()` needs the acting user and the token user to hold the
+  permission, and owner-only checks (`isOwner()`, the IMEI exception) need the
+  token to be the owner too. A typed IMEI confirmation is only accepted from a
+  till account, where the manager's PIN was checked. Staff permission groups
+  decide before roles, as in `StockBatchWriteGuard`.
+- **Old-app shims (retire on the device version census, design section 10
+  rollout steps 4 and 5).** A list call without `X-App-Version` sees a live
+  claim as `packed` (display only) and gets no claim fields. Legacy `/fulfill`
+  gets 409 `claimed` under any live claim, and otherwise stamps
+  `fulfilled_at`/`fulfilled_by_user_id`/`fulfilled_device_*` but no snapshot.
+  `ExpireUnpaidOnlineOrders` skips orders with a live claim.
+- **Duplicate guard at push.** `OnlineOrderDuplicateSaleGuard` (one per push)
+  refuses a `sales` INSERT whose `transaction_number` is `ONL-{order}`, for an
+  order in the sale's own store, when the order's authoritative sale is a different id: `fulfilment_sale_id` for
+  a claim-completed order, else the first `ONL-` sale already stored. It
+  records the sale in `online_order_duplicate_sales` (server-only; a table
+  rather than the spec's `duplicate_sale_ids` JSON column so child checks are
+  indexed), notifies the owner and managers once, and refuses that sale's
+  `sale_items`, `sale_services`, `sale_item_batches` and `stock_movements`
+  (`reference_id`) in that and later pushes, all with reason
+  `online_order_duplicate`. Keep this guard after the shims retire.
+  `duplicate-sales/{id}/verify` refuses with `sale_is_real` when the cloud
+  holds the sale; `repaired` stamps once and logs.
+- **Rollout tolerance.** Code reachable from old paths (sale hook, guard,
+  presenter, reservation query, notification stamping) checks
+  `OnlineOrderColumns::exist()` so it runs before the migration does.
+- **Claim refuses `sale_exists`** when a sale for the order already reached
+  the cloud while it is still `pending` (an old app recorded it and its
+  `/fulfill` never arrived), because a claimed sale would then be refused as a
+  duplicate.
+
+## Individual devices: identity settlement and push rules (2026-12-23)
+
+Design: `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`
+(sections 4, 7, 8). Migration `2026_12_23_000002_create_inventory_units_tables`
+adds `inventory_units` (synced), the server-only `inventory_unit_identifiers`
+(unique `(owner_user_id, kind, value)`, one claim row per identifier per
+business) and `inventory_unit_conflicts` (identity conflicts and sold-twice
+incidents, `open_key` unique while open), plus `products.unit_tracking`,
+`stock_movements.inventory_unit_id` and `stores.device_alert_emails`.
+
+- **Serials fold accents and case** (`UnitIdentifiers::serial`, `Str::ascii`
+  then upper case; the client mirrors it with NFKD), matching how
+  `utf8mb4_unicode_ci` compares them, so the claim row's unique key and the
+  app agree.
+- **Push never refuses a device for its identity.** `InventoryUnitPushRules`
+  (one per push) strips `identity_status` / `identity_conflict_id`, normalises
+  identifiers (`UnitIdentifiers`), and refuses only: a row with no
+  identifier (`invalid`), a change of `store_id` / `product_id` /
+  `stock_batch_id` (`forbidden`), a movement naming another business's device
+  (`forbidden`), and permissions (`permission_denied`: registering outside a
+  sale needs `receive_purchase_orders` / `adjust_stock_counts` /
+  `manage_products`, `'pos'` / `'return'` need `process_sales`, identifier
+  edits and deletes need `edit_batch_details`, `unit_attribution` needs
+  `adjust_stock_counts`; a delete with movements is `unit_has_history`). Like
+  `StockBatchWriteGuard`, it checks the token user.
+- **Settlement** (`UnitIdentityService::settleUnits`) runs after
+  `applyStockBatchDeltas`, inside the outer transaction, for every device the
+  push touched and every key it holds or held, sorted, each key in its own
+  savepoint (a failure is logged and swept by `inventory-units:settle`, daily
+  03:15). Holder: the current holder if live, else a continuation naming it
+  (transfer handover), else the earliest-registered live candidate. Other live
+  candidates open a conflict; a conflict whose holder left before the
+  challenger registered resolves as `superseded`. Status is projected onto
+  every candidate and re-versioned so tills pull it.
+- **Sold twice** (`SoldTwiceIncidents`): a device below `on_hand` 0 opens one
+  incident, notifies the owner and `adjust_stock_counts` holders, and emails
+  per `stores.device_alert_emails` (null = owner, `owner_and_managers`, `off`).
+  Past 10 incidents in a day for a business the rest are not emailed one by
+  one; `inventory-units:sold-twice-summary` (21:30 Lagos) sends one summary per
+  store of the overflow. It closes itself at `on_hand` ≥ 0.
+- **Pull**: `inventory_units` is served to every caller, scoped by
+  `store_id`; there is no version gate (the client is still `0.0.43`, so a
+  semver gate would have withheld it from new tills too). A bundle without the
+  table skips it without stamping a watermark, so it pulls the table in full
+  once it updates. Old clients drop the new columns on pull and never send them.
+- **Storefront availability** for a tracked product is
+  `min(quantity side, device side)`: live verified devices not named in another
+  fulfilled order's unrecorded snapshot, minus pending demand; any unattributed
+  count shortfall makes the device side zero (`UnitAvailability`).
+- **`complete` device checks** (`FulfilmentDeviceValidator`, after the
+  snapshot validator, units locked in id order): one `'sale'` −1 movement per
+  device per tracked line (422), each device in the order's store and product,
+  verified, live, not in another fulfilled order's unrecorded snapshot, and
+  not in an unattributed shortfall unless `picked_by = 'scan'` (409
+  `unit_unavailable`, naming the device). A `typed` pick needs a confirmer who
+  is the owner or holds `manage_online_store` and is not the packer (422), and
+  is logged `ONLINE_ORDER_DEVICE_TYPED_ENTRY`.
+- **Conflict endpoints** (`InventoryUnitController`, `UnitConflictService`):
+  `GET /app/inventory-units/conflicts` (open conflicts and incidents for the
+  business, 50), `GET …/lookup?value=` (live registrations at the other
+  branches), `POST …/conflicts/{id}/resolve` (`distinct_devices`, serial only,
+  `adjust_stock_counts`, note required, `INVENTORY_UNIT_SERIAL_DISTINCT`) and
+  `POST …/conflicts/{id}/override` (owner only, reason of 20+ characters,
+  `override_snapshot`, `INVENTORY_UNIT_IMEI_OVERRIDE`, managers notified). Both
+  decisions re-settle the key, which then ignores the pair.
+- **Settlement retries.** Each identity key, sold-twice check and reservation
+  check settles in its own transaction. If one throws, it is logged and
+  reported, and the device's `identity_status` goes back to `NULL` (with a
+  `_version` bump), so the daily `inventory-units:settle` sweep, which takes
+  `identity_status IS NULL` devices, settles it again.
+- **Lock order for devices.** `allocate` and `complete` lock the order row,
+  then every device the request names (`FulfilmentDeviceValidator::lockUnits`,
+  id order), before any other read, and run with `DB::transaction(…, 3)`
+  deadlock retries. MySQL runs at its default REPEATABLE READ (no isolation
+  override in `config/database.php`), whose snapshot starts at the first plain
+  read: because that read now comes after the device locks, a second order
+  wanting the same device waits on the device row and then sees the first
+  order's committed hold. Other orders' rows are read without locks; locking
+  them would deadlock two orders that each hold their own order row. The
+  SQLite suite only checks statement order (`OnlineOrderAllocationTest`); the
+  real two-connection race needs a MySQL check.
+- **Where it lives.** The per-change push checks for devices and duplicate
+  sales are `App\Services\Sync\DevicePushChecks` (one call each for
+  normalise, refuse, accepted and settle in `SyncController`), and the
+  online-order and device routes are `routes/app-online-orders.php`, required
+  inside the `/app` group.
+- **Online device holds (Phase 2, 2026-12-23)**: `POST /app/online-orders/{id}/claim/allocate`
+  `{claim_token, units: [{online_order_item_id, inventory_unit_id, picked_by}]}`
+  (`UnitAllocationService`) replaces the order's set in
+  `online_order_unit_allocations`, all or nothing, under the order lock plus
+  each device locked in id order. Token checks come first (`claim_expired` /
+  `claim_lost`); each device gets the `complete` state check, and "held
+  elsewhere" now includes devices allocated under another order's live claim
+  (409 `unit_unavailable`, "being packed for another online order"). An
+  allocation counts only while the order is pending, its token is the order's
+  token and the lease is live; release, lapse, takeover and cancel void it
+  with no write. It never extends the lease. Once an order holds devices,
+  `complete` must name exactly that set. The poll returns
+  `allocated_unit_ids` per live claim (new callers only), and the storefront
+  device side subtracts held devices and only the pending demand not yet held.
+- **Reserved device sold at the till** (`ReservationConflicts`, run in
+  settlement for every touched device): a held device that is no longer live
+  opens one `inventory_unit_conflicts` row (`type = 'reservation'`, `value` =
+  order id) and notifies the claim holder, the owner and
+  `manage_online_store` holders. The POS sale is kept. It closes as
+  `reallocated` when the order's next allocate drops the device (by the
+  allocating user), as `order_closed` on complete or cancel, or as
+  `acknowledged` through `POST /app/inventory-units/conflicts/{id}/acknowledge`
+  (note required, `manage_online_store` or `adjust_stock_counts`,
+  `ONLINE_ORDER_RESERVATION_CONFLICT_RESOLVED`). After `complete`, a late POS
+  sale of the device is a sold-twice incident instead.
+- `inventory_units` is in `CountsSyncedTableRows::AGREEMENT_TABLES` (scoped by
+  `store_id`) and `BackfillStoreIds` derives it from `products`. The inventory
+  reset deletes devices with their batches. The admin store purge removes
+  conflicts and claims naming the store's devices and the allocations of its
+  orders (`StoreDevicePurger`), then re-settles every identifier those devices
+  held so a surviving branch's device stops reading as in conflict, and drops
+  the owner's claims and conflicts when the owner goes too. Mark ready needs
+  `process_sales` like every other online-order action.
+
 ## Known gotcha: MySQL timezone vs. Laravel's UTC clock
 
 See `.agents/AGENTS.md` §6 for the full writeup (Namecheap shared hosting's
@@ -1941,10 +2139,10 @@ theirs. Coverage: `tests/Feature/BackfillShowOnlineCommandTest.php`.
     signal that only moves a product a place or two. Revisit if owners see a
     much-returned product featured.
   - **Online orders are already in `sales`.** Fulfilling one at the till
-    (`client/lib/hooks/use-fulfill-online-order-mutation.ts`) inserts a local
-    `sales` row (`transaction_number` `ONL-<order id>`, `payment_status`
-    `completed`) and its `sale_items`, which sync up like any till sale;
-    `OnlineOrderController::markFulfilled()` only flips `order_status`. So the
+    (`client/lib/online-orders/sale-plan.ts`, applied after the server's
+    `complete`) inserts a local `sales` row (`transaction_number`
+    `ONL-<order id>`, `payment_status` `completed`) and its `sale_items`,
+    which sync up like any till sale; the server never creates a sale. So the
     ranking reads `sales` alone and must never add `online_order_items`
     (that would double-count every fulfilled order).
   - **No sales ⇒ exactly the old order** (every score is 0). Nothing is

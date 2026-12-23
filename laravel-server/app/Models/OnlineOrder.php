@@ -19,11 +19,63 @@ class OnlineOrder extends Model
         'paystack_reference', 'synced_at',
     ];
 
+    public const CLAIM_LEASE_SECONDS = 300;
+
+    public const CLAIM_HOLD_LIMIT_SECONDS = 1800;
+
+    public const ORPHAN_AFTER_MINUTES = 10;
+
+    protected $hidden = ['claim_token', 'fulfilled_claim_token', 'fulfilment_snapshot'];
+
     protected $casts = [
         'total_amount' => 'decimal:2',
         'synced_at' => 'datetime',
         'ready_at' => 'datetime',
+        'claimed_at' => 'datetime',
+        'claim_expires_at' => 'datetime',
+        'fulfilled_at' => 'datetime',
+        'sale_recorded_at' => 'datetime',
+        'recovered_at' => 'datetime',
+        'orphan_notified_at' => 'datetime',
+        'fulfilment_snapshot' => 'array',
     ];
+
+    public function hasLiveClaim(): bool
+    {
+        return $this->claim_token !== null && $this->claim_expires_at !== null && ! $this->claim_expires_at->isPast();
+    }
+
+    public function holdEndsAt(): ?\Carbon\Carbon
+    {
+        return $this->claimed_at?->copy()->addSeconds(self::CLAIM_HOLD_LIMIT_SECONDS);
+    }
+
+    public function saleState(): string
+    {
+        if ($this->order_status !== 'fulfilled' || $this->fulfilled_at === null) {
+            return 'none';
+        }
+        if ($this->sale_recorded_at !== null) {
+            return 'recorded';
+        }
+        if ($this->fulfilled_at->gt(now()->subMinutes(self::ORPHAN_AFTER_MINUTES))) {
+            return 'awaiting';
+        }
+
+        return 'orphaned';
+    }
+
+    public function clearClaim(): void
+    {
+        $this->forceFill([
+            'claim_token' => null,
+            'claimed_at' => null,
+            'claim_expires_at' => null,
+            'claimed_by_user_id' => null,
+            'claimed_device_id' => null,
+            'claimed_device_label' => null,
+        ]);
+    }
 
     /**
      * @return BelongsTo<Store, $this>

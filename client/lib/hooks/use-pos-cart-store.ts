@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { SaleUnitPick } from "@/lib/db/queries/inventory-sale-units";
 import { persist } from "zustand/middleware";
 import type { POSProduct as Product } from "@/lib/types/product";
 import type { Service } from "@/lib/types/service";
@@ -21,6 +22,7 @@ export interface CartItem extends Omit<Product, "stock"> {
   sourcing_cost?: number;
   sourcing_payment_source?: "cash_drawer" | "external";
   sourcing_partner?: string;
+  unit_picks?: SaleUnitPick[];
 }
 
 export interface SelectedAddonInput {
@@ -40,6 +42,7 @@ export interface AddToCartOptions {
   quantity?: number;
   sellingPrice?: number;
   quiet?: boolean;
+  unitPicks?: SaleUnitPick[];
 }
 
 export interface SpotSourcingSplitOptions {

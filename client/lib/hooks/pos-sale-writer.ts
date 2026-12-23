@@ -1,4 +1,5 @@
 import { insert, query, update, transaction as runInTransaction } from "@/lib/db/local-database";
+import { UnitRequiredError } from "@/lib/db/queries/inventory-sale-units";
 import { generateId } from "@/lib/db/core";
 import { getCustomerBalance } from "@/lib/db/queries/customers";
 import { recordSaleItemStock } from "@/lib/db/queries/inventory";
@@ -24,8 +25,8 @@ async function assertEveryLineAvailableAndHierarchyValid(
   if (lines.length === 0) return;
   const ids = lines.map((item) => item.product_id || item.id);
   const placeholders = ids.map(() => "?").join(", ");
-  const dbRows = await query<{ id: string; is_available: number | null; is_addon: number | null }>(
-    `SELECT id, is_available, is_addon FROM products WHERE id IN (${placeholders})`,
+  const dbRows = await query<{ id: string; is_available: number | null; is_addon: number | null; unit_tracking: string | null }>(
+    `SELECT id, is_available, is_addon, unit_tracking FROM products WHERE id IN (${placeholders})`,
     ids,
   );
   const dbMap = new Map(dbRows.map((row) => [row.id, row]));
@@ -38,6 +39,9 @@ async function assertEveryLineAvailableAndHierarchyValid(
 
   for (const line of lines) {
     const row = dbMap.get(line.product_id || line.id);
+    if (row?.unit_tracking && !line.is_spot_sourced && (line.unit_picks?.length ?? 0) !== line.quantity) {
+      throw new UnitRequiredError(capitalizeWords(line.name));
+    }
     if (row?.is_available === 0) {
       throw new ProductUnavailableError(
         terminology(storeType).unavailable_toast.replace("{name}", capitalizeWords(line.name)),
@@ -260,6 +264,7 @@ export async function writeSaleTransaction({
           recordShortfallAsOwed,
           productName: saleLineLabel(item.name, item.strength, storeType),
           parentLineId: parentSaleItemId,
+          units: item.unit_picks,
         });
         cartLineToSaleItemId.set(item.id, saleItemId);
       }

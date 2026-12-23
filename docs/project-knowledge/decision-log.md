@@ -214,3 +214,36 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Known limitation:** an offline till cannot know about a reservation it has not received, so it can sell a device that an online order has reserved. The offline sale is preserved, the conflict is detected at sync, and an auditable manager workflow resolves it. Reservations reduce double-selling; they do not eliminate it, and no UI or customer wording may claim otherwise.
 - **Why:** keeps the core product usable on unreliable connections (see ACT-013) while still letting online commerce be strictly consistent, and stops unnecessary internet dependencies creeping into offline workflows.
 - **Canonical Docs:** `.agents/AGENTS.md` section 5, `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`, `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`.
+
+### DEC-027 — Online orders are fulfilled server-first through a claim lease and a sale snapshot
+- **Date:** 2026-12-23
+- **Status:** Implemented on `feat/online-orders-device-tracking` (online-order design R1), not yet merged
+- **Decision:** a till claims an online order (5-minute renewable lease, renewed every 60 s while the dialog is active, 30-minute cap, keepalive release, no revival after expiry), plans the sale locally without writing, and writes it only after the server's `complete` stores the snapshot. Recovery from any till replays the snapshot with its original ids; only the owner or `manage_online_store` may recover another till's orphan, and orphans only raise an alert (10 minutes). Cancel needs `void_refund_sales`. Old apps are contained by masking claimed orders as `packed`, refusing their `/fulfill` under a live claim, and refusing a second `ONL-` sale and its children at push, with a server-verified manager purge on the till. Reverses the old "local first" rule (design D-4); records D-8, D-15, D-21, D-22, D-27 to D-33 of that design.
+- **Implementation choices:** refused duplicates live in a server-only `online_order_duplicate_sales` table rather than a JSON column, so child rows are checked by index on every push; renewals are not written to the activity log; a claim is refused (`sale_exists`) when an old app's sale already reached the cloud for a still-pending order; an expired claim offers "Claim again" in the dialog rather than reclaiming silently.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-22-online-order-alerts-design.md`, `laravel-server/AGENTS.md` ("Online-order claims, snapshots and the duplicate guard"), `client/AGENTS.md` ("Online storefront orders"), `docs/state-machines/12-storefront-orders-and-intents.md`.
+
+### DEC-028 — Device tracking Phase 1 foundation ships ahead of its remaining screens
+- **Date:** 2026-12-23
+- **Status:** Implemented on `feat/online-orders-device-tracking`, not yet merged
+- **Decision:** device tracking Phase 1 ships complete apart from the count done summary's link to the attention panel: data model, sync, identity settlement, push rules, sold-twice incidents with capped emails and an evening summary, storefront availability, `complete` device checks, the till's writers, and the screens (product flag, Register devices with the branch check, POS picker, scan and identify-and-sell, receipts, per-device returns and transfers, attribution and Reassign, Find IMEI with timeline, conflicts with the serial and owner-only IMEI decisions, device alert email setting).
+- **Implementation choices:** identify-and-sell starts from the device picker (it needs the product to choose a batch), not from a bare scan of an unknown number; Hold sale uses the existing Hold button rather than a third button on the pending strip; a cart line stores `unit_picks` (`{id, pickedBy}`) rather than the design's `unit_ids`, because the scan-only exception for unconfirmed devices needs to know how each device was picked; a device's stock label comes from its last exit movement, so a reassigned sale's wrong device reads "sold" again; the online fulfil dialog treats a fast keystroke burst as a scan.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`, `client/AGENTS.md` ("Individual device tracking"), `laravel-server/AGENTS.md` ("Individual devices: identity settlement and push rules").
+
+### DEC-029 — Online device holds live only under the claim and are detected, not enforced, against offline tills
+- **Date:** 2026-12-23
+- **Status:** Implemented on `feat/online-orders-device-tracking` (device-tracking Phase 2 allocations), not yet merged
+- **Decision:** devices picked while fulfilling an online order are held on the server through `claim/allocate`, only while the claim is live; every hold is server-confirmed and nothing is held locally. Online tills see held devices in the 60-second poll and refuse them; offline tills can't, so a held device sold at the till is kept and opens an audited reservation incident that closes when the order picks another device, is fulfilled or cancelled, or a manager closes it with a note. Once an order holds devices, `complete` must use exactly them.
+- **Implementation choices:** the incident reuses `inventory_unit_conflicts` with `type = 'reservation'` and the order id in `value`, instead of a new table; an order that never allocates (a till on the Phase 1 flow) still completes with the Phase 1 per-device checks.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Individual devices"), `client/AGENTS.md` ("Individual device tracking"), `docs/state-machines/12-storefront-orders-and-intents.md`, DEC-026.
+
+### DEC-030 — Online-order permissions and the device pull are not version-gated
+- **Date:** 2026-12-23
+- **Status:** Implemented on `feat/online-orders-device-tracking`, not yet merged
+- **Decision:** every online-order permission check enforces 403 for every caller, and `inventory_units` is pulled by every bundle. The R1 log-only rollout (`ONLINE_ORDER_ENFORCE_PERMISSIONS`) and `LegacyInventoryUnitsPullGate` both compared `X-App-Version` with `0.0.44`, but the PWA reports `0.0.43` for every build and the number is rarely bumped, so the gates withheld the feature from new tills and could never enforce. No store takes online orders yet and the PWA catches up quickly, so there is no old-client population to protect. If a gate is ever needed, key it off the build (`X-Build-Sha`, or a capability the build declares), never the semver. Supersedes the rollout in section 8 of the online-order design.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Online-order claims, snapshots and the duplicate guard", "Individual devices"), DEC-027.
+
+### DEC-031 — Device locks come before the first plain read
+- **Date:** 2026-12-23
+- **Status:** Implemented on `feat/online-orders-device-tracking`, not yet merged; needs a two-connection MySQL check
+- **Decision:** `allocate` and `complete` lock the order row, then the devices named in the request in id order, before reading anything else, and retry on deadlock. Other orders' rows are read without locks. Under MySQL REPEATABLE READ the snapshot starts at the first plain read, so taking device locks first means a racing order's committed hold is visible; share-locking other orders' rows (tried first) could deadlock two orders and was removed.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Lock order for devices").

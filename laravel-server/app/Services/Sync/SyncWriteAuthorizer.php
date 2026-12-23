@@ -23,6 +23,7 @@ class SyncWriteAuthorizer
         'return_services' => 'return_id',
         'prescription_items' => 'prescription_id',
         'purchase_order_items' => 'purchase_order_id',
+        'inventory_units' => 'product_id',
     ];
 
     /** @var array<string, string> */
@@ -243,7 +244,7 @@ class SyncWriteAuthorizer
             'stock_movements', 'supplier_payments', 'requested_products',
             'payment_accounts', 'loyalty_tiers', 'loyalty_redemption_options',
             'stock_audits', 'held_transactions', 'loyalty_transactions',
-            'customer_payments', 'audit_logs', 'permission_groups', 'services',
+            'customer_payments', 'audit_logs', 'permission_groups', 'services', 'inventory_units',
         ];
 
         if (in_array($tableName, $directStoreTables, true)) {

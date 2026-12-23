@@ -39,7 +39,28 @@ class ProductBehaviourGuard
             $corrected = true;
         }
 
+        if ($this->normalizesUnitTracking($model)) {
+            $corrected = true;
+        }
+
         return $corrected;
+    }
+
+    private function normalizesUnitTracking(Model $model): bool
+    {
+        $raw = $model->getAttribute('unit_tracking');
+        if ($raw === null) {
+            return false;
+        }
+
+        $normal = in_array($raw, ['imei', 'serial'], true) && $model->getAttribute('track_stock') !== false ? $raw : null;
+        if ($normal === $raw) {
+            return false;
+        }
+
+        $model->setAttribute('unit_tracking', $normal);
+
+        return true;
     }
 
     private function normalizesVariantGroup(Model $model): bool

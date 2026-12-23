@@ -1330,26 +1330,6 @@ isLoyaltyProgramEnabled, this defaults OFF (`storeToggle === 1`, not
 mark up a sale at all. Extracted as a pure function for the same
 unit-testability reason as isLoyaltyProgramEnabled.
 
-## hooks-use-fulfill-online-order-mutation-L53
-
-`client/lib/hooks/use-fulfill-online-order-mutation.ts:52`
-
-Local-leg-first, and the local leg is one transaction. The server call used
-to come first, so any failure writing the sale or deducting stock left the
-order server-side `fulfilled` (and hidden from the POS's actionable list)
-with no sale recorded and stock never deducted — silently unrecoverable
-through the UI. This way a server failure surfaces as a retryable error with
-the local books already correct and already queued in `_sync_queue`, and the
-server leg is safe to retry because markFulfilled now rejects a non-`pending`
-order.
-
-That inversion creates its own retry hazard the other way round: if the
-*local* leg already succeeded and only the server call failed, the order is
-still `pending` server-side (so the modal still offers "Fulfill" on it), and
-a second click must not record a second sale / deduct stock twice. The
-transactionNumberFor() lookup below is what makes a retry a no-op on the
-local leg rather than a duplicate. See docs/FIXED_BUGS.md (SF-P2-5/SF-P3-6).
-
 ## hooks-use-install-prompt-L8
 
 `client/lib/hooks/use-install-prompt.ts:8`
@@ -4118,9 +4098,9 @@ The store this device is actually running as, if any — used to keep the
 local `stores` row in sync with a cloud edit to the same store (see
 comment in the mutation body).
 
-### hooks-use-fulfill-online-order-mutation-ts-L29
+### online-orders-stock-gaps-ts-L17
 
-`client/lib/hooks/use-fulfill-online-order-mutation.ts:33`
+`client/lib/online-orders/stock-gaps.ts:17`
 
 Lines the store cannot actually dispense: the product's sellable (active,
 unexpired, positive-quantity) batches don't cover the ordered quantity.
@@ -5684,14 +5664,6 @@ distinguish an expected, server-enforced plan restriction
 (SYNC_THROTTLED, SYNC_DISABLED, STORE_LIMIT_EXCEEDED - see
 SyncGate::validateSync) from an actual bug, without
 resorting to matching on the human-readable message text.
-
-### line-api-client-fleet-billing-ts-L147
-
-`client/lib/api/client-fleet-billing.ts:147`
-
-payment_confirmed is explicit because the server no longer infers payment
-from fulfilment alone: "Fulfill & Deduct Stock" is pressed at the counter,
-as the goods are handed over and the money is taken.
 
 ### line-api-client-ts-L109
 
@@ -9372,67 +9344,6 @@ holds pre-edit values, that queued push would silently revert
 this edit on the next sync. Writing the same fields locally too
 (only for the store this device is actually running) keeps local
 state in step with what we just wrote to the cloud.
-
-### line-hooks-use-fulfill-online-order-mutation-ts-L14
-
-`client/lib/hooks/use-fulfill-online-order-mutation.ts:14`
-
-Deterministic from order.id (not generateShortId()'s randomness) so a retry
-after the server leg below fails can recognize its own prior local write
-instead of creating a second one - see the isPending/isError note above the
-mutation. Fits transaction_number's plain string column; no schema change.
-
-### line-hooks-use-fulfill-online-order-mutation-ts-L76
-
-`client/lib/hooks/use-fulfill-online-order-mutation.ts:80`
-
-Written via the standard insert()/update() helpers, not raw execute(), so
-this gets audit logging and cache invalidation like every other mutation.
-
-sales has no receipt_number/status/customer_name columns (those
-belong to other tables) - this insert previously wrote them anyway,
-which throws a "no such column" error at the DB layer on every
-fulfillment, and never set transaction_number (UNIQUE NOT NULL)
-at all. transaction_number here also can't reuse order.id.split
-("-")[0] alone - not unique by construction, and colliding with
-POS-issued numbers is possible since both share the same id space.
-customer_name has nowhere to go on `sales` (only customer_id, and
-online orders don't carry a matched customer record) - recorded in
-notes instead so it's still visible on the transaction.
-
-### line-hooks-use-fulfill-online-order-mutation-ts-L93
-
-`client/lib/hooks/use-fulfill-online-order-mutation.ts:86`
-
-NOT NULL with no schema default (unlike tax_amount/discount_total,
-which default to 0) - online orders carry no separate tax/discount
-breakdown, so this mirrors amount_paid below in treating the order
-total as the whole of it.
-
-### line-hooks-use-fulfill-online-order-mutation-ts-L107
-
-`client/lib/hooks/use-fulfill-online-order-mutation.ts:98`
-
-Insert each sale_items row and deduct/log the stock it consumed via
-the same recordSaleItemStock() used by POS checkout (see
-lib/db/queries/inventory.ts), instead of this hook's own
-getStockBatchesForProduct/remainingToDeduct loop. That duplicated
-loop had the identical FEFO-fallback bug fixed there (a batch that
-only partially covers the order line silently left the rest
-undeducted) and, worse, never wrote stock_movements or
-sale_item_batches rows at all — a fulfilled online order left zero
-trace in the stock ledger regardless of depletion level. Routing
-through the shared helper closes both gaps in one place.
-
-### line-hooks-use-fulfill-online-order-mutation-ts-L118
-
-`client/lib/hooks/use-fulfill-online-order-mutation.ts:101`
-
-Online orders don't carry a per-item cost_price (unlike POS cart
-items, which resolve it from batches when added to cart), so
-approximate it here as the quantity-weighted average cost across
-the product's active batches — the same average recordSaleItemStock's
-caller convention (see use-pos-payment.ts) expects.
 
 ### line-hooks-use-monthly-sales-data-ts-L12
 

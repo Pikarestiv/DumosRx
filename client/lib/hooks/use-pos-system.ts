@@ -20,6 +20,7 @@ import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
 import { queryKeys } from "@/lib/query-keys";
 import { getAllActiveAddonLinksForStore } from "@/lib/db/queries/product-addons";
 import type { SaleWithDetails } from "@/lib/types/sale";
+import { usePOSDeviceScan } from "@/lib/hooks/use-pos-device-scan";
 
 // Orchestrates every POS business-logic hook (cart, payment, prescriptions, held sales, scanning, keyboard shortcuts, pull-to-refresh) plus th…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-pos-system-ts-L23
@@ -239,11 +240,13 @@ export function usePOSSystem() {
   const [disambiguationProducts, setDisambiguationProducts] = useState<Product[] | null>(null);
   const [disambiguationBarcode, setDisambiguationBarcode] = useState<string | null>(null);
 
+  const addScannedDevice = usePOSDeviceScan({ products, cart, addToCart });
   const { handleKeyPress, handleScanSuccess } = usePOSScan({
     products,
     searchTerm,
     setSearchTerm,
     addToCart: handleAddToCart,
+    onUnknownCode: addScannedDevice,
     onMultipleMatches: (matches, barcode) => {
       setDisambiguationProducts(matches);
       setDisambiguationBarcode(barcode);
@@ -328,6 +331,7 @@ export function usePOSSystem() {
     isPrescriptionLocked,
     handleEditPrescription,
     handleAddToCart,
+    addToCart,
     addServiceToCart,
     spotSourceProduct,
     setSpotSourceProduct,

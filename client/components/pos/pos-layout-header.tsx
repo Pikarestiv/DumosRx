@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { OnlineOrdersButton } from "./online-orders-button";
 import {
   ChevronLeft,
   Maximize,
@@ -192,6 +193,8 @@ export function POSLayoutHeader({
             <ArrowLeftRight className="h-4 w-4" />
           </Button>
         )}
+
+        <OnlineOrdersButton />
 
         {/* Held Sales Button */}
         <Button

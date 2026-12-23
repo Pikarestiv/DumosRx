@@ -30,7 +30,6 @@ export function pluralNoun(noun: string, count: number): string {
   return `${noun}s`;
 }
 
-/** "Deleted stock batch", "New customer", "Product edited". */
 export function actionPhrase(tableName: string, operation: string, count = 1): string {
   const noun = pluralNoun(changeNoun(tableName), count);
   if (operation === "DELETE") return `deleted ${noun}`;
@@ -81,7 +80,6 @@ export function describeChange(
   };
 }
 
-/** Today's changes by clock time, older ones by age; exact time lives in Details. */
 export function savedWhen(
   createdAt: string | null,
   now: number,

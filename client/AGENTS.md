@@ -2012,6 +2012,15 @@ page is hidden.
   changes are grouped into one card per cause + table + operation
   (`buildStuckCards`); an ended session is one card whatever it holds.
   "Held back" is not shown: a refused row does not block the others in a push.
+- **Reason codes** live in `lib/db/sync-engine/sync-reasons.ts` (pure, so
+  the indicator does not import the database layer): `KNOWN_REASONS` mirrors
+  the server's canonical list and `canonicaliseReason()` never passes a raw
+  driver error on (it embeds the failing SQL and its bindings, i.e. customer
+  names and amounts), collapsing it to `server_error` or `other`.
+  `STUCK_AFTER_ATTEMPTS` matches `SYNC_FAILURE_REPORT_THRESHOLD` in
+  `sync-queue.ts`. Labels are present tense in the list ("Deleted stock
+  batch", "New customer", "Edited product") and show today's clock time or an
+  age for older changes, with the exact time only in Details.
 - **Parking:** `recordSyncFailure()` sets `next_retry_at` to
   `PARKED_RETRY_AT` for a permanent refusal (`isPermanentRefusal`), so
   automatic sync stops resending it; a new UPDATE/DELETE of the record

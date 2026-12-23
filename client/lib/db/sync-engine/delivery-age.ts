@@ -67,7 +67,6 @@ export interface DeliveredChange {
 const RECENT_DELIVERIES_KEPT = 200;
 let recentDeliveries: DeliveredChange[] = [];
 
-/** Newest first, since the app was opened; memory only. */
 export function readRecentDeliveries(): DeliveredChange[] {
   return recentDeliveries;
 }

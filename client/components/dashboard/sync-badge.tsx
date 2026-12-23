@@ -11,7 +11,6 @@ import type { SyncSummaryState } from "@/lib/hooks/use-sync-summary";
 import { SyncStateIcon, TONE_SURFACE } from "./sync-tone";
 import { SyncBadgePanel } from "./sync-details";
 
-/** Header badge: icon only when up to date, icon + short text otherwise; tapping opens the panel. */
 export function SyncBadge({ summary, onSyncNow }: { summary: SyncSummaryState; onSyncNow?: () => void }) {
   const [open, setOpen] = useState(false);
   const isPhone = useMediaQuery("(max-width: 639px)");

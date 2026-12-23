@@ -6,7 +6,6 @@ import { useSyncSummary } from "@/lib/hooks/use-sync-summary";
 import { SyncPill } from "./sync-pill";
 import { SyncBadge } from "./sync-badge";
 
-/** Sidebar pill (click = Sync now) or, in a header, the sync badge with its panel. */
 export function SyncIndicator({
   collapsed = false,
   isMobileHeader = false,

@@ -4,8 +4,6 @@ import type { SyncQueueItem } from "@/lib/types/sync";
 import { recordAcceptedQueueAges } from "./sync-engine/delivery-age";
 import { isPermanentRefusal } from "../utils/sync-failure";
 
-/** next_retry_at for a change the cloud refused for good: automatic sync
- *  skips it; a new edit of the record or a manual Sync now sends it again. */
 export const PARKED_RETRY_AT = "9999-12-31T00:00:00.000Z";
 
 // The record's pending UPDATE, if it has exactly one and nothing else queued.

@@ -30,7 +30,6 @@ export interface SyncHeadline {
 const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 const saved = (n: number) => `${changes(n)} ${n === 1 ? "is" : "are"} saved on this device`;
 
-/** First match wins, highest priority first ("Every sync state" screen). */
 export function deriveSyncHeadline(input: HeadlineInput): SyncHeadline {
   const n = input.visible;
 
@@ -113,7 +112,6 @@ function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Between scheduled syncs, when the next one is due; null when sync runs on change or is off. */
 export function nextScheduledSync(lastSync: string | null, autoEnabled: boolean, intervalMinutes: number, now: number): string | null {
   if (!autoEnabled || intervalMinutes <= 0) return null;
   const base = lastSync ? Date.parse(lastSync) : NaN;

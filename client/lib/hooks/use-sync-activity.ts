@@ -37,7 +37,6 @@ export interface SyncActivityLists {
   isLoading: boolean;
 }
 
-/** Rows load only while Data & sync is open; the badge never pays for them. */
 export function useSyncActivityLists(visibleCount: number, engineSyncing: boolean, online: boolean, onSyncNow: () => void): SyncActivityLists {
   const now = useSharedNow();
   const [openType, setOpenType] = useState<string | null>(null);

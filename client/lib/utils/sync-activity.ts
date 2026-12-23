@@ -4,7 +4,6 @@ import { actionPhrase } from "./sync-activity-labels";
 
 export type QueuedState = "sending" | "waiting" | "retrying" | "stuck";
 
-/** Exactly one state per queued change; only the failure reason can make it stuck. */
 export function queuedState(
   row: Pick<SyncActivityRow, "last_error" | "retry_count" | "next_retry_at">,
   engineSyncing: boolean,
@@ -70,8 +69,6 @@ function cardCopy(cause: FailureCause, operation: string, phrase: string, count:
   }
 }
 
-/** One card per cause: the same action refused for the same reason is one
- *  problem, and an ended session is one problem whatever it holds up. */
 export function buildStuckCards(groups: FailureGroupRow[], formatAge: (iso: string | null) => string): StuckCard[] {
   const cards = new Map<string, Omit<StuckCard, "title" | "body" | "fix">>();
 
@@ -107,7 +104,6 @@ export function stuckRecordCount(cards: StuckCard[]): number {
   return cards.reduce((total, card) => total + card.count, 0);
 }
 
-/** Changes when the card's stuck set does: same cause, table, action, count and failures. */
 export function stuckCardFingerprint(card: StuckCard): string {
   const source = [card.code, card.tableName, card.operation, card.count, card.oldest ?? "", ...[...card.errors].sort()].join("|");
   let hash = 5381;

@@ -42,7 +42,6 @@ function subscribe(fn: () => void): () => void {
   };
 }
 
-/** One shared one-second clock for ages and countdowns, paused while the page is hidden. */
 export function useSharedNow(): number {
   return useSyncExternalStore(subscribe, () => now, () => now);
 }

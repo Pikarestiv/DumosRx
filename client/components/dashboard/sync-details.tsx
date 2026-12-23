@@ -17,7 +17,6 @@ function badgeTitle(summary: SyncSummaryState): string {
   return summary.headline.title;
 }
 
-/** The badge panel: what's happening, counts, and where to go next. */
 export function SyncBadgePanel({
   summary,
   canOpenSettings,
@@ -81,7 +80,6 @@ export function SyncBadgePanel({
   );
 }
 
-/** The sidebar pill's hover details: the headline, last sync and a way into Data & sync. */
 export function SyncPillDetails({
   summary,
   lastSyncLabel,

@@ -38,8 +38,6 @@ function rememberSent(entry: SentReport): void {
   );
 }
 
-/** Sends the existing diagnostics report. A successful send is remembered on
- *  the device per stuck card, and holds while that card's stuck set is unchanged. */
 export function useSendSyncReport(card: string, fingerprint: string): {
   status: ReportStatus;
   sentAt: string | null;

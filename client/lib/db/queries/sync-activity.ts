@@ -49,7 +49,6 @@ export interface SyncSummarySnapshot {
   lastReceivedAt: string | null;
 }
 
-/** Aggregates only, cheap enough for the badge on every screen. */
 export async function readSyncSummary(): Promise<SyncSummarySnapshot> {
   const [totals, failures, received] = await Promise.all([
     query<{ visible: number | null; queued: number | null }>(
@@ -85,7 +84,6 @@ const ROW_SELECT = `SELECT q.id, q.table_name, q.record_id, q.operation, q.creat
        ${RECORD_DETAIL_SQL("q")}
   FROM _sync_queue q`;
 
-/** Waiting changes oldest first, then the ones that already failed. */
 export async function readQueuedChanges(tableName?: string): Promise<SyncActivityRow[]> {
   const scope = tableName ? "AND q.table_name = ?" : "";
   return query<SyncActivityRow>(

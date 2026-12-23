@@ -9,8 +9,6 @@ const SALE_TOUCHED_BATCHES_SQL = `SELECT m.stock_batch_id
    WHERE qm.table_name = 'stock_movements' AND m.reference_type = 'sale'
      AND ${QUEUED_SALE("m.reference_id")}`;
 
-/** One row per thing a person did: telemetry and the records a queued sale
- *  wrote alongside itself are counted with that sale, not on their own. */
 export const VISIBLE_CHANGE_SQL = `(
   NOT ${CRASH_REPORT_QUEUE_ROW_SQL}
   AND q.table_name <> 'audit_logs'
@@ -26,7 +24,6 @@ export const VISIBLE_CHANGE_SQL = `(
     AND q.record_id IN (${SALE_TOUCHED_BATCHES_SQL}))
 )`;
 
-/** Label columns for a (table_name, record_id) pair named `t`. */
 export const RECORD_DETAIL_SQL = (t: string) => `
   CASE ${t}.table_name
     WHEN 'products' THEN (SELECT name FROM products WHERE id = ${t}.record_id)

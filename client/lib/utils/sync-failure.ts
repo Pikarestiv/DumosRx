@@ -37,8 +37,6 @@ function stripMarker(raw: string): string {
   return raw.replace(/^\[REPORTED\]\s*/, "").trim();
 }
 
-/** Only the reason decides whether a change is stuck, never its age; an
- *  unrecognised reason is retried until the automatic attempts run out. */
 export function classifyFailure(raw: string | null, attempts: number): FailureVerdict | null {
   if (!raw || !stripMarker(raw)) return null;
   const text = stripMarker(raw);
@@ -59,9 +57,6 @@ export function classifyFailure(raw: string | null, attempts: number): FailureVe
     : { stuck: false, cause: "unknown", code };
 }
 
-/** Refusals no resend of the same payload can change: automatic sync parks
- *  them until the record changes or someone presses Sync now. `forbidden`
- *  is left retrying: an owner session can accept it (A-165). */
 export function isPermanentRefusal(raw: string | null): boolean {
   const verdict = classifyFailure(raw, 0);
   return !!verdict?.stuck && (verdict.cause === "conflict" || verdict.cause === "unsupported");

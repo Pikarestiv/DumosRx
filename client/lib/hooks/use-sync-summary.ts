@@ -36,7 +36,6 @@ export function isCountedQueueChange(tables: string[]): boolean {
   return tables.length === 0 || tables.some((table) => !UNCOUNTED_TABLES.has(table));
 }
 
-/** Refetches on local queue writes, at most once per burst window. */
 export function useQueueChangeRefetch(refetch: () => unknown): void {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;

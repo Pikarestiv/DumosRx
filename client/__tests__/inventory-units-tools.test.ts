@@ -67,6 +67,12 @@ describe("device tools on the till", () => {
     await expect(identify.identifyDeviceForSale({ productId: "phone", tracking: "imei", raw: "353918052340219", storeId: "s1", cashierId: "c1" })).rejects.toThrow("already has a device registered");
   });
 
+  it("folds accents and case in serials the way the cloud's collation does", async () => {
+    const { normaliseSerial } = await import("@/lib/units/identifier-normalise");
+    expect(normaliseSerial("sn-é 01")).toBe("SN-E01");
+    expect(normaliseSerial("  ")).toBeNull();
+  });
+
   it("only lets Pay through once no device in the cart is waiting for the cloud", () => {
     const proceed = vi.fn();
     pending.usePendingDevices.getState().setLabels([`IMEI ${IMEI_B}`]);

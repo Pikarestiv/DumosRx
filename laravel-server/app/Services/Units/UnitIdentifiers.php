@@ -2,7 +2,10 @@
 
 namespace App\Services\Units;
 
-/** Identifier normalisation shared by push and settlement; mirrors client/lib/units/identifier-normalise.ts. */
+use Illuminate\Support\Str;
+
+/** Identifier normalisation shared by push and settlement; mirrors client/lib/units/identifier-normalise.ts.
+ * Serials fold accents and case, as utf8mb4_unicode_ci compares them, so the claim row's unique key and the app agree. */
 final class UnitIdentifiers
 {
     public static function imei(mixed $value): ?string
@@ -14,7 +17,7 @@ final class UnitIdentifiers
 
     public static function serial(mixed $value): ?string
     {
-        $text = strtoupper(preg_replace('/\s+/', '', trim((string) ($value ?? ''))));
+        $text = strtoupper(Str::ascii(preg_replace('/\s+/', '', trim((string) ($value ?? '')))));
 
         return $text === '' ? null : substr($text, 0, 100);
     }

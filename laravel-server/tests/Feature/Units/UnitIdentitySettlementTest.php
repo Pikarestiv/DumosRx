@@ -173,4 +173,16 @@ class UnitIdentitySettlementTest extends UnitSyncTestCase
         $this->assertSame([$mine['id']], $rows->pluck('id')->all());
         $this->assertSame('verified', $rows->first()['identity_status']);
     }
+
+    public function test_serials_that_differ_only_by_accent_or_case_are_the_same_identifier(): void
+    {
+        $first = $this->unitRow($this->storeA, ['imei_1' => null, 'serial_number' => 'sn-é 01']);
+        $second = $this->unitRow($this->storeB, ['imei_1' => null, 'serial_number' => 'SN-E01', 'created_at' => now()->addMinute()->toIso8601String()]);
+
+        $this->push($this->storeA, [['inventory_units', $first]])->assertOk();
+        $this->push($this->storeB, [['inventory_units', $second]])->assertOk();
+
+        $this->assertSame('SN-E01', InventoryUnit::find($first['id'])->serial_number);
+        $this->assertSame('conflict', $this->identityOf($second['id']));
+    }
 }

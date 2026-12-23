@@ -5,7 +5,7 @@ export function normaliseImei(value: unknown): string | null {
 }
 
 export function normaliseSerial(value: unknown): string | null {
-  const text = String(value ?? "").replace(/\s+/g, "").trim().toUpperCase();
+  const text = String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "").trim().toUpperCase();
   return text === "" ? null : text.slice(0, 100);
 }
 

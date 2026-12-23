@@ -84,7 +84,7 @@ class CatalogDecisionService
 
     public function revert(string $decisionId, string $actorId): CatalogDecision
     {
-        return DB::transaction(function () use ($decisionId, $actorId) {
+        $reverted = DB::transaction(function () use ($decisionId, $actorId) {
             $decision = CatalogDecision::whereKey($decisionId)->lockForUpdate()->first();
             if ($decision === null || $decision->reverted_at !== null) {
                 throw new InvalidArgumentException('Decision not found or already reverted.');
@@ -103,12 +103,15 @@ class CatalogDecisionService
 
             return $decision;
         });
+        CatalogMissingCounts::refresh();
+
+        return $reverted;
     }
 
     /** @param callable(): array{0: array<string, mixed>, 1: list<string>} $apply */
     private function record(string $type, string $action, string $actorId, callable $apply): CatalogDecision
     {
-        return DB::transaction(function () use ($type, $action, $actorId, $apply) {
+        $decision = DB::transaction(function () use ($type, $action, $actorId, $apply) {
             [$target, $observationIds] = $apply();
             $decision = CatalogDecision::create(['type' => $type, 'target' => $target, 'actor_id' => $actorId]);
             $this->log($action, $decision, $actorId);
@@ -116,6 +119,9 @@ class CatalogDecisionService
 
             return $decision;
         });
+        CatalogMissingCounts::refresh();
+
+        return $decision;
     }
 
     /** @return list<string> */

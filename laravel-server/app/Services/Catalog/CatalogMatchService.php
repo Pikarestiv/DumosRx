@@ -67,6 +67,7 @@ class CatalogMatchService
         } finally {
             $this->decisions->forget();
         }
+        CatalogMissingCounts::refresh();
     }
 
     /** @param list<string> $forbidden */

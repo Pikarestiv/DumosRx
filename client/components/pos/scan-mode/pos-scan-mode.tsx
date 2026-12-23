@@ -74,7 +74,7 @@ export function POSScanMode(props: POSScanModeProps) {
     <section
       aria-labelledby={titleId}
       onPointerDown={primeScanAudio}
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950 pt-[var(--tauri-top,env(safe-area-inset-top,0px))] text-white lg:relative lg:z-auto lg:order-first lg:h-full lg:min-w-0 lg:flex-1 lg:bg-background lg:pt-0 lg:text-foreground"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-900 pt-[var(--tauri-top,env(safe-area-inset-top,0px))] text-white lg:relative lg:z-auto lg:order-first lg:h-full lg:min-w-0 lg:flex-1 lg:bg-background lg:pt-0 lg:text-foreground"
     >
       <h2 id={titleId} className="sr-only">
         Scan items

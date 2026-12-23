@@ -615,9 +615,11 @@ class SyncController extends Controller
                         'id' => $change['id'] ?? null,
                         'table_name' => $change['table_name'],
                         'record_id' => $change['record_id'] ?? null,
-                        'reason' => $e instanceof \App\Exceptions\SyncPushRefusalException
-                            ? $e->reason()
-                            : $e->getMessage(),
+                        'reason' => match (true) {
+                            $e instanceof \App\Exceptions\SyncPushRefusalException => $e->reason(),
+                            $e instanceof \Illuminate\Database\UniqueConstraintViolationException => 'duplicate',
+                            default => $e->getMessage(),
+                        },
                     ];
                 }
             }

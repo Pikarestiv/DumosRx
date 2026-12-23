@@ -1,3 +1,9 @@
+### A-481 — a row refused by a unique key sent the raw SQL error to the till as its reason
+- **Fixed:** 2026-12-23, server (`SyncController::push`), found by the MySQL concurrency harness (S6a: the losing copy of a sale pushed twice at once). Pre-existing: unhandled per-row exceptions have returned `getMessage()` as the reason since before A-167 (12e030df, 2026-10-06).
+- **Was:** the refused row's `reason` was the full `SQLSTATE[23000] … 1062 Duplicate entry … SQL: insert into …` text, exposing table, column and connection details. No client code matched on it.
+- **Now:** a `UniqueConstraintViolationException` reports `duplicate`; the full error is still logged. Other unexpected errors still return their message.
+- **Coverage:** `laravel-server/tests/Feature/SyncPushDuplicateReasonTest.php`, `tests/Concurrency/OnlineSalePushConcurrencyTest.php` (S6a accepts only `duplicate` from the loser).
+
 ### A-480 — a new store's first push from two tills at once failed on one of them
 - **Fixed:** 2026-12-23, server (`PermissionGroupSeeder::ensureSeeded`, `SyncController::push`), found by the MySQL concurrency harness (S6d, 100 of 100 iterations returned 500 on one till). Pre-existing: both causes are in `main` (seeding from a5f40463, 2026-09-27; the till record inside the push transaction predates this branch).
 - **Was:** both tills read "no default groups yet" and inserted the same deterministic group ids; the loser got a 1062 duplicate key and a 500. With that fixed, a second cause showed: `UserDeviceTracker::touch` inserted the new till's `user_devices` row inside the push transaction, holding a shared foreign-key lock on the store row through the push, so the two pushes deadlocked on the store's `last_sync_at` update at the end.

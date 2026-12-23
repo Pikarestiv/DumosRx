@@ -101,7 +101,7 @@ class OnlineSalePushConcurrencyTest extends MysqlConcurrencyTestCase
         $sales = Sale::where('transaction_number', "ONL-{$order->id}")->pluck('id')->all();
         $moves = StockMovement::where('inventory_unit_id', $unitId)->count();
         $batch = (int) $this->batch->refresh()->quantity;
-        $tolerated = fn ($f) => $allowDuplicateKeyLoser && str_contains((string) $f['reason'], '1062 Duplicate entry');
+        $tolerated = fn ($f) => $allowDuplicateKeyLoser && $f['reason'] === 'duplicate';
         $unclean = array_filter($mustSucceed, fn ($r) => $r['status'] !== 200 || array_filter($r['json']['failed'] ?? [], fn ($f) => ! $tolerated($f)) !== []);
 
         return match (true) {

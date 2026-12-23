@@ -51,20 +51,42 @@ All tables are server-only MySQL tables, outside the sync manifest.
 
 | Table | Purpose | Persistence |
 |---|---|---|
-| `catalog_products` | Canonical global product; field values with per-field source | Permanent |
-| `catalog_observations` | Read-only copy of identity fields of store products: store id, store product id, name, generic name, strength, form, pack size, barcode, NAFDAC number, manufacturer, observed-at. Never price, cost, stock or supplier | Refreshable |
-| `catalog_matches` | Observation to catalog product, confidence, and the computed differences | Rebuildable |
-| `catalog_decisions` | Admin corrections: same, different, field override, ignore; actor, time, reversible | Permanent |
+| `catalog_products` | Product family, e.g. "Panadol Extra 500mg Tablets": brand, generic, strength, form, category, manufacturer, each with per-field source | Permanent |
+| `catalog_variants` | Sellable variant of a family, e.g. pack of 12, 24 or 48: pack size, barcode, NAFDAC number, optional `greenbook_product_id` | Permanent |
+| `catalog_observations` | Read-only copy of identity fields of store products: store id, store product id, name, generic name, strength, form, pack size, barcode, NAFDAC number, manufacturer, identity fingerprint, observed-at. Never price, cost, stock or supplier | Refreshable |
+| `catalog_matches` | Observation to variant, confidence, and the computed differences | Rebuildable |
+| `catalog_decisions` | Admin corrections with explicit targets (see below); actor, time, reversible | Permanent |
+| `catalog_field_values` | Competing values per field with provenance, so conflicts stay visible | Permanent |
 | `catalog_imports` (+ rows) | Idempotent, undoable imports (first: `suggestions.ts` and NAFDAC) with before/after snapshots | Permanent |
 
-Per-field source is recorded on `catalog_products` for phase 1; a separate sources table can come later.
+Per-field source is kept in `catalog_field_values`; the resolved value is cached on the family or variant row for search and filtering.
+
+### Identity: family and variant
+
+A family groups what is the same medicine (brand/generic, strength, form). A variant is a distinct sellable pack with its own barcode and NAFDAC registration. Different pack sizes are never collapsed: they are variants of one family. Matching targets variants; pages show families with their variants.
+
+### Relationship to existing NAFDAC tables
+
+`nafdac_products` stays the single NAFDAC representation. Catalog variants reference it by `greenbook_product_id` and read NAFDAC values through that reference; NAFDAC rows are not copied into catalog tables. Resolved values cached on catalog rows are refreshed when `nafdac_products.catalog_version` changes. `nafdac_barcode_links` is read, not replaced.
 
 ### Flow
 
 1. **Import.** One-time idempotent import of `suggestions.ts` and NAFDAC rows into `catalog_products`, with sanity checks (for example a 10x strength outlier flag). Undoable.
 2. **Refresh.** A scheduled job reads store products with SELECT, upserts `catalog_observations` for changed rows, and re-runs matching for affected observations only. A full rebuild command exists.
 3. **Match.** Compare normalized brand/name, generic, strength, form, pack size, barcode and NAFDAC number. Only high-confidence matches group automatically. Name similarity alone never groups (DS/TS/Forte, strengths and pack sizes differ). Differences are stored per match.
-4. **Decisions applied last.** `same` forces grouping, `different` forbids it, `override` pins a catalog field, `ignore` excludes an observation. Refresh and rebuild never delete decisions. Each decision is audited (Activity Log) and reversible.
+   - **Unmatched observations** create a new family and variant with store provenance ("Store scan"). Later observations match them under the same rules. Store-created entries never override NAFDAC or suggestions values.
+   - **Uncertain matches** are never grouped. They are stored as "possible matches" and shown on the product panel and a basic "Possible matches" list (read-only suggestions with "Same"/"Different" actions). The full review workflow is phase 2.
+4. **Decisions applied last.** Refresh and rebuild never delete decisions. Each is audited (Activity Log) and reversible; undo restores the prior matching state.
+
+| Decision | Target | Behaviour |
+|---|---|---|
+| `same` | observation key (store id, store product id) plus a target variant | Forces that observation into the variant, overriding the matcher |
+| `different` | two keys: an observation and another observation or variant | Forbids those two being grouped, even if the matcher says otherwise |
+| `ignore` | observation key | Excludes the observation from matching and counts |
+| `override` | catalog field (family or variant) | Pins the field to the admin value, source "You" |
+| `merge` | absorbed family or variant and survivor | Sets `merged_into_id`; undo restores both |
+
+Decisions take precedence over matcher output, and survive refreshes, merges and full rebuilds.
 5. **Page.** Catalog tab: list, search, filter (state in URL), "missing" cards from pre-computed counts, side panel with stores carrying it (counts and differences, no prices), edit with "You" provenance, archive, duplicates merge with undo. Mobile follows the 1024px breakpoint.
 
 Archive affects only the catalog entry; it never hides anything from a store.
@@ -86,13 +108,13 @@ Answered by the codebase:
 
 Calls made (owner may override):
 - **Source of `suggestions.ts`.** Export once to a JSON seed under `laravel-server/database/seeders/data/`. The bundled client file stays untouched until the publishing phase.
-- **Source precedence per field.** You (override) > NAFDAC > suggestions file > store observations. A later import never overwrites a "You" value.
+- **Source precedence per field.** You (override) > NAFDAC > suggestions file > store observations. A later import never overwrites a "You" value. When store observations disagree and no trusted source exists (for example two manufacturers), the canonical field stays unresolved, each competing value is kept with its provenance in `catalog_field_values`, and the page shows it as "Conflicting".
 - **Which store products count.** Skip soft-deleted products (`deleted_at`/`_deleted`) and soft-deleted stores. A product deleted in a store marks its observation removed; the row is kept as a tombstone so decisions still resolve.
-- **Changed-row detection.** `updated_at` watermark plus a nightly full reconcile of ids and `updated_at`, to catch rows older clients left NULL or stale. Acceptable staleness: 24 hours. Full rebuild is the safety net.
+- **Changed-row detection.** `updated_at` watermark plus a nightly full reconcile of ids, `updated_at` and an identity-field fingerprint (hash of the identity fields) stored on each observation, so a changed name is caught even when an older client left `updated_at` NULL or stale. Acceptable staleness: 24 hours. Full rebuild is the safety net.
 - **Match hierarchy.** A NAFDAC number or barcode match groups automatically only when strength and form do not conflict. A conflict never auto-groups; it is shown as "conflict" on the product panel. Name similarity alone never groups.
 - **Decision anchors.** `same`, `different` and `ignore` reference the observation key (store id, store product id); product ids are client-generated and stable across resyncs. `override` and `archive` reference the catalog product.
 - **Merge.** A merge sets `merged_into_id` on the absorbed catalog product and records a decision for undo; it is not a bulk `same`. Archived products stay hidden even when new observations match them. If matching later disagrees with a merge, the decision wins and the page shows the stored decision.
-- **Category.** Catalog category comes from the NAFDAC category where known, else "Uncategorised" (never "General"), with admin override. Store `category_id` values are per-store and are not used.
+- **Category.** Deliberately an exception to the general precedence: only You > NAFDAC. The suggestions file has no category and store `category_id` values are per-store, so neither is used. Otherwise "Uncategorised" (never "General").
 - **"Missing" cards.** Category, barcode, NAFDAC number, and ingredient/strength/form/pack size, as in the mockups.
 
 ## Open items for the builder
@@ -102,7 +124,13 @@ Calls made (owner may override):
 - Exact column types, indexes (normalized columns or FULLTEXT for search) and migration names.
 - Docs to update in the same change: `laravel-server/AGENTS.md`, `web/AGENTS.md`, `docs/FEATURE_LIST.md`, `docs/KNOWN_BUGS.md` -> `FIXED_BUGS.md` for the "General" category bug, `docs/project-knowledge/decision-log.md`.
 
-## Open decisions for the owner (not blocking phase 1)
+## Permissions and data use
+
+Phase 1 is internal and Super Admin only. No publishing, API access, exports or paid redistribution until rights to each source are established, assessed separately for internal processing and external redistribution.
+
+## Open decisions for the owner
+
+- **Before the refresh job runs against production:** confirm the client agreements permit extracting product names, barcodes and other identity fields into our internal catalog. Until confirmed, build and test locally only.
 
 - Data-use basis for store-derived names and barcodes in anything published or sold.
 - NAFDAC Greenbook reuse permission before selling.

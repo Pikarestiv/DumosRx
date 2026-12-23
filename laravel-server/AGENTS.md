@@ -5048,6 +5048,18 @@ php artisan test                            # 1167 passing as of 2026-10-07 — 
 php -l path/to/File.php                     # quick syntax check for a single file
 ```
 
+**MySQL concurrency harness (`tests/Concurrency`, opt-in).** SQLite cannot
+show row locks, gap locks or deadlocks, so races between two tills are tested
+against real MySQL with two worker processes:
+`DUMOS_MYSQL_CONCURRENCY=1 php artisan test tests/Concurrency` (about 2.5
+minutes, 100 iterations per scenario). It creates and drops its own scratch
+database, `dumosrx_concurrency_test`, and refuses any other name; it never
+touches `dumosrx`. Without the env var every test skips. Each scenario prints
+one `[concurrency]` line (outcomes, retried transactions, InnoDB deadlocks,
+lock-wait timeouts) and fails on any deadlock, even one a retry hid. Run it
+after changing lock order or transaction scope in sync push, allocate,
+complete or claim. A-478 to A-481 were found this way.
+
 **Setting an env var inside a test means writing all three channels.**
 `env()` resolves through phpdotenv's default adapter chain, and the order is
 `ServerConstAdapter` (`$_SERVER`) **first**, then `EnvConstAdapter` (`$_ENV`),

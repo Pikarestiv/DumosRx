@@ -242,6 +242,18 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Idea:** A super-admin / server-controlled **Maintenance / No-Sync Mode** that disables server syncs and server-only actions while keeping POS tills running in **pseudo-offline mode**—local sales, stock updates, and edits continue writing to local SQLite and queuing in `_sync_queue` until the new server is live.
 - **Open questions:** Pre-shutdown cutover signalling (e.g. structured `503` maintenance response or edge/DNS flag) so tills pause without burning `_sync_queue` retry counts, calm maintenance UI banner, guarding `web/` admin & cloud-only mutations without blocking offline POS or `LicenseGuard`, and clean sync resumption after cutover.
 
+### Global products catalog: phase 2+ *(Idea, raised 2026-12-24)*
+
+Phase 1 (internal, Super Admin only, read-only against stores) is built on `feat/global-products-catalog`; see `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md`. Nothing below is built.
+
+- **Review queue for low-confidence matches** *(Idea)*: the Possible matches tab is a read-only start (Same/Different only); a queue with ordering, bulk actions and keyboard shortcuts would replace it.
+- **Decision history and undo list** *(Idea)*: the revert API exists but there is no list endpoint, so undo is only the toast and the Unarchive/Undo merge banners.
+- **Sources and connectors** *(To Investigate)*: Open Food Facts, UPCitemdb, GS1. Needs the licence of each source checked first.
+- **Publishing to clients** *(Deferred until ACT-015 and ACT-016)*: extend the versioned `nafdac_catalog` download; keep the bundled `client/lib/constants/suggestions.ts` fallback; add columns, never repurpose.
+- **Paid access, API or export** *(Deferred until ACT-015 and ACT-016)*: only after data-use rights for store-derived and NAFDAC data are confirmed.
+- **Server-sourced category and form options** *(Idea)*: the edit dialog lists are hard-coded (A-488).
+- **Indexed `owner_id` on `catalog_decisions`** *(Idea)*: override/undo lookups scan JSON paths today.
+
 ## 🔴 Large (1+ week)
 
 ### Register configurations: real cash-session management (Deferred 2026-08-14)

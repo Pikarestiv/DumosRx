@@ -1,6 +1,6 @@
 # Global Products Catalog — Design
 
-Status: draft for approval. Source material: `refs/UI-UX-focused-redesigns/DumosRx-global-products/` (brief + mockups).
+Status: implemented on `feat/global-products-catalog`, not yet merged. Source material: `refs/UI-UX-focused-redesigns/DumosRx-global-products/` (brief + mockups).
 
 ## Intent
 
@@ -32,6 +32,7 @@ Why: the page today lists raw per-store rows (10 per page), shows "General" as e
 - **Read-only extraction.** Store `products` are read with SELECT only. A test snapshots the store tables before and after every refresh and admin action and asserts nothing changed.
 - **Remove existing writes.** `AdminCatalogService::standardizeCatalog()` and `POST /admin/products/standardize` (with its UI button) overwrite blank `generic_name`/`manufacturer` on live synced rows. Remove them in phase 1.
 - **Backward compatibility.** No shipped client is affected: no synced schema change, no new endpoints the clients call.
+- **Audit exception.** Decisions are audited through `activity_logs`, a synced table, with `store_id` NULL and action prefix `CATALOG_` only; the `audit_logs` pull scopes by `whereIn('store_id')`, so these rows never reach devices (DEC-036, needs owner confirmation). Archive is stored as an `override` of the pseudo-field `status`.
 - **Access.** All new routes behind `role:super_admin`, with a Policy and a test; UI hides controls via the permission check.
 - **House rules.** Restyle mockups to emerald/navy, Playfair headings, house card classes, Shadcn Select, `formatDateSafe` dates, 50-row pages, files under 350 lines, no inline comments, never a bare `DRX-` id.
 - **MySQL timezone.** No `NOW()`/`CURRENT_TIMESTAMP()` in raw SQL or migrations.
@@ -51,13 +52,14 @@ All tables are server-only MySQL tables, outside the sync manifest.
 
 | Table | Purpose | Persistence |
 |---|---|---|
-| `catalog_products` | Product family, e.g. "Panadol Extra 500mg Tablets": brand, generic, strength, form, category, manufacturer, each with per-field source | Permanent |
-| `catalog_variants` | Sellable variant of a family, e.g. pack of 12, 24 or 48: pack size, barcode, NAFDAC number, optional `greenbook_product_id` | Permanent |
+| `catalog_products` | Product family, e.g. "Panadol Extra 500mg Tablets": brand, generic, strength, form, category, manufacturer, each with per-field source; `name_key`/`strength_key` for candidate lookup | Permanent |
+| `catalog_variants` | Sellable variant of a family, e.g. pack of 12, 24 or 48: pack size, barcode, NAFDAC number, optional `greenbook_product_id`, `split_from_id` (a variant split off by a `different` decision) | Permanent |
 | `catalog_observations` | Read-only copy of identity fields of store products: store id, store product id, name, generic name, strength, form, pack size, barcode, NAFDAC number, manufacturer, identity fingerprint, observed-at. Never price, cost, stock or supplier | Refreshable |
 | `catalog_matches` | Observation to variant, confidence, and the computed differences | Rebuildable |
 | `catalog_decisions` | Admin corrections with explicit targets (see below); actor, time, reversible | Permanent |
 | `catalog_field_values` | Competing values per field with provenance, so conflicts stay visible | Permanent |
-| `catalog_imports` (+ rows) | Idempotent, undoable imports (first: `suggestions.ts` and NAFDAC) with before/after snapshots | Permanent |
+| `catalog_imports`, `catalog_import_rows` | Idempotent, undoable imports (first: `suggestions.ts` and NAFDAC) with before/after snapshots per row | Permanent |
+| `catalog_refresh_state` | Per-store refresh watermark | Refreshable |
 
 Per-field source is kept in `catalog_field_values`; the resolved value is cached on the family or variant row for search and filtering.
 
@@ -75,8 +77,9 @@ A family groups what is the same medicine (brand/generic, strength, form). A var
 2. **Refresh.** A scheduled job reads store products with SELECT, upserts `catalog_observations` for changed rows, and re-runs matching for affected observations only. A full rebuild command exists.
 3. **Match.** Compare normalized brand/name, generic, strength, form, pack size, barcode and NAFDAC number. Only high-confidence matches group automatically. Name similarity alone never groups (DS/TS/Forte, strengths and pack sizes differ). Differences are stored per match.
    - **Unmatched observations** create a new family and variant with store provenance ("Store scan"). Later observations match them under the same rules. Store-created entries never override NAFDAC or suggestions values.
-   - **Uncertain matches** are never grouped. They are stored as "possible matches" and shown on the product panel and a basic "Possible matches" list (read-only suggestions with "Same"/"Different" actions). The full review workflow is phase 2.
-4. **Decisions applied last.** Refresh and rebuild never delete decisions. Each is audited (Activity Log) and reversible; undo restores the prior matching state.
+   - **Variant rule:** a matching NAFDAC number with a different pack size is a new variant (a NAFDAC number admits new pack barcodes); the same pack with a matching NAFDAC number but a different barcode is a conflict.
+   - **Uncertain matches** are never grouped. They are stored as "possible matches" and shown on the product panel (rows carry `candidates`) and a basic "Possible matches" list (read-only suggestions with "Same"/"Different" actions). The full review workflow is phase 2.
+4. **Decisions applied last.** Refresh and rebuild never delete decisions. Each is audited (Activity Log, platform-scoped rows, see Constraints) and reversible; undo restores the prior matching state.
 
 | Decision | Target | Behaviour |
 |---|---|---|
@@ -84,10 +87,10 @@ A family groups what is the same medicine (brand/generic, strength, form). A var
 | `different` | two keys: an observation and another observation or variant | Forbids those two being grouped, even if the matcher says otherwise |
 | `ignore` | observation key | Excludes the observation from matching and counts |
 | `override` | catalog field (family or variant) | Pins the field to the admin value, source "You" |
-| `merge` | absorbed family or variant and survivor | Sets `merged_into_id`; undo restores both |
+| `merge` | absorbed family or variant and survivor | Sets `merged_into_id`; undo restores both. Family merges also record `moved`, `collapsed` and `merged_into_moved` (variants already merged into a moved variant) so a later merge on top blocks the undo |
 
 Decisions take precedence over matcher output, and survive refreshes, merges and full rebuilds.
-5. **Page.** Catalog tab: list, search, filter (state in URL), "missing" cards from pre-computed counts, side panel with stores carrying it (counts and differences, no prices), edit with "You" provenance, archive, duplicates merge with undo. Mobile follows the 1024px breakpoint.
+5. **Page.** Catalog tab (the family detail also returns `merged_variants`, `archive_decision_id` and `merge_decision_id` so archive and merge stay undoable): list, search, filter (state in URL), "missing" cards from pre-computed counts, side panel with stores carrying it (counts and differences, no prices), edit with "You" provenance, archive, duplicates merge with undo. Mobile follows the 1024px breakpoint.
 
 Archive affects only the catalog entry; it never hides anything from a store.
 

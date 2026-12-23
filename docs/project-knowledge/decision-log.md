@@ -247,3 +247,33 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Status:** Implemented on `feat/online-orders-device-tracking`, not yet merged; needs a two-connection MySQL check
 - **Decision:** `allocate` and `complete` lock the order row, then the devices named in the request in id order, before reading anything else, and retry on deadlock. Other orders' rows are read without locks. Under MySQL REPEATABLE READ the snapshot starts at the first plain read, so taking device locks first means a racing order's committed hold is visible; share-locking other orders' rows (tried first) could deadlock two orders and was removed.
 - **Canonical Docs:** `laravel-server/AGENTS.md` ("Lock order for devices").
+
+### DEC-32 — The global products catalog is read-only against stores and server-only
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged
+- **Decision:** Store `products` are read with SELECT only, identity columns only (never price, cost, stock or supplier). All `catalog_*` tables are server-only MySQL tables: no link columns on `products`, no change to `client/lib/db/schema.ts`, the sync manifest or sync push/pull. A test snapshots every table in `SyncController::PULL_TABLES` before and after refresh and admin actions. Alphanumeric barcodes normalise to null (not valid GTINs).
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md`, `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-33 — Catalog phase 1 is internal only; the refresh job stays off in production
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged; production enablement awaits the owner (ACT-015, ACT-016)
+- **Decision:** No publishing to clients, API, export or paid access until rights to each source (client-derived identity data, NAFDAC Greenbook) are confirmed, assessed separately for internal processing and external redistribution. `CATALOG_REFRESH_ENABLED` defaults off and gates `catalog:refresh`, `catalog:rebuild` and the schedule (and `catalog:import` in production); keep it off in production until the client agreements are confirmed to permit internal processing. Phase 2 (publishing) would extend the versioned `nafdac_catalog` download and keep the bundled `suggestions.ts` fallback.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md`, `docs/FEATURE_ROADMAP_SPEC.md` ("Global products catalog: phase 2+").
+
+### DEC-34 — Catalog identity is family and variant, matching is conservative, corrections are permanent and reversible
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged
+- **Decision:** A family is one medicine (brand/generic, strength, form); a variant is a pack with its own barcode and NAFDAC number, so pack sizes are never collapsed. Matching groups automatically only on high confidence; a conflict outranks a high match; name similarity alone never groups; uncertain matches are shown, not grouped. Matches are disposable and rebuildable (`catalog:rebuild`); admin decisions (same, different, ignore, override incl. archive, merge) are stored permanently, win over the matcher, survive refresh and rebuild, and are undone newest-first through `DELETE /admin/catalog/decisions/{id}`. Source precedence is You > NAFDAC > Suggestions > Store; category is You > NAFDAC only.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md`, `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-35 — Purging a store erases that store's catalog observations
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged
+- **Decision:** A hard store purge deletes that store's `catalog_observations`, their `catalog_matches` and its `catalog_refresh_state` (a privacy erasure, rather than the tombstone used for a deleted product). DumosRx-owned catalog tables (families, variants, field values, decisions) remain; decisions may then reference purged observations and the resolver tolerates the dangling keys.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog"), `laravel-server/app/Services/Admin/AdminStoreDeletionService.php`.
+
+### DEC-36 — Catalog audit rows are platform-scoped ActivityLog rows
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged; needs owner confirmation (literal reading of "no synced-table writes")
+- **Decision:** Catalog decisions are audited by writing `activity_logs` rows, a synced table, with `store_id` NULL and an action prefix of `CATALOG_` only. This is the one exception to the no-synced-table-writes rule: the `audit_logs` sync pull scopes with `whereIn('store_id', ...)`, so NULL rows never reach devices, and about 20 existing services already write NULL-store rows. A dedicated server-only `catalog_audit_logs` table was considered and rejected as redundant. Revisit if the pull scope ever changes to include NULL `store_id`. A super admin who owns a store sees these rows in that store's web log.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md` (Constraints), `laravel-server/AGENTS.md` ("Global products catalog").

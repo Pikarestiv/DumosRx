@@ -1,3 +1,9 @@
+### A-485 — the Global Products page showed every category as "General" and its row actions were stubs
+- **Fixed:** 2026-12-24, server (`AdminCatalogService`) and web (`web/app/admin/products/`), as the global products catalog.
+- **Was:** the page took the category from `generic_name` with a "General" fallback, its row actions did nothing, and the Standardize button wrote to live store rows (see A-185).
+- **Now:** the page is the Super Admin catalog (families and variants, per-field provenance, category only You > NAFDAC else "Uncategorised", working edit, archive, merge and undo); the standardize endpoint and button are gone.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminCatalogControllerTest.php`, `AdminStandardizeRemovedTest.php` and the `web/__tests__/admin-catalog-*` tests.
+
 ### A-185 — catalog standardization defaulted to an unscoped, platform-wide write that re-pulled every touched product to every client
 - **Fixed:** 2026-12-23, server (`POST /admin/products/standardize`, `AdminPlatformController::standardize`, `AdminCatalogService::standardizeCatalog`) and web (the "Standardize Catalog" button), as Task 1 of the global products catalog.
 - **Was:** the operation wrote `"General"`/`"Unknown"` into blank `generic_name`/`manufacturer` on live store rows across every store, bumping `updated_at` so each product re-pulled to its client.

@@ -686,6 +686,27 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** if the process dies after the drop and before the rename, the next boot recreates an empty `purchase_orders` whose `supplier_id` is already nullable, so the migration's `NOT NULL` match never fires again and the rows stay in `purchase_orders_nullable_supplier`. Unsynced orders are lost; synced ones are not re-pulled because the watermarks are current.
 - **Fix:** on boot, if the scratch table exists and `purchase_orders` is empty or lacks its rows, copy the scratch rows back before dropping it. Probability is very low.
 
+#### A-486. `laravel-server/` — undoing a family merge then a variant merge in reverse order leaves an orphan variant when the absorbed family holds an already-merged variant
+
+- **Found:** 2026-12-24, in the review of `CatalogDecisionService` (global products catalog).
+- **Location:** `app/Services/Catalog/CatalogMergeService.php` (`families()` / `undo()`).
+- **What's wrong:** if the absorbed family already contains a merged variant, reverting a family merge and then a variant merge in the reverse order does not restore the starting matches: an auto-created variant stays orphaned and its observation stays on it.
+- **Fix:** record the auto variant in the merge target and restore it on undo. Workaround: `php artisan catalog:rebuild` repairs matches (admin catalog only, no store data is affected).
+
+#### A-487. `laravel-server/` — the global search users link puts the raw email unencoded in the URL
+
+- **Found:** 2026-12-24, in the review of the admin catalog page.
+- **Location:** `app/Services/Admin/AdminActivityService.php` (`/admin/users?search={$u->email}`).
+- **What's wrong:** an email containing `+` decodes as a space, so the Users page searches for the wrong address.
+- **Fix:** `rawurlencode($u->email)`; add a test with a `+` address.
+
+#### A-488. `web/` — the admin catalog edit dialog's category and form option lists are hard-coded
+
+- **Found:** 2026-12-24, in the review of the admin catalog page.
+- **Location:** `web/lib/catalog-edit.ts`.
+- **What's wrong:** the lists can drift from the NAFDAC and server values, so a saved value may not appear in the Select or may differ from the NAFDAC spelling.
+- **Fix:** serve the options from the server (distinct NAFDAC categories and normaliser forms), or add a parity test.
+
 ---
 
 ## Accepted tradeoffs (no fix planned)

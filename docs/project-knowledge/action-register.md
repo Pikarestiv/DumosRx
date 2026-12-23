@@ -4,6 +4,41 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-019 — Verify the Admin Global Products Page in a Browser as Super Admin and a Lower Role
+- **Source:** Global products catalog build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Log in as `super_admin` and confirm the list, panel, edit, archive, merge, undo toasts and banners and Possible matches tab work; log in as a lower admin role and confirm the page and `/admin/catalog` calls are refused. Only jsdom and backend tests have run so far.
+
+### ACT-018 — Run the Catalog Migrations and JSON-Path Queries on MySQL
+- **Source:** Global products catalog build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Run migrations `2026_12_24_00000{1,2,3}` and the `catalog_decisions` JSON-path and `whereJsonContains` queries on a local MySQL copy; they were only tested on SQLite. Check timings of the `none`-confidence possible-match query and the first fleet-wide refresh.
+
+### ACT-017 — Dry-Run the Catalog Import and First Refresh on a Local Copy
+- **Source:** Global products catalog build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Against a local copy of production data with `CATALOG_REFRESH_ENABLED=true`, run `catalog:import suggestions`, `catalog:import nafdac` and the first `catalog:refresh`, then review counts and possible matches before anything runs in production. Do not run against `dumosrx.com`/`api.dumosrx.com`.
+
+### ACT-016 — Confirm NAFDAC Greenbook Reuse Rights Before Any Redistribution
+- **Source:** Global products catalog design (2026-12-23)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Establish what reuse the NAFDAC Greenbook data permits before any catalog data derived from it is published, exported or sold. Internal Super Admin use is unaffected.
+
+### ACT-015 — Confirm Client Agreements Permit Internal Extraction of Product Identity Data
+- **Source:** Global products catalog design (2026-12-23)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Confirm the client terms permit reading product names, barcodes and other identity fields into the internal catalog. Until confirmed, keep `CATALOG_REFRESH_ENABLED` off in production (DEC-033). Prices, cost, stock and supplier data are never extracted.
+
 ### ACT-014 — Run a Personalised Field-Sales Campaign in Awka and Amawbia (Not a Bulk Message)
 - **Source:** Owner chat with ChatGPT about cold outreach to businesses found on billboards (2026-12-23)
 - **Owner:** Business

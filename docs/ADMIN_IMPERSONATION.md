@@ -75,7 +75,9 @@ no real business data, so the link is reusable and never expires.
 - **Admin side.** The store menu's "Help them sign in" dialog offers "Demo
   link" on a test store ("Show demo link", and "Make a new demo link" behind a
   confirm; `web/hooks/use-help-sign-in.ts`), to holders of
-  `impersonate_store`. `POST /admin/stores/{id}/demo-link` creates
+  `impersonate_store`. The route carries `throttle:admin-demo-link` (10 a
+  minute per signed-in admin, `AppServiceProvider`), because every call writes
+  an audit row. `POST /admin/stores/{id}/demo-link` creates
   `stores.demo_access_key` (48 random characters) on first call and returns
   the same key afterwards; `{ regenerate: true }` rotates it. A non-demo store
   gets a 422. Every call (first issue, a copy of the existing key, or a

@@ -43,7 +43,7 @@ trait ForcesPasswordResets
             return $user->stores()->orderBy('created_at')->value('id') ?? $user->store_id;
         }
 
-        if ($storeId !== $user->store_id && ! $user->stores()->whereKey($storeId)->exists()) {
+        if ($storeId !== $user->store_id && ! $user->stores()->withTrashed()->whereKey($storeId)->exists()) {
             throw ValidationException::withMessages(['store_id' => 'This store does not belong to this user.']);
         }
 

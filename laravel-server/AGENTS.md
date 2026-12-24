@@ -681,7 +681,8 @@ password keeps working until they use the link.
   given (the admin Stores "Help them sign in" dialog sends the store being
   viewed, so a multi-store owner's reset lands on that branch), else the
   target's oldest owned store, else their employer `store_id`. A `store_id`
-  that is neither one of the target's owned stores nor their employer store,
+  that is neither one of the target's owned stores (archived ones count, since
+  an archived store's page still offers the dialog) nor their employer store,
   or is not a string, is a 422 on `store_id` and nothing is sent or logged.
   The method lives in `Services/Admin/Concerns/ForcesPasswordResets.php`
   (used by `AdminUserService`). The token never reaches a log, notification or
@@ -841,7 +842,9 @@ latest subscription's name string, `stores` is still 1), each row has
 `location`, `owner_id`, `owner_phone` (the owner's phone, else the store's,
 O9), `owner_whatsapp` (international digits from that phone and the store
 currency's calling code, null when there is no phone or no known code),
-`owner_has_email`, `owner_store_count` (the owner's unarchived stores),
+`owner_has_email`, `owner_store_count` (the owner's unarchived stores;
+`GET /admin/stores/{id}` carries the same `owner_whatsapp` top-level, from the
+same phone fallback, for the store page's Help them sign in dialog),
 `products_count` and `sales_30d_count`, plus `subscription: {name, state,
 is_trial, ends_at, overdue_days}` built from the snapshot's `plan_*` columns
 (so the cell, the Trial tab and the plan filter always agree, and a page costs

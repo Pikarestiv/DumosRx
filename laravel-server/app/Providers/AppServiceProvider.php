@@ -45,6 +45,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('admin-password-reset', fn (Request $request) => Limit::perMinute(5)->by('admin-password-reset:'.$request->user()?->id));
 
+        RateLimiter::for('admin-demo-link', fn (Request $request) => Limit::perMinute(10)->by('admin-demo-link:'.$request->user()?->id));
+
         // Session-refresh isn't a login attempt - it's a background check
         // the admin login page and layout fire on every mount to see if a
         // refresh cookie already has a valid session (see initSession() in

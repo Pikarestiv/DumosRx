@@ -108,6 +108,20 @@ class AdminStoreDemoLinkTest extends TestCase
     }
 
     #[Test]
+    public function the_eleventh_demo_link_request_in_a_minute_from_one_admin_is_rate_limited(): void
+    {
+        $admin = $this->userWithRole('super_admin');
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->actingAs($admin)->postJson($this->generateUrl())->assertOk();
+        }
+
+        $this->actingAs($admin)->postJson($this->generateUrl())->assertStatus(429);
+        $this->assertSame(10, \App\Models\ActivityLog::where('action', 'ADMIN_DEMO_LINK_ISSUED')->count());
+        $this->actingAs($this->userWithRole('super_admin'))->postJson($this->generateUrl())->assertOk();
+    }
+
+    #[Test]
     public function consuming_signs_in_as_the_owner_and_the_token_authenticates(): void
     {
         $key = $this->issueKey();

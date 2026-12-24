@@ -1122,7 +1122,16 @@ is the only place that mapping belongs.
     "Make a new demo link" goes through a `ConfirmDialog` first. The credential
     is shown once in the dialog (never in a toast or log) with Copy and, when
     the row has `owner_whatsapp`, "Send on WhatsApp" (`whatsappLink`); closing
-    the dialog or switching option forgets it.
+    the dialog or switching option forgets it. A response that arrives after
+    the dialog closed, the option changed or the store changed is dropped: the
+    hook bumps a session counter on pick, clear and unmount, and only shows a
+    result tagged with the current store and option. A ref blocks a second mint
+    while one is in flight (double click). Once `expires_at` (code) or
+    `expires_in` (link) has passed, checked every 15 s, the panel says "This
+    link has expired." / "This code has expired." with "Make a new one", and
+    Copy and WhatsApp are withdrawn. A store with `owner_id: null` gets no
+    options and "This store has no owner account, so there is no one to help
+    sign in."; the close button is a 44px target.
   - **Wording** is true to the code (investigation §3, DEC-47): the link's
     minutes come from `expires_in`; the code "only works on a till that already
     has this store on it, not a new or wiped browser" (consume checks
@@ -1135,12 +1144,14 @@ is the only place that mapping belongs.
   - The link is `getAppURL() + "/start#key=" + encodeURIComponent(key)`;
     `appUrlEnvironmentMismatch()` (A-448) adds an amber warning in the result
     panel when a non-production API would hand out a production app link.
-  - The store detail page fills `owner_id`, `owner_has_email` and
-    `owner_phone` in `StoreDetailActions`' summary mapping; it has no
-    `owner_whatsapp`, so the WhatsApp button does not show there.
+  - The store detail page fills `owner_id`, `owner_has_email`, `owner_phone`
+    and `owner_whatsapp` (from the detail payload, same international form as
+    the list row) in `StoreDetailActions`' summary mapping.
   - `useResetUserPasswordMutation` now takes `{ id, storeId? }` (the Users
     page sends no `storeId`). Design: `docs/ADMIN_IMPERSONATION.md`. Tests:
-    `__tests__/admin-help-sign-in-dialog.test.tsx`.
+    `__tests__/admin-help-sign-in-dialog.test.tsx` and
+    `admin-help-sign-in-races.test.tsx` (shared setup in
+    `__tests__/helpers/help-sign-in.tsx`). Browser check: ACT-038.
 
 ### Guides & Video Tutorials Hub (`/guides` & `/guides/[slug]`, 2026-11-11)
 

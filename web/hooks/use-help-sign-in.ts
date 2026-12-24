@@ -21,6 +21,7 @@ export interface SignInPermissions {
 
 export function signInOptions(store: AdminStoreSummary, { canImpersonate, canResetPasswords }: SignInPermissions): SignInOption[] {
   const options: SignInOption[] = [];
+  if (store.owner_id === null) return options;
   if (canImpersonate) options.push(store.is_demo ? "demo" : "link", "code");
   if (canResetPasswords && store.owner_id) options.push("password");
   return options;

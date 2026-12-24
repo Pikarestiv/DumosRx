@@ -134,6 +134,7 @@ export interface AdminStoreDetail {
   created_at: string | null;
   revenue?: string;
   owner: AdminStoreDetailOwner | null;
+  owner_whatsapp?: string | null;
   subscription: AdminStoreDetailSubscription | null;
   account_manager: { id: string; name: string; email: string } | null;
   account_manager_is_explicit: boolean;

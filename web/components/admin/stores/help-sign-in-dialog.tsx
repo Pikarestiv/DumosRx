@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { HelpSignInResult } from "@/components/admin/stores/help-sign-in-result";
@@ -67,11 +67,23 @@ export function HelpSignInDialog({ store, isOpen, onOpenChange }: HelpSignInDial
 
   return (
     <Dialog open={isOpen} onOpenChange={close}>
-      <DialogContent className={cn("gap-5 rounded-3xl border bg-background/95 shadow-sm backdrop-blur-sm sm:max-w-xl", MOBILE_SHEET_DIALOG)}>
-        <DialogHeader className="text-left">
+      <DialogContent
+        showCloseButton={false}
+        className={cn("gap-5 rounded-3xl border bg-background/95 shadow-sm backdrop-blur-sm sm:max-w-xl", MOBILE_SHEET_DIALOG)}
+      >
+        <DialogClose asChild>
+          <Button variant="ghost" size="icon" aria-label="Close" className="absolute top-4 right-4 h-11 w-11 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <X className="h-5 w-5" aria-hidden />
+          </Button>
+        </DialogClose>
+        <DialogHeader className="pr-12 text-left">
           <DialogTitle className="font-serif text-2xl font-bold">Help them sign in</DialogTitle>
           <DialogDescription>{store ? `${store.owner}, ${store.name}` : ""}</DialogDescription>
         </DialogHeader>
+
+        {store?.owner_id === null && (
+          <p className="text-sm text-slate-600 dark:text-slate-400">This store has no owner account, so there is no one to help sign in.</p>
+        )}
 
         <RadioGroup
           value={option ?? ""}
@@ -117,7 +129,9 @@ export function HelpSignInDialog({ store, isOpen, onOpenChange }: HelpSignInDial
           </div>
         )}
 
-        {help.result && <HelpSignInResult result={help.result} whatsapp={store?.owner_whatsapp} />}
+        {help.result && (
+          <HelpSignInResult result={help.result} whatsapp={store?.owner_whatsapp} renewing={help.isPending} onRenew={() => help.make()} />
+        )}
 
         {option && (
           <p className="text-sm text-slate-600 dark:text-slate-400">

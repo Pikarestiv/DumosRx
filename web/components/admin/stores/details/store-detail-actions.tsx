@@ -21,6 +21,7 @@ function toSummary(store: AdminStoreDetail): AdminStoreSummary {
     owner_id: store.owner?.id ?? null,
     owner_has_email: store.owner ? Boolean(store.owner.email) : undefined,
     owner_phone: store.owner?.phone ?? null,
+    owner_whatsapp: store.owner_whatsapp ?? null,
     plan: store.subscription?.plan ?? "—",
     status: store.status,
     date: store.created_at ?? "",

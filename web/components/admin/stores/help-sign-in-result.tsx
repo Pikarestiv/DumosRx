@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Copy, MessageCircle, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,13 +25,46 @@ async function copy(text: string) {
   }
 }
 
-export function HelpSignInResult({ result, whatsapp }: { result: SignInResult; whatsapp?: string | null }) {
+const expiresAt = (result: SignInResult) => (result.kind === "password" ? null : result.expiresAt);
+
+function useExpired(at: string | null): boolean {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!at) return;
+    const tick = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(tick);
+  }, [at]);
+  return at !== null && new Date(at).getTime() <= now;
+}
+
+interface HelpSignInResultProps {
+  result: SignInResult;
+  whatsapp?: string | null;
+  renewing: boolean;
+  onRenew: () => void;
+}
+
+export function HelpSignInResult({ result, whatsapp, renewing, onRenew }: HelpSignInResultProps) {
+  const expired = useExpired(expiresAt(result));
   const secret = result.kind === "link" ? result.url : result.kind === "code" ? result.code : null;
   const whatsappHref = secret ? whatsappLink(whatsapp, secret) : null;
 
+  if (expired) {
+    return (
+      <div className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950">
+        <p role="status" className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+          {result.kind === "code" ? "This code has expired." : "This link has expired."}
+        </p>
+        <Button variant="outline" className="h-11 font-semibold" disabled={renewing} onClick={onRenew}>
+          Make a new one
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <div role="status" className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-      <p className="text-sm font-semibold text-primary">{heading(result)}</p>
+    <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+      <p role="status" className="text-sm font-semibold text-primary">{heading(result)}</p>
       {secret && (
         <p
           className={

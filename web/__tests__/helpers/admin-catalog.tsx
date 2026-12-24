@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import CatalogPage from "@/app/admin/products/page";
 import { webApiClient } from "@/lib/api/client";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
-import type { CatalogData, CatalogFieldValue, CatalogRun, CatalogSource, CatalogFamilyDetail, CatalogFamilyRow, CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
+import type { CatalogRecentDecision, CatalogData, CatalogFieldValue, CatalogRun, CatalogSource, CatalogFamilyDetail, CatalogFamilyRow, CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
 
 import { nav } from "./nav-mock";
 
@@ -88,9 +88,25 @@ export const catalogRun = (over: Partial<CatalogRun> = {}): CatalogRun => ({
   ...over,
 });
 
+export const recentEntry = (over: Partial<CatalogRecentDecision> = {}): CatalogRecentDecision => ({
+  key: "7c1f0a52-2f4b-4c9e-9a53-6d1b6f0c8a11",
+  kind: "batch",
+  batch_id: "7c1f0a52-2f4b-4c9e-9a53-6d1b6f0c8a11",
+  decision_ids: ["d1", "d2"],
+  action: "ignore",
+  count: 2,
+  created_at: "2026-12-24T09:05:00.000000Z",
+  actor_name: "Ada Admin",
+  status: "active",
+  reverted_at: null,
+  can_undo: true,
+  summary: { items: [{ label: "coke plastic (Pikalocal Store)" }, { label: "fanta can (Pikalocal Store)" }], more: 0 },
+  ...over,
+});
+
 export type ScriptStep = CatalogRun | { reject: unknown };
 
-export const state = { data: catalogData(), script: [] as ScriptStep[],  matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void>, matchPages: 1, bulk: null as unknown, batch: null as unknown };
+export const state = { data: catalogData(), script: [] as ScriptStep[],  matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void>, matchPages: 1, bulk: null as unknown, batch: null as unknown, recent: [] as CatalogRecentDecision[], recentLastPage: 1, recentFail: false };
 
 export const request = vi.spyOn(webApiClient, "request");
 export const mutations = () =>
@@ -109,6 +125,12 @@ export function wire() {
       const outcome = url.endsWith("decisions/bulk") ? state.bulk : state.batch;
       const settle = () => (outcome && typeof outcome === "object" && "reject" in outcome ? Promise.reject((outcome as { reject: unknown }).reject) : Promise.resolve(outcome as never));
       return state.hold ? new Promise((resolve) => state.held.push(() => resolve(settle()))) : settle();
+    }
+    if (url.includes("decisions/recent")) {
+      if (state.recentFail) return Promise.reject({ response: { status: 500, data: { message: "SQLSTATE[HY000] secret" } } });
+      const requested = Number(new URL(url, "http://x").searchParams.get("page") ?? 1);
+      const perPage = Number(new URL(url, "http://x").searchParams.get("per_page") ?? 25);
+      return Promise.resolve({ data: state.recent, meta: { page: requested, per_page: perPage, total: state.recent.length, last_page: state.recentLastPage } } as never);
     }
     if (method !== "GET") {
       if (state.failPatch && init?.method === "PATCH") return Promise.reject({ response: { status: 422, data: { message: "SQLSTATE[23000] secret" } } });
@@ -146,7 +168,7 @@ export function resetCatalogMocks() {
   request.mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
-  Object.assign(state, { data: catalogData(), script: [], matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [], matchPages: 1, bulk: null, batch: null });
+  Object.assign(state, { data: catalogData(), script: [], matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [], matchPages: 1, bulk: null, batch: null, recent: [], recentLastPage: 1, recentFail: false });
   state.detail = detail();
   nav.url = "";
   asRole("super_admin");

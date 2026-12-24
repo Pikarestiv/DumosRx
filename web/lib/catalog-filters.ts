@@ -26,6 +26,8 @@ const pick = <T extends string>(allowed: readonly T[], value: string | null): T 
 
 export const parseMatchesPage = (params: URLSearchParams) => parsePage(params.get("mpage"));
 
+export const parseDecisionsPage = (params: URLSearchParams) => parsePage(params.get("dpage"));
+
 export function parseCatalogFilters(params: URLSearchParams): CatalogFilters {
   return {
     search: normalizeCatalogSearch(params.get("search") ?? ""),

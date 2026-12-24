@@ -210,6 +210,29 @@ export interface CatalogBatchRevertResult {
   already_reverted: number;
 }
 
+export type CatalogRecentAction = "confirm" | "keep_separate" | "new_product" | "ignore" | "same" | "different" | "override" | "merge" | "archive";
+export type CatalogRecentStatus = "active" | "reverted" | "partly_reverted";
+
+export interface CatalogRecentDecision {
+  key: string;
+  kind: "batch" | "single";
+  batch_id: string | null;
+  decision_ids: string[];
+  action: CatalogRecentAction;
+  count: number;
+  created_at: string;
+  actor_name: string | null;
+  status: CatalogRecentStatus;
+  reverted_at: string | null;
+  can_undo: boolean;
+  summary: { items: Array<{ label: string }>; more: number };
+}
+
+export interface CatalogRecentDecisionsResponse {
+  data: CatalogRecentDecision[];
+  meta: { page: number; per_page: number; total: number; last_page: number };
+}
+
 export const CATALOG_RUN_ACTIONS = ["import_suggestions", "import_nafdac", "refresh", "reconcile", "rebuild"] as const;
 export type CatalogRunAction = (typeof CATALOG_RUN_ACTIONS)[number];
 export type CatalogRunStatus = "running" | "succeeded" | "failed" | "abandoned";

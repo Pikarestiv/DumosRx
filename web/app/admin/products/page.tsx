@@ -10,10 +10,11 @@ import { CatalogSkeleton } from "./catalog-states";
 import { CatalogTab } from "./catalog-tab";
 import { PossibleMatches } from "./possible-matches";
 import { ProductPanel } from "./product-panel";
+import { RecentDecisions } from "./recent-decisions";
 import { useCatalogFilters, type CatalogTab as TabId } from "./use-catalog-filters";
 
 function CatalogView() {
-  const { filters, family, tab, matchesPage, setMatchesPage, setTab, searchInput, setSearchInput, setFilters, openFamily } = useCatalogFilters();
+  const { filters, family, tab, matchesPage, setMatchesPage, decisionsPage, setDecisionsPage, setTab, searchInput, setSearchInput, setFilters, openFamily } = useCatalogFilters();
   const [panelOpen, setPanelOpen] = useState(false);
   const matches = useAdminCatalogPossibleMatches(1, filters.perPage);
   const counts = matches.data?.counts;
@@ -35,12 +36,16 @@ function CatalogView() {
             Possible matches
             {reviewCount > 0 && <Badge className="ml-2">{reviewCount}</Badge>}
           </TabsTrigger>
+          <TabsTrigger value="decisions">Recent decisions</TabsTrigger>
         </TabsList>
         <TabsContent value="catalog">
           <CatalogTab filters={filters} searchInput={searchInput} onSearchChange={setSearchInput} onFilters={setFilters} onOpen={openFamily} onOpenPanel={() => setPanelOpen(true)} />
         </TabsContent>
         <TabsContent value="matches">
           <PossibleMatches page={matchesPage} onPage={setMatchesPage} perPage={filters.perPage} onPerPage={(perPage) => setFilters({ perPage })} />
+        </TabsContent>
+        <TabsContent value="decisions">
+          <RecentDecisions page={decisionsPage} onPage={setDecisionsPage} perPage={filters.perPage} onPerPage={(perPage) => setFilters({ perPage })} />
         </TabsContent>
       </Tabs>
 

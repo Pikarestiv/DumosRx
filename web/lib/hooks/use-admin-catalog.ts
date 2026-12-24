@@ -15,6 +15,7 @@ import type {
   CatalogListResponse,
   CatalogMissingCounts,
   CatalogPossibleMatchesResponse,
+  CatalogRecentDecisionsResponse,
   CatalogRun,
   CatalogRunAction,
   CatalogTarget,
@@ -62,6 +63,13 @@ export const useAdminCatalogPossibleMatches = (page = 1, perPage: CatalogPageSiz
     queryKey: useScopedKey([CATALOG_KEY, "possible-matches", page, perPage]),
     queryFn: () => webApiClient.request<CatalogPossibleMatchesResponse>(possibleMatchesPath(page, perPage)),
     enabled,
+    placeholderData: (previous) => previous,
+  });
+
+export const useAdminCatalogRecentDecisions = (page = 1, perPage: CatalogPageSize = CATALOG_DEFAULT_PAGE_SIZE) =>
+  useQuery({
+    queryKey: useScopedKey([CATALOG_KEY, "recent-decisions", page, perPage]),
+    queryFn: () => webApiClient.request<CatalogRecentDecisionsResponse>(`${CATALOG_BASE}/decisions/recent?${new URLSearchParams({ page: String(page), per_page: String(perPage) })}`),
     placeholderData: (previous) => previous,
   });
 

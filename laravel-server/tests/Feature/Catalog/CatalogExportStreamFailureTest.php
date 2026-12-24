@@ -5,7 +5,6 @@ namespace Tests\Feature\Catalog;
 use App\Models\Catalog\CatalogAuditLog;
 use App\Services\Catalog\CatalogExportQuery;
 use App\Services\Catalog\CatalogExportService;
-use App\Services\Catalog\CatalogStreamAbort;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Mockery;
@@ -18,28 +17,7 @@ class CatalogExportStreamFailureTest extends TestCase
     use BuildsCatalogExports;
     use RefreshDatabase;
 
-    private int $aborts = 0;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->app->instance(CatalogStreamAbort::class, new class($this) extends CatalogStreamAbort
-        {
-            public function __construct(private readonly CatalogExportStreamFailureTest $test) {}
-
-            public function abort(): void
-            {
-                $this->test->recordAbort();
-            }
-        });
-    }
-
-    public function recordAbort(): void
-    {
-        $this->aborts++;
-    }
-
-    public function test_a_failure_after_streaming_started_marks_the_file_failed_and_aborts_the_connection(): void
+    public function test_a_failure_after_streaming_started_ends_the_file_with_the_failure_marker_and_audits_it_incomplete(): void
     {
         $this->app->when(CatalogExportService::class)->needs('$chunk')->give(2);
         foreach (range(1, 5) as $i) {
@@ -64,12 +42,11 @@ class CatalogExportStreamFailureTest extends TestCase
         $lines = array_values(array_filter(preg_split('/\r?\n/', $raw), fn ($line) => $line !== ''));
         $this->assertCount(4, $lines);
         $this->assertSame('"'.CatalogExportService::FAILURE_MARKER.'"', end($lines));
-        $this->assertSame(1, $this->aborts);
         $this->assertSame(['row_count' => 2, 'completed' => false], array_intersect_key(CatalogAuditLog::sole()->properties, ['row_count' => 1, 'completed' => 1]));
         $this->assertStringNotContainsString('SQLSTATE', $raw);
     }
 
-    public function test_a_complete_stream_never_aborts_or_carries_the_marker(): void
+    public function test_a_complete_stream_never_carries_the_marker(): void
     {
         $this->variant($this->family());
         $this->actAsSuperAdmin();
@@ -77,7 +54,6 @@ class CatalogExportStreamFailureTest extends TestCase
         $raw = $this->exportCsv()->streamedContent();
 
         $this->assertStringNotContainsString(CatalogExportService::FAILURE_MARKER, $raw);
-        $this->assertSame(0, $this->aborts);
         $this->assertTrue(CatalogAuditLog::sole()->properties['completed']);
     }
 }

@@ -14,7 +14,6 @@ class CatalogExportService
 
     public function __construct(
         private readonly CatalogExportQuery $query,
-        private readonly CatalogStreamAbort $aborter,
         private readonly int $chunk = 500,
     ) {}
 
@@ -89,9 +88,6 @@ class CatalogExportService
         } finally {
             fclose($out);
             $log->update(['properties' => [...$log->properties, 'row_count' => $count, 'completed' => $completed]]);
-        }
-        if (! $completed) {
-            $this->aborter->abort();
         }
     }
 }

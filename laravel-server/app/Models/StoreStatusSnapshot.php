@@ -18,7 +18,7 @@ class StoreStatusSnapshot extends Model
     protected $fillable = [
         'store_id', 'operating_status', 'sync_level', 'needs_rank', 'stuck_changes',
         'attention_devices', 'sales_30d_count', 'contact_at', 'last_sale_at', 'computed_at',
-        'sales_30d_amount', 'products_count', 'stock_at_cost',
+        'sales_30d_amount', 'products_count', 'stock_at_cost', 'plan_name', 'plan_state', 'plan_ends_at',
     ];
 
     protected $casts = [
@@ -32,6 +32,7 @@ class StoreStatusSnapshot extends Model
         'contact_at' => 'datetime',
         'last_sale_at' => 'datetime',
         'computed_at' => 'datetime',
+        'plan_ends_at' => 'datetime',
     ];
 
     /** @return BelongsTo<Store, $this> */

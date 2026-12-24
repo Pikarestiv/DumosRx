@@ -17,7 +17,7 @@ class AdminListExportController extends Controller
     public const PER_PAGE = 50;
 
     private const AUDITED_FILTERS = [
-        'stores' => ['archived', 'demo', 'plan', 'status', 'sort', 'direction'],
+        'stores' => ['archived', 'demo', 'plan', 'status', 'sort', 'direction', 'tab', 'operating_status', 'manager'],
         'users' => ['account_type', 'role', 'store_id', 'sort', 'direction'],
     ];
 

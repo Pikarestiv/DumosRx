@@ -12,13 +12,16 @@ return new class extends Migration
             $table->decimal('sales_30d_amount', 18, 2)->nullable();
             $table->unsignedInteger('products_count')->nullable();
             $table->decimal('stock_at_cost', 18, 2)->nullable();
+            $table->string('plan_name', 32)->nullable();
+            $table->string('plan_state', 16)->nullable();
+            $table->timestamp('plan_ends_at')->nullable();
         });
     }
 
     public function down(): void
     {
         Schema::table('store_status_snapshots', function (Blueprint $table) {
-            $table->dropColumn(['sales_30d_amount', 'products_count', 'stock_at_cost']);
+            $table->dropColumn(['sales_30d_amount', 'products_count', 'stock_at_cost', 'plan_name', 'plan_state', 'plan_ends_at']);
         });
     }
 };

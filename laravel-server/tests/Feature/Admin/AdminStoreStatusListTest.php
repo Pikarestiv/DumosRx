@@ -135,8 +135,8 @@ class AdminStoreStatusListTest extends TestCase
         $alpha = $this->list(['search' => 'Alpha', 'archived' => 'all'])->json('meta.status_counts');
         $all = $this->list()->json('meta.status_counts');
 
-        $this->assertSame(['sync_failing' => 1, 'offline' => 0, 'setting_up' => 0, 'quiet' => 1, 'selling' => 1, 'unknown' => 1, 'need_you' => 2], $alpha);
-        $this->assertSame(['sync_failing' => 1, 'offline' => 0, 'setting_up' => 1, 'quiet' => 1, 'selling' => 1, 'unknown' => 1, 'need_you' => 3], $all);
+        $this->assertSame(['sync_failing' => 1, 'offline' => 0, 'setting_up' => 0, 'quiet' => 1, 'selling' => 1, 'unknown' => 1, 'need_you' => 2, 'suspended' => 0], $alpha);
+        $this->assertSame(['sync_failing' => 1, 'offline' => 0, 'setting_up' => 1, 'quiet' => 1, 'selling' => 1, 'unknown' => 1, 'need_you' => 3, 'suspended' => 0], $all);
         $this->assertSame(0, array_sum($this->list(['demo' => 'only'])->json('meta.status_counts')));
         $this->assertSame(0, array_sum($this->list(['archived' => 'only'])->json('meta.status_counts')));
     }
@@ -153,7 +153,7 @@ class AdminStoreStatusListTest extends TestCase
 
         $this->assertSame($ids, array_column($response->json('data'), 'name'));
         $this->assertSame([null, null], array_column($response->json('data'), 'operating_status'));
-        $this->assertSame(['sync_failing' => 0, 'offline' => 0, 'setting_up' => 0, 'quiet' => 0, 'selling' => 0, 'unknown' => 2, 'need_you' => 0], $response->json('meta.status_counts'));
+        $this->assertSame(['sync_failing' => 0, 'offline' => 0, 'setting_up' => 0, 'quiet' => 0, 'selling' => 0, 'unknown' => 2, 'need_you' => 0, 'suspended' => 0], $response->json('meta.status_counts'));
         $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export')->assertOk();
     }
 

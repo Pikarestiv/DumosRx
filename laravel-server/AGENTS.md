@@ -870,10 +870,14 @@ the eager-loaded `statusSnapshot` (null until the store's first refresh); the
 list never computes a status live. `display_label` is `Suspended` for a
 suspended store and the status label otherwise (owner ruling O3); `key` is
 still the computed status. `meta.status_counts` is `{sync_failing, offline,
-setting_up, quiet, selling, unknown, need_you}` over the **filtered** set
-(search, status, plan) but always without test (`is_demo`) and archived
-stores, whatever the `demo`/`archived` filters say, so `demo=only` or
-`archived=only` gives all zeros. `unknown` counts filtered stores with no
+setting_up, quiet, selling, unknown, need_you, suspended}` over the
+**filtered** set (search, status, plan, manager, tab; never the
+`operating_status` filter itself, so the dropdown's own counts stay whole) but
+always without test (`is_demo`) and archived stores, whatever the
+`demo`/`archived`/`tab` filters say, so `demo=only`, `archived=only`,
+`tab=test` or `tab=archived` gives all zeros. A suspended store counts only
+under `suspended` (added in phase 5, matching the Suspended chip), never under
+its computed key; `unknown` counts filtered, unsuspended stores with no
 snapshot; `need_you` counts ranks 1–3. Until the migration has run,
 `StoreStatusListFields::available()` (one memoised `Schema::hasTable`) skips
 the eager load, returns zero counts with `unknown` equal to the filtered
@@ -881,7 +885,48 @@ count, and sorts `needs_you` by id, so the list never 500s between an FTP
 deploy and the manual migration. `stock_value_by_currency` (super_admin)
 leaves out test stores as well as archived ones and stays one entry per
 currency. It is fleet-wide: it ignores every list filter (search, status, plan,
-demo, archived), so never label it as the total of the rows shown.
+demo, archived), so never label it as the total of the rows shown. It is
+**deprecated** in favour of `meta.totals`; retire it one release after the
+web stops reading it (the `FleetStockValueCard`).
+
+**Tabs, filters, counts and totals (phase 5).** All additive; with no `tab`
+the old `archived`/`demo` behaviour is unchanged.
+- `tab=all|need_you|trial|test|archived` (an unknown value is ignored). `all`
+  = not archived and not a test store; `need_you` = `all` with snapshot
+  `needs_rank` ≤ 3; `trial` = `all` with snapshot `plan_state = trialing`;
+  `test` = `is_demo`, not archived; `archived` = trashed, test or not. A
+  `tab` overrides `archived`/`demo`.
+- `operating_status=<status key>|suspended`, from the snapshot. A key never
+  matches a suspended store; `suspended` reads `stores.status`
+  case-insensitively. Unknown values are ignored.
+- `manager=<user id>|none`, in SQL, the same order as
+  `AccountManagerController::resolveFor()`: the explicit manager, else the
+  `registered_by_id` referrer, else the `default_account_manager_id` config
+  user, skipping soft-deleted users at each step (`StoreListManager`).
+- `plan` now reads the snapshot `plan_name` (the resolver's effective plan,
+  in grace included; a lapsed owner keeps their last plan's name; no
+  subscription is `free`), so the filter agrees with the row's
+  `subscription.name`. Before migration `000011` it falls back to the old
+  "active, unexpired subscription with that name" query.
+- `meta.tab_counts {all, need_you, trial, test, archived}` follow search and
+  every dropdown but ignore the tab (and `archived`/`demo`).
+  `meta.owner_count` is the distinct owners in the filtered set, tab applied.
+- `meta.totals {store_count, sales_30d_by_currency, stock_at_cost_by_currency}`
+  (super_admin only, the key is absent otherwise) covers the whole filtered
+  set with the tab applied, never only the page, and always leaves out test
+  and archived stores, so `tab=test`/`tab=archived` gives `store_count: 0`
+  and empty maps (the web hides the row there, O8). The sums are one entry
+  per currency via `CurrencyTotals::fromPairs` (a null currency folds into
+  NGN) and are never added across currencies. `store_count` includes stores
+  with no snapshot yet, which add nothing to the sums.
+- Sort stays `needs_you`, `created_at`, `name` for the new web (O7: no money
+  sort); the old `status`/`total_revenue` sorts still work for old bundles.
+  Every path ends on the `stores.id` tiebreak.
+- Every list read of status, plan and figures goes through
+  `store_status_snapshots`. Until the table exists the snapshot-backed
+  filters (`need_you`, `trial`, `operating_status=<key>`) match nothing,
+  `tab_counts` count only the stores-table tabs and `totals` have empty sums,
+  but the list still answers 200 (`AdminStoreListTabsTest`).
 
 **Exports (A-505).** `GET /admin/stores/export` and `GET /admin/users/export`
 (`AdminListExportController`, `role:super_admin`) take the same query params as
@@ -896,7 +941,8 @@ minute) inside the authenticated group's `throttle:60,1`, so one export tops
 out near 2,000 rows a minute before a 429. The two list endpoints keep
 `perPage` 10.
 
-**`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`) exist
+**`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`; `tab`,
+`operating_status` and `manager` were added in phase 5) exist
 because `getStores()`/`getGlobalUsers()` were already at the limit of a
 readable positional-argument list. Each is a `fromRequest()`-constructed
 readonly DTO; every `?string`-typed property is built via
@@ -3551,10 +3597,13 @@ instead (A-511, DEC-49).
 the list reads: `operating_status`, `sync_level`, `needs_rank`,
 `stuck_changes`, `attention_devices` (stuck + red + amber devices),
 `sales_30d_count` and `sales_30d_amount` (the status's own sales rule),
-`products_count`, `stock_at_cost`, `contact_at`, `last_sale_at`,
-`computed_at`, all written from PHP `now()` in UTC. The three list figures
-arrive in migration `2026_12_24_000011`; until it runs
-`StoreStatusListFields::hasListFigures()` (a memoised `hasColumn`) keeps the
+`products_count`, `stock_at_cost`, `plan_name`/`plan_state`/`plan_ends_at`
+(from the `effectiveSubscriptionWithState()` call `needs_rank` already makes,
+through `StoreList\PlanSummary`, the same rule as the row's `subscription`),
+`contact_at`, `last_sale_at`, `computed_at`, all written from PHP `now()` in
+UTC. The list figures and plan columns arrive in migration
+`2026_12_24_000011`; until it runs
+`StoreStatusListFields::hasListColumns()` (a memoised `hasColumn`) keeps the
 writer from writing them, so refreshes keep working. The list and its counts must
 read only this table, never the live functions per row (about 20 queries a
 store). `StoreStatusSnapshotWriter` writes it: `refresh()`, `refreshForOwner()`

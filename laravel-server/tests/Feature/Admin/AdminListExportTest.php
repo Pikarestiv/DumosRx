@@ -66,13 +66,13 @@ class AdminListExportTest extends TestCase
     {
         $this->seedStores(3, 'Kano');
 
-        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export?search=Kano&junk=x&page=1')->assertOk();
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export?search=Kano&junk=x&page=1&tab=all')->assertOk();
         $this->getJson('/api/v1/admin/stores/export?search=Kano&page=2')->assertOk();
 
         $log = ActivityLog::where('action', 'ADMIN_LIST_EXPORT')->sole();
         $this->assertSame($this->superAdmin->id, $log->user_id);
         $this->assertSame('stores', $log->properties['list']);
-        $this->assertEquals(['archived' => null, 'demo' => null, 'plan' => null, 'search_used' => true, 'status' => null, 'sort' => null, 'direction' => null], $log->properties['filters']);
+        $this->assertEquals(['archived' => null, 'demo' => null, 'plan' => null, 'search_used' => true, 'status' => null, 'sort' => null, 'direction' => null, 'tab' => 'all', 'operating_status' => null, 'manager' => null], $log->properties['filters']);
         $this->assertStringNotContainsString('Kano', json_encode($log->properties));
         $this->assertSame(3, $log->properties['total']);
     }

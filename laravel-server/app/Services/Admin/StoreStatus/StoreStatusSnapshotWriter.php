@@ -5,6 +5,7 @@ namespace App\Services\Admin\StoreStatus;
 use App\Models\Store;
 use App\Models\StoreStatusSnapshot;
 use App\Models\User;
+use App\Services\Admin\StoreList\PlanSummary;
 use App\Services\SubscriptionService;
 use Carbon\CarbonInterface;
 use Closure;
@@ -82,30 +83,38 @@ class StoreStatusSnapshotWriter
         $status = $this->status->forStore($store, $inputs, $sync);
         $counts = $sync['counts'];
         $sales = $this->status->salesSince($store, $now->copy()->subDays((int) config('store_status.sales_count_days')));
+        $owner = $store->user;
+        $plan = $owner ? $this->subscriptions->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'];
 
         return [
             'operating_status' => $status['key'],
             'sync_level' => $sync['level'],
-            'needs_rank' => $this->needsRank($store, $status['key'], $inputs['contact_at'], $now),
+            'needs_rank' => $this->needsRank($store, $status['key'], $inputs['contact_at'], $now, $plan),
             'stuck_changes' => $counts['stuck_changes'],
             'attention_devices' => $counts['stuck_devices'] + $counts['red_devices'] + $counts['amber_devices'],
             'sales_30d_count' => $sales['count'],
             'contact_at' => $inputs['contact_at'],
             'last_sale_at' => $status['last_sale_at'] === null ? null : Carbon::parse($status['last_sale_at'])->utc(),
             'computed_at' => $now,
-        ] + $this->listFigures($store, $sales['amount']);
+        ] + $this->listColumns($store, $sales['amount'], PlanSummary::from($plan, $owner));
     }
 
-    /** @return array<string, mixed> */
-    private function listFigures(Store $store, float $salesAmount): array
+    /**
+     * @param  array{name: string, state: string, is_trial: bool, ends_at: ?CarbonInterface}  $plan
+     * @return array<string, mixed>
+     */
+    private function listColumns(Store $store, float $salesAmount, array $plan): array
     {
-        if (! StoreStatusListFields::hasListFigures()) {
+        if (! StoreStatusListFields::hasListColumns()) {
             return [];
         }
 
         $products = DB::table('products')->where('store_id', $store->id)->whereNull('deleted_at');
 
         return [
+            'plan_name' => $plan['name'],
+            'plan_state' => $plan['state'],
+            'plan_ends_at' => $plan['ends_at']?->copy()->utc(),
             'sales_30d_amount' => $salesAmount,
             'products_count' => (clone $products)->count(),
             'stock_at_cost' => (float) DB::table('stock_batches')
@@ -115,10 +124,10 @@ class StoreStatusSnapshotWriter
         ];
     }
 
-    private function needsRank(Store $store, string $key, ?Carbon $contactAt, CarbonInterface $now): int
+    /** @param array{subscription: ?\App\Models\Subscription, state: string} $plan */
+    private function needsRank(Store $store, string $key, ?Carbon $contactAt, CarbonInterface $now, array $plan): int
     {
         $owner = $store->user;
-        $plan = $owner ? $this->subscriptions->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'];
         $lastSeen = $contactAt ?? $store->created_at ?? $now;
         $trialEnd = $plan['state'] === 'trialing' ? $plan['subscription']?->end_date : null;
 

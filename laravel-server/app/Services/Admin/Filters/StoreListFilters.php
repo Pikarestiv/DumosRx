@@ -2,11 +2,16 @@
 
 namespace App\Services\Admin\Filters;
 
+use App\Services\Admin\StoreStatus\StoreOperatingStatus;
 use App\Services\Admin\Support\QueryInput;
 use Illuminate\Http\Request;
 
 class StoreListFilters
 {
+    public const TABS = ['all', 'need_you', 'trial', 'test', 'archived'];
+
+    public const SUSPENDED = 'suspended';
+
     public function __construct(
         public readonly int $page = 1,
         public readonly ?string $search = null,
@@ -18,6 +23,9 @@ class StoreListFilters
         public readonly mixed $direction = null,
         public readonly bool $includeRevenue = false,
         public readonly int $perPage = 10,
+        public readonly ?string $tab = null,
+        public readonly ?string $operatingStatus = null,
+        public readonly ?string $manager = null,
     ) {}
 
     public static function fromRequest(Request $request, bool $includeRevenue, int $perPage = 10): self
@@ -37,6 +45,11 @@ class StoreListFilters
             direction: $request->query('direction'),
             includeRevenue: $includeRevenue,
             perPage: $perPage,
+            tab: in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : null,
+            operatingStatus: in_array($request->query('operating_status'), [...array_keys(StoreOperatingStatus::LABELS), self::SUSPENDED], true)
+                ? $request->query('operating_status')
+                : null,
+            manager: QueryInput::stringOrNull($request->query('manager')),
         );
     }
 }

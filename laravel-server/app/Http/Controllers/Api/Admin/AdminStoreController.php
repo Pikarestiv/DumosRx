@@ -49,6 +49,9 @@ class AdminStoreController extends AdminBaseController
             new OA\Parameter(name: 'demo', in: 'query', description: 'all (default), only, or exclude', schema: new OA\Schema(type: 'string', enum: ['all', 'only', 'exclude'])),
             new OA\Parameter(name: 'sort', in: 'query', description: 'name, created_at, status, total_revenue, or needs_you (fixed order: needs-you rank, then 30-day sale count, then id; direction ignored). Anything else keeps the default newest-first ordering.', schema: new OA\Schema(type: 'string', enum: ['name', 'created_at', 'status', 'total_revenue', 'needs_you'])),
             new OA\Parameter(name: 'direction', in: 'query', description: 'asc or desc (default)', schema: new OA\Schema(type: 'string', enum: ['asc', 'desc'])),
+            new OA\Parameter(name: 'tab', in: 'query', description: 'Overrides archived/demo when given', schema: new OA\Schema(type: 'string', enum: ['all', 'need_you', 'trial', 'test', 'archived'])),
+            new OA\Parameter(name: 'operating_status', in: 'query', schema: new OA\Schema(type: 'string', enum: ['sync_failing', 'offline', 'setting_up', 'quiet', 'selling', 'suspended'])),
+            new OA\Parameter(name: 'manager', in: 'query', description: 'A platform user id, or none', schema: new OA\Schema(type: 'string')),
         ],
         responses: [
             new OA\Response(response: 200, description: 'Stores', content: new OA\JsonContent(type: 'object')),

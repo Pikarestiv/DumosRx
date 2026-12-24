@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Filters\StoreListFilters;
+use App\Services\Admin\StoreList\StoreListMeta;
 use App\Services\Admin\StoreList\StoreListQuery;
 use App\Services\Admin\StoreList\StoreListRow;
 use App\Services\Admin\StoreStatus\StoreStatusListFields;
@@ -113,7 +114,7 @@ class AdminStoreService
             ->addSelect(['total_revenue' => self::revenueSubquery(), 'owner_store_count' => StoreListQuery::ownerStoreCount()]);
         StoreStatusListFields::withSnapshots($query);
 
-        $statusCounts = StoreStatusListFields::counts($query);
+        $listMeta = StoreListMeta::for($filters, $query);
         StoreListQuery::sort($query, $filters);
 
         $paginator = $query->paginate($filters->perPage, ['*'], 'page', $filters->page);
@@ -129,8 +130,7 @@ class AdminStoreService
                 'last_page' => $paginator->lastPage(),
                 'total' => $paginator->total(),
                 'per_page' => $paginator->perPage(),
-                'status_counts' => $statusCounts,
-            ],
+            ] + $listMeta,
         ];
     }
 

@@ -19,7 +19,7 @@ final class StoreStatusListFields
         return once(fn () => Schema::hasTable('store_status_snapshots'));
     }
 
-    public static function hasListFigures(): bool
+    public static function hasListColumns(): bool
     {
         return once(fn () => Schema::hasColumn('store_status_snapshots', 'stock_at_cost'));
     }
@@ -73,11 +73,14 @@ final class StoreStatusListFields
      */
     public static function counts(Builder $filtered): array
     {
-        $ids = (clone $filtered)->withTrashed()->whereNull('stores.deleted_at')->where('stores.is_demo', false)->select('stores.id');
+        $listed = (clone $filtered)->withTrashed()->whereNull('stores.deleted_at')->where('stores.is_demo', false);
+        $suspended = 'LOWER(COALESCE(stores.status, ?)) = ?';
+        $suspendedCount = (clone $listed)->whereRaw($suspended, ['', 'suspended'])->count();
+        $ids = $listed->whereRaw("NOT ({$suspended})", ['', 'suspended'])->select('stores.id');
         $counts = array_fill_keys(array_keys(StoreOperatingStatus::LABELS), 0);
 
         if (! self::available()) {
-            return $counts + ['unknown' => $ids->count(), 'need_you' => 0];
+            return $counts + ['unknown' => $ids->count(), 'need_you' => 0, 'suspended' => $suspendedCount];
         }
 
         $rows = DB::table('store_status_snapshots')
@@ -95,6 +98,7 @@ final class StoreStatusListFields
         return $counts + [
             'unknown' => (clone $ids)->count() - (int) $rows->sum('stores'),
             'need_you' => (int) $rows->sum('need_you'),
+            'suspended' => $suspendedCount,
         ];
     }
 }

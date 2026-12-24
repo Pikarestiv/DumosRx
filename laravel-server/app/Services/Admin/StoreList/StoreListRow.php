@@ -68,18 +68,18 @@ final class StoreListRow
     /** @return array{name: string, state: string, is_trial: bool, ends_at: ?string, overdue_days: ?int} */
     private function subscription(?User $owner): array
     {
-        $resolved = $owner ? $this->subscriptions->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'];
-        $state = $resolved['state'];
-        $subscription = $resolved['subscription']
-            ?? ($state === 'lapsed' ? $owner?->subscriptions->sortByDesc('end_date')->first() : null);
-        $endsAt = $subscription?->end_date;
+        $plan = PlanSummary::from(
+            $owner ? $this->subscriptions->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'],
+            $owner,
+        );
+        $endsAt = $plan['ends_at'];
 
         return [
-            'name' => $subscription->plan_name ?? 'free',
-            'state' => $state,
-            'is_trial' => (bool) ($subscription?->is_trial),
+            'name' => $plan['name'],
+            'state' => $plan['state'],
+            'is_trial' => $plan['is_trial'],
             'ends_at' => $endsAt?->toIso8601String(),
-            'overdue_days' => in_array($state, ['in_grace', 'lapsed'], true) && $endsAt?->isPast()
+            'overdue_days' => in_array($plan['state'], ['in_grace', 'lapsed'], true) && $endsAt?->isPast()
                 ? (int) floor($endsAt->diffInDays(now(), true))
                 : null,
         ];

@@ -1395,7 +1395,12 @@ single summed total is not an honest number and there is deliberately no FX
 table — see `laravel-server/AGENTS.md` for the server-side half
 (`App\Support\CurrencyTotals`). The Overview "Subscription Revenue" stat goes
 through it. The Stores list totals row (`store-list-totals.tsx`, `CurrencyLines`)
-follows the same rule: one `formatMoney` line per currency from `meta.totals`.
+follows the same rule: one line per currency from `meta.totals`, formatted with
+`formatStoreMoney` (`lib/admin/store-row-format.ts`), which mirrors the server's
+`CurrencyTotals::format` (`₦` for NGN, otherwise the code and a space, whole units
+rounded half up) so a totals line matches the server-formatted row amounts above it.
+Changing the server's notation (for example "FCFA" for XAF, as the design shows)
+means changing both together.
 
 Money is **absent, not empty**, for a non-super_admin, because the server
 withholds platform money figures from `platform_admin`/`agent`. The Stores list
@@ -2515,7 +2520,7 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
   - **Last sync:** "Just now", "N min ago", "N hours ago", then `dd/MM/yyyy HH:mm`; "Never" without a contact. The reason line: "N changes stuck" (rose) on Sync failing, "No sales since {weekday}" within 6 days (else the date, or "No sales yet") on Quiet, "Offline for N hours" (N days from 48 hours) on Offline.
   - **Plan:** the `subscription` name ("Pro", "Pro trial"), then "N days overdue" or "Due today" (rose) from `overdue_days`, "Ends dd/MM/yyyy" for a trial (amber within 3 days), else "Paid to dd/MM/yyyy" (owner ruling O1: DD/MM/YYYY, not "17 Jan"; no "Renews" line, O10). An older server without `subscription` shows the `plan` string alone.
   - **Money** renders only for super_admin; the columns are hidden otherwise. "None yet" when the 30-day sales count is 0, "Not known yet" when the snapshot has no figure. The figures are server-formatted in each store's own currency.
-  - **Totals row:** a `<tfoot>` row headed "Total for N stores" (`meta.totals.store_count`) with one line per currency, never added together. Hidden on the Test stores and Archived tabs (O8), when the server sends no `totals`, and when the list is empty.
+  - **Totals row:** a `<tfoot>` row headed "Total for N stores" (`meta.totals.store_count`) with one line per currency through `formatStoreMoney`, never added together. Hidden on the Test stores and Archived tabs (O8), when the server sends no `totals`, and when the list is empty.
 - **Phone (below `md`, CSS-switched, no JS media query):** the header buttons become 44px icon-only buttons labelled "Export" and "Register store" and the subtitle hides below `sm`; the tabs scroll sideways. The desktop selects and Sort hide and a "Filters" button (`store-list-filter-sheet.tsx`, accessible name "Filters, N on" when filters are set) opens a bottom `Sheet` "Filter stores" with the same selects plus Sort, held as a draft and applied by "Show stores", which closes the sheet. A totals block (`StoreListPhoneTotals`, a region named "Total for N stores", same hiding rules as the table footer) sits above the cards. `store-list-cards.tsx` renders a `ul` "Stores" of cards: name link with the row menu, "town · owner", the status chip with "Synced {when}", then "{amount} in 30 days" (super_admin only; "No sales yet" for none) and the plan line ("Trial ends dd/MM/yyyy" for trials), from the same `store-row-format` helpers as the table. The empty state (`StoreListEmpty`) is shared by both layouts.
 - **Export CSV** gained Store status, Town, Phone, Sales, 30 days and Stock at cost after the old columns, blank when the server sent none.
 - **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered. No match shows "No stores match these filters".

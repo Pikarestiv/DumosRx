@@ -68,11 +68,29 @@ describe("Stores list table", () => {
     const footer = screen.getByRole("rowheader", { name: "Total for 10 stores" }).closest("tfoot") as HTMLElement;
     const text = footer.textContent ?? "";
     expect(text).toContain("₦24,273,400");
-    expect(text).toMatch(/6,318,000/);
+    expect(text).toContain("XAF 6,318,000");
     expect(text).toContain("₦71,870,000");
-    expect(text).toMatch(/31,640,000/);
+    expect(text).toContain("XAF 31,640,000");
     expect(text).not.toMatch(/30,591,400/);
     expect(text).not.toMatch(/103,510,000/);
+  });
+
+  it("formats totals exactly like the server formats the rows: same symbol, whole units", async () => {
+    state.rows = [
+      storeRow(),
+      storeRow({ id: "st-x", name: "Quincaillerie Mbarga", currency: "XAF", sales_30d_amount: "XAF 6,318,000", stock_at_cost: "XAF 31,640,000" }),
+    ];
+    state.meta = fullMeta({
+      totals: { store_count: 2, sales_30d_by_currency: { NGN: 200000.5, XAF: 6318000.4 }, stock_at_cost_by_currency: { NGN: 71870000.45, XAF: 31640000 } },
+    });
+    renderStores();
+    within(await rowFor("Quincaillerie Mbarga")).getByText("XAF 6,318,000");
+    const footer = within(screen.getByRole("rowheader", { name: "Total for 2 stores" }).closest("tfoot") as HTMLElement);
+    expect(footer.getByText("₦200,001")).toBeInTheDocument();
+    expect(footer.getByText("XAF 6,318,000")).toBeInTheDocument();
+    expect(footer.getByText("₦71,870,000")).toBeInTheDocument();
+    expect(footer.getByText("XAF 31,640,000")).toBeInTheDocument();
+    expect(footer.queryByText(/FCFA|\.\d\d/)).not.toBeInTheDocument();
   });
 
   it.each(["test", "archived"])("hides the totals row on the %s tab", async (tab) => {

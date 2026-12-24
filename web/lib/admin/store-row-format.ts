@@ -22,6 +22,13 @@ const timeOf = (value: string | null | undefined) => {
   return Number.isNaN(time) ? null : time;
 };
 
+const WHOLE_UNITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+export function formatStoreMoney(amount: number, currency: string | null | undefined): string {
+  const code = (currency ?? "").trim().toUpperCase() || "NGN";
+  return `${code === "NGN" ? "₦" : `${code} `}${WHOLE_UNITS.format(amount)}`;
+}
+
 export const titleCase = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value);
 
 export function contactAgo(contactAt: string | null | undefined, now: Date): string {

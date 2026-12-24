@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/utils/currency";
+import { formatStoreMoney } from "@/lib/admin/store-row-format";
 import type { AdminStoreListTotals } from "@/lib/types/admin";
 
 export function CurrencyLines({ totals, className }: { totals: Record<string, number>; className?: string }) {
@@ -8,7 +8,7 @@ export function CurrencyLines({ totals, className }: { totals: Record<string, nu
     <span className={className}>
       {entries.map(([currency, amount]) => (
         <span key={currency} className="block font-semibold tabular-nums text-slate-900 dark:text-white">
-          {formatMoney(amount, currency)}
+          {formatStoreMoney(amount, currency)}
         </span>
       ))}
     </span>

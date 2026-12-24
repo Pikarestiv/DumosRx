@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastSyncLines, planLines, salesLines, stockLines } from "@/lib/admin/store-row-format";
+import { formatStoreMoney, lastSyncLines, planLines, salesLines, stockLines } from "@/lib/admin/store-row-format";
 import type { AdminStoreRowOperatingStatus, AdminStoreRowSubscription, AdminStoreSummary } from "@/lib/types/admin";
 
 const NOW = new Date("2026-12-24T12:00:00Z");
@@ -102,5 +102,16 @@ describe("sales and stock lines", () => {
     expect(salesLines(row({ sales_30d_amount: "₦0", sales_30d_count: 0 }))).toEqual({ amount: "None yet", detail: null });
     expect(salesLines(row({ sales_30d_amount: null, sales_30d_count: null }))).toEqual({ amount: "Not known yet", detail: null });
     expect(stockLines(row({ stock_at_cost: null, products_count: null }))).toEqual({ amount: "Not known yet", detail: null });
+  });
+});
+
+describe("store money formatter", () => {
+  it("mirrors the server: naira sign for NGN, the code otherwise, whole units rounded half up", () => {
+    expect(formatStoreMoney(200000.5, "NGN")).toBe("₦200,001");
+    expect(formatStoreMoney(200000.49, "ngn")).toBe("₦200,000");
+    expect(formatStoreMoney(6318000.4, "XAF")).toBe("XAF 6,318,000");
+    expect(formatStoreMoney(0, "GHS")).toBe("GHS 0");
+    expect(formatStoreMoney(1500, "")).toBe("₦1,500");
+    expect(formatStoreMoney(1500, null)).toBe("₦1,500");
   });
 });

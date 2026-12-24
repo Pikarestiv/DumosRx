@@ -192,6 +192,30 @@ class StoreOperatingStatusTest extends TestCase
         $this->assertSame(now()->subDays(5)->setTime(10, 0)->toIso8601String(), $status['last_sale_at']);
     }
 
+    #[Test]
+    public function an_owners_unscoped_legacy_sales_belong_only_to_their_oldest_store(): void
+    {
+        $oldest = $this->store(['created_at' => now()->subDays(400)]);
+        $this->sellsDailyUntil($oldest, 1);
+        DB::table('sales')->where('store_id', $oldest->id)->update(['store_id' => null]);
+        $newBranch = $this->store(['last_sync_at' => null, 'created_at' => now()->subHours(2)]);
+
+        $branch = $this->statusOf($newBranch);
+
+        $this->assertSame(['setting_up', null], [$branch['key'], $branch['last_sale_at']]);
+        $this->assertSame('selling', $this->statusOf($oldest)['key']);
+
+        $cashier = User::create([
+            'first_name' => 'Staff', 'last_name' => 'Branch', 'email' => 'staff-'.uniqid().'@dumosrx.com',
+            'password' => bcrypt('password'), 'role' => 'cashier', 'store_id' => $newBranch->id,
+        ]);
+        $this->sale($newBranch, now()->subHour(), ['store_id' => null, 'cashier_id' => $cashier->id]);
+
+        $branch = $this->statusOf($newBranch);
+
+        $this->assertSame(['setting_up', now()->subHour()->toIso8601String()], [$branch['key'], $branch['last_sale_at']]);
+    }
+
     public static function rejections(): array
     {
         return [

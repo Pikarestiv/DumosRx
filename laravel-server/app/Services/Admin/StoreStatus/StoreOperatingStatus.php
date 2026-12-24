@@ -61,7 +61,7 @@ class StoreOperatingStatus
             $contactAt !== null && $contactAt->gte($failingSince)
                 && ($this->stuckSince($devices, $failingSince) || $this->rejectedSinceLastPush($store, $failingSince)) => 'sync_failing',
             ($contactAt === null || $contactAt->lt($offlineBefore)) && $registeredAt->lt($offlineBefore) => 'offline',
-            $lastSale === null && $registeredAt->gte($now->copy()->subDays((int) config('store_status.setting_up_days'))) => 'setting_up',
+            ($lastSale === null || $contactAt === null) && $registeredAt->gte($now->copy()->subDays((int) config('store_status.setting_up_days'))) => 'setting_up',
             $contactAt !== null && $this->isQuiet($store, $lastSale, $now) => 'quiet',
             default => 'selling',
         };
@@ -110,6 +110,12 @@ class StoreOperatingStatus
 
     private function sales(Store $store, CarbonInterface $now): Builder
     {
-        return $this->sales->salesQuery($store)->where('created_at', '<=', $now);
+        $isOwnersOldestStore = Store::withTrashed()
+            ->where('user_id', $store->user_id)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->value('id') === $store->id;
+
+        return $this->sales->salesQuery($store, $isOwnersOldestStore)->where('created_at', '<=', $now);
     }
 }

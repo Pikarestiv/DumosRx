@@ -53,6 +53,13 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** the user-path activation records `$user->store?->currency` (an unordered `hasOne`), the worklist row uses `$owner->stores->first()`, and the users row uses `displayStore` (which falls back to the employer store). For an owner with an NGN and an XAF branch the label and the recorded currency can disagree; for a staff user the dialog shows the employer's FCFA while NGN is recorded.
 - **Fix, if wanted:** resolve one "billing store" per owner (oldest owned store) in one helper and use it in all three places.
 
+#### A-512. `laravel-server/` — a multi-store owner's legacy unscoped sales count toward every one of their stores
+
+- **Found:** 2026-12-24, phase 4 review of the store status work.
+- **What's wrong:** `AdminStoreMetricsService::salesQuery()` credits any `sales` row with `store_id IS NULL` and the owner as cashier to whichever store is asked about. `sales.store_id` was added in August 2026 with no backfill, so an early owner's pre-August sales show up in the revenue, order and trend figures of every branch they have opened since.
+- **Status:** the store status (`StoreOperatingStatus`) already credits those rows to the owner's oldest store only (`salesQuery($store, false)` for the others). The revenue cards and `AdminStoreService::revenueSubquery()` still leak.
+- **Fix, if wanted:** apply the same oldest-store rule to the revenue paths, or backfill `store_id` on the null rows (a production write; needs owner clearance).
+
 #### A-501. `laravel-server/` + `web/` — a manual plan activation's referral reward treats the paid amount as naira whatever the store's currency
 
 - **Found:** 2026-12-24, fixing A-500.

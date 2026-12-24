@@ -3433,8 +3433,13 @@ match wins:
   its last sale (or has never sold past setting up).
 - `selling` — otherwise.
 
-Sales come from `AdminStoreMetricsService::salesQuery()` (voided rows out,
-legacy null-`store_id` cashier fallback in) by `sales.created_at`, bucketed in
+Sales come from `AdminStoreMetricsService::salesQuery()` (voided rows out) by
+`sales.created_at`, with rows dated after now left out so a device clock set
+ahead cannot pin a store on Selling. Legacy null-`store_id` sales by this
+store's staff count; those by the owner count only for the owner's oldest store
+(`salesQuery($store, false)` elsewhere, A-512). A store that has never made
+contact reads Setting up for its first 14 days even if such a sale matches.
+Days are bucketed in
 `stores.timezone`, or `StoreTimezones::forCurrency()` while it is still `UTC`.
 `SellingDays` (pure): a selling weekday is one with a sale in at least 2 of
 the last 4 weeks (the 28 local days before today); if none qualifies, all 7

@@ -30,7 +30,7 @@ export function CatalogTab({ filters, searchInput, onSearchChange, onFilters, on
   const toggle = (row: CatalogFamilyRow) =>
     setSelected((current) => {
       const next = new Map(current);
-      if (!next.delete(row.id)) next.set(row.id, row.brand);
+      if (!next.delete(row.id)) next.set(row.id, row.brand ?? "Unnamed product");
       return next;
     });
 

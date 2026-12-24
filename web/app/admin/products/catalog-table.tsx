@@ -58,7 +58,7 @@ interface CatalogTableProps {
 
 function SelectBox({ row, selected, onToggle }: { row: CatalogFamilyRow; selected: boolean; onToggle: (row: CatalogFamilyRow) => void }) {
   return (
-    <Checkbox aria-label={`Select ${row.brand}`} checked={selected} onCheckedChange={() => onToggle(row)} />
+    <Checkbox aria-label={`Select ${row.brand ?? "Unnamed product"}`} checked={selected} onCheckedChange={() => onToggle(row)} />
   );
 }
 
@@ -82,7 +82,7 @@ export function CatalogTable({ rows, onOpen, selected, onToggle }: CatalogTableP
               <TableRow
                 key={row.id}
                 tabIndex={0}
-                aria-label={`Open ${row.brand}`}
+                aria-label={`Open ${row.brand ?? "Unnamed product"}`}
                 className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 onClick={() => onOpen(row.id)}
                 onKeyDown={(event) => {
@@ -99,7 +99,7 @@ export function CatalogTable({ rows, onOpen, selected, onToggle }: CatalogTableP
                   <SelectBox row={row} selected={selected.has(row.id)} onToggle={onToggle} />
                 </TableCell>
                 <TableCell>
-                  <p className="font-bold text-slate-900 dark:text-white">{row.brand}</p>
+                  <p className="font-bold text-slate-900 dark:text-white">{row.brand ?? "Unnamed product"}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">{detailLine(row)}</p>
                   <Chips row={row} />
                 </TableCell>
@@ -122,7 +122,7 @@ export function CatalogTable({ rows, onOpen, selected, onToggle }: CatalogTableP
             </div>
             <button type="button" className="w-full p-4 text-left" onClick={() => onOpen(row.id)}>
               <div className="flex items-start justify-between gap-3">
-                <p className="font-bold text-slate-900 dark:text-white">{row.brand}</p>
+                <p className="font-bold text-slate-900 dark:text-white">{row.brand ?? "Unnamed product"}</p>
                 <StatusChip status={row.status} />
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">{detailLine(row)}</p>

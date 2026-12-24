@@ -15,7 +15,7 @@ export interface CatalogFilters {
 
 export interface CatalogFamilyRow {
   id: string;
-  brand: string;
+  brand: string | null;
   generic_name: string | null;
   strength: string | null;
   dosage_form: string | null;
@@ -146,7 +146,7 @@ export interface CatalogPossibleMatchesResponse {
 export interface CatalogDecision {
   id: string;
   type: string;
-  target: string;
+  target: Record<string, unknown>;
   actor_id: string | null;
   reverted_at: string | null;
 }

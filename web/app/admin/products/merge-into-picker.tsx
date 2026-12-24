@@ -37,8 +37,8 @@ export function MergeIntoPicker({ excludeId, onPick, onClose }: MergeIntoPickerP
         <ul className="space-y-2">
           {choices.map((row) => (
             <li key={row.id}>
-              <Button variant="outline" className="w-full justify-start" onClick={() => onPick({ id: row.id, label: row.brand })}>
-                {row.brand}
+              <Button variant="outline" className="w-full justify-start" onClick={() => onPick({ id: row.id, label: row.brand ?? "Unnamed product" })}>
+                {row.brand ?? "Unnamed product"}
                 <span className="ml-2 text-xs text-slate-500">{[row.strength, row.dosage_form].filter(Boolean).join(" · ")}</span>
               </Button>
             </li>

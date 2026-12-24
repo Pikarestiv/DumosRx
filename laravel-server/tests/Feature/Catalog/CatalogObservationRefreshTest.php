@@ -75,6 +75,21 @@ class CatalogObservationRefreshTest extends TestCase
         $this->assertNotNull(CatalogRefreshState::find($store->id)->watermark_at);
     }
 
+    public function test_observation_holds_the_widest_store_values(): void
+    {
+        $store = $this->store('a');
+        $product = $this->product($store, [
+            'barcode' => str_repeat('9', 191), 'dosage_form' => str_repeat('f', 255), 'nafdac_number' => str_repeat('n', 255),
+        ]);
+
+        $this->refresh();
+
+        $observation = $this->observation($store, $product);
+        $this->assertSame(str_repeat('9', 191), $observation->barcode);
+        $this->assertSame(str_repeat('f', 255), $observation->dosage_form);
+        $this->assertSame(str_repeat('n', 255), $observation->nafdac_number);
+    }
+
     public function test_name_change_with_null_updated_at_is_caught_by_reconcile(): void
     {
         $store = $this->store('a');

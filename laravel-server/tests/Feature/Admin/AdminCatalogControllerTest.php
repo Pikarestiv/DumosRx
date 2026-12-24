@@ -177,6 +177,36 @@ class AdminCatalogControllerTest extends TestCase
         $this->assertSame(0, CatalogDecision::count());
     }
 
+    public function test_override_values_are_capped_at_the_column_width_with_a_422(): void
+    {
+        $w = $this->world();
+        $this->as('super_admin');
+
+        $this->patchJson(self::BASE."/variants/{$w['variant12']}", ['field' => 'pack_size', 'value' => str_repeat('p', 200)])->assertOk();
+        $this->assertSame(str_repeat('p', 200), \App\Models\Catalog\CatalogVariant::find($w['variant12'])->pack_size);
+        $this->patchJson(self::BASE."/variants/{$w['variant12']}", ['field' => 'pack_size', 'value' => str_repeat('p', 256)])->assertStatus(422)->assertJsonValidationErrors('value');
+        $this->patchJson(self::BASE."/variants/{$w['variant12']}", ['field' => 'barcode', 'value' => str_repeat('9', 256)])->assertStatus(422)->assertJsonValidationErrors('value');
+        $this->patchJson(self::BASE."/families/{$w['family']}", ['field' => 'category', 'value' => str_repeat('c', 101)])->assertStatus(422)->assertJsonValidationErrors('value');
+        $this->patchJson(self::BASE."/families/{$w['family']}", ['field' => 'dosage_form', 'value' => str_repeat('f', 255)])->assertOk();
+    }
+
+    public function test_non_uuid_ids_are_refused_before_reaching_the_service(): void
+    {
+        $w = $this->world();
+        $this->as('super_admin');
+        $obs = ['store_id' => $w['pack12']->store_id, 'store_product_id' => $w['pack12']->store_product_id];
+
+        foreach (['/families/nope', '/families/nope/archive', '/variants/nope/archive'] as $path) {
+            $this->getJson(self::BASE.$path)->assertNotFound();
+        }
+        $this->patchJson(self::BASE.'/families/nope', ['field' => 'brand', 'value' => 'X'])->assertNotFound();
+        $this->deleteJson(self::BASE.'/decisions/nope')->assertNotFound();
+        $this->postJson(self::BASE.'/families/merge', ['absorbed_id' => 'nope', 'survivor_id' => $w['family']])->assertStatus(422)->assertJsonValidationErrors('absorbed_id');
+        $this->postJson(self::BASE.'/variants/merge', ['absorbed_id' => $w['variant12'], 'survivor_id' => 'nope'])->assertStatus(422)->assertJsonValidationErrors('survivor_id');
+        $this->postJson(self::BASE.'/decisions', ['type' => 'same', 'observation' => $obs, 'variant_id' => 'nope'])->assertStatus(422)->assertJsonValidationErrors('variant_id');
+        $this->postJson(self::BASE.'/decisions', ['type' => 'ignore', 'observation' => ['store_id' => 'x', 'store_product_id' => $obs['store_product_id']]])->assertStatus(422)->assertJsonValidationErrors('observation.store_id');
+    }
+
     public function test_service_rejections_map_to_422_with_message_and_write_nothing(): void
     {
         $w = $this->world();

@@ -41,7 +41,7 @@ class NafdacCatalogImportService
         $result = Cache::lock('nafdac_catalog_import', 120)->block(30, function () use ($records, $markMissingWithdrawn): array {
             return $this->runImport($records, $markMissingWithdrawn);
         });
-        CatalogMissingCounts::refresh();
+        rescue(fn () => CatalogMissingCounts::refresh());
 
         return $result;
     }

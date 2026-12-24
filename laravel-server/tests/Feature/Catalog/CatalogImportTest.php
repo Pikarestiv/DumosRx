@@ -91,6 +91,16 @@ class CatalogImportTest extends TestCase
         $this->assertSame($seed['products'], collect($seed['products'])->sortBy(fn ($p) => json_encode($p))->values()->all());
     }
 
+    public function test_nafdac_import_accepts_long_pack_size_and_strength(): void
+    {
+        $this->nafdac(21, ['pack_size' => str_repeat('p', 150), 'strength' => str_repeat('1', 150)]);
+
+        $this->service()->importNafdac();
+
+        $this->assertSame(str_repeat('p', 150), CatalogVariant::sole()->pack_size);
+        $this->assertSame(str_repeat('1', 150), CatalogProduct::sole()->strength);
+    }
+
     public function test_nafdac_import_references_not_copies(): void
     {
         $this->nafdac(11);

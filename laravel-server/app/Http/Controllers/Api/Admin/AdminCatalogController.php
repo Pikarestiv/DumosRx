@@ -10,9 +10,9 @@ use OpenApi\Attributes as OA;
 
 class AdminCatalogController extends AdminCatalogBaseController
 {
-    private const FAMILY_FIELDS = ['brand', 'generic_name', 'strength', 'dosage_form', 'category', 'manufacturer'];
+    private const FAMILY_FIELDS = ['brand' => 255, 'generic_name' => 255, 'strength' => 255, 'dosage_form' => 255, 'category' => 100, 'manufacturer' => 255];
 
-    private const VARIANT_FIELDS = ['pack_size', 'barcode', 'nafdac_number'];
+    private const VARIANT_FIELDS = ['pack_size' => 255, 'barcode' => 255, 'nafdac_number' => 255];
 
     public function __construct(
         private readonly CatalogQueryService $queries,
@@ -117,15 +117,16 @@ class AdminCatalogController extends AdminCatalogBaseController
 
     private function override(Request $request, string $ownerType, string $id, array $fields)
     {
-        $data = $request->validate(['field' => ['required', 'string', Rule::in($fields)], 'value' => 'required|string|max:255']);
+        $field = $request->validate(['field' => ['required', 'string', Rule::in(array_keys($fields))]])['field'];
+        $value = $request->validate(['value' => 'required|string|max:'.$fields[$field]])['value'];
 
         return $this->catalogResponse('Catalog Override', fn () => response()->json(
-            $this->decisions->override($ownerType, $id, $data['field'], $data['value'], $request->user()->id)
+            $this->decisions->override($ownerType, $id, $field, $value, $request->user()->id)
         ));
     }
 
     private function mergeIds(Request $request): array
     {
-        return $request->validate(['absorbed_id' => 'required|string', 'survivor_id' => 'required|string']);
+        return $request->validate(['absorbed_id' => 'required|uuid', 'survivor_id' => 'required|uuid']);
     }
 }

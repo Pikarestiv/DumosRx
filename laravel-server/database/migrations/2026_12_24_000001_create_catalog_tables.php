@@ -12,8 +12,8 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('brand')->nullable();
             $table->string('generic_name')->nullable();
-            $table->string('strength', 100)->nullable();
-            $table->string('dosage_form', 100)->nullable();
+            $table->string('strength', 255)->nullable();
+            $table->string('dosage_form', 255)->nullable();
             $table->string('category', 100)->nullable();
             $table->string('manufacturer')->nullable();
             $table->string('status', 20)->default('active');
@@ -28,9 +28,9 @@ return new class extends Migration
         Schema::create('catalog_variants', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('catalog_product_id')->constrained('catalog_products')->cascadeOnDelete();
-            $table->string('pack_size', 100)->nullable();
-            $table->string('barcode', 64)->nullable();
-            $table->string('nafdac_number', 64)->nullable();
+            $table->string('pack_size', 255)->nullable();
+            $table->string('barcode', 255)->nullable();
+            $table->string('nafdac_number', 255)->nullable();
             $table->string('greenbook_product_id', 64)->nullable();
             $table->string('status', 20)->default('active');
             $table->uuid('merged_into_id')->nullable();
@@ -50,11 +50,11 @@ return new class extends Migration
             $table->uuid('store_product_id');
             $table->string('name');
             $table->string('generic_name')->nullable();
-            $table->string('strength', 100)->nullable();
-            $table->string('dosage_form', 100)->nullable();
-            $table->string('pack_size', 100)->nullable();
-            $table->string('barcode', 64)->nullable();
-            $table->string('nafdac_number', 64)->nullable();
+            $table->string('strength', 255)->nullable();
+            $table->string('dosage_form', 255)->nullable();
+            $table->string('pack_size', 255)->nullable();
+            $table->string('barcode', 255)->nullable();
+            $table->string('nafdac_number', 255)->nullable();
             $table->string('manufacturer')->nullable();
             $table->char('fingerprint', 64);
             $table->timestamp('removed_at')->nullable();
@@ -93,7 +93,7 @@ return new class extends Migration
             $table->string('field', 50);
             $table->text('value')->nullable();
             $table->enum('source', ['You', 'NAFDAC', 'Suggestions', 'Store']);
-            $table->string('source_ref')->nullable();
+            $table->text('source_ref')->nullable();
             $table->index(['owner_type', 'owner_id', 'field']);
         });
 

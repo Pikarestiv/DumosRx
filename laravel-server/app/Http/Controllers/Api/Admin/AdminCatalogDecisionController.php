@@ -34,13 +34,13 @@ class AdminCatalogDecisionController extends AdminCatalogBaseController
     {
         $observation = fn (string $path) => [
             "{$path}" => 'required|array',
-            "{$path}.store_id" => 'required|string',
-            "{$path}.store_product_id" => 'required|string',
+            "{$path}.store_id" => 'required|uuid',
+            "{$path}.store_product_id" => 'required|uuid',
         ];
         $base = ['type' => ['required', Rule::in(['same', 'different', 'ignore'])]];
 
         return match ($type) {
-            'same' => $base + $observation('observation') + ['variant_id' => 'required|string'],
+            'same' => $base + $observation('observation') + ['variant_id' => 'required|uuid'],
             'ignore' => $base + $observation('observation'),
             'different' => $base + $observation('a.observation') + ['a' => 'required|array', 'b' => 'required|array'] + $this->differentB(),
             default => $base,
@@ -50,10 +50,10 @@ class AdminCatalogDecisionController extends AdminCatalogBaseController
     private function differentB(): array
     {
         return [
-            'b.variant_id' => 'required_without:b.observation|string',
+            'b.variant_id' => 'required_without:b.observation|uuid',
             'b.observation' => 'required_without:b.variant_id|array',
-            'b.observation.store_id' => 'required_with:b.observation|string',
-            'b.observation.store_product_id' => 'required_with:b.observation|string',
+            'b.observation.store_id' => 'required_with:b.observation|uuid',
+            'b.observation.store_product_id' => 'required_with:b.observation|uuid',
         ];
     }
 }

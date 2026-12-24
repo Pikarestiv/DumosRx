@@ -51,6 +51,15 @@ class CatalogSchemaTest extends TestCase
         CatalogObservation::create($this->observation());
     }
 
+    public function test_migration_declares_widths_matching_store_and_nafdac_sources(): void
+    {
+        $migration = (string) file_get_contents(database_path('migrations/2026_12_24_000001_create_catalog_tables.php'));
+
+        $this->assertSame(10, preg_match_all("/string\\('(strength|dosage_form|pack_size|barcode|nafdac_number)', 255\\)/", $migration));
+        $this->assertStringContainsString("text('source_ref')", $migration);
+        $this->assertStringContainsString("text('value')", $migration);
+    }
+
     public function test_identity_key_is_unique_per_family_and_variant(): void
     {
         $family = CatalogProduct::create(['generic_name' => 'Paracetamol', 'identity_key' => str_repeat('b', 64)]);

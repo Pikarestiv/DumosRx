@@ -88,6 +88,10 @@ export function useCatalogRunner() {
       setPolling(true);
       setPaused(null);
       setOutcome(null);
+      if (!existing) {
+        current.current = { run: null, action: target };
+        setRun(null);
+      }
       try {
         let next = existing ?? (await startMutation.mutateAsync(target));
         let unchanged = 0;

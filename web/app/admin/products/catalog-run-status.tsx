@@ -30,7 +30,7 @@ export function CatalogRunStatus({ action, isRunning, progress, paused, outcome,
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm font-medium text-slate-700 dark:text-slate-200">
             <span>{label}</span>
-            <span>{progress && progress.total !== null ? `${fmt(progress.processed)} of ${fmt(progress.total)}` : "Working"}</span>
+            <span>{!progress ? "Starting..." : progress.total !== null ? `${fmt(progress.processed)} of ${fmt(progress.total)}` : "Working"}</span>
           </div>
           {indeterminate ? (
             <div role="progressbar" aria-label={`${label} progress`} className="h-2 w-full overflow-hidden rounded-full bg-secondary">

@@ -28,7 +28,10 @@ export function CatalogTab({ filters, searchInput, onSearchChange, onFilters, on
   const catalogData = useCatalogData();
   const rows = list.data?.data ?? [];
   const filtersActive = Boolean(filters.search || filters.missing || filters.source) || filters.status !== "active";
-  const catalogEmpty = !filtersActive && catalogData.data?.counts.families === 0;
+  const missing = counts.data;
+  const listSaysEmpty =
+    list.data?.total === 0 && Boolean(missing) && missing?.category === 0 && missing?.barcode === 0 && missing?.nafdac === 0 && missing?.details === 0;
+  const catalogEmpty = !filtersActive && (catalogData.data ? catalogData.data.counts.families === 0 : catalogData.isError && listSaysEmpty);
   const [selected, setSelected] = useState<ReadonlyMap<string, string>>(new Map());
 
   const toggle = (row: CatalogFamilyRow) =>

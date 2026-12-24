@@ -75,6 +75,7 @@ class AdminCatalogControllerTest extends TestCase
             'data' => ['getJson', '/data'],
             'start run' => ['postJson', '/runs', ['action' => 'import_nafdac']],
             'step run' => ['postJson', '/runs/{run}/step'],
+            'export' => ['postJson', '/export', ['format' => 'json']],
         ];
     }
 

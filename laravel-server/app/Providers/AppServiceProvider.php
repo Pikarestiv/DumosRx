@@ -33,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
             fn (Request $request) => $request->is('api/v1/admin/stores/*/purge')
         );
 
+        RateLimiter::for('catalog-export', fn (Request $request) => $request->filled('export_id')
+            ? Limit::perMinute(120)->by('catalog-export-page:'.$request->user()?->id)
+            : Limit::perMinute(6)->by('catalog-export:'.$request->user()?->id));
+
         RateLimiter::for('auth', function (Request $request) {
             return Limit::perMinute(5)->by($request->ip());
         });

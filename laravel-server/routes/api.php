@@ -273,6 +273,7 @@ Route::prefix('v1')->group(function () {
                     Route::get('/data', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'data']);
                     Route::post('/runs', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'start']);
                     Route::post('/runs/{id}/step', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'step'])->whereUuid('id');
+                    Route::post('/export', [\App\Http\Controllers\Api\Admin\AdminCatalogExportController::class, 'store'])->middleware('throttle:catalog-export');
                 });
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');
                 Route::get('/users/{id}/permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('role:super_admin');

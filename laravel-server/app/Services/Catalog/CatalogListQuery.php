@@ -68,8 +68,25 @@ class CatalogListQuery
         return new Paginator($rows, $paginator->total(), $perPage, $paginator->currentPage());
     }
 
+    /**
+     * @param  Collection<int, CatalogProduct>  $families
+     * @return array<string, string>
+     */
+    public function categories(Collection $families): array
+    {
+        $ids = $families->pluck('id')->all();
+        $values = $this->fieldValues($ids);
+        $nafdac = $this->nafdacCategories($ids);
+
+        return $families->mapWithKeys(fn (CatalogProduct $family) => [$family->id => $this->category(
+            $values->get($family->id, collect())->where('field', 'category')->whereIn('source', ['You', 'NAFDAC']),
+            $family,
+            $nafdac->get($family->id),
+        )])->all();
+    }
+
     /** @return Builder<CatalogProduct> */
-    private function filtered(array $filters): Builder
+    public function filtered(array $filters): Builder
     {
         $query = CatalogProduct::query()->whereNull('merged_into_id');
         $status = $filters['status'] ?? 'active';

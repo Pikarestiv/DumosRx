@@ -117,7 +117,7 @@ class CatalogRunService
         try {
             $result = $this->batch($run);
         } catch (Throwable $e) {
-            report($e);
+            CatalogSafeReport::report($e);
 
             return $this->finish($run, 'failed', match ($run->action) {
                 'import_suggestions', 'import_nafdac' => 'import_failed',
@@ -135,7 +135,7 @@ class CatalogRunService
             return tap($run)->save();
         }
         if (in_array($run->action, ['refresh', 'reconcile'], true)) {
-            rescue(fn () => CatalogMissingCounts::refresh());
+            rescue(fn () => CatalogMissingCounts::refresh(), fn (Throwable $e) => CatalogSafeReport::report($e), false);
         }
 
         return ($summary['failed_stores'] ?? 0) > 0 ? $this->finish($run, 'failed', 'stores_failed') : $this->finish($run, 'succeeded', null);

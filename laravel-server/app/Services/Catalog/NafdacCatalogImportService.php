@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Throwable;
 
 class NafdacCatalogImportService
 {
@@ -41,7 +42,7 @@ class NafdacCatalogImportService
         $result = Cache::lock('nafdac_catalog_import', 120)->block(30, function () use ($records, $markMissingWithdrawn): array {
             return $this->runImport($records, $markMissingWithdrawn);
         });
-        rescue(fn () => CatalogMissingCounts::refresh());
+        rescue(fn () => CatalogMissingCounts::refresh(), fn (Throwable $e) => CatalogSafeReport::report($e), false);
 
         return $result;
     }

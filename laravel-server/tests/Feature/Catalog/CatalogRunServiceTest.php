@@ -152,7 +152,7 @@ class CatalogRunServiceTest extends TestCase
         $this->assertNotNull($run->finished_at);
         $this->assertNull($run->fresh()->active_action);
         $this->assertStringNotContainsString('secret', json_encode($run->fresh()->toArray()));
-        Exceptions::assertReported(fn (\RuntimeException $e) => $e->getMessage() === 'secret boom /var/www');
+        Exceptions::assertReported(fn (\RuntimeException $e) => $e::class === \RuntimeException::class && $e->getMessage() === 'Catalog operation failed.');
         $this->assertSame('succeeded', $this->runs()->start('refresh', $this->actor)->status);
     }
 

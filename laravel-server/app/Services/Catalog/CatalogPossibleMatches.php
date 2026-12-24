@@ -99,6 +99,7 @@ class CatalogPossibleMatches
             fn ($field) => is_string($field) && $field !== 'split',
         )));
         $missing = array_values(array_filter($fields, fn (string $field) => str_ends_with($field, '_missing')));
+
         return [
             'observation_id' => $row->observation_id,
             'store_id' => $row->store_id,

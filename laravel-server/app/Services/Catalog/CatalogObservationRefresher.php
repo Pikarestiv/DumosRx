@@ -53,7 +53,7 @@ class CatalogObservationRefresher
                 $cursor = $this->refreshChunk($cursor, $reconcile, $chunk, $stats);
             } catch (Throwable $e) {
                 $stats->failedStores++;
-                report($e);
+                CatalogSafeReport::report($e);
                 $cursor = $this->finished($cursor);
             }
         } while (! BatchResult::expired($deadline));

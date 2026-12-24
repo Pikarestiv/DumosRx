@@ -95,7 +95,7 @@ class CatalogImportService
             });
             $import->update(['status' => 'reverted', 'reverted_at' => now()]);
         });
-        rescue(fn () => CatalogMissingCounts::refresh());
+        rescue(fn () => CatalogMissingCounts::refresh(), fn (Throwable $e) => CatalogSafeReport::report($e), false);
     }
 
     private function drain(callable $batch): CatalogImport
@@ -126,7 +126,7 @@ class CatalogImportService
 
         if ($done) {
             $import->update(['status' => 'completed']);
-            rescue(fn () => CatalogMissingCounts::refresh());
+            rescue(fn () => CatalogMissingCounts::refresh(), fn (Throwable $e) => CatalogSafeReport::report($e), false);
         }
 
         return new BatchResult($processed, $total, ['import_id' => $import->id, ...$cursor], $done, ['records' => $import->rows()->count() - $before]);

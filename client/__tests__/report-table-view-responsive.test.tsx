@@ -46,4 +46,19 @@ describe("ReportTableView responsive rendering", () => {
 
     expect(screen.getByRole("table", { name: "Report rows" })).toBeTruthy();
   });
+
+  it("clamps a wide column on an inner block, not on the padded cell, so no third line peeks into the padding", () => {
+    mediaState.isDesktop = true;
+    const items = "SADIA VITAMIN C SERUM – 30ML ×1, VASELINE GLUTA-HYA ×1, DEWY RADIANCE – 200ML ×1";
+    render(<ReportTableView rows={[{ Items: items, Customer: "Walk-in" }]} headers={["Items", "Customer"]} wideColumns={["Items"]} />);
+
+    const cell = screen.getAllByRole("cell").find((c) => c.textContent === items)!;
+    expect(cell.className).not.toMatch(/line-clamp/);
+    expect(cell.getAttribute("title")).toBe(items);
+    const clamped = cell.firstElementChild as HTMLElement;
+    expect(clamped.tagName).toBe("DIV");
+    expect(clamped.className).toMatch(/\bline-clamp-2\b/);
+    expect(clamped.className).toMatch(/\boverflow-hidden\b/);
+    expect(clamped.className).not.toMatch(/\bp[xy]?-\d/);
+  });
 });

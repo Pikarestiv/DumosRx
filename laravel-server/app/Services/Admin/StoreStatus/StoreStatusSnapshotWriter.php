@@ -115,6 +115,7 @@ class StoreStatusSnapshotWriter
             'plan_name' => $plan['name'],
             'plan_state' => $plan['state'],
             'plan_ends_at' => $plan['ends_at']?->copy()->utc(),
+            'plan_is_trial' => $plan['is_trial'],
             'sales_30d_amount' => $salesAmount,
             'products_count' => (clone $products)->count(),
             'stock_at_cost' => (float) DB::table('stock_batches')

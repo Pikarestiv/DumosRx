@@ -36,7 +36,7 @@ final class StoreListRow
             'owner_store_count' => (int) ($store->owner_store_count ?? 0),
             'email' => $owner ? $owner->email : 'N/A',
             'plan' => $owner?->subscriptions->sortByDesc('created_at')->first()->plan_name ?? 'free',
-            'subscription' => $this->subscription($owner),
+            'subscription' => $this->subscription($owner, $snapshot),
             'status' => $store->status ?: 'Active',
             'stores' => 1,
             'date' => $store->created_at->format('M d, Y'),
@@ -66,12 +66,14 @@ final class StoreListRow
     }
 
     /** @return array{name: string, state: string, is_trial: bool, ends_at: ?string, overdue_days: ?int} */
-    private function subscription(?User $owner): array
+    private function subscription(?User $owner, ?StoreStatusSnapshot $snapshot): array
     {
-        $plan = PlanSummary::from(
-            $owner ? $this->subscriptions->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'],
-            $owner,
-        );
+        $plan = $snapshot?->plan_state !== null
+            ? ['name' => (string) $snapshot->plan_name, 'state' => $snapshot->plan_state, 'is_trial' => (bool) $snapshot->plan_is_trial, 'ends_at' => $snapshot->plan_ends_at]
+            : PlanSummary::from(
+                $owner ? $this->subscriptions->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'],
+                $owner,
+            );
         $endsAt = $plan['ends_at'];
 
         return [

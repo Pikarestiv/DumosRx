@@ -13,6 +13,7 @@ use App\Services\SubscriptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Once;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -182,6 +183,48 @@ class AdminStoreListRowFieldsTest extends TestCase
             ['name' => 'free', 'state' => 'none', 'is_trial' => false, 'ends_at' => null, 'overdue_days' => null],
             $this->row($this->store(null, ['name' => 'Plan none']))['subscription'],
         );
+    }
+
+    #[Test]
+    public function the_plan_cell_reads_the_cached_plan_so_it_agrees_with_the_trial_tab_and_falls_back_live_without_one(): void
+    {
+        $owner = $this->user('store_owner');
+        $this->subscribe($owner, true, '+2 days');
+        $store = $this->store($owner, ['name' => 'Cached Trial']);
+        app(StoreStatusSnapshotWriter::class)->refresh($store->fresh());
+        Carbon::setTestNow(now()->addDays(3));
+
+        $listed = fn (array $query) => $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores?'.http_build_query($query))->assertOk()->json('data');
+
+        $this->assertSame(
+            ['name' => 'pro', 'state' => 'trialing', 'is_trial' => true, 'ends_at' => '2026-12-26T12:00:00+00:00', 'overdue_days' => null],
+            $listed(['tab' => 'trial'])[0]['subscription'],
+        );
+
+        DB::table('store_status_snapshots')->where('store_id', $store->id)->delete();
+        $this->assertSame(['lapsed', 1], [$listed([])[0]['subscription']['state'], $listed([])[0]['subscription']['overdue_days']]);
+    }
+
+    #[Test]
+    public function an_export_page_costs_the_same_number_of_queries_for_three_stores_or_thirty(): void
+    {
+        $queries = function (int $stores): int {
+            Store::query()->forceDelete();
+            foreach (range(1, $stores) as $i) {
+                $owner = $this->user('store_owner', ['registered_by_id' => $this->superAdmin->id]);
+                $this->subscribe($owner, $i % 2 === 0, '+10 days');
+                app(StoreStatusSnapshotWriter::class)->refresh($this->store($owner));
+            }
+            Once::flush();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export')->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $this->assertSame($queries(3), $queries(30));
     }
 
     #[Test]

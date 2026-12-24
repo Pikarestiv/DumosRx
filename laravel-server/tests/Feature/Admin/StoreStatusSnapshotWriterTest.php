@@ -123,7 +123,7 @@ class StoreStatusSnapshotWriterTest extends TestCase
     public function a_refresh_still_writes_before_the_list_columns_migration_has_run(): void
     {
         $store = $this->store($this->owner());
-        Schema::table('store_status_snapshots', fn (Blueprint $table) => $table->dropColumn(['sales_30d_amount', 'products_count', 'stock_at_cost', 'plan_name', 'plan_state', 'plan_ends_at']));
+        Schema::table('store_status_snapshots', fn (Blueprint $table) => $table->dropColumn(['sales_30d_amount', 'products_count', 'stock_at_cost', 'plan_name', 'plan_state', 'plan_ends_at', 'plan_is_trial']));
         Once::flush();
 
         $this->writer()->refresh($store);
@@ -138,9 +138,9 @@ class StoreStatusSnapshotWriterTest extends TestCase
         $lapsed = $this->writer()->refresh($this->store($this->owner(['is_trial' => false, 'end_date' => '-5 days'])));
         $none = $this->writer()->refresh($this->store($this->owner(null)));
 
-        $this->assertSame(['pro', 'trialing', '2026-12-26 12:00:00'], [$trialing->plan_name, $trialing->plan_state, $trialing->plan_ends_at?->toDateTimeString()]);
-        $this->assertSame(['pro', 'lapsed', '2026-12-19 12:00:00'], [$lapsed->plan_name, $lapsed->plan_state, $lapsed->plan_ends_at?->toDateTimeString()]);
-        $this->assertSame(['free', 'none', null], [$none->plan_name, $none->plan_state, $none->plan_ends_at]);
+        $this->assertSame(['pro', 'trialing', '2026-12-26 12:00:00', true], [$trialing->plan_name, $trialing->plan_state, $trialing->plan_ends_at?->toDateTimeString(), $trialing->plan_is_trial]);
+        $this->assertSame(['pro', 'lapsed', '2026-12-19 12:00:00', false], [$lapsed->plan_name, $lapsed->plan_state, $lapsed->plan_ends_at?->toDateTimeString(), $lapsed->plan_is_trial]);
+        $this->assertSame(['free', 'none', null, false], [$none->plan_name, $none->plan_state, $none->plan_ends_at, $none->plan_is_trial]);
     }
 
     #[Test]

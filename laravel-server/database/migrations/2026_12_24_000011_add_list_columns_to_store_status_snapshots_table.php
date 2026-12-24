@@ -15,13 +15,14 @@ return new class extends Migration
             $table->string('plan_name', 32)->nullable();
             $table->string('plan_state', 16)->nullable();
             $table->dateTime('plan_ends_at')->nullable();
+            $table->boolean('plan_is_trial')->nullable();
         });
     }
 
     public function down(): void
     {
         Schema::table('store_status_snapshots', function (Blueprint $table) {
-            $table->dropColumn(['sales_30d_amount', 'products_count', 'stock_at_cost', 'plan_name', 'plan_state', 'plan_ends_at']);
+            $table->dropColumn(['sales_30d_amount', 'products_count', 'stock_at_cost', 'plan_name', 'plan_state', 'plan_ends_at', 'plan_is_trial']);
         });
     }
 };

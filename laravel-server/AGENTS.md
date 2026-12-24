@@ -837,10 +837,17 @@ O9), `owner_whatsapp` (international digits from that phone and the store
 currency's calling code, null when there is no phone or no known code),
 `owner_has_email`, `owner_store_count` (the owner's unarchived stores),
 `products_count` and `sales_30d_count`, plus `subscription: {name, state,
-is_trial, ends_at, overdue_days}`, resolved live per row by
-`SubscriptionService::effectiveSubscriptionWithState()` (a lapsed owner
-shows their latest subscription's name and end; `overdue_days` is whole days
-past `ends_at` for `in_grace`/`lapsed` only). The plan's suggested
+is_trial, ends_at, overdue_days}` built from the snapshot's `plan_*` columns
+(so the cell, the Trial tab and the plan filter always agree, and a page costs
+no per-row subscription queries; `AdminStoreListRowFieldsTest` pins the
+export page's query count as independent of its row count). Only a store with
+no snapshot or no `plan_state` yet is resolved live by
+`SubscriptionService::effectiveSubscriptionWithState()`. A lapsed owner shows
+their latest subscription's name and end; `overdue_days` is whole days past
+`ends_at` for `in_grace`/`lapsed` only, computed at read time. Like the
+status, the plan state can be up to about two hours behind a change that only
+time makes (a trial ending), and is refreshed at once by any subscription
+write. The plan's suggested
 `plan: {…}` object was renamed `subscription` because `plan` already carries
 a string old bundles read. Super_admin only: `revenue` (all time),
 `sales_30d_amount` and `stock_at_cost`, formatted in the store's currency.
@@ -905,8 +912,8 @@ the old `archived`/`demo` behaviour is unchanged.
   user, skipping soft-deleted users at each step (`StoreListManager`).
 - `plan` now reads the snapshot `plan_name` (the resolver's effective plan,
   in grace included; a lapsed owner keeps their last plan's name; no
-  subscription is `free`), so the filter agrees with the row's
-  `subscription.name`. Before migration `000011` it falls back to the old
+  subscription is `free`), the same columns the row's `subscription` is
+  built from, so filter and cell agree. Before migration `000011` it falls back to the old
   "active, unexpired subscription with that name" query.
 - `meta.tab_counts {all, need_you, trial, test, archived}` follow search and
   every dropdown but ignore the tab (and `archived`/`demo`).
@@ -923,7 +930,8 @@ the old `archived`/`demo` behaviour is unchanged.
   sort); the old `status`/`total_revenue` sorts still work for old bundles.
   Every path ends on the `stores.id` tiebreak.
 - Every list read of status, plan and figures goes through
-  `store_status_snapshots`. Until the table exists the snapshot-backed
+  `store_status_snapshots`, except the row `subscription` of a store not yet
+  in it (resolved live, as above). Until the table exists the snapshot-backed
   filters (`need_you`, `trial`, `operating_status=<key>`) match nothing,
   `tab_counts` count only the stores-table tabs and `totals` have empty sums,
   but the list still answers 200 (`AdminStoreListTabsTest`).
@@ -3598,7 +3606,8 @@ the list reads: `operating_status`, `sync_level`, `needs_rank`,
 `stuck_changes`, `attention_devices` (stuck + red + amber devices),
 `sales_30d_count` and `sales_30d_amount` (the status's own sales rule),
 `products_count`, `stock_at_cost`, `plan_name`/`plan_state`/`plan_ends_at`
-(from the `effectiveSubscriptionWithState()` call `needs_rank` already makes,
+(a `DATETIME`, not `TIMESTAMP`, so a trial typed as ending in 2206 cannot
+break the refresh on MySQL)/`plan_is_trial` (from the `effectiveSubscriptionWithState()` call `needs_rank` already makes,
 through `StoreList\PlanSummary`, the same rule as the row's `subscription`),
 `contact_at`, `last_sale_at`, `computed_at`, all written from PHP `now()` in
 UTC. The list figures and plan columns arrive in migration

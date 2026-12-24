@@ -9,7 +9,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Owner:** Platform
 - **Status:** Open
 - **Priority:** Medium
-- **Outcome needed:** Run a CSV and an XLSX export with both switches on against a local MySQL copy with realistic volume: check the keyset paging (`id > ?` over the filtered family subquery), the distinct store-name query, the streamed response through Apache/LiteSpeed (no buffering, BOM intact, Excel opens it with ₦ and accents), memory stays flat and the `catalog-export` throttle. Only SQLite tests have run (extends ACT-018).
+- **Outcome needed:** Run a CSV and an XLSX export with both switches on against a local MySQL copy with realistic volume: check the keyset paging (`id > ?` over the filtered family subquery), the distinct store-name query, browser CSV and XLSX opening in Excel with ₦ and accents, browser memory on the largest real export, the streamed `format=csv` through Apache/LiteSpeed (no buffering, BOM intact) including a forced mid-stream failure (confirm the client sees a broken transfer, not a clean end, and that the host allows `posix_kill`), and the `catalog-export` throttle. Only SQLite tests have run (extends ACT-018).
 
 ### ACT-031 — Decide Who May Receive a Catalog Export and on What Terms
 - **Source:** Catalog export build (2026-12-24, DEC-45)

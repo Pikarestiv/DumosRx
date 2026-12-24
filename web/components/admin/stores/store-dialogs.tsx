@@ -12,6 +12,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAdminStoreBillingHistory } from "@/lib/api/admin-hooks-stores";
+import { MOBILE_SHEET_DIALOG } from "@/lib/admin/mobile-sheet-dialog";
+import { cn } from "@/lib/utils";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 interface SuspendStoreDialogProps {
@@ -32,7 +34,6 @@ export function SuspendStoreDialog({
   const [reason, setReason] = useState("");
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
-  // Reset reason when dialog is opened/closed
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen);
     if (!isOpen) {
@@ -41,25 +42,30 @@ export function SuspendStoreDialog({
   }
 
   const hasReason = reason.trim().length > 0;
+  const otherStores = (selectedStore?.owner_store_count ?? 1) - 1;
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-2xl">
-        <DialogHeader>
-          <DialogTitle className="text-2xl font-black flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-rose-500/10 flex items-center justify-center">
-              <Ban className="h-5 w-5 text-rose-500" />
-            </div>
-            Suspend Store Account?
+      <DialogContent className={cn("rounded-3xl border bg-background/95 shadow-sm backdrop-blur-sm", MOBILE_SHEET_DIALOG)}>
+        <DialogHeader className="text-left">
+          <DialogTitle className="font-serif text-2xl font-bold flex items-center gap-3">
+            <Ban className="h-5 w-5 text-rose-500" aria-hidden />
+            Suspend {selectedStore?.name}?
           </DialogTitle>
-          <DialogDescription className="text-slate-500 dark:text-slate-400 font-medium pt-2">
-            Are you sure you want to suspend <span className="font-bold text-slate-900 dark:text-white">{selectedStore?.name}</span>? 
-            The store will lose access to all platform features and their database sync will be locked.
+          <DialogDescription className="text-slate-600 dark:text-slate-400 pt-2">
+            Locks the app for everyone at this store the next time each device connects. Their data stays, and you can undo this.
           </DialogDescription>
+          {otherStores > 0 && (
+            <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
+              {otherStores === 1
+                ? `${selectedStore?.owner} can't sign in to their other store either.`
+                : `${selectedStore?.owner} can't sign in to their ${otherStores} other stores either.`}
+            </p>
+          )}
         </DialogHeader>
-        
-        <div className="space-y-2 py-4">
-          <Label htmlFor="suspension-reason" className="font-bold text-sm">Suspension Reason (Visible to user)</Label>
+
+        <div className="space-y-2 py-2">
+          <Label htmlFor="suspension-reason" className="font-bold text-sm">Reason (the owner sees this)</Label>
           <Textarea
             id="suspension-reason"
             placeholder="e.g. Your store account has been suspended for violating our terms of usage. Please contact administrative support."
@@ -68,8 +74,6 @@ export function SuspendStoreDialog({
             aria-invalid={!hasReason}
             className="min-h-[100px] rounded-xl border-slate-200 dark:border-slate-800 focus-visible:ring-rose-500"
           />
-          {/* The reason is shown to the store owner as the explanation for
-              being locked out, so an empty one is never acceptable. */}
           {!hasReason && (
             <p className="text-xs font-medium text-rose-500">
               A reason is required - the store owner sees this text.
@@ -78,20 +82,16 @@ export function SuspendStoreDialog({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button 
-            variant="outline" 
-            onClick={() => onOpenChange(false)}
-            className="rounded-xl border-2 font-bold h-12"
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="h-11 rounded-xl font-bold">
             Cancel
           </Button>
-          <Button 
+          <Button
             onClick={() => handleSuspend(reason.trim())}
-            className="rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold h-12 shadow-lg shadow-rose-500/20"
+            className="h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold"
             disabled={isPending || !hasReason}
           >
             {isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            Confirm Suspension
+            Suspend
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -105,11 +105,6 @@ interface BillingHistoryDialogProps {
   selectedStore: AdminStoreSummary | null;
 }
 
-// Replaces the old `handleViewBilling` toast stub, which called no API at
-// all. Backed by the new admin-scoped `GET admin/stores/{id}/billing-history`
-// endpoint (AdminController::billingHistory) — the store-owner-self-service
-// `subscription/billing-history` endpoint can't be reused here since it's
-// scoped to the currently-authenticated user, not an arbitrary store.
 export function BillingHistoryDialog({
   isOpen,
   onOpenChange,

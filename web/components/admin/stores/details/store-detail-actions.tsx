@@ -4,11 +4,6 @@ import { useRouter } from "next/navigation";
 import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
 import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
 import { useStoreActions } from "@/hooks/use-store-actions";
-import {
-  useAdminAuthStore,
-  checkIsSuperAdmin,
-  checkHasPermission,
-} from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
@@ -48,20 +43,13 @@ export function StoreDetailActions({
   onChanged: () => void;
 }) {
   const router = useRouter();
-  const { user } = useAdminAuthStore();
   const actions = useStoreActions(onChanged);
 
   return (
     <>
       <StoreRowActions
         store={toSummary(store)}
-        trigger="labelled"
-        onStoreDetailPage
-        isSuperAdmin={checkIsSuperAdmin(user?.role)}
-        canGrantTrials={checkHasPermission(user, "grant_trials")}
-        canImpersonate={checkHasPermission(user, "impersonate_store")}
-        canManageAccountStatus={checkHasPermission(user, "manage_account_status")}
-        canResetPasswords={checkHasPermission(user, "reset_user_passwords")}
+        surface="detail"
         pendingStoreId={actions.pendingStoreId}
         router={router}
         {...actions.handlers}

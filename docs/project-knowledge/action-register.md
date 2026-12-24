@@ -11,7 +11,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Priority:** Low
 - **Outcome needed:** `DELETE /admin/stores/{id}/purge` accepts the store name (trimmed, any case) and, for one release only, the old literal `DumosRx` so shipped admin bundles keep working. One release after the web Delete dialog that types the store name reaches production, check the `STORE_PURGED` rows' `properties.confirmation`: once no recent row says `legacy_phrase`, remove `AdminStoreDeletionController::LEGACY_PURGE_CONFIRMATION` and its test case, and update `docs/ADMIN_STORE_LIFECYCLE.md` "Permanent delete (purge)".
 
-### ACT-038 — Browser-Check the Admin Stores List and the Help Them Sign In Dialog
+### ACT-038 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
 - **Source:** Phase 5 W1–W4 (2026-12-25), rule §9
 - **Owner:** Platform
 - **Status:** Open
@@ -25,6 +25,8 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   - As an admin holding neither, the menu has no "Help them sign in" item.
   - A store with no owner shows "This store has no owner account, so there is no one to help sign in."
   - Press Make sign-in link and close at once on a throttled connection, then open another store: no link may appear.
+  - Row menu (desktop `02`, phone `02`): seven items in three groups for a super admin; at 1024 and 1440 it opens below its kebab and flips above near the bottom without covering the header; at 390 the card's kebab opens a bottom sheet titled with the store, and each item closes it and opens its dialog. WhatsApp owner opens `wa.me` in a new tab. The store page's Actions menu adds Billing history, Activity log, Archive and Delete. Suspend on a store whose owner has two stores names the other store.
+  - Change plan (desktop `09`, phone `08`): prices from the plan settings, the end date and button text change with plan and duration, a non-naira store must type the amount, a bottom sheet below 640px, keyboard only and dark mode.
 
   Only jsdom tests have run.
 

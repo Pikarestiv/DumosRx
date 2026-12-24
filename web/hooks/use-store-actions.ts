@@ -10,7 +10,7 @@ import {
 } from "@/lib/api/admin-hooks";
 import { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
 import { useStoreImpersonation } from "@/hooks/use-store-impersonation";
-import type { StoreRowActionHandlers } from "@/components/admin/stores/store-row-actions";
+import type { StoreRowActionHandlers } from "@/hooks/use-store-menu-items";
 import type { StoreDialogHostProps } from "@/components/admin/stores/store-dialog-host";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
@@ -88,8 +88,8 @@ export function useStoreActions(onChanged: () => void): StoreActions {
 
     mutation.mutate(store.id, {
       onSuccess: () => {
-        toast.success(store.is_demo ? "Demo Flag Removed" : "Marked as Demo", {
-          description: `${store.name} ${store.is_demo ? "is no longer" : "is now"} flagged as a demo account.`,
+        toast.success(store.is_demo ? "No longer a test store" : "Marked as a test store", {
+          description: `${store.name} ${store.is_demo ? "is no longer" : "is now"} a test store.`,
         });
         onChanged();
       },
@@ -111,6 +111,11 @@ export function useStoreActions(onChanged: () => void): StoreActions {
     setIsChangePlanOpen(true);
   };
 
+  const handleOpenSuspend = (store: AdminStoreSummary) => {
+    setSelectedStore(store);
+    setIsSuspendDialogOpen(true);
+  };
+
   const handleOpenHelpSignIn = (store: AdminStoreSummary) => {
     setSelectedStore(store);
     setIsHelpSignInOpen(true);
@@ -121,8 +126,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
       handleImpersonate: impersonation.handleImpersonate,
       handleViewBilling,
       handleOpenHelpSignIn,
-      setSelectedStore,
-      setIsSuspendDialogOpen,
+      handleOpenSuspend,
       handleOpenChangePlan,
       handleUnsuspend,
       handleToggleDemo,

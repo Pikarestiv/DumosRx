@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
 import { StoreListTable } from "@/components/admin/stores/list/store-list-table";
 import { UserTable } from "@/components/admin/users/user-table";
 import { BroadcastsTab } from "@/components/admin/views/broadcasts-tab";
@@ -75,8 +74,8 @@ const noop = () => undefined;
 const rowActionHandlers = {
   handleImpersonate: noop,
   handleViewBilling: noop,
-  setSelectedStore: noop,
-  setIsSuspendDialogOpen: noop,
+  handleOpenSuspend: noop,
+  handleOpenHelpSignIn: noop,
   handleOpenChangePlan: noop,
   handleUnsuspend: noop,
   handleToggleDemo: noop,
@@ -84,58 +83,6 @@ const rowActionHandlers = {
   handleRestore: noop,
   handlePurge: noop,
 };
-
-describe("StoreRowActions permission gating", () => {
-  const renderActions = (canImpersonate: boolean, canManageAccountStatus: boolean) =>
-    render(
-      <StoreRowActions
-        store={store}
-        isSuperAdmin={false}
-        canGrantTrials={false}
-        canImpersonate={canImpersonate}
-        canManageAccountStatus={canManageAccountStatus}
-        pendingStoreId={null}
-        router={{ push: vi.fn() } as unknown as AppRouterInstance}
-        {...rowActionHandlers}
-      />,
-    );
-
-  const openMenu = async () => {
-    await userEvent.click(screen.getByRole("button", { name: /actions for/i }));
-    await screen.findByText("View Store Details");
-  };
-
-  it("hides Impersonate and Suspend from a platform_admin/agent lacking both permissions", async () => {
-    renderActions(false, false);
-    await openMenu();
-
-    expect(screen.queryByText("Impersonate (Admin)")).not.toBeInTheDocument();
-    expect(screen.queryByText("Suspend Account")).not.toBeInTheDocument();
-  });
-
-  it("hides View Billing History from a non-super_admin, whose route is super_admin-only", async () => {
-    renderActions(true, true);
-    await openMenu();
-
-    expect(screen.queryByText("View Billing History")).not.toBeInTheDocument();
-  });
-
-  it("shows Impersonate to a role holding impersonate_store", async () => {
-    renderActions(true, false);
-    await openMenu();
-
-    expect(screen.getByText("Impersonate (Admin)")).toBeInTheDocument();
-    expect(screen.queryByText("Suspend Account")).not.toBeInTheDocument();
-  });
-
-  it("shows Suspend to a role holding manage_account_status", async () => {
-    renderActions(false, true);
-    await openMenu();
-
-    expect(screen.queryByText("Impersonate (Admin)")).not.toBeInTheDocument();
-    expect(screen.getByText("Suspend Account")).toBeInTheDocument();
-  });
-});
 
 describe("StoreListTable real permission-slug mapping", () => {
   const renderTable = () =>
@@ -150,7 +97,7 @@ describe("StoreListTable real permission-slug mapping", () => {
 
   const openMenu = async () => {
     await userEvent.click(screen.getByRole("button", { name: /actions for/i }));
-    await screen.findByText("View Store Details");
+    await screen.findByText("Open store");
   };
 
   it("hides Impersonate and Suspend for a platform_admin holding neither permission", async () => {
@@ -158,8 +105,8 @@ describe("StoreListTable real permission-slug mapping", () => {
     renderTable();
     await openMenu();
 
-    expect(screen.queryByText("Impersonate (Admin)")).not.toBeInTheDocument();
-    expect(screen.queryByText("Suspend Account")).not.toBeInTheDocument();
+    expect(screen.queryByText("Use as this store")).not.toBeInTheDocument();
+    expect(screen.queryByText("Suspend")).not.toBeInTheDocument();
   });
 
   it("shows Impersonate and Suspend for a platform_admin holding both permissions", async () => {
@@ -170,8 +117,8 @@ describe("StoreListTable real permission-slug mapping", () => {
     renderTable();
     await openMenu();
 
-    expect(screen.getByText("Impersonate (Admin)")).toBeInTheDocument();
-    expect(screen.getByText("Suspend Account")).toBeInTheDocument();
+    expect(screen.getByText("Use as this store")).toBeInTheDocument();
+    expect(screen.getByText("Suspend")).toBeInTheDocument();
   });
 
   it("hides Change plan from a platform_admin whose grant_trials was revoked", async () => {
@@ -190,14 +137,14 @@ describe("StoreListTable real permission-slug mapping", () => {
     expect(screen.getByText("Change plan")).toBeInTheDocument();
   });
 
-  it("shows Impersonate and Suspend for a super_admin regardless of effective_permissions", async () => {
+  it("shows Use as this store, Suspend and the test-store toggle for a super_admin regardless of effective_permissions", async () => {
     authState.user = { role: "super_admin", effective_permissions: [] };
     renderTable();
     await openMenu();
 
-    expect(screen.getByText("Impersonate (Admin)")).toBeInTheDocument();
-    expect(screen.getByText("Suspend Account")).toBeInTheDocument();
-    expect(screen.getByText("View Billing History")).toBeInTheDocument();
+    expect(screen.getByText("Use as this store")).toBeInTheDocument();
+    expect(screen.getByText("Suspend")).toBeInTheDocument();
+    expect(screen.getByText("Mark as test store")).toBeInTheDocument();
   });
 });
 

@@ -34,8 +34,8 @@ describe("Stores list money column gating", () => {
   const actions = {
     handleImpersonate: noop,
     handleViewBilling: noop,
-    setSelectedStore: noop,
-    setIsSuspendDialogOpen: noop,
+    handleOpenSuspend: noop,
+    handleOpenHelpSignIn: noop,
     handleOpenChangePlan: noop,
     handleUnsuspend: noop,
     handleToggleDemo: noop,

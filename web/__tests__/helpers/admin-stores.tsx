@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import StoresManagement from "@/app/admin/stores/page";
 import { webApiClient } from "@/lib/api/client";
@@ -108,3 +108,9 @@ export function renderStores() {
     </QueryClientProvider>,
   );
 }
+
+export const tableMenuTrigger = async (storeName = "Zobia Pharmacy") =>
+  within(await screen.findByRole("table")).getByRole("button", { name: `Actions for ${storeName}` });
+
+export const cardMenuTrigger = async (storeName = "Zobia Pharmacy") =>
+  within(await screen.findByRole("list", { name: "Stores" })).getByRole("button", { name: `Actions for ${storeName}` });

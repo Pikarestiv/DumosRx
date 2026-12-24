@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { StoreDetailActions } from "@/components/admin/stores/details/store-detail-actions";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
-import { asAdmin, renderStores, resetStores, state } from "./helpers/admin-stores";
+import { asAdmin, renderStores, resetStores, state, tableMenuTrigger } from "./helpers/admin-stores";
 import { minted, openHelp, responses, wireSignInEndpoints, zobia } from "./helpers/help-sign-in";
 
 const environment = vi.hoisted(() => ({ name: "Production Server", appUrl: "https://app.dumosrx.com" }));
@@ -47,7 +47,7 @@ describe("Help them sign in", () => {
     const user = userEvent.setup();
     renderStores();
 
-    const [trigger] = await screen.findAllByRole("button", { name: "Actions for Zobia Pharmacy" });
+    const trigger = await tableMenuTrigger();
     await user.click(trigger);
 
     const menu = await screen.findByRole("menu");
@@ -62,7 +62,7 @@ describe("Help them sign in", () => {
     const user = userEvent.setup();
     renderStores();
 
-    const [trigger] = await screen.findAllByRole("button", { name: "Actions for Zobia Pharmacy" });
+    const trigger = await tableMenuTrigger();
     await user.click(trigger);
 
     await screen.findByRole("menu");

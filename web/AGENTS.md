@@ -1084,23 +1084,58 @@ only ever sign in on the shop's own terminal.
 
 `hooks/use-store-actions.ts` owns every store-level action: the mutations,
 the dialog open state, the selected store, and the handler bodies. It returns
-`{ handlers, pendingStoreId, dialogHost }`, which spread straight into
-`StoreRowActions` and `StoreDialogHost`.
+`{ handlers, pendingStoreId, dialogHost }`, which spread straight into the
+menus and `StoreDialogHost`. The handler shape (`StoreRowActionHandlers`) lives
+in `hooks/use-store-menu-items.ts`.
 
-Both the fleet list (`app/admin/stores/page.tsx`, which went from 320 lines to
-174) and the store detail page use it, so the two surfaces cannot drift apart —
-previously the detail page offered no actions at all and an operator had to go
-back to the list and find the row's kebab menu. `StoreDetailActions` adds the
-`AdminStoreDetail` → `AdminStoreSummary` mapping and the labelled trigger; it
-is the only place that mapping belongs.
-
-`StoreRowActions` takes `trigger`: `"icon"` (default, the fleet row's kebab) or
-`"labelled"` (the detail page's visible "Actions" button). Both carry the same
-`aria-label`, so a test or a screen reader addresses them identically.
-`onStoreDetailPage` hides the item that navigates to the page the menu already
-sits on. `pendingStoreId` is the store with an unsuspend or demo mutation in
-flight, read from TanStack's own `variables`, so no extra state names the busy
-row; `handleUnsuspend` also returns early while one runs, against a double fire.
+**Which items a menu shows (Phase 5 W6, 2026-12-25)** is decided once, by
+`useStoreMenuItems(store, surface, handlers, pendingStoreId, router)` in
+`hooks/use-store-menu-items.ts`, which reads the real admin auth store
+(`useStoreRowPermissions`) and returns permission-filtered groups. Three
+renderers consume it, so they cannot drift:
+- `StoreRowActions` (`store-row-actions.tsx`): the desktop list row's kebab
+  (`surface="list"`) and the store page's labelled "Actions" button
+  (`surface="detail"`, via `StoreDetailActions`, which also owns the
+  `AdminStoreDetail` → `AdminStoreSummary` mapping). Both triggers are named
+  "Actions for {store}". The menu keeps `ADMIN_ROW_MENU_PLACEMENT` (opens
+  below the trigger, flips above, never over the header, A-506) and uses the
+  house dialog surface.
+- `StoreRowSheet` (`store-row-sheet.tsx`): the phone card's 44px trigger
+  opens a `Dialog` styled by `MOBILE_SHEET_DIALOG` (a bottom sheet below `sm`,
+  matching phone `02`), titled with the store name, with a 44px Close and
+  56px rows. Choosing an item closes the sheet, then opens its dialog.
+- **List items (desktop `02`), in three groups:** Open store; WhatsApp owner
+  (a `wa.me` link from `owner_whatsapp`, hidden when null); Use as this store
+  (`impersonate_store`) | Help them sign in (`impersonate_store` or
+  `reset_user_passwords`); Change plan (`grant_trials`) | Mark as test store /
+  Not a test store (super admin, the route is `role:super_admin`); Suspend /
+  Unsuspend (`manage_account_status`). Hidden, never disabled; a toggle with
+  its mutation in flight shows a spinner and is disabled.
+- **Archived rows:** Open store and Bring back (super admin) only (O8).
+- **Store page:** the same items without Open store, then Billing history
+  (super admin, as before), Activity log, Archive or Bring back, and Delete
+  (super admin). Archive and Delete left the row menu; they move to the
+  Details tab when it exists.
+- **Suspend dialog** (`store-dialogs.tsx`): "Suspend {store}?", "Locks the
+  app for everyone at this store the next time each device connects. Their
+  data stays, and you can undo this." Suspending also deactivates the owner
+  (`StoreSuspensionService`), so when `owner_store_count > 1` it adds
+  "{owner} can't sign in to their other store(s) either." The reason is
+  required because the owner sees it as the explanation for the lock-out.
+- **Use as this store** asks first ("Use the app as {store}?") and then runs
+  the unchanged impersonation flow; see `docs/ADMIN_IMPERSONATION.md` for the
+  audit row and DEC-46.
+- **Billing history** reads the admin-scoped
+  `GET admin/stores/{id}/billing-history`, because the owner's
+  `subscription/billing-history` serves only the signed-in user.
+- `pendingStoreId` is the store with an unsuspend or test-store mutation in
+  flight, read from TanStack's own `variables`; the handlers also return
+  early while one runs, against a double fire.
+- **Tests:** `__tests__/admin-store-row-menu.test.tsx` (the seven items in
+  order, the per-permission matrix, WhatsApp, the archived row, the phone
+  sheet, the suspend wording, the store page extras), with the trigger
+  helpers `tableMenuTrigger`/`cardMenuTrigger` in
+  `__tests__/helpers/admin-stores.tsx`.
 
 - **Change plan (Phase 5 W5, 2026-12-25)** replaces the store menu's "Grant
   Trial" and "Activate Paid Plan" (list row, phone card, detail Actions), shown
@@ -2580,17 +2615,17 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
 - **Data:** `useAdminStores(filters)` (`lib/api/admin-hooks-stores.ts`) builds its query with `storeListApiQuery`. The tab and sort are only sent when given, so the Activity store picker (`useAdminStores({ search })`) keeps the server's old no-tab behaviour (test stores included).
 - **Header and tabs** (`components/admin/stores/list/`): `store-list-header.tsx` ("Stores", "N stores with M owners. Test stores are left out of every total." on the All tab, from `meta.tab_counts.all` (else `meta.total`) and `meta.owner_count`; on the other tabs, and from an older server without `owner_count`, it reads "N stores. …" with N still the All count, because `owner_count` covers the current tab only), Export (super admin) and Register store (`create_accounts`), hidden, never disabled. `store-list-tabs.tsx` is Radix Tabs with counts from `meta.tab_counts`; each trigger's accessible name carries the count ("Need you, 3"); without `tab_counts` the tabs show no count. The list surface is the children of the active tab's `TabsContent`; every tab has a force-mounted panel (empty and `hidden` unless active) so each trigger's `aria-controls` resolves, and `activationMode="manual"` means arrow keys move focus and Enter or Space switches (each switch is a navigation and a fetch).
 - **Toolbar** (`store-list-toolbar.tsx`, selects in `store-list-selects.tsx`): search ("Store, town, owner, phone or device ID"), Status (counts from `meta.status_counts`, including `suspended`), Plan, Looked after by (super admin only, because `GET admin/account-managers` is `role:super_admin`; options Anyone, Nobody, then the candidates), and Sort (Needs you first, Newest, Name; no money sort, since amounts in different currencies cannot be compared). A polite live region announces "N stores found".
-- **Table** (`store-list-table.tsx`, cells in `store-list-cells.tsx`, `store-status-chip.tsx`, pure line helpers in `lib/admin/store-row-format.ts`): Store (name link plus town), Owner (name plus `owner_phone`, which the server fills from the owner's phone, else the store's), Status chip, Sales, 30 days (amount plus sales count), Stock at cost (amount plus products), Last sync, Plan, and the old row menu (unchanged until W6). The id, device id and email left the row; the search still matches them. The store name is a real link: a plain click navigates in-app, while a Cmd, Ctrl, Shift or Alt click is left to the browser (new tab or window). Between `md` and `xl` the Owner and Last sync columns fold under Store and Status (CSS only, `hidden xl:table-cell` plus `xl:hidden` copies).
+- **Table** (`store-list-table.tsx`, cells in `store-list-cells.tsx`, `store-status-chip.tsx`, pure line helpers in `lib/admin/store-row-format.ts`): Store (name link plus town), Owner (name plus `owner_phone`, which the server fills from the owner's phone, else the store's), Status chip, Sales, 30 days (amount plus sales count), Stock at cost (amount plus products), Last sync, Plan, and the row menu (see "Store actions live in one hook"). The id, device id and email left the row; the search still matches them. The store name is a real link: a plain click navigates in-app, while a Cmd, Ctrl, Shift or Alt click is left to the browser (new tab or window). Between `md` and `xl` the Owner and Last sync columns fold under Store and Status (CSS only, `hidden xl:table-cell` plus `xl:hidden` copies).
   - **Chips:** Sync failing (rose, AlertTriangle), Quiet (amber, Clock), Selling (emerald, Check), Offline (slate, CloudOff), Setting up (indigo, Plus), Suspended (rose, Ban; from `stores.status`, so it wins over the computed key), and "Not checked yet" (slate) when `operating_status` is null. Icons are `aria-hidden`; the words carry the meaning.
   - **Last sync:** "Just now", "N min ago" within the hour, then "HH:mm today", "Yesterday HH:mm", then `dd/MM/yyyy HH:mm` (all through `formatDateSafe`; `web/` has no 12-hour preference, so times are 24-hour like the rest of the admin); "Never" without a contact. The time carries a 1000 ms Radix tooltip "Last in touch dd/MM/yyyy HH:mm" (`SyncTime`, focusable, so keyboard users get it too); the phone card reads "Synced 09:12 today". The reason line: "N changes stuck" (rose) on Sync failing, "No sales since {weekday}" within 6 days (else the date, or "No sales yet") on Quiet, "Offline for N hours" (N days from 48 hours) on Offline.
   - **Plan:** the `subscription` name ("Pro", "Pro trial"), then "N days overdue" or "Due today" (rose) from `overdue_days`, "Ends dd/MM/yyyy" for a trial (amber within 3 days), else "Paid to dd/MM/yyyy". Past its end date the line reads "Ended dd/MM/yyyy" (rose), worked out in the browser from `ends_at`, because the plan columns come from the status snapshot and can be about 2h stale; a trial is never "overdue" (nothing was owed), so a lapsed trial also reads "Ended …", and the phone card prefixes trial lines with "Trial" ("Trial ends …", "Trial ended …") (owner ruling O1: DD/MM/YYYY, not "17 Jan"; no "Renews" line, O10). An older server without `subscription` shows the `plan` string alone.
   - **Money** renders only for super_admin; the columns are hidden otherwise. "None yet" when the 30-day sales count is 0, "Not known yet" when the snapshot has no figure. The figures are server-formatted in each store's own currency.
   - **Totals row:** a `<tfoot>` row headed "Total for N stores" (`meta.totals.store_count`) with one line per currency through `formatStoreMoney`, never added together. Hidden on the Test stores and Archived tabs (O8), when the server sends no `totals`, when the list is empty, and while the rows on screen are the previous request's placeholder (`isPlaceholderData`), so leaving the Test tab never flashes its zero totals. The money and totals guards are also enforced client-side for non-super admins, tested with a server that sends them anyway.
-- **Phone (below `md`, CSS-switched, no JS media query):** the header buttons become 44px icon-only buttons labelled "Export" and "Register store" and the subtitle hides below `sm`; the tabs scroll sideways. The desktop selects and Sort hide and a "Filters" button (`store-list-filter-sheet.tsx`, accessible name "Filters, N on" when filters are set) opens a bottom `Sheet` "Filter stores" with the same selects plus Sort, held as a draft and applied by "Show stores", which closes the sheet. A totals block (`StoreListPhoneTotals`, a region named "Total for N stores", same hiding rules as the table footer) sits above the cards. `store-list-cards.tsx` renders a `ul` "Stores" of cards: name link with the row menu (its trigger is 44px through `StoreRowActions`' `triggerClassName`), "town · owner", the status chip with "Synced {when}" (same tooltip), then "{amount} in 30 days" (super_admin only; "No sales yet" for none) and the plan line ("Trial ends dd/MM/yyyy" for trials), from the same `store-row-format` helpers as the table. The empty state (`StoreListEmpty`) is shared by both layouts.
+- **Phone (below `md`, CSS-switched, no JS media query):** the header buttons become 44px icon-only buttons labelled "Export" and "Register store" and the subtitle hides below `sm`; the tabs scroll sideways. The desktop selects and Sort hide and a "Filters" button (`store-list-filter-sheet.tsx`, accessible name "Filters, N on" when filters are set) opens a bottom `Sheet` "Filter stores" with the same selects plus Sort, held as a draft and applied by "Show stores", which closes the sheet. A totals block (`StoreListPhoneTotals`, a region named "Total for N stores", same hiding rules as the table footer) sits above the cards. `store-list-cards.tsx` renders a `ul` "Stores" of cards: name link with the actions sheet (`StoreRowSheet`, 44px trigger), "town · owner", the status chip with "Synced {when}" (same tooltip), then "{amount} in 30 days" (super_admin only; "No sales yet" for none) and the plan line ("Trial ends dd/MM/yyyy" for trials), from the same `store-row-format` helpers as the table. The empty state (`StoreListEmpty`) is shared by both layouts.
 - **Export CSV** gained Store status, Town, Phone, Sales, 30 days and Stock at cost after the old columns, blank when the server sent none.
 - **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered. No match shows "No stores match these filters".
 - **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx`, `admin-store-row-format.test.ts`, `admin-stores-list-table.test.tsx`, `admin-stores-list-phone.test.tsx`, plus the updated `admin-store-table-revenue-gating`, `admin-store-fleet-navigation`, `admin-action-permission-gating` and `admin-list-export` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
-- **Not yet:** the 7-item row menu, Delete and the phone row-actions bottom sheet (W6, W7; Change plan, W5, is in the old menu); the cards still open the old dropdown menu (Help them sign in, W4, is in it; see "Help them sign in" above). Browser check owed (ACT-038; ACT-037 is the Sync badge check and does not cover this page).
+- **Not yet:** the new Delete dialog (W7). Browser check owed (ACT-038; ACT-037 is the Sync badge check and does not cover this page).
 
 ### Admin store hooks (`lib/api/admin-hooks-stores.ts`)
 

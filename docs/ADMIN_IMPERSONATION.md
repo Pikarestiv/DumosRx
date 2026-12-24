@@ -1,7 +1,10 @@
 # Admin impersonation handoff
 
-The Store Fleet row action that signs a super admin into the app as a store
-owner. Implemented by `web/hooks/use-store-impersonation.ts`; the server
+The store menu's "Use as this store" item (list row, phone sheet and the store
+page's Actions menu; formerly "Impersonate (Admin)") that signs an admin
+holding `impersonate_store` into the app as a store owner. It asks first
+("Use the app as {store}?", which says the admin's name goes in the activity
+log). Implemented by `web/hooks/use-store-impersonation.ts`; the server
 side is `POST /admin/stores/{id}/impersonate` plus `AuthHandoffController`.
 
 ## Audit rows (A-504)

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { webApiClient } from "@/lib/api/client";
 import type { SubscriptionConfig } from "@/lib/types/admin";
-import { asAdmin, renderStores, request, resetStores, state, storeRow } from "./helpers/admin-stores";
+import { asAdmin, renderStores, request, resetStores, state, storeRow, tableMenuTrigger } from "./helpers/admin-stores";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
@@ -37,7 +37,7 @@ function wirePlanEndpoints() {
 }
 
 async function openChangePlan(user: ReturnType<typeof userEvent.setup>) {
-  const [trigger] = await screen.findAllByRole("button", { name: "Actions for Zobia Pharmacy" });
+  const trigger = await tableMenuTrigger();
   await user.click(trigger);
   await user.click(await screen.findByRole("menuitem", { name: "Change plan" }));
   const dialog = await screen.findByRole("dialog", { name: "Change plan" });
@@ -68,7 +68,7 @@ describe("Change plan", () => {
     const user = userEvent.setup();
     asAdmin("agent", ["grant_trials"]);
     const { unmount } = renderStores();
-    const [trigger] = await screen.findAllByRole("button", { name: "Actions for Zobia Pharmacy" });
+    const trigger = await tableMenuTrigger();
     await user.click(trigger);
 
     expect(await screen.findByRole("menuitem", { name: "Change plan" })).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe("Change plan", () => {
 
     asAdmin("agent", ["impersonate_store"]);
     renderStores();
-    const [again] = await screen.findAllByRole("button", { name: "Actions for Zobia Pharmacy" });
+    const again = await tableMenuTrigger();
     await user.click(again);
     await screen.findByRole("menuitem", { name: "Help them sign in" });
     expect(screen.queryByRole("menuitem", { name: "Change plan" })).not.toBeInTheDocument();

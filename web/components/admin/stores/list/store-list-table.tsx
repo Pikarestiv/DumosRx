@@ -1,8 +1,8 @@
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { StoreRowActions, type StoreRowActionHandlers } from "@/components/admin/stores/store-row-actions";
+import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
+import { useStoreRowPermissions, type StoreRowActionHandlers } from "@/hooks/use-store-menu-items";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
 import { salesLines, stockLines } from "@/lib/admin/store-row-format";
-import { useAdminAuthStore, checkIsSuperAdmin, checkHasPermission } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreListTotals, AdminStoreSummary } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { FigureCell, LastSyncCell, OwnerCell, PlanCell, StoreCell } from "./store-list-cells";
@@ -17,17 +17,6 @@ export interface StoreListRowProps extends StoreRowActionHandlers {
 interface StoreListTableProps extends StoreListRowProps {
   storeList: AdminStoreSummary[];
   totals?: AdminStoreListTotals | null;
-}
-
-export function useStoreRowPermissions() {
-  const { user } = useAdminAuthStore();
-  return {
-    isSuperAdmin: checkIsSuperAdmin(user?.role),
-    canGrantTrials: checkHasPermission(user, "grant_trials"),
-    canImpersonate: checkHasPermission(user, "impersonate_store"),
-    canManageAccountStatus: checkHasPermission(user, "manage_account_status"),
-    canResetPasswords: checkHasPermission(user, "reset_user_passwords"),
-  };
 }
 
 const HEAD = "h-12 text-sm font-medium text-slate-500 dark:text-slate-400";
@@ -94,7 +83,7 @@ export function StoreListTable({ storeList, totals, pendingStoreId, router, ...a
                 <PlanCell row={store} now={now} />
               </TableCell>
               <TableCell className="py-4 pr-6 align-top" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                <StoreRowActions store={store} {...permissions} pendingStoreId={pendingStoreId} router={router} {...actions} />
+                <StoreRowActions store={store} pendingStoreId={pendingStoreId} router={router} {...actions} />
               </TableCell>
             </TableRow>
           );

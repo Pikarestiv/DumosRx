@@ -83,13 +83,13 @@ export function StoreDialogHost({
         onOpenChange={(open) => {
           if (!open) impersonation.clearImpersonateTarget();
         }}
-        title="Start impersonation session?"
+        title={`Use the app as ${impersonation.impersonateTarget?.name ?? "this store"}?`}
         description={
           impersonation.impersonateTarget
-            ? `You will be signed into the app as ${impersonation.impersonateTarget.owner} (${impersonation.impersonateTarget.email}), the owner of ${impersonation.impersonateTarget.name}. Every action you take will be recorded against that account until you return to the admin panel.`
+            ? `You will be signed into the app as ${impersonation.impersonateTarget.owner}${impersonation.impersonateTarget.email ? ` (${impersonation.impersonateTarget.email})` : ""}, the owner of ${impersonation.impersonateTarget.name}. Every action you take will be recorded against that account until you return to the admin panel. Your name goes in the activity log.`
             : ""
         }
-        confirmLabel="Impersonate"
+        confirmLabel="Use as this store"
         onConfirm={() => {
           if (impersonation.impersonateTarget) {
             impersonation.startImpersonation(impersonation.impersonateTarget);

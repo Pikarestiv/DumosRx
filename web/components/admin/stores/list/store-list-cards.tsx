@@ -1,11 +1,12 @@
-import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
+import { StoreRowSheet } from "@/components/admin/stores/store-row-sheet";
+import { useStoreRowPermissions } from "@/hooks/use-store-menu-items";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
 import { lastSyncLines, planLines, salesLines, TONE_CLASSES } from "@/lib/admin/store-row-format";
 import { cn } from "@/lib/utils";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 import { StoreFlags, StoreNameLink, SyncTime } from "./store-list-cells";
 import { StoreStatusChip } from "./store-status-chip";
-import { useStoreRowPermissions, type StoreListRowProps } from "./store-list-table";
+import type { StoreListRowProps } from "./store-list-table";
 
 const lowerFirst = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
@@ -55,7 +56,7 @@ export function StoreListCards({ storeList, pendingStoreId, router, ...actions }
               </div>
               <p className="text-sm text-slate-500 dark:text-slate-400">{[store.location, store.owner].filter(Boolean).join(" · ")}</p>
             </div>
-            <StoreRowActions store={store} {...permissions} pendingStoreId={pendingStoreId} router={router} {...actions} triggerClassName="h-11 w-11" />
+            <StoreRowSheet store={store} pendingStoreId={pendingStoreId} router={router} {...actions} />
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <StoreStatusChip row={store} />

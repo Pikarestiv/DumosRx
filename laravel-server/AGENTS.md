@@ -3479,7 +3479,10 @@ or Offline with no contact for 48h (registration time when never in contact);
 `stores:refresh-status {--store=} {--dry-run}` walks `Store::withTrashed()` in
 `refresh_chunk` (100) chunks; a store that throws is logged and skipped, and
 the command then exits non-zero. Scheduled nightly at 01:00 Africa/Lagos
-without overlapping. Production backfill is ACT-036.
+without overlapping. Production migration and backfill are ACT-036: deploys
+do not run migrations, so until the migration is run from Admin > Maintenance
+every trigger logs a skipped-refresh warning (writes still succeed) and the
+nightly run fails every store.
 
 Refresh triggers, each deferred with `DB::afterCommit` through
 `StoreStatusSnapshotWriter::afterCommit()`/`refreshLater()` and wrapped so a

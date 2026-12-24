@@ -2317,8 +2317,13 @@ none. The live region announces `Sync: {label}` plus the badge. A server
 without `sync_state` (older than phase 4) shows no badge and announces
 nothing. `StoreOperationalMetricsCard` shows `sync_state.label` as "Sync
 Health" and falls back to the deprecated `sync_health` recency string only
-when `sync_state` is absent, so the A-511 contradiction ("Healthy" beside "4
-devices disagree") cannot come back. A brand-new store that has never synced
+when `sync_state` is absent. That keeps the A-511 contradiction ("Healthy"
+beside "4 devices disagree") off the Sync tab, but it does not make the field
+right for everyone: an admin with a per-user denial of `view_platform_health`
+gets no `sync_state` and no Sync tab, so "Sync Health" can still read "Healthy"
+for a stuck store (every seeded admin role holds the permission, so only that
+denial reaches it). Before `sync_health` is retired, fall back to
+`operating_status.label` instead. A brand-new store that has never synced
 reads sync level **Offline** while its status reads Setting up; that is
 expected, the two answer different questions.
 

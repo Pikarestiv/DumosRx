@@ -3490,9 +3490,12 @@ caller has `view_platform_health`, the Sync tab's own gate. Both come from one
 (the old recency string: Healthy/Stale/Dormant/Never synced) is
 **deprecated** but unchanged for admin bundles still open on the old web
 build. The web reads `sync_state` from 2026-12-24 and uses `sync_health` only
-as a fallback when `sync_state` is absent (an admin without
-`view_platform_health` still sees it there); retire the field one release
-after that web build ships, once that fallback is replaced (A-511, DEC-49).
+as a fallback when `sync_state` is absent. An admin with a per-user denial of
+`view_platform_health` gets that fallback, so their "Sync Health" can read
+"Healthy" for a store whose `operating_status` is `sync_failing`; every seeded
+admin role holds the permission, so only such a denial reaches it. Retire the
+field one release after the web falls back to `operating_status.label`
+instead (A-511, DEC-49).
 **The Overview redesign must call `StoreOperatingStatus` and
 `StoreSyncState`, never re-derive either (plan risk R7).**
 
@@ -3519,8 +3522,9 @@ at most about an hour plus 55 minutes late. The detail page is always live.
 is always 4. Otherwise 1 = Sync failing; 2 = Quiet, the owner `in_grace`, the
 owner `lapsed` (`SubscriptionService::effectiveSubscriptionWithState`) but only
 if they ever held a non-trial subscription or their last subscription ended
-within `needs_you_max_age_days` (30), or Offline with the last contact
-(registration time when never in contact) between 48h and 30 days ago; 3 = a
+under `needs_you_max_age_days` (30) ago, or Offline with the last contact
+(registration time when never in contact) over 48h and under 30 days ago
+(exactly 48h and exactly 30 days both rank 4); 3 = a
 trial ending within 3 days, or Setting up for more than 3 days (O2); 4 = the
 rest, including dormant stores silent for over 30 days and never-paid trials
 that lapsed over 30 days ago.
@@ -3529,10 +3533,13 @@ that lapsed over 30 days ago.
 `refresh_chunk` (100) chunks; a store that throws is logged and skipped, and
 the command then exits non-zero. `--stale-minutes` skips stores whose snapshot
 is newer than that. Scheduled hourly as `--stale-minutes=55` without
-overlapping (one entry: the hourly run also covers day rollovers). Production migration and backfill are ACT-036: deploys
-do not run migrations, so until the migration is run from Admin > Maintenance
-every trigger logs a skipped-refresh warning (writes still succeed), the
-scheduled run fails every store, and the list shows no statuses.
+overlapping, with the lock expiring after 50 minutes so a run killed by the
+host blocks at most the next hour, not the default 24 (one entry: the hourly
+run also covers day rollovers). Production migration and backfill are ACT-036:
+deploys do not run migrations, so until the migration is run from Admin >
+Maintenance every trigger logs a skipped-refresh warning (writes still
+succeed), the hourly run fails on its first query and exits non-zero (one
+scheduler error an hour), and the list shows no statuses.
 
 Refresh triggers, each deferred with `DB::afterCommit` through
 `StoreStatusSnapshotWriter::afterCommit()`/`refreshLater()` and wrapped so a
@@ -3558,8 +3565,10 @@ back transaction refreshes nothing):
   registration trials, and `subscriptions:expire` (per-model `update`). A plan
   moving into grace or lapsing purely because time passed writes nothing, so
   only the hourly scheduled run sees it.
-- `Store` `created` and `restored`. Archiving changes no snapshot; the list
-  filters trashed stores itself.
+- `Store` `created` and `restored`, and `updated` when `status` or `is_demo`
+  changed (suspend/unsuspend, mark/unmark as a test store, or a push that
+  changes either), because both force rank 4. Archiving changes no snapshot;
+  the list filters trashed stores itself.
 
 ## Unresolved references (`UnresolvedReferenceService`)
 

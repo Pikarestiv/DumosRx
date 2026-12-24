@@ -136,6 +136,6 @@ class RefreshStoreStatusCommandTest extends TestCase
 
         $this->assertNotNull($event);
         $this->assertStringContainsString('--stale-minutes=55', (string) $event->command);
-        $this->assertSame(['0 * * * *', true], [$event->expression, $event->withoutOverlapping]);
+        $this->assertSame(['0 * * * *', true, 50], [$event->expression, $event->withoutOverlapping, $event->expiresAt]);
     }
 }

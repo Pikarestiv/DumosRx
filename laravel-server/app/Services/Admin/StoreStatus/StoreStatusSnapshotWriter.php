@@ -110,7 +110,7 @@ class StoreStatusSnapshotWriter
             $key === 'quiet',
             $plan['state'] === 'in_grace',
             $plan['state'] === 'lapsed' && $owner !== null && $this->lapseStillMatters($owner, $maxAge),
-            $key === 'offline' && $lastSeen->gte($maxAge) && $lastSeen->lt($now->copy()->subHours((int) config('store_status.offline_needs_you_after_hours'))) => 2,
+            $key === 'offline' && $lastSeen->gt($maxAge) && $lastSeen->lt($now->copy()->subHours((int) config('store_status.offline_needs_you_after_hours'))) => 2,
             $trialEnd !== null && $trialEnd->lte($now->copy()->addDays((int) config('store_status.trial_ending_within_days'))),
             $key === 'setting_up' && ($store->created_at ?? $now)->lt($now->copy()->subDays((int) config('store_status.setting_up_needs_you_after_days'))) => 3,
             default => 4,
@@ -122,6 +122,6 @@ class StoreStatusSnapshotWriter
         $lastEnd = $owner->subscriptions()->max('end_date');
 
         return $owner->subscriptions()->where('is_trial', false)->exists()
-            || ($lastEnd !== null && Carbon::parse($lastEnd)->gte($maxAge));
+            || ($lastEnd !== null && Carbon::parse($lastEnd)->gt($maxAge));
     }
 }

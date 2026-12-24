@@ -180,6 +180,38 @@ class StoreStatusSnapshotWriterTest extends TestCase
     }
 
     #[Test]
+    public function exactly_forty_eight_hours_or_exactly_thirty_days_silent_does_not_need_you(): void
+    {
+        $justOverTwoDays = $this->selling($this->store($this->owner(), ['last_sync_at' => now()->subHours(48)->subSecond()]));
+        $exactlyTwoDays = $this->selling($this->store($this->owner(), ['last_sync_at' => now()->subHours(48)]));
+        $justUnderThirtyDays = $this->selling($this->store($this->owner(), ['last_sync_at' => now()->subDays(30)->addSecond()]));
+        $exactlyThirtyDays = $this->selling($this->store($this->owner(), ['last_sync_at' => now()->subDays(30)]));
+
+        $this->assertSame(
+            [2, 4, 2, 4],
+            [$this->rank($justOverTwoDays), $this->rank($exactlyTwoDays), $this->rank($justUnderThirtyDays), $this->rank($exactlyThirtyDays)],
+        );
+    }
+
+    #[Test]
+    public function a_never_paid_lapse_needs_you_only_while_it_ended_under_thirty_days_ago(): void
+    {
+        $this->assertSame(2, $this->rank($this->selling($this->store($this->owner(['is_trial' => true, 'end_date' => '-30 days +1 second'])))));
+        $this->assertSame(4, $this->rank($this->selling($this->store($this->owner(['is_trial' => true, 'end_date' => '-30 days'])))));
+    }
+
+    #[Test]
+    public function the_dormant_cut_off_follows_the_configured_age(): void
+    {
+        config(['store_status.needs_you_max_age_days' => 10]);
+
+        $this->assertSame(4, $this->rank($this->selling($this->store($this->owner(), ['last_sync_at' => now()->subDays(11)]))));
+        $this->assertSame(2, $this->rank($this->selling($this->store($this->owner(), ['last_sync_at' => now()->subDays(9)]))));
+        $this->assertSame(4, $this->rank($this->selling($this->store($this->owner(['is_trial' => true, 'end_date' => '-11 days'])))));
+        $this->assertSame(2, $this->rank($this->selling($this->store($this->owner(['is_trial' => true, 'end_date' => '-9 days'])))));
+    }
+
+    #[Test]
     public function demo_and_suspended_stores_never_need_you(): void
     {
         $demo = $this->store($this->owner(['is_trial' => false, 'end_date' => '-5 days']), ['is_demo' => true]);

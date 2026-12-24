@@ -140,6 +140,11 @@ class Store extends Model
         });
         static::created(fn (Store $store) => StoreStatusSnapshotWriter::refreshLater($store->id));
         static::restored(fn (Store $store) => StoreStatusSnapshotWriter::refreshLater($store->id));
+        static::updated(function (Store $store) {
+            if ($store->wasChanged(['status', 'is_demo'])) {
+                StoreStatusSnapshotWriter::refreshLater($store->id);
+            }
+        });
 
         // Slug-change cooldown: once every 6 months, otherwise contact
         // support. The client's Settings UI already disables the field

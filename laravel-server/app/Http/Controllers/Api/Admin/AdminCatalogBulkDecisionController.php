@@ -26,7 +26,7 @@ class AdminCatalogBulkDecisionController extends AdminCatalogBaseController
             'items.*.store_product_id' => 'required|uuid',
             'variant_id' => 'nullable|uuid|prohibited_unless:action,confirm',
         ]);
-        $items = array_map(fn (array $i) => ['store_id' => $i['store_id'], 'store_product_id' => $i['store_product_id']], array_values($data['items']));
+        $items = array_map(fn (array $i) => ['store_id' => strtolower($i['store_id']), 'store_product_id' => strtolower($i['store_product_id'])], array_values($data['items']));
 
         return $this->guarded(fn () => response()->json($this->bulk->apply($data['action'], $items, $data['variant_id'] ?? null, $request->user()->id)));
     }

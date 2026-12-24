@@ -6,6 +6,7 @@ use App\Models\Catalog\CatalogDecision;
 use App\Models\Catalog\CatalogObservation;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class CatalogBatchRevertService
 {
@@ -37,7 +38,7 @@ class CatalogBatchRevertService
 
             return ['batch_id' => $batchId, 'reverted' => $active->count(), 'already_reverted' => $all->count() - $active->count()];
         });
-        CatalogMissingCounts::refresh();
+        rescue(fn () => CatalogMissingCounts::refresh(), fn (Throwable $e) => CatalogSafeReport::report($e), false);
 
         return $result;
     }

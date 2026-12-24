@@ -5,8 +5,11 @@ namespace App\Services\Catalog;
 use App\Models\Catalog\CatalogDecision;
 use App\Models\Catalog\CatalogMatch;
 use App\Models\Catalog\CatalogObservation;
+use App\Models\Catalog\CatalogProduct;
+use App\Models\Catalog\CatalogVariant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 class CatalogBulkDecisionService
 {
@@ -17,6 +20,7 @@ class CatalogBulkDecisionService
     public function __construct(
         private readonly CatalogMatchService $matcher,
         private readonly CatalogEntryBuilder $builder,
+        private readonly CatalogDecisionApplier $decisions,
     ) {}
 
     /**
@@ -42,9 +46,15 @@ class CatalogBulkDecisionService
 
                     continue;
                 }
+                $target = $this->target($action, $observation, $plan);
+                if (is_string($target)) {
+                    $skipped[] = [...$this->keyOf($observation), 'reason' => $target];
+
+                    continue;
+                }
                 $decision = CatalogDecision::create([
                     'type' => $plan['type'],
-                    'target' => ['observation' => $this->keyOf($observation), ...$this->target($action, $observation, $plan), 'batch_id' => $batchId],
+                    'target' => ['observation' => $this->keyOf($observation), ...$target, 'batch_id' => $batchId],
                     'actor_id' => $actorId,
                 ]);
                 CatalogAudit::record(match ($action) {
@@ -57,7 +67,7 @@ class CatalogBulkDecisionService
             $this->matcher->rematch($applied);
         });
         if ($applied !== []) {
-            CatalogMissingCounts::refresh();
+            rescue(fn () => CatalogMissingCounts::refresh(), fn (Throwable $e) => CatalogSafeReport::report($e), false);
         }
 
         return ['batch_id' => $applied === [] ? null : $batchId, 'applied' => count($applied), 'skipped' => $skipped];
@@ -92,10 +102,13 @@ class CatalogBulkDecisionService
             return 'not_possible';
         }
         if ($variantId !== null) {
-            return ['type' => 'same', 'variant_id' => CatalogSurvivor::variant($variantId)->id];
+            $variant = CatalogSurvivor::variant($variantId);
+
+            return $this->groupable($variant) ? ['type' => 'same', 'variant_id' => $variant->id] : 'no_candidate';
         }
         $candidates = collect($match->differences['candidate_variant_ids'] ?? [])
-            ->map(fn ($id) => CatalogSurvivor::variant($id)?->id)->filter()->unique()->values();
+            ->map(fn ($id) => CatalogSurvivor::variant($id))->filter(fn (?CatalogVariant $v) => $this->groupable($v))
+            ->map(fn (CatalogVariant $v) => $v->id)->unique()->values();
 
         return match ($candidates->count()) {
             0 => 'no_candidate',
@@ -104,8 +117,18 @@ class CatalogBulkDecisionService
         };
     }
 
-    /** @return array<string, mixed> */
-    private function target(string $action, CatalogObservation $observation, array $plan): array
+    private function groupable(?CatalogVariant $variant): bool
+    {
+        return $variant !== null && $variant->status !== 'archived' && CatalogSurvivor::family($variant->catalog_product_id)?->status !== 'archived';
+    }
+
+    private function archivedByDecision(CatalogProduct|CatalogVariant $entry): bool
+    {
+        return $entry->status === 'archived' && $this->decisions->archivedByDecision($entry->id);
+    }
+
+    /** @return array<string, mixed>|string */
+    private function target(string $action, CatalogObservation $observation, array $plan): array|string
     {
         if ($plan['type'] === 'ignore') {
             return [];
@@ -117,6 +140,9 @@ class CatalogBulkDecisionService
         $family = $this->builder->family($fields, CatalogIdentityKey::family(CatalogEntryBuilder::familyFields($fields)));
         $familyCreated = $family->wasRecentlyCreated;
         $variant = $this->builder->variant($family, $fields);
+        if ($this->archivedByDecision($family) || $this->archivedByDecision($variant)) {
+            return 'no_candidate';
+        }
 
         return [
             'variant_id' => $variant->id,
@@ -130,6 +156,7 @@ class CatalogBulkDecisionService
      */
     private function observations(array $items): array
     {
+        $items = array_map(fn (array $i) => array_map('strtolower', $i), $items);
         if (count($items) > self::MAX_ITEMS || count($items) === 0) {
             throw new CatalogBulkException('invalid_item_count', 'A bulk request must name between 1 and 50 observations.');
         }

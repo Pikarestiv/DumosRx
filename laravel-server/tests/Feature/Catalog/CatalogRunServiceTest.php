@@ -224,7 +224,7 @@ class CatalogRunServiceTest extends TestCase
         $this->assertNull($data['last_runs']['import_suggestions']);
         $this->assertSame([
             'status' => 'succeeded', 'processed' => 7, 'total' => 7, 'error_code' => null,
-            'started_at' => $latest->started_at->toIso8601ZuluString(), 'finished_at' => $latest->finished_at->toIso8601ZuluString(),
+            'started_at' => $latest->started_at->toIso8601ZuluString(), 'finished_at' => $latest->finished_at->toIso8601ZuluString(), 'summary' => [],
         ], $data['last_runs']['rebuild']);
         $this->assertSame($active->id, $data['active_run']['id']);
         $this->assertSame(['id', 'action', 'status', 'processed', 'total', 'error_code', 'started_at', 'finished_at', 'summary'], array_keys($data['active_run']));

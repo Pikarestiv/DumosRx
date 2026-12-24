@@ -10,6 +10,7 @@ use App\Models\Catalog\CatalogRun;
 use App\Models\Catalog\CatalogVariant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 use Throwable;
 
@@ -40,6 +41,7 @@ class CatalogRunService
         if ($active !== null) {
             CatalogRun::whereKey($active->id)->where('status', 'running')
                 ->update(['status' => 'abandoned', 'active_action' => null, 'finished_at' => now()]);
+            CatalogImport::whereKey($active->cursor['import_id'] ?? null)->where('status', 'running')->update(['status' => 'failed']);
         }
 
         try {
@@ -56,14 +58,60 @@ class CatalogRunService
 
     public function step(CatalogRun $run): CatalogRun
     {
-        if ($run->status !== 'running') {
-            return $run;
+        $lock = Cache::lock('catalog-run:'.$run->id, (int) ceil($this->budget()) + 60);
+        if (! $lock->get()) {
+            return $run->fresh() ?? $run;
         }
 
+        try {
+            $run = $run->fresh() ?? $run;
+
+            return $run->status === 'running' ? $this->advance($run) : $run;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** @param list<string> $actions */
+    public function hasActiveRun(array $actions): bool
+    {
+        return CatalogRun::whereIn('active_action', $actions)->where('heartbeat_at', '>=', now()->subMinutes(self::STALE_MINUTES))->exists();
+    }
+
+    /** @return array{counts: array<string, int>, last_runs: array<string, ?array<string, mixed>>, active_run: ?array<string, mixed>, refresh_enabled: bool, imports_enabled: bool} */
+    public function data(): array
+    {
+        $last = [];
+        foreach (self::ACTIONS as $action) {
+            $run = CatalogRun::where('action', $action)->orderByDesc('started_at')->orderByDesc('id')->first();
+            $last[$action] = $run === null ? null : Arr::only($run->toPanel(), ['status', 'processed', 'total', 'error_code', 'started_at', 'finished_at', 'summary']);
+        }
+        $active = CatalogRun::whereNotNull('active_action')->where('heartbeat_at', '>=', now()->subMinutes(self::STALE_MINUTES))
+            ->orderByDesc('started_at')->orderByDesc('id')->first();
+
+        return [
+            'counts' => [
+                'families' => CatalogProduct::where('status', 'active')->whereNull('merged_into_id')->count(),
+                'variants' => CatalogVariant::where('status', 'active')->whereNull('merged_into_id')->count(),
+                'observations' => CatalogObservation::whereNull('removed_at')->count(),
+                ...$this->query->possibleMatchCounts(),
+            ],
+            'last_runs' => $last,
+            'active_run' => $active?->toPanel(),
+            'refresh_enabled' => (bool) config('catalog.refresh_enabled'),
+            'imports_enabled' => (bool) config('catalog.refresh_enabled') || ! app()->environment('production'),
+        ];
+    }
+
+    private function advance(CatalogRun $run): CatalogRun
+    {
         try {
             $this->gate($run->action);
         } catch (CatalogRunRefused $e) {
             return $this->finish($run, 'failed', $e->errorCode);
+        }
+        if ($this->importGone($run)) {
+            return $this->finish($run, 'failed', 'import_failed');
         }
 
         try {
@@ -83,33 +131,26 @@ class CatalogRunService
             $summary[$key] = ($summary[$key] ?? 0) + $count;
         }
         $run->fill(['processed' => $result->processed, 'total' => $result->total, 'cursor' => $result->nextCursor, 'summary' => $summary, 'heartbeat_at' => now()]);
+        if (! $result->done) {
+            return tap($run)->save();
+        }
+        if (in_array($run->action, ['refresh', 'reconcile'], true)) {
+            rescue(fn () => CatalogMissingCounts::refresh());
+        }
 
-        return $result->done ? $this->finish($run, 'succeeded', null) : tap($run)->save();
+        return ($summary['failed_stores'] ?? 0) > 0 ? $this->finish($run, 'failed', 'stores_failed') : $this->finish($run, 'succeeded', null);
     }
 
-    /** @return array{counts: array<string, int>, last_runs: array<string, ?array<string, mixed>>, active_run: ?array<string, mixed>, refresh_enabled: bool, imports_enabled: bool} */
-    public function data(): array
+    private function importGone(CatalogRun $run): bool
     {
-        $last = [];
-        foreach (self::ACTIONS as $action) {
-            $run = CatalogRun::where('action', $action)->orderByDesc('started_at')->orderByDesc('id')->first();
-            $last[$action] = $run === null ? null : Arr::only($run->toPanel(), ['status', 'processed', 'total', 'error_code', 'started_at', 'finished_at']);
-        }
-        $active = CatalogRun::whereNotNull('active_action')->where('heartbeat_at', '>=', now()->subMinutes(self::STALE_MINUTES))
-            ->orderByDesc('started_at')->orderByDesc('id')->first();
+        $importId = $run->cursor['import_id'] ?? null;
 
-        return [
-            'counts' => [
-                'families' => CatalogProduct::where('status', 'active')->whereNull('merged_into_id')->count(),
-                'variants' => CatalogVariant::where('status', 'active')->whereNull('merged_into_id')->count(),
-                'observations' => CatalogObservation::whereNull('removed_at')->count(),
-                ...$this->query->possibleMatchCounts(),
-            ],
-            'last_runs' => $last,
-            'active_run' => $active?->toPanel(),
-            'refresh_enabled' => (bool) config('catalog.refresh_enabled'),
-            'imports_enabled' => (bool) config('catalog.refresh_enabled') || ! app()->environment('production'),
-        ];
+        return $importId !== null && CatalogImport::whereKey($importId)->where('status', 'running')->whereNull('reverted_at')->doesntExist();
+    }
+
+    private function budget(): float
+    {
+        return (float) config('catalog.run_budget_seconds');
     }
 
     private function gate(string $action): void
@@ -127,7 +168,7 @@ class CatalogRunService
 
     private function batch(CatalogRun $run): BatchResult
     {
-        $budget = (float) config('catalog.run_budget_seconds');
+        $budget = $this->budget();
         $cursor = $run->cursor;
         $import = isset($cursor['import_id']) ? CatalogImport::find($cursor['import_id']) : null;
 

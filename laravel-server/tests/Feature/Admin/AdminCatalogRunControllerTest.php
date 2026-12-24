@@ -68,7 +68,8 @@ class AdminCatalogRunControllerTest extends TestCase
         $this->assertSame(['families', 'variants', 'observations', 'possible', 'conflict', 'unmatched'], array_keys($response->json('counts')));
         $this->assertSame(1, $response->json('counts.observations'));
         $this->assertSame(['import_suggestions', 'import_nafdac', 'refresh', 'reconcile', 'rebuild'], array_keys($response->json('last_runs')));
-        $this->assertSame(['status', 'processed', 'total', 'error_code', 'started_at', 'finished_at'], array_keys($response->json('last_runs.refresh')));
+        $this->assertSame(['status', 'processed', 'total', 'error_code', 'started_at', 'finished_at', 'summary'], array_keys($response->json('last_runs.refresh')));
+        $this->assertSame(['stores' => 1, 'upserted' => 1, 'tombstoned' => 0, 'failed_stores' => 0], $response->json('last_runs.refresh.summary'));
         $this->assertNull($response->json('active_run'));
         foreach (['Zebra', '98765', '87654'] as $secret) {
             $this->assertStringNotContainsString($secret, $response->getContent());

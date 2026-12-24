@@ -53,10 +53,16 @@ class CatalogNameHints
     public static function derived(array $observation): array
     {
         $hints = self::from($observation['name'] ?? null);
+        $strength = CatalogNormalizer::strength($observation['strength'] ?? null);
+        $form = CatalogNormalizer::name($observation['dosage_form'] ?? null) === '' ? '' : CatalogNormalizer::form($observation['dosage_form']);
+        $contradicts = fn (string $stored, ?string $hint) => $stored !== '' && $hint !== null && $hint !== $stored;
+        if ($contradicts($strength, $hints['strength']) || $contradicts($form, $hints['dosage_form'])) {
+            return [];
+        }
 
         return array_filter([
-            'derived_strength' => CatalogNormalizer::strength($observation['strength'] ?? null) === '' ? $hints['strength'] : null,
-            'derived_form' => CatalogNormalizer::name($observation['dosage_form'] ?? null) === '' ? $hints['dosage_form'] : null,
+            'derived_strength' => $strength === '' ? $hints['strength'] : null,
+            'derived_form' => $form === '' ? $hints['dosage_form'] : null,
         ], fn (?string $value) => $value !== null);
     }
 

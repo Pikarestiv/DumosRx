@@ -102,9 +102,11 @@ class CatalogNameHintMatchingTest extends TestCase
         $this->loadStoreNameFixture();
 
         $this->assertStoreTablesUntouched(function () {
-            $this->matchAll();
+            $this->matcher()->rebuild();
+            $first = $this->snapshot();
             $this->matcher()->rebuild();
             $baseline = $this->snapshot();
+            $this->assertSame($this->withoutCandidates($first), $this->withoutCandidates($baseline));
             foreach (range(1, 3) as $run) {
                 $this->matcher()->rebuild();
                 $this->assertSame($baseline, $this->snapshot(), "Rebuild {$run} changed the catalog.");
@@ -131,6 +133,13 @@ class CatalogNameHintMatchingTest extends TestCase
         }
         $this->assertSame($expected, $actual);
         $this->assertSame([], $adversarialHigh);
+    }
+
+    private function withoutCandidates(array $snapshot): array
+    {
+        $snapshot['matches'] = array_map(fn (array $m) => [...$m, 'differences' => array_diff_key($m['differences'] ?? [], array_flip(['candidate_family_ids', 'candidate_variant_ids']))], $snapshot['matches']);
+
+        return $snapshot;
     }
 
     /** @return list<array{0: CatalogObservation, 1: array}> */

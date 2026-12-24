@@ -396,8 +396,7 @@
       "observation": {"name": "Panadol 1000mg tabs", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": ""},
       "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "1000mg", "dosage_form": "Tablet"},
       "confidence": "none",
-      "differences": ["strength", "dosage_form_missing"],
-      "derived": {"derived_form": "tablet"}
+      "differences": ["strength", "dosage_form_missing"]
     },
     {
       "case": "hint_derived_conflict_under_a_shared_barcode_stays_possible",
@@ -413,6 +412,34 @@
       "family": {"brand": "golden mourn 950g", "generic_name": null, "strength": null, "dosage_form": null},
       "confidence": "possible",
       "differences": ["strength_missing", "dosage_form_missing", "generic_name_missing"]
+    },
+    {
+      "case": "hint_name_strength_contradicting_the_stored_strength_disables_hints",
+      "observation": {"name": "Panadol 1000mg tabs", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": ""},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablet"},
+      "confidence": "possible",
+      "differences": ["dosage_form_missing"]
+    },
+    {
+      "case": "hint_name_gram_strength_contradicting_the_stored_strength_disables_hints",
+      "observation": {"name": "Panadol 1g tabs", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": ""},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablet"},
+      "confidence": "possible",
+      "differences": ["dosage_form_missing"]
+    },
+    {
+      "case": "hint_name_form_contradicting_the_stored_form_disables_hints",
+      "observation": {"name": "Panadol 500mg caps", "generic_name": "Paracetamol", "strength": "", "dosage_form": "Tablet"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablet"},
+      "confidence": "possible",
+      "differences": ["strength_missing"]
+    },
+    {
+      "case": "hint_name_agreeing_with_stored_fields_stays_high_through_stored_rules",
+      "observation": {"name": "Panadol 500mg tabs", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablet"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablet"},
+      "confidence": "high",
+      "differences": []
     }
   ],
   "variant": [

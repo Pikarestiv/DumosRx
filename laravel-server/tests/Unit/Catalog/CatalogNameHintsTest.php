@@ -74,9 +74,12 @@ class CatalogNameHintsTest extends TestCase
         );
         $this->assertSame(
             ['derived_form' => 'tablet'],
-            CatalogNameHints::derived(['name' => 'Atenolol 50mg tabs', 'strength' => '100mg', 'dosage_form' => '']),
+            CatalogNameHints::derived(['name' => 'Atenolol tabs', 'strength' => '100mg', 'dosage_form' => '']),
         );
         $this->assertSame([], CatalogNameHints::derived(['name' => 'Atenolol 50mg tabs', 'strength' => '100mg', 'dosage_form' => 'Capsule']));
         $this->assertSame([], CatalogNameHints::derived(['name' => 'Mixtard 30', 'strength' => '', 'dosage_form' => '']));
+        $this->assertSame([], CatalogNameHints::derived(['name' => 'Panadol 1000mg tabs', 'strength' => '500 mg', 'dosage_form' => '']));
+        $this->assertSame([], CatalogNameHints::derived(['name' => 'Panadol 500mg caps', 'strength' => '', 'dosage_form' => 'Tablets']));
+        $this->assertSame(['derived_form' => 'tablet'], CatalogNameHints::derived(['name' => 'Panadol 500mg tabs', 'strength' => '500 MG', 'dosage_form' => '']));
     }
 }

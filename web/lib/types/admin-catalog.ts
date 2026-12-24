@@ -104,6 +104,8 @@ export interface CatalogObservationRow {
   candidate_family_ids: string[];
   candidate_variant_ids: string[];
   differing_fields: string[];
+  derived_strength: string | null;
+  derived_form: string | null;
 }
 
 export interface CatalogCandidate {

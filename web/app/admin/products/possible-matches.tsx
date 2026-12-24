@@ -4,9 +4,9 @@ import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCatalogPossibleMatches } from "@/lib/hooks/use-admin-catalog";
-import { fieldLabel } from "@/lib/catalog-edit";
 import type { CatalogPageSize, CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
 import { CatalogPagination } from "./catalog-pagination";
+import { DifferenceNotes } from "./difference-notes";
 import { DecisionActions } from "./decision-actions";
 import { candidateOptions } from "./candidate-options";
 import { CandidateList } from "./candidate-list";
@@ -24,7 +24,6 @@ const identityLine = (row: CatalogPossibleMatchRow) =>
 
 function MatchRow({ row }: { row: CatalogPossibleMatchRow }) {
   const options = candidateOptions(row);
-  const differing = row.differing_fields.map((field) => fieldLabel(field).toLowerCase()).join(", ");
   return (
     <li className="space-y-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -37,7 +36,7 @@ function MatchRow({ row }: { row: CatalogPossibleMatchRow }) {
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">{identityLine(row)}</p>
       {options.length > 0 && <CandidateList options={options} />}
-      {differing && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Different: {differing}</p>}
+      <DifferenceNotes differing={row.differing_fields} missing={row.missing_fields} />
       <DecisionActions row={row} options={options} />
     </li>
   );

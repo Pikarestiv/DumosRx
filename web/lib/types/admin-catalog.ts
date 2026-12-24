@@ -104,6 +104,7 @@ export interface CatalogObservationRow {
   candidate_family_ids: string[];
   candidate_variant_ids: string[];
   differing_fields: string[];
+  missing_fields: string[];
   derived_strength: string | null;
   derived_form: string | null;
 }
@@ -186,6 +187,28 @@ export type CatalogDecisionInput =
       b: { observation: CatalogObservationRef } | { variant_id: string };
     }
   | { type: "ignore"; observation: CatalogObservationRef };
+
+export type CatalogBulkAction = "confirm" | "keep_separate" | "ignore";
+
+export interface CatalogBulkInput {
+  action: CatalogBulkAction;
+  items: CatalogObservationRef[];
+  variant_id?: string;
+}
+
+export type CatalogBulkSkipReason = "already_grouped" | "already_ignored" | "not_possible" | "no_candidate" | "ambiguous_candidates";
+
+export interface CatalogBulkResult {
+  batch_id: string | null;
+  applied: number;
+  skipped: Array<CatalogObservationRef & { reason: CatalogBulkSkipReason }>;
+}
+
+export interface CatalogBatchRevertResult {
+  batch_id: string;
+  reverted: number;
+  already_reverted: number;
+}
 
 export const CATALOG_RUN_ACTIONS = ["import_suggestions", "import_nafdac", "refresh", "reconcile", "rebuild"] as const;
 export type CatalogRunAction = (typeof CATALOG_RUN_ACTIONS)[number];

@@ -44,7 +44,7 @@ export const detail = (over: Partial<CatalogFamilyDetail> = {}): CatalogFamilyDe
         observation_id: "obs-9", store_id: "ab12cd34ef56", store_name: "Greenfield Pharmacy", currency: "NGN", selling_price: "950.00", store_product_id: "sp-9", confidence: "possible",
         name: "Panadol 500", generic_name: "Paracetamol", strength: "500mg", dosage_form: "Tablet", pack_size: "24 tablets",
         barcode: "6009", nafdac_number: null, manufacturer: "GSK", candidate_family_ids: ["fam-1"], candidate_variant_ids: ["var-1"],
-        differing_fields: ["pack_size"], derived_strength: null, derived_form: null, variant_id: "var-1", is_demo: false,
+        differing_fields: ["pack_size"], missing_fields: [], derived_strength: null, derived_form: null, variant_id: "var-1", is_demo: false,
       },
     ],
     possible_matches: [],
@@ -62,7 +62,7 @@ export const match = (over: Partial<CatalogPossibleMatchRow> = {}): CatalogPossi
   observation_id: "obs-1", store_id: "ab12cd34ef56", store_name: "Greenfield Pharmacy", currency: "NGN", selling_price: "950.00", store_product_id: "sp-1", confidence: "conflict",
   name: "Panadol Extra", generic_name: "Paracetamol", strength: "500mg", dosage_form: "Tablet", pack_size: "24 tablets",
   barcode: "6009", nafdac_number: null, manufacturer: null, candidate_family_ids: ["fam-1"], candidate_variant_ids: ["var-1"],
-  differing_fields: ["strength", "pack_size"], derived_strength: null, derived_form: null,
+  differing_fields: ["strength", "pack_size"], missing_fields: [], derived_strength: null, derived_form: null,
   candidates: [{ variant_id: "var-1", family_id: "fam-1", family_name: "Panadol", pack_size: "20 tablets" }], ...over,
 });
 

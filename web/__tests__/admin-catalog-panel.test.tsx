@@ -44,7 +44,7 @@ describe("catalog detail panel", () => {
     expect(within(variants).getByText("6002")).toBeInTheDocument();
     expect(within(panel).getByText(/carried by 4 stores/i)).toBeInTheDocument();
     const differences = within(panel).getByRole("list", { name: /store differences/i });
-    expect(within(differences).getByText(/Greenfield Pharmacy: differs in pack size/)).toBeInTheDocument();
+    expect(within(differences).getByText("Different: pack size")).toBeInTheDocument();
     expect(within(differences).getByText(/Panadol 500 · 500mg · Tablet · 24 tablets · 6009/)).toBeInTheDocument();
     expect(panel.textContent).not.toMatch(/cost|stock|supplier|ab12cd34ef56|Store ab12/i);
   });

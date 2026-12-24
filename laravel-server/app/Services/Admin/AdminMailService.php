@@ -4,6 +4,7 @@ namespace App\Services\Admin;
 
 use App\Mail\AdminCustomMail;
 use App\Models\User;
+use App\Support\EmailPlaceholders;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -30,11 +31,15 @@ class AdminMailService
 
         $sent = 0;
 
-        $this->recipientQuery($audience, $userIds)->chunkById(self::CHUNK_SIZE, function ($users) use ($subject, $message, $isHtml, &$sent) {
-            foreach ($users as $user) {
-                $sent += $this->deliver($user->email, $subject, $message, $isHtml, $user->id);
-            }
-        });
+        $this->recipientQuery($audience, $userIds)
+            ->with(['stores' => fn ($q) => $q->select('id', 'user_id', 'name')->orderBy('created_at')->orderBy('id'), 'employerStore:id,name'])
+            ->chunkById(self::CHUNK_SIZE, function ($users) use ($subject, $message, $isHtml, &$sent) {
+                foreach ($users as $user) {
+                    $store = $user->stores->first() ?? $user->employerStore;
+                    $values = EmailPlaceholders::values($user->name, $user->first_name, $store?->name);
+                    $sent += $this->deliver($user->email, $subject, $message, $isHtml, $user->id, $values);
+                }
+            });
 
         return $sent;
     }
@@ -45,16 +50,17 @@ class AdminMailService
         $sent = 0;
 
         foreach (array_unique(array_map('strtolower', $emails)) as $email) {
-            $sent += $this->deliver($email, $subject, $message, $isHtml, $email);
+            $sent += $this->deliver($email, $subject, $message, $isHtml, $email, EmailPlaceholders::values(null, null, null));
         }
 
         return $sent;
     }
 
-    private function deliver(string $email, string $subject, string $message, bool $isHtml, string $label): int
+    /** @param  array{name: string, first_name: string, store_name: string}  $values */
+    private function deliver(string $email, string $subject, string $message, bool $isHtml, string $label, array $values): int
     {
         try {
-            Mail::to($email)->send(new AdminCustomMail($subject, $message, $isHtml));
+            Mail::to($email)->send($this->personalised($subject, $message, $isHtml, $values));
 
             return 1;
         } catch (\Exception $e) {
@@ -64,15 +70,35 @@ class AdminMailService
         }
     }
 
-    /** @return array{subject: string, html: string} */
-    public function renderPreview(string $subject, string $message, bool $isHtml): array
+    /** @param  array{name: string, first_name: string, store_name: string}  $values */
+    private function personalised(string $subject, string $message, bool $isHtml, array $values): AdminCustomMail
     {
-        return ['subject' => $subject, 'html' => (new AdminCustomMail($subject, $message, $isHtml))->render()];
+        return new AdminCustomMail(
+            EmailPlaceholders::subject($subject, $values),
+            EmailPlaceholders::body($message, $values, $isHtml),
+            $isHtml,
+        );
     }
 
-    public function sendTest(string $subject, string $message, bool $isHtml, string $email): void
+    /** @return array{subject: string, html: string, unknown_placeholders: array<int, string>, sample_values: array<string, string>} */
+    public function renderPreview(string $subject, string $message, bool $isHtml): array
     {
-        Mail::to($email)->send(new AdminCustomMail($subject, $message, $isHtml));
+        $mail = $this->personalised($subject, $message, $isHtml, EmailPlaceholders::SAMPLE);
+
+        return [
+            'subject' => $mail->subjectLine,
+            'html' => $mail->render(),
+            'unknown_placeholders' => EmailPlaceholders::unknown($subject, $message),
+            'sample_values' => EmailPlaceholders::SAMPLE,
+        ];
+    }
+
+    /** @return array{unknown_placeholders: array<int, string>, sample_values: array<string, string>} */
+    public function sendTest(string $subject, string $message, bool $isHtml, string $email): array
+    {
+        Mail::to($email)->send($this->personalised($subject, $message, $isHtml, EmailPlaceholders::SAMPLE));
+
+        return ['unknown_placeholders' => EmailPlaceholders::unknown($subject, $message), 'sample_values' => EmailPlaceholders::SAMPLE];
     }
 
     public function recipientCount(string $audience): int

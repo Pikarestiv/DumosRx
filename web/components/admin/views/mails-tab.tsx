@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,6 +27,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { webApiClient } from "@/lib/api/client";
 import { UserSelector } from "@/components/admin/user-selector";
 import { EmailComposeTools } from "@/components/admin/email-compose-tools";
+import { MailPlaceholderBar } from "@/components/admin/mail-placeholder-bar";
+import { insertAtSelection } from "@/lib/admin/mail-placeholders";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAdminAuthStore, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
 import type { AdminUser } from "@/lib/types/admin";
@@ -56,6 +58,28 @@ export function MailsTab() {
   const [targetType, setTargetType] = useState<Audience>("all");
   const [selectedUsers, setSelectedUsers] = useState<AdminUser[]>([]);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [unknownTokens, setUnknownTokens] = useState<string[]>([]);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+
+  const editSubject = (value: string) => {
+    setSubject(value);
+    setUnknownTokens([]);
+  };
+
+  const editMessage = (value: string) => {
+    setMessage(value);
+    setUnknownTokens([]);
+  };
+
+  const insertPlaceholder = (token: string) => {
+    const field = messageRef.current;
+    const next = insertAtSelection(message, token, field?.selectionStart ?? message.length, field?.selectionEnd ?? message.length);
+    editMessage(next.text);
+    requestAnimationFrame(() => {
+      field?.focus();
+      field?.setSelectionRange(next.cursor, next.cursor);
+    });
+  };
 
   const audience = AUDIENCES.find((a) => a.value === targetType) ?? AUDIENCES[0];
 
@@ -199,7 +223,7 @@ export function MailsTab() {
                 id="subject"
                 placeholder="Important account update..."
                 value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                onChange={(e) => editSubject(e.target.value)}
                 required
               />
             </div>
@@ -217,24 +241,26 @@ export function MailsTab() {
                 id="message"
                 placeholder={isHtml ? "<p>Write your HTML here...</p>" : "Write your email content here..."}
                 className={`min-h-[200px] ${isHtml ? "font-mono text-xs" : ""}`}
+                ref={messageRef}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => editMessage(e.target.value)}
                 required
               />
+              <MailPlaceholderBar onInsert={insertPlaceholder} unknownTokens={unknownTokens} />
             </div>
           </div>
 
           <EmailComposeTools
             title={subject}
             message={message}
-            renderPreview={async () =>
-              (
-                await webApiClient.request<{ data: { html: string } }>("admin/mail/preview", {
-                  method: "POST",
-                  data: { subject, message, is_html: isHtml },
-                })
-              ).data.html
-            }
+            renderPreview={async () => {
+              const { data } = await webApiClient.request<{ data: { html: string; unknown_placeholders?: string[] } }>(
+                "admin/mail/preview",
+                { method: "POST", data: { subject, message, is_html: isHtml } },
+              );
+              setUnknownTokens(data.unknown_placeholders ?? []);
+              return data.html;
+            }}
             sendTest={(email) =>
               webApiClient.request("admin/mail/test", {
                 method: "POST",

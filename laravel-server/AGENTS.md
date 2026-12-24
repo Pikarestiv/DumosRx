@@ -4830,6 +4830,21 @@ a roster audience would reach (not `specific` or `custom`), for the confirmation
 `POST /admin/mail/test` sends one email to one address. All three are super_admin only. Old admin
 bundles that send only `all`/`specific` and no `is_html` still work unchanged.
 
+**Placeholders.** `App\Support\EmailPlaceholders` fills `{{name}}`, `{{first_name}}` and
+`{{store_name}}` per recipient in both subject and body, for every audience. Inner whitespace
+and case are ignored (`{{ Name }}`); `{{user}}` and the percent forms `%name%`, `%first_name%`,
+`%store_name%`, `%user%` are aliases. Percent forms match only those exact names, so "50% off"
+is never touched; an unknown `%foo%` is plain text and is not reported. Store: the owner's
+oldest owned store (`created_at`, then `id`; store ids are UUIDs), else `users.store_id`
+(`employerStore`) for staff. Fallbacks: blank name or first name -> "there", no store ->
+"your store"; `custom` addresses always get the fallbacks. Substitution is one pass, so a
+value that looks like a token is not expanded again. HTML bodies get `e()`-escaped values and
+the sanitiser still runs afterwards at render; plain bodies get raw values because the view
+escapes the whole body with `nl2br(e())`; subject values have CR/LF collapsed to spaces.
+Unknown `{{...}}` tokens are left as typed. Preview and test use `EmailPlaceholders::SAMPLE`
+(Ada Obi / Ada / Sample Store) and return `unknown_placeholders` and `sample_values` (preview in
+`data`, test in `data` alongside the message). A body with no tokens is sent byte-identical.
+
 A broadcast (`Broadcast`, `BroadcastController`) is delivered in-app by
 default: `client/` polls `GET /announcements` and renders a banner or a bell
 notification. `broadcasts.send_email` (nullable boolean, default `false`)

@@ -513,12 +513,10 @@ class AdminUserService
     {
         $user = User::findOrFail($id);
 
-        // Generate a random temporary password
         $tempPassword = Str::random(12);
         $user->password = Hash::make($tempPassword);
         $user->save();
 
-        // Send via email
         try {
             Mail::to($user->email)->send(new AdminNotification(
                 "Your password has been reset by an administrator. Your temporary password is: <b>{$tempPassword}</b>. Please change it immediately.",
@@ -528,7 +526,7 @@ class AdminUserService
             Log::error('Email Sending Failed for password reset: '.$e->getMessage());
         }
 
-        $this->notifyUser($id, "Your password has been reset by an administrator. Your temporary password is: {$tempPassword}. Please change it immediately.", 'Security Alert');
+        $this->notifyUser($id, 'Your password has been reset by an administrator. Your temporary password was sent to your email address. Please change it immediately after signing in.', 'Security Alert');
 
         ActivityLog::create([
             'user_id' => Auth::id(),

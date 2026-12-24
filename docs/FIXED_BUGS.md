@@ -1,3 +1,9 @@
+### A-495 — a forced password reset stored the plaintext temporary password in the user's in-app notification and its audit row
+- **Fixed:** 2026-12-24, server (`AdminUserService::forcePasswordReset`), from the stores-and-users redesign audit.
+- **Was:** `POST /admin/users/{id}/reset-password` passed `"Your temporary password is: {$tempPassword}"` to `notifyUser()`, which wrote it to `notifications.message`, logged it in the `ADMIN_NOTIFICATION` activity row's `description` (the leak A-130 closed on `PASSWORD_RESET_FORCE` only) and emailed it a second time.
+- **Now:** the notification says the temporary password was sent by email, so neither the notification, its email nor any activity row carries it. The first email still contains the password and the response still returns it to the admin (moving to a reset link is a later phase, D3). That email is a queued mailable on the `database` queue, so the password sits in `jobs.payload` until the worker sends it. Rows written before the fix are not cleaned up: ACT-034.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminForcePasswordResetAuditTest.php`.
+
 ### A-494 — a store owner's profile edit showed "Platform Admin" in a role field, and the server would accept a platform role for a store owner or staff member
 - **Fixed:** 2026-12-24, server (`Concerns\UpdatesUserProfiles::assertNotStoreTenant`) and web (`UserProfilePanel`, `user-profile-edit-validation.ts`), from the stores-and-users redesign audit.
 - **Was:** the Platform users profile panel rendered the role select for every account, and `toEditValues()` fell back to `platform_admin` for any non-platform slug, so a store owner's form looked pre-filled with "Platform Admin". Picking any other platform role sent it, and `PUT /admin/users/{id}` accepted it, turning a store owner or staff member into a platform account. Saving contact fields alone never changed the role.

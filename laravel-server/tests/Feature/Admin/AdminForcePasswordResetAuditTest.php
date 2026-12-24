@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Mail\AdminNotification;
 use App\Models\ActivityLog;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -10,16 +12,15 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * A-130: a forced password reset's audit row must never carry the plaintext
- * temporary password — it was previously appended to `description`, leaving
- * a live credential readable by anyone with activity-log or DB access.
+ * A-130 and A-495: a forced password reset's audit row and in-app
+ * notification must never carry the plaintext temporary password.
  */
 class AdminForcePasswordResetAuditTest extends TestCase
 {
     use RefreshDatabase;
 
     #[Test]
-    public function forcing_a_password_reset_never_logs_the_plaintext_password(): void
+    public function forcing_a_password_reset_never_stores_the_plaintext_password_in_the_log_or_notification(): void
     {
         Mail::fake();
 
@@ -52,5 +53,15 @@ class AdminForcePasswordResetAuditTest extends TestCase
 
         $this->assertStringNotContainsString($tempPassword, $log->description);
         $this->assertStringContainsString($target->email, $log->description);
+
+        $notification = Notification::where('user_id', $target->id)->firstOrFail();
+        $this->assertSame('Security Alert', $notification->title);
+        $this->assertStringNotContainsString($tempPassword, $notification->message);
+        $this->assertStringContainsString('reset by an administrator', $notification->message);
+
+        $this->assertSame(0, ActivityLog::where('description', 'like', "%{$tempPassword}%")->count());
+
+        Mail::assertQueued(AdminNotification::class, fn (AdminNotification $mail) => $mail->hasTo($target->email)
+            && str_contains($mail->messageText, $tempPassword));
     }
 }

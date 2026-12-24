@@ -4,6 +4,20 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-034 — Clear Stored Plaintext Temporary Passwords From Production
+- **Source:** A-495 fix (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Before the fix, every forced password reset wrote the temporary password into `notifications.message` and the `ADMIN_NOTIFICATION` row of `activity_logs.description`. The local DB holds 0 such rows; production was not checked. Count first with `SET time_zone = '+00:00'; SELECT COUNT(*) FROM notifications WHERE message LIKE '%temporary password is:%'; SELECT COUNT(*) FROM activity_logs WHERE action = 'ADMIN_NOTIFICATION' AND description LIKE '%temporary password is:%'; SELECT COUNT(*) FROM jobs WHERE payload LIKE '%temporary password is%';`, then, after a backup, `UPDATE notifications SET message = 'Your password has been reset by an administrator. Your temporary password was sent to your email address. Please change it immediately after signing in.' WHERE message LIKE '%temporary password is:%'; UPDATE activity_logs SET description = REGEXP_REPLACE(description, 'Your temporary password is: [^ ]+\\.', 'Your temporary password was sent to your email address.') WHERE action = 'ADMIN_NOTIFICATION' AND description LIKE '%temporary password is:%';`. Any affected user whose temporary password is still their current one should get a fresh reset.
+
+### ACT-033 — Check Production for Store Owners or Staff Holding a Platform Role
+- **Source:** A-494 fix (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Run read-only on production: `SELECT u.id, u.email, u.role FROM users u JOIN stores s ON s.user_id = u.id WHERE u.role IN ('super_admin','platform_admin','agent') OR u.role IN (SELECT slug FROM roles WHERE is_system = 0);`, `SELECT id, email, role FROM users WHERE store_id IS NOT NULL AND (role IN ('super_admin','platform_admin','agent') OR role IN (SELECT slug FROM roles WHERE is_system = 0));` and `SELECT created_at, description, properties FROM activity_logs WHERE action = 'USER_PROFILE_UPDATED' AND properties LIKE '%"role"%';`. Local DB: 0 owners with a platform role. Any hit is an owner or staff member who was given platform access and needs a decision.
+
 ### ACT-032 — Run the Catalog Export Queries Against Real MySQL
 - **Source:** Catalog export build (2026-12-24, DEC-45)
 - **Owner:** Platform

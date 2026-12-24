@@ -16,7 +16,7 @@ class CatalogObservation extends Model
 
     public $timestamps = false;
 
-    protected $casts = ['removed_at' => 'datetime', 'observed_at' => 'datetime'];
+    protected $casts = ['removed_at' => 'datetime', 'observed_at' => 'datetime', 'selling_price' => 'decimal:2'];
 
     public function match(): HasOne
     {

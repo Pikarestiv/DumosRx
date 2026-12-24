@@ -15,7 +15,7 @@ class CatalogObservationRefresher
 
     private const IDENTITY = ['name', 'generic_name', 'strength', 'dosage_form', 'pack_size', 'barcode', 'nafdac_number', 'manufacturer'];
 
-    private const UPDATE_COLUMNS = [...self::IDENTITY, 'fingerprint', 'removed_at', 'observed_at'];
+    private const UPDATE_COLUMNS = [...self::IDENTITY, 'fingerprint', 'removed_at', 'observed_at', 'selling_price'];
 
     public function __construct(private readonly CatalogMatchService $matcher) {}
 
@@ -95,7 +95,7 @@ class CatalogObservationRefresher
         $state = CatalogRefreshState::find($storeId);
         $watermark = $reconcile ? null : $state?->watermark_at;
         $products = DB::table('products')
-            ->select(['id', 'updated_at', 'deleted_at', ...self::IDENTITY])
+            ->select(['id', 'updated_at', 'deleted_at', 'selling_price', ...self::IDENTITY])
             ->where('store_id', $storeId)
             ->when($watermark, fn ($q) => $q->where(fn ($w) => $w->where('updated_at', '>=', $watermark->toDateTimeString())->orWhereNull('updated_at')))
             ->when($cursor['after'], fn ($q, $after) => $q->where('id', '>', $after))
@@ -139,21 +139,19 @@ class CatalogObservationRefresher
     {
         $existing = CatalogObservation::where('store_id', $storeId)
             ->whereIn('store_product_id', $products->pluck('id'))
-            ->get(['store_product_id', 'fingerprint', 'removed_at'])
+            ->get(['store_product_id', 'fingerprint', 'removed_at', 'selling_price'])
             ->keyBy('store_product_id');
 
         $rows = [];
+        $priceOnly = [];
         foreach ($products as $product) {
             $identity = collect(self::IDENTITY)->mapWithKeys(fn ($c) => [$c => $product->{$c}])->all();
             $fingerprint = CatalogFingerprint::for($identity);
             $current = $existing->get($product->id);
             $removed = $product->deleted_at !== null;
+            $price = $product->selling_price === null ? null : number_format((float) $product->selling_price, 2, '.', '');
 
-            if ($current && $current->fingerprint === $fingerprint && ($current->removed_at !== null) === $removed) {
-                continue;
-            }
-
-            $rows[] = [
+            $row = [
                 'id' => (string) Str::uuid(),
                 'store_id' => $storeId,
                 'store_product_id' => $product->id,
@@ -161,7 +159,18 @@ class CatalogObservationRefresher
                 'fingerprint' => $fingerprint,
                 'removed_at' => $removed ? ($current ? ($current->removed_at ?? $now) : $now) : null,
                 'observed_at' => $now,
+                'selling_price' => $price,
             ];
+
+            if (! $current || $current->fingerprint !== $fingerprint || ($current->removed_at !== null) !== $removed) {
+                $rows[] = $row;
+            } elseif ($current->selling_price !== $price) {
+                $priceOnly[] = $row;
+            }
+        }
+
+        if ($priceOnly !== []) {
+            CatalogObservation::upsert($priceOnly, ['store_id', 'store_product_id'], ['selling_price']);
         }
 
         if ($rows !== []) {
@@ -173,7 +182,7 @@ class CatalogObservationRefresher
             array_push($stats->changedObservationIds, ...$matched);
         }
 
-        return count($rows);
+        return count($rows) + count($priceOnly);
     }
 
     private function tombstone($observations, Carbon $now, RefreshStats $stats): int

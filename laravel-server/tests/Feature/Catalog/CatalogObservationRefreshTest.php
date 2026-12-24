@@ -7,6 +7,7 @@ use App\Models\Catalog\CatalogRefreshState;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Catalog\CatalogMatchService;
 use App\Services\Catalog\CatalogObservationRefresher;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -263,7 +264,71 @@ class CatalogObservationRefreshTest extends TestCase
         $this->assertNull($this->observation($b, $product)->removed_at);
     }
 
-    public function test_no_price_cost_or_stock_columns_stored(): void
+    public function test_selling_price_is_copied(): void
+    {
+        $store = $this->store('a');
+        $product = $this->product($store, ['selling_price' => 150.5]);
+
+        $this->refresh();
+
+        $this->assertSame('150.50', $this->observation($store, $product)->selling_price);
+    }
+
+    public function test_observation_without_a_price_is_backfilled_by_reconcile(): void
+    {
+        $store = $this->store('a');
+        $product = $this->product($store);
+        $this->refresh();
+        CatalogObservation::query()->update(['selling_price' => null]);
+
+        $this->assertSame(1, $this->refresh(true)->upserted);
+        $this->assertSame('150.00', $this->observation($store, $product)->selling_price);
+    }
+
+    public function test_price_change_with_stale_updated_at_is_caught_by_reconcile_only(): void
+    {
+        $store = $this->store('a');
+        $product = $this->product($store);
+        $this->refresh();
+        $fingerprint = $this->observation($store, $product)->fingerprint;
+
+        DB::table('products')->where('id', $product->id)->update(['selling_price' => 175, 'updated_at' => '2000-01-01 00:00:00']);
+
+        $this->assertSame(0, $this->refresh()->upserted);
+        $this->assertSame('150.00', $this->observation($store, $product)->selling_price);
+
+        $this->assertSame(1, $this->refresh(true)->upserted);
+        $this->assertSame('175.00', $this->observation($store, $product)->selling_price);
+        $this->assertSame($fingerprint, $this->observation($store, $product)->fingerprint);
+    }
+
+    public function test_price_change_picked_up_by_the_watermark_updates_the_observation(): void
+    {
+        $store = $this->store('a');
+        $product = $this->product($store);
+        $this->refresh();
+
+        Product::where('id', $product->id)->update(['selling_price' => 200, 'updated_at' => now()->addMinute()]);
+
+        $this->assertSame(1, $this->refresh()->upserted);
+        $this->assertSame('200.00', $this->observation($store, $product)->selling_price);
+    }
+
+    public function test_price_only_change_does_not_rematch(): void
+    {
+        $store = $this->store('a');
+        $product = $this->product($store);
+        $this->refresh();
+        $this->mock(CatalogMatchService::class)->shouldNotReceive('matchObservation');
+        DB::table('products')->where('id', $product->id)->update(['selling_price' => 999]);
+
+        $stats = app(CatalogObservationRefresher::class)->refresh(true);
+
+        $this->assertSame([1, []], [$stats->upserted, $stats->changedObservationIds]);
+        $this->assertSame('999.00', $this->observation($store, $product)->selling_price);
+    }
+
+    public function test_no_cost_or_stock_columns_stored(): void
     {
         $store = $this->store('a');
         $this->product($store);
@@ -275,14 +340,15 @@ class CatalogObservationRefreshTest extends TestCase
         $this->refresh(true);
 
         $columns = Schema::getColumnListing('catalog_observations');
-        foreach (['selling_price', 'default_cost_price', 'cost_price', 'supplier_id', 'stock', 'quantity'] as $forbidden) {
+        foreach (['default_cost_price', 'cost_price', 'supplier_id', 'stock', 'quantity'] as $forbidden) {
             $this->assertNotContains($forbidden, $columns);
         }
         $productReads = array_filter($queries, fn ($sql) => str_contains($sql, 'from "products"'));
         $this->assertNotEmpty($productReads);
         foreach ($productReads as $sql) {
-            $this->assertStringNotContainsString('selling_price', $sql);
-            $this->assertStringNotContainsString('default_cost_price', $sql);
+            foreach (['default_cost_price', 'cost', 'stock', 'quantity', 'supplier'] as $forbidden) {
+                $this->assertStringNotContainsString($forbidden, $sql);
+            }
             $this->assertStringNotContainsString('select *', $sql);
         }
     }

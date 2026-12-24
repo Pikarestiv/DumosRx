@@ -9,7 +9,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Owner:** Platform
 - **Status:** Open
 - **Priority:** Medium
-- **Outcome needed:** Run a CSV and an XLSX export with both switches on against a local MySQL copy with realistic volume: check the keyset paging (`id > ?` over the filtered family subquery), the distinct store-name query, browser CSV and XLSX opening in Excel with ₦ and accents, browser memory on the largest real export, the streamed `format=csv` through Apache/LiteSpeed (no buffering, BOM intact) including a forced mid-stream failure (confirm the file ends with the `EXPORT FAILED` row and the audit row says `completed: false`), and the `catalog-export` throttle. Only SQLite tests have run (extends ACT-018).
+- **Outcome needed:** Run a CSV and an XLSX export with both switches on against a local MySQL copy with realistic volume: check the keyset paging (`id > ?` over the filtered family subquery), the distinct store-name query, browser CSV and XLSX opening in Excel with ₦ and accents, browser memory on the largest real export, the streamed `format=csv` through Apache/LiteSpeed (no buffering, BOM intact) including a forced mid-stream failure (confirm the file ends with the `EXPORT FAILED` row and the audit row says `completed: false`), and the `catalog-export` throttle. Also recheck `npm audit` for `exceljs@4.4.0`'s `unzipper` (Zip Slip, high) and `uuid` (moderate) advisories when exceljs releases a fix; neither is reachable from the browser's write-only workbook build. Only SQLite tests have run (extends ACT-018).
 
 ### ACT-031 — Decide Who May Receive a Catalog Export and on What Terms
 - **Source:** Catalog export build (2026-12-24, DEC-45)

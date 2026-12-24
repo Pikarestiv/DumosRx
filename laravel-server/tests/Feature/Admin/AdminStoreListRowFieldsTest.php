@@ -185,6 +185,19 @@ class AdminStoreListRowFieldsTest extends TestCase
     }
 
     #[Test]
+    public function a_trial_ending_after_2038_is_still_cached_and_listed(): void
+    {
+        $owner = $this->user('store_owner');
+        $this->subscribe($owner, true, '2206-12-24 12:00:00');
+        $store = $this->store($owner, ['name' => 'Typo Trial']);
+
+        $row = $this->row($store);
+
+        $this->assertSame('2206-12-24 12:00:00', DB::table('store_status_snapshots')->where('store_id', $store->id)->value('plan_ends_at'));
+        $this->assertSame(['trialing', '2206-12-24T12:00:00+00:00'], [$row['subscription']['state'], $row['subscription']['ends_at']]);
+    }
+
+    #[Test]
     public function search_finds_a_store_by_phone_with_or_without_the_country_code(): void
     {
         $this->store($this->user('store_owner', ['phone' => '+234 803 123 4567']), ['name' => 'Lagos Owner Phone']);

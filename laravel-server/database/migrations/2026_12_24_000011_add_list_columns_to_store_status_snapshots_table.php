@@ -14,7 +14,7 @@ return new class extends Migration
             $table->decimal('stock_at_cost', 18, 2)->nullable();
             $table->string('plan_name', 32)->nullable();
             $table->string('plan_state', 16)->nullable();
-            $table->timestamp('plan_ends_at')->nullable();
+            $table->dateTime('plan_ends_at')->nullable();
         });
     }
 

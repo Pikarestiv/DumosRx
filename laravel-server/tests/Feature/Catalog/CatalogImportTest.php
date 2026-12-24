@@ -240,6 +240,9 @@ class CatalogImportTest extends TestCase
     public function test_export_script_is_deterministic_and_leaves_suggestions_ts_unchanged(): void
     {
         $client = base_path('../client');
+        if (! is_file($client.'/node_modules/.bin/tsx')) {
+            $this->markTestSkipped('client dependencies are not installed; the client CI job runs the export check.');
+        }
         $source = $client.'/lib/constants/suggestions.ts';
         $hashBefore = hash_file('sha256', $source);
         $outputs = [];

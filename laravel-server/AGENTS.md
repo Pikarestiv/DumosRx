@@ -3422,12 +3422,16 @@ match wins:
 
 - `sync_failing` — contact within 24h AND (a queue report with
   `stuck_count > 0` and `reported_at` within 24h, OR a whole-push rejection in
-  `sync_failures` with `record_id IS NULL`, reason `server_error` or
+  `sync_failures` with `record_id IS NULL` and `table_name = 'unknown'` (how
+  `recordRejectedPush()` writes it, so a row failure that lost its id does not
+  match), reason `server_error` or
   `store_limit_exceeded`, newer than `stores.last_sync_at` and within 24h).
   There is no attempt log, so this is the whole definition. Row refusals do not
   count, nor do `sync_disabled` (it shows as an overdue plan) or
   `sync_throttled` (deferred, not refused). A stuck report older than 24h still
-  makes the sync state `stuck` but not the status `sync_failing`.
+  makes the sync state `stuck` but not the status `sync_failing`. A
+  `store_limit_exceeded` store is refused on pull too, so only
+  `/app/sync/counts` keeps its contact fresh; if that stops it reads `offline`.
 - `offline` — contact null or older than 24h, unless the store was created in
   the last 24h.
 - `setting_up` — no sale ever and created at most 14 days ago.
@@ -3441,12 +3445,15 @@ ahead cannot pin a store on Selling. Legacy null-`store_id` sales by this
 store's staff count; those by the owner count only for the owner's oldest store
 (`salesQuery($store, false)` elsewhere, A-512). A store that has never made
 contact reads Setting up for its first 14 days even if such a sale matches.
-Days are bucketed in
-`stores.timezone`, or `StoreTimezones::forCurrency()` while it is still `UTC`.
+Days are bucketed in `stores.timezone`, or `StoreTimezones::forCurrency()`
+while it is still `UTC`. The Sales/Today cards (`AdminStoreMetricsService`,
+`Store::localDayRangeUtc()`) still use the raw `UTC`, so until the ACT-035
+backfill runs their day boundary can differ from the status's by an hour.
 `SellingDays` (pure): a selling weekday is one with a sale in at least 2 of
 the last 4 weeks (the 28 local days before today); if none qualifies, all 7
 count. Today is never a missed day. Admin state (`stores.status`, archive) is
-deliberately not folded in; the list shows Suspended over the status.
+deliberately not folded in; the status is still computed for a suspended
+store, and the list phase shows Suspended in its place (owner ruling O3).
 
 ## Unresolved references (`UnresolvedReferenceService`)
 

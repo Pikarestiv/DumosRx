@@ -84,6 +84,7 @@ class StoreOperatingStatus
     {
         return SyncFailure::where('store_id', $store->id)
             ->whereNull('record_id')
+            ->where('table_name', 'unknown')
             ->whereIn('reason', (array) config('store_status.failing_rejection_reasons'))
             ->where('created_at', '>=', $since)
             ->when($store->last_sync_at, fn ($query, $lastPush) => $query->where('created_at', '>', $lastPush))
@@ -98,6 +99,11 @@ class StoreOperatingStatus
 
         $timezone = $this->timezone($store);
         $quietAfter = (int) config('store_status.quiet_selling_days');
+
+        if (SellingDays::missedSince($lastSale, range(0, 6), $now, $timezone) < $quietAfter) {
+            return false;
+        }
+
         $saleTimes = $this->sales($store, $now)
             ->where('created_at', '>=', $now->copy()->subWeeks((int) config('store_status.selling_weekday_window_weeks'))->subDay())
             ->pluck('created_at')

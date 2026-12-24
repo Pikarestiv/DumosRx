@@ -216,6 +216,19 @@ class StoreOperatingStatusTest extends TestCase
         $this->assertSame(['setting_up', now()->subHour()->toIso8601String()], [$branch['key'], $branch['last_sale_at']]);
     }
 
+    #[Test]
+    public function a_row_failure_that_lost_its_record_id_is_not_a_whole_push_rejection(): void
+    {
+        $store = $this->store();
+        $this->sellsDailyUntil($store, 1);
+        DB::table('sync_failures')->insert([
+            'id' => (string) Str::uuid(), 'store_id' => $store->id, 'table_name' => 'sales',
+            'record_id' => null, 'reason' => 'server_error', 'created_at' => now()->subMinutes(30),
+        ]);
+
+        $this->assertSame('selling', $this->statusOf($store)['key']);
+    }
+
     public static function rejections(): array
     {
         return [

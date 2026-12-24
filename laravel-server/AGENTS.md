@@ -837,7 +837,11 @@ setting_up, quiet, selling, unknown, need_you}` over the **filtered** set
 (search, status, plan) but always without test (`is_demo`) and archived
 stores, whatever the `demo`/`archived` filters say, so `demo=only` or
 `archived=only` gives all zeros. `unknown` counts filtered stores with no
-snapshot; `need_you` counts ranks 1–3. `stock_value_by_currency` (super_admin)
+snapshot; `need_you` counts ranks 1–3. Until the migration has run,
+`StoreStatusListFields::available()` (one memoised `Schema::hasTable`) skips
+the eager load, returns zero counts with `unknown` equal to the filtered
+count, and sorts `needs_you` by id, so the list never 500s between an FTP
+deploy and the manual migration. `stock_value_by_currency` (super_admin)
 leaves out test stores as well as archived ones and stays one entry per
 currency.
 
@@ -3512,8 +3516,8 @@ or Offline with no contact for 48h (registration time when never in contact);
 the command then exits non-zero. Scheduled nightly at 01:00 Africa/Lagos
 without overlapping. Production migration and backfill are ACT-036: deploys
 do not run migrations, so until the migration is run from Admin > Maintenance
-every trigger logs a skipped-refresh warning (writes still succeed) and the
-nightly run fails every store.
+every trigger logs a skipped-refresh warning (writes still succeed), the
+scheduled run fails every store, and the list shows no statuses.
 
 Refresh triggers, each deferred with `DB::afterCommit` through
 `StoreStatusSnapshotWriter::afterCommit()`/`refreshLater()` and wrapped so a

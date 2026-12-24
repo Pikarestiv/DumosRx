@@ -6,6 +6,7 @@ use App\Models\Store;
 use App\Models\StoreStatusSnapshot;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 final class StoreStatusListFields
 {
@@ -13,9 +14,26 @@ final class StoreStatusListFields
 
     private const UNKNOWN_RANK = 5;
 
+    public static function available(): bool
+    {
+        return once(fn () => Schema::hasTable('store_status_snapshots'));
+    }
+
+    /** @param Builder<Store> $query */
+    public static function withSnapshots(Builder $query): void
+    {
+        $query->when(self::available(), fn ($q) => $q->with('statusSnapshot'));
+    }
+
     /** @param Builder<Store> $query */
     public static function orderByNeedsYou(Builder $query): void
     {
+        if (! self::available()) {
+            $query->orderBy('stores.id');
+
+            return;
+        }
+
         $query->orderByRaw('COALESCE((SELECT needs_rank FROM store_status_snapshots WHERE store_status_snapshots.store_id = stores.id), '.self::UNKNOWN_RANK.') ASC')
             ->orderByRaw('COALESCE((SELECT sales_30d_count FROM store_status_snapshots WHERE store_status_snapshots.store_id = stores.id), 0) DESC')
             ->orderBy('stores.id');
@@ -24,7 +42,7 @@ final class StoreStatusListFields
     /** @return array{key: string, label: string, display_label: string, needs_rank: int, computed_at: string}|null */
     public static function row(Store $store): ?array
     {
-        $snapshot = $store->statusSnapshot;
+        $snapshot = $store->relationLoaded('statusSnapshot') ? $store->statusSnapshot : null;
 
         if (! $snapshot instanceof StoreStatusSnapshot) {
             return null;
@@ -49,6 +67,10 @@ final class StoreStatusListFields
     {
         $ids = (clone $filtered)->withTrashed()->whereNull('stores.deleted_at')->where('stores.is_demo', false)->select('stores.id');
         $counts = array_fill_keys(array_keys(StoreOperatingStatus::LABELS), 0);
+
+        if (! self::available()) {
+            return $counts + ['unknown' => $ids->count(), 'need_you' => 0];
+        }
 
         $rows = DB::table('store_status_snapshots')
             ->whereIn('store_id', $ids)

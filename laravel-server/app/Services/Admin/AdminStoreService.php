@@ -128,8 +128,9 @@ class AdminStoreService
         //    Without this fallback, a store's revenue depends entirely on
         //    whether Sale::sales() alone is used, which used to miss
         //    every owner-rung-up sale outright.
-        $query = Store::with(['user.subscriptions', 'user.accountManager', 'user.registeredBy', 'statusSnapshot'])
+        $query = Store::with(['user.subscriptions', 'user.accountManager', 'user.registeredBy'])
             ->addSelect(['total_revenue' => self::revenueSubquery()]);
+        StoreStatusListFields::withSnapshots($query);
 
         if ($filters->archived === 'only') {
             $query->onlyTrashed();

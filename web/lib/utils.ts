@@ -21,10 +21,11 @@ export function calculateDiscountPercent(monthlyPrice: number, yearlyPrice: numb
  * spreadsheet formula injection: Excel/Sheets execute a cell starting with
  * `=`, `+`, `-` or `@`, so those get a leading apostrophe.
  */
+export const neutralizeCell = (text: string): string => (/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
+
 export function escapeCsvCell(value: unknown): string {
   const text = value === null || value === undefined ? "" : String(value);
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return `"${neutralizeCell(text).replace(/"/g, '""')}"`;
 }
 
 export function capitalizeFirstLetter(str: string | undefined | null): string {

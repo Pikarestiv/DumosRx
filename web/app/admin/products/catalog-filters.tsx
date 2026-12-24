@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,9 +25,10 @@ interface CatalogFiltersBarProps {
   searchInput: string;
   onSearchChange: (value: string) => void;
   onChange: (patch: Partial<CatalogFilters>) => void;
+  actions?: ReactNode;
 }
 
-export function CatalogFiltersBar({ filters, searchInput, onSearchChange, onChange }: CatalogFiltersBarProps) {
+export function CatalogFiltersBar({ filters, searchInput, onSearchChange, onChange, actions }: CatalogFiltersBarProps) {
   return (
     <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
       <div className="relative w-full sm:max-w-sm">
@@ -68,6 +70,7 @@ export function CatalogFiltersBar({ filters, searchInput, onSearchChange, onChan
           ))}
         </SelectContent>
       </Select>
+      {actions}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useAdminCatalogList, useAdminCatalogMissingCounts, useCatalogData } fro
 import type { CatalogFamilyRow, CatalogFilters } from "@/lib/types/admin-catalog";
 import { CatalogFiltersBar } from "./catalog-filters";
 import { CatalogPagination } from "./catalog-pagination";
+import { CatalogExportButton } from "./export-dialog";
 import { CatalogEmpty, CatalogEmptyCatalog, CatalogError, CatalogSkeleton } from "./catalog-states";
 import { CatalogTable } from "./catalog-table";
 import { MissingCards } from "./missing-cards";
@@ -46,7 +47,13 @@ export function CatalogTab({ filters, searchInput, onSearchChange, onFilters, on
       <MissingCards counts={counts.data} active={filters.missing} onSelect={(missing) => onFilters({ missing })} />
 
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <CatalogFiltersBar filters={filters} searchInput={searchInput} onSearchChange={onSearchChange} onChange={onFilters} />
+        <CatalogFiltersBar
+          filters={filters}
+          searchInput={searchInput}
+          onSearchChange={onSearchChange}
+          onChange={onFilters}
+          actions={<CatalogExportButton filters={filters} total={list.data?.total} />}
+        />
         <SelectionBar selected={selected} onClear={() => setSelected(new Map())} />
         <div
           data-testid="catalog-results"

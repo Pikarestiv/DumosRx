@@ -6,7 +6,7 @@ use Illuminate\Support\Str;
 
 class CatalogNameHints
 {
-    public const EXTRA_FORMS = [
+    private const EXTRA_FORMS = [
         'syr' => 'syrup', 'oint' => 'ointment', 'gel' => 'gel', 'gels' => 'gel', 'lotion' => 'lotion', 'lotions' => 'lotion',
         'spray' => 'spray', 'sprays' => 'spray', 'suppository' => 'suppository', 'suppositories' => 'suppository',
     ];

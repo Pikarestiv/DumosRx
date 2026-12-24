@@ -50,9 +50,14 @@ class StoreOperatingStatus
         ];
     }
 
-    public function salesCountSince(Store $store, CarbonInterface $since): int
+    /** @return array{count: int, amount: float} */
+    public function salesSince(Store $store, CarbonInterface $since): array
     {
-        return $this->sales($store, now())->where('created_at', '>=', $since)->count();
+        $row = $this->sales($store, now())->where('created_at', '>=', $since)
+            ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM(total_amount), 0) as amount')
+            ->first();
+
+        return ['count' => (int) ($row->sales_count ?? 0), 'amount' => (float) ($row->amount ?? 0)];
     }
 
     public function timezone(Store $store): string

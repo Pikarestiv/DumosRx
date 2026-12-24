@@ -827,6 +827,43 @@ in. Manual plan activations (`activate-plan` on a store or a user) record the
 store's currency, or NGN for an owner with no store (A-500). Rows recorded as
 NGN before that are left as they are.
 
+**Row fields for the redesigned list (phase 5, additive).** `getStores()`
+composes `app/Services/Admin/StoreList/`: `StoreListQuery` (filters, search,
+sort), `StoreListRow` (the payload) and `PhoneSearch` (pure). Beside the old
+fields, which stay for export and old admin bundles (`plan` is still the
+latest subscription's name string, `stores` is still 1), each row has
+`location`, `owner_id`, `owner_phone` (the owner's phone, else the store's,
+O9), `owner_whatsapp` (international digits from that phone and the store
+currency's calling code, null when there is no phone or no known code),
+`owner_has_email`, `owner_store_count` (the owner's unarchived stores),
+`products_count` and `sales_30d_count`, plus `subscription: {name, state,
+is_trial, ends_at, overdue_days}`, resolved live per row by
+`SubscriptionService::effectiveSubscriptionWithState()` (a lapsed owner
+shows their latest subscription's name and end; `overdue_days` is whole days
+past `ends_at` for `in_grace`/`lapsed` only). The plan's suggested
+`plan: {…}` object was renamed `subscription` because `plan` already carries
+a string old bundles read. Super_admin only: `revenue` (all time),
+`sales_30d_amount` and `stock_at_cost`, formatted in the store's currency.
+`products_count`, `sales_30d_*` and `stock_at_cost` come from the snapshot
+(null until its first refresh after the `000011` migration), so they are as
+late as the status (see "How late the list can be"); sales use the status's
+own sales rule (voided out, legacy null-`store_id` rows by staff, and by the
+owner only for their oldest store), stock is `SUM(quantity × cost_price)` over
+live batches of live products, the same definition as the fleet stock value.
+`operating_status` also carries `contact_at`, `last_sale_at` and
+`stuck_changes`.
+
+**Search** matches the store name, id, `stores.device_id`, `location`,
+`address`, any `user_devices.device_id` registered to the store (a second
+till), and the owner's first name, last name and email. A term made only of
+digits and `+ - ( ) .` spaces with at least 6 digits is also a phone search:
+`PhoneSearch::digits()` strips a `+`/`00` calling code (NGN 234, XAF 237, GHS
+233, KES 254, ZAR 27), or a leading trunk `0`, or an unprefixed calling code
+when the term has 11+ digits, and the rest is matched with `LIKE` against the
+digits of the owner's and the store's phone (a portable `REPLACE` chain, so
+MySQL and SQLite agree). A term with letters (a store or device id) is never a
+phone search.
+
 **Store status on list rows.** Each store row has `operating_status:
 {key, label, display_label, needs_rank, computed_at} | null`, read only from
 the eager-loaded `statusSnapshot` (null until the store's first refresh); the
@@ -893,6 +930,15 @@ other soft-deleting table) must add that filter explicitly**; prefer Eloquent
 unless a correlated subquery forces the builder. The third revenue site,
 `AdminPlatformService::summary()`, uses Eloquent `Sale::sum()` and already
 agrees. Pinned by `tests/Feature/Admin/AdminStoreSearchAndMetricsTest.php`.
+
+`revenueSubquery()` is a correlated subquery rather than `withSum('sales')`
+for two reasons. It applies no `payment_status` filter, like every other
+revenue figure (the platform total and the owner's dashboard); filtering to
+`completed` silently dropped pending and part-paid credit sales. And it
+matches `sales.store_id` when present, falling back to the legacy cashier
+match (the store's staff or its owner) only for rows synced before that
+column existed, which `Store::sales()` alone would miss for every
+owner-rung sale.
 
 ## Admin auth architecture (redesigned 2026-08-26)
 
@@ -3504,8 +3550,12 @@ instead (A-511, DEC-49).
 `stores` so a refresh never moves `stores.updated_at`/`_version`. It holds what
 the list reads: `operating_status`, `sync_level`, `needs_rank`,
 `stuck_changes`, `attention_devices` (stuck + red + amber devices),
-`sales_30d_count` (the status's own sales rule), `contact_at`, `last_sale_at`,
-`computed_at`, all written from PHP `now()` in UTC. The list and its counts must
+`sales_30d_count` and `sales_30d_amount` (the status's own sales rule),
+`products_count`, `stock_at_cost`, `contact_at`, `last_sale_at`,
+`computed_at`, all written from PHP `now()` in UTC. The three list figures
+arrive in migration `2026_12_24_000011`; until it runs
+`StoreStatusListFields::hasListFigures()` (a memoised `hasColumn`) keeps the
+writer from writing them, so refreshes keep working. The list and its counts must
 read only this table, never the live functions per row (about 20 queries a
 store). `StoreStatusSnapshotWriter` writes it: `refresh()`, `refreshForOwner()`
 (every store of the owner, archived included), `refreshIfDue()` (no row, or

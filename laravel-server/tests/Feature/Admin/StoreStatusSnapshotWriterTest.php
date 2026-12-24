@@ -9,9 +9,12 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\AdminStoreDeletionService;
 use App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Once;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -114,6 +117,18 @@ class StoreStatusSnapshotWriterTest extends TestCase
             ['2026-12-24 11:00:00', '2026-12-22 12:00:00', '2026-12-24 12:00:00'],
             [$raw->contact_at, $raw->last_sale_at, $raw->computed_at],
         );
+    }
+
+    #[Test]
+    public function a_refresh_still_writes_before_the_list_figures_migration_has_run(): void
+    {
+        $store = $this->store($this->owner());
+        Schema::table('store_status_snapshots', fn (Blueprint $table) => $table->dropColumn(['sales_30d_amount', 'products_count', 'stock_at_cost']));
+        Once::flush();
+
+        $this->writer()->refresh($store);
+
+        $this->assertSame('quiet', DB::table('store_status_snapshots')->where('store_id', $store->id)->value('operating_status'));
     }
 
     #[Test]

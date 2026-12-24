@@ -19,6 +19,11 @@ final class StoreStatusListFields
         return once(fn () => Schema::hasTable('store_status_snapshots'));
     }
 
+    public static function hasListFigures(): bool
+    {
+        return once(fn () => Schema::hasColumn('store_status_snapshots', 'stock_at_cost'));
+    }
+
     /** @param Builder<Store> $query */
     public static function withSnapshots(Builder $query): void
     {
@@ -39,7 +44,7 @@ final class StoreStatusListFields
             ->orderBy('stores.id');
     }
 
-    /** @return array{key: string, label: string, display_label: string, needs_rank: int, computed_at: string}|null */
+    /** @return array{key: string, label: string, display_label: string, needs_rank: int, contact_at: ?string, last_sale_at: ?string, stuck_changes: int, computed_at: string}|null */
     public static function row(Store $store): ?array
     {
         $snapshot = $store->relationLoaded('statusSnapshot') ? $store->statusSnapshot : null;
@@ -55,6 +60,9 @@ final class StoreStatusListFields
             'label' => $label,
             'display_label' => $store->isSuspended() ? Store::STATUS_SUSPENDED : $label,
             'needs_rank' => $snapshot->needs_rank,
+            'contact_at' => $snapshot->contact_at?->toIso8601String(),
+            'last_sale_at' => $snapshot->last_sale_at?->toIso8601String(),
+            'stuck_changes' => $snapshot->stuck_changes,
             'computed_at' => $snapshot->computed_at->toIso8601String(),
         ];
     }

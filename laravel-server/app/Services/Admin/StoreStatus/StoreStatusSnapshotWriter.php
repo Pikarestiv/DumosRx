@@ -81,6 +81,7 @@ class StoreStatusSnapshotWriter
         $sync = $this->syncState->forStore($store, $inputs);
         $status = $this->status->forStore($store, $inputs, $sync);
         $counts = $sync['counts'];
+        $sales = $this->status->salesSince($store, $now->copy()->subDays((int) config('store_status.sales_count_days')));
 
         return [
             'operating_status' => $status['key'],
@@ -88,10 +89,29 @@ class StoreStatusSnapshotWriter
             'needs_rank' => $this->needsRank($store, $status['key'], $inputs['contact_at'], $now),
             'stuck_changes' => $counts['stuck_changes'],
             'attention_devices' => $counts['stuck_devices'] + $counts['red_devices'] + $counts['amber_devices'],
-            'sales_30d_count' => $this->status->salesCountSince($store, $now->copy()->subDays((int) config('store_status.sales_count_days'))),
+            'sales_30d_count' => $sales['count'],
             'contact_at' => $inputs['contact_at'],
             'last_sale_at' => $status['last_sale_at'] === null ? null : Carbon::parse($status['last_sale_at'])->utc(),
             'computed_at' => $now,
+        ] + $this->listFigures($store, $sales['amount']);
+    }
+
+    /** @return array<string, mixed> */
+    private function listFigures(Store $store, float $salesAmount): array
+    {
+        if (! StoreStatusListFields::hasListFigures()) {
+            return [];
+        }
+
+        $products = DB::table('products')->where('store_id', $store->id)->whereNull('deleted_at');
+
+        return [
+            'sales_30d_amount' => $salesAmount,
+            'products_count' => (clone $products)->count(),
+            'stock_at_cost' => (float) DB::table('stock_batches')
+                ->joinSub($products->select('id'), 'live_products', 'live_products.id', '=', 'stock_batches.product_id')
+                ->whereNull('stock_batches.deleted_at')
+                ->sum(DB::raw('stock_batches.quantity * stock_batches.cost_price')),
         ];
     }
 

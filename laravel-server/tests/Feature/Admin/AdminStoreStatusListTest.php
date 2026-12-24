@@ -110,7 +110,7 @@ class AdminStoreStatusListTest extends TestCase
         $rows = collect($this->list()->json('data'))->keyBy('name');
 
         $this->assertSame(
-            ['key' => 'selling', 'label' => 'Selling', 'display_label' => 'Selling', 'needs_rank' => 4, 'computed_at' => now()->subMinutes(4)->toIso8601String()],
+            ['key' => 'selling', 'label' => 'Selling', 'display_label' => 'Selling', 'needs_rank' => 4, 'contact_at' => null, 'last_sale_at' => null, 'stuck_changes' => 0, 'computed_at' => now()->subMinutes(4)->toIso8601String()],
             $rows['Cached selling']['operating_status'],
         );
         $this->assertSame(['quiet', 'Quiet', 'Suspended'], [

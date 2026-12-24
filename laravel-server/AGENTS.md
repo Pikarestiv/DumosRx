@@ -3455,6 +3455,17 @@ count. Today is never a missed day. Admin state (`stores.status`, archive) is
 deliberately not folded in; the status is still computed for a suspended
 store, and the list phase shows Suspended in its place (owner ruling O3).
 
+**Store detail (`GET /admin/stores/{id}`).** `operating_status`
+(`{key, label, contact_at, last_sale_at, stuck_changes, computed_at}`) is
+computed live for every caller with `view_platform_data`.
+`operational_metrics.sync_state` (`level, tone, label, badge, counts,
+contact_at, last_sync_at, table_check_blind_spot`) is added only when the
+caller has `view_platform_health`, the Sync tab's own gate. Both come from one
+`StoreSyncState::inputs()` load, resolved once. `operational_metrics.sync_health`
+(the old recency string: Healthy/Stale/Dormant/Never synced) is
+**deprecated** but unchanged for admin bundles still open on the old web
+build; retire it one release after the web reads `sync_state` (A-511).
+
 **Cache (`store_status_snapshots`).** A server-only table, one row per store
 (`store_id` primary key, cascade on delete), never synced and kept off
 `stores` so a refresh never moves `stores.updated_at`/`_version`. It holds what

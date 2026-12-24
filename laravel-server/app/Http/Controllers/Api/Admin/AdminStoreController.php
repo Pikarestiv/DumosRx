@@ -168,7 +168,7 @@ class AdminStoreController extends AdminBaseController
     {
         return $this->withErrorResponse('Store Detail', 'Failed to fetch store detail', function () use ($request, $detailService, $id) {
             $includeRevenue = (bool) $request->user()?->hasRole('super_admin');
-            $data = $detailService->getStoreDetail($id, $includeRevenue);
+            $data = $detailService->getStoreDetail($id, $includeRevenue, (bool) $request->user()?->hasPermission('view_platform_health'));
             if ($data === null) {
                 return response()->json(['error' => 'Store not found'], 404);
             }

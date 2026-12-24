@@ -9,6 +9,8 @@ use App\Models\Storefront;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
+use App\Services\Admin\StoreStatus\StoreOperatingStatus;
+use App\Services\Admin\StoreStatus\StoreSyncState;
 use App\Services\SubscriptionService;
 use App\Services\Storefront\StorefrontEntitlements;
 use App\Support\CurrencyTotals;
@@ -38,9 +40,11 @@ class AdminStoreDetailService
         private AdminStoreMetricsService $metricsService,
         private AdminStoreOperationalMetricsService $operationalMetricsService,
         private StorefrontEntitlements $entitlements,
+        private StoreSyncState $syncState,
+        private StoreOperatingStatus $operatingStatus,
     ) {}
 
-    public function getStoreDetail(string $storeId, bool $includeRevenue = false): ?array
+    public function getStoreDetail(string $storeId, bool $includeRevenue = false, bool $includeSyncState = false): ?array
     {
         $store = Store::withTrashed()
             ->with(['user'])
@@ -56,6 +60,12 @@ class AdminStoreDetailService
         $manager = AccountManagerController::resolveFor($owner);
         $lastSyncAt = $this->operationalMetricsService->clampToNow($store->last_sync_at);
         $operationalMetrics = $this->operationalMetricsService->operationalMetrics($store);
+        $syncInputs = $this->syncState->inputs($store);
+        $syncState = $this->syncState->forStore($store, $syncInputs);
+
+        if ($includeSyncState) {
+            $operationalMetrics['sync_state'] = $syncState;
+        }
 
         $payload = [
             'id' => $store->id,
@@ -131,6 +141,7 @@ class AdminStoreDetailService
             'deletion_reason' => $store->deletion_reason,
             'counts' => $this->countsPayload($store, $operationalMetrics),
             'operational_metrics' => $operationalMetrics,
+            'operating_status' => $this->operatingStatus->forStore($store, $syncInputs, $syncState),
             'recent_activity' => $this->recentActivity($store->id),
         ];
 

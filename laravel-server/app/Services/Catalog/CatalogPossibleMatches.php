@@ -98,7 +98,7 @@ class CatalogPossibleMatches
             array_merge($differences['family'] ?? [], $differences['variant'] ?? []),
             fn ($field) => is_string($field) && $field !== 'split',
         )));
-
+        $missing = array_values(array_filter($fields, fn (string $field) => str_ends_with($field, '_missing')));
         return [
             'observation_id' => $row->observation_id,
             'store_id' => $row->store_id,
@@ -117,7 +117,8 @@ class CatalogPossibleMatches
             'manufacturer' => $row->manufacturer,
             'candidate_family_ids' => $differences['candidate_family_ids'] ?? [],
             'candidate_variant_ids' => $differences['candidate_variant_ids'] ?? [],
-            'differing_fields' => $fields,
+            'differing_fields' => array_values(array_diff($fields, $missing)),
+            'missing_fields' => array_map(fn (string $field) => substr($field, 0, -strlen('_missing')), $missing),
             'derived_strength' => $differences['derived_strength'] ?? null,
             'derived_form' => $differences['derived_form'] ?? null,
         ];

@@ -108,4 +108,26 @@ describe("admin New password dialog", () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
   });
+
+  it("still confirms and closes when the response has neither a password nor an email", async () => {
+    request.mockResolvedValue({ message: "Password reset forced successfully" } as never);
+    const user = userEvent.setup();
+    const { onOpenChange } = renderDialog({ ...owner, email: "" });
+
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Reset link sent"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("sends one link when the button is double-clicked", async () => {
+    request.mockReturnValue(new Promise(() => {}) as never);
+    const user = userEvent.setup();
+    renderDialog();
+
+    await user.dblClick(screen.getByRole("button", { name: "Send reset link" }));
+
+    expect(request).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send reset link" })).toBeDisabled());
+  });
 });

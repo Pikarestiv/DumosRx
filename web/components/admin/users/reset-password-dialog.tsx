@@ -19,10 +19,11 @@ export function ResetPasswordDialog({
   resetPasswordMutation,
 }: BaseDialogProps & { resetPasswordMutation: ReturnType<typeof useResetUserPasswordMutation> }) {
   const handlePasswordReset = () => {
-    if (!selectedUser) return;
+    if (!selectedUser || resetPasswordMutation.isPending) return;
     resetPasswordMutation.mutate(selectedUser.id, {
       onSuccess: (res) => {
-        toast.success(`Reset link sent to ${res.email ?? selectedUser.email}`);
+        const sentTo = res?.email || selectedUser.email;
+        toast.success(sentTo ? `Reset link sent to ${sentTo}` : "Reset link sent");
         onOpenChange(false);
         setSelectedUser(null);
       },

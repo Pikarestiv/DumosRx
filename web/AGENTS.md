@@ -1469,7 +1469,10 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   `null` now; do not bring back a copy-the-password screen. The recipient wording
   follows the target: `is_store_owner` "the owner", else a `store_id` "this
   staff member", else "them". Because the old password stays valid until the
-  link is used, the copy points to Deactivate Account for a compromised login. A 422 (user has no
+  link is used, the copy points to Deactivate Account for a compromised login. The toast falls
+  back to the selected user's email, then to plain "Reset link sent", and a
+  pending request ignores further clicks so a double-click sends one link
+  (a second link would silently replace the first token). A 422 (user has no
   email) surfaces the server message in the error toast. Server side:
   `laravel-server/AGENTS.md` "Admin "New password": a reset link, never a
   password".

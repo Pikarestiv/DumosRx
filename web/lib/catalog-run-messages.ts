@@ -29,14 +29,21 @@ export const CATALOG_RUN_ACTION_INFO: readonly CatalogRunActionInfo[] = [
     confirmText: "This adds catalog entries from the NAFDAC list. It can be undone only from the server command line.",
   },
   { action: "refresh", label: "Refresh from stores", family: "refresh", confirmTitle: "Refresh from stores?", confirmText: READS_STORES },
-  { action: "reconcile", label: "Reconcile stores", family: "refresh", confirmTitle: "Reconcile stores?", confirmText: READS_STORES },
+  {
+    action: "reconcile",
+    label: "Reconcile stores",
+    family: "refresh",
+    confirmTitle: "Reconcile stores?",
+    confirmText:
+      "This re-reads every product from every store and marks products no longer in a store as removed. It never changes a store.",
+  },
   {
     action: "rebuild",
     label: "Rebuild matches",
     family: "refresh",
     confirmTitle: "Rebuild matches?",
     confirmText:
-      "This re-matches every observed store product. The Possible matches counts and store counts will be incomplete until it finishes.",
+      "This re-matches every observed store product. The Possible matches counts and store counts will be incomplete until it finishes, and on finish it archives auto-created variants and families left without matches.",
   },
 ];
 
@@ -46,6 +53,10 @@ export const CATALOG_REBUILD_WARNING = "Matches are being rebuilt. Counts below 
 export const CATALOG_CONNECTION_LOST = "Connection lost. Press Continue to resume.";
 export const CATALOG_GENERIC_FAILURE = "The run could not continue. Press Continue to try again.";
 export const CATALOG_UNKNOWN_FAILURE = "The run failed. Try again.";
+export const CATALOG_ANOTHER_WINDOW = "Another window is running this. Press Continue to check again.";
+export const CATALOG_RUN_GONE = "This run no longer exists. Start it again.";
+export const CATALOG_FORBIDDEN = "You do not have access to run this.";
+export const CATALOG_REFUSED = "The server refused this run. Try again later.";
 export const CATALOG_ABANDONED = "This run stopped before it finished. Run it again.";
 
 export function catalogRunErrorMessage(code: string | null): string {

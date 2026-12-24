@@ -16,7 +16,7 @@ export function CatalogDataPanel({ open, onOpenChange }: CatalogDataPanelProps) 
   const runner = useCatalogRunner();
   const data = runner.data.data;
   const rebuildWarning =
-    (runner.isRunning && runner.action === "rebuild") || data?.last_runs.rebuild?.status === "abandoned";
+    (runner.isRunning && runner.action === "rebuild") || ["abandoned", "failed"].includes(data?.last_runs.rebuild?.status ?? "");
 
   return (
     <section aria-label="Catalog data" className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:p-6">

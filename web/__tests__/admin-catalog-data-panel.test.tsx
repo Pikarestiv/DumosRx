@@ -204,8 +204,8 @@ describe("catalog data panel", () => {
     );
     await runAction("Import NAFDAC");
     const bar = await screen.findByRole("progressbar", { name: "Import NAFDAC progress" });
-    expect(bar).toHaveAttribute("data-indeterminate", "true");
     expect(bar).not.toHaveAttribute("aria-valuenow");
+    expect(bar).not.toHaveAttribute("aria-valuetext");
   });
 
   it("shows a determinate bar with processed of total", async () => {
@@ -217,10 +217,10 @@ describe("catalog data panel", () => {
       String(url).includes("/step") ? new Promise(() => undefined) : original(url, init as never),
     );
     await runAction("Import NAFDAC");
-    const bar = await screen.findByRole("progressbar", { name: "Import NAFDAC progress" });
-    expect(bar).toHaveAttribute("aria-valuenow", "25");
-    expect(bar).toHaveAttribute("data-indeterminate", "false");
-    expect(screen.getByText("3000 of 12000")).toBeInTheDocument();
+    await screen.findByRole("progressbar", { name: "Import NAFDAC progress" });
+    await waitFor(() => expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25"));
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "3,000 of 12,000");
+    expect(screen.getByText("3,000 of 12,000")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Refresh from stores" })).toBeDisabled();
   });
 

@@ -4,6 +4,8 @@ import { CATALOG_REBUILD_WARNING, catalogActionLabel } from "@/lib/catalog-run-m
 import type { CatalogRunOutcome, CatalogRunProgress } from "@/lib/hooks/use-catalog-runner";
 import type { CatalogRunAction } from "@/lib/types/admin-catalog";
 
+const fmt = (n: number) => n.toLocaleString("en-US");
+
 interface CatalogRunStatusProps {
   action: CatalogRunAction | null;
   isRunning: boolean;
@@ -28,17 +30,23 @@ export function CatalogRunStatus({ action, isRunning, progress, paused, outcome,
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm font-medium text-slate-700 dark:text-slate-200">
             <span>{label}</span>
-            <span>{progress && progress.total !== null ? `${progress.processed} of ${progress.total}` : "Working"}</span>
+            <span>{progress && progress.total !== null ? `${fmt(progress.processed)} of ${fmt(progress.total)}` : "Working"}</span>
           </div>
-          <Progress
-            aria-label={`${label} progress`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={indeterminate ? undefined : progress?.percent ?? 0}
-            data-indeterminate={indeterminate}
-            value={indeterminate ? 100 : progress?.percent ?? 0}
-            className={indeterminate ? "h-2 animate-pulse" : "h-2"}
-          />
+          {indeterminate ? (
+            <div role="progressbar" aria-label={`${label} progress`} className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+              <div className="h-full w-2/5 animate-pulse rounded-full bg-primary" />
+            </div>
+          ) : (
+            <Progress
+              aria-label={`${label} progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress?.percent ?? 0}
+              aria-valuetext={`${fmt(progress?.processed ?? 0)} of ${fmt(progress?.total ?? 0)}`}
+              value={progress?.percent ?? 0}
+              className="h-2"
+            />
+          )}
         </div>
       )}
       {paused && (

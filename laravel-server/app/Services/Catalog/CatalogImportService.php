@@ -17,40 +17,69 @@ class CatalogImportService
 {
     private const FAMILY_FIELDS = ['brand', 'generic_name', 'strength', 'dosage_form'];
 
+    public const CHUNK = 500;
+
     public function importSuggestions(string $path): CatalogImport
     {
-        $seed = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
-
-        return $this->run('suggestions', function (CatalogImport $import, CatalogStrengthSanity $sanity) use ($seed): void {
-            foreach ($seed['products'] as $product) {
-                $this->ingest($import, $sanity, 'Suggestions', [
-                    'brand' => $product['name'],
-                    'generic_name' => $product['generic_name'] ?? null,
-                    'strength' => $product['strength'] ?? null,
-                    'dosage_form' => $product['dosage_form'] ?? null,
-                    'manufacturer' => $product['manufacturer'] ?? null,
-                ]);
-            }
-        });
+        return $this->drain(fn (?CatalogImport $import, ?array $cursor) => $this->importSuggestionsBatch($import, $cursor, INF, $path));
     }
 
     public function importNafdac(): CatalogImport
     {
-        return $this->run('nafdac', function (CatalogImport $import, CatalogStrengthSanity $sanity): void {
-            NafdacProduct::query()->chunkById(500, function ($chunk) use ($import, $sanity): void {
-                foreach ($chunk as $row) {
-                    $this->ingest($import, $sanity, 'NAFDAC', [
-                        'brand' => $row->product_name,
-                        'generic_name' => $row->active_ingredients,
-                        'strength' => $row->strength,
-                        'dosage_form' => $row->dosage_form,
-                        'manufacturer' => $row->manufacturer_name,
-                        'pack_size' => $row->pack_size,
-                        'nafdac_number' => $row->registration_number,
-                        'greenbook_product_id' => (string) $row->greenbook_product_id,
-                    ]);
+        return $this->drain(fn (?CatalogImport $import, ?array $cursor) => $this->importNafdacBatch($import, $cursor, INF));
+    }
+
+    public function importSuggestionsBatch(?CatalogImport $import, ?array $cursor, float $budgetSeconds, ?string $path = null, int $chunk = self::CHUNK): BatchResult
+    {
+        $seed = json_decode((string) file_get_contents($path ?? database_path('seeders/data/suggestions.json')), true, flags: JSON_THROW_ON_ERROR);
+        $rows = array_map(fn (array $product) => [
+            'brand' => $product['name'],
+            'generic_name' => $product['generic_name'] ?? null,
+            'strength' => $product['strength'] ?? null,
+            'dosage_form' => $product['dosage_form'] ?? null,
+            'manufacturer' => $product['manufacturer'] ?? null,
+        ], $seed['products']);
+        $offset = (int) ($cursor['offset'] ?? 0);
+
+        return $this->batch($import, 'suggestions', count($rows), function (CatalogImport $import, CatalogStrengthSanity $sanity) use ($rows, $offset, $budgetSeconds, $chunk): array {
+            foreach (array_slice($rows, 0, $offset) as $row) {
+                $this->warm($sanity, $row);
+            }
+            $deadline = BatchResult::deadline($budgetSeconds);
+            $position = $offset;
+            do {
+                foreach (array_slice($rows, $position, $chunk) as $row) {
+                    $this->ingest($import, $sanity, 'Suggestions', $row);
                 }
-            }, 'greenbook_product_id');
+                $position = min($position + $chunk, count($rows));
+            } while ($position < count($rows) && ! BatchResult::expired($deadline));
+
+            return [$position, ['offset' => $position], $position >= count($rows)];
+        });
+    }
+
+    public function importNafdacBatch(?CatalogImport $import, ?array $cursor, float $budgetSeconds, int $chunk = self::CHUNK): BatchResult
+    {
+        $after = isset($cursor['after']) ? (int) $cursor['after'] : null;
+
+        return $this->batch($import, 'nafdac', NafdacProduct::count(), function (CatalogImport $import, CatalogStrengthSanity $sanity) use ($after, $budgetSeconds, $chunk): array {
+            if ($after !== null) {
+                NafdacProduct::where('greenbook_product_id', '<=', $after)->lazyById(1000, 'greenbook_product_id')
+                    ->each(fn (NafdacProduct $row) => $this->warm($sanity, $this->nafdacRow($row)));
+            }
+            $deadline = BatchResult::deadline($budgetSeconds);
+            do {
+                $rows = NafdacProduct::query()->when($after !== null, fn ($q) => $q->where('greenbook_product_id', '>', $after))
+                    ->orderBy('greenbook_product_id')->limit($chunk)->get();
+                foreach ($rows as $row) {
+                    $this->ingest($import, $sanity, 'NAFDAC', $this->nafdacRow($row));
+                }
+                $after = $rows->last()->greenbook_product_id ?? $after;
+                $done = $rows->count() < $chunk;
+            } while (! $done && ! BatchResult::expired($deadline));
+            $processed = $after === null ? 0 : NafdacProduct::where('greenbook_product_id', '<=', $after)->count();
+
+            return [$processed, ['after' => $after], $done];
         });
     }
 
@@ -69,22 +98,59 @@ class CatalogImportService
         rescue(fn () => CatalogMissingCounts::refresh());
     }
 
-    private function run(string $source, callable $work): CatalogImport
+    private function drain(callable $batch): CatalogImport
     {
-        $import = CatalogImport::create(['source' => $source, 'status' => 'running']);
+        $import = null;
+        $cursor = null;
+        do {
+            $result = $batch($import, $cursor);
+            $cursor = $result->nextCursor;
+            $import ??= CatalogImport::findOrFail($cursor['import_id']);
+        } while (! $result->done);
+
+        return $import->refresh();
+    }
+
+    private function batch(?CatalogImport $import, string $source, int $total, callable $work): BatchResult
+    {
+        $import ??= CatalogImport::create(['source' => $source, 'status' => 'running']);
+        $before = $import->rows()->count();
 
         try {
-            $work($import, new CatalogStrengthSanity);
+            [$processed, $cursor, $done] = $work($import, new CatalogStrengthSanity);
         } catch (Throwable $e) {
             $import->update(['status' => 'failed']);
 
             throw $e;
         }
 
-        $import->update(['status' => 'completed']);
-        rescue(fn () => CatalogMissingCounts::refresh());
+        if ($done) {
+            $import->update(['status' => 'completed']);
+            rescue(fn () => CatalogMissingCounts::refresh());
+        }
 
-        return $import;
+        return new BatchResult($processed, $total, ['import_id' => $import->id, ...$cursor], $done, ['records' => $import->rows()->count() - $before]);
+    }
+
+    private function nafdacRow(NafdacProduct $row): array
+    {
+        return [
+            'brand' => $row->product_name,
+            'generic_name' => $row->active_ingredients,
+            'strength' => $row->strength,
+            'dosage_form' => $row->dosage_form,
+            'manufacturer' => $row->manufacturer_name,
+            'pack_size' => $row->pack_size,
+            'nafdac_number' => $row->registration_number,
+            'greenbook_product_id' => (string) $row->greenbook_product_id,
+        ];
+    }
+
+    private function warm(CatalogStrengthSanity $sanity, array $row): void
+    {
+        if (trim((string) $row['brand']) !== '') {
+            $sanity->check($row);
+        }
     }
 
     private function ingest(CatalogImport $import, CatalogStrengthSanity $sanity, string $source, array $row): void

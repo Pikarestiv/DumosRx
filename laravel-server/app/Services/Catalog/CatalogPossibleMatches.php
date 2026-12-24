@@ -10,18 +10,22 @@ class CatalogPossibleMatches
 {
     public const PER_PAGE = 50;
 
-    private const COLUMNS = [
-        'm.observation_id', 'm.confidence', 'm.differences', 'o.store_id', 'o.store_product_id', 'o.name', 'o.generic_name',
-        'o.strength', 'o.dosage_form', 'o.pack_size', 'o.barcode', 'o.nafdac_number', 'o.manufacturer',
-        's.name as store_name', 's.currency', 'o.selling_price',
-    ];
+    /** @return list<mixed> */
+    private function columns(): array
+    {
+        return [
+            'm.observation_id', 'm.confidence', 'm.differences', 'o.store_id', 'o.store_product_id', 'o.name', 'o.generic_name',
+            'o.strength', 'o.dosage_form', 'o.pack_size', 'o.barcode', 'o.nafdac_number', 'o.manufacturer',
+            DB::raw(CatalogPriceStats::CURRENCY_OF_ROW.' as currency'), 's.name as store_name', 'o.selling_price',
+        ];
+    }
 
     public function paginate(int $page, int $perPage = self::PER_PAGE): LengthAwarePaginator
     {
         $paginator = $this->review($this->base())
             ->orderByRaw("case m.confidence when 'conflict' then 0 when 'possible' then 1 else 2 end")
             ->orderBy('m.observation_id')
-            ->paginate($perPage, self::COLUMNS, 'page', max(1, $page));
+            ->paginate($perPage, $this->columns(), 'page', max(1, $page));
 
         return $paginator->setCollection(collect($this->withCandidates($paginator->getCollection()->map(fn ($row) => self::row($row))->all())));
     }
@@ -44,7 +48,7 @@ class CatalogPossibleMatches
         return $this->base()->whereIn('m.confidence', ['possible', 'conflict'])
             ->whereJsonContains('m.differences->candidate_family_ids', $familyId)
             ->orderByRaw("case m.confidence when 'conflict' then 0 else 1 end")->orderBy('m.observation_id')
-            ->limit(self::PER_PAGE)->get(self::COLUMNS)->map(fn ($row) => self::row($row))->pipe(fn ($rows) => $this->withCandidates($rows->all()));
+            ->limit(self::PER_PAGE)->get($this->columns())->map(fn ($row) => self::row($row))->pipe(fn ($rows) => $this->withCandidates($rows->all()));
     }
 
     /**

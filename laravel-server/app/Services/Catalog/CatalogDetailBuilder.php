@@ -111,7 +111,7 @@ class CatalogDetailBuilder
         while (count($rows) < self::STORE_ROW_LIMIT) {
             $chunk = $this->base($variantIds)->where('o.id', '>', $after)->orderBy('o.id')->limit(self::CHUNK)
                 ->get(['m.variant_id', 'm.confidence', 'm.differences', 'm.observation_id', 'o.id as oid', 'o.store_id', 'o.store_product_id', 'o.name', 'o.generic_name',
-                    'o.strength', 'o.dosage_form', 'o.pack_size', 'o.barcode', 'o.nafdac_number', 'o.manufacturer', 'o.selling_price', 's.name as store_name', 's.currency', 's.is_demo']);
+                    'o.strength', 'o.dosage_form', 'o.pack_size', 'o.barcode', 'o.nafdac_number', 'o.manufacturer', 'o.selling_price', DB::raw(CatalogPriceStats::CURRENCY_OF_ROW.' as currency'), 's.name as store_name', 's.is_demo']);
             foreach ($chunk as $row) {
                 $mapped = CatalogPossibleMatches::row($row) + ['variant_id' => $row->variant_id, 'is_demo' => (bool) $row->is_demo];
                 if ($mapped['differing_fields'] !== [] && count($rows) < self::STORE_ROW_LIMIT) {

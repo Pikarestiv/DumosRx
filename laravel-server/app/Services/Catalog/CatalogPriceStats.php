@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\DB;
 
 class CatalogPriceStats
 {
+    public const CURRENCY = "coalesce(nullif(s.currency, ''), 'NGN')";
+
+    public const CURRENCY_OF_ROW = "case when s.id is null then null else coalesce(nullif(s.currency, ''), 'NGN') end";
+
     /**
      * @param  list<string>  $familyIds
      * @return array<string, list<array<string, mixed>>>
@@ -35,7 +39,7 @@ class CatalogPriceStats
             return [];
         }
 
-        return $this->summaries($this->base()->whereIn('m.variant_id', $variantIds)->groupBy('s.currency')->selectRaw($this->aggregates()))
+        return $this->summaries($this->base()->whereIn('m.variant_id', $variantIds)->groupBy(DB::raw(self::CURRENCY))->selectRaw($this->aggregates()))
             ->map(fn (array $row) => array_diff_key($row, ['owner_id' => 1]))->values()->all();
     }
 
@@ -46,13 +50,13 @@ class CatalogPriceStats
             return [];
         }
 
-        return $this->summaries($this->base()->whereIn($column, $ids)->groupBy($key, 's.currency')->selectRaw("{$key} as owner_id, ".$this->aggregates()))
+        return $this->summaries($this->base()->whereIn($column, $ids)->groupBy($key, DB::raw(self::CURRENCY))->selectRaw("{$key} as owner_id, ".$this->aggregates()))
             ->groupBy('owner_id')->map(fn ($rows) => $rows->map(fn (array $row) => array_diff_key($row, ['owner_id' => 1]))->values()->all())->all();
     }
 
     private function aggregates(): string
     {
-        return 's.currency, min(o.selling_price) as low, avg(o.selling_price) as mean, max(o.selling_price) as high, count(distinct o.store_id) as stores';
+        return self::CURRENCY.' as currency, min(o.selling_price) as low, sum(o.selling_price) as total, count(*) as observations, max(o.selling_price) as high, count(distinct o.store_id) as stores';
     }
 
     private function base(): Builder
@@ -61,8 +65,8 @@ class CatalogPriceStats
             ->join('catalog_variants as v', 'v.id', '=', 'm.variant_id')
             ->join('catalog_observations as o', 'o.id', '=', 'm.observation_id')
             ->join('stores as s', 's.id', '=', 'o.store_id')
-            ->whereNull('o.removed_at')->whereNotNull('o.selling_price')->where('s.is_demo', false)
-            ->orderBy('s.currency');
+            ->whereNull('o.removed_at')->where('o.selling_price', '>', 0)->where('s.is_demo', false)->whereNull('s.deleted_at')
+            ->orderByRaw(self::CURRENCY);
     }
 
     private function summaries(Builder $query)
@@ -71,7 +75,7 @@ class CatalogPriceStats
             'owner_id' => $row->owner_id ?? null,
             'currency' => $row->currency,
             'min' => self::money($row->low),
-            'avg' => self::money($row->mean),
+            'avg' => bcadd(bcdiv(self::money($row->total), (string) $row->observations, 10), '0.005', 2),
             'max' => self::money($row->high),
             'stores' => (int) $row->stores,
         ]);

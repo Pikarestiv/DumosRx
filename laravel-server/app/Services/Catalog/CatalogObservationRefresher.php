@@ -149,7 +149,7 @@ class CatalogObservationRefresher
             $fingerprint = CatalogFingerprint::for($identity);
             $current = $existing->get($product->id);
             $removed = $product->deleted_at !== null;
-            $price = $product->selling_price === null ? null : number_format((float) $product->selling_price, 2, '.', '');
+            $price = number_format((float) $product->selling_price, 2, '.', '');
 
             $row = [
                 'id' => (string) Str::uuid(),

@@ -40,7 +40,7 @@ class AdminCatalogControllerTest extends TestCase
         $owner = User::create(['first_name' => 'O', 'last_name' => 'A', 'email' => 'o@dumosrx.com', 'password' => bcrypt('x'), 'role' => 'store_owner']);
         $store = Store::create(['user_id' => $owner->id, 'name' => 'a', 'store_slug' => 'a', 'device_id' => 'WEB-a']);
         foreach (['12', '24'] as $pack) {
-            Product::create(['user_id' => $owner->id, 'store_id' => $store->id, 'name' => 'Panadol 500mg Tablets', 'generic_name' => 'Paracetamol', 'strength' => '500mg', 'dosage_form' => 'Tablet', 'pack_size' => $pack, 'selling_price' => 4321, 'default_cost_price' => 4321]);
+            Product::create(['user_id' => $owner->id, 'store_id' => $store->id, 'name' => 'Panadol 500mg Tablets', 'generic_name' => 'Paracetamol', 'strength' => '500mg', 'dosage_form' => 'Tablet', 'pack_size' => $pack, 'selling_price' => 4321, 'default_cost_price' => 7777]);
         }
         app(CatalogObservationRefresher::class)->refresh();
         [$pack12, $pack24] = [CatalogObservation::where('pack_size', '12')->sole(), CatalogObservation::where('pack_size', '24')->sole()];
@@ -303,6 +303,7 @@ class AdminCatalogControllerTest extends TestCase
             foreach ($keys as $key) {
                 $this->assertDoesNotMatchRegularExpression('/cost|stock|quantity|supplier/i', (string) $key, $path);
             }
+            $this->assertStringNotContainsString('7777', $this->getJson(self::BASE.$path)->getContent(), $path);
         }
     }
 

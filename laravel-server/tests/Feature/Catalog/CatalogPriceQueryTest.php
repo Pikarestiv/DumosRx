@@ -90,6 +90,56 @@ class CatalogPriceQueryTest extends TestCase
         $this->assertSame($this->row($family)['price'], $this->detail($family)['price']);
     }
 
+    public function test_zero_prices_do_not_count_as_prices(): void
+    {
+        $family = $this->family();
+        $variant = $this->variant($family);
+        foreach (['paid', 'unpriced'] as $name) {
+            $this->realStore($name);
+        }
+        $this->sell('paid', $variant, '100.00');
+        $this->sell('unpriced', $variant, '0.00');
+
+        $this->assertSame([['currency' => 'NGN', 'min' => '100.00', 'avg' => '100.00', 'max' => '100.00', 'stores' => 1]], $this->row($family)['price']);
+        $this->assertContains('0.00', array_column($this->detail($family)['store_differences'], 'selling_price'));
+    }
+
+    public function test_average_rounds_half_up_on_the_exact_decimal(): void
+    {
+        $family = $this->family();
+        $variant = $this->variant($family);
+        foreach (['a' => '100.00', 'b' => '100.01'] as $name => $price) {
+            $this->realStore($name);
+            $this->sell($name, $variant, $price);
+        }
+
+        $this->assertSame('100.01', $this->row($family)['price'][0]['avg']);
+    }
+
+    public function test_empty_currency_is_reported_as_ngn(): void
+    {
+        $family = $this->family();
+        $variant = $this->variant($family);
+        $this->realStore('blank', '');
+        $this->sell('blank', $variant, '50.00');
+
+        $this->assertSame('NGN', $this->row($family)['price'][0]['currency']);
+        $this->assertSame('NGN', $this->detail($family)['store_differences'][0]['currency']);
+    }
+
+    public function test_soft_deleted_stores_are_excluded_from_price_stats(): void
+    {
+        $family = $this->family();
+        $variant = $this->variant($family);
+        $this->realStore('live');
+        $closed = $this->realStore('closed');
+        $this->sell('live', $variant, '100.00');
+        $this->sell('closed', $variant, '900.00');
+        $closed->delete();
+
+        $this->assertSame([['currency' => 'NGN', 'min' => '100.00', 'avg' => '100.00', 'max' => '100.00', 'stores' => 1]], $this->row($family)['price']);
+    }
+
     public function test_family_without_priced_observations_has_empty_price(): void
     {
         $family = $this->family();

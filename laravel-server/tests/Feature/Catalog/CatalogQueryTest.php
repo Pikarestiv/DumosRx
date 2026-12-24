@@ -282,9 +282,8 @@ class CatalogQueryTest extends TestCase
         foreach ($queries as $sql) {
             $this->assertDoesNotMatchRegularExpression('/["`\s.](products|stock_batches|categories|batches|suppliers|sales|sale_items)["`\s.]/i', $sql, $sql);
             if (preg_match('/["`\s.]stores["`\s.]/i', $sql)) {
-                $this->assertDoesNotMatchRegularExpression('/(?<![\w"`])["`]?s["`]?\.\*/', $sql, $sql);
-                preg_match_all('/(?<![\w"`])["`]?s["`]?\.["`]?(\w+)/', $sql, $columns);
-                $this->assertSame([], array_values(array_diff($columns[1], ['id', 'name', 'currency', 'is_demo'])), $sql);
+                preg_match_all('/(?<![\w"`])["`]?(?:s|stores)["`]?\.["`]?(\*|\w+)/', $sql, $columns);
+                $this->assertSame([], array_values(array_diff($columns[1], ['id', 'name', 'currency', 'is_demo', 'deleted_at'])), $sql);
             }
         }
     }

@@ -22,7 +22,7 @@ class SyncStateResolverTest extends TestCase
     {
         return array_merge([
             'device_id' => 'DRX-1', 'quantity_delta' => 0.0, 'batch_delta' => 0,
-            'value_delta' => 0.0, 'server_value_sum' => 1000.0, 'has_local_copy' => true,
+            'value_delta' => 0.0, 'server_value_sum' => 1000.0, 'device_value_sum' => 1000.0, 'has_local_copy' => true,
             'stale' => false, 'diverged' => false, 'reported_at' => self::ago(1),
         ], $over);
     }
@@ -118,8 +118,11 @@ class SyncStateResolverTest extends TestCase
             'units only, value 0' => [['quantity_delta' => 3.0, 'value_delta' => 0.0], 'amber', 'differs'],
             'value exactly 1%' => [['value_delta' => -10.0, 'server_value_sum' => 1000.0], 'amber', 'differs'],
             'value above 1%' => [['value_delta' => 10.01, 'server_value_sum' => 1000.0], 'red', 'stock_differs_red'],
-            'server value 0' => [['value_delta' => 500.0, 'server_value_sum' => 0.0], 'amber', 'differs'],
-            'value delta unknown' => [['value_delta' => null, 'server_value_sum' => 1000.0], 'amber', 'differs'],
+            'value exactly 1% of the larger device side' => [['value_delta' => 10.0, 'server_value_sum' => 990.0, 'device_value_sum' => 1000.0], 'amber', 'differs'],
+            'empty cloud, device holds the value' => [['value_delta' => 500.0, 'server_value_sum' => 0.0, 'device_value_sum' => 500.0], 'red', 'stock_differs_red'],
+            'oversold cloud below zero' => [['value_delta' => 300.0, 'server_value_sum' => -200.0, 'device_value_sum' => 100.0], 'red', 'stock_differs_red'],
+            'both values 0' => [['quantity_delta' => 3.0, 'value_delta' => 0.0, 'server_value_sum' => 0.0, 'device_value_sum' => 0.0], 'amber', 'differs'],
+            'value delta unknown' => [['value_delta' => null, 'server_value_sum' => 1000.0, 'device_value_sum' => null], 'amber', 'differs'],
         ];
     }
 

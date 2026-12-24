@@ -3396,8 +3396,10 @@ device and picks the level, first match wins:
 - A device with `stuck_count > 0` shows its stock and records as
   `after_it_sends`; it is never also counted as differing.
 - Stock is judged only when the existing `diverged` flag is true: red when
-  `|value_delta| > stock_value_red_ratio (0.01) × server_value_sum` with a
-  known delta and a positive server value, otherwise amber. A `diverged` table
+  `|value_delta| > stock_value_red_ratio (0.01) × max(|server_value_sum|,
+  |device_value_sum|)` with a known delta and that base above 0, otherwise
+  amber. The larger side is the base so an emptied or oversold cloud (server
+  value 0 or below) still reads red when the device holds the stock. A `diverged` table
   report is amber, never red. `syncing`/`behind` tables are catching up.
 - `stale_disagreeing` counts 48h–14d devices whose last reading disagreed. It
   is recomputed from the raw deltas and table verdicts, because the report

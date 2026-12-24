@@ -131,11 +131,11 @@ final class SyncStateResolver
 
     private function valueOffBeyondRatio(array $stock): bool
     {
-        $serverValue = (float) ($stock['server_value_sum'] ?? 0);
+        $base = max(abs((float) ($stock['server_value_sum'] ?? 0)), abs((float) ($stock['device_value_sum'] ?? 0)));
 
         return ($stock['value_delta'] ?? null) !== null
-            && $serverValue > 0
-            && abs((float) $stock['value_delta']) > (float) config('store_status.stock_value_red_ratio') * $serverValue;
+            && $base > 0
+            && abs((float) $stock['value_delta']) > (float) config('store_status.stock_value_red_ratio') * $base;
     }
 
     private function recordsVerdict(?array $table, bool $stuck): string

@@ -11,9 +11,9 @@ function MoreCurrencies({ price }: { price: CatalogPriceStat[] }) {
     <TooltipProvider delayDuration={1000}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span tabIndex={0} aria-label={label} className={`${MUTED} cursor-help underline decoration-dotted`}>
+          <button type="button" aria-label={label} className={`${MUTED} cursor-help underline decoration-dotted`}>
             +{others.length} more {others.length === 1 ? "currency" : "currencies"}
-          </span>
+          </button>
         </TooltipTrigger>
         <TooltipContent>
           <ul>

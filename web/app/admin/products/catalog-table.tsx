@@ -24,7 +24,7 @@ function Chips({ row }: { row: CatalogFamilyRow }) {
   const [only] = shared;
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1">
-      {shown.length > 1 && shared.size === 1 ? (
+      {shown.length === CATALOG_FIELDS.length && shared.size === 1 ? (
         <ProvenanceChip source={only} prefix="All from " />
       ) : (
         shown.map((field) => (
@@ -139,11 +139,9 @@ export function CatalogTable({ rows, onOpen, selected, onToggle }: CatalogTableP
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                 {row.category} · {row.variant_count} variants · {row.store_count} stores
               </p>
-              {row.price.length > 0 && (
-                <div className="mt-1">
-                  <AvgPrice price={row.price} storeCount={row.store_count} />
-                </div>
-              )}
+              <div className="mt-1">
+                <AvgPrice price={row.price} storeCount={row.store_count} />
+              </div>
               <Chips row={row} />
             </button>
           </li>

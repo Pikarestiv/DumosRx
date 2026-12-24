@@ -84,11 +84,27 @@ describe("possible matches tidy-ups", () => {
     expect(within(candidates).getByText("Family 3 · 30 tablets")).toBeInTheDocument();
     expect(within(candidates).queryByText(/Family 4/)).not.toBeInTheDocument();
     expect(list.textContent).not.toMatch(/ or /);
-    const more = within(candidates).getByRole("button", { name: "+2 more" });
-    fireEvent.click(more);
+    const toggle = within(candidates).getByRole("button", { name: "Show 2 more candidates" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    toggle.focus();
+    fireEvent.click(toggle);
     expect(within(candidates).getAllByRole("listitem")).toHaveLength(5);
     expect(within(candidates).getByText("Family 5 · 50 tablets")).toBeInTheDocument();
-    expect(within(candidates).queryByRole("button", { name: /more/ })).not.toBeInTheDocument();
+    const fewer = within(candidates).getByRole("button", { name: "Show fewer" });
+    expect(fewer).toHaveAttribute("aria-expanded", "true");
+    expect(fewer).toHaveFocus();
+    fireEvent.click(fewer);
+    expect(within(candidates).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("moves a stale mpage beyond the last page back to the last page and keeps the pager", async () => {
+    nav.url = "tab=matches&mpage=9";
+    state.matchPages = 2;
+    renderUi();
+    await waitFor(() => expect(nav.url).toContain("mpage=2"));
+    expect(await screen.findByText("Panadol Extra")).toBeInTheDocument();
+    expect(screen.getByText(/Page 2 of 2/)).toBeInTheDocument();
+    expect(screen.queryByText("Nothing to review")).not.toBeInTheDocument();
   });
 
   it("shows no More button for three or fewer candidates", async () => {
@@ -115,6 +131,14 @@ describe("catalog list provenance chips", () => {
     const table = await screen.findByRole("table");
     expect(within(table).getByText("All from NAFDAC")).toBeInTheDocument();
     expect(within(table).queryByText("Ingredient")).not.toBeInTheDocument();
+  });
+
+  it("does not claim All from when some fields have no source", async () => {
+    state.list = [{ ...row("fam-1", "Panadol"), provenance: sources({ strength: null, dosage_form: null, category: null }) }];
+    renderUi();
+    const table = await screen.findByRole("table");
+    expect(within(table).queryByText(/All from/)).not.toBeInTheDocument();
+    expect(within(table).getByText("Ingredient")).toBeInTheDocument();
   });
 
   it("keeps per-field chips when sources differ", async () => {

@@ -1,7 +1,8 @@
 import { formatMoney } from "@/lib/utils/currency";
 import type { CatalogPriceStat } from "@/lib/types/admin-catalog";
 
-export const formatCatalogAmount = (value: string, currency: string | null) => formatMoney(Number(value), currency);
+export const formatCatalogAmount = (value: string, currency: string | null) =>
+  currency ? formatMoney(Number(value), currency) : Number(value).toLocaleString("en", { maximumFractionDigits: 2 });
 
 export const hasPositivePrice = (value: string | null): value is string => value !== null && Number(value) > 0;
 

@@ -115,7 +115,7 @@ export function wire() {
     if (url.includes("possible-matches")) {
       const rows = state.matches as CatalogPossibleMatchRow[];
       const requested = Number(new URL(url, "http://x").searchParams.get("page") ?? 1);
-      return Promise.resolve({ matches: { data: rows, current_page: requested, last_page: Math.max(1, state.matchPages), total: rows.length }, counts: { possible: 2, conflict: 1, unmatched: 3 } } as never);
+      return Promise.resolve({ matches: { data: requested > Math.max(1, state.matchPages) ? [] : rows, current_page: requested, last_page: Math.max(1, state.matchPages), total: rows.length }, counts: { possible: 2, conflict: 1, unmatched: 3 } } as never);
     }
     if (url.includes("missing-counts")) return Promise.resolve({ category: 0, barcode: 0, nafdac: 0, details: 0 } as never);
     if (url.includes("families/")) return Promise.resolve(state.detail as never);

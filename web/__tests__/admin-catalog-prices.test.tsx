@@ -40,10 +40,15 @@ describe("catalog list prices", () => {
     renderUi();
     const table = await screen.findByRole("table");
     expect(within(table).getByText("₦950")).toBeInTheDocument();
-    const more = within(table).getByText("+1 more currency");
-    expect(more.getAttribute("aria-label")).toMatch(/NGN.*₦950/);
-    expect(more.getAttribute("aria-label")).toMatch(/KES.*150\.50/);
-    expect(more).toHaveAttribute("tabindex", "0");
+    const more = within(table).getByRole("button", { name: /NGN.*₦950.*KES.*150\.50/ });
+    expect(more).toHaveTextContent("+1 more currency");
+  });
+
+  it("labels an unpriced family on the mobile card as well", async () => {
+    state.list = [{ ...row("fam-1", "Panadol"), price: [] }];
+    renderUi();
+    await screen.findByRole("table");
+    expect(screen.getAllByLabelText("No prices yet")).toHaveLength(2);
   });
 
   it("labels an unpriced family", async () => {
@@ -71,6 +76,14 @@ describe("catalog detail panel prices and store names", () => {
     expect(within(naira).getByText("3 stores")).toBeInTheDocument();
     expect(within(card).getByRole("group", { name: "KES" })).toHaveTextContent("2 stores");
     expect(card).toHaveTextContent("Selling price per base unit as each store sells it. Unpriced items are excluded.");
+  });
+
+  it("shows a bare number with no symbol when the store currency is unknown", async () => {
+    state.detail = detail({ store_differences: [storeRow({ store_name: null, currency: null, selling_price: "950.00" })] });
+    renderUi();
+    const list = await screen.findByRole("list", { name: /store differences/i });
+    expect(within(list).getByText("950")).toBeInTheDocument();
+    expect(list.textContent).not.toMatch(/₦/);
   });
 
   it("says so when no store prices the family", async () => {

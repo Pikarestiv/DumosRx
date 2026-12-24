@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCatalogPossibleMatches } from "@/lib/hooks/use-admin-catalog";
@@ -52,6 +53,12 @@ interface PossibleMatchesProps {
 export function PossibleMatches({ page, onPage, perPage, onPerPage }: PossibleMatchesProps) {
   const query = useAdminCatalogPossibleMatches(page, perPage);
   const rows = query.data?.matches.data ?? [];
+  const matches = query.data?.matches;
+  const stale = Boolean(matches) && !query.isPlaceholderData && page > Math.max(1, matches?.last_page ?? 1);
+
+  useEffect(() => {
+    if (stale && matches) onPage(Math.max(1, matches.last_page));
+  }, [stale, matches, onPage]);
 
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -61,16 +68,16 @@ export function PossibleMatches({ page, onPage, perPage, onPerPage }: PossibleMa
         <p role="alert" className="p-12 text-center font-bold text-amber-700 dark:text-amber-300">
           Possible matches could not be loaded. Try again.
         </p>
-      ) : rows.length === 0 ? (
+      ) : (matches?.total ?? 0) === 0 ? (
         <p className="p-12 text-center font-bold text-slate-900 dark:text-white">Nothing to review</p>
-      ) : (
+      ) : rows.length === 0 ? null : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800" aria-label="Possible matches">
           {rows.map((row) => (
             <MatchRow key={row.observation_id} row={row} />
           ))}
         </ul>
       )}
-      {query.data && rows.length > 0 && (
+      {query.data && query.data.matches.total > 0 && !stale && (
         <CatalogPagination page={query.data.matches.current_page} lastPage={query.data.matches.last_page} total={query.data.matches.total} perPage={perPage} noun="products" onPage={onPage} onPerPage={onPerPage} />
       )}
     </div>

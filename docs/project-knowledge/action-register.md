@@ -4,6 +4,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-035 — Count Production Stores Still on UTC, Then Decide on a Time Zone Backfill
+- **Source:** A-502 fix (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** New stores now get a time zone from their currency at creation, but every existing store is still `UTC`, so "today" in end-of-day mails, storefront checkout hours and admin metrics starts an hour late for WAT stores. Run read-only on production: `SELECT currency, COUNT(*) FROM stores WHERE timezone = 'UTC' OR timezone IS NULL GROUP BY currency;`. Local DB: 3 of 3 stores UTC, all NGN. Then decide whether to backfill (NGN → `Africa/Lagos`, XAF → `Africa/Douala`, the map in `App\Support\StoreTimezones`). No backfill code was written; a backfill is a production write and needs explicit clearance. `stores.timezone` is server-only, so it has no sync impact.
+
 ### ACT-034 — Clear Stored Plaintext Temporary Passwords From Production
 - **Source:** A-495 and A-497 fixes (2026-12-24)
 - **Owner:** Platform

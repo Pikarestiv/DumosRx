@@ -665,6 +665,16 @@ password keeps working until they use the link.
 Covered by `tests/Feature/Admin/AdminForcePasswordResetAuditTest.php` and
 `tests/Feature/ForgotPasswordLinkTest.php`.
 
+## A new store's time zone comes from its currency (A-502)
+
+`Store`'s `creating` hook fills a blank `timezone` from
+`StoreTimezones::forCurrency($store->currency)` (NGN `Africa/Lagos`, XAF
+`Africa/Douala`, GHS/KES/ZAR their own zones, anything else `UTC`), so every
+creation path is covered without each one remembering to set it. An explicit
+value wins. A later currency change does not move the time zone; a super admin
+sets it on the store profile. Existing `UTC` stores were not backfilled
+(ACT-035).
+
 ## Editing a store's profile (`PUT /admin/stores/{id}`, super_admin only)
 
 `AdminStoreProfileController::update` → `AdminStoreProfileService::updateStoreProfile()`

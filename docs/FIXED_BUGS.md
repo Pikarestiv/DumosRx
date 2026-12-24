@@ -1,3 +1,9 @@
+### A-502 — every new store got the UTC time zone, so "today" started an hour late for Nigerian and Cameroonian stores
+- **Fixed:** 2026-12-24, server (`Store` `creating` hook, `App\Support\StoreTimezones`), from the stores-and-users redesign audit.
+- **Was:** `stores.timezone` defaults to `UTC` and none of the three creation paths (self sign-up in `RegistersAccounts`, `POST /stores`, admin `registerStore`) set it; only a super admin edit did. Store-local "today" (end-of-day mail, storefront checkout hours, admin metrics) was off by an hour for WAT stores.
+- **Now:** when a store is created without a time zone, the model derives one from its currency (NGN `Africa/Lagos`, XAF `Africa/Douala`, GHS, KES, ZAR their capitals' zones, anything else `UTC`). New stores are born NGN, so they get `Africa/Lagos`. An explicit time zone is kept. A later currency change does not move the time zone. Existing stores are untouched: ACT-035.
+- **Coverage:** `laravel-server/tests/Feature/StoreCreationTimezoneTest.php`.
+
 ### A-500 — admin revenue and billing amounts showed ₦ for every store, and manual plan activations recorded NGN for non-naira stores
 - **Fixed:** 2026-12-24, server (`CurrencyTotals::format`, `AdminStoreService`, `AdminStoreDetailService`, `AdminUserService`, `AdminSubscriptionLifecycleService`) and web (`shared-activate-plan-dialog.tsx` and its three callers), from the stores-and-users redesign audit.
 - **Was:** the stores list and Store Details `revenue` and the admin billing-history amounts were `'₦'.number_format(...)`, so an FCFA store's sales read as naira. `activate-plan` on a store or an owner wrote `currency = 'NGN'` on the `payment_transactions` row, and the dialog asked for "Amount Paid (₦)".

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\JsonList;
 use App\Support\ReservedStoreSlugs;
+use App\Support\StoreTimezones;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -130,6 +131,9 @@ class Store extends Model
         static::creating(function ($model) {
             if (empty($model->id)) {
                 $model->id = (string) Str::uuid();
+            }
+            if (blank($model->timezone)) {
+                $model->timezone = StoreTimezones::forCurrency($model->currency);
             }
         });
 

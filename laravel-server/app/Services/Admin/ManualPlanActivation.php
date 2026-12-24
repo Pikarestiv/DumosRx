@@ -50,6 +50,7 @@ class ManualPlanActivation
         array $target,
         string $targetLabel,
     ): Subscription {
+        User::whereKey($owner->id)->lockForUpdate()->first();
         $endDate = self::newEndDate($owner, $billingCycle);
 
         $owner->subscriptions()->where('status', 'active')->update(['status' => 'expired']);

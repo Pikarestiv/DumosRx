@@ -4309,6 +4309,10 @@ also to a different plan (O2), and an early renewal is never refused. A trial
 is not paid time: paying during a trial runs from now and ends the trial.
 Plans are per owner, so this applies to all of the owner's stores. No row is
 ever future-dated (O3), because the resolver was not built for that.
+The owner's `users` row is locked (`lockForUpdate()`) before the paid-to date
+is read, so two payments recorded at once chain: the second waits and extends
+from the first one's end. SQLite (the test DB) ignores the lock, so the tests
+prove only the sequential chaining, not the MySQL wait.
 
 - **`payment_method`** (optional, `transfer|cash|card_pos|mobile_money|other`,
   O4) is stored in `payment_transactions.metadata.payment_method`; `provider`

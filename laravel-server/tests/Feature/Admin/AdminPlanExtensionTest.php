@@ -249,4 +249,19 @@ class AdminPlanExtensionTest extends TestCase
         $detail->assertJsonPath('plan_summary.is_trial', false);
         $this->assertSame('2027-01-17 09:00:00', Carbon::parse($detail->json('plan_summary.ends_at'))->utc()->toDateTimeString());
     }
+
+    #[Test]
+    public function a_second_payment_recorded_right_after_the_first_extends_from_the_first_ones_end(): void
+    {
+        $store = $this->store();
+        $this->subscribe($store, 'pro', '2027-01-17 09:00:00');
+
+        $this->activate($store, ['reference' => 'TAB-1'])->assertOk();
+        $this->actingAs($this->superAdmin)->postJson("/api/v1/admin/users/{$store->user_id}/activate-plan", [
+            'plan' => 'pro', 'billing_cycle' => 'monthly', 'amount' => 8000, 'reference' => 'TAB-2',
+        ])->assertOk();
+
+        $this->assertSame('2027-03-17 09:00:00', $this->activeSubscription($store)->end_date->utc()->toDateTimeString());
+        $this->assertSame(2, PaymentTransaction::count());
+    }
 }

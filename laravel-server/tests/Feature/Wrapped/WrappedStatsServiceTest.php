@@ -33,7 +33,7 @@ class WrappedStatsServiceTest extends TestCase
         $this->assertSame(80000.0, $this->stats()->forStore($store, 2025)['revenue']);
     }
 
-    public function test_voided_failed_and_refunded_sales_are_excluded_and_partial_refunds_are_netted(): void
+    public function test_voided_failed_refunded_and_unpaid_sales_are_excluded_and_partial_refunds_are_netted(): void
     {
         $owner = $this->makeOwner();
         $store = $this->makeStore($owner);
@@ -49,10 +49,23 @@ class WrappedStatsServiceTest extends TestCase
 
         $result = $this->stats()->forStore($store, 2026);
 
-        $this->assertSame(3, $result['sales']);
-        $this->assertSame(14500.0, $result['revenue']);
+        $this->assertSame(2, $result['sales']);
+        $this->assertSame(12500.0, $result['revenue']);
         $this->assertSame('01/03/2026', $result['best_day']['date']);
         $this->assertSame(10000.0, $result['best_day']['revenue']);
+    }
+
+    public function test_a_part_paid_sale_counts_only_the_amount_received_and_an_overpayment_never_exceeds_the_total(): void
+    {
+        $store = $this->makeStore($this->makeOwner());
+        $this->makeSale($store, '2026-04-01 10:00', 100000, ['payment_status' => 'partial', 'amount_paid' => 30000]);
+        $this->makeSale($store, '2026-04-01 11:00', 5000, ['amount_paid' => 10000]);
+
+        $result = $this->stats()->forStore($store, 2026);
+
+        $this->assertSame(2, $result['sales']);
+        $this->assertSame(35000.0, $result['revenue']);
+        $this->assertSame(35000.0, $result['best_day']['revenue']);
     }
 
     public function test_top_products_are_the_three_best_sellers_by_units_from_counted_sales_only(): void

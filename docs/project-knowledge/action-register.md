@@ -15,7 +15,8 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   3. **Send to specific owners (optional):** `php artisan wrapped:send --store=<STORE_ID>` or `--user=<OWNER_ID>`; both can be repeated. Add `--dry-run` first to check.
   4. **Send to everyone:** `php artisan wrapped:send --all`. Without `--all` or a filter the command refuses and sends nothing.
   5. **If any send fails:** re-run the same command. Owners already mailed are skipped, the rest are retried.
-  - **Do not run `php artisan cache:clear` between runs:** it deletes the `wrapped:2026:sent:{owner id}` markers (kept 90 days) and a re-run would double-send.
+  - **Do not run `php artisan cache:clear`, deploy, or change the cache driver between runs:** each can delete the `wrapped:2026:sent:{owner id}` markers (kept 90 days), and a re-run would then mail owners again. Every real send is also logged as `Year-in-review email sent` in `storage/logs`, so you can see who was mailed. If a send prints "could not record it", do not re-run for that owner.
+  - **What counts:** completed and part-paid sales (only the amount received on part-paid ones), minus refunds; unpaid (`pending`), failed and refunded sales are excluded.
   - **Who is skipped:** blank or `@local.dumosrx.com` emails, inactive users, owners already mailed, owners with no counted 2026 sale.
   - **Needs:** the command must be deployed to production first (`dev` → `main`); no migration is involved. Production sends need the founder's own clearance. Nothing has been sent from any environment yet. Technical detail: "Year-in-review email" in `laravel-server/AGENTS.md`.
 

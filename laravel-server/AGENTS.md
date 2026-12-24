@@ -3988,20 +3988,29 @@ pharmacies and other retail stores.
   (stores, qualifies, sales, revenue, skip reason); it works with every flag.
 - **Idempotency:** after each successful real send it stores the cache key
   `wrapped:2026:sent:{owner id}` for 90 days. A re-run after a partial failure
-  skips those owners and retries the rest. `php artisan cache:clear` (or
-  emptying the cache store) wipes the markers, so do not clear the cache
-  between runs. The exit code is non-zero when any send failed.
+  skips those owners and retries the rest. `php artisan cache:clear`, a deploy
+  that empties `storage/framework/cache`, or switching the cache driver wipes
+  the markers, so do not do any of those between runs. The marker is written
+  after the send is counted: a cache write that fails prints a warning ("do not
+  re-run for this owner") and never turns a delivered email into a failure.
+  Every real send also logs `Year-in-review email sent` with the owner id, so
+  `storage/logs` shows who was mailed if the markers are lost. A durable table
+  marker would need a migration, which production deploys do not run. The exit
+  code is non-zero when any send failed. A progress line prints every 25 owners.
 - **Metrics (`App\Services\Wrapped\WrappedStatsService`):** sales go through
   `AdminStoreMetricsService::salesQuery()` (store scoping, legacy cashier
   fallback, voided rows excluded). The owner's legacy null-`store_id` sales are
   credited only when they own one store, so a chain does not count them once
   per branch. The year is `Africa/Lagos` midnight to midnight, converted to UTC
   for the `created_at` query. A counted sale is any non-voided sale whose
-  `payment_status` is not `failed` or `refunded`; revenue is their
-  `total_amount` minus live `returns.total_refunded` against them. Top 3
+  `payment_status` is not `failed`, `refunded` or `pending` (unpaid); revenue is
+  the amount received on those sales (`amount_paid` capped at `total_amount`,
+  so a part-paid credit sale counts what was paid and an overpayment never
+  exceeds the total) minus live `returns.total_refunded` against them, whenever
+  the return was recorded. Top 3
   products are by units from `sale_items` of counted sales (returned units of a
   partially refunded sale are not subtracted). Best day (Lagos date,
-  DD/MM/YYYY) is by gross revenue, busiest month by sale count. Growth on the
+  DD/MM/YYYY) is by received revenue before refunds, busiest month by sale count. Growth on the
   prior year is shown only when the store had at least `MIN_PRIOR_YEAR_SALES`
   (50) counted sales then; otherwise the row is omitted. A store with no counted
   sales gets no section, and empty rows are never rendered.

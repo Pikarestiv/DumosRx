@@ -4,10 +4,13 @@ namespace Tests\Feature\Wrapped;
 
 use App\Mail\WrappedYearMail;
 use App\Models\User;
+use Illuminate\Cache\ArrayStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
+use RuntimeException;
 use Tests\Concerns\BuildsWrappedSales;
 use Tests\TestCase;
 
@@ -152,6 +155,27 @@ class SendWrappedYearInReviewTest extends TestCase
             ->expectsOutputToContain('Sent: 1, skipped: 1, failed: 0.')
             ->assertExitCode(0);
         $this->assertSame(['fine@example.com', 'broken@example.com'], $delivered);
+    }
+
+    public function test_a_failed_sent_marker_write_still_counts_the_email_as_sent_and_is_reported(): void
+    {
+        Mail::fake();
+        $this->qualifyingOwner('owner@example.com');
+        Cache::extend('read-only', fn () => Cache::repository(new class extends ArrayStore
+        {
+            public function put($key, $value, $seconds)
+            {
+                throw new RuntimeException('cache down');
+            }
+        }));
+        config(['cache.stores.read-only' => ['driver' => 'read-only'], 'cache.default' => 'read-only']);
+
+        $this->artisan('wrapped:send', ['--all' => true])
+            ->expectsOutputToContain('could not record it (cache down)')
+            ->expectsOutputToContain('Sent: 1, skipped: 0, failed: 0.')
+            ->assertExitCode(0);
+
+        Mail::assertSent(WrappedYearMail::class, 1);
     }
 
     public function test_the_email_renders_the_owner_numbers_and_omits_rows_without_data(): void

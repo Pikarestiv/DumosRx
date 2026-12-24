@@ -19,7 +19,9 @@ class WrappedStatsService
 
     public const MIN_PRIOR_YEAR_SALES = 50;
 
-    private const NOT_COMPLETED_STATUSES = ['failed', 'refunded'];
+    private const NOT_COMPLETED_STATUSES = ['failed', 'refunded', 'pending'];
+
+    private const RECEIVED_AMOUNT = 'CASE WHEN sales.amount_paid < sales.total_amount THEN sales.amount_paid ELSE sales.total_amount END';
 
     public function __construct(private AdminStoreMetricsService $metrics) {}
 
@@ -101,7 +103,7 @@ class WrappedStatsService
     {
         $sales = $this->completedSales($store, $year, $credit);
         $row = (clone $sales)
-            ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM(sales.total_amount), 0) as gross')
+            ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM('.self::RECEIVED_AMOUNT.'), 0) as gross')
             ->first();
 
         $refunds = (float) DB::table('returns')
@@ -144,7 +146,7 @@ class WrappedStatsService
     private function bestDay(Store $store, int $year, bool $credit): ?array
     {
         $row = $this->completedSales($store, $year, $credit)
-            ->selectRaw($this->localExpression('day').' as sale_day, SUM(sales.total_amount) as revenue')
+            ->selectRaw($this->localExpression('day').' as sale_day, SUM('.self::RECEIVED_AMOUNT.') as revenue')
             ->groupBy('sale_day')
             ->orderByDesc('revenue')
             ->first();

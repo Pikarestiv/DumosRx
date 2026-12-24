@@ -87,6 +87,11 @@ class SendWrappedYearInReview extends Command
      */
     private function handleOwner(User $owner, Collection $stores, WrappedStatsService $stats, WrappedRecipients $recipients, ?string $to): void
     {
+        $processed = array_sum($this->counts);
+        if ($processed > 0 && $processed % 25 === 0) {
+            $this->line("Processed {$processed} owners...");
+        }
+
         $reason = $to === null ? $recipients->ownerSkipReason($owner) : null;
         $summary = $reason === null ? $stats->forOwner($owner, $stores, WrappedStatsService::YEAR) : null;
         if ($summary === null || $summary['stores'] === []) {
@@ -117,9 +122,6 @@ class SendWrappedYearInReview extends Command
         $address = $to ?? $owner->email;
         try {
             Mail::to($address)->send(new WrappedYearMail($owner, $summary, WrappedStatsService::YEAR, $to !== null));
-            if ($to === null) {
-                $recipients->markSent($owner);
-            }
             $this->counts['sent']++;
             $this->info("Sent to {$address} for {$owner->email}.");
         } catch (Throwable $e) {
@@ -130,6 +132,23 @@ class SendWrappedYearInReview extends Command
                 'error' => $e->getMessage(),
             ]);
             $this->error("Failed to send to {$address}: {$e->getMessage()}");
+
+            return;
+        }
+
+        if ($to === null) {
+            $this->recordSent($owner, $recipients);
+        }
+    }
+
+    private function recordSent(User $owner, WrappedRecipients $recipients): void
+    {
+        Log::info('Year-in-review email sent', ['user_id' => $owner->id, 'email' => $owner->email]);
+
+        try {
+            $recipients->markSent($owner);
+        } catch (Throwable $e) {
+            $this->warn("Sent to {$owner->email} but could not record it ({$e->getMessage()}); do not re-run for this owner.");
         }
     }
 }

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter;
 use App\Services\Sync\SyncActivityRecorder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
@@ -177,6 +178,40 @@ class StoreStatusRefreshTest extends TestCase
         $this->app->terminate();
 
         $this->assertNull(StoreStatusSnapshot::find($this->store->id));
+    }
+
+    #[Test]
+    public function a_push_refused_for_the_store_limit_marks_the_store_failing(): void
+    {
+        SystemConfig::setVal('subscription_plans', [
+            'tiers' => ['free' => ['features' => ['cloud_sync' => true], 'limits' => ['stores' => 1]]],
+        ]);
+        $branch = Store::create(['user_id' => $this->owner->id, 'name' => 'Branch', 'device_id' => 'WEB-OVER', 'currency' => 'NGN']);
+        Carbon::setTestNow(now()->addMinutes(6));
+        $branch->forceFill(['last_sync_at' => now()->subHour()])->save();
+
+        $this->actingAs($this->owner)
+            ->withHeaders(['X-Device-Id' => 'DRX-OVER', 'X-Store-Id' => $branch->id])
+            ->postJson('/api/v1/app/sync/push', ['changes' => []])
+            ->assertJsonPath('code', 'STORE_LIMIT_EXCEEDED');
+
+        $this->assertSame([1, 'sync_failing'], [StoreStatusSnapshot::find($branch->id)?->needs_rank, StoreStatusSnapshot::find($branch->id)?->operating_status]);
+    }
+
+    #[Test]
+    public function a_push_that_died_with_a_server_error_marks_the_store_failing(): void
+    {
+        Carbon::setTestNow(now()->addMinutes(6));
+        $this->store->forceFill(['last_sync_at' => now()->subHour()])->save();
+        $request = Request::create('/api/v1/app/sync/push', 'POST', ['changes' => []]);
+        $request->setUserResolver(fn () => $this->owner);
+        $request->headers->set('X-Store-Id', $this->store->id);
+
+        app(SyncActivityRecorder::class)->recordRejectedPush($request, null);
+        $this->assertSame('setting_up', StoreStatusSnapshot::find($this->store->id)?->operating_status);
+        $this->app->terminate();
+
+        $this->assertSame('sync_failing', StoreStatusSnapshot::find($this->store->id)?->operating_status);
     }
 
     #[Test]

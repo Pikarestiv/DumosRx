@@ -122,6 +122,8 @@ class SyncActivityRecorder
                 },
                 count((array) $request->input('changes', [])),
             );
+
+            $this->refreshStoreStatus($storeId);
         } catch (\Throwable $e) {
             Log::warning('Could not record a rejected push: '.$e->getMessage());
         }

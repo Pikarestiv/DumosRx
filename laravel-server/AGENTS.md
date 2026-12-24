@@ -3493,6 +3493,10 @@ back transaction refreshes nothing):
   needed. Its own try/catch keeps the push
   response unchanged if the writer throws (the push's outer catch would
   otherwise turn it into a 500).
+- After a refused push: `recordRejectedPush()` (gate refusals and the push's
+  500 path) calls the same throttled, after-response refresh, so a store whose
+  pushes all fail with `server_error` or `store_limit_exceeded` reaches
+  "Sync failing" in the list within 5 minutes instead of at the nightly run.
 - After `DELETE …/{stock-divergence,table-agreement}/{deviceId}`.
 - `Subscription` `saved`/`deleted`: `refreshForOwner()`. Every write path goes
   through a model event: admin grant-trial and activate-plan (their bulk

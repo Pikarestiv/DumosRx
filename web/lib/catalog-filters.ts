@@ -24,6 +24,8 @@ const parsePageSize = (value: string | null): CatalogPageSize =>
 const pick = <T extends string>(allowed: readonly T[], value: string | null): T | null =>
   allowed.find((candidate) => candidate === value) ?? null;
 
+export const parseMatchesPage = (params: URLSearchParams) => parsePage(params.get("mpage"));
+
 export function parseCatalogFilters(params: URLSearchParams): CatalogFilters {
   return {
     search: normalizeCatalogSearch(params.get("search") ?? ""),

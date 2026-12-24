@@ -36,7 +36,7 @@ describe("catalog detail panel", () => {
     expect(panel.className).toMatch(/lg:max-w-2xl/);
   });
 
-  it("lists variants with store counts and per-store differences without prices or store names", async () => {
+  it("lists variants with store counts and per-store differences with store names and prices", async () => {
     renderUi();
     const panel = await screen.findByTestId("product-panel");
     const variants = await within(panel).findByRole("table");
@@ -44,9 +44,9 @@ describe("catalog detail panel", () => {
     expect(within(variants).getByText("6002")).toBeInTheDocument();
     expect(within(panel).getByText(/carried by 4 stores/i)).toBeInTheDocument();
     const differences = within(panel).getByRole("list", { name: /store differences/i });
-    expect(within(differences).getByText(/Store ab12cd34…: differs in pack size/)).toBeInTheDocument();
+    expect(within(differences).getByText(/Greenfield Pharmacy: differs in pack size/)).toBeInTheDocument();
     expect(within(differences).getByText(/Panadol 500 · 500mg · Tablet · 24 tablets · 6009/)).toBeInTheDocument();
-    expect(panel.textContent).not.toMatch(/[$£€₦]|price|cost|stock|ab12cd34ef56/i);
+    expect(panel.textContent).not.toMatch(/cost|stock|supplier|ab12cd34ef56|Store ab12/i);
   });
 
   it("points a merged family at its survivor", async () => {

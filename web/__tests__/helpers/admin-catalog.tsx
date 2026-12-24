@@ -33,17 +33,18 @@ export const detail = (over: Partial<CatalogFamilyDetail> = {}): CatalogFamilyDe
       category: field("Analgesics", "NAFDAC"),
     },
     store_count: 4,
+    price: [{ currency: "NGN", min: "800.00", avg: "950.00", max: "1100.00", stores: 3 }],
     variants: [
-      { id: "var-1", pack_size: "20 tablets", barcode: "6001", nafdac_number: "A4-1", greenbook_product_id: null, registration_number: null, status: "active", archive_decision_id: null, merge_decision_id: null, store_count: 3, fields: {} },
-      { id: "var-2", pack_size: "10 tablets", barcode: "6002", nafdac_number: null, greenbook_product_id: null, registration_number: null, status: "active", archive_decision_id: null, merge_decision_id: null, store_count: 1, fields: {} },
+      { id: "var-1", pack_size: "20 tablets", barcode: "6001", nafdac_number: "A4-1", greenbook_product_id: null, registration_number: null, status: "active", archive_decision_id: null, merge_decision_id: null, store_count: 3, price: [], fields: {} },
+      { id: "var-2", pack_size: "10 tablets", barcode: "6002", nafdac_number: null, greenbook_product_id: null, registration_number: null, status: "active", archive_decision_id: null, merge_decision_id: null, store_count: 1, price: [], fields: {} },
     ],
     merged_variants: [],
     store_differences: [
       {
-        observation_id: "obs-9", store_id: "ab12cd34ef56", store_product_id: "sp-9", confidence: "possible",
+        observation_id: "obs-9", store_id: "ab12cd34ef56", store_name: "Greenfield Pharmacy", currency: "NGN", selling_price: "950.00", store_product_id: "sp-9", confidence: "possible",
         name: "Panadol 500", generic_name: "Paracetamol", strength: "500mg", dosage_form: "Tablet", pack_size: "24 tablets",
         barcode: "6009", nafdac_number: null, manufacturer: "GSK", candidate_family_ids: ["fam-1"], candidate_variant_ids: ["var-1"],
-        differing_fields: ["pack_size"], variant_id: "var-1",
+        differing_fields: ["pack_size"], variant_id: "var-1", is_demo: false,
       },
     ],
     possible_matches: [],
@@ -52,13 +53,13 @@ export const detail = (over: Partial<CatalogFamilyDetail> = {}): CatalogFamilyDe
 
 export const row = (id: string, brand: string): CatalogFamilyRow => ({
   id, brand, generic_name: "Paracetamol", strength: "500mg", dosage_form: "Tablet", manufacturer: "Acme",
-  category: "Analgesics", variant_count: 2, store_count: 4, status: "active",
+  category: "Analgesics", variant_count: 2, store_count: 4, price: [{ currency: "NGN", min: "800.00", avg: "950.00", max: "1100.00", stores: 3 }], status: "active",
   provenance: { brand: "NAFDAC", generic_name: null, strength: null, dosage_form: null, manufacturer: null, category: null },
   needs_review: false,
 });
 
 export const match = (over: Partial<CatalogPossibleMatchRow> = {}): CatalogPossibleMatchRow => ({
-  observation_id: "obs-1", store_id: "ab12cd34ef56", store_product_id: "sp-1", confidence: "conflict",
+  observation_id: "obs-1", store_id: "ab12cd34ef56", store_name: "Greenfield Pharmacy", currency: "NGN", selling_price: "950.00", store_product_id: "sp-1", confidence: "conflict",
   name: "Panadol Extra", generic_name: "Paracetamol", strength: "500mg", dosage_form: "Tablet", pack_size: "24 tablets",
   barcode: "6009", nafdac_number: null, manufacturer: null, candidate_family_ids: ["fam-1"], candidate_variant_ids: ["var-1"],
   differing_fields: ["strength", "pack_size"],
@@ -89,7 +90,7 @@ export const catalogRun = (over: Partial<CatalogRun> = {}): CatalogRun => ({
 
 export type ScriptStep = CatalogRun | { reject: unknown };
 
-export const state = { data: catalogData(), script: [] as ScriptStep[],  matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void> };
+export const state = { data: catalogData(), script: [] as ScriptStep[],  matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void>, matchPages: 1 };
 
 export const request = vi.spyOn(webApiClient, "request");
 export const mutations = () =>
@@ -113,7 +114,8 @@ export function wire() {
     }
     if (url.includes("possible-matches")) {
       const rows = state.matches as CatalogPossibleMatchRow[];
-      return Promise.resolve({ matches: { data: rows, current_page: 1, last_page: 1, total: rows.length }, counts: { possible: 2, conflict: 1, unmatched: 3 } } as never);
+      const requested = Number(new URL(url, "http://x").searchParams.get("page") ?? 1);
+      return Promise.resolve({ matches: { data: rows, current_page: requested, last_page: Math.max(1, state.matchPages), total: rows.length }, counts: { possible: 2, conflict: 1, unmatched: 3 } } as never);
     }
     if (url.includes("missing-counts")) return Promise.resolve({ category: 0, barcode: 0, nafdac: 0, details: 0 } as never);
     if (url.includes("families/")) return Promise.resolve(state.detail as never);
@@ -139,7 +141,7 @@ export function resetCatalogMocks() {
   request.mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
-  Object.assign(state, { data: catalogData(), script: [], matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] });
+  Object.assign(state, { data: catalogData(), script: [], matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [], matchPages: 1 });
   state.detail = detail();
   nav.url = "";
   asRole("super_admin");

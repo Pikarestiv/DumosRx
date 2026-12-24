@@ -3,6 +3,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CATALOG_FIELDS } from "@/lib/types/admin-catalog";
 import type { CatalogFamilyRow } from "@/lib/types/admin-catalog";
+import { AvgPrice } from "./price-cells";
 import { ProvenanceChip } from "./provenance-chip";
 
 const FIELD_LABELS = new Map<string, string>([
@@ -18,15 +19,20 @@ const detailLine = (row: CatalogFamilyRow) =>
   [row.generic_name, row.strength, row.dosage_form, row.manufacturer].filter(Boolean).join(" · ");
 
 function Chips({ row }: { row: CatalogFamilyRow }) {
+  const shown = CATALOG_FIELDS.filter((field) => row.provenance[field]);
+  const shared = new Set(shown.map((field) => row.provenance[field]));
+  const [only] = shared;
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1">
-      {CATALOG_FIELDS.map((field) =>
-        row.provenance[field] ? (
+      {shown.length > 1 && shared.size === 1 ? (
+        <ProvenanceChip source={only} prefix="All from " />
+      ) : (
+        shown.map((field) => (
           <span key={field} className="inline-flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
             {FIELD_LABELS.get(field)}
             <ProvenanceChip source={row.provenance[field]} />
           </span>
-        ) : null,
+        ))
       )}
       {row.needs_review && (
         <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300">
@@ -74,6 +80,7 @@ export function CatalogTable({ rows, onOpen, selected, onToggle }: CatalogTableP
               <TableHead>Category</TableHead>
               <TableHead className="text-right">Variants</TableHead>
               <TableHead className="text-right">Stores</TableHead>
+              <TableHead>Avg price</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -107,6 +114,9 @@ export function CatalogTable({ rows, onOpen, selected, onToggle }: CatalogTableP
                 <TableCell className="text-right tabular-nums">{row.variant_count}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.store_count}</TableCell>
                 <TableCell>
+                  <AvgPrice price={row.price} storeCount={row.store_count} />
+                </TableCell>
+                <TableCell>
                   <StatusChip status={row.status} />
                 </TableCell>
               </TableRow>
@@ -129,6 +139,11 @@ export function CatalogTable({ rows, onOpen, selected, onToggle }: CatalogTableP
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                 {row.category} · {row.variant_count} variants · {row.store_count} stores
               </p>
+              {row.price.length > 0 && (
+                <div className="mt-1">
+                  <AvgPrice price={row.price} storeCount={row.store_count} />
+                </div>
+              )}
               <Chips row={row} />
             </button>
           </li>

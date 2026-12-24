@@ -1,6 +1,7 @@
 import { fieldLabel } from "@/lib/catalog-edit";
 import type { CatalogStoreDifference } from "@/lib/types/admin-catalog";
-import { shortStoreId } from "./possible-matches";
+import { Badge } from "@/components/ui/badge";
+import { StorePrice } from "./price-cells";
 
 interface PanelStoresProps {
   storeCount: number;
@@ -20,9 +21,17 @@ export function PanelStores({ storeCount, differences }: PanelStoresProps) {
         <ul className="space-y-2" aria-label="Store differences">
           {differences.map((row) => (
             <li key={row.observation_id} className="rounded-2xl border border-slate-200 p-3 text-sm dark:border-slate-800">
-              <p className="font-semibold text-slate-900 dark:text-white">
-                Store {shortStoreId(row.store_id)}: differs in {row.differing_fields.map((field) => fieldLabel(field).toLowerCase()).join(", ")}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  {row.store_name ?? "Unknown store"}: differs in {row.differing_fields.map((field) => fieldLabel(field).toLowerCase()).join(", ")}
+                </p>
+                {row.is_demo && (
+                  <Badge variant="outline" title="Demo store: excluded from the price statistics">
+                    Demo
+                  </Badge>
+                )}
+                <StorePrice value={row.selling_price} currency={row.currency} />
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">{identityLine(row)}</p>
             </li>
           ))}

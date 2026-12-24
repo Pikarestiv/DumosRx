@@ -24,15 +24,15 @@ describe("possible matches tab", () => {
     expect(nav.url).not.toContain("tab=");
   });
 
-  it("shows identity fields, candidate name and differing fields without prices or store names", async () => {
+  it("shows labelled identity fields, store name, price, candidate and differing fields", async () => {
     renderUi();
     const list = await screen.findByRole("list", { name: /possible matches/i });
     expect(within(list).getByText("Panadol Extra")).toBeInTheDocument();
-    expect(within(list).getByText(/500mg · Tablet · 24 tablets · 6009/)).toBeInTheDocument();
-    expect(within(list).getByText(/Store ab12cd34…/)).toBeInTheDocument();
+    expect(within(list).getByText("Strength 500mg · Form Tablet · Pack 24 tablets · Barcode 6009")).toBeInTheDocument();
+    expect(within(list).getByText("Greenfield Pharmacy")).toBeInTheDocument();
     expect(await within(list).findByText(/Panadol · 20 tablets/)).toBeInTheDocument();
     expect(within(list).getByText("Different: strength, pack size")).toBeInTheDocument();
-    expect(list.textContent).not.toMatch(/[$£€₦]|price|cost|stock|ab12cd34ef56/i);
+    expect(list.textContent).not.toMatch(/cost|stock|supplier|ab12cd34ef56|Store ab12/i);
   });
 
   it("requires confirmation, then posts the same decision and offers Undo", async () => {

@@ -12,6 +12,7 @@ import { EditDialog } from "./edit-dialog";
 import { PanelActions } from "./panel-actions";
 import { PanelBanner } from "./panel-banner";
 import { PanelFields } from "./panel-fields";
+import { PanelPrices } from "./panel-prices";
 import { PanelStores } from "./panel-stores";
 import { PanelVariants } from "./panel-variants";
 import { ProvenanceChip } from "./provenance-chip";
@@ -92,6 +93,7 @@ export function ProductPanel({ familyId, onClose, onOpenFamily }: ProductPanelPr
                   onEdit={(variant) => setEditing({ target: "variants", id: variant.id, variant })}
                 />
               </section>
+              <PanelPrices price={detail.price} />
               <section aria-label="Stores" className="space-y-2">
                 <h3 className="font-serif text-lg font-bold text-slate-900 dark:text-white">Stores</h3>
                 <PanelStores storeCount={detail.store_count} differences={detail.store_differences} />

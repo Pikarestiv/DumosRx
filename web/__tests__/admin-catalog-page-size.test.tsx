@@ -87,6 +87,8 @@ describe("catalog page size", () => {
     expect(nav.url).toContain("per_page=10");
     expect(nav.url).toContain("tab=matches");
     await waitFor(() => expect(urls("possible-matches").some((u) => u.includes("per_page=10"))).toBe(true));
-    expect(within(screen.getByRole("list", { name: /possible matches/i })).getAllByRole("listitem")).toHaveLength(2);
+    const list = within(screen.getByRole("list", { name: /possible matches/i }));
+    expect(list.getByText("Panadol Extra")).toBeInTheDocument();
+    expect(list.getByText("Febrol Plus")).toBeInTheDocument();
   });
 });

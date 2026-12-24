@@ -222,11 +222,11 @@ describe("possible matches tab and shell", () => {
     expect(request.mock.calls.some((call) => String(call[0]).includes("families/"))).toBe(false);
   });
 
-  it("connects each tab to its panel and uses an 8 character store label", async () => {
+  it("connects each tab to its panel and shows the store name", async () => {
     nav.url = "tab=matches";
     state.matches = [match()];
     renderUi();
-    await screen.findByText(/Store ab12cd34…/);
+    await screen.findByText("Greenfield Pharmacy");
     const tab = screen.getByRole("tab", { name: /possible matches/i });
     expect(document.getElementById(tab.getAttribute("aria-controls") ?? "")).not.toBeNull();
   });

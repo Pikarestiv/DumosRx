@@ -13,7 +13,7 @@ import { ProductPanel } from "./product-panel";
 import { useCatalogFilters, type CatalogTab as TabId } from "./use-catalog-filters";
 
 function CatalogView() {
-  const { filters, family, tab, setTab, searchInput, setSearchInput, setFilters, openFamily } = useCatalogFilters();
+  const { filters, family, tab, matchesPage, setMatchesPage, setTab, searchInput, setSearchInput, setFilters, openFamily } = useCatalogFilters();
   const [panelOpen, setPanelOpen] = useState(false);
   const matches = useAdminCatalogPossibleMatches(1, filters.perPage);
   const counts = matches.data?.counts;
@@ -40,7 +40,7 @@ function CatalogView() {
           <CatalogTab filters={filters} searchInput={searchInput} onSearchChange={setSearchInput} onFilters={setFilters} onOpen={openFamily} onOpenPanel={() => setPanelOpen(true)} />
         </TabsContent>
         <TabsContent value="matches">
-          <PossibleMatches perPage={filters.perPage} onPerPage={(perPage) => setFilters({ perPage })} />
+          <PossibleMatches page={matchesPage} onPage={setMatchesPage} perPage={filters.perPage} onPerPage={(perPage) => setFilters({ perPage })} />
         </TabsContent>
       </Tabs>
 

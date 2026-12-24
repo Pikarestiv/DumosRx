@@ -9,15 +9,16 @@ interface CatalogPaginationProps {
   lastPage: number;
   total: number;
   perPage: CatalogPageSize;
+  noun?: string;
   onPage: (page: number) => void;
   onPerPage: (perPage: CatalogPageSize) => void;
 }
 
-export function CatalogPagination({ page, lastPage, total, perPage, onPage, onPerPage }: CatalogPaginationProps) {
+export function CatalogPagination({ page, lastPage, total, perPage, noun = "families", onPage, onPerPage }: CatalogPaginationProps) {
   return (
     <div className="flex flex-col gap-3 border-t border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
       <p className="text-xs font-bold uppercase tracking-widest text-slate-500">
-        Page {page} of {lastPage} · {total.toLocaleString()} families
+        Page {page} of {lastPage} · {total.toLocaleString()} {noun}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Select value={String(perPage)} onValueChange={(value) => onPerPage(Number(value) as CatalogPageSize)}>

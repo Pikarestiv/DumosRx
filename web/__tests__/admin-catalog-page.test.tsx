@@ -47,6 +47,7 @@ const row = (i: number, over: Partial<CatalogFamilyRow> = {}): CatalogFamilyRow 
   category: "Analgesics",
   variant_count: 3,
   store_count: 7,
+  price: [],
   status: "active",
   provenance: { brand: "NAFDAC", generic_name: null, strength: "You", dosage_form: null, manufacturer: null, category: "Store" },
   needs_review: false,
@@ -260,11 +261,11 @@ describe("admin catalog page", () => {
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
 
-  it("never renders a price, cost, stock figure or store name", async () => {
+  it("never renders a cost, stock figure or supplier", async () => {
     respond(page([row(1)]));
     const { container } = renderPage();
     await screen.findByRole("table");
-    expect(container.textContent).not.toMatch(/price|cost|₦|\$|stock level|store name/i);
+    expect(container.textContent).not.toMatch(/cost|stock level|supplier/i);
   });
 });
 

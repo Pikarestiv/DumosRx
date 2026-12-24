@@ -16,6 +16,14 @@ export interface CatalogFilters {
   perPage: CatalogPageSize;
 }
 
+export interface CatalogPriceStat {
+  currency: string;
+  min: string;
+  avg: string;
+  max: string;
+  stores: number;
+}
+
 export interface CatalogFamilyRow {
   id: string;
   brand: string | null;
@@ -26,6 +34,7 @@ export interface CatalogFamilyRow {
   category: string;
   variant_count: number;
   store_count: number;
+  price: CatalogPriceStat[];
   status: "active" | "archived" | string;
   provenance: Record<CatalogField, CatalogSource | null>;
   needs_review: boolean;
@@ -70,6 +79,7 @@ export interface CatalogVariant {
   archive_decision_id: string | null;
   merge_decision_id: string | null;
   store_count: number;
+  price: CatalogPriceStat[];
   fields: Record<string, CatalogFieldState>;
 }
 
@@ -78,6 +88,9 @@ export type CatalogMatchConfidence = "conflict" | "possible" | "none";
 export interface CatalogObservationRow {
   observation_id: string;
   store_id: string;
+  store_name: string | null;
+  currency: string | null;
+  selling_price: string | null;
   store_product_id: string;
   confidence: CatalogMatchConfidence;
   name: string | null;
@@ -113,6 +126,7 @@ export interface CatalogPossibleMatchRow extends CatalogObservationRow {
 
 export interface CatalogStoreDifference extends CatalogObservationRow {
   variant_id: string | null;
+  is_demo: boolean;
 }
 
 export interface CatalogFamilyDetail {
@@ -124,6 +138,7 @@ export interface CatalogFamilyDetail {
   merge_decision_id: string | null;
   fields: Record<string, CatalogFieldState>;
   store_count: number;
+  price: CatalogPriceStat[];
   variants: CatalogVariant[];
   merged_variants: CatalogMergedVariant[];
   store_differences: CatalogStoreDifference[];

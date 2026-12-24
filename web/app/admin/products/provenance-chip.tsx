@@ -13,9 +13,10 @@ interface ProvenanceChipProps {
   source: CatalogSource | null;
   conflicting?: boolean;
   className?: string;
+  prefix?: string;
 }
 
-export function ProvenanceChip({ source, conflicting = false, className }: ProvenanceChipProps) {
+export function ProvenanceChip({ source, conflicting = false, className, prefix = "" }: ProvenanceChipProps) {
   if (conflicting) {
     return (
       <Badge variant="outline" className={cn("border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300", className)}>
@@ -27,7 +28,7 @@ export function ProvenanceChip({ source, conflicting = false, className }: Prove
   if (!style) return null;
   return (
     <Badge variant="outline" className={cn("border-transparent font-semibold", style.className, className)}>
-      {style.label}
+      {prefix}{style.label}
     </Badge>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCatalogPossibleMatches } from "@/lib/hooks/use-admin-catalog";
@@ -9,11 +8,18 @@ import type { CatalogPageSize, CatalogPossibleMatchRow } from "@/lib/types/admin
 import { CatalogPagination } from "./catalog-pagination";
 import { DecisionActions } from "./decision-actions";
 import { candidateOptions } from "./candidate-options";
-
-export const shortStoreId = (storeId: string) => `${storeId.slice(0, 8)}…`;
+import { CandidateList } from "./candidate-list";
+import { StorePrice } from "./price-cells";
 
 const identityLine = (row: CatalogPossibleMatchRow) =>
-  [row.strength, row.dosage_form, row.pack_size, row.barcode].filter(Boolean).join(" · ");
+  [
+    row.strength && `Strength ${row.strength}`,
+    row.dosage_form && `Form ${row.dosage_form}`,
+    row.pack_size && `Pack ${row.pack_size}`,
+    row.barcode && `Barcode ${row.barcode}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 function MatchRow({ row }: { row: CatalogPossibleMatchRow }) {
   const options = candidateOptions(row);
@@ -25,14 +31,11 @@ function MatchRow({ row }: { row: CatalogPossibleMatchRow }) {
         <Badge variant="outline" className={row.confidence === "conflict" ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300" : ""}>
           {row.confidence === "conflict" ? "Conflict" : row.confidence === "possible" ? "Possible match" : "Unmatched"}
         </Badge>
-        <span className="text-xs text-slate-500 dark:text-slate-400">Store {shortStoreId(row.store_id)}</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">{row.store_name ?? "Unknown store"}</span>
+        <StorePrice value={row.selling_price} currency={row.currency} />
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">{identityLine(row)}</p>
-      {options.length > 0 && (
-        <p className="text-sm text-slate-700 dark:text-slate-300">
-          May belong to: {options.map((option) => option.label).join(" or ")}
-        </p>
-      )}
+      {options.length > 0 && <CandidateList options={options} />}
       {differing && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Different: {differing}</p>}
       <DecisionActions row={row} options={options} />
     </li>
@@ -40,18 +43,15 @@ function MatchRow({ row }: { row: CatalogPossibleMatchRow }) {
 }
 
 interface PossibleMatchesProps {
+  page: number;
+  onPage: (page: number) => void;
   perPage: CatalogPageSize;
   onPerPage: (perPage: CatalogPageSize) => void;
 }
 
-export function PossibleMatches({ perPage, onPerPage }: PossibleMatchesProps) {
-  const [page, setPage] = useState(1);
+export function PossibleMatches({ page, onPage, perPage, onPerPage }: PossibleMatchesProps) {
   const query = useAdminCatalogPossibleMatches(page, perPage);
   const rows = query.data?.matches.data ?? [];
-  const changeSize = (next: CatalogPageSize) => {
-    setPage(1);
-    onPerPage(next);
-  };
 
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -71,7 +71,7 @@ export function PossibleMatches({ perPage, onPerPage }: PossibleMatchesProps) {
         </ul>
       )}
       {query.data && rows.length > 0 && (
-        <CatalogPagination page={query.data.matches.current_page} lastPage={query.data.matches.last_page} total={query.data.matches.total} perPage={perPage} onPage={setPage} onPerPage={changeSize} />
+        <CatalogPagination page={query.data.matches.current_page} lastPage={query.data.matches.last_page} total={query.data.matches.total} perPage={perPage} noun="products" onPage={onPage} onPerPage={onPerPage} />
       )}
     </div>
   );

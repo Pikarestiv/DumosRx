@@ -26,13 +26,13 @@ class CatalogBatchRevertService
             if ($active->isEmpty()) {
                 throw new CatalogBulkException('batch_already_reverted', 'This batch has already been reverted.');
             }
-            $keys = $active->map(fn (CatalogDecision $d) => $d->target['observation'])->all();
+            $keys = $all->map(fn (CatalogDecision $d) => $d->target['observation'])->all();
             $observationIds = collect($keys)->map(fn ($key) => CatalogObservation::where($key)->value('id'))->filter()->values()->all();
             foreach ($active as $decision) {
                 $decision->update(['reverted_at' => now()]);
-                CatalogAudit::record('CATALOG_REVERT', $decision, $actorId);
+                CatalogAudit::record('CATALOG_REVERT', $decision, $actorId, $batchId);
             }
-            $this->created->release($active->map(fn (CatalogDecision $d) => $d->target['created'] ?? [])->all(), $observationIds);
+            $this->created->release($all->map(fn (CatalogDecision $d) => $d->target['created'] ?? [])->all(), $observationIds);
             $this->matcher->rematch($observationIds);
 
             return ['batch_id' => $batchId, 'reverted' => $active->count(), 'already_reverted' => $all->count() - $active->count()];

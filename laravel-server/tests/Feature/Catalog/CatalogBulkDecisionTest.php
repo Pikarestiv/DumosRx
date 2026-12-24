@@ -142,6 +142,33 @@ class CatalogBulkDecisionTest extends TestCase
         $this->assertSame(1, CatalogDecision::count());
     }
 
+    public function test_keep_actions_skip_rows_already_kept_separate_by_a_different_decision(): void
+    {
+        $a = $this->extra('b');
+        $this->decisions()->different($this->key($a), ['variant_id' => $this->variantOf($this->anchor)], $this->admin());
+        CatalogMatch::find($a->id)->update(['confidence' => 'none', 'variant_id' => null, 'differences' => ['decision' => 'different', 'candidate_variant_ids' => [$this->variantOf($this->anchor)]]]);
+
+        foreach (['keep_separate', 'new_product'] as $action) {
+            $response = $this->bulk($action, [$a])->assertOk();
+            $this->assertSame([0, 'already_separate'], [$response->json('applied'), $response->json('skipped.0.reason')]);
+        }
+        $this->assertSame(1, CatalogDecision::count());
+    }
+
+    public function test_bulk_audit_rows_carry_the_batch_id_and_single_ones_do_not(): void
+    {
+        $single = $this->decisions()->ignore($this->key($this->extra('s')), $this->admin());
+        $batch = $this->bulk('ignore', [$this->extra('b')])->json('batch_id');
+        $this->deleteJson(self::BATCH_URL.$batch)->assertOk();
+
+        $rows = ActivityLog::orderBy('id')->get()->keyBy(fn ($r, $i) => $i);
+
+        $this->assertSame(['decision_id', 'type'], array_keys($rows[0]->properties));
+        $this->assertSame('CATALOG_IGNORE', $rows[1]->action);
+        $this->assertSame(['decision_id', 'type', 'batch_id'], array_keys($rows[1]->properties));
+        $this->assertSame([$batch, 'CATALOG_REVERT', $batch], [$rows[1]->properties['batch_id'], $rows[2]->action, $rows[2]->properties['batch_id']]);
+    }
+
     public function test_keep_separate_accepts_a_conflict_row(): void
     {
         $a = $this->extra('b');

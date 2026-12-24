@@ -51,7 +51,7 @@ class CatalogBulkDecisionService
                     'confirm' => 'CATALOG_SAME',
                     'ignore' => 'CATALOG_IGNORE',
                     default => 'CATALOG_NEW_PRODUCT',
-                }, $decision, $actorId);
+                }, $decision, $actorId, $batchId);
                 $applied[] = $observation->id;
             }
             $this->matcher->rematch($applied);
@@ -72,6 +72,10 @@ class CatalogBulkDecisionService
         }
         if (($match?->differences['decision'] ?? null) === 'ignore') {
             return 'already_ignored';
+        }
+
+        if ($action !== 'ignore' && $action !== 'confirm' && ($match?->differences['decision'] ?? null) === 'different') {
+            return 'already_separate';
         }
 
         return match ($action) {

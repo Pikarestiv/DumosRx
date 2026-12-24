@@ -8,7 +8,7 @@ import type { CatalogFilters } from "@/lib/types/admin-catalog";
 const filters = (over: Partial<CatalogFilters> = {}): CatalogFilters => ({ search: "", missing: "", status: "active", source: "", page: 3, perPage: 25, ...over });
 
 describe("catalog export helpers", () => {
-  it.each(['=HYPERLINK("http://evil","x")', "+1+1", "-2", "@SUM(A1)", "\t=cmd", "\r=cmd"])("neutralises the hostile cell %j", (value) => {
+  it.each(['=HYPERLINK("http://evil","x")', "+1+1", "-2", "@SUM(A1)", "\t=cmd", "\r=cmd", " =cmd", "  +1", "\n=cmd", "\uFEFF=cmd"])("neutralises the hostile cell %j", (value) => {
     expect(neutralizeCell(value)).toBe(`'${value}`);
     expect(escapeCsvCell(value)).toBe(`"'${value.replace(/"/g, '""')}"`);
   });
@@ -16,6 +16,7 @@ describe("catalog export helpers", () => {
   it("leaves ordinary text alone and never double-quotes a neutralised value", () => {
     expect(neutralizeCell("Panadol 500mg")).toBe("Panadol 500mg");
     expect(neutralizeCell("a=b")).toBe("a=b");
+    expect(neutralizeCell("  Panadol")).toBe("  Panadol");
     expect(neutralizeCell(neutralizeCell("=1"))).toBe("'=1");
   });
 
@@ -53,6 +54,7 @@ describe("catalog export helpers", () => {
     const blob = await buildCatalogWorkbook(columns, [
       { brand: "=cmd()", store_count: 3, currency: "NGN", price_min: "-5.10", price_avg: "1234.50" },
       { brand: "Panadol", store_count: 0, currency: null, price_min: null, price_avg: null },
+      { brand: "\uFEFF =cmd", store_count: 1, currency: "NGN", price_min: -2, price_avg: "-2" },
     ]);
 
     const workbook = new ExcelJS.Workbook();
@@ -65,5 +67,8 @@ describe("catalog export helpers", () => {
     expect(sheet?.getCell("E2").value).toBe(1234.5);
     expect(sheet?.getCell("E2").numFmt).toBe("0.00");
     expect(sheet?.getCell("D3").value).toBeNull();
+    expect(sheet?.getCell("A4").value).toBe("'\uFEFF =cmd");
+    expect(sheet?.getCell("D4").value).toBe(-2);
+    expect(sheet?.getCell("E4").value).toBe(-2);
   });
 });

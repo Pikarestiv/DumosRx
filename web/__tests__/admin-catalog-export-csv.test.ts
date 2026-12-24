@@ -42,7 +42,7 @@ describe("catalog CSV writer", () => {
 
   it("writes a BOM, CRLF rows and round-trips hostile, quoted, multi-line and unicode names", async () => {
     const columns = ["brand", "stores", "store_count", "price_min", "price_avg"];
-    const hostile = ['=HYPERLINK("http://evil","x")', "+1+1", "-2", "@SUM(A1)", "\t=cmd", "\r=cmd"];
+    const hostile = ['=HYPERLINK("http://evil","x")', "+1+1", "-2", "@SUM(A1)", "\t=cmd", "\r=cmd", " =cmd", "  +1", "\n=cmd", "\uFEFF=cmd"];
     const rows: CatalogExportRow[] = [
       ...hostile.map((brand) => ({ brand, stores: null, store_count: 0, price_min: null, price_avg: null })),
       { brand: 'Panadol, "Extra"\r\nStrong', stores: "Ọjà Store; Café ₦", store_count: 12, price_min: "-5.10", price_avg: "1234.5" },
@@ -55,10 +55,10 @@ describe("catalog CSV writer", () => {
     expect(raw.endsWith("\r\n")).toBe(true);
     const parsed = parseCsv(raw.slice(1));
     expect(parsed[0]).toEqual(columns);
-    expect(parsed.slice(1, 7).map((cells) => cells[0])).toEqual(hostile.map((brand) => `'${brand}`));
-    expect(parsed[7]).toEqual(['Panadol, "Extra"\r\nStrong', "Ọjà Store; Café ₦", "12", "-5.10", "1234.50"]);
+    expect(parsed.slice(1, 11).map((cells) => cells[0])).toEqual(hostile.map((brand) => `'${brand}`));
+    expect(parsed[11]).toEqual(['Panadol, "Extra"\r\nStrong', "Ọjà Store; Café ₦", "12", "-5.10", "1234.50"]);
     expect(parsed[1]).toEqual(["'=HYPERLINK(\"http://evil\",\"x\")", "", "0", "", ""]);
-    expect(parsed).toHaveLength(8);
+    expect(parsed).toHaveLength(12);
     expect(raw).toContain(',12,-5.10,1234.50\r\n');
   });
 

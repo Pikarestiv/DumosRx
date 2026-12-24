@@ -16,7 +16,7 @@ export const BROWSER_BUILD_NOTE = "CSV is built in your browser like XLSX; keep 
 
 export const XLSX_COMFORT_ROWS = 20000;
 
-export const LARGE_XLSX_NOTE = "This is a large export. XLSX needs a lot of browser memory at this size; CSV is faster.";
+export const LARGE_XLSX_NOTE = "More than 20,000 products match, so the file has at least that many rows. XLSX needs a lot of browser memory at this size; CSV is faster.";
 
 export const EXPORT_WARNING = "Prices and store names are your clients' commercial data. Don't share this file outside DumosRx.";
 

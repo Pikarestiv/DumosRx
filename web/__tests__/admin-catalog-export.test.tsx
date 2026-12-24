@@ -3,7 +3,7 @@ import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import ExcelJS from "exceljs";
-import { BROWSER_BUILD_NOTE, CatalogExportButton, EXPORT_WARNING } from "@/app/admin/products/export-dialog";
+import { BROWSER_BUILD_NOTE, CatalogExportButton, EXPORT_WARNING, LARGE_XLSX_NOTE } from "@/app/admin/products/export-dialog";
 import { asRole, nav, renderUi, request, resetCatalogMocks, row, state } from "./helpers/admin-catalog";
 import type { CatalogFilters } from "@/lib/types/admin-catalog";
 
@@ -221,6 +221,20 @@ describe("catalog export", () => {
     expect(within(again).getByRole("checkbox", { name: "Include price statistics" })).not.toBeChecked();
     expect(within(again).getByRole("radio", { name: "CSV" })).toBeChecked();
     expect(setItem.mock.calls.filter(([key]) => /export/i.test(String(key)))).toEqual([]);
+  });
+
+  it.each([[20001, true], [20000, false]])("suggests CSV for an XLSX export of %s products: %s", async (total, shown) => {
+    const user = userEvent.setup();
+    const filters: CatalogFilters = { search: "", missing: "", status: "active", source: "", page: 1, perPage: 50 };
+    renderUi(<CatalogExportButton filters={filters} total={total} />);
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText(LARGE_XLSX_NOTE)).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("radio", { name: "XLSX (Excel)" }));
+
+    expect(Boolean(within(dialog).queryByText(LARGE_XLSX_NOTE))).toBe(shown);
+    expect(LARGE_XLSX_NOTE).toMatch(/More than 20,000 products match/);
   });
 
   it("is hidden from roles below Super Admin", () => {

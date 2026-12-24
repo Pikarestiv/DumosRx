@@ -5,14 +5,13 @@ import { Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useStore } from "@/lib/context/store-context";
+import { useSupportsDeviceTracking } from "@/lib/hooks/use-supports-device-tracking";
 import { DeviceFindPanel } from "./device-find-panel";
 import { DeviceConflictsPanel } from "./device-conflicts-panel";
 
 export function DeviceToolsButton() {
   const [open, setOpen] = useState(false);
-  const { storeType } = useStore();
-  if (storeType === "restaurant") return null;
+  if (!useSupportsDeviceTracking()) return null;
 
   return (
     <>

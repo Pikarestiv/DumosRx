@@ -14,6 +14,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Account holds My profile, Security, Branches, Staff, Roles and Billing. These apply to every branch. Billing opens for the account owner and anyone whose role has Manage billing.",
       "This branch holds Business info (with Tax & currency), Checkout, Payment methods, Receipts, Online store, Stock alerts, Units and Categories. If you run more than one branch, pick which one you are editing in the switcher at the top of this group. Switching branch switches this device to it.",
       "This device holds Appearance, Data & sync and App & updates. A small chip marks anything inside that reaches further, such as the colour theme and automatic sync, which apply to every device at the branch.",
+      "Appearance > Notifications sets whether this device chimes for a new online order or a new notification in the bell. It is on by default, and switching it off silences every notification chime on this device; popups, badges and the bell still show.",
       "Appearance > Time picks 12-hour (01:43 PM, the default) or 24-hour (13:43) times for this device, and whether the header clock shows seconds. Each device keeps its own choice. Printed receipts and PDF downloads follow the same choice. CSV and spreadsheet exports always use 24-hour times so they sort and import cleanly.",
       "Switches and small numbers save instantly and show a short 'Saved' note. For records like your business name or receipt text, press Edit, make your changes, then Save changes or Cancel. DumosRx warns you before you leave with unsaved changes.",
       "Help & support, open to everyone, holds the guides, the assistant and your account manager's contact. Danger zone sits below it in red. Device actions only affect this device; cloud actions affect every device on your account.",
@@ -41,7 +42,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Needs you lists anything the cloud refused, one card per problem. Use its button to fix it, or press Send to support; retrying won't help. On the way lists what sends by itself, such as each sale with its total, and Retry now on any that are waiting for a slow connection.",
       "At checkout, the sync badge shows the same status. Tap it to see what's sending or stuck; staff who can't open Settings see who to ask.",
     ],
-    proTip: "Sync now before you restore, so the cloud already holds this device's latest sales. Clicking the sync pill at the bottom of the sidebar syncs; its i button shows the details and a link to Data & sync.",
+    proTip: "Sync now before you restore, so the cloud already holds this device's latest sales. Clicking the sync pill at the bottom of the sidebar syncs; its i button shows the details and a link to Data & sync. On an iPad or phone, tap the i button or press and hold the pill: the details stay open until you tap outside or tap i again.",
     videoPlaceholderText: "Video Walkthrough: Syncing, downloading a backup and restoring with Undo",
   },
   {
@@ -188,7 +189,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     summary:
       "See new storefront orders as they arrive, and hand each one over exactly once, even with several tills open.",
     steps: [
-      "When an order arrives, the till shows a popup with View and plays a short chime. The Online Orders button beside Held Sales in POS, and the POS menu item, show how many are waiting. Turn the chime off for one till in Settings > Appearance.",
+      "When an order arrives, the till shows a popup with View and plays a short chime. The Online Orders button beside Held Sales in POS, and the POS menu item, show how many are waiting. Turn the chime off for one till in Settings > Appearance > Notifications; the same switch covers new notifications in the bell.",
       "Open Online Orders and press 'Fulfil & deduct stock'. The order is held for you for 5 minutes, and keeps being held while you work on it, up to 30 minutes. Another till sees who is handling it.",
       "Hand over the goods, then press Confirm fulfilment. The sale is recorded on your till only after the cloud confirms it, so two people can never record the same order.",
       "Fulfilling needs an internet connection. If the connection drops, the till says so and records nothing; reconnect and try again. Regular sales keep working offline as usual.",

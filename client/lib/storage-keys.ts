@@ -33,7 +33,7 @@ export const STORAGE_KEYS = {
   sidebarCollapsed: "sidebar_collapsed",
   sidebarPeekEnabled: "sidebar_peek_enabled",
   timeFormatPreference: "drx_time_format_preference",
-  onlineOrderChime: "drx_online_order_chime",
+  notificationChime: "drx_online_order_chime",
   receiptPaperSize: "receipt_paper_size",
   labelPrintLayout: "label_print_layout",
   cameraScannerAllowed: "camera_scanner_allowed",

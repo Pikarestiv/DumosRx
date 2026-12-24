@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { StoreDetailActions } from "@/components/admin/stores/details/store-detail-actions";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
-import { asAdmin, renderStores, request, resetStores, state, storeRow } from "./helpers/admin-stores";
+import { asAdmin, renderStores, resetStores, state } from "./helpers/admin-stores";
+import { minted, openHelp, responses, wireSignInEndpoints, zobia } from "./helpers/help-sign-in";
 
 const environment = vi.hoisted(() => ({ name: "Production Server", appUrl: "https://app.dumosrx.com" }));
 
@@ -19,31 +20,6 @@ vi.mock("@/lib/constants", async () => {
   const actual = await vi.importActual<typeof import("@/lib/constants")>("@/lib/constants");
   return { ...actual, getAppURL: () => environment.appUrl };
 });
-
-const minted: Array<[string, unknown]> = [];
-const responses = new Map<string, () => Promise<unknown>>();
-
-function wireSignInEndpoints() {
-  const list = request.getMockImplementation();
-  request.mockImplementation(((url: string, options?: unknown) => {
-    const respond = responses.get(url);
-    if (respond) {
-      minted.push([url, options]);
-      return respond();
-    }
-    return list ? list(url, options as never) : Promise.reject({ response: { status: 404 } });
-  }) as never);
-}
-
-const zobia = () =>
-  storeRow({ owner_id: "owner-1", owner_has_email: true, owner_whatsapp: "2348000000011", owner_phone: "0800 000 0011" });
-
-async function openHelp(user: ReturnType<typeof userEvent.setup>) {
-  const [trigger] = await screen.findAllByRole("button", { name: "Actions for Zobia Pharmacy" });
-  await user.click(trigger);
-  await user.click(await screen.findByRole("menuitem", { name: "Help them sign in" }));
-  return screen.findByRole("dialog", { name: "Help them sign in" });
-}
 
 describe("Help them sign in", () => {
   beforeEach(() => {

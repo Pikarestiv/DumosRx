@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useStoreDemoLinkMutation, useStoreOnboardingLinkMutation } from "@/lib/api/admin-hooks-stores";
 import { useGenerateStoreRelinkCodeMutation } from "@/lib/api/admin-hooks-till-codes";
@@ -45,25 +45,53 @@ const FAILURE_TITLES: Record<SignInOption, string> = {
   password: "Could not send the reset link",
 };
 
+interface IssuedResult {
+  storeId: string;
+  option: SignInOption;
+  value: SignInResult;
+}
+
 export function useHelpSignIn(store: AdminStoreSummary | null, permissions: SignInPermissions) {
   const options = store ? signInOptions(store, permissions) : [];
   const [picked, setPicked] = useState<SignInOption | null>(null);
-  const [result, setResult] = useState<SignInResult | null>(null);
+  const [issued, setIssued] = useState<IssuedResult | null>(null);
   const [linkMinutes, setLinkMinutes] = useState<number | null>(null);
+  const session = useRef(0);
+  const inFlight = useRef<number | null>(null);
   const onboardingLink = useStoreOnboardingLinkMutation();
   const demoLink = useStoreDemoLinkMutation();
   const relinkCode = useGenerateStoreRelinkCodeMutation();
   const resetPassword = useResetUserPasswordMutation();
 
+  useEffect(() => () => {
+    session.current += 1;
+  }, []);
+
   const option = picked && options.includes(picked) ? picked : (options[0] ?? null);
+  const result = issued && issued.storeId === store?.id && issued.option === option ? issued.value : null;
   const isPending = onboardingLink.isPending || demoLink.isPending || relinkCode.isPending || resetPassword.isPending;
 
-  const issue = async (kind: SignInOption, mint: () => Promise<SignInResult>) => {
-    if (isPending) return;
+  const forget = () => {
+    session.current += 1;
+    setIssued(null);
+  };
+
+  const issue = async (storeId: string, kind: SignInOption, mint: () => Promise<SignInResult>) => {
+    const token = session.current;
+    if (inFlight.current === token) return;
+    inFlight.current = token;
     try {
-      setResult(await mint());
+      const value = await mint();
+      if (token !== session.current) return;
+      if (value.kind === "link" && kind === "link" && value.expiresAt) {
+        setLinkMinutes(Math.round((new Date(value.expiresAt).getTime() - Date.now()) / 60000));
+      }
+      setIssued({ storeId, option: kind, value });
     } catch (err) {
+      if (token !== session.current) return;
       toast.error(FAILURE_TITLES[kind], { description: (err instanceof Error && err.message) || "Please try again." });
+    } finally {
+      if (inFlight.current === token) inFlight.current = null;
     }
   };
 
@@ -72,7 +100,6 @@ export function useHelpSignIn(store: AdminStoreSummary | null, permissions: Sign
     const run: Record<SignInOption, () => Promise<SignInResult>> = {
       link: async () => {
         const { key, expires_in } = await onboardingLink.mutateAsync(store.id);
-        setLinkMinutes(Math.round(expires_in / 60));
         return linkResult(key, expires_in);
       },
       demo: async () => linkResult((await demoLink.mutateAsync({ id: store.id, regenerate })).key),
@@ -85,7 +112,7 @@ export function useHelpSignIn(store: AdminStoreSummary | null, permissions: Sign
         return { kind: "password", email: res?.email || store.email || "" };
       },
     };
-    void issue(option, run[option]);
+    void issue(store.id, option, run[option]);
   };
 
   return {
@@ -96,12 +123,12 @@ export function useHelpSignIn(store: AdminStoreSummary | null, permissions: Sign
     isPending,
     pick: (next: SignInOption) => {
       setPicked(next);
-      setResult(null);
+      forget();
     },
     make,
     clear: () => {
       setPicked(null);
-      setResult(null);
+      forget();
     },
   };
 }

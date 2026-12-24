@@ -69,6 +69,8 @@ class AdminCatalogControllerTest extends TestCase
             'merge variants' => ['postJson', '/variants/merge', ['absorbed_id' => '{variant24}', 'survivor_id' => '{variant12}']],
             'decision' => ['postJson', '/decisions', ['type' => 'ignore', 'observation' => ['store_id' => '{store}', 'store_product_id' => '{product}']]],
             'revert' => ['deleteJson', '/decisions/{decision}'],
+            'bulk decision' => ['postJson', '/decisions/bulk', ['action' => 'ignore', 'items' => [['store_id' => '{store}', 'store_product_id' => '{product}']]]],
+            'revert batch' => ['deleteJson', '/decisions/batches/{batch}'],
             'data' => ['getJson', '/data'],
             'start run' => ['postJson', '/runs', ['action' => 'import_nafdac']],
             'step run' => ['postJson', '/runs/{run}/step'],
@@ -87,10 +89,12 @@ class AdminCatalogControllerTest extends TestCase
     private function ids(array $w): array
     {
         $decision = $this->decisions()->ignore($this->key($w['pack24']), $this->admin());
+        $batch = (string) \Illuminate\Support\Str::uuid();
+        $decision->update(['target' => [...$decision->target, 'batch_id' => $batch]]);
 
         $run = CatalogRun::create(['action' => 'rebuild', 'status' => 'succeeded', 'requested_by' => $this->admin(), 'started_at' => now()]);
 
-        return $w + ['store' => $w['pack12']->store_id, 'product' => $w['pack12']->store_product_id, 'decision' => $decision->id, 'run' => $run->id];
+        return $w + ['store' => $w['pack12']->store_id, 'product' => $w['pack12']->store_product_id, 'decision' => $decision->id, 'batch' => $batch, 'run' => $run->id];
     }
 
     #[DataProvider('routes')]

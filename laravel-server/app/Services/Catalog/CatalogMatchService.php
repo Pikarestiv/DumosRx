@@ -48,6 +48,14 @@ class CatalogMatchService
         return $this->evaluate($observation, $observation->only(self::IDENTITY), $outcome['forbidden']);
     }
 
+    /** @param list<string> $observationIds */
+    public function rematch(array $observationIds): void
+    {
+        foreach (CatalogObservation::whereIn('id', $observationIds)->get() as $observation) {
+            $this->matchObservation($observation);
+        }
+    }
+
     public function rebuild(): void
     {
         $cursor = null;

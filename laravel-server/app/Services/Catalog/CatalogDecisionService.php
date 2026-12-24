@@ -2,7 +2,6 @@
 
 namespace App\Services\Catalog;
 
-use App\Models\ActivityLog;
 use App\Models\Catalog\CatalogDecision;
 use App\Models\Catalog\CatalogMatch;
 use App\Models\Catalog\CatalogObservation;
@@ -16,6 +15,7 @@ class CatalogDecisionService
         private readonly CatalogMatchService $matcher,
         private readonly CatalogOverrideService $overrides,
         private readonly CatalogMergeService $merges,
+        private readonly CatalogCreatedEntries $created,
     ) {}
 
     public function same(array $observationKey, string $variantId, string $actorId): CatalogDecision
@@ -98,7 +98,8 @@ class CatalogDecisionService
                 ]))),
             };
             $decision->update(['reverted_at' => now()]);
-            $this->log('CATALOG_REVERT', $decision, $actorId);
+            $this->created->release([$target['created'] ?? []], $observationIds);
+            CatalogAudit::record('CATALOG_REVERT', $decision, $actorId);
             $this->rematch($observationIds);
 
             return $decision;
@@ -114,7 +115,7 @@ class CatalogDecisionService
         $decision = DB::transaction(function () use ($type, $action, $actorId, $apply) {
             [$target, $observationIds] = $apply();
             $decision = CatalogDecision::create(['type' => $type, 'target' => $target, 'actor_id' => $actorId]);
-            $this->log($action, $decision, $actorId);
+            CatalogAudit::record($action, $decision, $actorId);
             $this->rematch($observationIds);
 
             return $decision;
@@ -131,16 +132,6 @@ class CatalogDecisionService
         $target = $decision->target;
 
         return $target['field'] === 'status' ? [] : $this->observationsOn($this->overrides->variantIds($target['owner_type'], $target['owner_id']));
-    }
-
-    private function log(string $action, CatalogDecision $decision, string $actorId): void
-    {
-        ActivityLog::create([
-            'user_id' => $actorId,
-            'action' => $action,
-            'description' => 'Catalog decision '.$decision->type,
-            'properties' => ['decision_id' => $decision->id, 'type' => $decision->type],
-        ]);
     }
 
     /** @param list<string> $observationIds */

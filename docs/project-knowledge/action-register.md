@@ -4,6 +4,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-038 — Send the 2026 Year-in-Review Email
+- **Source:** `wrapped:send` command (2026-12-24)
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Between 25/12/2026 and 01/01/2027, on the production server shell: run `php artisan wrapped:send --all --dry-run` and check the table; send a test with real data to your own address with `php artisan wrapped:send --store=<STORE_ID> --to=<you@example.com>` (once per test store, and once with `--user=<OWNER_ID>` for a multi-store owner); optionally `php artisan wrapped:send --store=<STORE_ID>` for specific owners; then `php artisan wrapped:send --all`. If any send fails, re-run the same command: owners already mailed are skipped. Do not run `cache:clear` between runs (it holds the sent markers). Production sends need the founder's own clearance; nothing has been sent from any environment yet.
+
 ### ACT-014 — Run a Personalised Field-Sales Campaign in Awka and Amawbia (Not a Bulk Message)
 - **Source:** Owner chat with ChatGPT about cold outreach to businesses found on billboards (2026-12-23)
 - **Owner:** Business

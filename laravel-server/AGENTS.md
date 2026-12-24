@@ -843,7 +843,8 @@ the eager load, returns zero counts with `unknown` equal to the filtered
 count, and sorts `needs_you` by id, so the list never 500s between an FTP
 deploy and the manual migration. `stock_value_by_currency` (super_admin)
 leaves out test stores as well as archived ones and stays one entry per
-currency.
+currency. It is fleet-wide: it ignores every list filter (search, status, plan,
+demo, archived), so never label it as the total of the rows shown.
 
 **Exports (A-505).** `GET /admin/stores/export` and `GET /admin/users/export`
 (`AdminListExportController`, `role:super_admin`) take the same query params as

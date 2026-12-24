@@ -53,12 +53,6 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** the user-path activation records `$user->store?->currency` (an unordered `hasOne`), the worklist row uses `$owner->stores->first()`, and the users row uses `displayStore` (which falls back to the employer store). For an owner with an NGN and an XAF branch the label and the recorded currency can disagree; for a staff user the dialog shows the employer's FCFA while NGN is recorded.
 - **Fix, if wanted:** resolve one "billing store" per owner (oldest owned store) in one helper and use it in all three places.
 
-#### A-511. `laravel-server/` + `web/` — Store Details says "Healthy" while the Sync tab says devices disagree
-
-- **Found:** 2026-12-24, stores-and-users investigation §1.4.
-- **What's wrong:** the "Sync Health" field (`AdminStoreOperationalMetricsService::syncHealth()`) only measures how recently the store synced, while the Sync tab badge (`web/lib/admin/sync-verdict.ts`) is a worst-of over the device reports. A store that synced a minute ago with four disagreeing devices reads "Healthy" in one place and "4 devices disagree" in the other.
-- **Status:** server half done. `GET /admin/stores/{id}` now returns `operational_metrics.sync_state` (one level, tone, label and badge from `StoreSyncState`, for admins with `view_platform_health`) and `operating_status`; `sync_health` is unchanged for old bundles. Moves to `docs/FIXED_BUGS.md` when the web renders `sync_state` (phase 4 T8).
-
 #### A-512. `laravel-server/` — a multi-store owner's legacy unscoped sales count toward every one of their stores
 
 - **Found:** 2026-12-24, phase 4 review of the store status work.
@@ -252,6 +246,12 @@ suggested tackle order rather than a strict ranking.
 - **Fix:** read what `deletePurchaseOrder` removes, then either refuse to delete an order that has any receipt (the safest rule) or delete the order together with its batches and movements, with a test either way.
 
 ### Tier 3 — sync reliability, observability, latent hazards
+
+#### A-511. `laravel-server/` + `web/` — Store Details says "Healthy" while the Sync tab says devices disagree
+
+- **Found:** 2026-12-24, stores-and-users investigation §1.4.
+- **What's wrong:** the "Sync Health" field (`AdminStoreOperationalMetricsService::syncHealth()`) only measures how recently the store synced, while the Sync tab badge (`web/lib/admin/sync-verdict.ts`) is a worst-of over the device reports. A store that synced a minute ago with four disagreeing devices reads "Healthy" in one place and "4 devices disagree" in the other.
+- **Status:** server half done. `GET /admin/stores/{id}` now returns `operational_metrics.sync_state` (one level, tone, label and badge from `StoreSyncState`, for admins with `view_platform_health`) and `operating_status`; `sync_health` is unchanged for old bundles. Moves to `docs/FIXED_BUGS.md` when the web renders `sync_state` (phase 4 T8).
 
 #### A-508. `laravel-server/` — an impersonation end row is filed against the admin's latest session, not the one that ended
 

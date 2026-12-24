@@ -5299,6 +5299,14 @@ lock-wait timeouts) and fails on any deadlock, even one a retry hid. Run it
 after changing lock order or transaction scope in sync push, allocate,
 complete or claim. A-478 to A-481 were found this way.
 
+**A test that commits past its own transaction cleans up with
+`deleteCommittedStore($storeId)`** (`tests/TestCase.php`). A few tests commit
+on purpose to insert orphans with SQLite foreign keys off, so
+`RefreshDatabase` cannot roll back their setUp data. The helper deletes the
+store's rows from every table with a `store_id` (the purge sweep's rule, so a
+new server-only per-store table such as `store_status_snapshots` is covered
+without editing each test), then the store; users stay the caller's job.
+
 **Setting an env var inside a test means writing all three channels.**
 `env()` resolves through phpdotenv's default adapter chain, and the order is
 `ServerConstAdapter` (`$_SERVER`) **first**, then `EnvConstAdapter` (`$_ENV`),

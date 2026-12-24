@@ -246,8 +246,7 @@ class AdminSyncHealthTest extends TestCase
             // cleaning up here rather than relying on RefreshDatabase's
             // rollback — see UnresolvedReferenceServiceTest.
             DB::table('purchase_order_items')->where('id', $itemId)->delete();
-            DB::table('store_status_snapshots')->where('store_id', $storeId)->delete();
-            DB::table('stores')->where('id', $storeId)->delete();
+            $this->deleteCommittedStore($storeId);
             DB::table('users')->whereIn('id', [$ownerId, $superAdminId])->delete();
             DB::statement('PRAGMA foreign_keys = ON');
             $connection->beginTransaction();

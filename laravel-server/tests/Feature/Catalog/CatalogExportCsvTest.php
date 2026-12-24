@@ -120,7 +120,7 @@ class CatalogExportCsvTest extends TestCase
 
     public function test_hostile_names_are_neutralised_but_numbers_are_not(): void
     {
-        $hostile = ['=HYPERLINK("http://evil","x")', '+1+1', '-2', '@SUM(A1)', "\t=cmd", "\r=cmd"];
+        $hostile = ['=HYPERLINK("http://evil","x")', '+1+1', '-2', '@SUM(A1)', "\t=cmd", "\r=cmd", ' =cmd', '  +1', "\u{FEFF}=cmd"];
         $variants = [];
         foreach ($hostile as $i => $brand) {
             $variants[$brand] = $this->variant($this->family(['brand' => $brand, 'strength' => (string) $i]));

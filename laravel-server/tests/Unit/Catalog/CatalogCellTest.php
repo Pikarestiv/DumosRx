@@ -17,6 +17,10 @@ class CatalogCellTest extends TestCase
             'at' => ['@SUM(A1)'],
             'tab' => ["\t=cmd"],
             'carriage return' => ["\r=cmd"],
+            'leading space' => [' =cmd'],
+            'leading spaces' => ['  +1'],
+            'leading line feed' => ["\n=cmd"],
+            'leading bom' => ["\u{FEFF}=cmd"],
         ];
     }
 
@@ -34,6 +38,7 @@ class CatalogCellTest extends TestCase
         $this->assertNull(CatalogCell::safe(null));
         $this->assertSame(-2, CatalogCell::safe(-2));
         $this->assertSame(12.5, CatalogCell::safe(12.5));
+        $this->assertSame('  Panadol', CatalogCell::safe('  Panadol'));
     }
 
     public function test_already_neutralised_values_are_not_quoted_twice(): void

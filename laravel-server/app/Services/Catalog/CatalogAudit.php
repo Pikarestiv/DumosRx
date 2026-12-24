@@ -28,4 +28,16 @@ class CatalogAudit
     {
         return CatalogAuditLog::create(['actor_id' => $actorId, 'action' => self::EXPORT, 'subject_type' => null, 'properties' => $properties]);
     }
+
+    /** @param array<string, mixed> $changes */
+    public static function updateExport(CatalogAuditLog $log, array $changes): void
+    {
+        $log->update(['properties' => [...$log->properties, ...$changes]]);
+    }
+
+    /** @param array<string, mixed> $attributes */
+    public static function copyLegacy(array $attributes): void
+    {
+        CatalogAuditLog::create($attributes);
+    }
 }

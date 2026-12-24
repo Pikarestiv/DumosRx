@@ -37,12 +37,13 @@ class CatalogExportService
     {
         if ($exportId === null) {
             $total = $this->query->count($options['filters']);
-            $log = CatalogAudit::export($actorId, ['format' => 'json', ...$options, 'row_count' => null]);
+            $page = $this->page($options, null, $limit);
+            $log = CatalogAudit::export($actorId, ['format' => 'json', ...$options, 'row_count' => count($page['rows']), 'completed' => $page['next_after'] === null]);
 
             return [
                 'export_id' => $log->id,
                 'columns' => CatalogExportQuery::columns($options['include_price_stats'], $options['include_store_names']),
-                ...$this->page($options, null, $limit),
+                ...$page,
                 'total_estimate' => $total,
             ];
         }
@@ -52,7 +53,10 @@ class CatalogExportService
             return null;
         }
 
-        return ['export_id' => $log->id, ...$this->page($log->properties, $after, $limit)];
+        $page = $this->page($log->properties, $after, $limit);
+        CatalogAudit::updateExport($log, ['row_count' => (int) $log->properties['row_count'] + count($page['rows']), 'completed' => $page['next_after'] === null]);
+
+        return ['export_id' => $log->id, ...$page];
     }
 
     private function page(array $options, ?string $after, int $limit): array
@@ -87,7 +91,7 @@ class CatalogExportService
             flush();
         } finally {
             fclose($out);
-            $log->update(['properties' => [...$log->properties, 'row_count' => $count, 'completed' => $completed]]);
+            CatalogAudit::updateExport($log, ['row_count' => $count, 'completed' => $completed]);
         }
     }
 }

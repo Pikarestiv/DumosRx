@@ -35,6 +35,7 @@ class CatalogExportJsonTest extends TestCase
         $this->assertSame(self::IDENTITY, array_keys($first->json('rows.0')));
         $this->assertSame(self::IDENTITY, $first->json('columns'));
         $exportId = $first->json('export_id');
+        $this->assertSame([100, false], [CatalogAuditLog::sole()->properties['row_count'], CatalogAuditLog::sole()->properties['completed']]);
         $seen = collect($first->json('rows'))->pluck('variant_id');
         $after = $first->json('next_after');
         $pages = 1;
@@ -49,7 +50,7 @@ class CatalogExportJsonTest extends TestCase
         $this->assertSame(3, $pages);
         $this->assertSame($expected, $seen->all());
         $this->assertSame(1, CatalogAuditLog::count());
-        $this->assertSame(['format' => 'json', 'include_price_stats' => false, 'include_store_names' => false, 'filters' => ['search' => null, 'missing' => null, 'status' => 'active', 'source' => null], 'row_count' => null], CatalogAuditLog::sole()->properties);
+        $this->assertSame(['format' => 'json', 'include_price_stats' => false, 'include_store_names' => false, 'filters' => ['search' => null, 'missing' => null, 'status' => 'active', 'source' => null], 'row_count' => 205, 'completed' => true], CatalogAuditLog::sole()->properties);
         $this->assertSame(0, DB::table('activity_logs')->count());
     }
 

@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Catalog\CatalogAuditLog;
 use App\Services\Catalog\CatalogAudit;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
@@ -28,7 +27,7 @@ class CatalogAuditMigrateLegacy extends Command
         DB::transaction(function () use ($rows) {
             foreach ($rows as $row) {
                 $properties = $row->properties === null ? null : json_decode($row->properties, true);
-                CatalogAuditLog::create([
+                CatalogAudit::copyLegacy([
                     'actor_id' => $row->user_id,
                     'action' => $row->action,
                     'subject_type' => isset($properties['decision_id']) ? CatalogAudit::SUBJECT_DECISION : null,

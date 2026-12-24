@@ -22,46 +22,96 @@ class CatalogObservationRefresher
     public function refresh(bool $reconcile = false): RefreshStats
     {
         $stats = new RefreshStats;
-
-        DB::table('stores')->select('id', 'deleted_at')->chunkById(500, function ($stores) use ($reconcile, $stats) {
-            foreach ($stores as $store) {
-                $stats->stores++;
-                try {
-                    $this->refreshStore($store->id, $store->deleted_at !== null, $reconcile, $stats);
-                } catch (Throwable $e) {
-                    $stats->failedStores++;
-                    report($e);
-                }
-            }
-        });
+        $cursor = null;
+        do {
+            $result = $this->refreshBatch($reconcile, $cursor, INF, self::CHUNK, $stats);
+            $cursor = $result->nextCursor;
+        } while (! $result->done);
 
         return $stats;
     }
 
-    private function refreshStore(string $storeId, bool $storeDeleted, bool $reconcile, RefreshStats $stats): void
+    public function refreshBatch(bool $reconcile, ?array $cursor, float $budgetSeconds, int $chunk = self::CHUNK, ?RefreshStats $stats = null): BatchResult
     {
-        $now = now();
-        $state = CatalogRefreshState::find($storeId);
+        $stats ??= new RefreshStats;
+        $before = [$stats->stores, $stats->upserted, $stats->tombstoned, $stats->failedStores];
+        $cursor ??= ['after_store' => null, 'store' => null, 'after' => null, 'since' => null, 'max_seen' => null];
+        $deadline = BatchResult::deadline($budgetSeconds);
+        $done = false;
 
-        if ($storeDeleted) {
+        do {
+            if ($cursor['store'] === null) {
+                $next = DB::table('stores')->when($cursor['after_store'], fn ($q, $id) => $q->where('id', '>', $id))->orderBy('id')->value('id');
+                if ($next === null) {
+                    $done = true;
+                    break;
+                }
+                $stats->stores++;
+                $cursor = ['after_store' => $cursor['after_store'], 'store' => $next, 'after' => null, 'since' => now()->utc()->format('Y-m-d H:i:s.u'), 'max_seen' => null];
+            }
+            try {
+                $cursor = $this->refreshChunk($cursor, $reconcile, $chunk, $stats);
+            } catch (Throwable $e) {
+                $stats->failedStores++;
+                report($e);
+                $cursor = $this->finished($cursor);
+            }
+        } while (! BatchResult::expired($deadline));
+
+        return new BatchResult(
+            $cursor['after_store'] === null ? 0 : DB::table('stores')->where('id', '<=', $cursor['after_store'])->count(),
+            DB::table('stores')->count(),
+            $cursor,
+            $done,
+            [
+                'stores' => $stats->stores - $before[0],
+                'upserted' => $stats->upserted - $before[1],
+                'tombstoned' => $stats->tombstoned - $before[2],
+                'failed_stores' => $stats->failedStores - $before[3],
+            ],
+        );
+    }
+
+    private function finished(array $cursor): array
+    {
+        return ['after_store' => $cursor['store'], 'store' => null, 'after' => null, 'since' => null, 'max_seen' => null];
+    }
+
+    private function refreshChunk(array $cursor, bool $reconcile, int $chunk, RefreshStats $stats): array
+    {
+        $storeId = $cursor['store'];
+        $now = Carbon::parse($cursor['since'], 'UTC');
+        $store = DB::table('stores')->where('id', $storeId)->first(['deleted_at']);
+
+        if ($store === null) {
+            return $this->finished($cursor);
+        }
+        if ($store->deleted_at !== null) {
             $stats->tombstoned += $this->tombstone(CatalogObservation::where('store_id', $storeId)->whereNull('removed_at'), $now, $stats);
 
-            return;
+            return $this->finished($cursor);
         }
 
+        $state = CatalogRefreshState::find($storeId);
         $watermark = $reconcile ? null : $state?->watermark_at;
-        $maxSeen = null;
-
-        $query = DB::table('products')
+        $products = DB::table('products')
             ->select(['id', 'updated_at', 'deleted_at', ...self::IDENTITY])
             ->where('store_id', $storeId)
-            ->when($watermark, fn ($q) => $q->where(fn ($w) => $w->where('updated_at', '>=', $watermark->toDateTimeString())->orWhereNull('updated_at')));
+            ->when($watermark, fn ($q) => $q->where(fn ($w) => $w->where('updated_at', '>=', $watermark->toDateTimeString())->orWhereNull('updated_at')))
+            ->when($cursor['after'], fn ($q, $after) => $q->where('id', '>', $after))
+            ->orderBy('id')
+            ->limit($chunk)
+            ->get();
 
-        $query->chunkById(self::CHUNK, function ($products) use ($storeId, $now, &$maxSeen, $stats) {
+        $maxSeen = $cursor['max_seen'];
+        if ($products->isNotEmpty()) {
             $stats->upserted += $this->sync($storeId, $products, $now, $stats);
             $max = $products->max('updated_at');
             $maxSeen = $max !== null && ($maxSeen === null || $max > $maxSeen) ? $max : $maxSeen;
-        });
+            if ($products->count() === $chunk) {
+                return [...$cursor, 'after' => $products->last()->id, 'max_seen' => $maxSeen];
+            }
+        }
 
         if ($reconcile) {
             $stats->tombstoned += $this->tombstone(
@@ -81,6 +131,8 @@ class CatalogObservationRefresher
             'watermark_at' => $watermarkAt,
             'last_reconciled_at' => $reconcile ? $now : null,
         ]));
+
+        return $this->finished($cursor);
     }
 
     private function sync(string $storeId, $products, Carbon $now, RefreshStats $stats): int

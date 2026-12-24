@@ -311,7 +311,7 @@ Route::prefix('v1')->group(function () {
                 Route::delete('/users/{id}', [AdminUserController::class, 'deleteUser'])->middleware('role:super_admin');
                 Route::post('/users/{id}/deactivate', [AdminUserController::class, 'deactivateUser'])->middleware('permission:manage_account_status');
                 Route::post('/users/{id}/reactivate', [AdminUserController::class, 'reactivateUser'])->middleware('permission:manage_account_status');
-                Route::post('/users/{id}/reset-password', [AdminUserController::class, 'forcePasswordReset'])->middleware('permission:reset_user_passwords');
+                Route::post('/users/{id}/reset-password', [AdminUserController::class, 'forcePasswordReset'])->middleware(['permission:reset_user_passwords', 'throttle:auth']);
                 Route::post('/users/{id}/notify', [AdminUserController::class, 'notifyUser'])->middleware('permission:send_notifications');
                 Route::post('/users/bulk-notify', [AdminUserController::class, 'bulkNotify'])->middleware('permission:send_notifications');
                 Route::get('/search', [AdminPlatformController::class, 'search'])->middleware('role:super_admin');

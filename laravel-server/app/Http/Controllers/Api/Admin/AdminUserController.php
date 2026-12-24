@@ -465,17 +465,20 @@ class AdminUserController extends AdminBaseController
 
     #[OA\Post(
         path: '/admin/users/{id}/reset-password',
-        summary: "Force-reset a user's password to a temporary one",
-        description: 'Returns the temp password in the response; surface it to the admin so they can relay it out-of-band.',
+        summary: 'Email a user a link to choose a new password',
+        description: 'Reuses the forgot-password reset token (60 minutes). The current password keeps working until the link is used. temp_password is always null and kept only for older admin bundles.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [
             new OA\Response(response: 200, description: 'Reset', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'message', type: 'string'),
-                new OA\Property(property: 'temp_password', type: 'string'),
+                new OA\Property(property: 'email', type: 'string', format: 'email'),
+                new OA\Property(property: 'temp_password', type: 'string', nullable: true),
             ])),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the reset_user_passwords permission'),
+            new OA\Response(response: 422, description: 'The user has no email address', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
+            new OA\Response(response: 429, description: 'Rate limited (throttle:auth)'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
@@ -485,8 +488,9 @@ class AdminUserController extends AdminBaseController
             $result = $this->adminUserService->forcePasswordReset($id);
 
             return response()->json([
-                'message' => 'Password reset forced successfully',
-                'temp_password' => $result['temp_password'],
+                'message' => "Reset link sent to {$result['email']}",
+                'email' => $result['email'],
+                'temp_password' => null,
             ]);
         });
     }

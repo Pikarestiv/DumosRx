@@ -11,6 +11,7 @@ use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\Support\ListSortResolver;
+use App\Services\Auth\PasswordResetLinkSender;
 use App\Services\Referral\ReferralRewardService;
 use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * User-domain admin actions: the platform-wide users list, platform referral
@@ -33,7 +35,10 @@ class AdminUserService
     use ResolvesTrialDuration;
     use UpdatesUserProfiles;
 
-    public function __construct(private AdminUserDeviceService $deviceService) {}
+    public function __construct(
+        private AdminUserDeviceService $deviceService,
+        private PasswordResetLinkSender $resetLinkSender,
+    ) {}
 
     /** Accounts a platform user (super_admin/platform_admin/agent) either
      * registered directly (AdminStoreController::registerStore) or that
@@ -513,28 +518,22 @@ class AdminUserService
     {
         $user = User::findOrFail($id);
 
-        $tempPassword = Str::random(12);
-        $user->password = Hash::make($tempPassword);
-        $user->save();
-
-        try {
-            Mail::to($user->email)->send(new AdminNotification(
-                "Your password has been reset by an administrator. Your temporary password is: <b>{$tempPassword}</b>. Please change it immediately.",
-                'DumosRx: Password Reset'
-            ));
-        } catch (\Exception $e) {
-            Log::error('Email Sending Failed for password reset: '.$e->getMessage());
+        if (blank($user->email)) {
+            throw ValidationException::withMessages(['email' => 'This user has no email address, so a reset link cannot be sent.']);
         }
 
-        $this->notifyUser($id, 'Your password has been reset by an administrator. Your temporary password was sent to your email address. Please change it immediately after signing in.', 'Security Alert');
+        $this->resetLinkSender->send($user);
+
+        $this->notifyUser($id, 'An administrator sent you a link to choose a new password. Check your email; the link expires in 60 minutes.', 'Security Alert');
 
         ActivityLog::create([
             'user_id' => Auth::id(),
+            'store_id' => $user->stores()->orderBy('created_at')->value('id') ?? $user->store_id,
             'action' => 'PASSWORD_RESET_FORCE',
-            'description' => "Forced password reset for user: {$user->email} ({$user->id})",
+            'description' => "Sent a password reset link to user: {$user->email} ({$user->id})",
         ]);
 
-        return ['temp_password' => $tempPassword];
+        return ['email' => $user->email];
     }
 
     public function notifyUser($id, $message, $title = 'Administrative Message')

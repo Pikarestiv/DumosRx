@@ -633,6 +633,31 @@ passes is not a real column and is silently dropped, so never assert on it.
 
 Covered by `tests/Feature/Admin/AdminUserProfileUpdateTest.php`.
 
+## Admin "New password": a reset link, never a password (A-497)
+
+`POST /admin/users/{id}/reset-password` (`AdminUserService::forcePasswordReset`)
+does not create a password. It calls `App\Services\Auth\PasswordResetLinkSender`,
+the same sender `POST /forgot-password` uses: a 64-char token hashed into
+`password_reset_tokens`, a `PasswordResetEmail` with
+`config('app.frontend_url')/reset-password?token=…&email=…`, consumed by
+`POST /reset-password` (60-minute expiry, single use). The user's current
+password keeps working until they use the link.
+
+- A user with no email gets a 422 ("This user has no email address, so a reset
+  link cannot be sent."); there is no password fallback.
+- The route carries `throttle:auth` (5/min per IP), like `forgot-password`.
+- Response: `message`, `email`, and `temp_password: null`. The null field stays
+  for older admin bundles, which read it and show nothing; it can be removed
+  once no cached bundle predates A-497.
+- The `PASSWORD_RESET_FORCE` row records the actor (`user_id`), the target's
+  email and id, and `store_id` (the target's oldest owned store, else their
+  employer `store_id`). The token never reaches a log, notification or
+  response; the queued `PasswordResetEmail` payload holds the link, exactly as
+  forgot-password's does.
+
+Covered by `tests/Feature/Admin/AdminForcePasswordResetAuditTest.php` and
+`tests/Feature/ForgotPasswordLinkTest.php`.
+
 ## Editing a store's profile (`PUT /admin/stores/{id}`, super_admin only)
 
 `AdminStoreProfileController::update` → `AdminStoreProfileService::updateStoreProfile()`

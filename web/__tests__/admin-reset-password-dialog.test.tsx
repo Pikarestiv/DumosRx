@@ -3,7 +3,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { AxiosAdapter } from "axios";
 import { webApiClient } from "@/lib/api/client";
+import { apiClient } from "@/lib/api/base-client";
 import { useResetUserPasswordMutation } from "@/lib/api/admin-hooks";
 import { ResetPasswordDialog } from "@/components/admin/users/reset-password-dialog";
 import type { AdminUser } from "@/lib/types/admin";
@@ -107,6 +109,42 @@ describe("admin New password dialog", () => {
     );
     expect(toast.success).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("shows the reason from a real 422 response passed through the API client", async () => {
+    const realRequest = Object.getPrototypeOf(webApiClient).request as typeof webApiClient.request;
+    request.mockImplementation((...args) => realRequest.apply(webApiClient, args));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const original = apiClient.defaults.adapter;
+    const seen: string[] = [];
+    apiClient.defaults.adapter = ((config) => {
+      seen.push(`${config.method} ${config.url}`);
+      return Promise.reject(
+        Object.assign(new Error("Request failed with status code 422"), {
+          config,
+          isAxiosError: true,
+          response: { status: 422, data: { message: "This user has no email address, so a reset link cannot be sent.", errors: {} }, config, headers: {}, statusText: "" },
+        }),
+      );
+    }) as AxiosAdapter;
+    try {
+      const user = userEvent.setup();
+      const { onOpenChange } = renderDialog();
+
+      await user.click(screen.getByRole("button", { name: "Send reset link" }));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Action Failed", {
+          description: "This user has no email address, so a reset link cannot be sent.",
+        }),
+      );
+      expect(seen).toContain("post admin/users/user-ada/reset-password");
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    } finally {
+      apiClient.defaults.adapter = original;
+      vi.mocked(console.error).mockRestore();
+    }
   });
 
   it("still confirms and closes when the response has neither a password nor an email", async () => {

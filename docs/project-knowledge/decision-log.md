@@ -339,3 +339,9 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Decision:** `ADMIN_IMPERSONATION`, `ADMIN_IMPERSONATION_END`, `ACCOUNT_SUSPENSION` and `ACCOUNT_UNSUSPENSION` rows carry `store_id` so they show in the admin Store Details activity, but they are excluded from the store devices' `audit_logs` pull and from `/dashboard/summary` recent activities. Separately, the dashboard never serialises an actor's user record (names only) and hides super-admin actors (`visibleToCurrentOperator`). To reverse, drop an action from `ActivityLog::ADMIN_ONLY_ACTIONS`; rows already written then sync on the next full pull.
 - **Canonical Docs:** `docs/ADMIN_IMPERSONATION.md` ("Audit rows"), `laravel-server/AGENTS.md` ("Admin: owner vs. staff accounts").
 
+### DEC-47 — Admin "New password" sends the forgot-password reset link instead of creating a temporary password (D3)
+- **Date:** 2026-12-24
+- **Status:** Owner decision D3 from the stores-and-users redesign; implemented on `feat/global-products-catalog` (A-497), not yet merged
+- **Decision:** The admin action emails the same reset link as forgot-password (60 minutes, single use) and never generates, stores, emails or returns a password. The current password keeps working until the link is used, so for a compromised login the admin must also turn off sign-in or revoke sessions. A user with no email gets a 422; there is no password fallback. The audit row, notification and link are written in one transaction, which also rolls back queued mail only while `QUEUE_CONNECTION=database`; set `after_commit` on the queue connection before moving to redis or sqs.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Admin "New password": a reset link, never a password (A-497)"), `docs/FIXED_BUGS.md` A-497.
+

@@ -669,6 +669,10 @@ password keeps working until they use the link.
   and (on the `database` queue) the queued mails roll back with the audit row,
   so a link never goes out unaudited and an audit row never claims a link that
   failed.
+  That rollback holds only for `QUEUE_CONNECTION=database`. On redis, sqs or
+  any other queue, `notifyUser()`'s mail is dispatched immediately and survives
+  a rollback: before changing the driver, set `after_commit => true` on the
+  queue connection (or `afterCommit()` on these mailables). DEC-47.
 - Response: `message`, `email`, and `temp_password: null`. The null field stays
   for older admin bundles, which read it and show nothing; it can be removed
   once no cached bundle predates A-497.

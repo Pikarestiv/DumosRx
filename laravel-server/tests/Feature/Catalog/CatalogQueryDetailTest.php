@@ -17,7 +17,7 @@ class CatalogQueryDetailTest extends TestCase
     use BuildsCatalogEntries;
     use RefreshDatabase;
 
-    private const FORBIDDEN = ['price', 'selling_price', 'cost', 'default_cost_price', 'stock', 'quantity', 'supplier', 'store_name', 'store_names'];
+    private const FORBIDDEN = ['cost', 'default_cost_price', 'stock', 'quantity', 'supplier'];
 
     private function detail(string $id): array
     {
@@ -48,7 +48,7 @@ class CatalogQueryDetailTest extends TestCase
         return $keys;
     }
 
-    public function test_detail_has_no_price_cost_stock_or_store_name_keys(): void
+    public function test_detail_has_no_cost_stock_or_supplier_keys_and_pins_the_exact_key_sets(): void
     {
         $family = $this->family();
         $variant = $this->variant($family, ['greenbook_product_id' => '9100', 'barcode' => '600123']);
@@ -60,15 +60,17 @@ class CatalogQueryDetailTest extends TestCase
         $detail = $this->detail($family->id);
 
         $this->assertSame([], array_values(array_intersect($this->keys($detail), self::FORBIDDEN)));
-        $this->assertSame(['archive_decision_id', 'fields', 'id', 'merge_decision_id', 'merged_into_id', 'merged_variants', 'possible_matches', 'status', 'store_count', 'store_differences', 'survivor_id', 'variants'], $this->sortedKeys($detail));
-        $this->assertSame(['archive_decision_id', 'barcode', 'fields', 'greenbook_product_id', 'id', 'merge_decision_id', 'nafdac_number', 'pack_size', 'registration_number', 'status', 'store_count'], $this->sortedKeys($detail['variants'][0]));
-        $observationKeys = ['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'confidence', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'store_id', 'store_product_id', 'strength'];
-        $this->assertSame([...$observationKeys, 'variant_id'], $this->sortedKeys($detail['store_differences'][0]));
-        $this->assertSame(['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'candidates', 'confidence', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'store_id', 'store_product_id', 'strength'], $this->sortedKeys($detail['possible_matches'][0]));
+        $this->assertSame(['archive_decision_id', 'fields', 'id', 'merge_decision_id', 'merged_into_id', 'merged_variants', 'possible_matches', 'price', 'status', 'store_count', 'store_differences', 'survivor_id', 'variants'], $this->sortedKeys($detail));
+        $this->assertSame(['archive_decision_id', 'barcode', 'fields', 'greenbook_product_id', 'id', 'merge_decision_id', 'nafdac_number', 'pack_size', 'price', 'registration_number', 'status', 'store_count'], $this->sortedKeys($detail['variants'][0]));
+        $observationKeys = ['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'confidence', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'selling_price', 'store_id', 'store_name', 'store_product_id', 'strength'];
+        $storeRowKeys = [...$observationKeys, 'currency', 'is_demo', 'variant_id'];
+        sort($storeRowKeys);
+        $this->assertSame($storeRowKeys, $this->sortedKeys($detail['store_differences'][0]));
+        $this->assertSame(['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'candidates', 'confidence', 'currency', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'selling_price', 'store_id', 'store_name', 'store_product_id', 'strength'], $this->sortedKeys($detail['possible_matches'][0]));
         $this->assertSame(['family_id', 'family_name', 'pack_size', 'variant_id'], $this->sortedKeys($detail['possible_matches'][0]['candidates'][0]));
         $this->assertSame(['brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category'], array_keys($detail['fields']));
         $this->assertSame(['source', 'state', 'value', 'values'], $this->sortedKeys($detail['fields']['brand']));
-        $this->assertSame(['id', 'brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category', 'variant_count', 'store_count', 'status', 'provenance', 'needs_review'], array_keys(app(CatalogQueryService::class)->list([], 1)->items()[0]));
+        $this->assertSame(['id', 'brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category', 'variant_count', 'store_count', 'price', 'status', 'provenance', 'needs_review'], array_keys(app(CatalogQueryService::class)->list([], 1)->items()[0]));
         $this->assertSame('A4-9100', $detail['variants'][0]['registration_number']);
         $this->assertSame(1, $detail['store_count']);
     }

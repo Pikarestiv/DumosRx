@@ -33,7 +33,7 @@ trait BuildsCatalogEntries
             'nafdac_number' => null,
             'manufacturer' => 'GSK',
         ];
-        unset($identity['removed_at'], $identity['store_product_id']);
+        unset($identity['removed_at'], $identity['store_product_id'], $identity['selling_price']);
 
         return CatalogObservation::create([
             'store_id' => $this->storeId($store),
@@ -41,6 +41,7 @@ trait BuildsCatalogEntries
             ...$identity,
             'fingerprint' => CatalogFingerprint::for($identity),
             'removed_at' => $fields['removed_at'] ?? null,
+            'selling_price' => $fields['selling_price'] ?? null,
             'observed_at' => now(),
         ]);
     }

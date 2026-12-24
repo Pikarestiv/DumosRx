@@ -13,6 +13,7 @@ class CatalogPossibleMatches
     private const COLUMNS = [
         'm.observation_id', 'm.confidence', 'm.differences', 'o.store_id', 'o.store_product_id', 'o.name', 'o.generic_name',
         'o.strength', 'o.dosage_form', 'o.pack_size', 'o.barcode', 'o.nafdac_number', 'o.manufacturer',
+        's.name as store_name', 's.currency', 'o.selling_price',
     ];
 
     public function paginate(int $page, int $perPage = self::PER_PAGE): LengthAwarePaginator
@@ -98,6 +99,9 @@ class CatalogPossibleMatches
             'observation_id' => $row->observation_id,
             'store_id' => $row->store_id,
             'store_product_id' => $row->store_product_id,
+            'store_name' => $row->store_name,
+            'currency' => $row->currency,
+            'selling_price' => CatalogPriceStats::money($row->selling_price),
             'confidence' => $row->confidence,
             'name' => $row->name,
             'generic_name' => $row->generic_name,
@@ -115,7 +119,8 @@ class CatalogPossibleMatches
 
     private function base(): Builder
     {
-        return DB::table('catalog_matches as m')->join('catalog_observations as o', 'o.id', '=', 'm.observation_id')->whereNull('o.removed_at');
+        return DB::table('catalog_matches as m')->join('catalog_observations as o', 'o.id', '=', 'm.observation_id')
+            ->leftJoin('stores as s', 's.id', '=', 'o.store_id')->whereNull('o.removed_at');
     }
 
     private function review(Builder $query): Builder

@@ -17,7 +17,10 @@ class CatalogListQuery
 
     private const FIELDS = ['brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category'];
 
-    public function __construct(private readonly CatalogPossibleMatches $matches) {}
+    public function __construct(
+        private readonly CatalogPossibleMatches $matches,
+        private readonly CatalogPriceStats $prices,
+    ) {}
 
     public function paginate(array $filters, int $page, int $perPage = self::PER_PAGE): LengthAwarePaginator
     {
@@ -30,10 +33,11 @@ class CatalogListQuery
         $storeCounts = $this->storeCounts($ids);
         $values = $this->fieldValues($ids);
         $nafdacCategories = $this->nafdacCategories($ids);
+        $prices = $this->prices->forFamilies($ids);
         $reviewIds = array_flip($this->matches->familiesNeedingReview($ids));
 
         /** @var Collection<int, array<string, mixed>> $rows */
-        $rows = $families->map(function (CatalogProduct $family) use ($variantCounts, $storeCounts, $values, $nafdacCategories, $reviewIds): array {
+        $rows = $families->map(function (CatalogProduct $family) use ($variantCounts, $storeCounts, $values, $nafdacCategories, $reviewIds, $prices): array {
             $own = $values->get($family->id, collect());
             $row = ['id' => $family->id];
             $provenance = [];
@@ -54,6 +58,7 @@ class CatalogListQuery
             return $row + [
                 'variant_count' => (int) ($variantCounts[$family->id] ?? 0),
                 'store_count' => (int) ($storeCounts[$family->id] ?? 0),
+                'price' => $prices[$family->id] ?? [],
                 'status' => $family->status,
                 'provenance' => $provenance,
                 'needs_review' => $needsReview,

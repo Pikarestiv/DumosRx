@@ -19,6 +19,7 @@ class CatalogDetailBuilder
     public function __construct(
         private readonly CatalogFieldResolver $resolver,
         private readonly CatalogPossibleMatches $matches,
+        private readonly CatalogPriceStats $prices,
     ) {}
 
     /** @return array<string, mixed> */
@@ -29,6 +30,7 @@ class CatalogDetailBuilder
         $variantIds = $variants->pluck('id')->all();
         $merged = $family->variants()->whereNotNull('merged_into_id')->orderBy('id')->limit(self::MERGED_VARIANT_LIMIT)->get(['id', 'pack_size', 'merged_into_id']);
         $decisions = $this->decisionIds([$family->id, ...$variantIds, ...$merged->pluck('id')->all()]);
+        $variantPrices = $this->prices->forVariants($variantIds);
         $perVariant = $this->base($variantIds)->groupBy('m.variant_id')->selectRaw('m.variant_id, count(distinct o.store_id) as total')->pluck('total', 'variant_id');
 
         return [
@@ -40,7 +42,8 @@ class CatalogDetailBuilder
             'merge_decision_id' => $decisions['merge'][$family->id] ?? null,
             'fields' => $this->resolver->resolve($family),
             'store_count' => (int) $this->base($variantIds)->distinct()->count('o.store_id'),
-            'variants' => $variants->map(fn (CatalogVariant $variant) => $this->variant($variant, (int) ($perVariant[$variant->id] ?? 0), $decisions))->all(),
+            'price' => $this->prices->forVariantSet($variantIds),
+            'variants' => $variants->map(fn (CatalogVariant $variant) => $this->variant($variant, (int) ($perVariant[$variant->id] ?? 0), $decisions, $variantPrices[$variant->id] ?? []))->all(),
             'merged_variants' => $merged->map(fn (CatalogVariant $variant) => [
                 'id' => $variant->id,
                 'pack_size' => $variant->pack_size,
@@ -52,7 +55,7 @@ class CatalogDetailBuilder
         ];
     }
 
-    private function variant(CatalogVariant $variant, int $storeCount, array $decisions): array
+    private function variant(CatalogVariant $variant, int $storeCount, array $decisions, array $price): array
     {
         $fields = $this->resolver->resolve($variant);
 
@@ -67,6 +70,7 @@ class CatalogDetailBuilder
             'archive_decision_id' => $this->archived($variant->status, $decisions['archive'][$variant->id] ?? null),
             'merge_decision_id' => $decisions['merge'][$variant->id] ?? null,
             'store_count' => $storeCount,
+            'price' => $price,
             'fields' => $fields,
         ];
     }
@@ -95,6 +99,7 @@ class CatalogDetailBuilder
     private function base(array $variantIds): Builder
     {
         return DB::table('catalog_matches as m')->join('catalog_observations as o', 'o.id', '=', 'm.observation_id')
+            ->leftJoin('stores as s', 's.id', '=', 'o.store_id')
             ->whereIn('m.variant_id', $variantIds)->whereNull('o.removed_at');
     }
 
@@ -106,9 +111,9 @@ class CatalogDetailBuilder
         while (count($rows) < self::STORE_ROW_LIMIT) {
             $chunk = $this->base($variantIds)->where('o.id', '>', $after)->orderBy('o.id')->limit(self::CHUNK)
                 ->get(['m.variant_id', 'm.confidence', 'm.differences', 'm.observation_id', 'o.id as oid', 'o.store_id', 'o.store_product_id', 'o.name', 'o.generic_name',
-                    'o.strength', 'o.dosage_form', 'o.pack_size', 'o.barcode', 'o.nafdac_number', 'o.manufacturer']);
+                    'o.strength', 'o.dosage_form', 'o.pack_size', 'o.barcode', 'o.nafdac_number', 'o.manufacturer', 'o.selling_price', 's.name as store_name', 's.currency', 's.is_demo']);
             foreach ($chunk as $row) {
-                $mapped = CatalogPossibleMatches::row($row) + ['variant_id' => $row->variant_id];
+                $mapped = CatalogPossibleMatches::row($row) + ['variant_id' => $row->variant_id, 'is_demo' => (bool) $row->is_demo];
                 if ($mapped['differing_fields'] !== [] && count($rows) < self::STORE_ROW_LIMIT) {
                     $rows[] = $mapped;
                 }

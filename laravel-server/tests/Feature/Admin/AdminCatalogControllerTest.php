@@ -292,7 +292,7 @@ class AdminCatalogControllerTest extends TestCase
         $this->assertEqualsCanonicalizing([$w['variant12'], $w['variant24']], collect($after->json('variants'))->pluck('id')->all());
     }
 
-    public function test_responses_never_expose_price_cost_or_stock(): void
+    public function test_responses_never_expose_cost_stock_or_supplier(): void
     {
         $w = $this->world();
         $this->as('super_admin');
@@ -301,10 +301,9 @@ class AdminCatalogControllerTest extends TestCase
         foreach (['', '/missing-counts', '/possible-matches', "/families/{$w['family']}", '/data'] as $path) {
             $keys = $this->keysOf($this->getJson(self::BASE.$path)->assertOk()->json());
             foreach ($keys as $key) {
-                $this->assertDoesNotMatchRegularExpression('/price|cost|stock|quantity|selling/i', (string) $key, $path);
+                $this->assertDoesNotMatchRegularExpression('/cost|stock|quantity|supplier/i', (string) $key, $path);
             }
         }
-        $this->assertStringNotContainsString('4321', $this->getJson(self::BASE."/families/{$w['family']}")->getContent());
     }
 
     private function keysOf(mixed $data): array

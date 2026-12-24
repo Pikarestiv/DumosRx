@@ -264,7 +264,7 @@ class CatalogQueryTest extends TestCase
         CatalogMatch::create(['observation_id' => $this->observe("c{$n}", ['name' => "Candidate {$n}"])->id, 'variant_id' => null, 'confidence' => 'possible', 'differences' => ['family' => ['strength'], 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => [$variant->id]]]);
     }
 
-    public function test_query_service_never_queries_store_tables(): void
+    public function test_query_service_reads_only_the_allowed_store_columns_and_never_other_store_tables(): void
     {
         $family = $this->complete('Panadol');
         CatalogMatch::create(['observation_id' => $this->observe('a')->id, 'variant_id' => $family->variants()->value('id'), 'confidence' => 'high', 'differences' => ['family' => ['manufacturer']]]);
@@ -280,7 +280,12 @@ class CatalogQueryTest extends TestCase
 
         $this->assertNotEmpty($queries);
         foreach ($queries as $sql) {
-            $this->assertDoesNotMatchRegularExpression('/["`\s.](products|stock_batches|stores|categories|batches|suppliers)["`\s.]/i', $sql, $sql);
+            $this->assertDoesNotMatchRegularExpression('/["`\s.](products|stock_batches|categories|batches|suppliers|sales|sale_items)["`\s.]/i', $sql, $sql);
+            if (preg_match('/["`\s.]stores["`\s.]/i', $sql)) {
+                $this->assertDoesNotMatchRegularExpression('/(?<![\w"`])["`]?s["`]?\.\*/', $sql, $sql);
+                preg_match_all('/(?<![\w"`])["`]?s["`]?\.["`]?(\w+)/', $sql, $columns);
+                $this->assertSame([], array_values(array_diff($columns[1], ['id', 'name', 'currency', 'is_demo'])), $sql);
+            }
         }
     }
 

@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Services\Admin\StoreStatus;
+
+use App\Models\Store;
+use App\Models\StoreStatusSnapshot;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+
+final class StoreStatusListFields
+{
+    public const SORT = 'needs_you';
+
+    private const UNKNOWN_RANK = 5;
+
+    /** @param Builder<Store> $query */
+    public static function orderByNeedsYou(Builder $query): void
+    {
+        $query->orderByRaw('COALESCE((SELECT needs_rank FROM store_status_snapshots WHERE store_status_snapshots.store_id = stores.id), '.self::UNKNOWN_RANK.') ASC')
+            ->orderByRaw('COALESCE((SELECT sales_30d_count FROM store_status_snapshots WHERE store_status_snapshots.store_id = stores.id), 0) DESC')
+            ->orderBy('stores.id');
+    }
+
+    /** @return array{key: string, label: string, display_label: string, needs_rank: int, computed_at: string}|null */
+    public static function row(Store $store): ?array
+    {
+        $snapshot = $store->statusSnapshot;
+
+        if (! $snapshot instanceof StoreStatusSnapshot) {
+            return null;
+        }
+
+        $label = StoreOperatingStatus::LABELS[$snapshot->operating_status] ?? $snapshot->operating_status;
+
+        return [
+            'key' => $snapshot->operating_status,
+            'label' => $label,
+            'display_label' => $store->isSuspended() ? Store::STATUS_SUSPENDED : $label,
+            'needs_rank' => $snapshot->needs_rank,
+            'computed_at' => $snapshot->computed_at->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @param  Builder<Store>  $filtered
+     * @return array<string, int>
+     */
+    public static function counts(Builder $filtered): array
+    {
+        $ids = (clone $filtered)->withTrashed()->whereNull('stores.deleted_at')->where('stores.is_demo', false)->select('stores.id');
+        $counts = array_fill_keys(array_keys(StoreOperatingStatus::LABELS), 0);
+
+        $rows = DB::table('store_status_snapshots')
+            ->whereIn('store_id', $ids)
+            ->groupBy('operating_status')
+            ->selectRaw('operating_status, COUNT(*) as stores, SUM(CASE WHEN needs_rank <= 3 THEN 1 ELSE 0 END) as need_you')
+            ->get();
+
+        foreach ($rows as $row) {
+            if (array_key_exists($row->operating_status, $counts)) {
+                $counts[$row->operating_status] = (int) $row->stores;
+            }
+        }
+
+        return $counts + [
+            'unknown' => (clone $ids)->count() - (int) $rows->sum('stores'),
+            'need_you' => (int) $rows->sum('need_you'),
+        ];
+    }
+}

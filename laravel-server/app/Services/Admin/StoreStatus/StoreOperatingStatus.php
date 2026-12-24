@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 
 class StoreOperatingStatus
 {
-    private const LABELS = [
+    public const LABELS = [
         'sync_failing' => 'Sync failing',
         'offline' => 'Offline',
         'setting_up' => 'Setting up',

@@ -47,7 +47,7 @@ class AdminStoreController extends AdminBaseController
             new OA\Parameter(name: 'plan', in: 'query', schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'archived', in: 'query', description: 'active (default), only, or all', schema: new OA\Schema(type: 'string', enum: ['active', 'only', 'all'])),
             new OA\Parameter(name: 'demo', in: 'query', description: 'all (default), only, or exclude', schema: new OA\Schema(type: 'string', enum: ['all', 'only', 'exclude'])),
-            new OA\Parameter(name: 'sort', in: 'query', description: 'name, created_at, status or total_revenue. Anything else keeps the default newest-first ordering.', schema: new OA\Schema(type: 'string', enum: ['name', 'created_at', 'status', 'total_revenue'])),
+            new OA\Parameter(name: 'sort', in: 'query', description: 'name, created_at, status, total_revenue, or needs_you (fixed order: needs-you rank, then 30-day sale count, then id; direction ignored). Anything else keeps the default newest-first ordering.', schema: new OA\Schema(type: 'string', enum: ['name', 'created_at', 'status', 'total_revenue', 'needs_you'])),
             new OA\Parameter(name: 'direction', in: 'query', description: 'asc or desc (default)', schema: new OA\Schema(type: 'string', enum: ['asc', 'desc'])),
         ],
         responses: [

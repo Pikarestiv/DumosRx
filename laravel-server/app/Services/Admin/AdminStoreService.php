@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Filters\StoreListFilters;
+use App\Services\Admin\StoreStatus\StoreStatusListFields;
 use App\Services\Admin\Support\ListSortResolver;
 use App\Services\Referral\ReferralRewardService;
 use App\Support\CurrencyTotals;
@@ -127,7 +128,7 @@ class AdminStoreService
         //    Without this fallback, a store's revenue depends entirely on
         //    whether Sale::sales() alone is used, which used to miss
         //    every owner-rung-up sale outright.
-        $query = Store::with(['user.subscriptions', 'user.accountManager', 'user.registeredBy'])
+        $query = Store::with(['user.subscriptions', 'user.accountManager', 'user.registeredBy', 'statusSnapshot'])
             ->addSelect(['total_revenue' => self::revenueSubquery()]);
 
         if ($filters->archived === 'only') {
@@ -167,9 +168,12 @@ class AdminStoreService
             });
         }
 
+        $statusCounts = StoreStatusListFields::counts($query);
         $sortColumns = ListSortResolver::storeColumns($filters->sort);
 
-        if ($sortColumns === []) {
+        if ($filters->sort === StoreStatusListFields::SORT) {
+            StoreStatusListFields::orderByNeedsYou($query);
+        } elseif ($sortColumns === []) {
             $query->latest()->orderBy('stores.id');
         } else {
             $direction = ListSortResolver::direction($filters->direction);
@@ -212,6 +216,7 @@ class AdminStoreService
                         'name' => trim("{$manager->first_name} {$manager->last_name}"),
                     ] : null,
                     'account_manager_is_explicit' => (bool) ($store->user?->account_manager_id),
+                    'operating_status' => StoreStatusListFields::row($store),
                 ];
 
                 if ($filters->includeRevenue) {
@@ -225,6 +230,7 @@ class AdminStoreService
                 'last_page' => $paginator->lastPage(),
                 'total' => $paginator->total(),
                 'per_page' => $paginator->perPage(),
+                'status_counts' => $statusCounts,
             ],
         ];
     }

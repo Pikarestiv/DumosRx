@@ -780,7 +780,13 @@ allow-list — no request value ever reaches `orderBy()` directly, so there is
 no SQL-injection surface here regardless of what `sort` contains. An
 unrecognized value returns `[]`, and the service falls back to `latest()`.
 
-- Stores: `name`, `created_at`, `status`, `total_revenue`.
+- Stores: `name`, `created_at`, `status`, `total_revenue`, and `needs_you`.
+  `needs_you` is not a `ListSortResolver` column: `StoreStatusListFields::
+  orderByNeedsYou()` applies fixed directions (`direction` is ignored), read
+  through correlated subqueries on `store_status_snapshots`:
+  `COALESCE(needs_rank, 5) ASC` (a store with no snapshot yet sorts after every
+  rank-4 store), `COALESCE(sales_30d_count, 0) DESC` (a count, so currencies
+  are never compared), then `stores.id`. The raw SQL holds no request value.
 - Users: `name` (sorts by `first_name` then `last_name`), `email`,
   `created_at`, `last_login_at`, `role`.
 - **Deliberately excluded:** `plan` and `owner` (stores), `last_sync`
@@ -820,6 +826,20 @@ hard-coded `₦`; billing history formats each row in the currency it was record
 in. Manual plan activations (`activate-plan` on a store or a user) record the
 store's currency, or NGN for an owner with no store (A-500). Rows recorded as
 NGN before that are left as they are.
+
+**Store status on list rows.** Each store row has `operating_status:
+{key, label, display_label, needs_rank, computed_at} | null`, read only from
+the eager-loaded `statusSnapshot` (null until the store's first refresh); the
+list never computes a status live. `display_label` is `Suspended` for a
+suspended store and the status label otherwise (owner ruling O3); `key` is
+still the computed status. `meta.status_counts` is `{sync_failing, offline,
+setting_up, quiet, selling, unknown, need_you}` over the **filtered** set
+(search, status, plan) but always without test (`is_demo`) and archived
+stores, whatever the `demo`/`archived` filters say, so `demo=only` or
+`archived=only` gives all zeros. `unknown` counts filtered stores with no
+snapshot; `need_you` counts ranks 1–3. `stock_value_by_currency` (super_admin)
+leaves out test stores as well as archived ones and stays one entry per
+currency.
 
 **Exports (A-505).** `GET /admin/stores/export` and `GET /admin/users/export`
 (`AdminListExportController`, `role:super_admin`) take the same query params as

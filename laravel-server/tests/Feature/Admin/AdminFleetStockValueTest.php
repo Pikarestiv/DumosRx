@@ -63,6 +63,20 @@ class AdminFleetStockValueTest extends TestCase
         $this->assertSame(['NGN' => 2000.0, 'GHS' => 150.0], $this->totals());
     }
 
+    public function test_it_leaves_test_stores_out_and_keeps_each_currency_separate(): void
+    {
+        $this->stockStore($this->makeStore('NGN'), 10, 100);
+        $this->stockStore($this->makeStore('XAF'), 4, 500);
+        $demo = $this->makeStore('NGN');
+        $demo->forceFill(['is_demo' => true])->save();
+        $this->stockStore($demo, 1000, 1000);
+
+        $totals = $this->totals();
+        ksort($totals);
+
+        $this->assertSame(['NGN' => 1000.0, 'XAF' => 2000.0], $totals);
+    }
+
     public function test_it_buckets_a_store_with_a_blank_currency_under_ngn(): void
     {
         $this->stockStore($this->makeStore(''), 4, 25);

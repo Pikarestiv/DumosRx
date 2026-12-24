@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, renderHook, act } from "@testing-library/react";
-import { StoreTable } from "@/components/admin/stores/store-table";
+import { StoreListTable } from "@/components/admin/stores/list/store-list-table";
 import { StoreDialog } from "@/components/admin/dashboard/store-dialog";
 import { useDebounce } from "@/hooks/use-debounce";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
@@ -38,7 +38,7 @@ const noop = () => undefined;
 
 const renderTable = (overrides: Partial<AdminStoreSummary> = {}) =>
   render(
-    <StoreTable
+    <StoreListTable
       storeList={[{ ...store, ...overrides }]}
       isLoading={false}
       pendingStoreId={null}
@@ -101,10 +101,12 @@ describe("Store Fleet row navigation", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("renders the device id the fleet search matches on", () => {
-    renderTable();
+  it("shows the town instead of the ids, which the search still matches on", () => {
+    renderTable({ location: "Kano" });
 
-    expect(screen.getByText(/DESKTOP-9QK3ZLA/)).toBeInTheDocument();
+    expect(screen.getByText("Kano")).toBeInTheDocument();
+    expect(screen.queryByText(/DESKTOP-9QK3ZLA/)).not.toBeInTheDocument();
+    expect(screen.queryByText(store.id)).not.toBeInTheDocument();
   });
 
   it("flags an archived store in the row", () => {
@@ -113,10 +115,10 @@ describe("Store Fleet row navigation", () => {
     expect(screen.getByText("Archived")).toBeInTheDocument();
   });
 
-  it("shows a placeholder instead of a blank cell when revenue is withheld (agent/platform_admin caller)", () => {
-    renderTable({ revenue: undefined });
+  it("says Not known yet instead of a blank cell when the store has no figures yet", () => {
+    renderTable({ sales_30d_amount: null, stock_at_cost: null });
 
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getAllByText("Not known yet")).toHaveLength(2);
   });
 });
 

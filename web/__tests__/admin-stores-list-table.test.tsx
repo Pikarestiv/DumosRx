@@ -1,0 +1,122 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { screen, within } from "@testing-library/react";
+import { asAdmin, fullMeta, nav, renderStores, resetStores, state, storeRow } from "./helpers/admin-stores";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
+
+const rowFor = async (name: string) => (await screen.findByRole("link", { name })).closest("tr") as HTMLElement;
+
+describe("Stores list table", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-24T12:00:00Z"));
+    resetStores();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("has the designed columns in order for a super admin", async () => {
+    renderStores();
+    await rowFor("Zobia Pharmacy");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Store", "Owner", "Status", "Sales, 30 days", "Stock at cost", "Last sync", "Plan", "Actions",
+    ]);
+  });
+
+  it("renders the store, owner, status, money, sync and plan in the row", async () => {
+    renderStores();
+    const row = within(await rowFor("Zobia Pharmacy"));
+    expect(row.getByText("Owerri")).toBeInTheDocument();
+    expect(row.getByText("Ifeanyi Zobia")).toBeInTheDocument();
+    expect(row.getByText("0800 000 0011")).toBeInTheDocument();
+    expect(row.getByText("Sync failing")).toBeInTheDocument();
+    expect(row.getByText("₦3,214,500")).toBeInTheDocument();
+    expect(row.getByText("1,248 sales")).toBeInTheDocument();
+    expect(row.getByText("₦9,480,000")).toBeInTheDocument();
+    expect(row.getByText("1,412 products")).toBeInTheDocument();
+    expect(row.getAllByText("214 changes stuck").length).toBeGreaterThan(0);
+    expect(row.getByText("Pro")).toBeInTheDocument();
+    expect(row.getByText("Paid to 17/01/2027")).toBeInTheDocument();
+    expect(row.queryByText("ifeanyi@example.com")).not.toBeInTheDocument();
+    expect(row.queryByText("st-1")).not.toBeInTheDocument();
+  });
+
+  it("labels every status chip in words, including suspended and not checked yet", async () => {
+    const status = (key: string, label: string) => ({ key, label, display_label: label, needs_rank: 5, computed_at: "2026-12-24T11:00:00Z", contact_at: "2026-12-24T11:00:00Z" });
+    state.rows = [
+      storeRow({ id: "a", name: "A", operating_status: status("quiet", "Quiet") }),
+      storeRow({ id: "b", name: "B", operating_status: status("selling", "Selling") }),
+      storeRow({ id: "c", name: "C", operating_status: status("offline", "Offline") }),
+      storeRow({ id: "d", name: "D", operating_status: status("setting_up", "Setting up") }),
+      storeRow({ id: "e", name: "E", status: "Suspended", operating_status: { ...status("selling", "Selling"), display_label: "Suspended" } }),
+      storeRow({ id: "f", name: "F", operating_status: null }),
+    ];
+    renderStores();
+    expect(within(await rowFor("A")).getByText("Quiet")).toBeInTheDocument();
+    expect(within(await rowFor("B")).getByText("Selling")).toBeInTheDocument();
+    expect(within(await rowFor("C")).getByText("Offline")).toBeInTheDocument();
+    expect(within(await rowFor("D")).getByText("Setting up")).toBeInTheDocument();
+    expect(within(await rowFor("E")).getByText("Suspended")).toBeInTheDocument();
+    expect(within(await rowFor("E")).queryByText("Selling")).not.toBeInTheDocument();
+    expect(within(await rowFor("F")).getAllByText("Not checked yet").length).toBeGreaterThan(0);
+  });
+
+  it("puts per-currency totals in the table footer as separate lines, never added together", async () => {
+    renderStores();
+    await rowFor("Zobia Pharmacy");
+    const footer = screen.getByRole("rowheader", { name: "Total for 10 stores" }).closest("tfoot") as HTMLElement;
+    const text = footer.textContent ?? "";
+    expect(text).toContain("₦24,273,400");
+    expect(text).toMatch(/6,318,000/);
+    expect(text).toContain("₦71,870,000");
+    expect(text).toMatch(/31,640,000/);
+    expect(text).not.toMatch(/30,591,400/);
+    expect(text).not.toMatch(/103,510,000/);
+  });
+
+  it.each(["test", "archived"])("hides the totals row on the %s tab", async (tab) => {
+    nav.url = `tab=${tab}`;
+    renderStores();
+    await rowFor("Zobia Pharmacy");
+    expect(screen.queryByText(/Total for/)).not.toBeInTheDocument();
+  });
+
+  it("hides money columns and totals from an admin the server withholds them from", async () => {
+    asAdmin("platform_admin", ["view_platform_data"]);
+    state.rows = [storeRow({ sales_30d_amount: undefined, stock_at_cost: undefined })];
+    state.meta = fullMeta({ totals: undefined });
+    renderStores();
+    await rowFor("Zobia Pharmacy");
+    expect(screen.queryByRole("columnheader", { name: "Sales, 30 days" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Stock at cost" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Total for/)).not.toBeInTheDocument();
+  });
+
+  it("survives a super admin response without totals and an older row without the new fields", async () => {
+    state.rows = [{ id: "old", name: "Old Store", owner: "Ada", plan: "starter", status: "Active", date: "Jan 02, 2026" } as never];
+    state.meta = { current_page: 1, last_page: 1, total: 1 };
+    renderStores();
+    const row = within(await rowFor("Old Store"));
+    expect(row.getByText("Starter")).toBeInTheDocument();
+    expect(row.getAllByText("Not checked yet").length).toBeGreaterThan(0);
+    expect(row.getAllByText("Not known yet")).toHaveLength(2);
+    expect(screen.queryByText(/Total for/)).not.toBeInTheDocument();
+  });
+
+  it("says when no store matches", async () => {
+    state.rows = [];
+    state.meta = fullMeta({ total: 0 });
+    renderStores();
+    expect(await screen.findByText("No stores match these filters")).toBeInTheDocument();
+    expect(screen.queryByText(/Total for/)).not.toBeInTheDocument();
+  });
+
+  it("shows a fixed message and Retry when loading fails, never the server's text", async () => {
+    state.fail = true;
+    renderStores();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The stores could not be loaded.");
+    expect(screen.queryByText(/SQLSTATE/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+});

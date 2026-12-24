@@ -1393,13 +1393,16 @@ Spec: `docs/superpowers/specs/2026-10-06-admin-panel-phase-2-sync-health-design.
 takes an `emptyLabel` for its no-data state. Stores span NGN/GHS/KES/CFA, so a
 single summed total is not an honest number and there is deliberately no FX
 table — see `laravel-server/AGENTS.md` for the server-side half
-(`App\Support\CurrencyTotals`). The Overview "Subscription Revenue" stat and the
-Stores page "Total Stock Value" card both go through it.
+(`App\Support\CurrencyTotals`). The Overview "Subscription Revenue" stat goes
+through it. The Stores list totals row (`store-list-totals.tsx`, `CurrencyLines`)
+follows the same rule: one `formatMoney` line per currency from `meta.totals`.
 
-Note that `stock_value_by_currency` is **absent, not empty**, for a
-non-super_admin, because the server withholds platform money figures from
-`platform_admin`/`agent`. Render the card only when the key is present;
-defaulting to `{}` would tell those roles "no stock recorded", which is false.
+Money is **absent, not empty**, for a non-super_admin, because the server
+withholds platform money figures from `platform_admin`/`agent`. The Stores list
+hides its money columns and totals row for them instead of defaulting to `{}`,
+which would say "no sales", which is false. The old "Total Stock Value" card
+(`stock_value_by_currency`) was removed from the Stores page on 2026-12-24 and
+the web no longer reads that key; the server can retire it one release later.
 
 ## Delegated admin action buttons: hide via `checkHasPermission`, never disable
 
@@ -1424,8 +1427,8 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   checkHasPermission(user, "slug")`) right where it's rendered — see
   `user-table.tsx`, `broadcasts-tab.tsx`, `app/admin/users/page.tsx`. A
   component whose parent already computes role-derived booleans for other
-  reasons (`store-table.tsx` already computed `isSuperAdmin`/`canGrantTrials`
-  before this convention existed) prop-drills the new booleans alongside the
+  reasons (`store-list-table.tsx` computes `isSuperAdmin`/`canGrantTrials`
+  once in `useStoreRowPermissions`) prop-drills the new booleans alongside the
   existing ones instead of introducing a second, inconsistent computation
   style in the same file (`canImpersonate`/`canManageAccountStatus` on
   `StoreRowActions`).
@@ -2507,8 +2510,15 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
 - **Data:** `useAdminStores(filters)` (`lib/api/admin-hooks-stores.ts`) builds its query with `storeListApiQuery`. The tab and sort are only sent when given, so the Activity store picker (`useAdminStores({ search })`) keeps the server's old no-tab behaviour (test stores included).
 - **Header and tabs** (`components/admin/stores/list/`): `store-list-header.tsx` ("Stores", "N stores with M owners. Test stores are left out of every total.", from `meta.total` and `meta.owner_count`; an older server without `owner_count` gives "N stores."), Export (super admin) and Register store (`create_accounts`), hidden, never disabled. `store-list-tabs.tsx` is Radix Tabs with counts from `meta.tab_counts`; each trigger's accessible name carries the count ("Need you, 3"); without `tab_counts` the tabs show no count.
 - **Toolbar** (`store-list-toolbar.tsx`, selects in `store-list-selects.tsx`): search ("Store, town, owner, phone or device ID"), Status (counts from `meta.status_counts`, including `suspended`), Plan, Looked after by (super admin only, because `GET admin/account-managers` is `role:super_admin`; options Anyone, Nobody, then the candidates), and Sort (Needs you first, Newest, Name; no money sort, since amounts in different currencies cannot be compared). A polite live region announces "N stores found".
-- **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered.
-- **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
+- **Table** (`store-list-table.tsx`, cells in `store-list-cells.tsx`, `store-status-chip.tsx`, pure line helpers in `lib/admin/store-row-format.ts`): Store (name link plus town), Owner (name plus `owner_phone`, which the server fills from the owner's phone, else the store's), Status chip, Sales, 30 days (amount plus sales count), Stock at cost (amount plus products), Last sync, Plan, and the old row menu (unchanged until W6). The id, device id and email left the row; the search still matches them. Between `md` and `xl` the Owner and Last sync columns fold under Store and Status (CSS only, `hidden xl:table-cell` plus `xl:hidden` copies).
+  - **Chips:** Sync failing (rose, AlertTriangle), Quiet (amber, Clock), Selling (emerald, Check), Offline (slate, CloudOff), Setting up (indigo, Plus), Suspended (rose, Ban; from `stores.status`, so it wins over the computed key), and "Not checked yet" (slate) when `operating_status` is null. Icons are `aria-hidden`; the words carry the meaning.
+  - **Last sync:** "Just now", "N min ago", "N hours ago", then `dd/MM/yyyy HH:mm`; "Never" without a contact. The reason line: "N changes stuck" (rose) on Sync failing, "No sales since {weekday}" within 6 days (else the date, or "No sales yet") on Quiet, "Offline for N hours" (N days from 48 hours) on Offline.
+  - **Plan:** the `subscription` name ("Pro", "Pro trial"), then "N days overdue" or "Due today" (rose) from `overdue_days`, "Ends dd/MM/yyyy" for a trial (amber within 3 days), else "Paid to dd/MM/yyyy" (owner ruling O1: DD/MM/YYYY, not "17 Jan"; no "Renews" line, O10). An older server without `subscription` shows the `plan` string alone.
+  - **Money** renders only for super_admin; the columns are hidden otherwise. "None yet" when the 30-day sales count is 0, "Not known yet" when the snapshot has no figure. The figures are server-formatted in each store's own currency.
+  - **Totals row:** a `<tfoot>` row headed "Total for N stores" (`meta.totals.store_count`) with one line per currency, never added together. Hidden on the Test stores and Archived tabs (O8), when the server sends no `totals`, and when the list is empty.
+- **Export CSV** gained Store status, Town, Phone, Sales, 30 days and Stock at cost after the old columns, blank when the server sent none.
+- **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered. No match shows "No stores match these filters".
+- **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx`, `admin-store-row-format.test.ts`, `admin-stores-list-table.test.tsx`, plus the updated `admin-store-table-revenue-gating`, `admin-store-fleet-navigation`, `admin-action-permission-gating` and `admin-list-export` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
 - **Not yet:** the 7-item row menu, Help them sign in, Change plan, Delete and the phone bottom sheet (W4 to W7). Browser check owed (ACT-037).
 
 ## Storefront tile icons (2026-11-16)

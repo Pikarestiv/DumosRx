@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
-import { StoreTable } from "@/components/admin/stores/store-table";
+import { StoreListTable } from "@/components/admin/stores/list/store-list-table";
 import { UserTable } from "@/components/admin/users/user-table";
 import { BroadcastsTab } from "@/components/admin/views/broadcasts-tab";
 import type { AdminBroadcast, AdminStoreSummary, AdminUser } from "@/lib/types/admin";
@@ -138,10 +138,10 @@ describe("StoreRowActions permission gating", () => {
   });
 });
 
-describe("StoreTable real permission-slug mapping", () => {
+describe("StoreListTable real permission-slug mapping", () => {
   const renderTable = () =>
     render(
-      <StoreTable
+      <StoreListTable
         storeList={[store]}
         isLoading={false}
         pendingStoreId={null}

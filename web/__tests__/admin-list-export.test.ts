@@ -57,6 +57,23 @@ describe("admin list exports fetch every matching row, not the visible page", ()
     expect(lines[3]).toContain(`"",""`);
   });
 
+  it("adds the store status, town, phone and 30-day money columns, blank when the server sent none", async () => {
+    request.mockResolvedValue(pageOf([
+      { ...storeRow(1), location: "Owerri", owner_phone: "0800 000 0011", sales_30d_amount: "₦3,214,500", stock_at_cost: "₦9,480,000",
+        operating_status: { key: "quiet", label: "Quiet", display_label: "Quiet", needs_rank: 2, computed_at: "2026-12-24T09:00:00Z" } },
+      { ...storeRow(2), status: "Suspended", operating_status: { key: "selling", label: "Selling", display_label: "Suspended", needs_rank: 4, computed_at: "2026-12-24T09:00:00Z" } },
+      storeRow(3),
+    ], 1, 1));
+
+    await exportAllStores({ tab: "all" });
+
+    const lines = savedCsv[0].split("\n");
+    expect(lines[0]).toContain(`"Store status","Town","Phone","Sales, 30 days","Stock at cost"`);
+    expect(lines[1]).toContain(`"Quiet","Owerri","0800 000 0011","₦3,214,500","₦9,480,000"`);
+    expect(lines[2]).toContain(`"Suspended","","","",""`);
+    expect(lines[3]).toContain(`"Not checked yet","","","",""`);
+  });
+
   it("writes nothing and reports zero when no row matches", async () => {
     request.mockResolvedValue(pageOf([], 1, 1));
 

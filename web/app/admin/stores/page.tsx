@@ -6,10 +6,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAccountManagerCandidates, useAdminStores } from "@/lib/api/admin-hooks-stores";
-import { StoreTable } from "@/components/admin/stores/store-table";
+import { StoreListTable } from "@/components/admin/stores/list/store-list-table";
 import { StorePagination } from "@/components/admin/stores/store-pagination";
 import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
-import { FleetStockValueCard } from "@/components/admin/stores/fleet-stock-value-card";
 import { StoreListHeader } from "@/components/admin/stores/list/store-list-header";
 import { StoreListTabs } from "@/components/admin/stores/list/store-list-tabs";
 import { StoreListToolbar } from "@/components/admin/stores/list/store-list-toolbar";
@@ -19,6 +18,9 @@ import { useStoreListFilters } from "@/hooks/use-store-list-filters";
 import { listExportError } from "@/lib/admin-list-export";
 import { exportAllStores } from "@/lib/admin-store-export";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
+import type { StoreListTab } from "@/lib/admin/store-list-filters";
+
+const TABS_WITHOUT_TOTALS = new Set<StoreListTab>(["test", "archived"]);
 
 export default function StoresManagement() {
   const router = useRouter();
@@ -63,8 +65,6 @@ export default function StoresManagement() {
       />
       <StoreListTabs value={filters.tab} counts={meta?.tab_counts} onChange={(tab) => setFilters({ tab })} />
 
-      {response?.stock_value_by_currency && <FleetStockValueCard totals={response.stock_value_by_currency} />}
-
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <StoreListToolbar
           filters={filters}
@@ -87,9 +87,10 @@ export default function StoresManagement() {
               </Button>
             </div>
           ) : (
-            <StoreTable
+            <StoreListTable
               storeList={storeList}
               isLoading={isLoading}
+              totals={TABS_WITHOUT_TOTALS.has(filters.tab) ? null : meta?.totals}
               {...actions.handlers}
               pendingStoreId={actions.pendingStoreId}
               router={router}

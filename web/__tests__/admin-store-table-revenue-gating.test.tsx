@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { StoreTable } from "@/components/admin/stores/store-table";
+import { StoreListTable } from "@/components/admin/stores/list/store-list-table";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 const { authState } = vi.hoisted(() => ({
@@ -16,12 +16,10 @@ vi.mock("@/lib/store/use-admin-auth-store", () => ({
 }));
 
 /**
- * A-139: GET /admin/stores strips `revenue` for a non-super_admin caller,
- * so the Total Revenue column previously rendered an em-dash for every row
- * instead of being hidden — reading as "no revenue data" rather than "you
- * are not shown this."
+ * A-139: GET /admin/stores strips the money fields for a non-super_admin
+ * caller, so the money columns are hidden rather than rendered empty.
  */
-describe("StoreTable revenue column gating", () => {
+describe("Stores list money column gating", () => {
   const store: AdminStoreSummary = {
     id: "store-1",
     name: "Test Store",
@@ -47,10 +45,10 @@ describe("StoreTable revenue column gating", () => {
     handlePurge: noop,
   };
 
-  it("hides the Total Revenue column for a delegated admin", () => {
+  it("hides the money columns for a delegated admin", () => {
     authState.user = { role: "agent" };
     render(
-      <StoreTable
+      <StoreListTable
         storeList={[store]}
         isLoading={false}
         pendingStoreId={null}
@@ -59,13 +57,14 @@ describe("StoreTable revenue column gating", () => {
       />,
     );
 
-    expect(screen.queryByText("Total Revenue")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sales, 30 days")).not.toBeInTheDocument();
+    expect(screen.queryByText("Stock at cost")).not.toBeInTheDocument();
   });
 
-  it("shows the Total Revenue column for a super_admin", () => {
+  it("shows the money columns for a super_admin", () => {
     authState.user = { role: "super_admin" };
     render(
-      <StoreTable
+      <StoreListTable
         storeList={[store]}
         isLoading={false}
         pendingStoreId={null}
@@ -74,6 +73,7 @@ describe("StoreTable revenue column gating", () => {
       />,
     );
 
-    expect(screen.getByText("Total Revenue")).toBeInTheDocument();
+    expect(screen.getByText("Sales, 30 days")).toBeInTheDocument();
+    expect(screen.getByText("Stock at cost")).toBeInTheDocument();
   });
 });

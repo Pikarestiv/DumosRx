@@ -40,7 +40,6 @@ export const useAdminSummary = (options?: { enabled?: boolean }) => {
 export interface AdminStoresResponse {
   data: AdminStoreSummary[];
   meta?: AdminStoreListMeta;
-  stock_value_by_currency?: Record<string, number>;
 }
 
 export const useAdminStores = (filters: Partial<StoreListFilters> = {}) => {

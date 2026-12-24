@@ -1,3 +1,9 @@
+### A-499 — the admin users list showed the join date unlabelled under "Last Active", so it read as a second last-active date
+- **Fixed:** 2026-12-24, server (`AdminUserService::getUsers`) and web (`user-table.tsx`, `user-profile-panel.tsx`, `store-detail-sections.tsx`), from the stores-and-users redesign audit.
+- **Was:** the "Last Active" cell showed `last_login_at` as relative time with `created_at` (`M d, Y`) under it and no label; it also checked for an "Active Now" value the server never sends. The profile panel said "Member Since"/"Last Login".
+- **Now:** the column is "Last signed in" and the date under it reads "Joined dd/MM/yyyy HH:mm". `GET /admin/users` rows add ISO `last_login_at` (null if never) and `created_at`; the legacy strings stay for older bundles and are the web fallback. The profile panel and the Store Details owner card say "Joined" and "Last signed in".
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminUserSignInDatesTest.php`, `web/__tests__/admin-user-sign-in-dates.test.tsx`.
+
 ### A-498 — the admin storefront settings showed a Cameroon WhatsApp number and a real customer's name as examples for every store
 - **Fixed:** 2026-12-24, web (`storefront-settings-form.tsx`, `storefront-checkout-fields.tsx`, `lib/admin/storefront-examples.ts`), from the stores-and-users redesign audit.
 - **Was:** the WhatsApp placeholder and its error hint were `+237 6 00 00 00 00`, the payment placeholder was an MTN MoMo line carrying a real customer's business name and the delivery note "Delivery within Douala, 1,000 FCFA", whatever the store's country.

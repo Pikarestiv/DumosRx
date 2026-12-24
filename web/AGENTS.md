@@ -1511,6 +1511,13 @@ empty list now. Switching tabs resets the role filter and the page number, and
 the tab is forwarded to `BulkNotifyDialog` as `filters.account_type` so
 "Notify All" reaches exactly the set whose count it quotes.
 
+**Sign-in and join dates are two labelled values (A-499).** The users table
+column is "Last signed in" (`lastActive`, relative) with "Joined <dd/MM/yyyy
+HH:mm>" under it; the profile panel shows "Joined" and "Last signed in" as full
+timestamps from the ISO `created_at`/`last_login_at` fields, falling back to the
+legacy `joinedAt`/`lastActive` strings when an older server omits them. The
+owner card on Store Details uses the same two labels.
+
 **Editing a user's profile** lives inside `UserProfileDialog`
 (`components/admin/users/user-profile-dialog.tsx`) as a mode toggle, not a
 separate dialog: the "Edit Profile" button is rendered only when

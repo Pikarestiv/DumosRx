@@ -33,6 +33,7 @@ import {
 import type { AdminUser } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { adminUserDetailPath } from "@/lib/admin-routes";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { useAdminAuthStore, checkHasPermission, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
 
 interface UserTableProps {
@@ -91,7 +92,7 @@ export function UserTable({
           <TableHead className="font-bold text-[10px] uppercase text-slate-400 pl-6 h-12">User Profile</TableHead>
           <TableHead className="font-bold text-[10px] uppercase text-slate-400 h-12">System Role</TableHead>
           <TableHead className="font-bold text-[10px] uppercase text-slate-400 h-12">Parent Store</TableHead>
-          <TableHead className="font-bold text-[10px] uppercase text-slate-400 text-center h-12">Last Active</TableHead>
+          <TableHead className="font-bold text-[10px] uppercase text-slate-400 text-center h-12">Last signed in</TableHead>
           <TableHead className="font-bold text-[10px] uppercase text-slate-400 text-center h-12">Status</TableHead>
           <TableHead className="w-[80px] h-12"></TableHead>
         </TableRow>
@@ -151,8 +152,8 @@ export function UserTable({
             </TableCell>
             <TableCell className="text-center">
                 <div className="flex flex-col items-center">
-                    <span className={`text-xs font-black ${user.lastActive === 'Active Now' ? 'text-green-500' : 'text-slate-500'}`}>{user.lastActive}</span>
-                    <span className="text-[9px] text-slate-400 uppercase tracking-widest font-medium">{user.joinedAt}</span>
+                    <span className="text-xs font-black text-slate-500">{user.lastActive}</span>
+                    <span className="text-[9px] text-slate-400 font-medium">Joined {formatDateSafe(user.created_at, "dd/MM/yyyy HH:mm", user.joinedAt ?? "N/A")}</span>
                 </div>
             </TableCell>
             <TableCell className="text-center">

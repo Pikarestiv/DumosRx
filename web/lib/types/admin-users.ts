@@ -20,6 +20,8 @@ export interface AdminUser {
   is_store_owner?: boolean;
   lastActive?: string;
   joinedAt?: string;
+  last_login_at?: string | null;
+  created_at?: string | null;
   status: string;
   deletionRequested?: boolean;
   /** Not yet returned by `GET /admin/users` — see docs/KNOWN_BUGS.md A-133. */

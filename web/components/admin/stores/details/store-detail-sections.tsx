@@ -106,8 +106,8 @@ export function StoreOwnerCard({ store }: { store: AdminStoreDetail }) {
           <Field label="Email" value={owner.email} />
           <Field label="Phone" value={owner.phone} />
           <Field label="Account Status" value={owner.status} />
-          <Field label="Last Login" value={owner.last_login_human} />
-          <Field label="Member Since" value={owner.joined_at} />
+          <Field label="Last signed in" value={owner.last_login_human} />
+          <Field label="Joined" value={owner.joined_at} />
           <Field label="User ID" value={owner.id} mono />
           {owner.deletion_requested ? (
             <div className="col-span-2">

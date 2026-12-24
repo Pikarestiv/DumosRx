@@ -12,6 +12,7 @@ import { type AdminUserProfileUpdate } from "@/lib/types/admin";
 import { StoreStaffList } from "@/components/admin/stores/store-staff-list";
 import { Badge } from "@/components/ui/badge";
 import type { AdminUser } from "@/lib/types/admin";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 export function UserProfilePanel({ user: selectedUser }: { user: AdminUser | null }) {
   const router = useRouter();
@@ -104,10 +105,10 @@ export function UserProfilePanel({ user: selectedUser }: { user: AdminUser | nul
                 <Calendar className="h-4 w-4" />
                 <div>
                   <p className="text-[10px] uppercase font-bold tracking-widest opacity-50">
-                    Member Since
+                    Joined
                   </p>
                   <p className="text-sm font-black text-slate-900 dark:text-white">
-                    {selectedUser?.joinedAt || "N/A"}
+                    {formatDateSafe(selectedUser?.created_at, "dd/MM/yyyy HH:mm", selectedUser?.joinedAt || "N/A")}
                   </p>
                 </div>
               </div>
@@ -117,10 +118,10 @@ export function UserProfilePanel({ user: selectedUser }: { user: AdminUser | nul
                 <Activity className="h-4 w-4" />
                 <div>
                   <p className="text-[10px] uppercase font-bold tracking-widest opacity-50">
-                    Last Login
+                    Last signed in
                   </p>
                   <p className="text-sm font-black text-slate-900 dark:text-white">
-                    {selectedUser?.lastActive}
+                    {formatDateSafe(selectedUser?.last_login_at, "dd/MM/yyyy HH:mm", selectedUser?.lastActive || "Never")}
                   </p>
                 </div>
               </div>

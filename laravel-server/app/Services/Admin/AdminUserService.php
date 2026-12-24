@@ -228,12 +228,6 @@ class AdminUserService
                     'phone' => $user->phone,
                     'email' => $user->email,
                     'role' => ucwords(str_replace('_', ' ', $user->role)),
-                    // Raw slug alongside the humanized label above. The
-                    // frontend was comparing against display-text literals
-                    // like 'Store Admin' that ucwords() never actually
-                    // produces for the 'admin' role slug (it produces
-                    // 'Admin'), silently breaking role-gated UI for every
-                    // admin-role user. Logic should key off this, not text.
                     'role_slug' => $user->role,
                     'store' => $user->displayStore ? $user->displayStore->name : 'Platform Admin',
                     'store_id' => $user->displayStore?->id,
@@ -241,6 +235,8 @@ class AdminUserService
                     'lastActive' => $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never',
                     'status' => $user->is_active ? 'Active' : 'Inactive',
                     'joinedAt' => $user->created_at->format('M d, Y'),
+                    'last_login_at' => $user->last_login_at?->toIso8601String(),
+                    'created_at' => $user->created_at?->toIso8601String(),
                     'deletionRequested' => $user->deletion_requested_at ? true : false,
                     'deletionReason' => $user->deletion_reason,
                     'lastSyncedAt' => $device ? $device->last_synced_at?->diffForHumans() : null,

@@ -484,6 +484,13 @@ and in a store owner's profile dialog. An unrecognized `account_type` is a
 422, never a silently-ignored filter. Each row now also carries `store_id`
 (the resolved owned-or-employer store) and `is_store_owner`.
 
+Each row's `role` is a display label (`ucwords` of the slug, so `admin` reads
+"Admin", never "Store Admin"); `role_slug` is the raw slug and the only thing
+UI logic may key off. `lastActive` (relative `last_login_at`) and `joinedAt`
+(`created_at`, `M d, Y`) are legacy display strings kept for older bundles;
+`last_login_at` (null when the user never signed in) and `created_at` are the
+ISO instants the web renders as "Last signed in" and "Joined" (A-499).
+
 `filters.account_type` is accepted by `POST /admin/users/bulk-notify` too, and
 the web panel always sends it: the dialog quotes the filtered list's own total
 as the recipient count, so without it "Notify All Filtered" would mail a wider

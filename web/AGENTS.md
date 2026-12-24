@@ -2460,6 +2460,7 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
 - **Gating:** `page.tsx` renders nothing unless `checkIsSuperAdmin(user?.role)`; the server enforces `role:super_admin` as well.
 - **Privacy:** no prices, cost, stock or store names; stores appear as opaque ids with counts and field differences.
 - **Actions:** every edit/archive/merge/decision is its own request with an Undo toast (server `DELETE /decisions/{id}`). Archive and merge stay reversible after the toast closes: the family detail returns `archive_decision_id` / `merge_decision_id`, shown as the Unarchive / Undo merge banners, and `merged_variants` rows offer Undo merge. Confirmations use the Dialog-based `ConfirmDialog` (never `window.confirm`). A global one-mutation-at-a-time guard (`useIsMutating`) disables actions and toasts "busy" if a second is attempted. Errors map to fixed safe messages (403/422/other); raw server text is never shown.
+- **Shared UI change:** `web/components/ui/confirm-dialog.tsx` was restyled to the house dialog style for this page, which changes every confirm dialog in `web/`.
 - **Known gaps:** no decision-history endpoint, so undo is only the toast and the banners; category and form option lists in the edit dialog are hard-coded (`web/lib/catalog-edit.ts`, KNOWN_BUGS A-488); the Select path of the edit dialog is untested; browser verification pending (ACT-019).
 
 ## Storefront tile icons (2026-11-16)

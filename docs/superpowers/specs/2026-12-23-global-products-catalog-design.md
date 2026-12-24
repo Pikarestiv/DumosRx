@@ -32,7 +32,7 @@ Why: the page today lists raw per-store rows (10 per page), shows "General" as e
 - **Read-only extraction.** Store `products` are read with SELECT only. A test snapshots the store tables before and after every refresh and admin action and asserts nothing changed.
 - **Remove existing writes.** `AdminCatalogService::standardizeCatalog()` and `POST /admin/products/standardize` (with its UI button) overwrite blank `generic_name`/`manufacturer` on live synced rows. Remove them in phase 1.
 - **Backward compatibility.** No shipped client is affected: no synced schema change, no new endpoints the clients call.
-- **Audit exception.** Decisions are audited through `activity_logs`, a synced table, with `store_id` NULL and action prefix `CATALOG_` only; the `audit_logs` pull scopes by `whereIn('store_id')`, so these rows never reach devices (DEC-036, needs owner confirmation). Archive is stored as an `override` of the pseudo-field `status`.
+- **Audit exception.** Decisions are audited through `activity_logs`, a synced table, with `store_id` NULL and action prefix `CATALOG_` only; the `audit_logs` pull scopes by `whereIn('store_id')`, so these rows never reach store devices; a super admin's devices already pull every `audit_logs` row (DEC-036, needs owner confirmation). Archive is stored as an `override` of the pseudo-field `status`.
 - **Access.** All new routes behind `role:super_admin`, with a Policy and a test; UI hides controls via the permission check.
 - **House rules.** Restyle mockups to emerald/navy, Playfair headings, house card classes, Shadcn Select, `formatDateSafe` dates, 50-row pages, files under 350 lines, no inline comments, never a bare `DRX-` id.
 - **MySQL timezone.** No `NOW()`/`CURRENT_TIMESTAMP()` in raw SQL or migrations.

@@ -10,7 +10,7 @@ import type {
   PlatformReferrals,
 } from "@/lib/types/admin";
 
-const buildUsersQuery = (
+export const buildUsersQuery = (
   page: number,
   search: string,
   role: string,

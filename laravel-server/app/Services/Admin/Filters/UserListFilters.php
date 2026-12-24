@@ -15,12 +15,13 @@ class UserListFilters
         public readonly ?string $storeId = null,
         public readonly mixed $sort = null,
         public readonly mixed $direction = null,
+        public readonly int $perPage = 10,
     ) {}
 
     /**
      * @param  array<string, mixed>  $validated
      */
-    public static function fromRequest(Request $request, array $validated): self
+    public static function fromRequest(Request $request, array $validated, int $perPage = 10): self
     {
         return new self(
             page: max(1, (int) $request->query('page', 1)),
@@ -30,6 +31,7 @@ class UserListFilters
             storeId: QueryInput::stringOrNull($validated['store_id'] ?? null),
             sort: $request->query('sort'),
             direction: $request->query('direction'),
+            perPage: $perPage,
         );
     }
 }

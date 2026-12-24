@@ -16,10 +16,10 @@ import { StoreToolbar } from "@/components/admin/stores/store-toolbar";
 import { StorePagination } from "@/components/admin/stores/store-pagination";
 import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
 import { FleetStockValueCard } from "@/components/admin/stores/fleet-stock-value-card";
-import { useAdminAuthStore, checkHasPermission } from "@/lib/store/use-admin-auth-store";
+import { useAdminAuthStore, checkHasPermission, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
 import { useStoreActions } from "@/hooks/use-store-actions";
 import type { AdminStoresArchivedScope } from "@/lib/api/admin-hooks-stores";
-import { downloadStoreFleetCsv } from "@/lib/admin-store-export";
+import { exportAllStores } from "@/lib/admin-store-export";
 import { toast } from "sonner";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
 
@@ -31,6 +31,8 @@ export default function StoresManagement() {
   const { user } = useAdminAuthStore();
   // Hidden, not disabled, when the caller lacks it (web/AGENTS.md).
   const canRegisterStore = checkHasPermission(user as never, "create_accounts");
+  const canExport = checkIsSuperAdmin(user?.role);
+  const [isExporting, setIsExporting] = useState(false);
   const initialSearch = searchParams.get("search") || "";
 
   const [page, setPage] = useState(1);
@@ -73,6 +75,23 @@ export default function StoresManagement() {
 
   const actions = useStoreActions(() => void refetch());
 
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const count = await exportAllStores({
+        search: debouncedSearch,
+        status: statusFilter === "all" ? "" : statusFilter,
+        plan: planFilter === "all" ? "" : planFilter,
+        archived: archivedScope,
+      });
+      if (count === 0) toast.error("Nothing to export yet", { description: "No store matches these filters." });
+    } catch {
+      toast.error("The export failed. Try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   if (isLoading && !response) {
     return <AdminSkeleton />;
   }
@@ -89,20 +108,17 @@ export default function StoresManagement() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            className="border-2 font-bold dark:bg-slate-900 dark:border-slate-800"
-            onClick={() => {
-              if (!downloadStoreFleetCsv(storeList)) {
-                toast.error("Nothing to export yet", {
-                  description: "This page of the fleet list is empty.",
-                });
-              }
-            }}
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export this page ({storeList.length})
-          </Button>
+          {canExport && (
+            <Button
+              variant="outline"
+              className="border-2 font-bold dark:bg-slate-900 dark:border-slate-800"
+              disabled={isExporting}
+              onClick={() => void handleExport()}
+            >
+              <Download className="h-4 w-4 mr-2" />
+              {isExporting ? "Exporting…" : `Export all matching (${storeMeta?.total ?? 0})`}
+            </Button>
+          )}
           {canRegisterStore && (
             <Button
               className="bg-indigo-600 hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-600/20"

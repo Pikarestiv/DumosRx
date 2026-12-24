@@ -43,6 +43,22 @@ export interface AdminStoresResponse extends PaginatedResponse<AdminStoreSummary
   stock_value_by_currency?: Record<string, number>;
 }
 
+export interface AdminStoreListFilters {
+  search: string;
+  status: string;
+  plan: string;
+  archived: AdminStoresArchivedScope;
+}
+
+export const adminStoresQuery = (page: number, { search, status, plan, archived }: AdminStoreListFilters) => {
+  const query = new URLSearchParams({ page: String(page) });
+  if (search) query.set("search", search);
+  if (status) query.set("status", status);
+  if (plan) query.set("plan", plan);
+  if (archived !== "active") query.set("archived", archived);
+  return query;
+};
+
 export const useAdminStores = (
   page = 1,
   search = "",
@@ -50,11 +66,7 @@ export const useAdminStores = (
   plan = "",
   archived: AdminStoresArchivedScope = "active",
 ) => {
-  const query = new URLSearchParams({ page: String(page) });
-  if (search) query.set("search", search);
-  if (status) query.set("status", status);
-  if (plan) query.set("plan", plan);
-  if (archived !== "active") query.set("archived", archived);
+  const query = adminStoresQuery(page, { search, status, plan, archived });
 
   return useQuery({
     queryKey: useScopedKey(["admin-stores", page, search, status, plan, archived]),

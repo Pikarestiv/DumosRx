@@ -179,7 +179,7 @@ class AdminStoreService
             $query->orderBy('stores.id');
         }
 
-        $paginator = $query->paginate(10, ['*'], 'page', $filters->page);
+        $paginator = $query->paginate($filters->perPage, ['*'], 'page', $filters->page);
         $deviceLabels = $this->deviceLabelsForStores($paginator->items());
 
         return [

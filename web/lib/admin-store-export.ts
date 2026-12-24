@@ -1,12 +1,11 @@
 import { escapeCsvCell } from "@/lib/utils";
 import { downloadCsv } from "@/lib/admin-metrics-export";
+import { fetchAllListRows } from "@/lib/admin-list-export";
+import { adminStoresQuery, type AdminStoreListFilters } from "@/lib/api/admin-hooks-stores";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 const HEADER = ["ID", "Name", "Device ID", "Owner", "Email", "Plan", "Status", "Date"];
 
-/** Exports the page of stores currently in the table (the API paginates).
- * Returns false when that page is empty so the caller can say so instead of
- * looking like a successful, silent export. */
 export function downloadStoreFleetCsv(storeList: AdminStoreSummary[]): boolean {
   if (storeList.length === 0) return false;
 
@@ -28,4 +27,10 @@ export function downloadStoreFleetCsv(storeList: AdminStoreSummary[]): boolean {
 
   downloadCsv(csv, `stores-export-${new Date().toISOString().split("T")[0]}.csv`);
   return true;
+}
+
+export async function exportAllStores(filters: AdminStoreListFilters): Promise<number> {
+  const rows = await fetchAllListRows<AdminStoreSummary>("admin/stores/export", adminStoresQuery(1, filters));
+  downloadStoreFleetCsv(rows);
+  return rows.length;
 }

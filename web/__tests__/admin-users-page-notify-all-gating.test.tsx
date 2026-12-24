@@ -75,3 +75,20 @@ describe("Global Users Directory - Notify All gating", () => {
     expect(screen.getByTitle("Notify All Filtered")).toBeInTheDocument();
   });
 });
+
+describe("Global Users Directory - export gating", () => {
+  it("hides the export from anyone but a super admin", () => {
+    authState.user = { role: "platform_admin", effective_permissions: ["view_platform_data", "send_notifications"] };
+    renderPage();
+
+    expect(screen.queryByTitle("Export every user matching these filters")).not.toBeInTheDocument();
+  });
+
+  it("offers a super admin an export of every matching user, not just this page", () => {
+    authState.user = { role: "super_admin", effective_permissions: [] };
+    renderPage();
+
+    expect(screen.getByTitle("Export every user matching these filters")).toHaveTextContent("Export all matching (0)");
+    expect(screen.queryByText(/export this page/i)).not.toBeInTheDocument();
+  });
+});

@@ -208,7 +208,7 @@ class AdminUserService
             $query->orderBy('users.id');
         }
 
-        $paginator = $query->with(['store', 'employerStore', 'userRole'])->paginate(10, ['*'], 'page', $filters->page);
+        $paginator = $query->with(['store', 'employerStore', 'userRole'])->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         $latestDeviceByUser = $this->deviceService->latestDevicePerUser(
             collect($paginator->items())->pluck('id'),

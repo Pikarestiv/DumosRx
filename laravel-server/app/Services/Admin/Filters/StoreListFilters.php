@@ -17,9 +17,10 @@ class StoreListFilters
         public readonly mixed $sort = null,
         public readonly mixed $direction = null,
         public readonly bool $includeRevenue = false,
+        public readonly int $perPage = 10,
     ) {}
 
-    public static function fromRequest(Request $request, bool $includeRevenue): self
+    public static function fromRequest(Request $request, bool $includeRevenue, int $perPage = 10): self
     {
         return new self(
             page: max(1, (int) $request->query('page', 1)),
@@ -35,6 +36,7 @@ class StoreListFilters
             sort: $request->query('sort'),
             direction: $request->query('direction'),
             includeRevenue: $includeRevenue,
+            perPage: $perPage,
         );
     }
 }

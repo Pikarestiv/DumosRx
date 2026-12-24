@@ -230,6 +230,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/stores', [AdminStoreController::class, 'registerStore']);
                 // Must stay above /stores/{id}: a literal segment registered after
                 // the wildcard would be swallowed by it.
+                Route::get('/stores/export', [\App\Http\Controllers\Api\Admin\AdminListExportController::class, 'stores'])->middleware('role:super_admin');
                 Route::get('/stores/registered-by-me', [AdminStoreController::class, 'storesRegisteredByMe'])
                     ->middleware('permission:create_accounts');
                 Route::get('/stores/{id}', [AdminStoreController::class, 'storeDetail'])->middleware('permission:view_platform_data');
@@ -276,6 +277,7 @@ Route::prefix('v1')->group(function () {
                     Route::post('/export', [\App\Http\Controllers\Api\Admin\AdminCatalogExportController::class, 'store'])->middleware('throttle:catalog-export');
                 });
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');
+                Route::get('/users/export', [\App\Http\Controllers\Api\Admin\AdminListExportController::class, 'users'])->middleware('role:super_admin');
                 Route::get('/users/{id}/permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('role:super_admin');
                 Route::get('/users/{id}/devices', [AdminUserController::class, 'devices'])->middleware('permission:view_platform_data');
                 Route::post('/users', [AdminUserController::class, 'createPlatformAdmin'])->middleware('role:super_admin');

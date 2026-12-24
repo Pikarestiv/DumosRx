@@ -1,3 +1,9 @@
+### A-505 — the admin Store Fleet and Platform Users exports covered only the visible page
+- **Fixed:** 2026-12-24, server (`AdminListExportController`, `perPage` on `StoreListFilters`/`UserListFilters`) and web (`lib/admin-list-export.ts`, the two pages), from the stores-and-users redesign audit. Finishes the deeper option A-103 left open.
+- **Was:** "Export this page (N)" wrote only the 10 rows on screen.
+- **Now:** "Export all matching (N)", for super admins only, fetches every row matching the current search and filters from new `GET /admin/{stores,users}/export` endpoints, 50 per page through the same service query as the list, and writes one CSV with formula-leading cells neutralised. Each export is audited once as `ADMIN_LIST_EXPORT`.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminListExportTest.php`, `web/__tests__/admin-list-export.test.ts`, `web/__tests__/admin-users-page-notify-all-gating.test.tsx`.
+
 ### A-504 — "using a store" (impersonation) was logged without the store, so it never showed in that store's activity
 - **Fixed:** 2026-12-24, server (`AdminStoreService::impersonateStore`/`endImpersonation`), from the stores-and-users redesign audit.
 - **Was:** `ADMIN_IMPERSONATION` and `ADMIN_IMPERSONATION_END` rows had only the admin's `user_id`; store activity is read by `store_id`, so they appeared only in the global log.

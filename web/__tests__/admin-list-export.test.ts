@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { exportAllStores } from "@/lib/admin-store-export";
+import { exportAllUsers } from "@/lib/admin-user-export";
+
+const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+
+vi.mock("@/lib/api/client", () => ({ webApiClient: { request } }));
+
+const RealURL = URL;
+const parse = (url: string) => new RealURL(`https://x/${url}`);
+const savedCsv: string[] = [];
+
+const storeRow = (n: number, name = `Store ${n}`) => ({
+  id: `s${n}`, name, owner: "Ada", email: "ada@dumosrx.com", plan: "pro", status: "Active", date: "Jan 02, 2026", device_id: null,
+});
+
+const pageOf = <T,>(rows: T[], page: number, lastPage: number) => ({ rows, meta: { current_page: page, last_page: lastPage, total: 0, per_page: 50 } });
+
+describe("admin list exports fetch every matching row, not the visible page", () => {
+  beforeEach(() => {
+    request.mockReset();
+    savedCsv.length = 0;
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:test"), revokeObjectURL: vi.fn() });
+    vi.stubGlobal(
+      "Blob",
+      class {
+        constructor(parts: string[]) {
+          savedCsv.push(parts.join(""));
+        }
+      },
+    );
+  });
+
+  it("walks every export page with the list's filters and writes one CSV with all rows", async () => {
+    request.mockImplementation((url: string) => {
+      const page = Number(parse(url).searchParams.get("page"));
+      const rows = page === 1 ? Array.from({ length: 50 }, (_, i) => storeRow(i + 1)) : [storeRow(51, "=HYPERLINK(\"x\")")];
+      return Promise.resolve(pageOf(rows, page, 2));
+    });
+
+    const count = await exportAllStores({ search: "Kano", status: "Active", plan: "", archived: "all" });
+
+    expect(count).toBe(51);
+    const urls = request.mock.calls.map(([url]) => parse(url));
+    expect(urls.map((url) => url.pathname)).toEqual(["/admin/stores/export", "/admin/stores/export"]);
+    expect(urls.map((url) => url.searchParams.get("page"))).toEqual(["1", "2"]);
+    expect(urls.every((url) => url.searchParams.get("search") === "Kano" && url.searchParams.get("status") === "Active" && url.searchParams.get("archived") === "all")).toBe(true);
+    expect(urls[0].searchParams.has("plan")).toBe(false);
+    const lines = savedCsv[0].split("\n");
+    expect(lines).toHaveLength(52);
+    expect(lines[51]).toContain(`"'=HYPERLINK(""x"")"`);
+  });
+
+  it("writes nothing and reports zero when no row matches", async () => {
+    request.mockResolvedValue(pageOf([], 1, 1));
+
+    expect(await exportAllStores({ search: "", status: "", plan: "", archived: "active" })).toBe(0);
+    expect(savedCsv).toHaveLength(0);
+  });
+
+  it("exports users with the tab's account type and role filter across pages", async () => {
+    request.mockImplementation((url: string) => {
+      const page = Number(parse(url).searchParams.get("page"));
+      return Promise.resolve(pageOf([{ id: `u${page}`, name: "A", email: `u${page}@x.com`, role: "Store Owner", store: "S", status: "Active" }], page, 3));
+    });
+
+    expect(await exportAllUsers({ search: "", role: "", accountType: "owners" })).toBe(3);
+    const urls = request.mock.calls.map(([url]) => parse(url));
+    expect(urls.map((url) => url.pathname)).toEqual(["/admin/users/export", "/admin/users/export", "/admin/users/export"]);
+    expect(urls.every((url) => url.searchParams.get("account_type") === "owners")).toBe(true);
+    expect(savedCsv[0].split("\n")).toHaveLength(4);
+  });
+});

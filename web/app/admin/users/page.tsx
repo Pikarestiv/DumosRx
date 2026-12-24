@@ -16,7 +16,7 @@ import {
 import { useDebounce } from "@/hooks/use-debounce";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { downloadUserDirectoryCsv } from "@/lib/admin-user-export";
+import { exportAllUsers } from "@/lib/admin-user-export";
 
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
 import { DeactivateUserDialog } from "@/components/admin/users/deactivate-user-dialog";
@@ -33,12 +33,14 @@ import { BulkNotifyDialog } from "@/components/admin/users/bulk-notify-dialog";
 import type { AdminAccountType, AdminUser } from "@/lib/types/admin";
 import { ROLE_FILTER_SLUGS } from "@/components/admin/users/user-directory-filters";
 import { UserDirectoryToolbar } from "@/components/admin/users/user-directory-toolbar";
-import { useAdminAuthStore, checkHasPermission } from "@/lib/store/use-admin-auth-store";
+import { useAdminAuthStore, checkHasPermission, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
 
 function GlobalUsersDirectoryContent() {
   const router = useRouter();
   const { user: viewerUser } = useAdminAuthStore();
   const canSendNotifications = checkHasPermission(viewerUser, "send_notifications");
+  const canExport = checkIsSuperAdmin(viewerUser?.role);
+  const [isExporting, setIsExporting] = useState(false);
   const searchParams = useSearchParams();
   const initialSearch = searchParams ? searchParams.get("search") || "" : "";
 
@@ -99,11 +101,19 @@ function GlobalUsersDirectoryContent() {
   const userList = response?.data || [];
   const userMeta = response?.meta;
 
-  const handleExportCSV = () => {
-    if (!downloadUserDirectoryCsv(userList)) {
-      toast.error("Nothing to export yet", {
-        description: "This page of the user list is empty.",
+  const handleExportCSV = async () => {
+    setIsExporting(true);
+    try {
+      const count = await exportAllUsers({
+        search: debouncedSearch,
+        role: roleFilter ? ROLE_FILTER_SLUGS[roleFilter] || "" : "",
+        accountType,
       });
+      if (count === 0) toast.error("Nothing to export yet", { description: "No user matches these filters." });
+    } catch {
+      toast.error("The export failed. Try again.");
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -146,17 +156,20 @@ function GlobalUsersDirectoryContent() {
                 <span className="hidden sm:inline">Notify All</span>
               </Button>
             )}
-            <Button
-              variant="outline"
-              className="rounded-xl font-bold flex-1 sm:flex-none border-2"
-              onClick={handleExportCSV}
-              title="Export User List"
-            >
-              <Download className="h-4 w-4 sm:mr-2" />
-              <span className="hidden sm:inline">
-                Export this page ({userList.length})
-              </span>
-            </Button>
+            {canExport && (
+              <Button
+                variant="outline"
+                className="rounded-xl font-bold flex-1 sm:flex-none border-2"
+                onClick={() => void handleExportCSV()}
+                disabled={isExporting}
+                title="Export every user matching these filters"
+              >
+                <Download className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">
+                  {isExporting ? "Exporting…" : `Export all matching (${userMeta?.total ?? 0})`}
+                </span>
+              </Button>
+            )}
           </div>
           <Button
             className="bg-indigo-600 hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-600/20 w-full sm:w-auto"

@@ -800,6 +800,15 @@ in. Manual plan activations (`activate-plan` on a store or a user) record the
 store's currency, or NGN for an owner with no store (A-500). Rows recorded as
 NGN before that are left as they are.
 
+**Exports (A-505).** `GET /admin/stores/export` and `GET /admin/users/export`
+(`AdminListExportController`, `role:super_admin`) take the same query params as
+the lists and return one 50-row page (`{rows, meta}`) by calling
+`getStores()`/`getGlobalUsers()` with `perPage: 50`, so list and export can never
+filter differently. The web walks every page and builds the CSV, neutralising
+formula cells with `escapeCsvCell`. Page 1 writes one `ADMIN_LIST_EXPORT`
+activity row (actor, list, query params, total); later pages are not logged.
+The two list endpoints keep `perPage` 10.
+
 **`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`) exist
 because `getStores()`/`getGlobalUsers()` were already at the limit of a
 readable positional-argument list. Each is a `fromRequest()`-constructed

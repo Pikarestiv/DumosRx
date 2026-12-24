@@ -1511,6 +1511,15 @@ empty list now. Switching tabs resets the role filter and the page number, and
 the tab is forwarded to `BulkNotifyDialog` as `filters.account_type` so
 "Notify All" reaches exactly the set whose count it quotes.
 
+**"Export all matching (N)" on Store Fleet and Platform Users (A-505)** is
+super admin only (hidden otherwise) and exports every row matching the current
+filters, not the visible page: `exportAllStores`/`exportAllUsers`
+(`lib/admin-store-export.ts`, `lib/admin-user-export.ts`) walk
+`GET admin/{stores,users}/export` 50 rows at a time through
+`fetchAllListRows` (`lib/admin-list-export.ts`), building the query with the
+same `adminStoresQuery`/`buildUsersQuery` the list hooks use, then write the CSV
+with `escapeCsvCell`. N is the list's `meta.total`.
+
 **Sign-in and join dates are two labelled values (A-499).** The users table
 column is "Last signed in" (`lastActive`, relative) with "Joined <dd/MM/yyyy
 HH:mm>" under it; the profile panel shows "Joined" and "Last signed in" as full

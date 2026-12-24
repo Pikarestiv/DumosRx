@@ -4299,6 +4299,10 @@ about who is subscribed. `SyncGate::validateSync()` also uses `resolveEffectiveS
 
 ## Manual plan activation keeps the paid days (A-513, DEC-50)
 
+O2 to O4 below are the plan's defaults, not owner rulings: DEC-50 is pending
+the owner's confirmation, in particular whether an upgrade should carry the
+remaining days over unchanged (today) or prorate them.
+
 `POST /admin/{stores|users}/{id}/activate-plan` goes through one class,
 `App\Services\Admin\ManualPlanActivation`, inside the caller's transaction.
 The new subscription starts now and ends at the later of now and the owner's

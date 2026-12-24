@@ -50,24 +50,74 @@ class CatalogMatchService
 
     public function rebuild(): void
     {
+        $cursor = null;
+        do {
+            $result = $this->rebuildBatch($cursor, INF);
+            $cursor = $result->nextCursor;
+        } while (! $result->done);
+    }
+
+    public function rebuildBatch(?array $cursor, float $budgetSeconds, int $chunk = self::CHUNK): BatchResult
+    {
+        $deadline = BatchResult::deadline($budgetSeconds);
+        $done = false;
         $this->decisions->preload();
 
         try {
-            CatalogMatch::query()->delete();
-            CatalogObservation::whereNull('removed_at')->chunkById(self::CHUNK, function (Collection $chunk) {
-                $chunk->each(fn (CatalogObservation $o) => $this->matchObservation($o));
-            });
-            foreach ($this->decisions->observationKeys() as $key) {
-                $observation = CatalogObservation::where($key)->whereNull('removed_at')->first();
-                if ($observation !== null) {
-                    $this->matchObservation($observation);
-                }
+            if ($cursor === null) {
+                CatalogMatch::query()->delete();
+                $cursor = ['phase' => 'observations', 'after' => null, 'key' => 0];
             }
-            $this->archiveOrphans();
+            do {
+                if ($cursor['phase'] === 'observations') {
+                    $this->rebuildObservations($cursor, $chunk);
+                } else {
+                    $done = $this->rebuildDecisionKeys($cursor, $chunk);
+                }
+            } while (! $done && ! BatchResult::expired($deadline));
         } finally {
             $this->decisions->forget();
         }
-        CatalogMissingCounts::refresh();
+        if ($done) {
+            CatalogMissingCounts::refresh();
+        }
+        $live = CatalogObservation::whereNull('removed_at');
+
+        return new BatchResult(
+            $cursor['after'] === null ? 0 : (clone $live)->where('id', '<=', $cursor['after'])->count(),
+            $live->count(),
+            $cursor,
+            $done,
+        );
+    }
+
+    private function rebuildObservations(array &$cursor, int $chunk): void
+    {
+        $observations = CatalogObservation::whereNull('removed_at')->when($cursor['after'], fn ($q, $after) => $q->where('id', '>', $after))
+            ->orderBy('id')->limit($chunk)->get();
+        $observations->each(fn (CatalogObservation $o) => $this->matchObservation($o));
+        $cursor['after'] = $observations->last()->id ?? $cursor['after'];
+        if ($observations->count() < $chunk) {
+            $cursor['phase'] = 'decisions';
+        }
+    }
+
+    private function rebuildDecisionKeys(array &$cursor, int $chunk): bool
+    {
+        $keys = array_slice($this->decisions->observationKeys(), $cursor['key'], $chunk);
+        foreach ($keys as $key) {
+            $observation = CatalogObservation::where($key)->whereNull('removed_at')->first();
+            if ($observation !== null) {
+                $this->matchObservation($observation);
+            }
+        }
+        $cursor['key'] += count($keys);
+        if (count($keys) === $chunk) {
+            return false;
+        }
+        $this->archiveOrphans();
+
+        return true;
     }
 
     /** @param list<string> $forbidden */

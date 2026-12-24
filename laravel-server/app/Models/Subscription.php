@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,16 @@ class Subscription extends Model
         'end_date' => 'datetime',
         'is_trial' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        $refreshOwner = fn (Subscription $subscription) => StoreStatusSnapshotWriter::afterCommit(
+            fn (StoreStatusSnapshotWriter $writer) => $subscription->user && $writer->refreshForOwner($subscription->user),
+        );
+
+        static::saved($refreshOwner);
+        static::deleted($refreshOwner);
+    }
 
     /**
      * @return BelongsTo<User, $this>

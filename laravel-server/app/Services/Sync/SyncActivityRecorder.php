@@ -46,6 +46,24 @@ class SyncActivityRecorder
         }
     }
 
+    public function refreshStoreStatus(Request $request, ?string $storeId): void
+    {
+        if (! $storeId) {
+            return;
+        }
+
+        $report = $request->input('queue_state');
+        $stuckNow = is_array($report)
+            ? array_filter((array) ($report['stuck'] ?? []), 'is_array') !== []
+            : null;
+
+        try {
+            app(\App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter::class)->refreshIfDue($storeId, $stuckNow);
+        } catch (\Throwable $e) {
+            Log::warning('Store status refresh after push skipped', ['error' => $e->getMessage()]);
+        }
+    }
+
     public function recordQueueState(Request $request, $user, ?string $storeId): void
     {
         $report = $request->input('queue_state');

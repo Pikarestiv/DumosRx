@@ -57,6 +57,7 @@ class StoreStatusSnapshotWriterTest extends TestCase
             'currency' => 'NGN', 'last_sync_at' => now()->subHour(),
         ], $attributes));
         $store->forceFill(['created_at' => $attributes['created_at'] ?? now()->subDays(60)])->save();
+        StoreStatusSnapshot::whereKey($store->id)->delete();
 
         return $store->fresh();
     }

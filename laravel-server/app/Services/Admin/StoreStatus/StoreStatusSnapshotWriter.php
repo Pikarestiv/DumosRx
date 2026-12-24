@@ -7,7 +7,10 @@ use App\Models\StoreStatusSnapshot;
 use App\Models\User;
 use App\Services\SubscriptionService;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class StoreStatusSnapshotWriter
 {
@@ -16,6 +19,29 @@ class StoreStatusSnapshotWriter
         private StoreOperatingStatus $status,
         private SubscriptionService $subscriptions,
     ) {}
+
+    /** @param Closure(self): mixed $refresh */
+    public static function afterCommit(Closure $refresh): void
+    {
+        DB::afterCommit(function () use ($refresh) {
+            try {
+                $refresh(app(self::class));
+            } catch (\Throwable $e) {
+                Log::warning('Store status refresh skipped', ['error' => $e->getMessage()]);
+            }
+        });
+    }
+
+    public static function refreshLater(string $storeId): void
+    {
+        self::afterCommit(function (self $writer) use ($storeId) {
+            $store = Store::withTrashed()->find($storeId);
+
+            if ($store !== null) {
+                $writer->refresh($store);
+            }
+        });
+    }
 
     public function refresh(Store $store): StoreStatusSnapshot
     {

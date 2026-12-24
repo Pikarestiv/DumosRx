@@ -32,6 +32,7 @@ class AdminSyncHealthController extends AdminBaseController
     public function deleteTableReport(string $id, string $deviceId)
     {
         $deleted = app(\App\Services\Admin\TableAgreementService::class)->forget($id, $deviceId);
+        \App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter::refreshLater($id);
 
         return response()->json(['deleted' => $deleted]);
     }
@@ -39,6 +40,7 @@ class AdminSyncHealthController extends AdminBaseController
     public function deleteStockReport(string $id, string $deviceId)
     {
         $deleted = app(\App\Services\Admin\StockDivergenceService::class)->forget($id, $deviceId);
+        \App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter::refreshLater($id);
 
         return response()->json(['deleted' => $deleted]);
     }

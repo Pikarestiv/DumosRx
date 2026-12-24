@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\JsonList;
 use App\Support\ReservedStoreSlugs;
+use App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter;
 use App\Support\StoreTimezones;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -137,6 +138,8 @@ class Store extends Model
                 $model->timezone = StoreTimezones::forCurrency($model->currency);
             }
         });
+        static::created(fn (Store $store) => StoreStatusSnapshotWriter::refreshLater($store->id));
+        static::restored(fn (Store $store) => StoreStatusSnapshotWriter::refreshLater($store->id));
 
         // Slug-change cooldown: once every 6 months, otherwise contact
         // support. The client's Settings UI already disables the field

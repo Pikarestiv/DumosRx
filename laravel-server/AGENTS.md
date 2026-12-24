@@ -3479,6 +3479,27 @@ or Offline with no contact for 48h (registration time when never in contact);
 the command then exits non-zero. Scheduled nightly at 01:00 Africa/Lagos
 without overlapping. Production backfill is ACT-036.
 
+Refresh triggers, each deferred with `DB::afterCommit` through
+`StoreStatusSnapshotWriter::afterCommit()`/`refreshLater()` and wrapped so a
+failing refresh is logged and never fails the write that caused it (a rolled
+back transaction refreshes nothing):
+
+- After a push: `SyncActivityRecorder::refreshStoreStatus()` runs after the
+  fingerprints, outside the push transaction, calling `refreshIfDue()` with
+  "stuck now" from the incoming `queue_state`. Its own try/catch keeps the push
+  response unchanged if the writer throws (the push's outer catch would
+  otherwise turn it into a 500).
+- After `DELETE …/{stock-divergence,table-agreement}/{deviceId}`.
+- `Subscription` `saved`/`deleted`: `refreshForOwner()`. Every write path goes
+  through a model event: admin grant-trial and activate-plan (their bulk
+  `->update(['status' => 'expired'])` never fires events, but each is followed
+  by `Subscription::create`), Paystack verify and webhook (`create`),
+  registration trials, and `subscriptions:expire` (per-model `update`). A plan
+  moving into grace or lapsing purely because time passed writes nothing, so
+  only the nightly run sees it (day-granular, by design).
+- `Store` `created` and `restored`. Archiving changes no snapshot; the list
+  filters trashed stores itself.
+
 ## Unresolved references (`UnresolvedReferenceService`)
 
 Production declares zero foreign keys (A-292), so a child row naming a parent

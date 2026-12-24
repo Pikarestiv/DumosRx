@@ -1454,6 +1454,10 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   Email Campaigns; each caller passes its own `renderPreview` and `sendTest`. Enter in
   the test-address field sends the test and must never submit the surrounding form,
   or it would dispatch the real campaign or broadcast.
+  Email Campaigns adds `components/admin/mail-placeholder-bar.tsx` under the body: buttons
+  insert `{{first_name}}`/`{{name}}`/`{{store_name}}` at the cursor (`insertAtSelection` in
+  `lib/admin/mail-placeholders.ts`), and the preview's `unknown_placeholders` show as an amber
+  warning that clears on the next edit. Substitution happens server-side (`EmailPlaceholders`).
   The user picker (`components/admin/user-selector.tsx`) pages through accounts 10 at a time;
   Email Campaigns turns on its account-type filter (Everyone, Store owners, Staff, Admins)
   with `showAccountTypeFilter`. Broadcasts leave it off, because broadcast email only

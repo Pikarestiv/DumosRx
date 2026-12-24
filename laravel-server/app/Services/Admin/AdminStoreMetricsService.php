@@ -71,14 +71,14 @@ class AdminStoreMetricsService
      * before that column existed, and excluding soft-deleted rows the way
      * the SoftDeletes global scope would.
      */
-    public function salesQuery(Store $store)
+    public function salesQuery(Store $store, bool $creditOwnerLegacySales = true)
     {
-        return DB::table('sales')->whereNull('sales.deleted_at')->where(function ($q) use ($store) {
+        return DB::table('sales')->whereNull('sales.deleted_at')->where(function ($q) use ($store, $creditOwnerLegacySales) {
             $q->where('sales.store_id', $store->id)
-                ->orWhere(function ($fallback) use ($store) {
+                ->orWhere(function ($fallback) use ($store, $creditOwnerLegacySales) {
                     $fallback->whereNull('sales.store_id')
-                        ->where(function ($cashierMatch) use ($store) {
-                            $cashierMatch->where('sales.cashier_id', $store->user_id)
+                        ->where(function ($cashierMatch) use ($store, $creditOwnerLegacySales) {
+                            $cashierMatch->when($creditOwnerLegacySales, fn ($owner) => $owner->where('sales.cashier_id', $store->user_id))
                                 ->orWhereIn('sales.cashier_id', function ($staffIds) use ($store) {
                                     $staffIds->select('id')->from('users')->where('users.store_id', $store->id);
                                 });

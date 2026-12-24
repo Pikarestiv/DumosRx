@@ -14,7 +14,7 @@ class MailController extends Controller
     #[OA\Post(
         path: '/admin/mail/send',
         summary: 'Send a one-off custom email to all users or a specific set',
-        description: 'Sent synchronously (no queue worker runs in production), 100 recipients per chunk. Placeholder staff addresses (@local.dumosrx.com) are never mailed. With `is_html: true` the message is sanitised (scripts, event handlers and javascript: URLs removed) and sent as HTML.',
+        description: 'Sent synchronously (no queue worker runs in production), 100 recipients per chunk. Placeholder staff addresses (@local.dumosrx.com) are never mailed. With `is_html: true` the message is sanitised (scripts, event handlers and javascript: URLs removed) and sent as HTML. The subject and message may carry `{{name}}`, `{{first_name}}` and `{{store_name}}` (or `%name%`, `%first_name%`, `%store_name%`, `%user%`), filled per recipient.',
         tags: ['Admin: Mail'],
         security: [['sanctum' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
@@ -48,7 +48,7 @@ class MailController extends Controller
     #[OA\Post(
         path: '/admin/mail/preview',
         summary: 'Render an email campaign exactly as recipients will see it',
-        description: 'Runs the real template and, for `is_html`, the sanitiser. Sends nothing.',
+        description: 'Runs the real template and, for `is_html`, the sanitiser. Sends nothing. Placeholders are filled with `sample_values`; `unknown_placeholders` lists `{{...}}` tokens that will be sent as typed.',
         tags: ['Admin: Mail'],
         security: [['sanctum' => []]],
         responses: [
@@ -74,7 +74,7 @@ class MailController extends Controller
     #[OA\Post(
         path: '/admin/mail/test',
         summary: 'Send one campaign email to a single address',
-        description: 'Sends exactly one AdminCustomMail to the supplied address and reaches no other user.',
+        description: 'Sends exactly one AdminCustomMail to the supplied address and reaches no other user, with placeholders filled by the sample values returned in `data.sample_values`.',
         tags: ['Admin: Mail'],
         security: [['sanctum' => []]],
         responses: [
@@ -92,9 +92,9 @@ class MailController extends Controller
             'email' => 'required|email',
         ]);
 
-        $mail->sendTest($data['subject'], $data['message'], $request->boolean('is_html'), $data['email']);
+        $result = $mail->sendTest($data['subject'], $data['message'], $request->boolean('is_html'), $data['email']);
 
-        return response()->json(['success' => true, 'message' => 'Test email sent.']);
+        return response()->json(['success' => true, 'message' => 'Test email sent with sample placeholder values.', 'data' => $result]);
     }
 
     public function send(Request $request, AdminMailService $mail)

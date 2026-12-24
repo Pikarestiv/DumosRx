@@ -3963,6 +3963,60 @@ sent synchronously like `funnel:remind`).
 - `php artisan subscriptions:remind --dry-run` lists recipients without sending
   or recording anything.
 
+## Year-in-review email (`wrapped:send`, 2026-12-24)
+
+`SendWrappedYearInReview` emails each store owner a short look back at their
+year (`WrappedStatsService::YEAR`, 2026). Run by hand from the server shell; it
+has no scheduler entry. Mail: `WrappedYearMail` (not `ShouldQueue`, sent with
+`Mail::to()->send()` per owner, never inside a transaction), view
+`emails/wrapped/year-in-review.blade.php` (extends `emails.layouts.master`).
+The copy is business-neutral ("store", "business", "products"): owners run
+pharmacies and other retail stores.
+
+- **Audience:** owners of a row in `stores` (`stores.user_id`), chunked 100 at a
+  time. A real send skips empty and `@local.dumosrx.com` addresses, inactive
+  users, owners already mailed, and owners with no counted sale in the year.
+  One email per owner: a section per store with sales, plus a combined total
+  per currency (`CurrencyTotals`) for multi-store owners.
+- **Flags:** `--store=ID` / `--user=ID` (repeatable) narrow the audience; a
+  `--user` owner gets all their stores, a `--store` match only the named ones.
+  With no filter, `--all` is required, otherwise it refuses and sends nothing.
+  `--to=EMAIL` is test mode: real data for the filtered stores, delivered only
+  to that address with a `[TEST] ` subject. It needs `--store` or `--user`, is
+  refused with `--all`, ignores the skip rules other than "no sales", and never
+  marks an owner sent. `--dry-run` sends nothing and prints one row per owner
+  (stores, qualifies, sales, revenue, skip reason); it works with every flag.
+- **Idempotency:** after each successful real send it stores the cache key
+  `wrapped:2026:sent:{owner id}` for 90 days. A re-run after a partial failure
+  skips those owners and retries the rest. `php artisan cache:clear`, a deploy
+  that empties `storage/framework/cache`, or switching the cache driver wipes
+  the markers, so do not do any of those between runs. The marker is written
+  after the send is counted: a cache write that fails prints a warning ("do not
+  re-run for this owner") and never turns a delivered email into a failure.
+  Every real send also logs `Year-in-review email sent` with the owner id, so
+  `storage/logs` shows who was mailed if the markers are lost. A durable table
+  marker would need a migration, which production deploys do not run. The exit
+  code is non-zero when any send failed. A progress line prints every 25 owners.
+- **Metrics (`App\Services\Wrapped\WrappedStatsService`):** sales go through
+  `AdminStoreMetricsService::salesQuery()` (store scoping, legacy cashier
+  fallback, voided rows excluded). The owner's legacy null-`store_id` sales are
+  credited only when they own one store, so a chain does not count them once
+  per branch. The year is `Africa/Lagos` midnight to midnight, converted to UTC
+  for the `created_at` query. A counted sale is any non-voided sale whose
+  `payment_status` is not `failed`, `refunded` or `pending` (unpaid); revenue is
+  the amount received on those sales (`amount_paid` capped at `total_amount`,
+  so a part-paid credit sale counts what was paid and an overpayment never
+  exceeds the total) minus live `returns.total_refunded` against them, whenever
+  the return was recorded. Top 3
+  products are by units from `sale_items` of counted sales (returned units of a
+  partially refunded sale are not subtracted). Best day (Lagos date,
+  DD/MM/YYYY) is by received revenue before refunds, busiest month by sale count. Growth on the
+  prior year is shown only when the store had at least `MIN_PRIOR_YEAR_SALES`
+  (50) counted sales then; otherwise the row is omitted. A store with no counted
+  sales gets no section, and empty rows are never rendered.
+- Coverage: `tests/Feature/Wrapped/WrappedStatsServiceTest.php` and
+  `tests/Feature/Wrapped/SendWrappedYearInReviewTest.php`.
+
 ## Billing access (manage_billing)
 
 `App\Services\BillingAccess::allows()` is the one rule: the account owner (`store_owner` / `super_admin`, or a user who owns a store) or a user whose own permission group holds `manage_billing`. A user with no group is refused; there is no role fallback. The `billing` middleware alias (`CanManageBilling`) applies it to `/subscription/{validate-coupon,pay,verify,billing-history,referral-stats}` and answers 403 with `message: "Only the owner, or someone the owner allows, can manage billing."`, which older clients surface as-is. `/subscription/status` and `/subscription/verify-license` stay open to every signed-in user because every device reads them.
@@ -4784,6 +4838,21 @@ a roster audience would reach (not `specific` or `custom`), for the confirmation
 `POST /admin/mail/preview` renders the real template (and sanitiser) and sends nothing;
 `POST /admin/mail/test` sends one email to one address. All three are super_admin only. Old admin
 bundles that send only `all`/`specific` and no `is_html` still work unchanged.
+
+**Placeholders.** `App\Support\EmailPlaceholders` fills `{{name}}`, `{{first_name}}` and
+`{{store_name}}` per recipient in both subject and body, for every audience. Inner whitespace
+and case are ignored (`{{ Name }}`); `{{user}}` and the percent forms `%name%`, `%first_name%`,
+`%store_name%`, `%user%` are aliases. Percent forms match only those exact names, so "50% off"
+is never touched; an unknown `%foo%` is plain text and is not reported. Store: the owner's
+oldest owned store (`created_at`, then `id`; store ids are UUIDs), else `users.store_id`
+(`employerStore`) for staff. Fallbacks: blank name or first name -> "there", no store ->
+"your store"; `custom` addresses always get the fallbacks. Substitution is one pass, so a
+value that looks like a token is not expanded again. HTML bodies get `e()`-escaped values and
+the sanitiser still runs afterwards at render; plain bodies get raw values because the view
+escapes the whole body with `nl2br(e())`; subject values have CR/LF collapsed to spaces.
+Unknown `{{...}}` tokens are left as typed. Preview and test use `EmailPlaceholders::SAMPLE`
+(Ada Obi / Ada / Sample Store) and return `unknown_placeholders` and `sample_values` (preview in
+`data`, test in `data` alongside the message). A body with no tokens is sent byte-identical.
 
 A broadcast (`Broadcast`, `BroadcastController`) is delivered in-app by
 default: `client/` polls `GET /announcements` and renders a banner or a bell

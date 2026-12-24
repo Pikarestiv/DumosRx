@@ -113,12 +113,29 @@ class RefreshStoreStatusCommandTest extends TestCase
     }
 
     #[Test]
-    public function it_runs_nightly_at_one_in_lagos_without_overlapping(): void
+    public function the_stale_option_skips_stores_a_push_refreshed_recently(): void
+    {
+        [$fresh, $stale, $missing] = $this->stores(3);
+        StoreStatusSnapshot::create(['store_id' => $fresh->id, 'operating_status' => 'quiet', 'sync_level' => 'agrees', 'needs_rank' => 2, 'computed_at' => now()->subMinutes(20)]);
+        StoreStatusSnapshot::create(['store_id' => $stale->id, 'operating_status' => 'quiet', 'sync_level' => 'agrees', 'needs_rank' => 2, 'computed_at' => now()->subMinutes(56)]);
+
+        $this->artisan('stores:refresh-status', ['--stale-minutes' => 55])
+            ->expectsOutputToContain('Refreshed 2 store(s), 0 failed.')
+            ->assertSuccessful();
+
+        $this->assertSame('quiet', StoreStatusSnapshot::find($fresh->id)?->operating_status);
+        $this->assertSame('setting_up', StoreStatusSnapshot::find($stale->id)?->operating_status);
+        $this->assertSame('setting_up', StoreStatusSnapshot::find($missing->id)?->operating_status);
+    }
+
+    #[Test]
+    public function it_runs_every_hour_without_overlapping_and_skips_recently_refreshed_stores(): void
     {
         $event = collect(app(Schedule::class)->events())
             ->first(fn ($event) => str_contains((string) $event->command, 'stores:refresh-status'));
 
         $this->assertNotNull($event);
-        $this->assertSame(['0 1 * * *', 'Africa/Lagos', true], [$event->expression, $event->timezone, $event->withoutOverlapping]);
+        $this->assertStringContainsString('--stale-minutes=55', (string) $event->command);
+        $this->assertSame(['0 * * * *', true], [$event->expression, $event->withoutOverlapping]);
     }
 }

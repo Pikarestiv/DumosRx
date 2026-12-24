@@ -3503,7 +3503,11 @@ store). `StoreStatusSnapshotWriter` writes it: `refresh()`, `refreshForOwner()`
 older than `refresh_throttle_minutes` (5)). There is deliberately no "stuck
 flipped" bypass: one device's incoming queue state compared with the
 store-wide count refreshed on every push from a healthy till beside a stuck
-one, so a newly stuck store reaches the list up to 5 minutes late instead.
+one. **How late the list can be:** a change carried by a push or refusal
+shows on the next push after the 5-minute window, and a change nothing writes
+(a till going dark, Offline crossing 48h, a stuck report or refusal ageing past
+24h, a trial ending, a quiet day rolling over) shows at the next hourly run, so
+at most about an hour plus 55 minutes late. The detail page is always live.
 
 `needs_rank`, smallest first: 1 = Sync failing; 2 = Quiet, the owner
 `in_grace` or `lapsed` (`SubscriptionService::effectiveSubscriptionWithState`),
@@ -3511,10 +3515,11 @@ or Offline with no contact for 48h (registration time when never in contact);
 3 = a trial ending within 3 days, or Setting up for more than 3 days (O2);
 4 = the rest.
 
-`stores:refresh-status {--store=} {--dry-run}` walks `Store::withTrashed()` in
+`stores:refresh-status {--store=} {--dry-run} {--stale-minutes=}` walks `Store::withTrashed()` in
 `refresh_chunk` (100) chunks; a store that throws is logged and skipped, and
-the command then exits non-zero. Scheduled nightly at 01:00 Africa/Lagos
-without overlapping. Production migration and backfill are ACT-036: deploys
+the command then exits non-zero. `--stale-minutes` skips stores whose snapshot
+is newer than that. Scheduled hourly as `--stale-minutes=55` without
+overlapping (one entry: the hourly run also covers day rollovers). Production migration and backfill are ACT-036: deploys
 do not run migrations, so until the migration is run from Admin > Maintenance
 every trigger logs a skipped-refresh warning (writes still succeed), the
 scheduled run fails every store, and the list shows no statuses.
@@ -3534,7 +3539,7 @@ back transaction refreshes nothing):
 - After a refused push: `recordRejectedPush()` (gate refusals and the push's
   500 path) calls the same throttled, after-response refresh, so a store whose
   pushes all fail with `server_error` or `store_limit_exceeded` reaches
-  "Sync failing" in the list within 5 minutes instead of at the nightly run.
+  "Sync failing" in the list on a later push or at the next hourly run.
 - After `DELETE …/{stock-divergence,table-agreement}/{deviceId}`.
 - `Subscription` `saved`/`deleted`: `refreshForOwner()`. Every write path goes
   through a model event: admin grant-trial and activate-plan (their bulk
@@ -3542,7 +3547,7 @@ back transaction refreshes nothing):
   by `Subscription::create`), Paystack verify and webhook (`create`),
   registration trials, and `subscriptions:expire` (per-model `update`). A plan
   moving into grace or lapsing purely because time passed writes nothing, so
-  only the nightly run sees it (day-granular, by design).
+  only the hourly scheduled run sees it.
 - `Store` `created` and `restored`. Archiving changes no snapshot; the list
   filters trashed stores itself.
 

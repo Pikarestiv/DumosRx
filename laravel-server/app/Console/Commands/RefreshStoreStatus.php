@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 
 class RefreshStoreStatus extends Command
 {
-    protected $signature = 'stores:refresh-status {--store= : Refresh only this store id} {--dry-run : Compute and count without writing}';
+    protected $signature = 'stores:refresh-status {--store= : Refresh only this store id} {--dry-run : Compute and count without writing} {--stale-minutes= : Skip stores refreshed within this many minutes}';
 
     protected $description = 'Recompute every store\'s cached status and sync level in store_status_snapshots.';
 
@@ -22,6 +22,10 @@ class RefreshStoreStatus extends Command
 
         Store::withTrashed()
             ->when($this->option('store'), fn ($query, $id) => $query->whereKey($id))
+            ->when($this->option('stale-minutes'), fn ($query, $minutes) => $query->where(
+                fn ($stale) => $stale->whereDoesntHave('statusSnapshot')
+                    ->orWhereHas('statusSnapshot', fn ($snapshot) => $snapshot->where('computed_at', '<', now()->subMinutes((int) $minutes))),
+            ))
             ->chunkById((int) config('store_status.refresh_chunk'), function ($stores) use ($writer, $dryRun, &$done, &$failed, &$byStatus) {
                 foreach ($stores as $store) {
                     try {

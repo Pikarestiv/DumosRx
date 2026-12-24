@@ -174,7 +174,7 @@ class CatalogMatcher
     }
 
     /** @return array{barcode: string, nafdac_number: string} */
-    private function identifiers(array $observation, array $family): array
+    public function identifiers(array $observation, array $family): array
     {
         return [
             'barcode' => $this->identifierState($this->barcode($observation['barcode'] ?? null), array_map($this->barcode(...), $family['barcodes'] ?? [])),

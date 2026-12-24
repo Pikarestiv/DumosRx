@@ -1,3 +1,9 @@
+### A-494 — a store owner's profile edit showed "Platform Admin" in a role field, and the server would accept a platform role for a store owner or staff member
+- **Fixed:** 2026-12-24, server (`Concerns\UpdatesUserProfiles::assertNotStoreTenant`) and web (`UserProfilePanel`, `user-profile-edit-validation.ts`), from the stores-and-users redesign audit.
+- **Was:** the Platform users profile panel rendered the role select for every account, and `toEditValues()` fell back to `platform_admin` for any non-platform slug, so a store owner's form looked pre-filled with "Platform Admin". Picking any other platform role sent it, and `PUT /admin/users/{id}` accepted it, turning a store owner or staff member into a platform account. Saving contact fields alone never changed the role.
+- **Now:** the role field shows only for platform accounts (no owned store, no `store_id`, platform role slug), the form keeps the user's own slug, and the service refuses any role change unless the target holds a platform role and owns no store (422). Contact edits on owners still work; the self-role and last-super-admin guards are unchanged. Production was not checked: ACT-033.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminUserProfileUpdateTest.php`, `web/__tests__/user-profile-panel-permissions-gate.test.tsx`, `web/__tests__/admin-user-profile-edit.test.tsx`.
+
 ### A-485 — the Global Products page showed every category as "General" and its row actions were stubs
 - **Fixed:** 2026-12-24, server (`AdminCatalogService`) and web (`web/app/admin/products/`), as the global products catalog.
 - **Was:** the page took the category from `generic_name` with a "General" fallback, its row actions did nothing, and the Standardize button wrote to live store rows (see A-185).

@@ -127,7 +127,6 @@ describe("validateUserProfileEdit with custom roles", () => {
       buildUserProfileUpdate(
         customRoleUser,
         { ...baseValues, role: "support_lead" },
-        ["platform_admin", "agent", "super_admin", "support_lead"],
       ),
     ).toEqual({});
   });

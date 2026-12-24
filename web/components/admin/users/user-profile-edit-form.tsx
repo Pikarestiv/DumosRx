@@ -54,24 +54,16 @@ export function UserProfileEditForm({
   );
   const [values, setValues] = useState<UserProfileEditValues>(() => toEditValues(user));
   const [errors, setErrors] = useState<UserProfileEditErrors>({});
-  const [roleEdited, setRoleEdited] = useState(false);
-
-  // The custom roles arrive asynchronously, so until the operator picks a
-  // role themselves the field must re-resolve from the loaded list.
-  const resolvedValues = roleEdited
-    ? values
-    : { ...values, role: toEditValues(user, allowedRoleSlugs).role };
 
   const setField = (key: keyof UserProfileEditValues, value: string) => {
-    if (key === "role") setRoleEdited(true);
     setValues((current) => ({ ...current, [key]: value }));
   };
 
   const handleSubmit = () => {
-    const found = validateUserProfileEdit(resolvedValues, allowedRoleSlugs, showRoleField);
+    const found = validateUserProfileEdit(values, allowedRoleSlugs, showRoleField);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    onSave(buildUserProfileUpdate(user, resolvedValues, allowedRoleSlugs, showRoleField));
+    onSave(buildUserProfileUpdate(user, values, showRoleField));
   };
 
   return (
@@ -86,7 +78,7 @@ export function UserProfileEditForm({
               id={`profile-${field.key}`}
               type={field.type ?? "text"}
               className={FIELD_CLASS}
-              value={resolvedValues[field.key]}
+              value={values[field.key]}
               onChange={(e) => setField(field.key, e.target.value)}
             />
             {errors[field.key] ? (
@@ -100,7 +92,7 @@ export function UserProfileEditForm({
               Role
             </Label>
             <Select
-              value={resolvedValues.role}
+              value={values.role}
               onValueChange={(value) => setField("role", value)}
             >
               <SelectTrigger id="profile-role" className={`${FIELD_CLASS} w-full`}>

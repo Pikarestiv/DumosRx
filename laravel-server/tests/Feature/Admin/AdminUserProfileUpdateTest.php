@@ -235,6 +235,67 @@ class AdminUserProfileUpdateTest extends TestCase
         $this->assertSame('support_lead', $target->fresh()->role);
     }
 
+    private function makeStoreOwnerWithStaff(): array
+    {
+        $owner = $this->makeUser('store_owner', 'owner@shop.com');
+        $store = \App\Models\Store::create([
+            'user_id' => $owner->id,
+            'name' => 'Owner Pharmacy',
+            'device_id' => 'TEST-'.uniqid(),
+        ]);
+        $staff = User::create([
+            'first_name' => 'Staff',
+            'last_name' => 'Member',
+            'email' => 'staff@shop.com',
+            'password' => bcrypt('password'),
+            'role' => 'sales_staff',
+            'store_id' => $store->id,
+        ]);
+
+        return [$owner, $staff];
+    }
+
+    public function test_a_store_owner_or_staff_member_cannot_be_given_any_platform_role()
+    {
+        $this->seed(\Database\Seeders\RolesAndPermissionsSeeder::class);
+        app(\App\Services\Admin\AdminRoleService::class)->createRole('Support Lead', ['view_platform_data'], $this->superAdmin->id);
+        [$owner, $staff] = $this->makeStoreOwnerWithStaff();
+
+        foreach ([$owner, $staff] as $target) {
+            foreach (['platform_admin', 'agent', 'super_admin', 'support_lead'] as $role) {
+                $this->update($this->superAdmin, $target, ['role' => $role])
+                    ->assertStatus(422)
+                    ->assertJsonFragment(['message' => 'Store owners and store staff cannot be given a platform role.']);
+            }
+        }
+
+        $this->assertSame('store_owner', $owner->fresh()->role);
+        $this->assertSame('sales_staff', $staff->fresh()->role);
+        $this->assertSame(0, ActivityLog::where('action', 'USER_PROFILE_UPDATED')->count());
+    }
+
+    public function test_a_store_owner_holding_a_stale_platform_role_still_cannot_have_it_changed()
+    {
+        [$owner] = $this->makeStoreOwnerWithStaff();
+        $owner->forceFill(['role' => 'platform_admin'])->save();
+
+        $this->update($this->superAdmin, $owner, ['role' => 'agent'])->assertStatus(422);
+
+        $this->assertSame('platform_admin', $owner->fresh()->role);
+    }
+
+    public function test_a_store_owners_contact_fields_can_still_be_edited()
+    {
+        [$owner] = $this->makeStoreOwnerWithStaff();
+
+        $this->update($this->superAdmin, $owner, ['phone' => '08099998888', 'first_name' => 'Ngozi'])->assertOk();
+
+        $owner->refresh();
+        $this->assertSame('08099998888', $owner->phone);
+        $this->assertSame('Ngozi', $owner->first_name);
+        $this->assertSame('store_owner', $owner->role);
+    }
+
     public function test_a_store_tenant_role_is_still_rejected_even_after_a_custom_platform_role_exists()
     {
         $this->seed(\Database\Seeders\RolesAndPermissionsSeeder::class);

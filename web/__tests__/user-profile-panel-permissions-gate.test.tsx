@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { UserProfilePanel } from "@/components/admin/users/user-profile-panel";
 import type { AdminUser } from "@/lib/types/admin";
 
@@ -19,6 +19,14 @@ vi.mock("@/lib/store/use-admin-auth-store", () => ({
 
 vi.mock("@/lib/api/admin-hooks-users", () => ({
   useUpdateUserProfileMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
+vi.mock("@/lib/api/admin-hooks", () => ({
+  useStoreStaff: () => ({ data: { data: [] }, isLoading: false, isError: false }),
+}));
+
+vi.mock("@/lib/api/release-hooks", () => ({
+  useAdminClientVersion: () => ({ data: undefined }),
 }));
 
 vi.mock("@/lib/api/admin-hooks-roles", () => ({
@@ -87,5 +95,35 @@ describe("UserProfilePanel — Manage Permissions gate", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: /manage permissions/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("UserProfilePanel — role field in Edit Profile", () => {
+  function openEditForm(user: AdminUser) {
+    viewerRole.current = "super_admin";
+    render(<UserProfilePanel user={user} />);
+    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+  }
+
+  it("offers the role field for a platform account", () => {
+    openEditForm(buildUser({ role_slug: "platform_admin" }));
+    expect(screen.getByLabelText("Role")).toBeInTheDocument();
+  });
+
+  it("hides the role field for a store owner and keeps the contact fields", () => {
+    openEditForm(buildUser({ role: "Store Owner", role_slug: "store_owner", is_store_owner: true, store_id: "s1" }));
+    expect(screen.queryByLabelText("Role")).not.toBeInTheDocument();
+    expect(screen.queryByText("Platform Admin")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Phone")).toBeInTheDocument();
+  });
+
+  it("hides the role field for a store staff member", () => {
+    openEditForm(buildUser({ role: "Sales Staff", role_slug: "sales_staff", store_id: "s1" }));
+    expect(screen.queryByLabelText("Role")).not.toBeInTheDocument();
+  });
+
+  it("hides the role field for a store owner whose role slug is a platform one", () => {
+    openEditForm(buildUser({ role_slug: "platform_admin", is_store_owner: true, store_id: "s1" }));
+    expect(screen.queryByLabelText("Role")).not.toBeInTheDocument();
   });
 });

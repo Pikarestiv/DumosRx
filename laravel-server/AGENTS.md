@@ -578,7 +578,7 @@ vanish from `$validated`. `bulkNotify` silently notified every account for one
 commit because of it. Read that kind of bag off `$request->input('filters')`
 after validating, not out of `$validated`.
 
-## Editing a platform user: the two guards that must stay on the service
+## Editing a platform user: the guards that must stay on the service
 
 `PUT /admin/users/{id}` (`AdminUserController::updateUser` →
 `AdminUserService::updateUserProfile()`, implemented in the
@@ -600,8 +600,17 @@ them:
   super_admins do not count, so demoting the last usable one is refused
   even when dormant rows exist. Nothing enforced this before 2026-10-01 —
   the platform could be left with no reachable super_admin.
+- **`assertNotStoreTenant()`** — a role change is refused unless the target
+  currently holds a platform role slug *and* owns no store, so a store owner
+  or store staff member can never be turned into a platform account (or have
+  a stale platform role on an owner row changed) from this endpoint. Contact
+  fields on those accounts stay editable. `users.store_id` is deliberately
+  not the test, since owners created before 2026-09-22 carry a stale value
+  (A-127); staff are caught by their non-platform role. Added 2026-12-24.
+  Only a super_admin reaches the endpoint at all (`role:super_admin` on the
+  route).
 
-Both throw `ValidationException`, which is why
+All three throw `ValidationException`, which is why
 `AdminBaseController::withErrorResponse()` now re-throws that one exception
 type instead of folding it into its generic 500: a guard rejection has to
 surface as its own 422 with its message intact.

@@ -22,11 +22,13 @@ export function UserProfilePanel({ user: selectedUser }: { user: AdminUser | nul
   const updateMutation = useUpdateUserProfileMutation();
   const [isEditing, setIsEditing] = useState(false);
   const [isManagingPermissions, setIsManagingPermissions] = useState(false);
-  const canManagePermissions =
-    canEdit &&
+  const isPlatformAccount =
     selectedUser !== null &&
-    selectedUser.role_slug !== "super_admin" &&
+    !selectedUser.is_store_owner &&
+    !selectedUser.store_id &&
     platformRoleSlugs.includes(selectedUser.role_slug ?? "");
+  const canManagePermissions =
+    canEdit && isPlatformAccount && selectedUser.role_slug !== "super_admin";
 
   const handleSave = async (payload: AdminUserProfileUpdate) => {
     if (!selectedUser) return;
@@ -72,6 +74,7 @@ export function UserProfilePanel({ user: selectedUser }: { user: AdminUser | nul
             onCancel={() => setIsEditing(false)}
             onSave={(payload) => void handleSave(payload)}
             isPending={updateMutation.isPending}
+            showRoleField={isPlatformAccount}
           />
         ) : isManagingPermissions && selectedUser ? (
           <UserPermissionOverridesForm

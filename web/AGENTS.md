@@ -1516,10 +1516,17 @@ tripping the server's uniqueness rule. The role control is a constrained
 `Select` over `lib/constants/platform-roles.ts`'s `PLATFORM_ROLE_OPTIONS`,
 shared with the create-platform-admin page so the two can't drift; never let
 it become free text, and never add password/status/plan fields to this form —
-the server `prohibited`s them and they each have their own row action. See
-`laravel-server/AGENTS.md` for the self-demotion and last-active-super_admin
-guards behind the endpoint. Covered by
-`__tests__/admin-user-profile-edit.test.tsx`.
+the server `prohibited`s them and they each have their own row action.
+`UserProfilePanel` passes `showRoleField={isPlatformAccount}`: the role
+control is shown only when the target owns no store, has no `store_id` and
+holds a platform role slug, so a store owner or staff member is edited for
+contact fields only. `toEditValues()` keeps the user's own `role_slug`; it
+used to fall back to `platform_admin` for any non-platform slug, which made a
+store owner's form look pre-filled with "Platform Admin" (2026-12-24). See
+`laravel-server/AGENTS.md` for the self-demotion, last-active-super_admin and
+store-tenant guards behind the endpoint. Covered by
+`__tests__/admin-user-profile-edit.test.tsx` and
+`__tests__/user-profile-panel-permissions-gate.test.tsx`.
 
 **The user directory's filter menu has roles only, no billing plan.**
 `AdminUserService::getGlobalUsers()` filters by search/role alone (there is

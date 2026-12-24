@@ -2206,6 +2206,11 @@ tabs (Overview, Storefront, Sync, Activity), one grid each, in `components/admin
   Agreement, Stuck On Devices, Sync Activity (`StoreSyncHealthPanel`, the
   heaviest call on the page and the least urgent, so it is near the end) and
   Sync Settings (`StoreSyncCard`).
+- **`storefront`** (`store-storefront-tab.tsx`) — the example placeholders in
+  `StorefrontSettingsForm` (WhatsApp, payment details, delivery note) come from
+  `storefrontExamplesFor(store.currency)` in `lib/admin/storefront-examples.ts`
+  (NGN: +234/Lagos/₦, XAF: +237/Douala/FCFA, anything else a neutral hint).
+  Never put a real customer's name or one country's number in a placeholder (A-498).
 - **`activity`** (`store-activity-tab.tsx`) — recent transactions, recent
   activity, and an **Open Activity Log button in the tab's header row**. The
   old "Full Activity Log" `DetailCard` is gone: a card whose only content is a

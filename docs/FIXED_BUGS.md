@@ -1,3 +1,9 @@
+### A-498 — the admin storefront settings showed a Cameroon WhatsApp number and a real customer's name as examples for every store
+- **Fixed:** 2026-12-24, web (`storefront-settings-form.tsx`, `storefront-checkout-fields.tsx`, `lib/admin/storefront-examples.ts`), from the stores-and-users redesign audit.
+- **Was:** the WhatsApp placeholder and its error hint were `+237 6 00 00 00 00`, the payment placeholder was an MTN MoMo line carrying a real customer's business name and the delivery note "Delivery within Douala, 1,000 FCFA", whatever the store's country.
+- **Now:** the examples follow `store.currency`: NGN shows +234, a bank transfer line and Lagos/₦; XAF keeps the Cameroon MoMo examples; any other currency gets a neutral hint. The customer name is replaced by "Your Store Name".
+- **Coverage:** `web/__tests__/admin-storefront-examples.test.tsx`.
+
 ### A-497 — the admin "New password" action created a temporary password and sent it in plain text
 - **Fixed:** 2026-12-24, server (`AdminUserService::forcePasswordReset`, `PasswordResetLinkSender`) and web (`reset-password-dialog.tsx`), from the stores-and-users redesign audit (owner decision D3).
 - **Was:** the action replaced the password with a random 12-character one, emailed it in plain text (so it sat in `jobs.payload`, and in `failed_jobs` if sending failed), returned it in the API response for the admin to relay, and the `PASSWORD_RESET_FORCE` row carried no `store_id`. A user with no email still got a new password.

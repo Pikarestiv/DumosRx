@@ -8,6 +8,7 @@ import { hoursAreValid, StorefrontHoursEditor } from "./storefront-hours-editor"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useUpdateStoreStorefrontSettingsMutation } from "@/lib/api/admin-hooks";
+import { storefrontExamplesFor } from "@/lib/admin/storefront-examples";
 import { ACCENT_SWATCHES, isHexColour, readableForeground } from "@/lib/storefront-accent";
 import type { OpeningHours } from "@/lib/storefront-hours";
 import { LOCALE_NAMES, STOREFRONT_LOCALES, resolveEnabledLocales, resolveLocale, type StorefrontLocale } from "@/lib/storefront-i18n";
@@ -62,6 +63,7 @@ export function StorefrontSettingsForm({ store, accent, onAccentChange, editable
   const save = useUpdateStoreStorefrontSettingsMutation();
   const { storefront } = store;
   const preset = resolveStorefrontPreset(storefront.theme, store.store_type);
+  const examples = storefrontExamplesFor(store.currency);
   const [form, setForm] = useState<FormState>(() => initialFormState(storefront));
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((prev) => ({ ...prev, [key]: value }));
   const { tagline, whatsapp, pickup, hours, locale, paymentInstructions, deliveryAvailable, deliveryNote, payOnDelivery, showServices, ownerStyle, allowSwitch } = form;
@@ -173,10 +175,10 @@ export function StorefrontSettingsForm({ store, accent, onAccentChange, editable
             value={whatsapp}
             disabled={!editable}
             aria-invalid={!whatsappValid}
-            placeholder="+237 6 00 00 00 00"
+            placeholder={examples.whatsapp}
             onChange={(event) => update("whatsapp", event.target.value)}
           />
-          {!whatsappValid ? <p className="text-xs text-destructive">Start with + and the country code, e.g. +237 6 00 00 00 00.</p> : null}
+          {!whatsappValid ? <p className="text-xs text-destructive">Start with + and the country code, e.g. {examples.whatsapp}.</p> : null}
         </div>
         <div className="space-y-2">
           <label htmlFor="storefront-pickup" className="text-sm font-medium">
@@ -202,6 +204,7 @@ export function StorefrontSettingsForm({ store, accent, onAccentChange, editable
         deliveryAvailable={deliveryAvailable}
         deliveryNote={deliveryNote}
         payOnDelivery={payOnDelivery}
+        examples={examples}
         disabled={!editable}
         onPaymentInstructions={(value) => update("paymentInstructions", value)}
         onDeliveryAvailable={(value) => update("deliveryAvailable", value)}

@@ -72,6 +72,54 @@ export interface AdminStoreSummary {
   archived_at?: string | null;
   account_manager?: { id: string; name: string } | null;
   account_manager_is_explicit?: boolean;
+  location?: string | null;
+  owner_id?: string | null;
+  owner_phone?: string | null;
+  owner_whatsapp?: string | null;
+  owner_has_email?: boolean;
+  owner_store_count?: number;
+  subscription?: AdminStoreRowSubscription;
+  operating_status?: AdminStoreRowOperatingStatus | null;
+  products_count?: number | null;
+  sales_30d_count?: number | null;
+  sales_30d_amount?: string | null;
+  stock_at_cost?: string | null;
+}
+
+export interface AdminStoreRowSubscription {
+  name: string;
+  state: "trialing" | "active" | "in_grace" | "lapsed" | "none" | string;
+  is_trial: boolean;
+  ends_at: string | null;
+  overdue_days: number | null;
+}
+
+export interface AdminStoreRowOperatingStatus {
+  key: "sync_failing" | "offline" | "setting_up" | "quiet" | "selling" | string;
+  label: string;
+  display_label: string;
+  needs_rank: number;
+  contact_at?: string | null;
+  last_sale_at?: string | null;
+  stuck_changes?: number | null;
+  computed_at: string;
+}
+
+export interface AdminStoreListTotals {
+  store_count: number;
+  sales_30d_by_currency: Record<string, number>;
+  stock_at_cost_by_currency: Record<string, number>;
+}
+
+export interface AdminStoreListMeta {
+  current_page: number;
+  last_page: number;
+  total: number;
+  per_page?: number;
+  status_counts?: Record<string, number>;
+  tab_counts?: Record<string, number>;
+  owner_count?: number;
+  totals?: AdminStoreListTotals;
 }
 
 export interface AdminBillingTransaction {

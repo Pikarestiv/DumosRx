@@ -61,7 +61,7 @@ export function StoreFilterPicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 400);
-  const { data, isLoading } = useAdminStores(1, debouncedSearch);
+  const { data, isLoading } = useAdminStores({ search: debouncedSearch });
   const stores = data?.data || [];
 
   return (

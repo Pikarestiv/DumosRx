@@ -1,7 +1,7 @@
 import { escapeCsvCell } from "@/lib/utils";
 import { downloadCsv } from "@/lib/admin-metrics-export";
 import { fetchAllListRows } from "@/lib/admin-list-export";
-import { adminStoresQuery, type AdminStoreListFilters } from "@/lib/api/admin-hooks-stores";
+import { storeListApiQuery, type StoreListFilters } from "@/lib/admin/store-list-filters";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 const HEADER = ["ID", "Name", "Device ID", "Device name", "Owner", "Email", "Plan", "Status", "Date"];
@@ -30,8 +30,8 @@ export function downloadStoreFleetCsv(storeList: AdminStoreSummary[]): boolean {
   return true;
 }
 
-export async function exportAllStores(filters: AdminStoreListFilters): Promise<number> {
-  const rows = await fetchAllListRows<AdminStoreSummary>("admin/stores/export", adminStoresQuery(1, filters));
+export async function exportAllStores(filters: Partial<StoreListFilters>): Promise<number> {
+  const rows = await fetchAllListRows<AdminStoreSummary>("admin/stores/export", storeListApiQuery(filters));
   downloadStoreFleetCsv(rows);
   return rows.length;
 }

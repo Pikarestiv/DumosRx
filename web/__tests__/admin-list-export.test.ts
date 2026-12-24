@@ -40,13 +40,13 @@ describe("admin list exports fetch every matching row, not the visible page", ()
       return Promise.resolve(pageOf(rows, page, 2));
     });
 
-    const count = await exportAllStores({ search: "Kano", status: "Active", plan: "", archived: "all" });
+    const count = await exportAllStores({ tab: "need_you", search: "Kano", status: "quiet", plan: "", manager: "none", sort: "name" });
 
     expect(count).toBe(51);
     const urls = request.mock.calls.map(([url]) => parse(url));
     expect(urls.map((url) => url.pathname)).toEqual(["/admin/stores/export", "/admin/stores/export"]);
     expect(urls.map((url) => url.searchParams.get("page"))).toEqual(["1", "2"]);
-    expect(urls.every((url) => url.searchParams.get("search") === "Kano" && url.searchParams.get("status") === "Active" && url.searchParams.get("archived") === "all")).toBe(true);
+    expect(urls.every((url) => url.searchParams.get("search") === "Kano" && url.searchParams.get("tab") === "need_you" && url.searchParams.get("operating_status") === "quiet" && url.searchParams.get("manager") === "none" && url.searchParams.get("sort") === "name")).toBe(true);
     expect(urls[0].searchParams.has("plan")).toBe(false);
     const lines = savedCsv[0].split("\n");
     expect(lines).toHaveLength(52);
@@ -60,7 +60,7 @@ describe("admin list exports fetch every matching row, not the visible page", ()
   it("writes nothing and reports zero when no row matches", async () => {
     request.mockResolvedValue(pageOf([], 1, 1));
 
-    expect(await exportAllStores({ search: "", status: "", plan: "", archived: "active" })).toBe(0);
+    expect(await exportAllStores({ tab: "all", search: "" })).toBe(0);
     expect(savedCsv).toHaveLength(0);
   });
 

@@ -8,11 +8,14 @@ import type {
   AdminErrors,
   PaginatedResponse,
   AdminStoreSummary,
+  AdminStoreListMeta,
   RegisteredStoreSummary,
   AdminStoreBillingHistory,
   AdminStoreDetail,
   AdminStoreProfileUpdate,
 } from "@/lib/types/admin";
+
+import { storeListApiQuery, type StoreListFilters } from "@/lib/admin/store-list-filters";
 
 export * from "./admin-hooks-store-lifecycle";
 
@@ -34,46 +37,18 @@ export const useAdminSummary = (options?: { enabled?: boolean }) => {
   });
 };
 
-export type AdminStoresArchivedScope = "active" | "only" | "all";
-
-/** The fleet list, plus the platform-wide stock value roll-up. The roll-up is
- * super_admin-only server-side, so it is absent (not zero) for every other
- * caller — see laravel-server/AGENTS.md. */
-export interface AdminStoresResponse extends PaginatedResponse<AdminStoreSummary> {
+export interface AdminStoresResponse {
+  data: AdminStoreSummary[];
+  meta?: AdminStoreListMeta;
   stock_value_by_currency?: Record<string, number>;
 }
 
-export interface AdminStoreListFilters {
-  search: string;
-  status: string;
-  plan: string;
-  archived: AdminStoresArchivedScope;
-}
-
-export const adminStoresQuery = (page: number, { search, status, plan, archived }: AdminStoreListFilters) => {
-  const query = new URLSearchParams({ page: String(page) });
-  if (search) query.set("search", search);
-  if (status) query.set("status", status);
-  if (plan) query.set("plan", plan);
-  if (archived !== "active") query.set("archived", archived);
-  return query;
-};
-
-export const useAdminStores = (
-  page = 1,
-  search = "",
-  status = "",
-  plan = "",
-  archived: AdminStoresArchivedScope = "active",
-) => {
-  const query = adminStoresQuery(page, { search, status, plan, archived });
+export const useAdminStores = (filters: Partial<StoreListFilters> = {}) => {
+  const query = storeListApiQuery(filters).toString();
 
   return useQuery({
-    queryKey: useScopedKey(["admin-stores", page, search, status, plan, archived]),
-    queryFn: () =>
-      webApiClient.request<AdminStoresResponse>(`admin/stores?${query.toString()}`),
-    // The previous page's rows stay on screen while a debounced keystroke's
-    // query resolves, so the table never collapses to a skeleton mid-typing.
+    queryKey: useScopedKey(["admin-stores", query]),
+    queryFn: () => webApiClient.request<AdminStoresResponse>(`admin/stores?${query}`),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
@@ -131,12 +106,13 @@ export interface AccountManagerCandidate {
   role: string;
 }
 
-export const useAccountManagerCandidates = () => {
+export const useAccountManagerCandidates = (options?: { enabled?: boolean }) => {
   return useQuery({
     queryKey: useScopedKey(["account-manager-candidates"]),
     queryFn: () =>
       webApiClient.request<{ data: AccountManagerCandidate[] }>("admin/account-managers"),
     staleTime: 5 * 60 * 1000,
+    ...options,
   });
 };
 

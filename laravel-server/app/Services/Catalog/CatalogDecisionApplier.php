@@ -76,7 +76,26 @@ class CatalogDecisionApplier
      */
     public function observationKeys(): array
     {
-        return ($this->preloaded ?? $this->active()->get())
+        return $this->keysOf($this->preloaded ?? $this->active()->get());
+    }
+
+    /**
+     * @return array{keys: list<array{store_id: string, store_product_id: string}>, last: ?string, count: int}
+     */
+    public function observationKeysAfter(?string $afterId, int $limit): array
+    {
+        $page = ($this->preloaded ?? $this->active()->get())->sortBy('id')
+            ->filter(fn (CatalogDecision $d) => $afterId === null || strcmp($d->id, $afterId) > 0)->take($limit)->values();
+
+        return ['keys' => $this->keysOf($page), 'last' => $page->last()?->id, 'count' => $page->count()];
+    }
+
+    /**
+     * @return list<array{store_id: string, store_product_id: string}>
+     */
+    private function keysOf(Collection $decisions): array
+    {
+        return $decisions
             ->flatMap(fn (CatalogDecision $d) => [$d->target['observation'] ?? null, $d->target['a']['observation'] ?? null, $d->target['b']['observation'] ?? null])
             ->filter(fn ($key) => isset($key['store_id'], $key['store_product_id']))
             ->unique(fn ($key) => $key['store_id'].'|'.$key['store_product_id'])

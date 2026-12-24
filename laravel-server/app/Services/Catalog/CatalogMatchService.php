@@ -66,7 +66,7 @@ class CatalogMatchService
         try {
             if ($cursor === null) {
                 CatalogMatch::query()->delete();
-                $cursor = ['phase' => 'observations', 'after' => null, 'key' => 0];
+                $cursor = ['phase' => 'observations', 'after' => null, 'after_decision' => null];
             }
             do {
                 if ($cursor['phase'] === 'observations') {
@@ -104,15 +104,15 @@ class CatalogMatchService
 
     private function rebuildDecisionKeys(array &$cursor, int $chunk): bool
     {
-        $keys = array_slice($this->decisions->observationKeys(), $cursor['key'], $chunk);
-        foreach ($keys as $key) {
+        $page = $this->decisions->observationKeysAfter($cursor['after_decision'] ?? null, $chunk);
+        foreach ($page['keys'] as $key) {
             $observation = CatalogObservation::where($key)->whereNull('removed_at')->first();
             if ($observation !== null) {
                 $this->matchObservation($observation);
             }
         }
-        $cursor['key'] += count($keys);
-        if (count($keys) === $chunk) {
+        $cursor['after_decision'] = $page['last'] ?? $cursor['after_decision'] ?? null;
+        if ($page['count'] === $chunk) {
             return false;
         }
         $this->archiveOrphans();

@@ -721,6 +721,20 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** an observation that matches nothing creates an auto family during the pass. Observations matched earlier in the same pass never see it, so their `candidate_family_ids` gain it only on the next rebuild ("Augmentin 625 tabs" gains the auto family of "Augmentin 625mg tabs"). Which observation seeds an auto family depends on observation order, so which names later group with, or stay `possible` against, a blank-strength auto family also depends on order. No duplicate families result and a second rebuild is stable. Severity: low. Name hints make this more frequent because a derived strength can send an observation to a new family.
 - **Fix:** run a second candidate pass for possible matches after the observation phase of a full rebuild, or accept and document that the first rebuild after new store products settles on the next one.
 
+#### A-491. `laravel-server/` — undoing a bulk keep-separate leaves a re-activated archived family active until the next rebuild
+
+- **Found:** 2026-12-24, in the bulk review actions (F2).
+- **Location:** `CatalogBatchRevertService` / `CatalogCreatedEntries::release`.
+- **What's wrong:** keep-separate on an observation whose own auto family already exists but was archived re-activates it. Undoing the batch deletes only entries the batch created, so that family stays active until the next `catalog:rebuild` archives the orphan. Severity: low, admin catalog only.
+- **Fix:** record the re-activation in the decision target and restore the archived state on undo.
+
+#### A-492. `laravel-server/` — catalog exceptions that escape outside the catalog catch sites are reported unredacted
+
+- **Found:** 2026-12-24, while adding `CatalogSafeReport`.
+- **Location:** commands (`catalog:*`) and scheduler entries in `routes/console.php`; the default exception handler.
+- **What's wrong:** only catch sites that call `CatalogSafeReport::sanitize` are redacted. A `QueryException` that escapes elsewhere reaches Sentry and logs with its SQL and bindings (store product names, selling prices). Severity: low.
+- **Fix:** a global Sentry `before_send` or an exception reportable for `QueryException` messages mentioning `catalog_` tables (ACT-028).
+
 ---
 
 ## Accepted tradeoffs (no fix planned)

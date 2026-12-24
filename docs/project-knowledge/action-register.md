@@ -4,6 +4,41 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-030 — Record That the Catalog Migrations and Runs Touched Only the Local Database
+- **Source:** Catalog work on `feat/global-products-catalog` (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open (record, no action unless this is wrong)
+- **Priority:** Low
+- **Outcome needed:** Migration `2026_12_24_000005`, the reconcile, refresh, rebuild and imports were applied ONLY to the local MySQL database `dumosrx` (APP_ENV=local). Production was not touched; the production migration and first reconcile follow ACT-023.
+
+### ACT-029 — Browser-Verify Catalog Bulk Actions and Missing-Field Display
+- **Source:** Catalog bulk actions and missing-vs-different display (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** As Super Admin, select rows on Possible matches, run confirm, keep as separate and ignore, check the skip text and the single Undo, and check the sticky selection bar and that blank fields show on their own muted line, not as "Different". As a lower role (needs a non-Super Admin session) confirm the checkboxes and bulk endpoints are unavailable. Extends ACT-019 and ACT-024; only jsdom and backend tests have run.
+
+### ACT-028 — Sanitise Catalog Exceptions That Escape Outside Catalog Catch Sites
+- **Source:** Safe exception reporting (2026-12-24, DEC-043, A-492)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** Decide and add a global Sentry `before_send` or a reportable for `QueryException` messages that mention `catalog_` tables, so commands and the scheduler cannot leak SQL bindings.
+
+### ACT-027 — Decide the DEC-036 Audit Option
+- **Source:** DEC-036 (2026-12-24)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Choose A (keep the platform-scoped ActivityLog exception and its isolation test), B (catalog-only audit table, loses the Activity Log screen rows) or C (no log row; `catalog_decisions` plus `catalog_runs` are the trail). Recommendation: B or C. Change point: `CatalogAudit::record`.
+
+### ACT-026 — Decide Whether to Loosen the Catalog Retail Rule, and Whether to Build a Super Admin CSV Export
+- **Source:** Retail dry run (DEC-041) and export discussion (2026-12-24)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** (1) Whether to drop pack sizes and size codes from names in the retail rule, given the dry run would group 0 today. (2) Whether to build a Super Admin CSV export; design questions: identity-only columns by default, explicit opt-in switches for price statistics and store names, streamed response, audited, never published (extends ACT-025).
+
 ### ACT-025 — Decide What Exports Mask When Exports Are Built
 - **Source:** Catalog prices and store names decision (2026-12-24, DEC-038)
 - **Owner:** Business

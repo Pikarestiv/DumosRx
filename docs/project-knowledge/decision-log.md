@@ -276,6 +276,11 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Date:** 2026-12-24
 - **Status:** Implemented on `feat/global-products-catalog`, not yet merged; needs owner confirmation (literal reading of "no synced-table writes")
 - **Decision:** Catalog decisions are audited by writing `activity_logs` rows, a synced table, with `store_id` NULL and an action prefix of `CATALOG_` only. This is the one exception to the no-synced-table-writes rule: the `audit_logs` sync pull scopes with `whereIn('store_id', ...)`, so NULL rows never reach store devices (a super admin's devices pull every `audit_logs` row because `SyncController` sets `$tenantScope = null`; the rows carry no PII or store data), and about 20 existing services already write NULL-store rows. A dedicated server-only `catalog_audit_logs` table was considered and rejected as redundant. Revisit if the pull scope ever changes to include NULL `store_id`. A super admin who owns a store sees these rows in that store's web log.
+- **Owner options (not yet chosen; DEC-036 stays "needs owner confirmation"):**
+  - **A:** keep the platform-scoped `activity_logs` exception and keep the isolation test.
+  - **B:** a catalog-only audit table with no synced-table write; the existing Activity Log screen no longer shows these rows.
+  - **C:** no activity log row; `catalog_decisions` plus `catalog_runs` are the audit trail.
+  - Recommendation: B or C. The change point is `CatalogAudit::record` (DEC-044).
 - **Canonical Docs:** `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md` (Constraints), `laravel-server/AGENTS.md` ("Global products catalog").
 
 ### DEC-37 — Catalog runs execute as client-driven bounded batches, not queue jobs
@@ -301,3 +306,27 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Status:** Implemented on `feat/global-products-catalog`, not yet merged
 - **Decision:** Strength and form parsed from a product name (`CatalogNameHints`) fill only blank observation fields and are never persisted over store values. A hint reaches `high` only when the remainder name tokens are identical and exactly one candidate family has equal strength and form; with several qualifying families the result stays `possible`. A name that contradicts a stored strength or form disables hints for that product. Bare numbers are never strengths ("Mixtard 30", "Augmentin 625"). Units are not reconciled (`0.5g` vs `500mg`).
 - **Canonical Docs:** `docs/superpowers/specs/2026-12-24-catalog-prices-names-parsing-design.md`, `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-41 — Catalog retail matching exists but is disabled and dry-run only
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged; the looser rule is an open owner decision (ACT-026)
+- **Decision:** `CatalogRetailMatcher` (ordinary retail goods whose names carry no strength or form) is not wired into `CatalogMatchService` and returns `disabled` unless `CATALOG_RETAIL_MATCHING_ENABLED` is true (default false); `catalog:retail-dry-run` reports what it would do using SELECT only. A local dry run on real data (APP_ENV=local, database `dumosrx`, 2026-12-24) found 1,074 possible matches, 761 retail-shaped and 0 that would group: items with exactly equal names already share an identity key and group as `high`, and every remaining retail item differs from its candidate by a token (size codes such as `m/s`, pack sizes in the name such as `45g`, typos). A looser rule (equality after dropping pack sizes and size codes from names) is NOT built.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-42 — Catalog bulk review actions: explicit items, one batch, one-step undo
+- **Date:** 2026-12-24
+- **Status:** Implemented (backend and web) on `feat/global-products-catalog`, not yet merged; not browser-verified (ACT-029)
+- **Decision:** Possible matches support confirm, keep as separate product and ignore on up to 50 explicitly named observations; there is no "ignore all". `keep_separate` and `new_product` are the same operation. Each apply is one transaction, each item an ordinary decision tagged with one `batch_id`, and one DELETE undoes the whole batch. Undo safety: the auto family/variant a batch created is deleted only if no other observation, match or later decision uses it, in either undo order; an archived family that keep-separate re-activated stays active until the next rebuild. Items already grouped, ignored or separate, or without exactly one candidate, are skipped with a reason rather than failing the batch.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog"), `web/AGENTS.md` ("Admin Global Products catalog page").
+
+### DEC-43 — Catalog exceptions are reported sanitised
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged; known gap tracked as A-492 and ACT-028
+- **Decision:** Catalog catch sites report `CatalogSafeReport::sanitize($e)`, so no SQL, bindings, product names or prices reach Sentry or logs (a `QueryException` message embeds its bound values). Exceptions that escape outside those sites (commands, scheduler) still reach the default handler unredacted.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-44 — All catalog audit writes go through one seam
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged
+- **Decision:** Every catalog `activity_logs` write goes through `CatalogAudit::record`, so the owner's DEC-036 choice can be applied in one place. This does not resolve DEC-036.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog").

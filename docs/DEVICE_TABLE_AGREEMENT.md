@@ -124,6 +124,21 @@ Two properties matter for reading one correctly:
   `Catching up`, `Disagrees`, `Same rows, other edits` (with the signed version
   sum beneath), and `N queued` where the queue is what explains the drift.
 
+**The store-level verdict comes from the server (2026-12-24).** The Sync tab
+badge and the Store Details "Sync Health" field both render
+`operational_metrics.sync_state` from `StoreStatus/SyncStateResolver`, which
+merges each device's queue, stock and table reports. A stuck device (any
+`stuck_count`) is red and its records and stock read "after it sends" instead
+of being compared. Stock is red only when the value is off by more than 1% of
+the larger of the cloud and device values; any other stock difference, and any
+`diverged` table, is amber. A device silent for 14 days drops out of the badge
+(its unsent queue is still counted). The payload carries
+`table_check_blind_spot: true` because this digest cannot see a quantity-only
+`stock_batches` change: "records agree" beside a stock difference is expected,
+and the stock check is the one that sees it. Thresholds live in
+`laravel-server/config/store_status.php`; the rules in laravel-server/AGENTS.md,
+"Store status and sync state (one function)".
+
 ## The four verdicts, and why a naive version delta was wrong
 
 `TableAgreementService::verdict()` returns one of four values. The first

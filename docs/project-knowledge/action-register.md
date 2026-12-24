@@ -4,6 +4,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-037 — Browser-Check the Store Sync Badge for Both Admin Kinds
+- **Source:** Phase 4 T8, rule §9 (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** On a local or dev build with the snapshot migration applied, open a store with a stuck or disagreeing device as a super_admin and check the Sync tab shows the server badge ("N stuck" red, "N differ" amber) and "Sync Health" shows the same level, not "Healthy". Then as a platform admin holding `view_platform_data` but not `view_platform_health`, check there is no Sync tab, no badge, and no `table-agreement`/`stock-divergence` request. Only jsdom tests have run.
+
 ### ACT-036 — Migrate and Backfill `store_status_snapshots` on Production
 - **Source:** Phase 4 store status cache (2026-12-24, owner decision O6)
 - **Owner:** Platform

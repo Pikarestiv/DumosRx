@@ -3489,7 +3489,12 @@ caller has `view_platform_health`, the Sync tab's own gate. Both come from one
 `StoreSyncState::inputs()` load, resolved once. `operational_metrics.sync_health`
 (the old recency string: Healthy/Stale/Dormant/Never synced) is
 **deprecated** but unchanged for admin bundles still open on the old web
-build; retire it one release after the web reads `sync_state` (A-511).
+build. The web reads `sync_state` from 2026-12-24 and uses `sync_health` only
+as a fallback when `sync_state` is absent (an admin without
+`view_platform_health` still sees it there); retire the field one release
+after that web build ships, once that fallback is replaced (A-511, DEC-49).
+**The Overview redesign must call `StoreOperatingStatus` and
+`StoreSyncState`, never re-derive either (plan risk R7).**
 
 **Cache (`store_status_snapshots`).** A server-only table, one row per store
 (`store_id` primary key, cascade on delete), never synced and kept off

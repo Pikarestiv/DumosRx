@@ -2143,9 +2143,10 @@ trusting the panel, which costs more than the reassurance is worth.
 
 **"N still catching up" named no unit** — at N > 1 it read as three of
 nothing, in the badge announcement *and* in this panel's headline, which had
-copied it. Both now call `catchingUpPhrase(n)` from `lib/admin/sync-verdict.ts`
+copied it. The panel calls `catchingUpPhrase(n)`, now local to
+`store-table-agreement-section.tsx` since the badge moved to the server
 ("1 device still catching up" / "N devices still catching up"), the one place
-either sentence can be changed. The headline also used to read "3 **is** still
+the sentence can be changed. The headline also used to read "3 **is** still
 catching up". Any third reader of that phrase imports the helper rather than
 re-spelling it.
 
@@ -2226,7 +2227,7 @@ the oldest unsynced edit's age and the delivered-age histogram. Both fields are
 without the migration still renders, and absent reads as nothing rather than as
 "delivered instantly".
 
-## Store details is four tabs, and the Sync tab carries a verdict badge (2026-10-19; Storefront tab added 2026-11-14)
+## Store details is four tabs, and the Sync tab carries the server's sync badge (2026-10-19; Storefront tab added 2026-11-14; badge from the server 2026-12-24)
 
 `app/admin/stores/details/page.tsx` keeps the header, the status badges and the
 stat tiles — fixed chrome — and renders `StoreDetailTabs`. The body is four
@@ -2275,19 +2276,17 @@ disagree.
 
 Every one of its five panels is server-gated on that permission
 (`routes/api.php`), so `StoreDetailTabs` hides the **trigger**, the
-**content**, and the badge's two queries behind
+**content** and the badge behind
 `checkHasPermission(user, "view_platform_health")`, and `resolveTab()` takes
 the same flag so a shared `?tab=sync` link lands an unpermitted operator on
 `overview` instead of an empty tab. Hide, never disable — the same rule as
 `device-row-actions.tsx`, `stuck-item-actions.tsx` and
 `device-report-action.tsx` beside it.
 
-**The badge is suppressed, not degraded.** `syncVerdict()` would return
-`Unavailable` from the two 403s, which is honest but useless: a pill on a tab
-you cannot open is an alarm nobody can act on, and the two calls would be
-403s on every store page view. So the hooks are passed `enabled: canViewSync`
-and the verdict is `null`, which the existing "no pill, empty live region"
-path already handles.
+**The badge is suppressed, not degraded.** The server omits
+`operational_metrics.sync_state` for a caller without the permission, and the
+tab strip also ignores it unless `canViewSync`, so an unpermitted operator sees
+no badge and the live region stays empty.
 
 `StoreSyncTab` repeats the check and returns `null` for an unpermitted caller.
 That is A-135's lesson — a tab whose only protection is its parent's choice to
@@ -2298,85 +2297,55 @@ confirming this in a browser** needs a `platform_admin` or `agent` *without*
 `view_platform_health`, then: open any store's details and check the tab strip
 reads Overview / Activity only; paste `…/admin/stores/details/?id=<id>&tab=sync`
 and check it opens Overview with no Sync trigger; and confirm the network tab
-shows no request to `table-agreement` or `stock-divergence`. Then grant the
-permission and check all five panels load.
+shows no request to `table-agreement` or `stock-divergence` (the tab strip
+makes none now; only the Sync tab's panels do). Then grant the permission and
+check all five panels load.
 
 ### The badge
 
-`syncVerdict(table, stock)` in `lib/admin/sync-verdict.ts` is a pure function
-returning `{ label, tone, announcement }` or `null`, covered row by row in
-`__tests__/admin-store-sync-verdict.test.ts`. It reads
-`useStoreTableAgreement` and `useStoreStockDivergence`, both hoisted to
-`StoreDetailTabs` — TanStack dedupes by key, so the panels' own hooks are cache
-hits and there is **no new endpoint**. Stock is included because a Sync tab
-reading "Agrees" while stock diverges is the exact lie the panel already
-learned not to tell. Stuck items are deliberately **excluded**: that is a
-push-refusal instrument, not agreement.
+The badge and the "Sync Health" field render the server's verdict; the web
+holds no sync logic. `GET /admin/stores/{id}` returns
+`operational_metrics.sync_state` (`StoreStatus/SyncStateResolver`, see
+laravel-server/AGENTS.md "Store status and sync state (one function)"), and
+`StoreDetailTabs` shows `sync_state.badge` in a pill coloured by
+`sync_state.tone` (red `bg-rose-500 text-white`, amber `bg-amber-500
+text-white`, green `bg-emerald-500/15 text-emerald-700 dark:text-emerald-400`,
+neutral `bg-background/80 text-muted-foreground`). Only the levels that need a
+human carry a badge (`"214 stuck"`, `"4 differ"`); `agrees`, `offline`,
+`catching_up`, `stopped_reporting`, `no_local_copy` and `not_measured` show
+none. The live region announces `Sync: {label}` plus the badge. A server
+without `sync_state` (older than phase 4) shows no badge and announces
+nothing. `StoreOperationalMetricsCard` shows `sync_state.label` as "Sync
+Health" and falls back to the deprecated `sync_health` recency string only
+when `sync_state` is absent, so the A-511 contradiction ("Healthy" beside "4
+devices disagree") cannot come back. A brand-new store that has never synced
+reads sync level **Offline** while its status reads Setting up; that is
+expected, the two answer different questions.
 
-Definitions must match the panel exactly: `comparable` is
-`has_local_copy !== false && !stale` (`!== false`, because stock's field is
-optional and absent must not read as "no copy"); `disagreeing` is a **set of
-`device_id`** over comparable devices with `diverged === true` from **both**
-instruments, so the count is devices, not tables — one number, one unit;
-`measured` is `table.measured || stock.measured`; `catchingUp` counts
-comparable table devices with no diverged tables but some row whose `verdict`
-is not `agrees` (`syncing` and `behind` both count).
-
-Worst wins, evaluated top-down:
-
-| # | Condition | Pill | Tone |
-|---|---|---|---|
-| 0 | either query loading with no data | *no pill* | — |
-| 1 | either query errored | `Unavailable` | neutral |
-| 2 | `!measured` | `Not measured` | neutral |
-| 3 | `disagreeing.size > 0` | `1 device disagrees` / `N devices disagree` | rose |
-| 4 | `silentlyDisagreeing.size > 0` | `Stopped reporting while disagreeing` | amber |
-| 5 | no comparable device, any stale | `Stopped reporting` | amber |
-| 6 | no comparable device, all `has_local_copy === false` | `No local copy` | neutral |
-| 7 | `catchingUp > 0` | `Catching up` | neutral |
-| 8 | otherwise | `Agrees` | emerald subtle |
-
-**State 4 exists because the badge used to get *calmer* as the store got less
-observable.** Rose is reachable only by a *comparable* device, so a store whose
-only diverged till went quiet fell through to amber "Stopped reporting" — the
-pill improved as the evidence disappeared. `silentlyDisagreeing` is the set of
-`device_id` over devices with `stale && diverged === true`, from both
-instruments, read off the stored snapshot's own last verdicts. It sits **below
-3** because a divergence we can still measure outranks one we only remember,
-and **above 5** because 5's condition ("no comparable device at all") is the
-narrower one and would otherwise swallow this case whenever the silent till is
-the store's only device. It stays **amber, not rose**: the announcement names
-both facts — it stopped reporting *and* its last reading disagreed — rather
-than asserting a disagreement nothing is currently measuring, which is the
-distinction this whole panel exists to preserve.
-
-Only rose and amber get strong colour, because only they need a human. Amber
-for "stopped reporting" is deliberate — a silent till is the one worth looking
-at. "No local copy" and "Catching up" stay neutral, because scoring either as
-a disagreement is the lie the panel already fixed. "Agrees" is *subtle*
-emerald rather than nothing, because no-pill means "loading" and a positive
-confirmation has to look different from nothing-yet. Tones use existing classes
-only (§6): rose `bg-rose-500 text-white`, amber `bg-amber-500 text-white`,
-emerald `bg-emerald-500/15 text-emerald-700 dark:text-emerald-400`, neutral
-`bg-background/80 text-muted-foreground`.
+Clearing a device's stock report (`useDeleteStockReportMutation`) also
+invalidates `["admin-store-detail", storeId]`, so the badge reflects the
+server's new state. `syncVerdict()` and its two test files were deleted; their
+cases live server-side in `tests/Unit/StoreStatus/SyncStateResolverTest.php`.
+Its old "Stopped reporting while disagreeing" state could never fire on real
+data (the report services force `diverged` false once stale); the server now
+counts that as `counts.stale_disagreeing`. Covered by
+`__tests__/admin-store-sync-badge.test.tsx`.
 
 **Do not special-case a known bug by table name.** The verdict is computed
-server-side; the badge holds no verdict logic beyond worst-of, or "diverged"
-acquires two definitions. Suppressing `sale_items` and friends would have
-blinded the panel in exactly the tables October's bugs lived in — A-284 was
-fixed at source instead (`docs/FIXED_BUGS.md`), which is why that part shipped
-first.
+server-side, or "diverged" acquires two definitions. Suppressing `sale_items`
+and friends would have blinded the panel in exactly the tables October's bugs
+lived in; A-284 was fixed at source instead (`docs/FIXED_BUGS.md`).
 
 ### Why the live region is a sibling of `TabsList`, not inside a trigger
 
 `role="tab"` has **presentational children**, so a `role="status"` span placed
 inside a `TabsTrigger` is flattened by the browser and announces nothing. The
-pill's visible text instead becomes part of the tab's accessible name — "Sync,
-1 device disagrees" — which is what you want. The live region is a **single
+pill's visible text instead becomes part of the tab's accessible name — "Sync
+214 stuck" — which is what you want. The live region is a **single
 sibling of `TabsList`**:
 
 ```tsx
-<p role="status" aria-atomic="true" className="sr-only">{verdict?.announcement ?? ""}</p>
+<p role="status" aria-atomic="true" className="sr-only">{syncAnnouncement(syncState)}</p>
 ```
 
 One region on the page, atomic, a whole sentence. Never a bare number, never
@@ -2385,8 +2354,8 @@ one per badge.
 **The trigger needs a literal space before the pill:** `{"Sync "}`, not `Sync`
 on its own line. JSX strips the newline, the accessible-name computation
 concatenates text nodes with no separator, and the tab announces as
-"Sync1 device disagrees". `admin-store-detail-tabs.test.tsx` pins the name with
-the space in it.
+"Sync214 stuck". `admin-store-sync-badge.test.tsx` pins the name with the
+space in it.
 
 ### Deferral is Radix unmounting, not `enabled` flags
 
@@ -2394,9 +2363,8 @@ Radix `TabsContent` unmounts inactive content, so `useAdminStoreSyncHealth`,
 `useStoreQueueState` and `useStoreSyncCommands` simply do not run until the
 Sync tab is opened. **Do not add `enabled` flags and do not add `forceMount` to
 any tab** — `forceMount` appears nowhere in `web/`, which is what makes this
-free. Switching back remounts into the existing 60s cache. The two badge hooks
-are the deliberate exception: they are hoisted and always run, because the
-badge has to be right on the Overview tab too.
+free. Switching back remounts into the existing 60s cache. The badge needs no
+hook of its own: it comes with the store detail payload.
 
 The strip follows `app/admin/activity/page.tsx`'s shape
 (`mb-4 bg-muted w-full flex overflow-x-auto whitespace-nowrap justify-start p-1 h-12 gap-1`;

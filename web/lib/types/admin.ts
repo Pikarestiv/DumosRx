@@ -161,7 +161,10 @@ export type {
   AdminStoreDetailActivity,
   AdminStoreDetailOwner,
   AdminStoreDetailSubscription,
+  AdminStoreOperatingStatus,
   AdminStoreProfileUpdate,
+  AdminStoreSyncState,
+  AdminStoreSyncTone,
 } from "./admin-store-detail";
 
 export interface EmailTemplateSummary {

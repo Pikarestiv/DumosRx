@@ -5,7 +5,6 @@ import { reportAge } from "@/lib/admin/report-age";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useStoreTableAgreement } from "@/lib/api/admin-hooks-sync";
-import { catchingUpPhrase } from "@/lib/admin/sync-verdict";
 import {
   COLUMN_LABEL,
   DeviceIdentity,
@@ -17,6 +16,10 @@ import type {
   DeviceTableReport,
   StoreTableAgreement,
 } from "@/lib/types/admin-platform";
+
+function catchingUpPhrase(count: number): string {
+  return `${count} device${count === 1 ? "" : "s"} still catching up`;
+}
 
 export function StoreTableAgreementPanel({ storeId }: { storeId: string }) {
   const { data, isLoading, isError } = useStoreTableAgreement(storeId);

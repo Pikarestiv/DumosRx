@@ -83,14 +83,6 @@ const store = {
 
 Element.prototype.scrollIntoView = vi.fn();
 
-function agreement(devices: StoreTableAgreement["devices"]): StoreTableAgreement {
-  return { measured: true, diverged_devices: devices.filter((d) => d.diverged).length, devices };
-}
-
-function divergence(): StoreStockDivergence {
-  return { measured: true, diverged_devices: 0, devices: [] };
-}
-
 beforeEach(() => {
   nav.replace.mockClear();
   nav.push.mockClear();
@@ -151,54 +143,5 @@ describe("StoreDetailTabs", () => {
     expect(nav.replace).toHaveBeenCalledWith("/admin/stores/details/?id=store-1", {
       scroll: false,
     });
-  });
-
-  it("renders no pill and an empty live region while the instruments are loading", () => {
-    render(<StoreDetailTabs store={store} />);
-
-    expect(screen.getByRole("tab", { name: "Sync" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("");
-  });
-
-  it("folds the verdict into the Sync tab's accessible name and announces it once", () => {
-    sync.table = {
-      data: agreement([
-        {
-          device_id: "DRX-1",
-          device_label: "Front till",
-          device_nickname: null,
-          tables: [],
-          diverged_tables: ["sales"],
-          has_local_copy: true,
-          stale: false,
-          diverged: true,
-          reported_at: "2026-10-19T10:00:00Z",
-        },
-      ]),
-      isLoading: false,
-      isError: false,
-    };
-    sync.stock = { data: divergence(), isLoading: false, isError: false };
-
-    render(<StoreDetailTabs store={store} />);
-
-    expect(screen.getByRole("tab", { name: "Sync 1 device disagrees" })).toBeInTheDocument();
-
-    const live = screen.getAllByRole("status");
-    expect(live).toHaveLength(1);
-    expect(live[0]).toHaveAttribute("aria-atomic", "true");
-    expect(live[0]).toHaveTextContent("1 device disagrees with the cloud on stock or tables");
-  });
-
-  it("reports the instruments being unavailable rather than claiming agreement", () => {
-    sync.table = { data: undefined, isLoading: false, isError: true };
-    sync.stock = { data: divergence(), isLoading: false, isError: false };
-
-    render(<StoreDetailTabs store={store} />);
-
-    expect(screen.getByRole("tab", { name: "Sync Unavailable" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Sync status unavailable for this store",
-    );
   });
 });

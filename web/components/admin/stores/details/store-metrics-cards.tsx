@@ -101,7 +101,7 @@ export function StoreOperationalMetricsCard({ store }: { store: AdminStoreDetail
               : metrics.last_active_human
           }
         />
-        <Field label="Sync Health" value={metrics.sync_health} />
+        <Field label="Sync Health" value={metrics.sync_state?.label ?? metrics.sync_health} />
       </div>
 
       <div className="grid grid-cols-2 gap-4 pt-2">

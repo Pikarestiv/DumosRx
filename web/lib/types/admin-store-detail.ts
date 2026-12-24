@@ -87,7 +87,31 @@ export interface AdminStoreOperationalMetrics {
   last_active_human: string;
   last_active_by: string | null;
   activity_last_window: number;
+  /** @deprecated */
   sync_health: string;
+  sync_state?: AdminStoreSyncState;
+}
+
+export type AdminStoreSyncTone = "red" | "amber" | "neutral" | "green";
+
+export interface AdminStoreSyncState {
+  level: string;
+  tone: AdminStoreSyncTone;
+  label: string;
+  badge: string | null;
+  counts: Record<string, number>;
+  contact_at: string | null;
+  last_sync_at: string | null;
+  table_check_blind_spot: boolean;
+}
+
+export interface AdminStoreOperatingStatus {
+  key: "sync_failing" | "offline" | "setting_up" | "quiet" | "selling";
+  label: string;
+  contact_at: string | null;
+  last_sale_at: string | null;
+  stuck_changes: number;
+  computed_at: string;
 }
 
 export interface AdminStoreDetail {
@@ -171,6 +195,7 @@ export interface AdminStoreDetail {
    * figures, which only super_admin may see. */
   business_metrics?: AdminStoreBusinessMetrics;
   operational_metrics: AdminStoreOperationalMetrics;
+  operating_status?: AdminStoreOperatingStatus;
   recent_transactions?: AdminBillingTransaction[];
   recent_activity: AdminStoreDetailActivity[];
 }

@@ -108,11 +108,11 @@ describe("Store details Sync tab permission gate", () => {
     expect(screen.queryByText("Device Table Agreement")).not.toBeInTheDocument();
   });
 
-  it("does not fire the badge's two queries, or render a badge, without the permission", () => {
+  it("fires none of the Sync tab's report queries, and announces nothing, without the permission", () => {
     render(<StoreDetailTabs store={store} />);
 
-    expect(sync.agreementEnabled.every((enabled) => enabled === false)).toBe(true);
-    expect(sync.divergenceEnabled.every((enabled) => enabled === false)).toBe(true);
+    expect(sync.agreementEnabled).toEqual([]);
+    expect(sync.divergenceEnabled).toEqual([]);
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 

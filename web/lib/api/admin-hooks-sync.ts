@@ -110,7 +110,10 @@ export const useDeleteStockReportMutation = (storeId: string) => {
         `admin/stores/${storeId}/stock-divergence/${encodeURIComponent(deviceId)}`,
         { method: "DELETE" },
       ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["admin-store-detail", storeId] });
+    },
   });
 };
 

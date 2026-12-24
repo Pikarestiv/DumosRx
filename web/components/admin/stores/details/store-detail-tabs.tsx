@@ -2,12 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { AdminStoreDetail } from "@/lib/types/admin";
+import type { AdminStoreDetail, AdminStoreSyncState, AdminStoreSyncTone } from "@/lib/types/admin";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useStoreStockDivergence, useStoreTableAgreement } from "@/lib/api/admin-hooks-sync";
 import { useAdminAuthStore, checkHasPermission } from "@/lib/store/use-admin-auth-store";
-import { syncVerdict, type SyncVerdict, type SyncVerdictTone } from "@/lib/admin/sync-verdict";
 import { StoreOverviewTab } from "@/components/admin/stores/details/store-overview-tab";
 import { StoreStorefrontTab } from "@/components/admin/stores/details/store-storefront-tab";
 import { StoreSyncTab } from "@/components/admin/stores/details/store-sync-tab";
@@ -28,29 +26,33 @@ function resolveTab(value: string | null | undefined, canViewSync: boolean): Sto
   }
 }
 
-function toneClasses(tone: SyncVerdictTone): string {
+function toneClasses(tone: AdminStoreSyncTone): string {
   switch (tone) {
-    case "rose":
+    case "red":
       return "bg-rose-500 text-white";
     case "amber":
       return "bg-amber-500 text-white";
-    case "emerald":
+    case "green":
       return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400";
     case "neutral":
       return "bg-background/80 text-muted-foreground";
   }
 }
 
-function SyncVerdictPill({ verdict }: { verdict: SyncVerdict | null }) {
-  if (!verdict) return null;
+function SyncBadge({ state }: { state: AdminStoreSyncState | undefined }) {
+  if (!state?.badge) return null;
 
   return (
-    <span
-      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${toneClasses(verdict.tone)}`}
-    >
-      {verdict.label}
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${toneClasses(state.tone)}`}>
+      {state.badge}
     </span>
   );
+}
+
+function syncAnnouncement(state: AdminStoreSyncState | undefined): string {
+  if (!state) return "";
+
+  return state.badge ? `Sync: ${state.label}, ${state.badge}` : `Sync: ${state.label}`;
 }
 
 export function StoreDetailTabs({ store }: { store: AdminStoreDetail }) {
@@ -61,9 +63,7 @@ export function StoreDetailTabs({ store }: { store: AdminStoreDetail }) {
   const activeTab = resolveTab(searchParams?.get("tab"), canViewSync);
   const activeTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const table = useStoreTableAgreement(store.id, canViewSync);
-  const stock = useStoreStockDivergence(store.id, canViewSync);
-  const verdict = canViewSync ? syncVerdict({ table, stock }) : null;
+  const syncState = canViewSync ? store.operational_metrics?.sync_state : undefined;
 
   useEffect(() => {
     activeTriggerRef.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
@@ -99,7 +99,7 @@ export function StoreDetailTabs({ store }: { store: AdminStoreDetail }) {
             ref={activeTab === "sync" ? activeTriggerRef : undefined}
           >
             {"Sync "}
-            <SyncVerdictPill verdict={verdict} />
+            <SyncBadge state={syncState} />
           </TabsTrigger>
         )}
         <TabsTrigger
@@ -112,7 +112,7 @@ export function StoreDetailTabs({ store }: { store: AdminStoreDetail }) {
       </TabsList>
 
       <p role="status" aria-atomic="true" className="sr-only">
-        {verdict?.announcement ?? ""}
+        {syncAnnouncement(syncState)}
       </p>
 
       <TabsContent value="overview" className="focus-visible:outline-none">

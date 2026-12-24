@@ -1,3 +1,10 @@
+### A-511 — Store Details said "Healthy" while the Sync tab said devices disagreed
+
+- **Fixed:** 2026-12-24, stores-and-users redesign phase 4 (branch `feat/global-products-catalog`).
+- **Was:** "Sync Health" (`AdminStoreOperationalMetricsService::syncHealth()`) measured only how recently the store synced, while the Sync tab badge (`web/lib/admin/sync-verdict.ts`) combined the device reports in the browser. They were different measures, so a store that synced a minute ago with four disagreeing devices read "Healthy" in one place and "4 devices disagree" in the other.
+- **Fix:** one server function, `StoreStatus/SyncStateResolver` (via `StoreSyncState`), combines queue, stock and table reports with contact recency. `GET /admin/stores/{id}` returns it as `operational_metrics.sync_state` to admins with `view_platform_health`; the web renders its `badge`/`tone` on the Sync tab and its `label` in "Sync Health", falling back to the legacy `sync_health` string on an older server. `syncVerdict()` was deleted.
+- **Tests:** `AdminStoreDetailStatusTest::a_store_that_synced_a_minute_ago_with_four_disagreeing_devices_no_longer_reads_as_agreeing`, `tests/Unit/StoreStatus/SyncStateResolverTest`, `web/__tests__/admin-store-sync-badge.test.tsx`.
+
 ### A-506 — the Store Fleet row menu opened over the admin page header
 - **Fixed:** 2026-12-24, web (`store-row-actions.tsx`, `user-table.tsx`, `lib/admin/row-menu-placement.ts`), from the stores-and-users redesign audit.
 - **Was:** the 12-item `DropdownMenuContent` had no collision padding, so Radix treated the whole viewport as free space and shifted the tall menu up over the fixed 80px header.

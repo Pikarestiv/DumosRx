@@ -478,7 +478,7 @@ class AdminUserController extends AdminBaseController
             ])),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the reset_user_passwords permission'),
             new OA\Response(response: 422, description: 'The user has no email address', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
-            new OA\Response(response: 429, description: 'Rate limited (throttle:auth)'),
+            new OA\Response(response: 429, description: 'Rate limited: 5 per minute per admin (throttle:admin-password-reset)'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]

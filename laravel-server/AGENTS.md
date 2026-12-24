@@ -652,7 +652,11 @@ password keeps working until they use the link.
 
 - A user with no email gets a 422 ("This user has no email address, so a reset
   link cannot be sent."); there is no password fallback.
-- The route carries `throttle:auth` (5/min per IP), like `forgot-password`.
+- The route carries `throttle:admin-password-reset` (5/min per signed-in admin,
+  `AppServiceProvider`). It must not use `throttle:auth`: that is one per-IP
+  bucket shared with login, register, forgot-password and reset-password, so
+  an admin's resets would lock their whole office or carrier-NAT IP out of
+  signing in, and the target out of using their link.
 - Response: `message`, `email`, and `temp_password: null`. The null field stays
   for older admin bundles, which read it and show nothing; it can be removed
   once no cached bundle predates A-497.

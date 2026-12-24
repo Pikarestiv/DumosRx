@@ -173,7 +173,7 @@ class AdminForcePasswordResetAuditTest extends TestCase
     }
 
     #[Test]
-    public function it_is_rate_limited_like_forgot_password(): void
+    public function the_sixth_admin_reset_in_a_minute_is_rate_limited(): void
     {
         Mail::fake();
         [$owner] = $this->makeOwnerWithStore();
@@ -183,6 +183,39 @@ class AdminForcePasswordResetAuditTest extends TestCase
         }
 
         $this->forceReset($owner)->assertStatus(429);
+    }
+
+    #[Test]
+    public function admin_resets_do_not_spend_the_public_login_bucket(): void
+    {
+        Mail::fake();
+        [$owner] = $this->makeOwnerWithStore();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->forceReset($owner)->assertOk();
+        }
+
+        $login = $this->postJson('/api/v1/login', ['email' => 'nobody@dumosrx.com', 'password' => 'wrong-password']);
+        $this->assertNotSame(429, $login->status());
+
+        $this->forceReset($owner)->assertStatus(429);
+    }
+
+    #[Test]
+    public function the_admin_bucket_is_per_admin_not_per_ip(): void
+    {
+        Mail::fake();
+        [$owner] = $this->makeOwnerWithStore();
+        $otherAdmin = User::create([
+            'first_name' => 'Other', 'last_name' => 'Admin', 'email' => 'other@dumosrx.com',
+            'password' => bcrypt('password'), 'role' => 'super_admin',
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->forceReset($owner)->assertOk();
+        }
+
+        $this->actingAs($otherAdmin)->postJson("/api/v1/admin/users/{$owner->id}/reset-password")->assertOk();
     }
 
     #[Test]

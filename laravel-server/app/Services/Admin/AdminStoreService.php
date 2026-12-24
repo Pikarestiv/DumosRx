@@ -170,7 +170,7 @@ class AdminStoreService
         $sortColumns = ListSortResolver::storeColumns($filters->sort);
 
         if ($sortColumns === []) {
-            $query->latest();
+            $query->latest()->orderBy('stores.id');
         } else {
             $direction = ListSortResolver::direction($filters->direction);
             foreach ($sortColumns as $column) {

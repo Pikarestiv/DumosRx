@@ -8,6 +8,7 @@
 - **Fixed:** 2026-12-24, server (`AdminListExportController`, `perPage` on `StoreListFilters`/`UserListFilters`) and web (`lib/admin-list-export.ts`, the two pages), from the stores-and-users redesign audit. Finishes the deeper option A-103 left open.
 - **Was:** "Export this page (N)" wrote only the 10 rows on screen.
 - **Now:** "Export all matching (N)", for super admins only, fetches every row matching the current search and filters from new `GET /admin/{stores,users}/export` endpoints, 50 per page through the same service query as the list, and writes one CSV with formula-leading cells neutralised. Each export is audited once as `ADMIN_LIST_EXPORT`.
+- **Follow-up (review I2):** the default `latest()` order now has an id tiebreak, so tied `created_at` rows can't repeat or drop across export pages on MySQL.
 - **Coverage:** `laravel-server/tests/Feature/Admin/AdminListExportTest.php`, `web/__tests__/admin-list-export.test.ts`, `web/__tests__/admin-users-page-notify-all-gating.test.tsx`.
 
 ### A-504 — "using a store" (impersonation) was logged without the store, so it never showed in that store's activity

@@ -110,4 +110,21 @@ class AdminListExportTest extends TestCase
     {
         $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/users/export?account_type=everyone')->assertStatus(422);
     }
+
+    #[Test]
+    public function rows_sharing_a_created_at_second_page_in_a_stable_id_order_for_both_lists(): void
+    {
+        $this->seedStores(55, 'Tie');
+        $tiedAt = now()->subDay()->startOfSecond();
+        Store::query()->update(['created_at' => $tiedAt]);
+        User::where('role', 'store_owner')->update(['created_at' => $tiedAt]);
+
+        foreach (['stores' => Store::orderBy('id')->pluck('id'), 'users' => User::where('role', 'store_owner')->orderBy('id')->pluck('id')] as $list => $expected) {
+            $query = $list === 'users' ? 'account_type=owners&' : '';
+            $ids = collect([1, 2])->flatMap(fn ($page) => $this->actingAs($this->superAdmin)
+                ->getJson("/api/v1/admin/{$list}/export?{$query}page={$page}")->assertOk()->json('rows'))->pluck('id');
+
+            $this->assertSame($expected->all(), $ids->all(), $list);
+        }
+    }
 }

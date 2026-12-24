@@ -793,8 +793,9 @@ unrecognized value returns `[]`, and the service falls back to `latest()`.
   anything else, including `ASC` or `Ascending`, defaults to `desc`. The
   frontend must send lowercase.
 - Both services append a deterministic id tiebreaker (`stores.id` /
-  `users.id`) after the allow-listed columns, but **only** on the
-  explicit-sort branch — the `latest()` fallback is untouched. `status`
+  `users.id`) after the allow-listed columns, and after the `latest()`
+  fallback too, since the 50-row export pages walk that default order and
+  `created_at` ties are common (bulk registrations, one sync push). `status`
   (stores) and `role` (users) are low-cardinality; without the tiebreaker,
   two independent LIMIT/OFFSET pages over a tie-heavy sort could return the
   same row twice and skip another entirely.

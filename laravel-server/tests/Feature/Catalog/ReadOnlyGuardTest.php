@@ -31,6 +31,7 @@ class ReadOnlyGuardTest extends TestCase
         $this->assertContains('stock_batches', $tables);
         $this->assertContains('stores', $tables);
         $this->assertContains('activity_logs', $tables);
+        $this->assertNotContains('catalog_audit_logs', $tables);
     }
 
     public function test_helper_detects_a_write(): void

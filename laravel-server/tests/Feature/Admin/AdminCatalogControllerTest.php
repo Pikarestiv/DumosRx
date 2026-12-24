@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\ActivityLog;
+use App\Models\Catalog\CatalogAuditLog;
 use App\Models\Catalog\CatalogDecision;
 use App\Models\Catalog\CatalogObservation;
 use App\Models\Catalog\CatalogRun;
@@ -223,7 +223,7 @@ class AdminCatalogControllerTest extends TestCase
     {
         $w = $this->world();
         $this->as('super_admin');
-        $logs = ActivityLog::count();
+        $logs = CatalogAuditLog::count();
 
         $this->postJson(self::BASE.'/families/merge', ['absorbed_id' => $w['family'], 'survivor_id' => $w['family']])
             ->assertStatus(422)->assertJsonPath('message', 'An entry cannot be merged into itself.');
@@ -234,14 +234,14 @@ class AdminCatalogControllerTest extends TestCase
 
         $first = $this->postJson(self::BASE.'/families/merge', ['absorbed_id' => $w['other'], 'survivor_id' => $w['family']])->assertCreated();
         $this->postJson(self::BASE.'/families/'.$w['family'].'/archive')->assertCreated();
-        $logsAfter = ActivityLog::count();
+        $logsAfter = CatalogAuditLog::count();
         $decisions = CatalogDecision::count();
         $this->deleteJson(self::BASE.'/decisions/'.$first->json('id'))->assertOk();
         $this->deleteJson(self::BASE.'/decisions/'.$first->json('id'))->assertStatus(422);
 
         $this->assertSame($logs + 2, $logsAfter);
         $this->assertSame($decisions, CatalogDecision::count());
-        $this->assertSame($logsAfter + 1, ActivityLog::count());
+        $this->assertSame($logsAfter + 1, CatalogAuditLog::count());
     }
 
     public function test_full_flow_list_detail_same_decision_and_revert(): void

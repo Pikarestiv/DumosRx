@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Catalog;
 
-use App\Models\ActivityLog;
+use App\Models\Catalog\CatalogAuditLog;
 use App\Models\Catalog\CatalogDecision;
 use App\Models\Catalog\CatalogMatch;
 use App\Models\Catalog\CatalogObservation;
@@ -70,18 +70,22 @@ class CatalogBulkDecisionTest extends TestCase
         $this->assertSame([$response->json('batch_id')], $decisions->pluck('target.batch_id')->unique()->values()->all());
     }
 
-    public function test_every_action_writes_one_platform_scoped_audit_row_per_decision_and_leaves_stores_untouched(): void
+    public function test_every_action_writes_one_catalog_audit_row_per_decision_and_leaves_stores_untouched(): void
     {
         foreach (['confirm', 'ignore', 'keep_separate', 'new_product'] as $i => $action) {
             [$a, $b] = [$this->extra("x{$i}", ['name' => "Panadol Extra{$i} 500mg Tablets"]), $this->extra("y{$i}", ['name' => "Panadol Extra{$i} 500mg Tablets"])];
-            $before = ActivityLog::count();
+            $before = CatalogAuditLog::count();
 
-            $this->assertStoreTablesUntouched(fn () => $this->bulk($action, [$a, $b])->assertOk());
+            $batch = null;
+            $this->assertStoreTablesUntouched(function () use ($action, $a, $b, &$batch) {
+                $batch = $this->bulk($action, [$a, $b])->assertOk()->json('batch_id');
+            });
 
-            $this->assertSame(2, ActivityLog::count() - $before, $action);
+            $this->assertSame(2, CatalogAuditLog::count() - $before, $action);
+            $this->assertSame(2, CatalogAuditLog::where('batch_id', $batch)->count(), $action);
         }
-        $rows = ActivityLog::orderBy('id')->get();
-        $this->assertSame([], $rows->filter(fn ($r) => str_contains(json_encode($r->properties), 'Panadol') || str_contains((string) $r->description, '4321'))->all());
+        $rows = CatalogAuditLog::all();
+        $this->assertSame([], $rows->filter(fn ($r) => str_contains($r->toJson(), 'Panadol') || str_contains($r->toJson(), '4321'))->all());
         $this->assertSame(['CATALOG_IGNORE', 'CATALOG_NEW_PRODUCT', 'CATALOG_SAME'], $rows->pluck('action')->unique()->sort()->values()->all());
     }
 
@@ -161,12 +165,14 @@ class CatalogBulkDecisionTest extends TestCase
         $batch = $this->bulk('ignore', [$this->extra('b')])->json('batch_id');
         $this->deleteJson(self::BATCH_URL.$batch)->assertOk();
 
-        $rows = ActivityLog::orderBy('id')->get()->keyBy(fn ($r, $i) => $i);
+        $rows = CatalogAuditLog::all();
 
-        $this->assertSame(['decision_id', 'type'], array_keys($rows[0]->properties));
-        $this->assertSame('CATALOG_IGNORE', $rows[1]->action);
-        $this->assertSame(['decision_id', 'type', 'batch_id'], array_keys($rows[1]->properties));
-        $this->assertSame([$batch, 'CATALOG_REVERT', $batch], [$rows[1]->properties['batch_id'], $rows[2]->action, $rows[2]->properties['batch_id']]);
+        $this->assertEqualsCanonicalizing([
+            ['CATALOG_IGNORE', $single->id, null],
+            ['CATALOG_IGNORE', $rows->firstWhere('action', 'CATALOG_REVERT')->subject_id, $batch],
+            ['CATALOG_REVERT', $rows->firstWhere('action', 'CATALOG_REVERT')->subject_id, $batch],
+        ], $rows->map(fn ($r) => [$r->action, $r->subject_id, $r->batch_id])->all());
+        $this->assertSame([['type']], $rows->map(fn ($r) => array_keys($r->properties))->unique()->values()->all());
     }
 
     public function test_keep_separate_accepts_a_conflict_row(): void
@@ -280,8 +286,8 @@ class CatalogBulkDecisionTest extends TestCase
     public function test_a_failure_part_way_leaves_no_partial_batch(): void
     {
         [$a, $b] = [$this->extra('b'), $this->extra('c')];
-        $before = [$this->snapshot(), CatalogDecision::count(), ActivityLog::count()];
-        ActivityLog::creating(function () {
+        $before = [$this->snapshot(), CatalogDecision::count(), CatalogAuditLog::count()];
+        CatalogAuditLog::creating(function () {
             static $calls = 0;
             if (++$calls === 2) {
                 throw new \RuntimeException('boom');
@@ -290,7 +296,7 @@ class CatalogBulkDecisionTest extends TestCase
 
         $this->bulk('confirm', [$a, $b])->assertStatus(500);
 
-        $this->assertSame($before, [$this->snapshot(), CatalogDecision::count(), ActivityLog::count()]);
+        $this->assertSame($before, [$this->snapshot(), CatalogDecision::count(), CatalogAuditLog::count()]);
     }
 
     public function test_responses_never_carry_prices_or_store_names(): void

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ActivityLog;
+use App\Models\Catalog\CatalogAuditLog;
 use App\Models\Store;
 use App\Models\SystemConfig;
 use App\Models\User;
@@ -42,13 +43,17 @@ class SyncCatalogAuditIsolationTest extends TestCase
         return collect($response->json('changes.audit_logs'))->pluck('action')->sort()->values()->all();
     }
 
-    public function test_store_devices_never_pull_platform_catalog_audit_rows(): void
+    public function test_catalog_decisions_write_no_activity_logs_and_store_pulls_are_unaffected(): void
     {
-        $decision = $this->decisions()->ignore($this->key($this->observe('a')), $this->admin());
-        $catalogRow = ActivityLog::where('action', 'CATALOG_IGNORE')->sole();
-        $this->assertSame([null, $decision->id], [$catalogRow->store_id, $catalogRow->properties['decision_id']]);
         ActivityLog::create(['user_id' => $this->owner->id, 'store_id' => $this->store->id, 'action' => 'PRODUCT_UPDATED', 'description' => 'Store row']);
+        $observation = $this->observe('a');
+        $activity = ActivityLog::all()->toArray();
 
+        $decision = $this->decisions()->ignore($this->key($observation), $this->admin());
+        $this->decisions()->revert($decision->id, $this->admin());
+
+        $this->assertSame($activity, ActivityLog::all()->toArray());
+        $this->assertSame(['CATALOG_IGNORE', 'CATALOG_REVERT'], CatalogAuditLog::orderBy('action')->pluck('action')->all());
         foreach ([$this->owner, $this->staff] as $user) {
             foreach ([[], ['audit_logs' => now()->subHour()->toIso8601String()]] as $lastSynced) {
                 $this->assertSame(['PRODUCT_UPDATED'], $this->auditActions($user, $lastSynced), "{$user->role} pull ".json_encode($lastSynced));

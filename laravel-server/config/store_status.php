@@ -14,6 +14,7 @@ return [
     'offline_needs_you_after_hours' => 48,
     'setting_up_needs_you_after_days' => 3,
     'trial_ending_within_days' => 3,
+    'needs_you_max_age_days' => 30,
     'refresh_throttle_minutes' => 5,
     'refresh_chunk' => 100,
 ];

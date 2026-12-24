@@ -102,14 +102,26 @@ class StoreStatusSnapshotWriter
         $lastSeen = $contactAt ?? $store->created_at ?? $now;
         $trialEnd = $plan['state'] === 'trialing' ? $plan['subscription']?->end_date : null;
 
+        $maxAge = $now->copy()->subDays((int) config('store_status.needs_you_max_age_days'));
+
         return match (true) {
+            $store->is_demo || $store->isSuspended() => 4,
             $key === 'sync_failing' => 1,
             $key === 'quiet',
-            in_array($plan['state'], ['in_grace', 'lapsed'], true),
-            $key === 'offline' && $lastSeen->lt($now->copy()->subHours((int) config('store_status.offline_needs_you_after_hours'))) => 2,
+            $plan['state'] === 'in_grace',
+            $plan['state'] === 'lapsed' && $owner !== null && $this->lapseStillMatters($owner, $maxAge),
+            $key === 'offline' && $lastSeen->gte($maxAge) && $lastSeen->lt($now->copy()->subHours((int) config('store_status.offline_needs_you_after_hours'))) => 2,
             $trialEnd !== null && $trialEnd->lte($now->copy()->addDays((int) config('store_status.trial_ending_within_days'))),
             $key === 'setting_up' && ($store->created_at ?? $now)->lt($now->copy()->subDays((int) config('store_status.setting_up_needs_you_after_days'))) => 3,
             default => 4,
         };
+    }
+
+    private function lapseStillMatters(User $owner, CarbonInterface $maxAge): bool
+    {
+        $lastEnd = $owner->subscriptions()->max('end_date');
+
+        return $owner->subscriptions()->where('is_trial', false)->exists()
+            || ($lastEnd !== null && Carbon::parse($lastEnd)->gte($maxAge));
     }
 }

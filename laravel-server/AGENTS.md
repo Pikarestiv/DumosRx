@@ -3509,11 +3509,15 @@ shows on the next push after the 5-minute window, and a change nothing writes
 24h, a trial ending, a quiet day rolling over) shows at the next hourly run, so
 at most about an hour plus 55 minutes late. The detail page is always live.
 
-`needs_rank`, smallest first: 1 = Sync failing; 2 = Quiet, the owner
-`in_grace` or `lapsed` (`SubscriptionService::effectiveSubscriptionWithState`),
-or Offline with no contact for 48h (registration time when never in contact);
-3 = a trial ending within 3 days, or Setting up for more than 3 days (O2);
-4 = the rest.
+`needs_rank`, smallest first (DEC-48): a test (`is_demo`) or Suspended store
+is always 4. Otherwise 1 = Sync failing; 2 = Quiet, the owner `in_grace`, the
+owner `lapsed` (`SubscriptionService::effectiveSubscriptionWithState`) but only
+if they ever held a non-trial subscription or their last subscription ended
+within `needs_you_max_age_days` (30), or Offline with the last contact
+(registration time when never in contact) between 48h and 30 days ago; 3 = a
+trial ending within 3 days, or Setting up for more than 3 days (O2); 4 = the
+rest, including dormant stores silent for over 30 days and never-paid trials
+that lapsed over 30 days ago.
 
 `stores:refresh-status {--store=} {--dry-run} {--stale-minutes=}` walks `Store::withTrashed()` in
 `refresh_chunk` (100) chunks; a store that throws is logged and skipped, and

@@ -166,6 +166,35 @@ class StoreStatusSnapshotWriterTest extends TestCase
     }
 
     #[Test]
+    public function a_never_paid_lapse_or_a_long_silence_stops_needing_you_after_thirty_days(): void
+    {
+        $this->assertSame(4, $this->rank($this->selling($this->store($this->owner(['is_trial' => true, 'end_date' => '-40 days'])))));
+        $this->assertSame(2, $this->rank($this->selling($this->store($this->owner(['is_trial' => true, 'end_date' => '-10 days'])))));
+        $this->assertSame(2, $this->rank($this->selling($this->store($this->owner(['is_trial' => false, 'end_date' => '-40 days'])))));
+
+        $dormant = $this->selling($this->store($this->owner(), ['last_sync_at' => now()->subDays(31)]));
+        $abandoned = $this->store($this->owner(), ['last_sync_at' => null, 'created_at' => now()->subDays(40)]);
+        $this->assertSame('offline', $this->writer()->refresh($dormant)->operating_status);
+        $this->assertSame([4, 4], [$this->rank($dormant), $this->rank($abandoned)]);
+        $this->assertSame(2, $this->rank($this->selling($this->store($this->owner(), ['last_sync_at' => now()->subDays(29)]))));
+    }
+
+    #[Test]
+    public function demo_and_suspended_stores_never_need_you(): void
+    {
+        $demo = $this->store($this->owner(['is_trial' => false, 'end_date' => '-5 days']), ['is_demo' => true]);
+        DeviceQueueReport::create([
+            'store_id' => $demo->id, 'device_id' => 'DRX-Q1', 'queue_depth' => 9,
+            'stuck_count' => 4, 'stuck_items' => [], 'reported_at' => now()->subMinutes(5),
+        ]);
+        $suspended = $this->store($this->owner(), ['status' => 'Suspended']);
+        $this->sale($suspended, now()->subDays(6));
+
+        $this->assertSame(['sync_failing', 4], [$this->writer()->refresh($demo)->operating_status, $this->rank($demo)]);
+        $this->assertSame(['quiet', 4], [$this->writer()->refresh($suspended)->operating_status, $this->rank($suspended)]);
+    }
+
+    #[Test]
     public function refreshing_an_owner_reaches_every_store_they_own_and_no_other(): void
     {
         $owner = $this->owner();

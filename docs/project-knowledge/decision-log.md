@@ -339,6 +339,12 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Decision:** `ADMIN_IMPERSONATION`, `ADMIN_IMPERSONATION_END`, `ACCOUNT_SUSPENSION` and `ACCOUNT_UNSUSPENSION` rows carry `store_id` so they show in the admin Store Details activity, but they are excluded from the store devices' `audit_logs` pull and from `/dashboard/summary` recent activities. Separately, the dashboard never serialises an actor's user record (names only) and hides super-admin actors (`visibleToCurrentOperator`). To reverse, drop an action from `ActivityLog::ADMIN_ONLY_ACTIONS`; rows already written then sync on the next full pull.
 - **Canonical Docs:** `docs/ADMIN_IMPERSONATION.md` ("Audit rows"), `laravel-server/AGENTS.md` ("Admin: owner vs. staff accounts").
 
+### DEC-48 — "Needs you first" leaves out dormant, never-paid, test and suspended stores (owner decision pending)
+- **Date:** 2026-12-24
+- **Status:** Ruled by the coordinator for the stores-and-users redesign phase 4; owner confirmation pending; reversible (one `match` in `StoreStatusSnapshotWriter::needsRank()` and one config value, no schema change)
+- **Decision:** A lapsed owner ranks 2 only if they ever held a non-trial subscription or their last subscription ended under 30 days ago. Offline ranks 2 only while the last contact is between 48 hours and 30 days old; beyond that the store is dormant and ranks 4. Test and Suspended stores always rank 4. The 30 days is `store_status.needs_you_max_age_days`. Without this, every abandoned trial and long-dead store held rank 2 for ever and could fill page 1 of the list.
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Store status and sync state (one function)").
+
 ### DEC-47 — Admin "New password" sends the forgot-password reset link instead of creating a temporary password (D3)
 - **Date:** 2026-12-24
 - **Status:** Owner decision D3 from the stores-and-users redesign; implemented on `feat/global-products-catalog` (A-497), not yet merged

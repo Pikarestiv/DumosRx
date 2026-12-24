@@ -2117,6 +2117,17 @@ component itself only renders.
   that stops propagation so it never starts a sync. While syncing the left
   icon is a `motion-safe:animate-spin` RefreshCw and the button carries
   `aria-busy`/`aria-disabled` rather than native `disabled`.
+- **Touch (iPad/PWA):** hover only opens or closes the details for a mouse or
+  pen (`pointerType !== "touch"`); a touch tap fires pointerenter and
+  pointerleave around the click, which used to flash the popover shut. Tapping
+  the Info button, or pressing and holding the pill (`useLongPress` in
+  `client/hooks/use-long-press.ts`: 500 ms, cancelled by more than 10 px of
+  movement, pointer-up, cancel or leave, primary button only), pins it open
+  until the user taps outside, presses Escape or taps Info again. The click
+  that follows a fired long press is swallowed in the capture phase so it
+  never syncs; a short tap still syncs. `LONG_PRESSABLE_CLASS` blocks the iOS
+  callout and text selection, and the context menu is prevented only while a
+  press is held. Both paths render the same `SyncPillDetails`.
 - **Visibility is driven by the queue, not by the last sync time**: gating
   it on staleness once let a real backlog sit behind a green "Cloud Active".
   `isSyncOverdue` no longer changes the colour.
@@ -5966,7 +5977,10 @@ NGN), `shortReceiptNumber` (display only, `…` plus the last 8 characters of a
 "Unknown" when any value is non-numeric). Per-report `moneyColumns`,
 `totalColumns` and `wideColumns` live in `REPORT_CONFIG`;
 `getReportLayout(reportId, headers)` filters them to the visible headers so a
-cost column hidden by `view_cost_fields` never reaches the totals. PDFs get
+cost column hidden by `view_cost_fields` never reaches the totals. A wide column's
+desktop cell keeps its padding and `title` and puts `line-clamp-2
+overflow-hidden` on an inner `<div>`: clamping the padded cell itself let a
+third line show through the bottom padding on iPad Safari. PDFs get
 formatted money (`formatMoneyForPrint`), CSVs keep raw numbers. Every report and
 table CSV (`formatCsv`, `rowsToCsv`) escapes cells with `csvEscapeField`
 (`lib/utils/spreadsheet-io.ts`): quotes on `,` `"` CR or LF, and a `'` before a
@@ -7942,9 +7956,8 @@ plus focus and reconnect, for the active store when the till is cloud-linked,
 online, the storefront is on and the user holds `process_sales`. It toasts
 (15 s, View) and chimes once per new order per till, using
 `localStorage["dumosrx.seenOnlineOrderIds.{storeId}"]`; the first run seeds
-silently except orders under 10 minutes old. The chime is on by default and
-per device (`lib/store/use-online-order-chime.ts`, Settings > Appearance); an
-autoplay refusal is swallowed. Badges: the POS header Online Orders button
+silently except orders under 10 minutes old. The chime goes through
+`playNotificationChime()` (see "Notification chime" below). Badges: the POS header Online Orders button
 beside Held Sales, the sidebar POS item and the bottom-nav POS button, all
 from the same query (`50+` when `has_more`, muted offline). The count is the
 server's `pending` state; dismissing a notification changes nothing. Deep
@@ -8057,8 +8070,13 @@ such a device sells by scan only.
   ticks set the quantity, "Faulty" sets the discard, and the mutation calls
   `recordUnitReturns()`. Without ticks, `returnSaleLineDevices()` still returns
   a whole line.
-- **Inventory > Find IMEI / serial** (`components/devices/`, hidden for
-  restaurants): Find (offline, with the device timeline across the transfer
+- **Inventory > Find IMEI / serial** (`components/devices/`): shown only
+  when `useSupportsDeviceTracking()` (`lib/hooks/use-supports-device-tracking.ts`)
+  is true: never for restaurants, always for `electronics`, and for any other
+  store type once the active store has a live `products.unit_tracking` row
+  (so a beauty store with no tracked products never sees it, and a pharmacy
+  tracking serial-numbered devices still does). Any new device-tools entry
+  point must use the same hook. Find (offline, with the device timeline across the transfer
   chain) and Conflicts (online, `GET /app/inventory-units/conflicts`): fix
   the number or remove the registration (synced, `edit_batch_details`, only
   for a device here; removal refuses a device with movements), "Different
@@ -9442,7 +9460,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - **One nav config:** `components/settings/settings-nav-items.ts` (`SETTINGS_NAV_GROUPS`: `account`, `branch`, `device`, `support`, `danger`) feeds both the desktop rail (`settings-tab-nav.tsx`) and the mobile list (`settings-mobile-menu.tsx`), plus page titles (`settingsTabLabel`). Panels are mounted in `app/(dashboard)/settings/[tab]/settings-panels.tsx`; `settings-client.tsx` only lays out the rail, header and dialogs. Branch pages show the active branch name above the title; Billing carries an "Owner and billing access" chip and Data & sync a "This device" chip. The `support` group has no header: Help & support (`help-support`, every role) sits above Danger zone, with Diagnostics below it for support sessions only.
 - **Slugs and redirects:** `lib/constants/settings-tabs.ts` holds `ALL_SETTINGS_TABS`, `SETTINGS_TAB_ALIASES` (old slug to new: `personal-info`/`account` to `my-profile`, `store` to `business-info`, `general` to `appearance`, `alerts`/`notifications` to `stock-alerts`, `register-configs` to `checkout`, `product-units` to `units`, `receipt-settings` to `receipts`, `data`/`cloud` to `data-sync`, `system` to `app-updates`) and `resolveSettingsTabAlias`. `useSettingsTabResolution` `router.replace`s an alias to its new URL, keeping the query and hash, and `/settings/cloud` still opens the cloud-link dialog when unlinked. `generateStaticParams` emits every new slug and every alias, so the static export still has a page at each old URL.
 - **Gates:** `canAccessSettingsTab(tab, isAdmin, hasKey, { inspecting, impersonating })`. Billing needs `manage_billing`, which `hasPermission` grants the owner implicitly and no built-in role by default (DEC-015; the server enforces the same rule). Help & support is open to every role. Online store needs `manage_online_store`; Checkout, Receipts, Business info and Branches need `manage_store_settings`; Payment methods `manage_payment_accounts`; Data & sync `backup_restore_data`; App & updates `manage_device_settings`; the rest fall back to `isAdmin`.
-- **Branch switcher:** `SettingsBranchSwitcher` wraps `HeaderStoreSwitcher` (same audit-draft reminder, same `switchStore`), so choosing a branch in Settings switches the whole device's active branch. `useGuardedBranchSwitch` runs the audit reminder first, then, if checkout has items, `OpenSaleSwitchDialog` (dialog on desktop, bottom sheet on mobile): Hold sale and switch writes a `held_transactions` row for the outgoing branch via `parkOpenSale()` (`lib/pos/park-open-sale.ts`, walk-in customer, same row shape as the POS Hold button via `heldTransactionRow`), Discard clears the cart, Cancel stays. A toast says where the sale went. If the hold fails the branch is not switched. Branches > Open settings does the same, then opens Business info. Users with a fixed `store_id` see the name only.
+- **Branch switcher:** `SettingsBranchSwitcher` wraps `HeaderStoreSwitcher` (same audit-draft reminder, same `switchStore`), so choosing a branch in Settings switches the whole device's active branch. `useGuardedBranchSwitch` runs the audit reminder first, then, if checkout has items, `OpenSaleSwitchDialog` (dialog on desktop, bottom sheet on mobile): Hold sale and switch writes a `held_transactions` row for the outgoing branch via `parkOpenSale()` (`lib/pos/park-open-sale.ts`, walk-in customer, same row shape as the POS Hold button via `heldTransactionRow`), Discard clears the cart, Cancel stays. A toast says where the sale went. If the hold fails the branch is not switched. Branches > Open settings does the same, then opens Business info. Users with a fixed `store_id` see the name only. Its trigger sets `pointer-coarse:my-0 pointer-coarse:py-0`: the header switcher's coarse-pointer `-my-3` hit-area trick made the picker overlap the This branch heading and Business info on an iPad. In the desktop nav its wrapper is `mt-1 mb-2`.
 - **Shared components** (`components/settings/shared/`): `SettingsCard`, `SettingRow` (rows separated by dividers, `nested` for a dependent row), `SettingsLinkCard`, `EditableSection` plus `ReadOnlyField` (pattern B: Edit, blue border, Cancel / Save changes, registers `useUnsavedEdit`), `SavedPill` with `useSavedFlash` (2 s), `ScopeChip` (`device`, `this-device`, `billing`, `all-branches`, `branch`, `this-branch`), `SegmentedControl` (radio group for single choices) and `RowActions` (edit icon plus a ⋯ menu). `Tabs variant="underline"` is for page-level tabs. `Switch` now reads off with a grey track and a white knob, and has a 44 px hit area.
 - **Time format (Appearance > Time, 2026-12-22):** `TimeFormatCard` sets `timeFormat` (`"12h"` default, `"24h"`) and `showClockSeconds` (default on) in `useTimeFormatPreference` (`lib/store/use-time-format-preference.ts`, zustand `persist` v1 to localStorage key `drx_time_format_preference`; device-local, never synced, scope chip `device`). `merge`/`migrate` run every stored value through `sanitizeTimeFormatPreference`: an unknown `timeFormat` or a non-boolean `showClockSeconds` (including the string `"false"`) falls back to the default; a valid pre-version (v0) value is kept. A `storage` event for the key rehydrates, so other open tabs follow. `formatDateSafe` reads it through `displayTimePattern`: in 12-hour mode `HH:mm` / `HH:mm:ss` / `HH:mm:ss.SSS` become `hh:mm a` / `hh:mm:ss a` / `hh:mm:ss.SSS a` (`22/12/2026 01:43 PM`, midnight `12:05 AM`, noon `12:00 PM`); text inside quoted literals is never rewritten, and a lone `HH` without `:mm` (e.g. `HH'h'`) is deliberately left 24-hour; calendar-only patterns pass through. `formatDateLong({ withTime })` (and so `formatDateTime`) formats the time the same way, zero-padded (`01:43 PM` / `13:43`). `displayHourLabel(hour)` gives `01:00 PM` / `13:00` for whole hours (Analytics busiest-times windows: `12:00 PM – 03:00 PM` / `12:00–15:00`). `formatGeneratedStamp()` is the PDF "generated" stamp (report, purchase order and daily close PDFs: `22 Dec 2026, 01:43 PM`), and the printed receipt date uses `formatDateSafe`, so both follow the preference. Report PDF table date-time cells follow it as well: `buildReportPdfBlob` calls `getRows(…, "display")`, which formats `dateTimeColumns` with `formatDateSafe` (ACT-012). Only these stay 24-hour: CSV/XLSX export date-time columns and the on-screen Report Center table (`getRows` default `"export"`, `formatDateExact` in `use-report-export.ts`), anything machine-read, keyed, sorted or persisted, the license clock-tamper readout (`license-blocked-card.tsx`) and server-formatted strings. Components that don't subscribe to the store pick up a change on their next render; `LiveClock` subscribes and ticks on each second boundary with seconds shown, or on each minute boundary with them hidden (seconds were dropped on 2026-12-15 and restored behind the switch). Display sites should call `formatDateSafe` with `HH:mm`, never `h:mm a` or `toLocaleTimeString`, so they follow the preference; give 12-hour times a `whitespace-nowrap` cell wide enough for `hh:mm AM` (Staff > Activity log time column is `w-20`).
 - **Scope chips mark real data scope:** the colour theme and Sync automatically are `stores` columns, so they carry "Every device at this branch" inside This device pages; "Let staff request transfers" (`stores.staff_can_request_transfers`) lives on Checkout, whose scope it matches; paper width is device-local.
@@ -9455,3 +9473,33 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 - **Branch status:** a Branches row shows Online when the branch's cloud `stores.last_sync_at` is under 30 minutes old (same window as the server's fleet stats), plus "synced N minutes ago", a full date after a day, or "never synced" (`lib/branch-sync-status.ts`). It used to read `store.status`, which on `/stores` is the suspension column ("Active"), so every branch read Offline and the synced text never showed.
 - **Billing links:** `useBillingLink(label)` picks Billing for the owner or a Manage billing holder and "Contact account manager" (`ACCOUNT_MANAGER_ROUTE`) otherwise; use it for every plan or renewal link.
 - **Staff activity log:** `StaffActivitiesTab` reads local `audit_logs` for the active branch, grouped by day (`groupActivityByDay`: TODAY, then "THU 3 DEC"), times as HH:mm with the full DD/MM/YYYY HH:mm on hover, 25 rows at a time with Load more, default range the last 7 days. Action-type chips come from `lib/activity-kinds.ts` (Sale, Stock, Settings, Sign-in, Other); `activityKindCondition` is the SQL twin of `activityKind`, used by `getActivityLog({ kind })`. Without `view_activity_log` the tab keeps showing staff-account changes only and hides the action filter. There is no branch filter or device column: the device pulls only its active branch's logs and `audit_logs` has no device id.
+
+## Notification chime (device-local, all notifications)
+
+Every notification sound goes through `playNotificationChime(category)` in
+`lib/notifications/chime.ts`, which returns early when
+`useNotificationChime` (`lib/store/use-notification-chime.ts`, localStorage
+key `drx_online_order_chime`, kept from the online-order-only version so the
+existing choice carries over; on by default, not synced) is off, and
+swallows autoplay refusals from the `AudioContext` constructor, `resume()`
+and `close()`. Categories: `online_order` (`useOnlineOrderAlerts`) and
+`notification` (new unread bell items, `useNewNotificationChime` in
+`NotificationBell`: seeds silently on a store's first load and waits until
+broadcasts, payables and cloud notifications have all loaded, then chimes
+once per new id, remembered in
+`localStorage["dumosrx.chimedNotificationIds.{storeId}"]`). Payable alerts use fixed ids
+(`payables-overdue`, `payables-due-soon`), so each chimes once per store. There are no
+per-category toggles: a new category follows the one switch in Settings >
+Appearance > Notifications. Scan-mode beeps (`lib/pos/scan-feedback.ts`) are
+input feedback with their own toggle, not notifications.
+`__tests__/notification-chime.test.ts` fails if Web Audio or `new Audio(` is
+used anywhere else in `app/`, `components/`, `hooks/` or `lib/`.
+
+## POS header actions (2026-12-24)
+
+Right side, in order: sync badge, Calculator, Request stock from another
+store (when allowed), Online orders, Held transactions. The desktop-only
+fullscreen toggle and its `usePosFullscreenStore` (which also hid the
+sidebar) were removed at the owner's request; there was no shortcut or
+command-palette entry for it. `__tests__/pos-layout-header-no-fullscreen.test.tsx`
+pins the order and the absence of the control.

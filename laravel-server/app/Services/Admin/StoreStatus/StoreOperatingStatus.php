@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Services\Admin\StoreStatus;
+
+use App\Models\Store;
+use App\Models\SyncFailure;
+use App\Services\Admin\AdminStoreMetricsService;
+use App\Services\Admin\AdminStoreOperationalMetricsService;
+use App\Support\StoreTimezones;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+
+class StoreOperatingStatus
+{
+    private const LABELS = [
+        'sync_failing' => 'Sync failing',
+        'offline' => 'Offline',
+        'setting_up' => 'Setting up',
+        'quiet' => 'Quiet',
+        'selling' => 'Selling',
+    ];
+
+    public function __construct(
+        private StoreSyncState $syncState,
+        private AdminStoreMetricsService $sales,
+        private AdminStoreOperationalMetricsService $clock,
+    ) {}
+
+    /** @param array{devices: list<array<string, mixed>>, contact_at: ?Carbon}|null $syncInputs */
+    public function forStore(Store $store, ?array $syncInputs = null): array
+    {
+        $now = now();
+        $inputs = $syncInputs ?? $this->syncState->inputs($store);
+        $lastSale = $this->clock->clampToNow($this->sales->salesQuery($store)->max('created_at'));
+        $key = $this->key($store, $inputs['devices'], $inputs['contact_at'], $lastSale, $now);
+
+        return [
+            'key' => $key,
+            'label' => self::LABELS[$key],
+            'contact_at' => $inputs['contact_at']?->toIso8601String(),
+            'last_sale_at' => $lastSale?->toIso8601String(),
+            'stuck_changes' => $this->syncState->forStore($store, $inputs)['counts']['stuck_changes'],
+            'computed_at' => $now->toIso8601String(),
+        ];
+    }
+
+    public function timezone(Store $store): string
+    {
+        return $store->timezone && $store->timezone !== 'UTC'
+            ? $store->timezone
+            : StoreTimezones::forCurrency($store->currency);
+    }
+
+    private function key(Store $store, array $devices, ?Carbon $contactAt, ?Carbon $lastSale, CarbonInterface $now): string
+    {
+        $failingSince = $now->copy()->subHours((int) config('store_status.failing_window_hours'));
+        $offlineBefore = $now->copy()->subHours((int) config('store_status.offline_after_hours'));
+        $registeredAt = $store->created_at ?? $now;
+
+        return match (true) {
+            $contactAt !== null && $contactAt->gte($failingSince)
+                && ($this->stuckSince($devices, $failingSince) || $this->rejectedSinceLastPush($store, $failingSince)) => 'sync_failing',
+            ($contactAt === null || $contactAt->lt($offlineBefore)) && $registeredAt->lt($offlineBefore) => 'offline',
+            $lastSale === null && $registeredAt->gte($now->copy()->subDays((int) config('store_status.setting_up_days'))) => 'setting_up',
+            $contactAt !== null && $this->isQuiet($store, $lastSale, $now) => 'quiet',
+            default => 'selling',
+        };
+    }
+
+    private function stuckSince(array $devices, CarbonInterface $since): bool
+    {
+        foreach ($devices as $device) {
+            $queue = $device['queue'] ?? null;
+
+            if ($queue !== null && (int) $queue['stuck_count'] > 0 && Carbon::parse($queue['reported_at'])->gte($since)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function rejectedSinceLastPush(Store $store, CarbonInterface $since): bool
+    {
+        return SyncFailure::where('store_id', $store->id)
+            ->whereNull('record_id')
+            ->whereIn('reason', (array) config('store_status.failing_rejection_reasons'))
+            ->where('created_at', '>=', $since)
+            ->when($store->last_sync_at, fn ($query, $lastPush) => $query->where('created_at', '>', $lastPush))
+            ->exists();
+    }
+
+    private function isQuiet(Store $store, ?Carbon $lastSale, CarbonInterface $now): bool
+    {
+        if ($lastSale === null) {
+            return true;
+        }
+
+        $timezone = $this->timezone($store);
+        $saleTimes = $this->sales->salesQuery($store)
+            ->where('created_at', '>=', $now->copy()->subWeeks((int) config('store_status.selling_weekday_window_weeks'))->subDay())
+            ->pluck('created_at')
+            ->map(fn ($value) => Carbon::parse($value, 'UTC'));
+
+        $weekdays = SellingDays::weekdays($saleTimes, $now, $timezone);
+
+        return SellingDays::missedSince($lastSale, $weekdays, $now, $timezone) >= (int) config('store_status.quiet_selling_days');
+    }
+}

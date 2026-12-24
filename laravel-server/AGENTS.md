@@ -3414,6 +3414,33 @@ touch `user_devices` too, so a store whose pushes are refused still counts as
 having reached us. `inputs()` is public so the status function can reuse one
 load instead of repeating it.
 
+**Store status.** `StoreOperatingStatus::forStore()` returns
+`{key, label, contact_at, last_sale_at, stuck_changes, computed_at}`, first
+match wins:
+
+- `sync_failing` — contact within 24h AND (a queue report with
+  `stuck_count > 0` and `reported_at` within 24h, OR a whole-push rejection in
+  `sync_failures` with `record_id IS NULL`, reason `server_error` or
+  `store_limit_exceeded`, newer than `stores.last_sync_at` and within 24h).
+  There is no attempt log, so this is the whole definition. Row refusals do not
+  count, nor do `sync_disabled` (it shows as an overdue plan) or
+  `sync_throttled` (deferred, not refused). A stuck report older than 24h still
+  makes the sync state `stuck` but not the status `sync_failing`.
+- `offline` — contact null or older than 24h, unless the store was created in
+  the last 24h.
+- `setting_up` — no sale ever and created at most 14 days ago.
+- `quiet` — it has made contact and has missed at least 3 selling days since
+  its last sale (or has never sold past setting up).
+- `selling` — otherwise.
+
+Sales come from `AdminStoreMetricsService::salesQuery()` (voided rows out,
+legacy null-`store_id` cashier fallback in) by `sales.created_at`, bucketed in
+`stores.timezone`, or `StoreTimezones::forCurrency()` while it is still `UTC`.
+`SellingDays` (pure): a selling weekday is one with a sale in at least 2 of
+the last 4 weeks (the 28 local days before today); if none qualifies, all 7
+count. Today is never a missed day. Admin state (`stores.status`, archive) is
+deliberately not folded in; the list shows Suspended over the status.
+
 ## Unresolved references (`UnresolvedReferenceService`)
 
 Production declares zero foreign keys (A-292), so a child row naming a parent

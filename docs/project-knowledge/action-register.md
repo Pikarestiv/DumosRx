@@ -4,6 +4,23 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-038 — Browser-Check the Admin Stores List and the Help Them Sign In Dialog
+- **Source:** Phase 5 W1–W4 (2026-12-25), rule §9
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** On the local stack (`localhost:3001`, local migrations and `stores:refresh-status` already run), in a real logged-in browser, never against production:
+  - Compare `/admin/stores` with designs `01` at 1440 and 1024 and phone `01` at 390, in light and dark mode.
+  - Open "Help them sign in" from a row menu and from a store page's Actions menu, and compare with desktop `10` and phone `09`. Below 640px it must be a bottom sheet, the close button must be a 44px target, and Done must be full width.
+  - As a super admin, the dialog offers Sign-in link (Demo link on a test store), Till re-link code and New password. Picking an option must send no request (check the network tab); only the button does.
+  - As an admin holding only `reset_user_passwords`, the dialog offers only New password.
+  - As an admin holding only `impersonate_store`, it offers the link and the code but not New password.
+  - As an admin holding neither, the menu has no "Help them sign in" item.
+  - A store with no owner shows "This store has no owner account, so there is no one to help sign in."
+  - Press Make sign-in link and close at once on a throttled connection, then open another store: no link may appear.
+
+  Only jsdom tests have run.
+
 ### ACT-037 — Browser-Check the Store Sync Badge for Both Admin Kinds
 - **Source:** Phase 4 T8, rule §9 (2026-12-24)
 - **Owner:** Platform

@@ -4,10 +4,6 @@ namespace Tests\Feature\Catalog;
 
 use App\Models\Catalog\CatalogObservation;
 use App\Models\Catalog\CatalogRefreshState;
-use App\Models\Product;
-use App\Models\Store;
-use App\Models\User;
-use App\Services\Catalog\CatalogMatchService;
 use App\Services\Catalog\CatalogObservationRefresher;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,49 +11,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Concerns\AssertsStoreTablesUntouched;
+use Tests\Concerns\RefreshesCatalogObservations;
 use Tests\TestCase;
 
 class CatalogObservationRefreshTest extends TestCase
 {
     use AssertsStoreTablesUntouched;
     use RefreshDatabase;
-
-    private User $owner;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['catalog.refresh_enabled' => true]);
-        $this->owner = User::create(['first_name' => 'Owner', 'last_name' => 'A', 'email' => 'owner@dumosrx.com', 'password' => bcrypt('password'), 'role' => 'store_owner']);
-    }
-
-    private function store(string $slug): Store
-    {
-        return Store::create(['user_id' => $this->owner->id, 'name' => $slug, 'store_slug' => $slug, 'device_id' => 'WEB-'.$slug]);
-    }
-
-    private function product(Store $store, array $attributes = []): Product
-    {
-        return Product::create($attributes + [
-            'user_id' => $this->owner->id,
-            'store_id' => $store->id,
-            'name' => 'Paracetamol 500mg',
-            'strength' => '500mg',
-            'barcode' => '6001234567890',
-            'selling_price' => 150,
-            'default_cost_price' => 90,
-        ]);
-    }
-
-    private function refresh(bool $reconcile = false)
-    {
-        return app(CatalogObservationRefresher::class)->refresh($reconcile);
-    }
-
-    private function observation(Store $store, Product $product): ?CatalogObservation
-    {
-        return CatalogObservation::where('store_id', $store->id)->where('store_product_id', $product->id)->first();
-    }
+    use RefreshesCatalogObservations;
 
     public function test_new_product_creates_observation(): void
     {
@@ -262,70 +223,6 @@ class CatalogObservationRefreshTest extends TestCase
         $this->assertSame(2, CatalogObservation::where('store_product_id', $product->id)->count());
         $this->assertNotNull($this->observation($a, $product)->removed_at);
         $this->assertNull($this->observation($b, $product)->removed_at);
-    }
-
-    public function test_selling_price_is_copied(): void
-    {
-        $store = $this->store('a');
-        $product = $this->product($store, ['selling_price' => 150.5]);
-
-        $this->refresh();
-
-        $this->assertSame('150.50', $this->observation($store, $product)->selling_price);
-    }
-
-    public function test_observation_without_a_price_is_backfilled_by_reconcile(): void
-    {
-        $store = $this->store('a');
-        $product = $this->product($store);
-        $this->refresh();
-        CatalogObservation::query()->update(['selling_price' => null]);
-
-        $this->assertSame(1, $this->refresh(true)->upserted);
-        $this->assertSame('150.00', $this->observation($store, $product)->selling_price);
-    }
-
-    public function test_price_change_with_stale_updated_at_is_caught_by_reconcile_only(): void
-    {
-        $store = $this->store('a');
-        $product = $this->product($store);
-        $this->refresh();
-        $fingerprint = $this->observation($store, $product)->fingerprint;
-
-        DB::table('products')->where('id', $product->id)->update(['selling_price' => 175, 'updated_at' => '2000-01-01 00:00:00']);
-
-        $this->assertSame(0, $this->refresh()->upserted);
-        $this->assertSame('150.00', $this->observation($store, $product)->selling_price);
-
-        $this->assertSame(1, $this->refresh(true)->upserted);
-        $this->assertSame('175.00', $this->observation($store, $product)->selling_price);
-        $this->assertSame($fingerprint, $this->observation($store, $product)->fingerprint);
-    }
-
-    public function test_price_change_picked_up_by_the_watermark_updates_the_observation(): void
-    {
-        $store = $this->store('a');
-        $product = $this->product($store);
-        $this->refresh();
-
-        Product::where('id', $product->id)->update(['selling_price' => 200, 'updated_at' => now()->addMinute()]);
-
-        $this->assertSame(1, $this->refresh()->upserted);
-        $this->assertSame('200.00', $this->observation($store, $product)->selling_price);
-    }
-
-    public function test_price_only_change_does_not_rematch(): void
-    {
-        $store = $this->store('a');
-        $product = $this->product($store);
-        $this->refresh();
-        $this->mock(CatalogMatchService::class)->shouldNotReceive('matchObservation');
-        DB::table('products')->where('id', $product->id)->update(['selling_price' => 999]);
-
-        $stats = app(CatalogObservationRefresher::class)->refresh(true);
-
-        $this->assertSame([1, []], [$stats->upserted, $stats->changedObservationIds]);
-        $this->assertSame('999.00', $this->observation($store, $product)->selling_price);
     }
 
     public function test_no_cost_or_stock_columns_stored(): void

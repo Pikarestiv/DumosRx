@@ -44,7 +44,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Owner:** Platform
 - **Status:** Open
 - **Priority:** High
-- **Outcome needed:** Run `SHOW TABLES LIKE 'cache_locks'` on production MySQL (read-only). The per-run step lock uses `Cache::lock` and production runs `CACHE_STORE=database`; the repo has no cache or `cache_locks` migration.
+- **Outcome needed:** Run `SHOW TABLES LIKE 'cache_locks'` on production MySQL (read-only). The per-run step lock uses `Cache::lock` and production runs `CACHE_STORE=database`; the repo has no cache or `cache_locks` migration. If the table is missing, the first step (inside `POST /admin/catalog/runs`) returns a 500 limited to that route (not site-wide) and leaves a `running` run holding `active_action`; for up to 15 minutes (until it goes stale) every Start returns that run, its steps fail again, and `catalog:refresh` / `catalog:rebuild` skip, so verify `cache_locks` BEFORE using the panel in production.
 
 ### ACT-019 — Verify the Admin Global Products Page in a Browser as Super Admin and a Lower Role
 - **Source:** Global products catalog build (2026-12-24)

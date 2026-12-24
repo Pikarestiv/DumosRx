@@ -90,7 +90,7 @@ A family groups what is the same medicine (brand/generic, strength, form). A var
 | `merge` | absorbed family or variant and survivor | Sets `merged_into_id`; undo restores both. Family merges also record `moved`, `collapsed` and `merged_into_moved` (variants already merged into a moved variant) so a later merge on top blocks the undo |
 
 Decisions take precedence over matcher output, and survive refreshes, merges and full rebuilds.
-5. **Page.** Catalog tab (the family detail also returns `merged_variants`, `archive_decision_id` and `merge_decision_id` so archive and merge stay undoable): list, search, filter (state in URL), "missing" cards from pre-computed counts, side panel with stores carrying it (counts and differences, no prices), edit with "You" provenance, archive, duplicates merge with undo. Mobile follows the 1024px breakpoint.
+5. **Page.** Catalog tab (the family detail also returns `merged_variants`, `archive_decision_id` and `merge_decision_id` so archive and merge stay undoable): list, search, filter (state in URL), "missing" cards from pre-computed counts, side panel with stores carrying it (counts and differences, no prices (amended 2026-12-24, DEC-38: the Super Admin page now shows store names and selling prices)), edit with "You" provenance, archive, duplicates merge with undo. Mobile follows the 1024px breakpoint.
 
 Archive affects only the catalog entry; it never hides anything from a store.
 

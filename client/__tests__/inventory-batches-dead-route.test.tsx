@@ -33,6 +33,7 @@ vi.mock("@/lib/context/inventory-audit-context", () => ({
 vi.mock("@/lib/context/store-context", () => ({
   useStore: () => ({ storeProfile: { currency: "NGN" } }),
 }));
+vi.mock("@/components/devices/device-tools-button", () => ({ DeviceToolsButton: () => null }));
 vi.mock("@/components/stock-batch/stock-batch-metrics", () => ({
   StockBatchMetrics: () => <div>metrics-panel</div>,
 }));

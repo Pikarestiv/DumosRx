@@ -29,9 +29,9 @@ describe("useLongPress", () => {
 
   it("fires after holding for 500ms and swallows the click that follows the release", () => {
     down(button);
-    act(() => vi.advanceTimersByTime(499));
+    act(() => { vi.advanceTimersByTime(499); });
     expect(onLongPress).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(1));
+    act(() => { vi.advanceTimersByTime(1); });
     expect(onLongPress).toHaveBeenCalledTimes(1);
     fireEvent.pointerUp(button, { pointerType: "touch" });
     fireEvent.click(button);
@@ -40,17 +40,17 @@ describe("useLongPress", () => {
 
   it("keeps a normal tap as a click and never fires the long press", () => {
     down(button);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => { vi.advanceTimersByTime(200); });
     fireEvent.pointerUp(button, { pointerType: "touch" });
     fireEvent.click(button);
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => { vi.advanceTimersByTime(1000); });
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onLongPress).not.toHaveBeenCalled();
   });
 
   it("lets the next click through after a long press was swallowed", () => {
     down(button);
-    act(() => vi.advanceTimersByTime(500));
+    act(() => { vi.advanceTimersByTime(500); });
     fireEvent.pointerUp(button, { pointerType: "touch" });
     fireEvent.click(button);
     down(button, { pointerType: "mouse" });
@@ -62,33 +62,33 @@ describe("useLongPress", () => {
   it("cancels when the finger moves more than a few pixels, as in a scroll", () => {
     down(button);
     fireEvent.pointerMove(button, { pointerType: "touch", clientX: 10, clientY: 30 });
-    act(() => vi.advanceTimersByTime(800));
+    act(() => { vi.advanceTimersByTime(800); });
     expect(onLongPress).not.toHaveBeenCalled();
   });
 
   it("tolerates a small wobble while holding", () => {
     down(button);
     fireEvent.pointerMove(button, { pointerType: "touch", clientX: 13, clientY: 12 });
-    act(() => vi.advanceTimersByTime(500));
+    act(() => { vi.advanceTimersByTime(500); });
     expect(onLongPress).toHaveBeenCalledTimes(1);
   });
 
   it("cancels when the pointer is cancelled or leaves", () => {
     down(button);
     fireEvent.pointerCancel(button, { pointerType: "touch" });
-    act(() => vi.advanceTimersByTime(800));
+    act(() => { vi.advanceTimersByTime(800); });
     down(button, { pointerType: "pen" });
     fireEvent.pointerLeave(button, { pointerType: "pen" });
-    act(() => vi.advanceTimersByTime(800));
+    act(() => { vi.advanceTimersByTime(800); });
     expect(onLongPress).not.toHaveBeenCalled();
   });
 
   it("works with a mouse held down, but ignores a right-button press", () => {
     down(button, { pointerType: "mouse", button: 2 });
-    act(() => vi.advanceTimersByTime(800));
+    act(() => { vi.advanceTimersByTime(800); });
     expect(onLongPress).not.toHaveBeenCalled();
     down(button, { pointerType: "mouse" });
-    act(() => vi.advanceTimersByTime(500));
+    act(() => { vi.advanceTimersByTime(500); });
     expect(onLongPress).toHaveBeenCalledTimes(1);
   });
 

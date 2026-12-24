@@ -53,24 +53,24 @@ describe("Sidebar sync pill tip on touch screens", () => {
 
   it("keeps the tip open after tapping the info icon, with the same text the hover shows", () => {
     tap(info());
-    act(() => vi.advanceTimersByTime(2000));
+    act(() => { vi.advanceTimersByTime(2000); });
     expect(tip()).not.toBeNull();
-    expect(tip()!.textContent).toContain(s.headline.title);
-    expect(tip()!.textContent).toContain(s.headline.sentence);
+    expect(tip()?.textContent).toContain(s.headline.title);
+    expect(tip()?.textContent).toContain(s.headline.sentence);
     expect(info().getAttribute("aria-expanded")).toBe("true");
   });
 
   it("closes the tip when the info icon is tapped again", () => {
     tap(info());
-    act(() => vi.advanceTimersByTime(200));
+    act(() => { vi.advanceTimersByTime(200); });
     tap(info());
-    act(() => vi.advanceTimersByTime(200));
+    act(() => { vi.advanceTimersByTime(200); });
     expect(tip()).toBeNull();
   });
 
   it("closes the tip on Escape", () => {
     tap(info());
-    act(() => vi.advanceTimersByTime(200));
+    act(() => { vi.advanceTimersByTime(200); });
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(tip()).toBeNull();
   });
@@ -79,18 +79,18 @@ describe("Sidebar sync pill tip on touch screens", () => {
     const el = pill();
     fireEvent.pointerEnter(el, { pointerType: "touch" });
     fireEvent.pointerDown(el, { pointerType: "touch", button: 0, clientX: 5, clientY: 5 });
-    act(() => vi.advanceTimersByTime(500));
+    act(() => { vi.advanceTimersByTime(500); });
     fireEvent.pointerUp(el, { pointerType: "touch" });
     fireEvent.pointerLeave(el, { pointerType: "touch" });
     fireEvent.click(el);
-    act(() => vi.advanceTimersByTime(2000));
-    expect(tip()!.textContent).toContain(s.headline.sentence);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(tip()?.textContent).toContain(s.headline.sentence);
     expect(onSyncNow).not.toHaveBeenCalled();
   });
 
   it("still syncs on a normal tap of the pill and shows no tip", () => {
     tap(pill());
-    act(() => vi.advanceTimersByTime(2000));
+    act(() => { vi.advanceTimersByTime(2000); });
     expect(onSyncNow).toHaveBeenCalledTimes(1);
     expect(tip()).toBeNull();
   });
@@ -98,12 +98,12 @@ describe("Sidebar sync pill tip on touch screens", () => {
   it("keeps the 1000ms hover tip for a mouse, closing when the pointer leaves", () => {
     const el = pill();
     fireEvent.pointerEnter(el, { pointerType: "mouse" });
-    act(() => vi.advanceTimersByTime(999));
+    act(() => { vi.advanceTimersByTime(999); });
     expect(tip()).toBeNull();
-    act(() => vi.advanceTimersByTime(1));
+    act(() => { vi.advanceTimersByTime(1); });
     expect(tip()).not.toBeNull();
     fireEvent.pointerLeave(el, { pointerType: "mouse" });
-    act(() => vi.advanceTimersByTime(200));
+    act(() => { vi.advanceTimersByTime(200); });
     expect(tip()).toBeNull();
   });
 });

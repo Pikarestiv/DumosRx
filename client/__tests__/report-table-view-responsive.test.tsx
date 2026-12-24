@@ -52,7 +52,7 @@ describe("ReportTableView responsive rendering", () => {
     const items = "SADIA VITAMIN C SERUM – 30ML ×1, VASELINE GLUTA-HYA ×1, DEWY RADIANCE – 200ML ×1";
     render(<ReportTableView rows={[{ Items: items, Customer: "Walk-in" }]} headers={["Items", "Customer"]} wideColumns={["Items"]} />);
 
-    const cell = screen.getAllByRole("cell").find((c) => c.textContent === items)!;
+    const cell = screen.getByTitle(items);
     expect(cell.className).not.toMatch(/line-clamp/);
     expect(cell.getAttribute("title")).toBe(items);
     const clamped = cell.firstElementChild as HTMLElement;

@@ -26,7 +26,7 @@ import { SettingsTabNav } from "@/app/(dashboard)/settings/[tab]/settings-tab-na
 describe("Settings branch picker spacing", () => {
   it("cancels the header switcher's coarse-pointer negative margin so the picker can't overlap its neighbours on an iPad", () => {
     render(<TooltipProvider><SettingsBranchSwitcher /></TooltipProvider>);
-    const trigger = screen.getAllByText("Cutis Aesthetics & Med Spa")[0].closest("button")!;
+    const trigger = screen.getByRole("button", { name: /Cutis Aesthetics/ });
     expect(trigger.className).not.toMatch(/pointer-coarse:-my-/);
     expect(trigger.className).toMatch(/pointer-coarse:my-0/);
   });
@@ -37,7 +37,7 @@ describe("Settings branch picker spacing", () => {
         <SettingsTabNav isAdmin canAccessTab={() => true} branchSwitcher={<span data-testid="picker" />} />
       </Tabs>,
     );
-    const wrapper = screen.getByTestId("picker").parentElement!;
+    const wrapper = screen.getByTestId("picker").parentElement as HTMLElement;
     expect(wrapper.className).toMatch(/\bmt-1\b/);
     expect(wrapper.className).toMatch(/\bmb-2\b/);
   });

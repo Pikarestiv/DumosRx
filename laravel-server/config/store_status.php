@@ -10,4 +10,10 @@ return [
     'quiet_selling_days' => 3,
     'selling_weekday_window_weeks' => 4,
     'selling_weekday_min_weeks' => 2,
+    'sales_count_days' => 30,
+    'offline_needs_you_after_hours' => 48,
+    'setting_up_needs_you_after_days' => 3,
+    'trial_ending_within_days' => 3,
+    'refresh_throttle_minutes' => 5,
+    'refresh_chunk' => 100,
 ];

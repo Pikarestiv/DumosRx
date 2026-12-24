@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class StoreStatusSnapshot extends Model
+{
+    protected $primaryKey = 'store_id';
+
+    protected $keyType = 'string';
+
+    public $incrementing = false;
+
+    public $timestamps = false;
+
+    protected $fillable = [
+        'store_id', 'operating_status', 'sync_level', 'needs_rank', 'stuck_changes',
+        'attention_devices', 'sales_30d_count', 'contact_at', 'last_sale_at', 'computed_at',
+    ];
+
+    protected $casts = [
+        'needs_rank' => 'integer',
+        'stuck_changes' => 'integer',
+        'attention_devices' => 'integer',
+        'sales_30d_count' => 'integer',
+        'contact_at' => 'datetime',
+        'last_sale_at' => 'datetime',
+        'computed_at' => 'datetime',
+    ];
+
+    /** @return BelongsTo<Store, $this> */
+    public function store(): BelongsTo
+    {
+        return $this->belongsTo(Store::class);
+    }
+}

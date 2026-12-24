@@ -25,8 +25,11 @@ class StoreOperatingStatus
         private AdminStoreMetricsService $sales,
     ) {}
 
-    /** @param array{devices: list<array<string, mixed>>, contact_at: ?Carbon}|null $syncInputs */
-    public function forStore(Store $store, ?array $syncInputs = null): array
+    /**
+     * @param  array{devices: list<array<string, mixed>>, contact_at: ?Carbon}|null  $syncInputs
+     * @param  array<string, mixed>|null  $syncState  StoreSyncState::forStore() for the same inputs
+     */
+    public function forStore(Store $store, ?array $syncInputs = null, ?array $syncState = null): array
     {
         $now = now();
         $inputs = $syncInputs ?? $this->syncState->inputs($store);
@@ -39,9 +42,14 @@ class StoreOperatingStatus
             'label' => self::LABELS[$key],
             'contact_at' => $inputs['contact_at']?->toIso8601String(),
             'last_sale_at' => $lastSale?->toIso8601String(),
-            'stuck_changes' => $this->syncState->forStore($store, $inputs)['counts']['stuck_changes'],
+            'stuck_changes' => ($syncState ?? $this->syncState->forStore($store, $inputs))['counts']['stuck_changes'],
             'computed_at' => $now->toIso8601String(),
         ];
+    }
+
+    public function salesCountSince(Store $store, CarbonInterface $since): int
+    {
+        return $this->sales($store, now())->where('created_at', '>=', $since)->count();
     }
 
     public function timezone(Store $store): string

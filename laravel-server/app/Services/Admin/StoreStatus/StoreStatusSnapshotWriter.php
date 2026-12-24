@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Services\Admin\StoreStatus;
+
+use App\Models\Store;
+use App\Models\StoreStatusSnapshot;
+use App\Models\User;
+use App\Services\SubscriptionService;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+
+class StoreStatusSnapshotWriter
+{
+    public function __construct(
+        private StoreSyncState $syncState,
+        private StoreOperatingStatus $status,
+        private SubscriptionService $subscriptions,
+    ) {}
+
+    public function refresh(Store $store): StoreStatusSnapshot
+    {
+        return StoreStatusSnapshot::updateOrCreate(['store_id' => $store->id], $this->snapshotValues($store));
+    }
+
+    public function refreshForOwner(User $owner): int
+    {
+        $stores = Store::withTrashed()->where('user_id', $owner->id)->get();
+        $stores->each(fn (Store $store) => $this->refresh($store));
+
+        return $stores->count();
+    }
+
+    public function refreshIfDue(string $storeId, ?bool $stuckNow = null): bool
+    {
+        $snapshot = StoreStatusSnapshot::find($storeId);
+        $due = $snapshot === null
+            || $snapshot->computed_at->lte(now()->subMinutes((int) config('store_status.refresh_throttle_minutes')))
+            || ($stuckNow !== null && $stuckNow !== $snapshot->stuck_changes > 0);
+
+        $store = $due ? Store::withTrashed()->find($storeId) : null;
+
+        if ($store === null) {
+            return false;
+        }
+
+        $this->refresh($store);
+
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function snapshotValues(Store $store): array
+    {
+        $now = now();
+        $inputs = $this->syncState->inputs($store);
+        $sync = $this->syncState->forStore($store, $inputs);
+        $status = $this->status->forStore($store, $inputs, $sync);
+        $counts = $sync['counts'];
+
+        return [
+            'operating_status' => $status['key'],
+            'sync_level' => $sync['level'],
+            'needs_rank' => $this->needsRank($store, $status['key'], $inputs['contact_at'], $now),
+            'stuck_changes' => $counts['stuck_changes'],
+            'attention_devices' => $counts['stuck_devices'] + $counts['red_devices'] + $counts['amber_devices'],
+            'sales_30d_count' => $this->status->salesCountSince($store, $now->copy()->subDays((int) config('store_status.sales_count_days'))),
+            'contact_at' => $inputs['contact_at'],
+            'last_sale_at' => $status['last_sale_at'] === null ? null : Carbon::parse($status['last_sale_at'])->utc(),
+            'computed_at' => $now,
+        ];
+    }
+
+    private function needsRank(Store $store, string $key, ?Carbon $contactAt, CarbonInterface $now): int
+    {
+        $owner = $store->user;
+        $plan = $owner ? $this->subscriptions->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'];
+        $lastSeen = $contactAt ?? $store->created_at ?? $now;
+        $trialEnd = $plan['state'] === 'trialing' ? $plan['subscription']?->end_date : null;
+
+        return match (true) {
+            $key === 'sync_failing' => 1,
+            $key === 'quiet',
+            in_array($plan['state'], ['in_grace', 'lapsed'], true),
+            $key === 'offline' && $lastSeen->lt($now->copy()->subHours((int) config('store_status.offline_needs_you_after_hours'))) => 2,
+            $trialEnd !== null && $trialEnd->lte($now->copy()->addDays((int) config('store_status.trial_ending_within_days'))),
+            $key === 'setting_up' && ($store->created_at ?? $now)->lt($now->copy()->subDays((int) config('store_status.setting_up_needs_you_after_days'))) => 3,
+            default => 4,
+        };
+    }
+}

@@ -4,6 +4,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-036 — Migrate and Backfill `store_status_snapshots` on Production
+- **Source:** Phase 4 store status cache (2026-12-24, owner decision O6)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** After deploying migration `2026_12_24_000010_create_store_status_snapshots_table`, run `php artisan stores:refresh-status --dry-run` (it writes nothing and prints counts per status), then `php artisan stores:refresh-status`. It writes only the new server-only `store_status_snapshots` table, which is not synced and holds no customer data, but it is still a production write and needs clearance (rule §12). Until it runs, list rows have no cached status and `needs_you` sorts every store as rank 4; the nightly 01:00 Lagos run would backfill it on its own the next night. The command has not been run against any real database, local or production.
+
 ### ACT-035 — Count Production Stores Still on UTC, Then Decide on a Time Zone Backfill
 - **Source:** A-502 fix (2026-12-24)
 - **Owner:** Platform

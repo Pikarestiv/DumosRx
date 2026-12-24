@@ -3455,6 +3455,30 @@ count. Today is never a missed day. Admin state (`stores.status`, archive) is
 deliberately not folded in; the status is still computed for a suspended
 store, and the list phase shows Suspended in its place (owner ruling O3).
 
+**Cache (`store_status_snapshots`).** A server-only table, one row per store
+(`store_id` primary key, cascade on delete), never synced and kept off
+`stores` so a refresh never moves `stores.updated_at`/`_version`. It holds what
+the list reads: `operating_status`, `sync_level`, `needs_rank`,
+`stuck_changes`, `attention_devices` (stuck + red + amber devices),
+`sales_30d_count` (the status's own sales rule), `contact_at`, `last_sale_at`,
+`computed_at`, all written from PHP `now()` in UTC. The list and its counts must
+read only this table, never the live functions per row (about 20 queries a
+store). `StoreStatusSnapshotWriter` writes it: `refresh()`, `refreshForOwner()`
+(every store of the owner, archived included), `refreshIfDue()` (no row, older
+than `refresh_throttle_minutes` (5), or the caller's "stuck now" differs from
+`stuck_changes > 0`).
+
+`needs_rank`, smallest first: 1 = Sync failing; 2 = Quiet, the owner
+`in_grace` or `lapsed` (`SubscriptionService::effectiveSubscriptionWithState`),
+or Offline with no contact for 48h (registration time when never in contact);
+3 = a trial ending within 3 days, or Setting up for more than 3 days (O2);
+4 = the rest.
+
+`stores:refresh-status {--store=} {--dry-run}` walks `Store::withTrashed()` in
+`refresh_chunk` (100) chunks; a store that throws is logged and skipped, and
+the command then exits non-zero. Scheduled nightly at 01:00 Africa/Lagos
+without overlapping. Production backfill is ACT-036.
+
 ## Unresolved references (`UnresolvedReferenceService`)
 
 Production declares zero foreign keys (A-292), so a child row naming a parent

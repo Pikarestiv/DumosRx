@@ -29,7 +29,7 @@ function CardMoney({ row }: { row: AdminStoreSummary }) {
 function CardPlan({ row, now }: { row: AdminStoreSummary; now: Date }) {
   const { name, detail } = planLines(row, now);
   if (!detail) return <span className="text-slate-500 dark:text-slate-400">{name}</span>;
-  const text = row.subscription?.is_trial && detail.tone !== "danger" ? `Trial ${lowerFirst(detail.text)}` : detail.text;
+  const text = row.subscription?.is_trial ? `Trial ${lowerFirst(detail.text)}` : detail.text;
   return <span className={cn("text-right", TONE_CLASSES.get(detail.tone))}>{text}</span>;
 }
 

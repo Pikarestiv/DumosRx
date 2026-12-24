@@ -48,6 +48,12 @@ describe("Stores list on a phone", () => {
     expect(halima.getByText("Trial ends 26/12/2026")).toBeInTheDocument();
   });
 
+  it("says a trial past its end has ended on the card", async () => {
+    state.rows = [storeRow({ subscription: { name: "starter", state: "trialing", is_trial: true, ends_at: "2026-12-20T10:00:00Z", overdue_days: null } })];
+    renderStores();
+    expect(within(await cardFor("Zobia Pharmacy")).getByText("Trial ended 20/12/2026")).toBeInTheDocument();
+  });
+
   it("puts the per-currency totals above the cards, one line per currency", async () => {
     renderStores();
     const totals = within(await screen.findByRole("region", { name: "Total for 10 stores" }));

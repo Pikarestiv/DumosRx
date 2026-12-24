@@ -79,12 +79,15 @@ export function planLines(row: AdminStoreSummary, now: Date): { name: string; de
   const sub = row.subscription;
   if (!sub) return { name: titleCase(row.plan), detail: null };
   const name = `${titleCase(sub.name)}${sub.is_trial ? " trial" : ""}`;
+  const ends = timeOf(sub.ends_at);
+  const date = formatDateSafe(sub.ends_at, "dd/MM/yyyy");
+  const ended = ends !== null && ends <= now.getTime();
+  if (sub.is_trial && ends !== null && (ended || sub.overdue_days != null)) return { name, detail: { text: `Ended ${date}`, tone: "danger" } };
   if (sub.overdue_days != null) {
     return { name, detail: { text: sub.overdue_days > 0 ? `${count(sub.overdue_days, "day")} overdue` : "Due today", tone: "danger" } };
   }
-  const ends = timeOf(sub.ends_at);
   if (ends === null || sub.state === "none") return { name, detail: null };
-  const date = formatDateSafe(sub.ends_at, "dd/MM/yyyy");
+  if (ended) return { name, detail: { text: `Ended ${date}`, tone: "danger" } };
   if (sub.is_trial) {
     return { name, detail: { text: `Ends ${date}`, tone: ends - now.getTime() <= TRIAL_WARNING_DAYS * DAY ? "warning" : "muted" } };
   }

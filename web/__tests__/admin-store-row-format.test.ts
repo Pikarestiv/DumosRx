@@ -84,6 +84,21 @@ describe("plan lines", () => {
     expect(planLines(row({ subscription: sub({ state: "trialing", is_trial: true, ends_at: "2027-01-04T10:00:00Z" }) }), NOW).detail).toEqual({ text: "Ends 04/01/2027", tone: "muted" });
   });
 
+  it("says Ended for a plan or trial past its end even when the cached state has not caught up", () => {
+    expect(planLines(row({ subscription: sub({ state: "trialing", is_trial: true, ends_at: "2026-12-23T10:00:00Z" }) }), NOW)).toEqual({
+      name: "Pro trial",
+      detail: { text: "Ended 23/12/2026", tone: "danger" },
+    });
+    expect(planLines(row({ subscription: sub({ state: "active", ends_at: "2026-12-24T11:00:00Z" }) }), NOW).detail).toEqual({ text: "Ended 24/12/2026", tone: "danger" });
+  });
+
+  it("never calls a lapsed trial overdue, because nothing was owed", () => {
+    expect(planLines(row({ subscription: sub({ state: "lapsed", is_trial: true, ends_at: "2026-12-17T10:00:00Z", overdue_days: 7 }) }), NOW).detail).toEqual({
+      text: "Ended 17/12/2026",
+      tone: "danger",
+    });
+  });
+
   it("falls back to the plan name alone without a subscription object or end date", () => {
     expect(planLines(row({ plan: "enterprise" }), NOW)).toEqual({ name: "Enterprise", detail: null });
     expect(planLines(row({ subscription: sub({ name: "free", state: "none", ends_at: null }) }), NOW)).toEqual({ name: "Free", detail: null });

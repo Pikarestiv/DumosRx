@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "./client";
 import type { RestoreStoreResult } from "@/lib/types/admin";
 
@@ -106,7 +106,26 @@ export const useActivatePlanMutation = () => {
   });
 };
 
-export const STORE_PURGE_CONFIRMATION = "DumosRx";
+export interface StorePurgePreview {
+  store_id: string;
+  store_name: string;
+  sales_count: number;
+  sales_amount: string;
+  products_count: number;
+  customers_count: number;
+  sign_ins_count: number;
+  owner_deleted_too: boolean;
+  online_store_removed: boolean;
+  unsent_changes: Array<{ device_id: string; device_label: string | null; changes: number; reported_at: string }>;
+}
+
+export const useStorePurgePreview = (id: string | null) =>
+  useQuery({
+    queryKey: ["admin-store-purge-preview", id],
+    queryFn: () => webApiClient.request<StorePurgePreview>(`admin/stores/${id}/purge-preview`),
+    enabled: id !== null,
+    staleTime: 0,
+  });
 
 const invalidateStoreLists = (queryClient: ReturnType<typeof useQueryClient>) => {
   void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });

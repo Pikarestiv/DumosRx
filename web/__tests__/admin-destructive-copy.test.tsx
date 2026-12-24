@@ -3,10 +3,9 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DeleteUserDialog } from "@/components/admin/users/delete-user-dialog";
-import { PurgeStoreDialog } from "@/components/admin/stores/store-delete-dialogs";
 import { UserTable } from "@/components/admin/users/user-table";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
-import type { AdminStoreSummary, AdminUser } from "@/lib/types/admin";
+import type { AdminUser } from "@/lib/types/admin";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -21,13 +20,6 @@ const user = {
   lastActive: "2 hours ago",
   joinedAt: "Jan 01, 2026",
 } as unknown as AdminUser;
-
-const store: AdminStoreSummary = {
-  id: "store-1",
-  name: "Ada Pharmacy",
-  owner: "Ada Owner",
-  status: "Active",
-} as unknown as AdminStoreSummary;
 
 const noop = () => undefined;
 
@@ -66,21 +58,6 @@ describe("destructive action copy", () => {
     expect(body).not.toMatch(/can be restored/i);
     expect(body).toMatch(/archiv/i);
     expect(body).toMatch(/email address becomes available/i);
-  });
-
-  it("tells the admin that purging a store can remove the owner account", () => {
-    render(
-      <PurgeStoreDialog
-        store={store}
-        onOpenChange={() => {}}
-        onConfirm={() => {}}
-        isPending={false}
-      />,
-    );
-
-    const body = document.body.textContent ?? "";
-    expect(body).toMatch(/owner/i);
-    expect(body).toMatch(/cannot be undone/i);
   });
 });
 

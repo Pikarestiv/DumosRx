@@ -1,10 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  ArchiveStoreDialog,
-  PurgeStoreDialog,
-} from "@/components/admin/stores/store-delete-dialogs";
+import { ArchiveStoreDialog } from "@/components/admin/stores/store-delete-dialogs";
 import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreSummary } from "@/lib/types/admin";
@@ -35,50 +32,6 @@ const rowActionHandlers = {
   handlePurge: noop,
 };
 
-describe("PurgeStoreDialog typed confirmation", () => {
-  it("keeps the delete button disabled until the exact phrase is typed", () => {
-    const onConfirm = vi.fn();
-    render(
-      <PurgeStoreDialog store={store} onOpenChange={noop} onConfirm={onConfirm} isPending={false} />,
-    );
-
-    const button = screen.getByRole("button", { name: "Delete Forever" });
-    expect(button).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText(/type/i), { target: { value: "dumosrx" } });
-    expect(button).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText(/type/i), { target: { value: "DumosRx " } });
-    expect(button).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText(/type/i), { target: { value: "DumosRx" } });
-    expect(button).toBeEnabled();
-
-    fireEvent.click(button);
-    expect(onConfirm).toHaveBeenCalledWith("DumosRx");
-  });
-
-  it("clears the typed phrase when it is pointed at another store", () => {
-    const { rerender } = render(
-      <PurgeStoreDialog store={store} onOpenChange={noop} onConfirm={noop} isPending={false} />,
-    );
-
-    fireEvent.change(screen.getByLabelText(/type/i), { target: { value: "DumosRx" } });
-    expect(screen.getByRole("button", { name: "Delete Forever" })).toBeEnabled();
-
-    rerender(
-      <PurgeStoreDialog
-        store={{ ...store, id: "another-store-id" }}
-        onOpenChange={noop}
-        onConfirm={noop}
-        isPending={false}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "Delete Forever" })).toBeDisabled();
-  });
-});
-
 describe("ArchiveStoreDialog", () => {
   it("confirms with the optional internal reason", () => {
     const onConfirm = vi.fn();
@@ -92,7 +45,7 @@ describe("ArchiveStoreDialog", () => {
     );
 
     fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: " duplicate " } });
-    fireEvent.click(screen.getByRole("button", { name: "Archive Store" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
     expect(onConfirm).toHaveBeenCalledWith("duplicate");
   });

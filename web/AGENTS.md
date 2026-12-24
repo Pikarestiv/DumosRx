@@ -1131,6 +1131,24 @@ renderers consume it, so they cannot drift:
 - `pendingStoreId` is the store with an unsuspend or test-store mutation in
   flight, read from TanStack's own `variables`; the handlers also return
   early while one runs, against a double fire.
+- **Delete (Phase 5 W7, desktop `11`, phone `10`)**:
+  `components/admin/stores/delete-store-dialog.tsx`, opened from the store
+  page's Delete (super admin). It fetches `GET admin/stores/{id}/purge-preview`
+  (`useStorePurgePreview`, only while open) and lists "This removes, for
+  good:" with the real counts, "{owner}'s account and plan, because this is
+  their only store" when `owner_deleted_too` (else "{owner} keeps their
+  account and plan for their other store(s)." for a multi-store owner), and
+  one amber line per device with unsent changes, named by `device_label`
+  ("Unnamed device" otherwise) and "as of its last report (dd/MM/yyyy HH:mm)".
+  A failed preview says so and still allows the delete. "Delete for good"
+  stays off until the typed text matches the store name trimmed and in any
+  case (`storeNameMatches`, the server's rule, O5); the typed text is sent as
+  `confirmation`. The UI no longer accepts `DumosRx`, which the server takes
+  for one release only (ACT-039). "Archive instead" closes it and opens the
+  Archive dialog, whose wording is now "Hides the store and signs everyone
+  out. It can't sync until you bring it back. Their plan isn't changed."
+  Both are bottom sheets below `sm`. Tests:
+  `__tests__/admin-store-delete-dialog.test.tsx`.
 - **Tests:** `__tests__/admin-store-row-menu.test.tsx` (the seven items in
   order, the per-permission matrix, WhatsApp, the archived row, the phone
   sheet, the suspend wording, the store page extras), with the trigger
@@ -2625,7 +2643,7 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
 - **Export CSV** gained Store status, Town, Phone, Sales, 30 days and Stock at cost after the old columns, blank when the server sent none.
 - **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered. No match shows "No stores match these filters".
 - **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx`, `admin-store-row-format.test.ts`, `admin-stores-list-table.test.tsx`, `admin-stores-list-phone.test.tsx`, plus the updated `admin-store-table-revenue-gating`, `admin-store-fleet-navigation`, `admin-action-permission-gating` and `admin-list-export` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
-- **Not yet:** the new Delete dialog (W7). Browser check owed (ACT-038; ACT-037 is the Sync badge check and does not cover this page).
+- **Not yet:** the store page's Details tab, which will take Archive and Delete. Browser check owed (ACT-038; ACT-037 is the Sync badge check and does not cover this page).
 
 ### Admin store hooks (`lib/api/admin-hooks-stores.ts`)
 

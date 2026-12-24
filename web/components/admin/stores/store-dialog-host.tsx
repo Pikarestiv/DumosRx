@@ -1,10 +1,8 @@
 "use client";
 
 import { SuspendStoreDialog, BillingHistoryDialog } from "@/components/admin/stores/store-dialogs";
-import {
-  ArchiveStoreDialog,
-  PurgeStoreDialog,
-} from "@/components/admin/stores/store-delete-dialogs";
+import { ArchiveStoreDialog } from "@/components/admin/stores/store-delete-dialogs";
+import { DeleteStoreDialog } from "@/components/admin/stores/delete-store-dialog";
 import { ChangePlanDialog } from "@/components/admin/stores/change-plan-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { HelpSignInDialog } from "@/components/admin/stores/help-sign-in-dialog";
@@ -57,12 +55,16 @@ export function StoreDialogHost({
         isPending={deletion.isArchiving}
       />
 
-      <PurgeStoreDialog
+      <DeleteStoreDialog
         store={deletion.purgeTarget}
         onOpenChange={(open) => {
           if (!open) deletion.closePurge();
         }}
         onConfirm={deletion.confirmPurge}
+        onArchiveInstead={(store) => {
+          deletion.closePurge();
+          deletion.handleArchive(store);
+        }}
         isPending={deletion.isPurging}
       />
 

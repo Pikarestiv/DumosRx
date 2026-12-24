@@ -484,6 +484,13 @@ and in a store owner's profile dialog. An unrecognized `account_type` is a
 422, never a silently-ignored filter. Each row now also carries `store_id`
 (the resolved owned-or-employer store) and `is_store_owner`.
 
+**What a store sees of admin activity (DEC-46).** `GET /dashboard/summary`
+`recent_activities` and the device `audit_logs` pull drop
+`ActivityLog::ADMIN_ONLY_ACTIONS` (`withoutAdminOnlyActions()`). The dashboard
+also applies `visibleToCurrentOperator()` and returns rows through
+`ActivityLog::toStoreActivityRow()`: actor first/last name only, never the
+user's email, phone or role.
+
 Each row's `role` is a display label (`ucwords` of the slug, so `admin` reads
 "Admin", never "Store Admin"); `role_slug` is the raw slug and the only thing
 UI logic may key off. `lastActive` (relative `last_login_at`) and `joinedAt`

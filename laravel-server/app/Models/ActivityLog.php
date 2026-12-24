@@ -27,9 +27,28 @@ class ActivityLog extends Model
         '_version',
     ];
 
+    public const ADMIN_ONLY_ACTIONS = ['ADMIN_IMPERSONATION', 'ADMIN_IMPERSONATION_END', 'ACCOUNT_SUSPENSION', 'ACCOUNT_UNSUSPENSION'];
+
     protected $casts = [
         'properties' => 'array',
     ];
+
+    public function toStoreActivityRow(): array
+    {
+        return [
+            ...$this->only(['id', 'action', 'description', 'table_name', 'record_id', 'details', 'properties', 'user_id', 'store_id', 'created_at']),
+            'user' => $this->user ? [
+                'first_name' => $this->user->first_name,
+                'last_name' => $this->user->last_name,
+                'name' => trim("{$this->user->first_name} {$this->user->last_name}"),
+            ] : null,
+        ];
+    }
+
+    public function scopeWithoutAdminOnlyActions($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('action')->orWhereNotIn('action', self::ADMIN_ONLY_ACTIONS));
+    }
 
     /**
      * @return BelongsTo<User, $this>

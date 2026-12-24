@@ -11,9 +11,14 @@ admin in `user_id`, the store in `store_id` and `properties.owner_id`, so it
 shows in that store's activity (Store Details and the store-filtered Activity
 Log) with the admin as actor. `POST /admin/restore-session` writes
 `ADMIN_IMPERSONATION_END` against the store of that admin's latest
-`ADMIN_IMPERSONATION` row (null if none). Like the demo and onboarding link
-rows, a row with `store_id` is pulled to that store's devices as an
-`audit_logs` row, so the owner can see that support used their store.
+`ADMIN_IMPERSONATION` row (null if none). These rows, and
+`ACCOUNT_SUSPENSION`/`ACCOUNT_UNSUSPENSION`, are listed in
+`ActivityLog::ADMIN_ONLY_ACTIONS` and kept away from the store: the device
+`audit_logs` pull and `/dashboard/summary` both apply
+`withoutAdminOnlyActions()` (DEC-46, owner decision pending). The admin store
+activity still shows them. The dashboard also applies
+`visibleToCurrentOperator()` and serialises each actor as names only
+(`ActivityLog::toStoreActivityRow()`), never the user record.
 
 ## Environment mismatch challenge
 

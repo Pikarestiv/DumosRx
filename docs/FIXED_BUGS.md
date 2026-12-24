@@ -14,7 +14,8 @@
 - **Fixed:** 2026-12-24, server (`AdminStoreService::impersonateStore`/`endImpersonation`), from the stores-and-users redesign audit.
 - **Was:** `ADMIN_IMPERSONATION` and `ADMIN_IMPERSONATION_END` rows had only the admin's `user_id`; store activity is read by `store_id`, so they appeared only in the global log.
 - **Now:** both rows carry `store_id` (the end row takes the store of the admin's latest impersonation), the start row records the owner in `properties.owner_id`, and the admin stays the actor. Rows written before the fix are not backfilled. See `docs/ADMIN_IMPERSONATION.md`.
-- **Coverage:** `laravel-server/tests/Feature/Admin/AdminImpersonationAuditTest.php`.
+- **Follow-up (review I1):** the new `store_id` would have sent these rows to the store's devices and to `/dashboard/summary`, which also embedded the actor's full user record (email, phone, role). Both paths now exclude `ActivityLog::ADMIN_ONLY_ACTIONS` (DEC-46), and the dashboard returns actor names only and hides super-admin actors.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminImpersonationAuditTest.php`, `laravel-server/tests/Feature/AdminActivityHiddenFromStoreTest.php`.
 
 ### A-503 — unsuspending a store reactivated its owner even when the owner had been deactivated separately
 - **Fixed:** 2026-12-24, server (`StoreSuspensionService`, `AdminUserService::deactivateUser`), from the stores-and-users redesign audit.

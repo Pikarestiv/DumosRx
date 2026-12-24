@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('catalog_products', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('brand')->nullable();
-            $table->string('generic_name')->nullable();
+            $table->text('generic_name')->nullable();
             $table->string('strength', 255)->nullable();
             $table->string('dosage_form', 255)->nullable();
             $table->string('category', 100)->nullable();

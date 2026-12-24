@@ -66,7 +66,7 @@ class CatalogImportService
             });
             $import->update(['status' => 'reverted', 'reverted_at' => now()]);
         });
-        CatalogMissingCounts::refresh();
+        rescue(fn () => CatalogMissingCounts::refresh());
     }
 
     private function run(string $source, callable $work): CatalogImport
@@ -82,7 +82,7 @@ class CatalogImportService
         }
 
         $import->update(['status' => 'completed']);
-        CatalogMissingCounts::refresh();
+        rescue(fn () => CatalogMissingCounts::refresh());
 
         return $import;
     }

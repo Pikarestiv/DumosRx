@@ -33,7 +33,7 @@ function SettingsTabNavInner({ isAdmin, canAccessTab, branchSwitcher }: Settings
                 {group.label}
               </div>
             )}
-            {group.id === "branch" && branchSwitcher && <div className="mx-0.5 mb-1.5">{branchSwitcher}</div>}
+            {group.id === "branch" && branchSwitcher && <div className="mx-0.5 mt-1 mb-2">{branchSwitcher}</div>}
             {visibleItems.map((item) => (
               <TabsTrigger
                 key={item.value}

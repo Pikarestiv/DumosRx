@@ -779,6 +779,17 @@ unrecognized value returns `[]`, and the service falls back to `latest()`.
   with the tiebreaker lines removed (verified). Keep the tiebreaker regardless
   — MySQL gives no such guarantee. See the entry in `docs/KNOWN_BUGS.md`.
 
+**Row fields worth knowing.** `account_manager_is_explicit` says whether
+`account_manager` came from an explicit reassignment or fell back to
+`registered_by_id`/the platform default, so the admin UI can show "(default)".
+`currency` (stores, and users via the owned-or-employer store) is the store's
+own code. `revenue` and the admin billing-history `amount` strings go through
+`CurrencyTotals::format()` (`₦` for NGN, otherwise `"XAF 125,000"`), never a
+hard-coded `₦`; billing history formats each row in the currency it was recorded
+in. Manual plan activations (`activate-plan` on a store or a user) record the
+store's currency, or NGN for an owner with no store (A-500). Rows recorded as
+NGN before that are left as they are.
+
 **`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`) exist
 because `getStores()`/`getGlobalUsers()` were already at the limit of a
 readable positional-argument list. Each is a `fromRequest()`-constructed

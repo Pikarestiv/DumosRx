@@ -21,6 +21,7 @@ export interface AdminUser {
   lastActive?: string;
   joinedAt?: string;
   last_login_at?: string | null;
+  currency?: string | null;
   created_at?: string | null;
   status: string;
   deletionRequested?: boolean;

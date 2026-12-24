@@ -1,3 +1,9 @@
+### A-500 — admin revenue and billing amounts showed ₦ for every store, and manual plan activations recorded NGN for non-naira stores
+- **Fixed:** 2026-12-24, server (`CurrencyTotals::format`, `AdminStoreService`, `AdminStoreDetailService`, `AdminUserService`, `AdminSubscriptionLifecycleService`) and web (`shared-activate-plan-dialog.tsx` and its three callers), from the stores-and-users redesign audit.
+- **Was:** the stores list and Store Details `revenue` and the admin billing-history amounts were `'₦'.number_format(...)`, so an FCFA store's sales read as naira. `activate-plan` on a store or an owner wrote `currency = 'NGN'` on the `payment_transactions` row, and the dialog asked for "Amount Paid (₦)".
+- **Now:** both revenue strings use the store's currency and billing history uses each row's recorded currency, through `CurrencyTotals::format()` (the same rule `AdminStoreMetricsService::money()` already used, which now delegates to it). Activations record the store's currency (the owner's store for the user endpoint, NGN for an owner with none). Store, user and worklist rows carry the currency, and the dialog labels the amount with its symbol. Existing NGN rows are not rewritten. Referral rewards on non-NGN payments: A-501.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminStoreCurrencyTest.php`, `web/__tests__/admin-activate-plan-currency.test.tsx`.
+
 ### A-499 — the admin users list showed the join date unlabelled under "Last Active", so it read as a second last-active date
 - **Fixed:** 2026-12-24, server (`AdminUserService::getUsers`) and web (`user-table.tsx`, `user-profile-panel.tsx`, `store-detail-sections.tsx`), from the stores-and-users redesign audit.
 - **Was:** the "Last Active" cell showed `last_login_at` as relative time with `created_at` (`M d, Y`) under it and no label; it also checked for an "Active Now" value the server never sends. The profile panel said "Member Since"/"Last Login".

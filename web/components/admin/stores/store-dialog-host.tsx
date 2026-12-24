@@ -60,6 +60,7 @@ export function StoreDialogHost({
         open={activatePlan.isOpen}
         onOpenChange={activatePlan.onOpenChange}
         targetName={selectedStore?.name}
+        currency={selectedStore?.currency}
         referralTarget={selectedStore ? { kind: "stores", id: selectedStore.id } : null}
         onConfirm={activatePlan.onConfirm}
         isPending={activatePlan.isPending}

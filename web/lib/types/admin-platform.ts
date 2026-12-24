@@ -90,6 +90,7 @@ export interface SubscriptionWorklistRow {
   email: string;
   store_id: string | null;
   store_name: string | null;
+  store_currency?: string | null;
   plan: string | null;
   is_trial: boolean;
   end_date: string | null;

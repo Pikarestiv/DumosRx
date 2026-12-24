@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { currencySymbol } from "@/lib/utils/currency";
 import { ActivatePlanReferralReward } from "@/components/admin/activate-plan-referral-reward";
 import {
   useReferralRewardPreview,
@@ -28,6 +29,7 @@ interface SharedActivatePlanDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   targetName?: string;
+  currency?: string | null;
   referralTarget?: ReferralRewardTarget | null;
   onConfirm: (
     plan: string,
@@ -43,6 +45,7 @@ export function SharedActivatePlanDialog({
   open,
   onOpenChange,
   targetName,
+  currency,
   referralTarget = null,
   onConfirm,
   isPending,
@@ -109,7 +112,7 @@ export function SharedActivatePlanDialog({
             </Select>
           </div>
           <div className="grid gap-3">
-            <Label>Amount Paid (₦)</Label>
+            <Label>Amount Paid ({currencySymbol(currency)})</Label>
             <Input
               type="number"
               step="any"

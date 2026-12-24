@@ -3,6 +3,7 @@
 namespace App\Services\Admin;
 
 use App\Models\Store;
+use App\Support\CurrencyTotals;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -171,10 +172,7 @@ class AdminStoreMetricsService
 
     public function money(Store $store, float $amount): string
     {
-        $currency = $store->currency ?: 'NGN';
-        $prefix = $currency === 'NGN' ? '₦' : $currency.' ';
-
-        return $prefix.number_format($amount, 0);
+        return CurrencyTotals::format($store->currency, $amount);
     }
 
     private function humanDate($value): ?string

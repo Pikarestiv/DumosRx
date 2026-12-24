@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Services\SubscriptionService;
 use App\Services\Storefront\StorefrontEntitlements;
+use App\Support\CurrencyTotals;
 use App\Support\StorefrontLocales;
 use App\Support\StorefrontThemes;
 
@@ -134,7 +135,7 @@ class AdminStoreDetailService
         ];
 
         if ($includeRevenue) {
-            $payload['revenue'] = '₦'.number_format($store->total_revenue ?? 0);
+            $payload['revenue'] = CurrencyTotals::format($store->currency, (float) ($store->total_revenue ?? 0));
             $payload['business_metrics'] = $this->metricsService->businessMetrics($store);
             $payload['recent_transactions'] = collect(
                 $this->adminStoreService->getBillingHistoryForStore($storeId)['transactions'] ?? []

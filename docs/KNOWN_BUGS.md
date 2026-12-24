@@ -41,6 +41,12 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
+#### A-501. `laravel-server/` + `web/` — a manual plan activation's referral reward treats the paid amount as naira whatever the store's currency
+
+- **Found:** 2026-12-24, fixing A-500.
+- **What's wrong:** `ReferralRewardService::award()` credits `paidAmount × reward_percentage` to the referrer's naira credit balance, and `activate-plan-referral-reward.tsx` previews it with a hard-coded `₦`. Since A-500 the activate dialog asks for the amount in the store's currency, so a 15,000 FCFA payment would credit ₦1,500 at 10%.
+- **Fix, if wanted:** convert to NGN before awarding (needs a rate source), or refuse the reward for non-NGN payments and say so in the dialog. Owner decision.
+
 #### A-473. `laravel-server/` — storefront availability counts store-less batches in every branch (to check)
 
 - **Found:** 2026-12-22, same trace (R-3).

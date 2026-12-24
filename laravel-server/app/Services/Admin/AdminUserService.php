@@ -13,6 +13,7 @@ use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\Support\ListSortResolver;
 use App\Services\Auth\PasswordResetLinkSender;
 use App\Services\Referral\ReferralRewardService;
+use App\Support\CurrencyTotals;
 use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -232,6 +233,7 @@ class AdminUserService
                     'store' => $user->displayStore ? $user->displayStore->name : 'Platform Admin',
                     'store_id' => $user->displayStore?->id,
                     'is_store_owner' => $user->store !== null,
+                    'currency' => $user->displayStore?->currency,
                     'lastActive' => $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never',
                     'status' => $user->is_active ? 'Active' : 'Inactive',
                     'joinedAt' => $user->created_at->format('M d, Y'),
@@ -350,7 +352,7 @@ class AdminUserService
                 'provider' => 'bank_transfer',
                 'provider_reference' => $reference ?: 'MANUAL-'.strtoupper(Str::random(10)),
                 'amount' => $amount,
-                'currency' => 'NGN',
+                'currency' => $user->store?->currency ?: CurrencyTotals::FALLBACK_CURRENCY,
                 'status' => 'success',
                 'metadata' => [
                     'plan_name' => ucfirst($plan),

@@ -93,6 +93,7 @@ export function WorklistPanel({ bucket, days, canGrantTrials, canNotify }: Workl
         open={planTarget !== null}
         onOpenChange={(open) => !open && setPlanTarget(null)}
         targetName={planTarget?.owner_name}
+        currency={planTarget?.store_currency}
         referralTarget={planTarget ? { kind: "users", id: planTarget.user_id } : null}
         isPending={activatePlan.isPending}
         onConfirm={(plan, billingCycle, amount, reference, awardReferralReward) => {

@@ -14,6 +14,7 @@ use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Filters\StoreListFilters;
 use App\Services\Admin\Support\ListSortResolver;
 use App\Services\Referral\ReferralRewardService;
+use App\Support\CurrencyTotals;
 use App\Support\SyncRowStamp;
 use App\Support\TokenLifetime;
 use Illuminate\Support\Facades\Auth;
@@ -67,7 +68,7 @@ class AdminStoreService
                     'id' => $txn->id,
                     'date' => $txn->created_at->format('M j, Y'),
                     'desc' => ($txn->metadata['plan_name'] ?? 'Subscription').' Plan',
-                    'amount' => '₦'.number_format((float) $txn->amount, 0),
+                    'amount' => CurrencyTotals::format($txn->currency, (float) $txn->amount),
                     'status' => ucfirst($txn->status),
                     'reference' => $txn->provider_reference,
                     'receipt_url' => $txn->metadata['verification_data']['receipt_url'] ?? null,
@@ -202,6 +203,7 @@ class AdminStoreService
                     'stores' => 1,
                     'date' => $store->created_at->format('M d, Y'),
                     'is_demo' => (bool) $store->is_demo,
+                    'currency' => $store->currency ?: CurrencyTotals::FALLBACK_CURRENCY,
                     'device_id' => $store->device_id,
                     'device_label' => $this->storeRowLabel($deviceLabels, $store),
                     'is_archived' => $store->deleted_at !== null,
@@ -210,15 +212,11 @@ class AdminStoreService
                         'id' => $manager->id,
                         'name' => trim("{$manager->first_name} {$manager->last_name}"),
                     ] : null,
-                    // Whether account_manager above came from an explicit
-                    // reassignment vs. falling back to registered_by_id/the
-                    // platform default - lets the admin UI show "(default)"
-                    // instead of implying every store was manually assigned.
                     'account_manager_is_explicit' => (bool) ($store->user?->account_manager_id),
                 ];
 
                 if ($filters->includeRevenue) {
-                    $payload['revenue'] = '₦'.number_format($store->total_revenue ?? 0);
+                    $payload['revenue'] = CurrencyTotals::format($store->currency, (float) ($store->total_revenue ?? 0));
                 }
 
                 return $payload;
@@ -538,7 +536,7 @@ class AdminStoreService
                 'provider' => 'bank_transfer',
                 'provider_reference' => $reference ?: 'MANUAL-'.strtoupper(Str::random(10)),
                 'amount' => $amount,
-                'currency' => 'NGN',
+                'currency' => $store->currency ?: CurrencyTotals::FALLBACK_CURRENCY,
                 'status' => 'success',
                 'metadata' => [
                     'plan_name' => ucfirst($plan),

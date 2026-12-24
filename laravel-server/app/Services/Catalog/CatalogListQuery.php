@@ -19,10 +19,10 @@ class CatalogListQuery
 
     public function __construct(private readonly CatalogPossibleMatches $matches) {}
 
-    public function paginate(array $filters, int $page): LengthAwarePaginator
+    public function paginate(array $filters, int $page, int $perPage = self::PER_PAGE): LengthAwarePaginator
     {
         $paginator = $this->filtered($filters)->orderBy('brand')->orderBy('id')
-            ->paginate(self::PER_PAGE, ['*'], 'page', max(1, $page));
+            ->paginate($perPage, ['*'], 'page', max(1, $page));
         $families = $paginator->getCollection();
         $ids = $families->pluck('id')->all();
 
@@ -60,7 +60,7 @@ class CatalogListQuery
             ];
         });
 
-        return new Paginator($rows, $paginator->total(), self::PER_PAGE, $paginator->currentPage());
+        return new Paginator($rows, $paginator->total(), $perPage, $paginator->currentPage());
     }
 
     /** @return Builder<CatalogProduct> */

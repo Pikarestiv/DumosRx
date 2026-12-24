@@ -130,7 +130,7 @@ class AdminCatalogControllerTest extends TestCase
         }
     }
 
-    public function test_list_is_fixed_at_fifty_per_page_and_rejects_per_page(): void
+    public function test_list_defaults_to_fifty_per_page_and_rejects_unlisted_sizes(): void
     {
         foreach (range(1, 51) as $i) {
             $this->family(['brand' => sprintf('Brand %02d', $i), 'generic_name' => "G{$i}"]);
@@ -141,6 +141,7 @@ class AdminCatalogControllerTest extends TestCase
         $this->assertCount(50, $first->json('data'));
         $this->assertSame(51, $first->json('total'));
         $this->assertCount(1, $this->getJson(self::BASE.'?page=2')->json('data'));
+        $this->assertCount(10, $this->getJson(self::BASE.'?per_page=10')->json('data'));
         $this->getJson(self::BASE.'?per_page=500')->assertStatus(422)->assertJsonValidationErrors('per_page');
         $this->getJson(self::BASE.'/possible-matches?per_page=5')->assertStatus(422);
         $this->getJson(self::BASE.'?status=bogus')->assertStatus(422);

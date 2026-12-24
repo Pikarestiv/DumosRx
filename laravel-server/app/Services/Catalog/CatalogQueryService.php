@@ -12,9 +12,11 @@ class CatalogQueryService
         private readonly CatalogPossibleMatches $matches,
     ) {}
 
-    public function list(array $filters, int $page): LengthAwarePaginator
+    public const PAGE_SIZE = 50;
+
+    public function list(array $filters, int $page, int $perPage = self::PAGE_SIZE): LengthAwarePaginator
     {
-        return $this->list->paginate($filters, $page);
+        return $this->list->paginate($filters, $page, min($perPage, self::PAGE_SIZE));
     }
 
     /** @return array{category: int, barcode: int, nafdac: int, details: int} */
@@ -29,9 +31,9 @@ class CatalogQueryService
         return $this->detail->build($familyId);
     }
 
-    public function possibleMatches(int $page): LengthAwarePaginator
+    public function possibleMatches(int $page, int $perPage = self::PAGE_SIZE): LengthAwarePaginator
     {
-        return $this->matches->paginate($page);
+        return $this->matches->paginate($page, min($perPage, self::PAGE_SIZE));
     }
 
     /** @return array{possible: int, conflict: int, unmatched: int} */

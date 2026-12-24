@@ -10,6 +10,8 @@ use OpenApi\Attributes as OA;
 
 class AdminCatalogController extends AdminCatalogBaseController
 {
+    private const PAGE_SIZES = [10, 25, 50];
+
     private const FAMILY_FIELDS = ['brand' => 255, 'generic_name' => 255, 'strength' => 255, 'dosage_form' => 255, 'category' => 100, 'manufacturer' => 255];
 
     private const VARIANT_FIELDS = ['pack_size' => 255, 'barcode' => 255, 'nafdac_number' => 255];
@@ -21,7 +23,7 @@ class AdminCatalogController extends AdminCatalogBaseController
 
     #[OA\Get(
         path: '/admin/catalog',
-        summary: 'Paginated global catalog families (50 per page)',
+        summary: 'Paginated global catalog families (10, 25 or 50 per page, default 50)',
         tags: ['Admin: Catalog'],
         security: [['sanctum' => []]],
         parameters: [
@@ -30,6 +32,7 @@ class AdminCatalogController extends AdminCatalogBaseController
             new OA\Parameter(name: 'status', in: 'query', schema: new OA\Schema(type: 'string', enum: ['active', 'archived', 'all'])),
             new OA\Parameter(name: 'source', in: 'query', schema: new OA\Schema(type: 'string', enum: ['You', 'NAFDAC', 'Suggestions', 'Store'])),
             new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', default: 1)),
+            new OA\Parameter(name: 'per_page', in: 'query', schema: new OA\Schema(type: 'integer', enum: [10, 25, 50], default: 50)),
         ],
         responses: [
             new OA\Response(response: 200, description: 'Paginated catalog families'),
@@ -44,11 +47,11 @@ class AdminCatalogController extends AdminCatalogBaseController
             'status' => ['nullable', Rule::in(['active', 'archived', 'all'])],
             'source' => ['nullable', Rule::in(['You', 'NAFDAC', 'Suggestions', 'Store'])],
             'page' => 'nullable|integer|min:1',
-            'per_page' => 'prohibited',
+            'per_page' => ['nullable', 'integer', Rule::in(self::PAGE_SIZES)],
         ]);
 
         return $this->catalogResponse('Catalog List', fn () => response()->json(
-            $this->queries->list(array_filter($filters, fn ($v) => $v !== null), (int) ($filters['page'] ?? 1))
+            $this->queries->list(array_filter($filters, fn ($v) => $v !== null), (int) ($filters['page'] ?? 1), (int) ($filters['per_page'] ?? CatalogQueryService::PAGE_SIZE))
         ));
     }
 
@@ -64,13 +67,13 @@ class AdminCatalogController extends AdminCatalogBaseController
         return $this->catalogResponse('Catalog Detail', fn () => response()->json($this->queries->detail($id)));
     }
 
-    #[OA\Get(path: '/admin/catalog/possible-matches', summary: 'Observations needing review (50 per page) with counts', tags: ['Admin: Catalog'], security: [['sanctum' => []]], responses: [new OA\Response(response: 200, description: 'Paginated possible matches plus counts')])]
+    #[OA\Get(path: '/admin/catalog/possible-matches', summary: 'Observations needing review (10, 25 or 50 per page, default 50) with counts', tags: ['Admin: Catalog'], security: [['sanctum' => []]], parameters: [new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', default: 1)), new OA\Parameter(name: 'per_page', in: 'query', schema: new OA\Schema(type: 'integer', enum: [10, 25, 50], default: 50))], responses: [new OA\Response(response: 200, description: 'Paginated possible matches plus counts')])]
     public function possibleMatches(Request $request)
     {
-        $data = $request->validate(['page' => 'nullable|integer|min:1', 'per_page' => 'prohibited']);
+        $data = $request->validate(['page' => 'nullable|integer|min:1', 'per_page' => ['nullable', 'integer', Rule::in(self::PAGE_SIZES)]]);
 
         return $this->catalogResponse('Catalog Possible Matches', fn () => response()->json([
-            'matches' => $this->queries->possibleMatches((int) ($data['page'] ?? 1)),
+            'matches' => $this->queries->possibleMatches((int) ($data['page'] ?? 1), (int) ($data['per_page'] ?? CatalogQueryService::PAGE_SIZE)),
             'counts' => $this->queries->possibleMatchCounts(),
         ]));
     }

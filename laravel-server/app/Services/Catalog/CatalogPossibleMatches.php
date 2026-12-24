@@ -15,12 +15,12 @@ class CatalogPossibleMatches
         'o.strength', 'o.dosage_form', 'o.pack_size', 'o.barcode', 'o.nafdac_number', 'o.manufacturer',
     ];
 
-    public function paginate(int $page): LengthAwarePaginator
+    public function paginate(int $page, int $perPage = self::PER_PAGE): LengthAwarePaginator
     {
         $paginator = $this->review($this->base())
             ->orderByRaw("case m.confidence when 'conflict' then 0 when 'possible' then 1 else 2 end")
             ->orderBy('m.observation_id')
-            ->paginate(self::PER_PAGE, self::COLUMNS, 'page', max(1, $page));
+            ->paginate($perPage, self::COLUMNS, 'page', max(1, $page));
 
         return $paginator->setCollection(collect($this->withCandidates($paginator->getCollection()->map(fn ($row) => self::row($row))->all())));
     }

@@ -130,7 +130,7 @@ Calls made (owner may override):
 
 ## Permissions and data use
 
-Phase 1 is internal and Super Admin only. No publishing, API access, exports or paid redistribution until rights to each source are established, assessed separately for internal processing and external redistribution.
+Phase 1 is internal and Super Admin only. No publishing, API access, external exports or paid redistribution until rights to each source are established (the internal Super Admin export, DEC-45, is the one exception), assessed separately for internal processing and external redistribution.
 
 ## Open decisions for the owner
 

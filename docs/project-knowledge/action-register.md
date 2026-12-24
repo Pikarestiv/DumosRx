@@ -4,6 +4,20 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-032 — Run the Catalog Export Queries Against Real MySQL
+- **Source:** Catalog export build (2026-12-24, DEC-45)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Run a CSV and an XLSX export with both switches on against a local MySQL copy with realistic volume: check the keyset paging (`id > ?` over the filtered family subquery), the distinct store-name query, the streamed response through Apache/LiteSpeed (no buffering, BOM intact, Excel opens it with ₦ and accents), memory stays flat and the `catalog-export` throttle. Only SQLite tests have run (extends ACT-018).
+
+### ACT-031 — Decide Who May Receive a Catalog Export and on What Terms
+- **Source:** Catalog export build (2026-12-24, DEC-45)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Before any export file leaves DumosRx, decide who may receive one and on what terms. Client agreements on their product data apply to every export, and doubly to exports with prices or store names (clients' commercial data). Until decided, exports stay internal (the dialog warns about this).
+
 ### ACT-030 — Record That the Catalog Migrations and Runs Touched Only the Local Database
 - **Source:** Catalog work on `feat/global-products-catalog` (2026-12-24)
 - **Owner:** Platform
@@ -35,14 +49,14 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 ### ACT-026 — Decide Whether to Loosen the Catalog Retail Rule, and Whether to Build a Super Admin CSV Export
 - **Source:** Retail dry run (DEC-041) and export discussion (2026-12-24)
 - **Owner:** Business
-- **Status:** Open
+- **Status:** Open for (1) only; (2) decided 2026-12-24 and built (DEC-45)
 - **Priority:** Low
 - **Outcome needed:** (1) Whether to drop pack sizes and size codes from names in the retail rule, given the dry run would group 0 today. (2) Whether to build a Super Admin CSV export; design questions: identity-only columns by default, explicit opt-in switches for price statistics and store names, streamed response, audited, never published (extends ACT-025).
 
 ### ACT-025 — Decide What Exports Mask When Exports Are Built
 - **Source:** Catalog prices and store names decision (2026-12-24, DEC-038)
 - **Owner:** Business
-- **Status:** Open
+- **Status:** Closed for exports 2026-12-24 (DEC-45: identity only by default, prices and store names opt-in per export); still open for any future publish or paid access
 - **Priority:** Low
 - **Outcome needed:** Before any catalog export, publish or paid access exists, decide per artifact whether store names and selling prices are masked or excluded.
 

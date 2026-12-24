@@ -250,11 +250,10 @@ Phase 1 (internal, Super Admin only, read-only against stores) is built on `feat
 - **Decision history and undo list** *(Idea)*: the revert API exists but there is no list endpoint, so undo is only the toast and the Unarchive/Undo merge banners.
 - **Sources and connectors** *(To Investigate)*: Open Food Facts, UPCitemdb, GS1. Needs the licence of each source checked first.
 - **Publishing to clients** *(Deferred until ACT-015 and ACT-016)*: extend the versioned `nafdac_catalog` download; keep the bundled `client/lib/constants/suggestions.ts` fallback; add columns, never repurpose.
-- **Paid access, API or export** *(Deferred until ACT-015 and ACT-016)*: only after data-use rights for store-derived and NAFDAC data are confirmed.
+- **Paid access, API or external export** *(Deferred until ACT-015 and ACT-016)*: only after data-use rights for store-derived and NAFDAC data are confirmed; the internal Super Admin export shipped (DEC-45).
 - **Server-sourced category and form options** *(Idea)*: the edit dialog lists are hard-coded (A-488).
 - **Rebuild without a half-matched catalog** *(Idea)*: clear only matches of removed observations and observations on a `different` decision side, overwrite the rest in place, so a rebuild never leaves the whole catalog half-matched (needs the existing equivalence guards; A-489).
 - **Looser retail matching rule** *(Idea)*: group retail items after dropping pack sizes and size codes from names; the exact-name rule would group 0 on today's local data (DEC-041, ACT-026).
-- **Super Admin CSV export** *(Idea)*: identity-only columns by default, opt-in switches for price statistics and store names, streamed, audited, never published (ACT-026).
 - **Catalog enrichment (coverage)** *(Idea)*: raise the share of families with category, barcode and NAFDAC number from sources checked for licence first.
 - **Local log redaction** *(Idea)*: Sentry is redacted globally; redact SQL bindings in local log files for catalog exceptions outside catch sites (A-492, ACT-028).
 - **Import undo from the UI** *(Idea)*: `catalog:import undo` is CLI only.
@@ -264,7 +263,7 @@ Phase 1 (internal, Super Admin only, read-only against stores) is built on `feat
 - **Unit-equivalence reconciliation** *(Idea)*: treat `0.5g` and `500mg` (and `ug`/`mcg`) as equal in matching; today admins merge.
 - **Cost, stock and supplier aggregates** *(Idea)*: only if ever wanted; needs a new decision, DEC-038 excludes them.
 - **Price history and trend** *(Idea)*: only the current selling price is stored per observation.
-- **Per-export masking policy** *(Idea)*: choose what each export hides (store names, prices) before any export exists (ACT-025).
+- **Masking policy for publishing and paid access** *(Idea)*: the Super Admin export chooses its masking per export (DEC-45); any future publish, API or paid artifact must still choose its own (ACT-025, ACT-031).
 - **First-pass auto families as candidates in the same pass** *(Idea)*: observations matched earlier in a pass never see families created later in it (KNOWN_BUGS A-490).
 - **Indexed `owner_id` on `catalog_decisions`** *(Idea)*: override/undo lookups scan JSON paths today.
 

@@ -5,7 +5,7 @@ Status: approved in conversation 2026-12-24 ("Fix all. No need hiding store name
 ## Decisions (owner)
 
 - The catalog page is Super Admin only and the owner is the only viewer: **store names and selling prices may be shown on it.** The earlier rule "no store names, no prices in catalog responses" is retired for the admin API/UI.
-- **Exports decide masking themselves.** No export exists yet; when one does it must choose explicitly what to mask. Anything published, shared, synced to devices or sold must still exclude store names and prices unless that artifact's own design says otherwise.
+- **Exports decide masking themselves.** The Super Admin export (DEC-45, 2026-12-24) does this per export: identity only by default, prices and store names opt-in. Anything published, shared, synced to devices or sold must still exclude store names and prices unless that artifact's own design says otherwise.
 - Still excluded everywhere: cost, stock quantities, supplier data, customer data.
 - Still true: stores are only read; no synced-table writes; refresh stays behind `CATALOG_REFRESH_ENABLED`. Reading selling prices widens what the refresh copies, which strengthens the open client-agreement check (ACT-015): record it in the decision log and action register.
 

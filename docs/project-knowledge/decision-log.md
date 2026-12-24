@@ -324,5 +324,11 @@ Significant product, business, operational, and architectural decisions. Link to
 ### DEC-44 — All catalog audit writes go through one seam
 - **Date:** 2026-12-24
 - **Status:** Implemented on `feat/global-products-catalog`, not yet merged
-- **Decision:** Every catalog audit write goes through `CatalogAudit::record`, so the audit target is chosen in one place. Since DEC-036 was resolved (option B) it writes only to `catalog_audit_logs`; a source scan test fails if catalog services or `AdminCatalog*` controllers reference `ActivityLog`.
+- **Decision:** Every catalog audit write goes through `CatalogAudit` (`record` for decisions, `export` for exports, DEC-45), so the audit target is chosen in one place. Since DEC-036 was resolved (option B) it writes only to `catalog_audit_logs`; a source scan test fails if catalog services or `AdminCatalog*` controllers reference `ActivityLog`.
 - **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-45 — Catalog export: identity-only by default, prices and store names opt-in per export, CSV from the server, XLSX in the browser, audited, injection-safe
+- **Date:** 2026-12-24
+- **Status:** Owner decision of 2026-12-24; implemented (backend and web) on `feat/global-products-catalog`, not yet merged; not browser-verified
+- **Decision:** A Super Admin can export the catalog (one row per variant, the current list filters) as CSV or XLSX. An export is the data-egress boundary DEC-38 deferred, so masking is chosen per export: identity columns and a store count by default, with "Include price statistics" (per-currency min/avg/max and priced stores, DEC-39 rules) and "Include store names" (non-demo, first 20 then "+N more") as explicit, unchecked-by-default opt-ins behind a "don't share outside DumosRx" warning. CSV streams from the server; XLSX is assembled in the browser from JSON pages with `exceljs` because the server has no spreadsheet library or declared `ext-zip`. Each export writes exactly one `CATALOG_EXPORT` row to `catalog_audit_logs` with the options, filters and row count and no exported data; JSON continuation pages reuse the audited options. Every text cell starting with `=`, `+`, `-`, `@`, tab or CR is prefixed with `'` on both sides. Starts are throttled to 6 a minute per admin. Supersedes ACT-025 and part (2) of ACT-026; who may receive an export stays open (ACT-031).
+- **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog", Export), `web/AGENTS.md` ("Admin Global Products catalog page", Export).

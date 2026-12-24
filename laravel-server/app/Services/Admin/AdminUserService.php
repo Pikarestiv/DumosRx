@@ -421,6 +421,7 @@ class AdminUserService
             'user_id' => Auth::id(),
             'action' => 'USER_DEACTIVATION',
             'description' => "Deactivated user account: {$user->email} ({$user->id})",
+            'properties' => ['target_user_id' => $user->id],
         ]);
 
         return true;

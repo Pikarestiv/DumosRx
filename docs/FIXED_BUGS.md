@@ -1,3 +1,9 @@
+### A-503 — unsuspending a store reactivated its owner even when the owner had been deactivated separately
+- **Fixed:** 2026-12-24, server (`StoreSuspensionService`, `AdminUserService::deactivateUser`), from the stores-and-users redesign audit.
+- **Was:** suspend set the owner's `is_active = false` and unsuspend set it back to `true` unconditionally, so an owner turned off on purpose (before or during the suspension) came back on when the store was unsuspended. The suspension rows had no `store_id`.
+- **Now:** suspend records whether it deactivated the owner, and unsuspend restores the owner only if it did and nobody deactivated them since. Suspension rows carry `store_id`; `USER_DEACTIVATION` rows carry `target_user_id`. Pre-fix suspensions keep the old reactivation (see `docs/ADMIN_STORE_LIFECYCLE.md`). The suspension code moved out of `AdminStoreService` into its own service.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminStoreUnsuspendOwnerTest.php`, `AdminStoreToggleTest.php`.
+
 ### A-502 — every new store got the UTC time zone, so "today" started an hour late for Nigerian and Cameroonian stores
 - **Fixed:** 2026-12-24, server (`Store` `creating` hook, `App\Support\StoreTimezones`), from the stores-and-users redesign audit.
 - **Was:** `stores.timezone` defaults to `UTC` and none of the three creation paths (self sign-up in `RegistersAccounts`, `POST /stores`, admin `registerStore`) set it; only a super admin edit did. Store-local "today" (end-of-day mail, storefront checkout hours, admin metrics) was off by an hour for WAT stores.

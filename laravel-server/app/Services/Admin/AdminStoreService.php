@@ -15,7 +15,6 @@ use App\Services\Admin\Filters\StoreListFilters;
 use App\Services\Admin\Support\ListSortResolver;
 use App\Services\Referral\ReferralRewardService;
 use App\Support\CurrencyTotals;
-use App\Support\SyncRowStamp;
 use App\Support\TokenLifetime;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -352,47 +351,14 @@ class AdminStoreService
         });
     }
 
-    /**
-     * Shared by suspendStore/unsuspendStore - toggles status +
-     * suspension_reason on the store and is_active on its owner together.
-     */
-    private function toggleStoreSuspension(string $id, bool $suspend, ?string $reason = null): bool
-    {
-        return DB::transaction(function () use ($id, $suspend, $reason) {
-            $store = Store::findOrFail($id);
-            $store->status = $suspend ? Store::STATUS_SUSPENDED : Store::STATUS_ACTIVE;
-            $store->suspension_reason = $suspend
-                ? ($reason ?: 'Your store account has been suspended for violating our terms of usage. Please contact administrative support.')
-                : null;
-            $store->save();
-
-            // Also toggle the owner account
-            if ($store->user) {
-                $store->user->is_active = ! $suspend;
-                $store->user->save();
-                SyncRowStamp::bump($store->user);
-            }
-
-            ActivityLog::create([
-                'user_id' => Auth::id(),
-                'action' => $suspend ? 'ACCOUNT_SUSPENSION' : 'ACCOUNT_UNSUSPENSION',
-                'description' => $suspend
-                    ? "Suspended store account: {$store->name} ({$store->id}). Reason: ".($reason ?: 'N/A')
-                    : "Unsuspended store account: {$store->name} ({$store->id})",
-            ]);
-
-            return true;
-        });
-    }
-
     public function suspendStore($id, $reason = null)
     {
-        return $this->toggleStoreSuspension($id, true, $reason);
+        return app(StoreSuspensionService::class)->suspend($id, $reason);
     }
 
     public function unsuspendStore($id)
     {
-        return $this->toggleStoreSuspension($id, false);
+        return app(StoreSuspensionService::class)->unsuspend($id);
     }
 
     /**

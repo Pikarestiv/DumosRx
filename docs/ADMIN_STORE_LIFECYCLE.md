@@ -71,6 +71,19 @@ of soft-deleting the owner. It stamps `deleted_by_id` and a
 (422) to restore a store whose owner is still soft-deleted — otherwise a
 restore would put a live store back in the fleet with no owner.
 
+## Unsuspend undoes only what the suspension did (A-503)
+
+`StoreSuspensionService` sets `stores.status` and also deactivates the owner,
+but only if the owner was active; the `ACCOUNT_SUSPENSION` row (now carrying
+`store_id` and the admin in `user_id`) records `properties.owner_deactivated`.
+Unsuspend reactivates the owner only when the latest suspension row for the
+store says it deactivated them **and** no `USER_DEACTIVATION` row for that
+owner (`properties.target_user_id`, written since this fix) is newer than that
+suspension. Suspending an already-suspended store carries the earlier flag
+forward. A suspension row from before this fix has no flag, so unsuspending
+one keeps the old behaviour and reactivates the owner; that shim can retire
+once no store suspended before 2026-12-24 is still suspended.
+
 ## Restore puts the store back exactly as it was — suspension included
 
 Archiving does not clear `stores.status`, so a store suspended before it was

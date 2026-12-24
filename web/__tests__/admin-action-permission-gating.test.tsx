@@ -77,8 +77,7 @@ const rowActionHandlers = {
   handleViewBilling: noop,
   setSelectedStore: noop,
   setIsSuspendDialogOpen: noop,
-  setIsTrialDialogOpen: noop,
-  setIsActivatePlanDialogOpen: noop,
+  handleOpenChangePlan: noop,
   handleUnsuspend: noop,
   handleToggleDemo: noop,
   handleArchive: noop,
@@ -175,20 +174,20 @@ describe("StoreListTable real permission-slug mapping", () => {
     expect(screen.getByText("Suspend Account")).toBeInTheDocument();
   });
 
-  it("hides Grant Trial from a platform_admin whose grant_trials was revoked", async () => {
+  it("hides Change plan from a platform_admin whose grant_trials was revoked", async () => {
     authState.user = { role: "platform_admin", effective_permissions: ["impersonate_store"] };
     renderTable();
     await openMenu();
 
-    expect(screen.queryByText("Grant Trial")).not.toBeInTheDocument();
+    expect(screen.queryByText("Change plan")).not.toBeInTheDocument();
   });
 
-  it("shows Grant Trial to an agent granted grant_trials", async () => {
+  it("shows Change plan to an agent granted grant_trials", async () => {
     authState.user = { role: "agent", effective_permissions: ["grant_trials"] };
     renderTable();
     await openMenu();
 
-    expect(screen.getByText("Grant Trial")).toBeInTheDocument();
+    expect(screen.getByText("Change plan")).toBeInTheDocument();
   });
 
   it("shows Impersonate and Suspend for a super_admin regardless of effective_permissions", async () => {

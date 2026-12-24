@@ -1097,6 +1097,46 @@ is the only place that mapping belongs.
 `StoreRowActions` takes `trigger`: `"icon"` (default, the fleet row's kebab) or
 `"labelled"` (the detail page's visible "Actions" button). Both carry the same
 `aria-label`, so a test or a screen reader addresses them identically.
+`onStoreDetailPage` hides the item that navigates to the page the menu already
+sits on. `pendingStoreId` is the store with an unsuspend or demo mutation in
+flight, read from TanStack's own `variables`, so no extra state names the busy
+row; `handleUnsuspend` also returns early while one runs, against a double fire.
+
+- **Change plan (Phase 5 W5, 2026-12-25)** replaces the store menu's "Grant
+  Trial" and "Activate Paid Plan" (list row, phone card, detail Actions), shown
+  with `grant_trials` (hidden otherwise). It opens
+  `components/admin/stores/change-plan-dialog.tsx` (plan and duration radios in
+  `change-plan-options.tsx`, state and submit in `hooks/use-change-plan.ts`,
+  the date, summary and button maths in pure `lib/admin/change-plan.ts`),
+  matching desktop `09` and phone `08`, a bottom sheet below `sm`.
+  - **Plans** come from `GET /system-configs/subscription_plans`
+    (`useSystemConfig`): monthly and yearly prices from `tiers`, never the
+    bundled defaults; the blurb from `storefront_entitlements` ("{n} products
+    online" only when that plan's storefront is on, "Every storefront style and
+    card checkout" for the plan with the widest presets and card checkout);
+    "What they have now" marks the live plan.
+  - **Duration:** One month, One year (`activate-plan`), Free trial
+    (`grant-trial` with the `TRIAL_DURATIONS` presets; no custom date here).
+  - **Starts** is read-only: the paid-to date when extending the same plan,
+    else today. The end date mirrors the server (A-513, DEC-50): the later of
+    now and the paid-to date (an active, non-trial `subscription.ends_at`), plus
+    `addMonths`/`addYears`. Summary lines: "Pro will run to … The time they
+    already paid for is kept." / "Enterprise starts today and runs to … The
+    days left on Pro carry over." / "… Their free trial ends today." The button
+    always names what is recorded: "Record ₦9,000 and extend", "Record ₦150,000
+    and start Enterprise", "Start 14-day trial". A trial that would end before
+    the paid-to date is blocked with the reason, because the server refuses it.
+  - **Money:** NGN stores pay the configured price; any other currency gets a
+    required "Amount paid (FCFA)" field, recorded in the store's currency. The
+    referral box (super admin only) then warns that the reward is still worked
+    out as naira (A-501).
+  - **How they paid** (Transfer, Cash, Card (POS), Mobile money, Other) is sent
+    as `payment_method`; the reference is optional.
+  - **Owner-wide:** with `owner_store_count > 1` the dialog says the plan
+    applies to all of the owner's stores. The detail page maps `plan_summary`,
+    `currency` and `owner_store_count` from `GET /admin/stores/{id}`.
+  - A ref guard makes a double click record once. Tests:
+    `admin-change-plan-dialog.test.tsx`, `admin-change-plan.test.ts`.
 
 - **Help them sign in (Phase 5 W4, 2026-12-25)** replaces the separate "Generate
   Till Re-link Code", "Copy Demo Link", "Regenerate Demo Link" and "Generate
@@ -1810,7 +1850,8 @@ which are not separators — leave those alone.
   ledger description the server will store
   (`adjustmentLedgerDescription`, including `(ref: …)`).
 - **Activate paid plan** (`components/admin/shared-activate-plan-dialog.tsx`,
-  shared by the stores table/detail, users page and subscription worklist):
+  used by the users page and subscription worklist; the store menu uses Change
+  plan, which renders the same `ActivatePlanReferralReward` box):
   pass `referralTarget` (`{ kind: "users" | "stores", id }`) to show the
   "Award referrer's reward" checkbox. It reads
   `admin/{kind}/{id}/referral-reward-preview`, shows the referrer and
@@ -2549,7 +2590,7 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
 - **Export CSV** gained Store status, Town, Phone, Sales, 30 days and Stock at cost after the old columns, blank when the server sent none.
 - **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered. No match shows "No stores match these filters".
 - **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx`, `admin-store-row-format.test.ts`, `admin-stores-list-table.test.tsx`, `admin-stores-list-phone.test.tsx`, plus the updated `admin-store-table-revenue-gating`, `admin-store-fleet-navigation`, `admin-action-permission-gating` and `admin-list-export` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
-- **Not yet:** the 7-item row menu, Change plan, Delete and the phone row-actions bottom sheet (W5 to W7); the cards still open the old dropdown menu (Help them sign in, W4, is in it; see "Help them sign in" above). Browser check owed (ACT-038; ACT-037 is the Sync badge check and does not cover this page).
+- **Not yet:** the 7-item row menu, Delete and the phone row-actions bottom sheet (W6, W7; Change plan, W5, is in the old menu); the cards still open the old dropdown menu (Help them sign in, W4, is in it; see "Help them sign in" above). Browser check owed (ACT-038; ACT-037 is the Sync badge check and does not cover this page).
 
 ### Admin store hooks (`lib/api/admin-hooks-stores.ts`)
 

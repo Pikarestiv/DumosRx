@@ -86,10 +86,17 @@ export const useGrantTrialMutation = () => {
 export const useActivatePlanMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, plan, billingCycle, amount, reference, awardReferralReward = false }: { id: string; plan: string; billingCycle: string; amount: number; reference?: string; awardReferralReward?: boolean }) =>
+    mutationFn: ({ id, plan, billingCycle, amount, reference, awardReferralReward = false, paymentMethod }: { id: string; plan: string; billingCycle: string; amount: number; reference?: string; awardReferralReward?: boolean; paymentMethod?: string }) =>
       webApiClient.request<unknown>(`admin/stores/${id}/activate-plan`, {
         method: "POST",
-        body: { plan, billing_cycle: billingCycle, amount, reference, award_referral_reward: awardReferralReward }
+        body: {
+          plan,
+          billing_cycle: billingCycle,
+          amount,
+          reference,
+          award_referral_reward: awardReferralReward,
+          ...(paymentMethod ? { payment_method: paymentMethod } : {}),
+        },
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });

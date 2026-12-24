@@ -1,13 +1,11 @@
 "use client";
 
-import type { ComponentProps } from "react";
 import { SuspendStoreDialog, BillingHistoryDialog } from "@/components/admin/stores/store-dialogs";
 import {
   ArchiveStoreDialog,
   PurgeStoreDialog,
 } from "@/components/admin/stores/store-delete-dialogs";
-import { SharedGrantTrialDialog } from "@/components/admin/shared-grant-trial-dialog";
-import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-plan-dialog";
+import { ChangePlanDialog } from "@/components/admin/stores/change-plan-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { HelpSignInDialog } from "@/components/admin/stores/help-sign-in-dialog";
 import type { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
@@ -17,8 +15,7 @@ import type { AdminStoreSummary } from "@/lib/types/admin";
 export interface StoreDialogHostProps {
   selectedStore: AdminStoreSummary | null;
   suspend: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (reason: string) => void; isPending: boolean };
-  trial: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (plan: string, duration?: string, endDate?: string) => void; isPending: boolean };
-  activatePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: ComponentProps<typeof SharedActivatePlanDialog>["onConfirm"]; isPending: boolean };
+  changePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onChanged: () => void };
   billing: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   helpSignIn: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   deletion: ReturnType<typeof useStoreDeletionActions>;
@@ -28,8 +25,7 @@ export interface StoreDialogHostProps {
 export function StoreDialogHost({
   selectedStore,
   suspend,
-  trial,
-  activatePlan,
+  changePlan,
   billing,
   helpSignIn,
   deletion,
@@ -45,22 +41,11 @@ export function StoreDialogHost({
         isPending={suspend.isPending}
       />
 
-      <SharedGrantTrialDialog
-        open={trial.isOpen}
-        onOpenChange={trial.onOpenChange}
-        targetName={selectedStore?.name}
-        onConfirm={trial.onConfirm}
-        isPending={trial.isPending}
-      />
-
-      <SharedActivatePlanDialog
-        open={activatePlan.isOpen}
-        onOpenChange={activatePlan.onOpenChange}
-        targetName={selectedStore?.name}
-        currency={selectedStore?.currency}
-        referralTarget={selectedStore ? { kind: "stores", id: selectedStore.id } : null}
-        onConfirm={activatePlan.onConfirm}
-        isPending={activatePlan.isPending}
+      <ChangePlanDialog
+        store={selectedStore}
+        isOpen={changePlan.isOpen}
+        onOpenChange={changePlan.onOpenChange}
+        onChanged={changePlan.onChanged}
       />
 
       <ArchiveStoreDialog

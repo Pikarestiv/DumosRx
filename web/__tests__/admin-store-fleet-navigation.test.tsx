@@ -46,8 +46,7 @@ const renderTable = (overrides: Partial<AdminStoreSummary> = {}) =>
       handleViewBilling={noop}
       setSelectedStore={noop}
       setIsSuspendDialogOpen={noop}
-      setIsTrialDialogOpen={noop}
-      setIsActivatePlanDialogOpen={noop}
+      handleOpenChangePlan={noop}
       handleUnsuspend={noop}
       handleToggleDemo={noop}
       handleArchive={noop}

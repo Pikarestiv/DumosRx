@@ -7,7 +7,6 @@ import {
   Ban,
   Store as StoreIcon,
   CheckCircle,
-  Gift,
   FlaskConical,
   Loader2,
   BadgeCheck,
@@ -37,8 +36,7 @@ export interface StoreRowActionHandlers {
   handleOpenHelpSignIn?: (store: AdminStoreSummary) => void;
   setSelectedStore: (store: AdminStoreSummary) => void;
   setIsSuspendDialogOpen: (open: boolean) => void;
-  setIsTrialDialogOpen: (open: boolean) => void;
-  setIsActivatePlanDialogOpen: (open: boolean) => void;
+  handleOpenChangePlan?: (store: AdminStoreSummary) => void;
   handleUnsuspend: (store: AdminStoreSummary) => void;
   handleToggleDemo: (store: AdminStoreSummary) => void;
   handleArchive: (store: AdminStoreSummary) => void;
@@ -55,11 +53,7 @@ interface StoreRowActionsProps extends StoreRowActionHandlers {
   canResetPasswords?: boolean;
   pendingStoreId: string | null;
   router: AppRouterInstance;
-  /** "icon" is the fleet row's bare kebab; "labelled" is the store detail
-   * page's visible Actions button. */
   trigger?: "icon" | "labelled";
-  /** Set where the menu already sits on the store's own detail page, so the
-   * entry that navigates there is not offered. */
   onStoreDetailPage?: boolean;
   triggerClassName?: string;
 }
@@ -83,8 +77,7 @@ export function StoreRowActions({
   handleOpenHelpSignIn,
   setSelectedStore,
   setIsSuspendDialogOpen,
-  setIsTrialDialogOpen,
-  setIsActivatePlanDialogOpen,
+  handleOpenChangePlan,
   handleUnsuspend,
   handleToggleDemo,
   handleArchive,
@@ -158,28 +151,13 @@ export function StoreRowActions({
           <History className="h-4 w-4 text-blue-500" />
           Activity Log
         </DropdownMenuItem>
-        {canGrantTrials && (
+        {canGrantTrials && handleOpenChangePlan && (
           <DropdownMenuItem
-            className={`${ITEM_CLASS} text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors`}
-            onClick={() => {
-              setSelectedStore(store);
-              setIsTrialDialogOpen(true);
-            }}
-          >
-            <Gift className="h-4 w-4" />
-            Grant Trial
-          </DropdownMenuItem>
-        )}
-        {canGrantTrials && (
-          <DropdownMenuItem
-            className={`${ITEM_CLASS} text-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors`}
-            onClick={() => {
-              setSelectedStore(store);
-              setIsActivatePlanDialogOpen(true);
-            }}
+            className={`${ITEM_CLASS} text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10 transition-colors`}
+            onClick={() => handleOpenChangePlan(store)}
           >
             <BadgeCheck className="h-4 w-4" />
-            Activate Paid Plan
+            Change plan
           </DropdownMenuItem>
         )}
         {(isSuperAdmin || canManageAccountStatus) && (

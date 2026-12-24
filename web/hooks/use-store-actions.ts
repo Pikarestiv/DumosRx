@@ -5,8 +5,6 @@ import { toast } from "sonner";
 import {
   useSuspendStoreMutation,
   useUnsuspendStoreMutation,
-  useGrantTrialMutation,
-  useActivatePlanMutation,
   useMarkStoreDemoMutation,
   useUnmarkStoreDemoMutation,
 } from "@/lib/api/admin-hooks";
@@ -18,7 +16,6 @@ import type { AdminStoreSummary } from "@/lib/types/admin";
 
 export interface StoreActions {
   handlers: StoreRowActionHandlers;
-  /** Which store has an unsuspend/demo mutation in flight, or null. */
   pendingStoreId: string | null;
   dialogHost: StoreDialogHostProps;
 }
@@ -26,23 +23,18 @@ export interface StoreActions {
 export function useStoreActions(onChanged: () => void): StoreActions {
   const [selectedStore, setSelectedStore] = useState<AdminStoreSummary | null>(null);
   const [isSuspendDialogOpen, setIsSuspendDialogOpen] = useState(false);
-  const [isTrialDialogOpen, setIsTrialDialogOpen] = useState(false);
-  const [isActivatePlanDialogOpen, setIsActivatePlanDialogOpen] = useState(false);
+  const [isChangePlanOpen, setIsChangePlanOpen] = useState(false);
   const [isBillingDialogOpen, setIsBillingDialogOpen] = useState(false);
   const [isHelpSignInOpen, setIsHelpSignInOpen] = useState(false);
 
   const suspendMutation = useSuspendStoreMutation();
   const unsuspendMutation = useUnsuspendStoreMutation();
-  const grantTrialMutation = useGrantTrialMutation();
-  const activatePlanMutation = useActivatePlanMutation();
   const markDemoMutation = useMarkStoreDemoMutation();
   const unmarkDemoMutation = useUnmarkStoreDemoMutation();
 
   const deletion = useStoreDeletionActions(onChanged);
   const impersonation = useStoreImpersonation();
 
-  // TanStack exposes the in-flight mutation's own `variables` (the store id
-  // here), so no extra state is needed to identify the busy row.
   const pendingStoreId =
     (unsuspendMutation.isPending ? unsuspendMutation.variables : undefined) ??
     (markDemoMutation.isPending ? markDemoMutation.variables : undefined) ??
@@ -73,8 +65,6 @@ export function useStoreActions(onChanged: () => void): StoreActions {
   };
 
   const handleUnsuspend = (store: AdminStoreSummary) => {
-    // Belt-and-braces against a double fire; the row's menu item is already
-    // disabled while this runs.
     if (unsuspendMutation.isPending) return;
 
     unsuspendMutation.mutate(store.id, {
@@ -90,59 +80,6 @@ export function useStoreActions(onChanged: () => void): StoreActions {
         });
       },
     });
-  };
-
-  const handleGrantTrial = (plan: string, duration?: string, endDate?: string) => {
-    if (!selectedStore) return;
-
-    grantTrialMutation.mutate(
-      { id: selectedStore.id, plan, duration, endDate },
-      {
-        onSuccess: () => {
-          const durationLabel = endDate ? `until ${endDate}` : duration;
-          toast.success("Trial Granted", {
-            description: `Granted ${durationLabel} ${plan} trial to ${selectedStore.name}.`,
-          });
-          setIsTrialDialogOpen(false);
-          setSelectedStore(null);
-          onChanged();
-        },
-        onError: (err) => {
-          toast.error("Action Failed", {
-            description: err.message || "Failed to grant trial.",
-          });
-        },
-      },
-    );
-  };
-
-  const handleActivatePlan = (
-    plan: string,
-    billingCycle: string,
-    amount: number,
-    reference: string | undefined,
-    awardReferralReward: boolean,
-  ) => {
-    if (!selectedStore) return;
-
-    activatePlanMutation.mutate(
-      { id: selectedStore.id, plan, billingCycle, amount, reference, awardReferralReward },
-      {
-        onSuccess: () => {
-          toast.success("Plan Activated", {
-            description: `Activated ${billingCycle} ${plan} plan for ${selectedStore.name}.`,
-          });
-          setIsActivatePlanDialogOpen(false);
-          setSelectedStore(null);
-          onChanged();
-        },
-        onError: (err) => {
-          toast.error("Action Failed", {
-            description: err.message || "Failed to activate plan.",
-          });
-        },
-      },
-    );
   };
 
   const handleToggleDemo = (store: AdminStoreSummary) => {
@@ -169,6 +106,11 @@ export function useStoreActions(onChanged: () => void): StoreActions {
     setIsBillingDialogOpen(true);
   };
 
+  const handleOpenChangePlan = (store: AdminStoreSummary) => {
+    setSelectedStore(store);
+    setIsChangePlanOpen(true);
+  };
+
   const handleOpenHelpSignIn = (store: AdminStoreSummary) => {
     setSelectedStore(store);
     setIsHelpSignInOpen(true);
@@ -181,8 +123,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
       handleOpenHelpSignIn,
       setSelectedStore,
       setIsSuspendDialogOpen,
-      setIsTrialDialogOpen,
-      setIsActivatePlanDialogOpen,
+      handleOpenChangePlan,
       handleUnsuspend,
       handleToggleDemo,
       handleArchive: deletion.handleArchive,
@@ -198,18 +139,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
         onConfirm: handleSuspend,
         isPending: suspendMutation.isPending,
       },
-      trial: {
-        isOpen: isTrialDialogOpen,
-        onOpenChange: setIsTrialDialogOpen,
-        onConfirm: handleGrantTrial,
-        isPending: grantTrialMutation.isPending,
-      },
-      activatePlan: {
-        isOpen: isActivatePlanDialogOpen,
-        onOpenChange: setIsActivatePlanDialogOpen,
-        onConfirm: handleActivatePlan,
-        isPending: activatePlanMutation.isPending,
-      },
+      changePlan: { isOpen: isChangePlanOpen, onOpenChange: setIsChangePlanOpen, onChanged },
       billing: { isOpen: isBillingDialogOpen, onOpenChange: setIsBillingDialogOpen },
       helpSignIn: { isOpen: isHelpSignInOpen, onOpenChange: setIsHelpSignInOpen },
       deletion,

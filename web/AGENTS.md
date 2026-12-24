@@ -1463,6 +1463,13 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   `deactivate-user-dialog.tsx`, `send-notification-dialog.tsx`,
   `store-dialogs.tsx`'s `SuspendStoreDialog`, etc. have no independent entry
   point, so gating lives entirely at the trigger that opens them.
+- **`reset-password-dialog.tsx` sends a reset link; it never shows a password
+  (A-497).** On success it toasts "Reset link sent to <email>" from the
+  response's `email` and closes. The response's `temp_password` is always
+  `null` now; do not bring back a copy-the-password screen. A 422 (user has no
+  email) surfaces the server message in the error toast. Server side:
+  `laravel-server/AGENTS.md` "Admin "New password": a reset link, never a
+  password".
 - **A sidebar item that only exposes one delegated capability needs a
   matching `permissions: ["<slug>"]` entry**, same as `view_platform_data`
   already does for Stores/Users/Activity Log — e.g. `communications` needs

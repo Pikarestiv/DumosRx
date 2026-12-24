@@ -1,3 +1,9 @@
+### A-497 — the admin "New password" action created a temporary password and sent it in plain text
+- **Fixed:** 2026-12-24, server (`AdminUserService::forcePasswordReset`, `PasswordResetLinkSender`) and web (`reset-password-dialog.tsx`), from the stores-and-users redesign audit (owner decision D3).
+- **Was:** the action replaced the password with a random 12-character one, emailed it in plain text (so it sat in `jobs.payload`, and in `failed_jobs` if sending failed), returned it in the API response for the admin to relay, and the `PASSWORD_RESET_FORCE` row carried no `store_id`. A user with no email still got a new password.
+- **Now:** it emails the forgot-password reset link (same token table, 60-minute expiry, `config('app.frontend_url')`) and leaves the current password working until the link is used. The response has `email` and `temp_password: null`; no password exists to leak into any email, queue row, notification, log or response. The audit row records the actor, target and store, and never the token. A user with no email gets a 422. The route is throttled like forgot-password. The web dialog says "Sends the owner a link to choose a new one." and toasts "Reset link sent to <email>". Older queue and notification rows: ACT-034.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminForcePasswordResetAuditTest.php`, `laravel-server/tests/Feature/ForgotPasswordLinkTest.php`, `web/__tests__/admin-reset-password-dialog.test.tsx`.
+
 ### A-496 — monospace text on the web admin (device IDs, slug, `Field mono` rows) fell back to Times in Chrome and Edge
 - **Fixed:** 2026-12-24, web (`web/app/globals.css`), from the stores-and-users redesign audit.
 - **Was:** `--font-mono: var(--font-mono, SFMono-Regular, ui-monospace)` referenced itself (nothing else defines it), so the fallback was used, and that list had no generic `monospace`. Chrome on macOS rendered it at the exact width of the default serif.

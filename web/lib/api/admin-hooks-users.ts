@@ -187,7 +187,7 @@ export const useUpdateUserProfileMutation = () => {
 
 export const useResetUserPasswordMutation = () => {
   return useMutation({
-    mutationFn: (id: string) => webApiClient.request<{ temp_password: string }>(`admin/users/${id}/reset-password`, { method: "POST" }),
+    mutationFn: (id: string) => webApiClient.request<{ message: string; email?: string; temp_password?: null }>(`admin/users/${id}/reset-password`, { method: "POST" }),
   });
 };
 

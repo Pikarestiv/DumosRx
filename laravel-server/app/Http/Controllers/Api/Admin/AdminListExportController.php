@@ -16,6 +16,11 @@ class AdminListExportController extends Controller
 {
     public const PER_PAGE = 50;
 
+    private const AUDITED_FILTERS = [
+        'stores' => ['archived', 'demo', 'plan', 'status', 'sort', 'direction'],
+        'users' => ['account_type', 'role', 'store_id', 'sort', 'direction'],
+    ];
+
     public function __construct(
         private readonly AdminStoreService $stores,
         private readonly AdminUserService $users,
@@ -69,12 +74,23 @@ class AdminListExportController extends Controller
                 'description' => "Exported the {$list} list ({$payload['meta']['total']} rows)",
                 'properties' => [
                     'list' => $list,
-                    'filters' => $request->except('page'),
+                    'filters' => $this->auditedFilters($request, self::AUDITED_FILTERS[$list]),
                     'total' => $payload['meta']['total'],
                 ],
             ]);
         }
 
         return response()->json(['rows' => $payload['data'], 'meta' => $payload['meta']]);
+    }
+
+    private function auditedFilters(Request $request, array $keys): array
+    {
+        $filters = [];
+        foreach ($keys as $key) {
+            $value = $request->query($key);
+            $filters[$key] = is_string($value) ? mb_substr($value, 0, 64) : null;
+        }
+
+        return [...$filters, 'search_used' => filled($request->query('search'))];
     }
 }

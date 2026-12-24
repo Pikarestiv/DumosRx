@@ -823,8 +823,12 @@ the lists and return one 50-row page (`{rows, meta}`) by calling
 `getStores()`/`getGlobalUsers()` with `perPage: 50`, so list and export can never
 filter differently. The web walks every page and builds the CSV, neutralising
 formula cells with `escapeCsvCell`. Page 1 writes one `ADMIN_LIST_EXPORT`
-activity row (actor, list, query params, total); later pages are not logged.
-The two list endpoints keep `perPage` 10.
+activity row (actor, list, total, and an allow-list of filter values with the
+search text reduced to `search_used: true|false`); later pages are not logged.
+Both routes use the per-admin `throttle:admin-list-export` limiter (40 a
+minute) inside the authenticated group's `throttle:60,1`, so one export tops
+out near 2,000 rows a minute before a 429. The two list endpoints keep
+`perPage` 10.
 
 **`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`) exist
 because `getStores()`/`getGlobalUsers()` were already at the limit of a

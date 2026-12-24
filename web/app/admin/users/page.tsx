@@ -16,6 +16,7 @@ import {
 import { useDebounce } from "@/hooks/use-debounce";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { listExportError } from "@/lib/admin-list-export";
 import { exportAllUsers } from "@/lib/admin-user-export";
 
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
@@ -110,8 +111,8 @@ function GlobalUsersDirectoryContent() {
         accountType,
       });
       if (count === 0) toast.error("Nothing to export yet", { description: "No user matches these filters." });
-    } catch {
-      toast.error("The export failed. Try again.");
+    } catch (error) {
+      toast.error(listExportError(error));
     } finally {
       setIsExporting(false);
     }

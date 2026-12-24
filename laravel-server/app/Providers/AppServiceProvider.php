@@ -37,6 +37,8 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::perMinute(120)->by('catalog-export-page:'.$request->user()?->id)
             : Limit::perMinute(6)->by('catalog-export:'.$request->user()?->id));
 
+        RateLimiter::for('admin-list-export', fn (Request $request) => Limit::perMinute(40)->by('admin-list-export:'.$request->user()?->id));
+
         RateLimiter::for('auth', function (Request $request) {
             return Limit::perMinute(5)->by($request->ip());
         });

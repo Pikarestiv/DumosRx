@@ -4,7 +4,7 @@ import { fetchAllListRows } from "@/lib/admin-list-export";
 import { adminStoresQuery, type AdminStoreListFilters } from "@/lib/api/admin-hooks-stores";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
-const HEADER = ["ID", "Name", "Device ID", "Owner", "Email", "Plan", "Status", "Date"];
+const HEADER = ["ID", "Name", "Device ID", "Device name", "Owner", "Email", "Plan", "Status", "Date"];
 
 export function downloadStoreFleetCsv(storeList: AdminStoreSummary[]): boolean {
   if (storeList.length === 0) return false;
@@ -15,6 +15,7 @@ export function downloadStoreFleetCsv(storeList: AdminStoreSummary[]): boolean {
       store.id,
       store.name,
       store.device_id ?? "",
+      store.device_id ? store.device_label || "Unnamed device" : "",
       store.owner,
       store.email,
       store.plan,

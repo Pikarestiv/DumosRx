@@ -18,3 +18,8 @@ export async function fetchAllListRows<T>(path: "admin/stores/export" | "admin/u
   } while (page <= lastPage);
   return rows;
 }
+
+export const listExportError = (error: unknown): string =>
+  (error as { response?: { status?: number } } | null)?.response?.status === 429
+    ? "Too many export pages in a minute. Wait a minute, then try again."
+    : "The export failed. Try again.";

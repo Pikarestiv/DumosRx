@@ -19,6 +19,7 @@ import { FleetStockValueCard } from "@/components/admin/stores/fleet-stock-value
 import { useAdminAuthStore, checkHasPermission, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
 import { useStoreActions } from "@/hooks/use-store-actions";
 import type { AdminStoresArchivedScope } from "@/lib/api/admin-hooks-stores";
+import { listExportError } from "@/lib/admin-list-export";
 import { exportAllStores } from "@/lib/admin-store-export";
 import { toast } from "sonner";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
@@ -85,8 +86,8 @@ export default function StoresManagement() {
         archived: archivedScope,
       });
       if (count === 0) toast.error("Nothing to export yet", { description: "No store matches these filters." });
-    } catch {
-      toast.error("The export failed. Try again.");
+    } catch (error) {
+      toast.error(listExportError(error));
     } finally {
       setIsExporting(false);
     }

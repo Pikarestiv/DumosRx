@@ -66,13 +66,14 @@ class AdminListExportTest extends TestCase
     {
         $this->seedStores(3, 'Kano');
 
-        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export?search=Kano&page=1')->assertOk();
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export?search=Kano&junk=x&page=1')->assertOk();
         $this->getJson('/api/v1/admin/stores/export?search=Kano&page=2')->assertOk();
 
         $log = ActivityLog::where('action', 'ADMIN_LIST_EXPORT')->sole();
         $this->assertSame($this->superAdmin->id, $log->user_id);
         $this->assertSame('stores', $log->properties['list']);
-        $this->assertSame('Kano', $log->properties['filters']['search']);
+        $this->assertEquals(['archived' => null, 'demo' => null, 'plan' => null, 'search_used' => true, 'status' => null, 'sort' => null, 'direction' => null], $log->properties['filters']);
+        $this->assertStringNotContainsString('Kano', json_encode($log->properties));
         $this->assertSame(3, $log->properties['total']);
     }
 
@@ -126,5 +127,24 @@ class AdminListExportTest extends TestCase
 
             $this->assertSame($expected->all(), $ids->all(), $list);
         }
+    }
+
+    #[Test]
+    public function each_admin_has_their_own_export_rate_limit_on_both_routes(): void
+    {
+        $this->app->forgetInstance(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $other = User::create([
+            'first_name' => 'Other', 'last_name' => 'Admin', 'email' => 'other@dumosrx.com',
+            'password' => bcrypt('password'), 'role' => 'super_admin',
+        ]);
+
+        for ($i = 0; $i < 40; $i++) {
+            $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/'.($i % 2 ? 'users' : 'stores').'/export')->assertOk();
+        }
+
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export')->assertStatus(429);
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/users/export')->assertStatus(429);
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores')->assertOk();
+        $this->actingAs($other)->getJson('/api/v1/admin/stores/export')->assertOk();
     }
 }

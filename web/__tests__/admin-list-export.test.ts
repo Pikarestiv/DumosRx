@@ -12,7 +12,8 @@ const parse = (url: string) => new RealURL(`https://x/${url}`);
 const savedCsv: string[] = [];
 
 const storeRow = (n: number, name = `Store ${n}`) => ({
-  id: `s${n}`, name, owner: "Ada", email: "ada@dumosrx.com", plan: "pro", status: "Active", date: "Jan 02, 2026", device_id: null,
+  id: `s${n}`, name, owner: "Ada", email: "ada@dumosrx.com", plan: "pro", status: "Active", date: "Jan 02, 2026",
+  device_id: n === 1 ? "DRX-AAA" : n === 2 ? "DRX-BBB" : null, device_label: n === 1 ? "Front till" : null,
 });
 
 const pageOf = <T,>(rows: T[], page: number, lastPage: number) => ({ rows, meta: { current_page: page, last_page: lastPage, total: 0, per_page: 50 } });
@@ -50,6 +51,10 @@ describe("admin list exports fetch every matching row, not the visible page", ()
     const lines = savedCsv[0].split("\n");
     expect(lines).toHaveLength(52);
     expect(lines[51]).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(lines[0]).toContain(`"Device ID","Device name"`);
+    expect(lines[1]).toContain(`"DRX-AAA","Front till"`);
+    expect(lines[2]).toContain(`"DRX-BBB","Unnamed device"`);
+    expect(lines[3]).toContain(`"",""`);
   });
 
   it("writes nothing and reports zero when no row matches", async () => {
@@ -70,5 +75,14 @@ describe("admin list exports fetch every matching row, not the visible page", ()
     expect(urls.map((url) => url.pathname)).toEqual(["/admin/users/export", "/admin/users/export", "/admin/users/export"]);
     expect(urls.every((url) => url.searchParams.get("account_type") === "owners")).toBe(true);
     expect(savedCsv[0].split("\n")).toHaveLength(4);
+  });
+});
+
+describe("listExportError", () => {
+  it("tells the admin to wait when the export is rate limited and gives a generic retry otherwise", async () => {
+    const { listExportError } = await import("@/lib/admin-list-export");
+
+    expect(listExportError({ response: { status: 429 } })).toMatch(/wait a minute/i);
+    expect(listExportError(new Error("boom"))).toBe("The export failed. Try again.");
   });
 });

@@ -1524,7 +1524,11 @@ filters, not the visible page: `exportAllStores`/`exportAllUsers`
 `GET admin/{stores,users}/export` 50 rows at a time through
 `fetchAllListRows` (`lib/admin-list-export.ts`), building the query with the
 same `adminStoresQuery`/`buildUsersQuery` the list hooks use, then write the CSV
-with `escapeCsvCell`. N is the list's `meta.total`.
+with `escapeCsvCell`. N is the list's `meta.total`. The stores CSV pairs
+`Device ID` with `Device name` (`device_label`, else "Unnamed device"). A 429
+toasts "wait a minute" (`listExportError`). **Platform admins and agents lost
+the export:** before A-505 they could download their visible page; the button
+is now hidden for them because the export endpoints are super admin only.
 
 **Row menus clear the admin header (A-506).** The Store Fleet row menu
 (`store-row-actions.tsx`) and the users table menu spread

@@ -41,6 +41,18 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
+#### A-507. `laravel-server/` — the admin revenue plan breakdown adds payment amounts across currencies
+
+- **Found:** 2026-12-24, phase 3 review of the stores-and-users fixes.
+- **What's wrong:** `AdminRevenueService::planTierTotals()` sums `payment_transactions.amount` per plan with no `currency` grouping. Since A-500, manual activations on XAF stores record XAF, so a Pro total can add FCFA to naira.
+- **Fix, if wanted:** group by `currency` as `CurrencyTotals::fromPairs` does and render one line per currency. Belongs with A-501.
+
+#### A-510. `laravel-server/` + `web/` — for a multi-store or staff account, the activate dialog's currency can differ from the one recorded
+
+- **Found:** 2026-12-24, phase 3 review.
+- **What's wrong:** the user-path activation records `$user->store?->currency` (an unordered `hasOne`), the worklist row uses `$owner->stores->first()`, and the users row uses `displayStore` (which falls back to the employer store). For an owner with an NGN and an XAF branch the label and the recorded currency can disagree; for a staff user the dialog shows the employer's FCFA while NGN is recorded.
+- **Fix, if wanted:** resolve one "billing store" per owner (oldest owned store) in one helper and use it in all three places.
+
 #### A-501. `laravel-server/` + `web/` — a manual plan activation's referral reward treats the paid amount as naira whatever the store's currency
 
 - **Found:** 2026-12-24, fixing A-500.
@@ -227,6 +239,18 @@ suggested tackle order rather than a strict ranking.
 - **Fix:** read what `deletePurchaseOrder` removes, then either refuse to delete an order that has any receipt (the safest rule) or delete the order together with its batches and movements, with a test either way.
 
 ### Tier 3 — sync reliability, observability, latent hazards
+
+#### A-508. `laravel-server/` — an impersonation end row is filed against the admin's latest session, not the one that ended
+
+- **Found:** 2026-12-24, phase 3 review.
+- **What's wrong:** `AdminStoreService::endImpersonation()` copies the `store_id` of the admin's most recent `ADMIN_IMPERSONATION`. An admin who impersonates store A, then store B in another tab, then ends A's session gets an end row on B.
+- **Fix, if wanted:** carry the store id (or a session id) in the restore request, or key it on the impersonation token.
+
+#### A-509. `laravel-server/` — unsuspend has no tiebreak or lock, and a multi-store owner can be reactivated while another branch stays suspended
+
+- **Found:** 2026-12-24, phase 3 review.
+- **What's wrong:** `StoreSuspensionService` reads the latest `ACCOUNT_SUSPENSION` with `latest()` only (no id tiebreak) and takes no `lockForUpdate`, so a concurrent suspend and unsuspend can compute the flag from stale state. For an owner of stores A and B: suspend A deactivates the owner, suspend B records `owner_deactivated: false`, unsuspend A reactivates the owner while B is still suspended (B stays blocked by its own status, as before the fix). Untested.
+- **Fix, if wanted:** lock the store and owner rows, add `orderByDesc('id')`, and decide whether the owner should stay off while any of their stores is suspended.
 
 #### A-483. both — a pushed `DELETE` of a stock batch that has movements can never apply (seen after undoing a product import), so the till shows "pending sync" for ever
 

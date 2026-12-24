@@ -3464,9 +3464,11 @@ the list reads: `operating_status`, `sync_level`, `needs_rank`,
 `computed_at`, all written from PHP `now()` in UTC. The list and its counts must
 read only this table, never the live functions per row (about 20 queries a
 store). `StoreStatusSnapshotWriter` writes it: `refresh()`, `refreshForOwner()`
-(every store of the owner, archived included), `refreshIfDue()` (no row, older
-than `refresh_throttle_minutes` (5), or the caller's "stuck now" differs from
-`stuck_changes > 0`).
+(every store of the owner, archived included), `refreshIfDue()` (no row, or
+older than `refresh_throttle_minutes` (5)). There is deliberately no "stuck
+flipped" bypass: one device's incoming queue state compared with the
+store-wide count refreshed on every push from a healthy till beside a stuck
+one, so a newly stuck store reaches the list up to 5 minutes late instead.
 
 `needs_rank`, smallest first: 1 = Sync failing; 2 = Quiet, the owner
 `in_grace` or `lapsed` (`SubscriptionService::effectiveSubscriptionWithState`),
@@ -3485,8 +3487,8 @@ failing refresh is logged and never fails the write that caused it (a rolled
 back transaction refreshes nothing):
 
 - After a push: `SyncActivityRecorder::refreshStoreStatus()` runs after the
-  fingerprints, outside the push transaction, calling `refreshIfDue()` with
-  "stuck now" from the incoming `queue_state`. Its own try/catch keeps the push
+  fingerprints, outside the push transaction, calling `refreshIfDue()`. Its
+  own try/catch keeps the push
   response unchanged if the writer throws (the push's outer catch would
   otherwise turn it into a 500).
 - After `DELETE …/{stock-divergence,table-agreement}/{deviceId}`.

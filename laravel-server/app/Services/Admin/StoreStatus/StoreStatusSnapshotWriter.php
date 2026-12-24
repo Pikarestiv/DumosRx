@@ -56,12 +56,11 @@ class StoreStatusSnapshotWriter
         return $stores->count();
     }
 
-    public function refreshIfDue(string $storeId, ?bool $stuckNow = null): bool
+    public function refreshIfDue(string $storeId): bool
     {
         $snapshot = StoreStatusSnapshot::find($storeId);
         $due = $snapshot === null
-            || $snapshot->computed_at->lte(now()->subMinutes((int) config('store_status.refresh_throttle_minutes')))
-            || ($stuckNow !== null && $stuckNow !== $snapshot->stuck_changes > 0);
+            || $snapshot->computed_at->lte(now()->subMinutes((int) config('store_status.refresh_throttle_minutes')));
 
         $store = $due ? Store::withTrashed()->find($storeId) : null;
 

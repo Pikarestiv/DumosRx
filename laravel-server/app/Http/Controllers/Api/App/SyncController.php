@@ -655,7 +655,7 @@ class SyncController extends Controller
 
             $activity->recordStockFingerprint($request, $currentUser, $currentStoreId);
             $activity->recordTableFingerprint($request, $currentUser, $currentStoreId);
-            $activity->refreshStoreStatus($request, $currentStoreId);
+            $activity->refreshStoreStatus($currentStoreId);
 
             return response()->json([
                 'success' => true,

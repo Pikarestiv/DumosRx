@@ -180,21 +180,18 @@ class StoreStatusSnapshotWriterTest extends TestCase
     }
 
     #[Test]
-    public function a_due_refresh_waits_five_minutes_unless_stuck_flips(): void
+    public function a_due_refresh_waits_five_minutes(): void
     {
         $store = $this->store($this->owner());
 
         $this->assertTrue($this->writer()->refreshIfDue($store->id));
-        Carbon::setTestNow(now()->addMinutes(4));
+        Carbon::setTestNow(now()->addMinutes(4)->addSeconds(59));
         $this->assertFalse($this->writer()->refreshIfDue($store->id));
-        $this->assertFalse($this->writer()->refreshIfDue($store->id, false));
         $this->assertSame('2026-12-24 12:00:00', DB::table('store_status_snapshots')->value('computed_at'));
 
-        $this->assertTrue($this->writer()->refreshIfDue($store->id, true));
-        $this->assertSame('2026-12-24 12:04:00', DB::table('store_status_snapshots')->value('computed_at'));
-
-        Carbon::setTestNow(now()->addMinutes(5));
+        Carbon::setTestNow(now()->addSecond());
         $this->assertTrue($this->writer()->refreshIfDue($store->id));
+        $this->assertSame('2026-12-24 12:05:00', DB::table('store_status_snapshots')->value('computed_at'));
         $this->assertFalse($this->writer()->refreshIfDue((string) Str::uuid()));
     }
 

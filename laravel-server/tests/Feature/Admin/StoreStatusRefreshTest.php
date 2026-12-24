@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\DeviceQueueReport;
 use App\Models\DeviceStockReport;
 use App\Models\Store;
 use App\Models\StoreStatusSnapshot;
@@ -57,10 +58,10 @@ class StoreStatusRefreshTest extends TestCase
         ]);
     }
 
-    private function push(array $queueState = ['queue_depth' => 0])
+    private function push(array $queueState = ['queue_depth' => 0], string $deviceId = 'DRX-TILL-1')
     {
         return $this->actingAs($this->owner)
-            ->withHeaders(['X-Device-Id' => 'DRX-TILL-1'])
+            ->withHeaders(['X-Device-Id' => $deviceId])
             ->postJson('/api/v1/app/sync/push', ['setup' => true, 'changes' => [], 'queue_state' => $queueState]);
     }
 
@@ -94,26 +95,41 @@ class StoreStatusRefreshTest extends TestCase
     }
 
     #[Test]
-    public function a_push_refreshes_the_snapshot_at_most_every_five_minutes_unless_stuck_flips(): void
+    public function a_push_refreshes_the_snapshot_at_most_every_five_minutes(): void
     {
         StoreStatusSnapshot::query()->delete();
+        $stuck = ['queue_depth' => 3, 'stuck' => [['table_name' => 'sales', 'record_id' => 's1', 'attempts' => 6, 'reason' => 'forbidden']]];
 
         $this->push()->assertOk();
         $this->assertSame('2026-12-24 12:00:00', $this->computedAt());
         $this->assertSame('setting_up', StoreStatusSnapshot::find($this->store->id)?->operating_status);
 
         Carbon::setTestNow(now()->addMinutes(2));
-        $this->push()->assertOk();
+        $this->push($stuck)->assertOk();
         $this->assertSame('2026-12-24 12:00:00', $this->computedAt());
 
-        Carbon::setTestNow(now()->addMinute());
-        $this->push(['queue_depth' => 3, 'stuck' => [['table_name' => 'sales', 'record_id' => 's1', 'attempts' => 6, 'reason' => 'forbidden']]])->assertOk();
-        $this->assertSame('2026-12-24 12:03:00', $this->computedAt());
+        Carbon::setTestNow(now()->addMinutes(3));
+        $this->push($stuck)->assertOk();
+        $this->assertSame('2026-12-24 12:05:00', $this->computedAt());
         $this->assertSame([1, 'sync_failing'], [StoreStatusSnapshot::find($this->store->id)?->stuck_changes, StoreStatusSnapshot::find($this->store->id)?->operating_status]);
+    }
 
-        Carbon::setTestNow(now()->addMinutes(5));
-        $this->push(['queue_depth' => 3, 'stuck' => [['table_name' => 'sales', 'record_id' => 's1', 'attempts' => 7, 'reason' => 'forbidden']]])->assertOk();
-        $this->assertSame('2026-12-24 12:08:00', $this->computedAt());
+    #[Test]
+    public function a_healthy_till_beside_a_stuck_one_does_not_refresh_on_every_push(): void
+    {
+        DeviceQueueReport::create([
+            'store_id' => $this->store->id, 'device_id' => 'DRX-BROKEN', 'queue_depth' => 2,
+            'stuck_count' => 2, 'stuck_items' => [], 'reported_at' => now()->subDays(6),
+        ]);
+        app(StoreStatusSnapshotWriter::class)->refresh($this->store);
+        $this->assertSame(2, StoreStatusSnapshot::find($this->store->id)?->stuck_changes);
+
+        foreach (range(1, 5) as $push) {
+            Carbon::setTestNow(now()->addSeconds(30));
+            $this->push(['queue_depth' => 0, 'stuck' => []], 'DRX-HEALTHY')->assertOk();
+        }
+
+        $this->assertSame('2026-12-24 12:00:00', $this->computedAt());
     }
 
     #[Test]
@@ -125,7 +141,7 @@ class StoreStatusRefreshTest extends TestCase
         {
             public function __construct() {}
 
-            public function refreshIfDue(string $storeId, ?bool $stuckNow = null): bool
+            public function refreshIfDue(string $storeId): bool
             {
                 throw new RuntimeException('snapshot table is down');
             }

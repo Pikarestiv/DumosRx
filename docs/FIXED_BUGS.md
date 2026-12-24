@@ -1,3 +1,9 @@
+### A-496 — monospace text on the web admin (device IDs, slug, `Field mono` rows) fell back to Times in Chrome and Edge
+- **Fixed:** 2026-12-24, web (`web/app/globals.css`), from the stores-and-users redesign audit.
+- **Was:** `--font-mono: var(--font-mono, SFMono-Regular, ui-monospace)` referenced itself (nothing else defines it), so the fallback was used, and that list had no generic `monospace`. Chrome on macOS rendered it at the exact width of the default serif.
+- **Now:** `--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`, the same stack `client/app/globals.css` already uses. In Chrome on macOS the new stack measures as Menlo.
+- **Coverage:** `web/__tests__/globals-font-stacks.test.ts`.
+
 ### A-495 — a forced password reset stored the plaintext temporary password in the user's in-app notification and its audit row
 - **Fixed:** 2026-12-24, server (`AdminUserService::forcePasswordReset`), from the stores-and-users redesign audit.
 - **Was:** `POST /admin/users/{id}/reset-password` passed `"Your temporary password is: {$tempPassword}"` to `notifyUser()`, which wrote it to `notifications.message`, logged it in the `ADMIN_NOTIFICATION` activity row's `description` (the leak A-130 closed on `PASSWORD_RESET_FORCE` only) and emailed it a second time.

@@ -2390,6 +2390,9 @@ the fonts now ship inside the build. Nothing requests `fonts.googleapis.com` or
 `fonts.gstatic.com`, at build time or in the browser (`web/out` and `client/out`
 contain neither host). To change a font, drop a new woff2 into `app/fonts/` and
 update the `localFont` call; do not reintroduce `next/font/google`.
+`--font-mono` in `app/globals.css` is a plain system stack ending in the
+generic `monospace` (no webfont); never point it back at `var(--font-mono)`,
+which is a cycle and dropped `font-mono` text to Times (A-496).
 
 ## Storefront plans in web (Pro/Enterprise split, 2026-11-24)
 

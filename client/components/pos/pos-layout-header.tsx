@@ -6,8 +6,6 @@ import { CalculatorButton } from "./calculator/calculator-button";
 import { SyncIndicator } from "@/components/dashboard/sync-indicator";
 import {
   ChevronLeft,
-  Maximize,
-  Minimize,
   Search,
   FileClock,
   Scan,
@@ -22,8 +20,7 @@ import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { APP_NAME } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { TransferStockDialog } from "@/components/stock-batch/transfer-stock-dialog";
-import { useState, useEffect } from "react";
-import { usePosFullscreenStore } from "@/lib/hooks/use-pos-fullscreen";
+import { useState } from "react";
 
 interface POSLayoutHeaderProps {
   searchTerm: string;
@@ -61,24 +58,11 @@ export function POSLayoutHeader({
     canManageMultiStore &&
     availableStores.length > 1;
   const [isTransferOpen, setIsTransferOpen] = useState(false);
-  const isFullscreen = usePosFullscreenStore((s) => s.isFullscreen);
-  const setFullscreen = usePosFullscreenStore((s) => s.setFullscreen);
   // Pulses until the user types something for the first time this visit — the point's made the moment they engage with it.
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-pos-layout-header-tsx-L77
   const [hasTypedInSearch, setHasTypedInSearch] = useState(false);
   if (searchTerm !== "" && !hasTypedInSearch) setHasTypedInSearch(true);
   const showSearchGlow = !hasTypedInSearch;
-
-  // Keeps the store (and therefore the sidebar) in sync when fullscreen is exited some way other than this button - Esc, the…
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-pos-pos-layout-header-tsx-L94
-  useEffect(() => {
-    const handleChange = () => setFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", handleChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", handleChange);
-      setFullscreen(false);
-    };
-  }, [setFullscreen]);
 
   return (
     <header data-pos-header="" className="h-auto min-h-16 py-3 bg-background flex items-center px-4 sm:px-6 sticky top-0 z-10 shrink-0 border-b border-border/50">
@@ -157,34 +141,6 @@ export function POSLayoutHeader({
       <div className="flex items-center gap-2 sm:gap-3 ml-auto">
         <SyncIndicator variant="badge" />
         <CalculatorButton />
-
-        {/* Fullscreen toggle (Desktop only): — docs/CLIENT_COMMENTS.md#block-components-pos-pos-layout-header-tsx-L180 */}
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-          aria-pressed={isFullscreen}
-          className="h-10 w-10 shrink-0 rounded-xl border-border/50 bg-background text-muted-foreground hover:text-accent-foreground hidden lg:flex"
-          onClick={() => {
-            if (!document.fullscreenElement) {
-              document.documentElement
-                .requestFullscreen()
-                .then(() => setFullscreen(true))
-                .catch(() => {});
-            } else {
-              document
-                .exitFullscreen()
-                .then(() => setFullscreen(false))
-                .catch(() => {});
-            }
-          }}
-        >
-          {isFullscreen ? (
-            <Minimize className="h-4 w-4" />
-          ) : (
-            <Maximize className="h-4 w-4" />
-          )}
-        </Button>
 
         {/* Request Stock from Another Store: — docs/CLIENT_COMMENTS.md#block-components-pos-pos-layout-header-tsx-L210 */}
         {canRequestTransfer && (

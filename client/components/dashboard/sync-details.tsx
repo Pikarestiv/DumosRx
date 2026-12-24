@@ -96,7 +96,7 @@ export function SyncPillDetails({
       <p className="font-bold">{summary.headline.title}</p>
       <p className="leading-relaxed text-muted-foreground">{summary.headline.sentence}</p>
       {lastSyncLabel && <p className="text-muted-foreground">Last synced {lastSyncLabel}</p>}
-      {canSync && <p className="font-medium text-foreground">Click the pill to sync now.</p>}
+      {canSync && <p className="font-medium text-foreground">Tap or click the pill to sync now.</p>}
       {canOpenSettings ? (
         <Link
           href={DATA_SYNC_ROUTE}

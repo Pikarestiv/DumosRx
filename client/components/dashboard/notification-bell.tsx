@@ -28,6 +28,7 @@ import { useOnlineOrdersModal } from "@/lib/store/use-online-orders-modal";
 import { useIsTouchDevice } from "@/lib/hooks/use-is-touch-device";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useBroadcasts } from "@/lib/hooks/use-broadcasts";
+import { useNewNotificationChime } from "@/lib/hooks/use-new-notification-chime";
 import { NotificationDetailModal } from "./notification-detail-modal";
 import { queryKeys } from "@/lib/query-keys";
 import { usePayablesDue } from "@/lib/hooks/use-payables-due";
@@ -82,15 +83,16 @@ export function NotificationBell() {
   const { storeProfile } = useStore();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: broadcastsData } = useBroadcasts(storeProfile?.id);
+  const { data: broadcastsData, isFetched: broadcastsFetched } = useBroadcasts(storeProfile?.id);
   const payablesDue = usePayablesDue();
-  const { data: cloudNotifications = [] } = useQuery({
+  const cloudEnabled = !!user && !!isCloudLinked;
+  const { data: cloudNotifications = [], isFetched: cloudFetched } = useQuery({
     ...queryKeys.notifications.all(storeProfile?.id),
     queryFn: async () => {
       const data = await apiClient.getNotifications();
       return Array.isArray(data) ? (data as NotificationItem[]) : [];
     },
-    enabled: !!user && !!isCloudLinked,
+    enabled: cloudEnabled,
     refetchInterval: 60000,
   });
   const readBroadcastsStorageKey = storeProfile?.id
@@ -165,7 +167,13 @@ export function NotificationBell() {
     }
   };
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const unreadNotifications = notifications.filter((n) => !n.isRead);
+  const unreadCount = unreadNotifications.length;
+  useNewNotificationChime({
+    ids: unreadNotifications.map((n) => n.id),
+    ready: hydrated && broadcastsFetched && payablesDue !== undefined && (!cloudEnabled || cloudFetched),
+    storeId: storeProfile?.id ?? null,
+  });
 
   const handleMarkAllAsRead = async () => {
     const unreadBroadcastIds = notifications

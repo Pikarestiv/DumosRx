@@ -66,6 +66,22 @@ export const SETTINGS_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Open Appearance",
   },
   {
+    id: "notification-chime",
+    title: "One switch for every notification chime",
+    description:
+      "Settings > Appearance > Notifications sets whether this device chimes for new online orders and new notifications in the bell. Turn it off for a quiet till; popups and badges still show.",
+    permission: [],
+    href: "/settings/appearance",
+    actionLabel: "Open Appearance",
+  },
+  {
+    id: "sync-pill-touch-details",
+    title: "Read the sync details on an iPad",
+    description:
+      "Tap the i next to the sync pill at the bottom of the sidebar, or press and hold the pill, to keep its details open. Tap outside or tap i again to close them; a quick tap on the pill still syncs.",
+    permission: [],
+  },
+  {
     id: "devices-per-branch",
     title: "See every device and the branch it works as",
     description:

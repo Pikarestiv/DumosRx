@@ -4,15 +4,14 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { usePendingOnlineOrdersQuery } from "@/lib/hooks/use-online-orders";
-import { useOnlineOrderChime } from "@/lib/store/use-online-order-chime";
 import { useOnlineOrdersModal } from "@/lib/store/use-online-orders-modal";
-import { describeNewOrders, playOnlineOrderChime, takeNewOrders } from "@/lib/online-orders/alerts";
+import { describeNewOrders, takeNewOrders } from "@/lib/online-orders/alerts";
+import { playNotificationChime } from "@/lib/notifications/chime";
 import { resumeOwnFulfilments } from "@/lib/online-orders/recovery";
 import { resolvePendingComplete } from "@/lib/online-orders/fulfilment";
 
 export function useOnlineOrderAlerts(): void {
   const { pending, awaitingSale, storeId, dataUpdatedAt } = usePendingOnlineOrdersQuery();
-  const chimeEnabled = useOnlineOrderChime((s) => s.chimeEnabled);
   const { onOpen } = useOnlineOrdersModal();
   const pathname = usePathname();
   const resuming = useRef(false);
@@ -25,8 +24,7 @@ export function useOnlineOrderAlerts(): void {
       duration: 15_000,
       action: { label: "View", onClick: () => onOpen(fresh.length === 1 ? fresh[0].id : null) },
     });
-    if (chimeEnabled) playOnlineOrderChime();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one alert per fresh poll, not per chime toggle
+    playNotificationChime("online_order");
   }, [storeId, dataUpdatedAt, pending, onOpen]);
 
   useEffect(() => {

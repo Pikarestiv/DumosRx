@@ -41,29 +41,3 @@ export function describeNewOrders(orders: OnlineOrder[]): string {
   }
   return `${orders.length} new online orders`;
 }
-
-type AudioContextCtor = typeof AudioContext;
-
-export function playOnlineOrderChime(): void {
-  try {
-    const Ctor = (window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext) as AudioContextCtor | undefined;
-    if (!Ctor) return;
-    const ctx = new Ctor();
-    const gain = ctx.createGain();
-    gain.connect(ctx.destination);
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.9);
-    [880, 1318.5].forEach((frequency, i) => {
-      const tone = ctx.createOscillator();
-      tone.frequency.value = frequency;
-      tone.connect(gain);
-      tone.start(ctx.currentTime + i * 0.18);
-      tone.stop(ctx.currentTime + 0.9);
-    });
-    void ctx.resume().catch(() => undefined);
-    setTimeout(() => void ctx.close().catch(() => undefined), 1500);
-  } catch {
-    return;
-  }
-}

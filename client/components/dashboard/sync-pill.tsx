@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Info } from "lucide-react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import type { SyncSummaryState } from "@/lib/hooks/use-sync-summary";
 import type { HeadlineTone } from "@/lib/utils/sync-headline";
 import { SyncStateIcon } from "./sync-tone";
 import { SyncPillDetails } from "./sync-details";
+import { LONG_PRESSABLE_CLASS, useLongPress } from "@/hooks/use-long-press";
 
 const HOVER_OPEN_MS = 1000;
 const HOVER_CLOSE_MS = 150;
@@ -38,6 +39,8 @@ export function SyncPill({
   onSyncNow: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const infoButton = useRef<HTMLButtonElement | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const canOpenSettings = useHasPermission(SETTINGS_TAB_PERMISSIONS["data-sync"]);
   const { headline } = summary;
@@ -49,17 +52,26 @@ export function SyncPill({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setOpen(next), delay);
   };
+  const hover = (e: PointerEvent, next: boolean, delay: number) => {
+    if (e.pointerType !== "touch" && !pinned) schedule(next, delay);
+  };
+  const setPinnedOpen = (next: boolean) => {
+    if (timer.current) clearTimeout(timer.current);
+    setPinned(next);
+    setOpen(next);
+  };
+  const longPress = useLongPress(() => setPinnedOpen(true));
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
   return (
     <div className="px-2 pb-1">
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : setPinnedOpen(false))}>
         <div
           className="relative"
-          onPointerEnter={() => schedule(true, HOVER_OPEN_MS)}
-          onPointerLeave={() => schedule(false, HOVER_CLOSE_MS)}
+          onPointerEnter={(e) => hover(e, true, HOVER_OPEN_MS)}
+          onPointerLeave={(e) => hover(e, false, HOVER_CLOSE_MS)}
         >
           <PopoverAnchor asChild>
             <button
@@ -70,9 +82,11 @@ export function SyncPill({
               aria-busy={isSyncInProgress}
               aria-disabled={busy || undefined}
               onClick={onSyncNow}
-              onFocus={() => schedule(true, HOVER_OPEN_MS)}
-              onBlur={() => schedule(false, HOVER_CLOSE_MS)}
+              onFocus={() => !pinned && schedule(true, HOVER_OPEN_MS)}
+              onBlur={() => !pinned && schedule(false, HOVER_CLOSE_MS)}
+              {...longPress}
               className={cn(
+                LONG_PRESSABLE_CLASS,
                 "group relative w-full text-left border rounded-xl transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isImpersonating ? "cursor-not-allowed opacity-70" : isSyncInProgress ? "cursor-progress" : "cursor-pointer",
                 collapsed ? "p-2 border-transparent hover:bg-sidebar-accent" : cn("p-2.5", tone.surface),
@@ -118,10 +132,12 @@ export function SyncPill({
           </PopoverAnchor>
           <button
             type="button"
+            ref={infoButton}
             aria-label="Sync details"
+            aria-haspopup="dialog"
             aria-expanded={open}
             tabIndex={collapsed ? -1 : 0}
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => setPinnedOpen(!(open && pinned))}
             className={cn(
               "absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md text-sidebar-foreground/60 transition-[color,opacity] hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               collapsed && "pointer-events-none opacity-0",
@@ -133,8 +149,12 @@ export function SyncPill({
             side="right"
             align="end"
             className="w-60 bg-background/95 backdrop-blur-sm border shadow-sm"
-            onPointerEnter={() => schedule(true, 0)}
-            onPointerLeave={() => schedule(false, HOVER_CLOSE_MS)}
+            collisionPadding={8}
+            onPointerEnter={(e) => hover(e, true, 0)}
+            onPointerLeave={(e) => hover(e, false, HOVER_CLOSE_MS)}
+            onInteractOutside={(e) => {
+              if (infoButton.current?.contains(e.target as Node)) e.preventDefault();
+            }}
             onOpenAutoFocus={(e) => {
               if (!document.activeElement?.matches('[aria-label="Sync details"]')) e.preventDefault();
             }}

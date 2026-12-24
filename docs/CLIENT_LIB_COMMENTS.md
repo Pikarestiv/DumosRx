@@ -4204,18 +4204,6 @@ sales with three correlated subqueries per row and nothing outside that
 tab consumes it, so leave this false while it isn't showing. Defaults to
 true, so a caller with no tab context keeps the old behaviour.
 
-### hooks-use-pos-fullscreen-ts-L3
-
-`client/lib/hooks/use-pos-fullscreen.ts:3`
-
-Whether the POS screen is in its "fullscreen" focus mode (browser
-Fullscreen API active + the app's own sidebar hidden). Deliberately not
-persisted: fullscreen never survives a reload/navigation on its own (the
-browser exits it), so a stale "true" here would hide the sidebar with no
-way back in until the toggle is clicked again. Session-only, shared
-between POSLayoutHeader (which drives it) and DashboardLayout (which
-reads it to hide the sidebar).
-
 ### hooks-use-pos-payment-helpers-ts-L26
 
 `client/lib/hooks/use-pos-payment-helpers.ts:26`

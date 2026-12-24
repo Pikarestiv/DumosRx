@@ -8361,22 +8361,6 @@ from searchTerm itself so clearing a search later in the session
 (typed something, cleared it, about to search again) doesn't bring the
 pulse back.
 
-## line-components-pos-pos-layout-header-tsx-L94
-
-`client/components/pos/pos-layout-header.tsx:78`
-
-Keeps the store (and therefore the sidebar) in sync when fullscreen is
-exited some way other than this button - Esc, the browser's own exit
-control, or leaving the POS route entirely.
-
-## block-components-pos-pos-layout-header-tsx-L180
-
-`client/components/pos/pos-layout-header.tsx:162`
-
-Fullscreen toggle (Desktop only): also hides the app sidebar so
-the checkout screen actually gets the full viewport, not just
-browser chrome-free.
-
 ## block-components-pos-pos-layout-header-tsx-L210
 
 `client/components/pos/pos-layout-header.tsx:190`

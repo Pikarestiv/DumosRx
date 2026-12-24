@@ -166,12 +166,16 @@ export function ReportTableView({
                   role="cell"
                   className={cn(
                     "px-3 py-2",
-                    wideColumns.includes(column) ? "line-clamp-2" : "truncate",
+                    !wideColumns.includes(column) && "truncate",
                     rightAligned.includes(column) && "text-right tabular-nums",
                   )}
                   title={cellText(row[column])}
                 >
-                  {formatCell(column, row[column])}
+                  {wideColumns.includes(column) ? (
+                    <div className="line-clamp-2 overflow-hidden">{formatCell(column, row[column])}</div>
+                  ) : (
+                    formatCell(column, row[column])
+                  )}
                 </div>
               ))}
             </div>

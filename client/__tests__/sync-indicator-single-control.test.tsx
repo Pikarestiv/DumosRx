@@ -177,7 +177,7 @@ describe("SyncIndicator as one Sync now control", () => {
 
     const link = detailsLink();
     expect(link?.getAttribute("href")).toBe("/settings/data-sync");
-    expect(document.body.textContent).toContain("Click the pill to sync now.");
+    expect(document.body.textContent).toContain("Tap or click the pill to sync now.");
 
     await act(async () => {
       link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));

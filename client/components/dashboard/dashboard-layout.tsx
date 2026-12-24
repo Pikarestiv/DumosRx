@@ -32,7 +32,6 @@ import {
 import { useKeyboardViewport } from "@/lib/hooks/use-keyboard-viewport";
 import { useNumberInputWheelGuard } from "@/lib/hooks/use-number-input-wheel-guard";
 import { useSidebarPeekPreference } from "@/lib/hooks/use-sidebar-peek-preference";
-import { usePosFullscreenStore } from "@/lib/hooks/use-pos-fullscreen";
 import { useIsTouchDevice } from "@/lib/hooks/use-is-touch-device";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
 import {
@@ -136,8 +135,6 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
   }, [pathname]);
 
   const isPosRoute = pathname.startsWith("/pos");
-  const posFullscreen = usePosFullscreenStore((s) => s.isFullscreen);
-  const isPosFullscreen = isPosRoute && posFullscreen;
   // Create Purchase Order gets a POS-style full-screen takeover, but only on mobile (<lg).
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-dashboard-dashboard-layout-tsx-L150
   const isCreatePORoute = isOrderScreenRoute(pathname);
@@ -217,7 +214,7 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
       </a>
       <DashboardLockOverlay />
 
-      {!isSettingsRoute && !isPosFullscreen && (
+      {!isSettingsRoute && (
         <DashboardSidebar
           onOpenFeedback={() => setFeedbackOpen(true)}
           collapsed={effectiveCollapsed}
@@ -251,7 +248,7 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
       <div
         className={cn(
           "flex flex-col overflow-hidden transition-all duration-300",
-          isSettingsRoute || isPosFullscreen
+          isSettingsRoute
             ? ""
             : contentCollapsed
               ? "lg:pl-[68px]"

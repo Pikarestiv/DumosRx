@@ -1466,7 +1466,10 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
 - **`reset-password-dialog.tsx` sends a reset link; it never shows a password
   (A-497).** On success it toasts "Reset link sent to <email>" from the
   response's `email` and closes. The response's `temp_password` is always
-  `null` now; do not bring back a copy-the-password screen. A 422 (user has no
+  `null` now; do not bring back a copy-the-password screen. The recipient wording
+  follows the target: `is_store_owner` "the owner", else a `store_id` "this
+  staff member", else "them". Because the old password stays valid until the
+  link is used, the copy points to Deactivate Account for a compromised login. A 422 (user has no
   email) surfaces the server message in the error toast. Server side:
   `laravel-server/AGENTS.md` "Admin "New password": a reset link, never a
   password".

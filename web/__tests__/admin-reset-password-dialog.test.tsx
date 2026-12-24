@@ -19,28 +19,30 @@ const owner: AdminUser = {
   role: "Store Owner",
   role_slug: "store_owner",
   status: "Active",
+  is_store_owner: true,
+  store_id: "store-nest-agidi",
 };
 
-function Harness({ onOpenChange, setSelectedUser }: { onOpenChange: (open: boolean) => void; setSelectedUser: (u: AdminUser | null) => void }) {
+function Harness({ target, onOpenChange, setSelectedUser }: { target: AdminUser; onOpenChange: (open: boolean) => void; setSelectedUser: (u: AdminUser | null) => void }) {
   const mutation = useResetUserPasswordMutation();
   return (
     <ResetPasswordDialog
       isOpen
       onOpenChange={onOpenChange}
-      selectedUser={owner}
+      selectedUser={target}
       setSelectedUser={setSelectedUser}
       resetPasswordMutation={mutation}
     />
   );
 }
 
-function renderDialog() {
+function renderDialog(target: AdminUser = owner) {
   const onOpenChange = vi.fn();
   const setSelectedUser = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <Harness onOpenChange={onOpenChange} setSelectedUser={setSelectedUser} />
+      <Harness target={target} onOpenChange={onOpenChange} setSelectedUser={setSelectedUser} />
     </QueryClientProvider>,
   );
   return { onOpenChange, setSelectedUser };
@@ -59,6 +61,22 @@ describe("admin New password dialog", () => {
     expect(screen.getByText(/Sends the owner a link to choose a new one\./)).toBeInTheDocument();
     expect(screen.getByText("ada@nestagidi.com")).toBeInTheDocument();
     expect(screen.queryByText(/temporary password/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/current password keeps working until they use the link/i)).toBeInTheDocument();
+    expect(screen.getByText(/turn off their sign-in with Deactivate Account/)).toBeInTheDocument();
+  });
+
+  it("names a staff member as such", () => {
+    renderDialog({ ...owner, role: "Cashier", role_slug: "cashier", is_store_owner: false, store_id: "store-nest-agidi" });
+
+    expect(screen.getByText(/Sends this staff member a link to choose a new one\./)).toBeInTheDocument();
+    expect(screen.queryByText(/the owner/)).not.toBeInTheDocument();
+  });
+
+  it("addresses a platform account without calling it an owner", () => {
+    renderDialog({ ...owner, role: "Platform Admin", role_slug: "platform_admin", is_store_owner: false, store_id: null });
+
+    expect(screen.getByText(/Sends them a link to choose a new one\./)).toBeInTheDocument();
+    expect(screen.queryByText(/the owner|staff member/)).not.toBeInTheDocument();
   });
 
   it("sends the link, confirms the address and closes without showing any password", async () => {

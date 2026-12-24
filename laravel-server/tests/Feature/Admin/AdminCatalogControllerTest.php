@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\ActivityLog;
 use App\Models\Catalog\CatalogDecision;
 use App\Models\Catalog\CatalogObservation;
+use App\Models\Catalog\CatalogRun;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
@@ -68,6 +69,9 @@ class AdminCatalogControllerTest extends TestCase
             'merge variants' => ['postJson', '/variants/merge', ['absorbed_id' => '{variant24}', 'survivor_id' => '{variant12}']],
             'decision' => ['postJson', '/decisions', ['type' => 'ignore', 'observation' => ['store_id' => '{store}', 'store_product_id' => '{product}']]],
             'revert' => ['deleteJson', '/decisions/{decision}'],
+            'data' => ['getJson', '/data'],
+            'start run' => ['postJson', '/runs', ['action' => 'import_nafdac']],
+            'step run' => ['postJson', '/runs/{run}/step'],
         ];
     }
 
@@ -84,7 +88,9 @@ class AdminCatalogControllerTest extends TestCase
     {
         $decision = $this->decisions()->ignore($this->key($w['pack24']), $this->admin());
 
-        return $w + ['store' => $w['pack12']->store_id, 'product' => $w['pack12']->store_product_id, 'decision' => $decision->id];
+        $run = CatalogRun::create(['action' => 'rebuild', 'status' => 'succeeded', 'requested_by' => $this->admin(), 'started_at' => now()]);
+
+        return $w + ['store' => $w['pack12']->store_id, 'product' => $w['pack12']->store_product_id, 'decision' => $decision->id, 'run' => $run->id];
     }
 
     #[DataProvider('routes')]
@@ -120,6 +126,7 @@ class AdminCatalogControllerTest extends TestCase
         $this->assertCount(count(self::routes()), $routes);
         foreach ($routes as $route) {
             $this->assertContains('role:super_admin', $route->gatherMiddleware(), $route->uri());
+            $this->assertContains('can:manage,App\\Models\\Catalog\\CatalogProduct', $route->gatherMiddleware(), $route->uri());
         }
     }
 
@@ -290,7 +297,7 @@ class AdminCatalogControllerTest extends TestCase
         $this->as('super_admin');
         $this->decisions()->ignore($this->key($w['pack24']), $this->admin());
 
-        foreach (['', '/missing-counts', '/possible-matches', "/families/{$w['family']}"] as $path) {
+        foreach (['', '/missing-counts', '/possible-matches', "/families/{$w['family']}", '/data'] as $path) {
             $keys = $this->keysOf($this->getJson(self::BASE.$path)->assertOk()->json());
             foreach ($keys as $key) {
                 $this->assertDoesNotMatchRegularExpression('/price|cost|stock|quantity|selling/i', (string) $key, $path);

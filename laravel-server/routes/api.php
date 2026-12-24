@@ -267,6 +267,9 @@ Route::prefix('v1')->group(function () {
                     Route::post('/variants/{id}/archive', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'archiveVariant'])->whereUuid('id');
                     Route::post('/decisions', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'store']);
                     Route::delete('/decisions/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'destroy'])->whereUuid('id');
+                    Route::get('/data', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'data']);
+                    Route::post('/runs', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'start']);
+                    Route::post('/runs/{id}/step', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'step'])->whereUuid('id');
                 });
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');
                 Route::get('/users/{id}/permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('role:super_admin');

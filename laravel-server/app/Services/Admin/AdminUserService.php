@@ -521,16 +521,18 @@ class AdminUserService
             throw ValidationException::withMessages(['email' => 'This user has no email address, so a reset link cannot be sent.']);
         }
 
-        $this->resetLinkSender->send($user);
+        DB::transaction(function () use ($user) {
+            ActivityLog::create([
+                'user_id' => Auth::id(),
+                'store_id' => $user->stores()->orderBy('created_at')->value('id') ?? $user->store_id,
+                'action' => 'PASSWORD_RESET_FORCE',
+                'description' => "Sent a password reset link to user: {$user->email} ({$user->id})",
+            ]);
 
-        $this->notifyUser($id, 'An administrator sent you a link to choose a new password. Check your email; the link expires in 60 minutes.', 'Security Alert');
+            $this->notifyUser($user->id, 'An administrator sent you a link to choose a new password. Check your email; the link expires in 60 minutes.', 'Security Alert');
 
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'store_id' => $user->stores()->orderBy('created_at')->value('id') ?? $user->store_id,
-            'action' => 'PASSWORD_RESET_FORCE',
-            'description' => "Sent a password reset link to user: {$user->email} ({$user->id})",
-        ]);
+            $this->resetLinkSender->send($user);
+        });
 
         return ['email' => $user->email];
     }

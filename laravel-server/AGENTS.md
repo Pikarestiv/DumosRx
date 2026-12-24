@@ -657,6 +657,11 @@ password keeps working until they use the link.
   bucket shared with login, register, forgot-password and reset-password, so
   an admin's resets would lock their whole office or carrier-NAT IP out of
   signing in, and the target out of using their link.
+- One `DB::transaction` writes the `PASSWORD_RESET_FORCE` row, then the
+  notification, then issues the link, last. If any step throws, the token row
+  and (on the `database` queue) the queued mails roll back with the audit row,
+  so a link never goes out unaudited and an audit row never claims a link that
+  failed.
 - Response: `message`, `email`, and `temp_password: null`. The null field stays
   for older admin bundles, which read it and show nothing; it can be removed
   once no cached bundle predates A-497.

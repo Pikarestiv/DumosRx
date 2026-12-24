@@ -186,6 +186,36 @@ class AdminForcePasswordResetAuditTest extends TestCase
     }
 
     #[Test]
+    public function no_link_goes_out_when_the_audit_row_cannot_be_written(): void
+    {
+        Mail::fake();
+        [$owner] = $this->makeOwnerWithStore();
+        ActivityLog::creating(function (ActivityLog $log) {
+            if ($log->action === 'PASSWORD_RESET_FORCE') {
+                throw new \RuntimeException('audit insert failed');
+            }
+        });
+
+        $this->forceReset($owner)->assertStatus(500);
+
+        Mail::assertNotQueued(PasswordResetEmail::class);
+        $this->assertSame(0, DB::table('password_reset_tokens')->count());
+        $this->assertSame(0, Notification::where('user_id', $owner->id)->count());
+    }
+
+    #[Test]
+    public function a_failed_link_send_leaves_no_audit_row_claiming_it_was_sent(): void
+    {
+        [$owner] = $this->makeOwnerWithStore();
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('mail transport down'));
+
+        $this->forceReset($owner)->assertStatus(500);
+
+        $this->assertSame(0, ActivityLog::where('action', 'PASSWORD_RESET_FORCE')->count());
+        $this->assertSame(0, DB::table('password_reset_tokens')->count());
+    }
+
+    #[Test]
     public function admin_resets_do_not_spend_the_public_login_bucket(): void
     {
         Mail::fake();

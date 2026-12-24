@@ -42,10 +42,10 @@ class CatalogImportService
         $offset = (int) ($cursor['offset'] ?? 0);
 
         return $this->batch($import, 'suggestions', count($rows), function (CatalogImport $import, CatalogStrengthSanity $sanity) use ($rows, $offset, $budgetSeconds, $chunk): array {
+            $deadline = BatchResult::deadline($budgetSeconds);
             foreach (array_slice($rows, 0, $offset) as $row) {
                 $this->warm($sanity, $row);
             }
-            $deadline = BatchResult::deadline($budgetSeconds);
             $position = $offset;
             do {
                 foreach (array_slice($rows, $position, $chunk) as $row) {
@@ -63,11 +63,11 @@ class CatalogImportService
         $after = isset($cursor['after']) ? (int) $cursor['after'] : null;
 
         return $this->batch($import, 'nafdac', NafdacProduct::count(), function (CatalogImport $import, CatalogStrengthSanity $sanity) use ($after, $budgetSeconds, $chunk): array {
+            $deadline = BatchResult::deadline($budgetSeconds);
             if ($after !== null) {
                 NafdacProduct::where('greenbook_product_id', '<=', $after)->lazyById(1000, 'greenbook_product_id')
                     ->each(fn (NafdacProduct $row) => $this->warm($sanity, $this->nafdacRow($row)));
             }
-            $deadline = BatchResult::deadline($budgetSeconds);
             do {
                 $rows = NafdacProduct::query()->when($after !== null, fn ($q) => $q->where('greenbook_product_id', '>', $after))
                     ->orderBy('greenbook_product_id')->limit($chunk)->get();

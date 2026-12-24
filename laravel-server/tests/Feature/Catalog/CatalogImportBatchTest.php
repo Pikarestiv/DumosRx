@@ -151,6 +151,23 @@ class CatalogImportBatchTest extends TestCase
         $this->assertSame('completed', CatalogImport::sole()->status);
     }
 
+    public function test_the_time_spent_replaying_earlier_rows_counts_against_the_budget(): void
+    {
+        foreach ([10, 20, 30, 40] as $id) {
+            $this->nafdac($id, '250mg', '10x10');
+        }
+        $first = $this->service()->importNafdacBatch(null, null, 0, 1);
+        \Illuminate\Support\Facades\DB::listen(function ($query) {
+            if (str_contains($query->sql, '"greenbook_product_id" <= ?') && str_contains($query->sql, 'limit')) {
+                $this->travel(10)->seconds();
+            }
+        });
+
+        $second = $this->service()->importNafdacBatch(CatalogImport::sole(), $first->nextCursor, 5, 1);
+
+        $this->assertSame(20, $second->nextCursor['after']);
+    }
+
     public function test_an_empty_nafdac_table_finishes_in_one_batch(): void
     {
         $result = $this->service()->importNafdacBatch(null, null, 0);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -34,13 +34,18 @@ export default function StoresManagement() {
   const [isExporting, setIsExporting] = useState(false);
   const { filters, searchInput, setSearchInput, setFilters, setPage } = useStoreListFilters();
 
-  const { data: response, isLoading, isFetching, error, refetch } = useAdminStores(filters);
+  const { data: response, isLoading, isFetching, isPlaceholderData, error, refetch } = useAdminStores(filters);
   const { data: managers } = useAccountManagerCandidates({ enabled: isSuperAdmin });
   const actions = useStoreActions(() => void refetch());
 
   const storeList = response?.data ?? [];
   const meta = response?.meta;
-  const totals = isSuperAdmin && !TABS_WITHOUT_TOTALS.has(filters.tab) ? meta?.totals : undefined;
+  const totals = isSuperAdmin && !isPlaceholderData && !TABS_WITHOUT_TOTALS.has(filters.tab) ? meta?.totals : undefined;
+  const lastPage = isPlaceholderData ? undefined : meta?.last_page;
+
+  useEffect(() => {
+    if (lastPage && filters.page > lastPage) setPage(lastPage);
+  }, [lastPage, filters.page, setPage]);
   const managerOptions = isSuperAdmin ? (managers?.data ?? []) : null;
 
   const handleExport = async () => {

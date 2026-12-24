@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, within } from "@testing-library/react";
-import { asAdmin, fullMeta, nav, renderStores, resetStores, state, storeRow } from "./helpers/admin-stores";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { asAdmin, fullMeta, nav, renderStores, request, resetStores, state, storeRow } from "./helpers/admin-stores";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
@@ -117,6 +118,42 @@ describe("Stores list table", () => {
     expect(screen.queryByRole("columnheader", { name: "Sales, 30 days" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Stock at cost" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Total for/)).not.toBeInTheDocument();
+  });
+
+  it("keeps money and totals off screen for a non-super admin even if a server sent them", async () => {
+    asAdmin("platform_admin", ["view_platform_data"]);
+    renderStores();
+    await rowFor("Zobia Pharmacy");
+    expect(screen.queryByText("₦3,214,500")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Total for/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Total for/ })).not.toBeInTheDocument();
+  });
+
+  it("does not show the previous tab's totals while the next tab loads", async () => {
+    nav.url = "tab=test";
+    state.meta = fullMeta({ totals: { store_count: 0, sales_30d_by_currency: {}, stock_at_cost_by_currency: {} } });
+    renderStores();
+    await rowFor("Zobia Pharmacy");
+    let release: () => void = () => {};
+    request.mockImplementation((url: string) =>
+      url.startsWith("admin/stores?")
+        ? new Promise((resolve) => { release = () => resolve({ data: state.rows, meta: fullMeta() } as never); })
+        : Promise.resolve({ data: [] } as never),
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: "All, 10" }));
+    await waitFor(() => expect(nav.url).toBe(""));
+    expect(screen.queryByText(/Total for/)).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("rowheader", { name: "Total for 10 stores" })).toBeInTheDocument();
+  });
+
+  it("moves a page number past the end back to the last page", async () => {
+    nav.url = "page=40";
+    state.meta = fullMeta({ current_page: 40, last_page: 3, total: 25 });
+    state.rows = [];
+    renderStores();
+    await waitFor(() => expect(nav.url).toBe("page=3"));
   });
 
   it("survives a super admin response without totals and an older row without the new fields", async () => {

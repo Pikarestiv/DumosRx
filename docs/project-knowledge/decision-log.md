@@ -251,7 +251,7 @@ Significant product, business, operational, and architectural decisions. Link to
 ### DEC-32 — The global products catalog is read-only against stores and server-only
 - **Date:** 2026-12-24
 - **Status:** Implemented on `feat/global-products-catalog`, not yet merged
-- **Decision:** Store `products` are read with SELECT only, identity columns only (never price, cost, stock or supplier). All `catalog_*` tables are server-only MySQL tables: no link columns on `products`, no change to `client/lib/db/schema.ts`, the sync manifest or sync push/pull. A test snapshots every table in `SyncController::PULL_TABLES` before and after refresh and admin actions. Alphanumeric barcodes normalise to null (not valid GTINs).
+- **Decision:** Store `products` are read with SELECT only, identity columns only (never cost, stock or supplier; selling price was added by DEC-38, which partly supersedes the original "never price"). All `catalog_*` tables are server-only MySQL tables: no link columns on `products`, no change to `client/lib/db/schema.ts`, the sync manifest or sync push/pull. A test snapshots every table in `SyncController::PULL_TABLES` before and after refresh and admin actions. Alphanumeric barcodes normalise to null (not valid GTINs).
 - **Canonical Docs:** `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md`, `laravel-server/AGENTS.md` ("Global products catalog").
 
 ### DEC-33 — Catalog phase 1 is internal only; the refresh job stays off in production
@@ -283,3 +283,21 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Status:** Implemented (backend) on `feat/global-products-catalog`, not yet merged; web panel pending
 - **Decision:** The Catalog data panel's import, refresh, reconcile and rebuild actions run as `catalog_runs` rows stepped by the browser: each request executes one batch bounded by `catalog.run_budget_seconds` (15 s) from a stored cursor, and all work is idempotent so a dropped or stale run can be continued or restarted. Queue jobs were rejected because production is shared hosting with no queue worker; one long request was rejected because of the host's request time limit. One active run per action (unique `active_action`) and one step at a time per run (cache lock); 15 minutes without a heartbeat marks a run abandoned; the CLI/scheduled refresh and rebuild skip while a panel run of the same family is active. The existing production gate and commands are unchanged.
 - **Canonical Docs:** `docs/superpowers/specs/2026-12-24-catalog-data-panel-design.md`, `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-38 — The Super Admin catalog page shows store names and selling prices; exports decide masking
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged; production enablement still awaits ACT-015
+- **Decision:** Owner decision (sole Super Admin viewer): the catalog page may show store names and selling prices. This partly supersedes the "no prices or store names" constraint of DEC-032 to DEC-036 for the admin page and its API only. Cost, stock quantities, supplier data and customer data stay excluded everywhere. Anything exported, published, synced to devices or sold must choose its own masking per artifact and still excludes store names and prices unless that artifact's design says otherwise. The refresh now also reads and copies `products.selling_price` (SELECT only), which widens what is extracted and sharpens ACT-015. Store names, currency and demo/deleted flags are read from `stores` at query time, never copied.
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-24-catalog-prices-names-parsing-design.md`, `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-39 — Catalog price statistics rules
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged
+- **Decision:** Statistics use selling price only, per currency and never mixed across currencies, over observations with price > 0 (0 means the store never priced it). Demo stores and soft-deleted stores are excluded. Averages use integer cents with half-up rounding (no bcmath). Prices are per base unit as each store sells it. A price-only change updates the stored price but does not trigger re-matching (the price is not in the identity fingerprint).
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-24-catalog-prices-names-parsing-design.md`, `laravel-server/AGENTS.md` ("Global products catalog").
+
+### DEC-40 — Catalog name hints are conservative
+- **Date:** 2026-12-24
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged
+- **Decision:** Strength and form parsed from a product name (`CatalogNameHints`) fill only blank observation fields and are never persisted over store values. A hint reaches `high` only when the remainder name tokens are identical and exactly one candidate family has equal strength and form; with several qualifying families the result stays `possible`. A name that contradicts a stored strength or form disables hints for that product. Bare numbers are never strengths ("Mixtard 30", "Augmentin 625"). Units are not reconciled (`0.5g` vs `500mg`).
+- **Canonical Docs:** `docs/superpowers/specs/2026-12-24-catalog-prices-names-parsing-design.md`, `laravel-server/AGENTS.md` ("Global products catalog").

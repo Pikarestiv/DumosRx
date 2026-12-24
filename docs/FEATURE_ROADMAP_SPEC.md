@@ -256,6 +256,12 @@ Phase 1 (internal, Super Admin only, read-only against stores) is built on `feat
 - **Import undo from the UI** *(Idea)*: `catalog:import undo` is CLI only.
 - **Run history page** *(Idea)*: the panel shows only the last run per action.
 - **Refuse a panel start during a CLI or scheduled run** *(To Investigate)*: today the skip is one-way (the commands skip while a panel run is active, not the reverse).
+- **Parse pack sizes into variants from names** *(Idea)*: name hints read pack sizes but variants are still created from stored pack size only.
+- **Unit-equivalence reconciliation** *(Idea)*: treat `0.5g` and `500mg` (and `ug`/`mcg`) as equal in matching; today admins merge.
+- **Cost, stock and supplier aggregates** *(Idea)*: only if ever wanted; needs a new decision, DEC-038 excludes them.
+- **Price history and trend** *(Idea)*: only the current selling price is stored per observation.
+- **Per-export masking policy** *(Idea)*: choose what each export hides (store names, prices) before any export exists (ACT-025).
+- **First-pass auto families as candidates in the same pass** *(Idea)*: observations matched earlier in a pass never see families created later in it (KNOWN_BUGS A-490).
 - **Indexed `owner_id` on `catalog_decisions`** *(Idea)*: override/undo lookups scan JSON paths today.
 
 ## 🔴 Large (1+ week)

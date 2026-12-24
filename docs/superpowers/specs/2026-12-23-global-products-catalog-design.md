@@ -19,12 +19,12 @@ Why: the page today lists raw per-store rows (10 per page), shows "General" as e
 
 - Publishing versions to clients, replacing `client/lib/constants/suggestions.ts`, paid or shared export, subscriptions or an API.
 - Low-confidence review queue, external source connectors (Open Food Facts, UPCitemdb, GS1), keyboard shortcuts, bulk "look up details".
-- Any price, cost, stock, supplier or store-identifying commercial data in catalog surfaces.
+- Cost, stock, supplier or customer data in catalog surfaces. Amended 2026-12-24 (owner decision, DEC-038): the Super Admin page may show store names and selling prices; published or exported artifacts decide masking themselves.
 
 ## Anti-goals
 
 - Anything that writes to a store's data or any synced table. No link columns on `products`, no changes to `client/lib/db/schema.ts`, sync push/pull or the sync manifest.
-- Store prices ever appearing beside store names, or reaching anything published.
+- Store prices or store names reaching anything published or exported without that artifact's own masking decision (amended 2026-12-24, DEC-038).
 - A wrong match harming a store. Matching output is disposable.
 
 ## Constraints
@@ -54,7 +54,7 @@ All tables are server-only MySQL tables, outside the sync manifest.
 |---|---|---|
 | `catalog_products` | Product family, e.g. "Panadol Extra 500mg Tablets": brand, generic, strength, form, category, manufacturer, each with per-field source; `name_key`/`strength_key` for candidate lookup | Permanent |
 | `catalog_variants` | Sellable variant of a family, e.g. pack of 12, 24 or 48: pack size, barcode, NAFDAC number, optional `greenbook_product_id`, `split_from_id` (a variant split off by a `different` decision) | Permanent |
-| `catalog_observations` | Read-only copy of identity fields of store products: store id, store product id, name, generic name, strength, form, pack size, barcode, NAFDAC number, manufacturer, identity fingerprint, observed-at. Never price, cost, stock or supplier | Refreshable |
+| `catalog_observations` | Read-only copy of identity fields of store products: store id, store product id, name, generic name, strength, form, pack size, barcode, NAFDAC number, manufacturer, identity fingerprint, observed-at, plus `selling_price` (added 2026-12-24, migration 000005, not in the fingerprint). Never cost, stock or supplier | Refreshable |
 | `catalog_matches` | Observation to variant, confidence, and the computed differences | Rebuildable |
 | `catalog_decisions` | Admin corrections with explicit targets (see below); actor, time, reversible | Permanent |
 | `catalog_field_values` | Competing values per field with provenance, so conflicts stay visible | Permanent |

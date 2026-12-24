@@ -18,7 +18,7 @@ A Super Admin cannot populate or refresh the catalog without a terminal, so a fr
 
 ## Constraints
 
-- Same absolute rules as the catalog: stores only read, no synced-table writes (this feature adds no ActivityLog rows; the `catalog_runs` table is the audit trail, with `requested_by`), no prices/store names in any response, `role:super_admin` + `CatalogPolicy` on every route.
+- Same absolute rules as the catalog: stores only read, no synced-table writes (this feature adds no ActivityLog rows; the `catalog_runs` table is the audit trail, with `requested_by`), no cost/stock/supplier data in any response (prices and store names allowed on the admin page since 2026-12-24, DEC-038), `role:super_admin` + `CatalogPolicy` on every route.
 - The production gate stands: Refresh, Reconcile and Rebuild require `config('catalog.refresh_enabled')`; imports follow the existing rule (refused in production while it is off). When off, the panel shows why in plain words instead of failing.
 - Hosting: production is shared hosting with no queue worker and a request time limit; existing maintenance actions run synchronously via `Artisan::call`. Do not depend on a queue worker.
 

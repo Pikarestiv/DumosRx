@@ -4,6 +4,27 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-025 — Decide What Exports Mask When Exports Are Built
+- **Source:** Catalog prices and store names decision (2026-12-24, DEC-038)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** Before any catalog export, publish or paid access exists, decide per artifact whether store names and selling prices are masked or excluded.
+
+### ACT-024 — Re-Verify Catalog Prices, Store Names, Page Size and Name Hints in a Browser
+- **Source:** Catalog prices, names and name hints build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** As `super_admin`, confirm the Avg price column, the panel price card and store names, the Possible matches tab, the "Rows per page" selector (10/25/50, URL state) and that name-hint matches group as expected; as a lower admin role confirm the page and `/admin/catalog` calls are refused. Only jsdom and backend tests have run (extends ACT-019).
+
+### ACT-023 — Run a Reconcile After Migrating `2026_12_24_000005` So Existing Observations Get Prices
+- **Source:** Catalog prices and store names build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** After running migration `2026_12_24_000005` (adds `catalog_observations.selling_price`) on any database that already holds observations, run Reconcile once (panel or `catalog:refresh --reconcile`, needs `CATALOG_REFRESH_ENABLED`) so existing observations pick up their prices; incremental refresh only updates rows the watermark touches.
+
 ### ACT-022 — MySQL Strict-Mode Test of `catalog:import nafdac` Before First Production Use
 - **Source:** Catalog data panel (2026-12-24)
 - **Owner:** Platform
@@ -53,12 +74,12 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Priority:** Medium
 - **Outcome needed:** Establish what reuse the NAFDAC Greenbook data permits before any catalog data derived from it is published, exported or sold. Internal Super Admin use is unaffected.
 
-### ACT-015 — Confirm Client Agreements Permit Internal Extraction of Product Identity Data
+### ACT-015 — Confirm Client Agreements Permit Internal Extraction of Product Identity Data, Selling Prices and Store Names
 - **Source:** Global products catalog design (2026-12-23)
 - **Owner:** Business
 - **Status:** Open
 - **Priority:** High
-- **Outcome needed:** Confirm the client terms permit reading product names, barcodes and other identity fields into the internal catalog. Until confirmed, keep `CATALOG_REFRESH_ENABLED` off in production (DEC-033). Prices, cost, stock and supplier data are never extracted.
+- **Outcome needed:** Confirm the client terms permit reading product names, barcodes and other identity fields, selling prices and store names into the internal catalog (DEC-038 widened this from identity fields only). Until confirmed, keep `CATALOG_REFRESH_ENABLED` off in production (DEC-033). Cost, stock and supplier data are never extracted.
 
 ### ACT-014 — Run a Personalised Field-Sales Campaign in Awka and Amawbia (Not a Bulk Message)
 - **Source:** Owner chat with ChatGPT about cold outreach to businesses found on billboards (2026-12-23)

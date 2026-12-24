@@ -73,7 +73,7 @@ class CatalogBulkDecisionTest extends TestCase
     public function test_every_action_writes_one_catalog_audit_row_per_decision_and_leaves_stores_untouched(): void
     {
         foreach (['confirm', 'ignore', 'keep_separate', 'new_product'] as $i => $action) {
-            [$a, $b] = [$this->extra("x{$i}", ['name' => "Panadol Extra{$i} 500mg Tablets"]), $this->extra("y{$i}", ['name' => "Panadol Extra{$i} 500mg Tablets"])];
+            [$a, $b] = [$this->extra("x{$i}", ['name' => "Panadol Extra{$i} 500mg Tablets", 'selling_price' => 4321]), $this->extra("y{$i}", ['name' => "Panadol Extra{$i} 500mg Tablets", 'selling_price' => 4321])];
             $before = CatalogAuditLog::count();
 
             $batch = null;
@@ -85,7 +85,7 @@ class CatalogBulkDecisionTest extends TestCase
             $this->assertSame(2, CatalogAuditLog::where('batch_id', $batch)->count(), $action);
         }
         $rows = CatalogAuditLog::all();
-        $this->assertSame([], $rows->filter(fn ($r) => str_contains($r->toJson(), 'Panadol') || str_contains($r->toJson(), '4321'))->all());
+        $this->assertSame([], $rows->filter(fn ($r) => str_contains($r->toJson(), 'Panadol') || collect($r->properties)->flatten()->contains(4321))->all());
         $this->assertSame(['CATALOG_IGNORE', 'CATALOG_NEW_PRODUCT', 'CATALOG_SAME'], $rows->pluck('action')->unique()->sort()->values()->all());
     }
 

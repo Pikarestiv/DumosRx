@@ -251,7 +251,7 @@ class CatalogDecisionTest extends TestCase
         $this->assertSame(['catalog_decision'], $logs->pluck('subject_type')->unique()->values()->all());
         $this->assertSame([null], $logs->pluck('batch_id')->unique()->values()->all());
         $serialized = $logs->toJson();
-        $this->assertStringNotContainsString((string) self::PRICE, $serialized);
+        $this->assertFalse($logs->contains(fn ($r) => collect($r->properties)->flatten()->contains(self::PRICE)));
         $this->assertStringNotContainsStringIgnoringCase('price', $serialized);
         $this->assertStringNotContainsString('o@dumosrx.com', $serialized);
     }

@@ -1,3 +1,9 @@
+### A-506 — the Store Fleet row menu opened over the admin page header
+- **Fixed:** 2026-12-24, web (`store-row-actions.tsx`, `user-table.tsx`, `lib/admin/row-menu-placement.ts`), from the stores-and-users redesign audit.
+- **Was:** the 12-item `DropdownMenuContent` had no collision padding, so Radix treated the whole viewport as free space and shifted the tall menu up over the fixed 80px header.
+- **Now:** both row menus open below their trigger and flip above only when there is no room below, with 88px top collision padding so they never cover the header; a menu taller than the space scrolls.
+- **Coverage:** none automated: jsdom has no layout, so placement can't be observed there. Not yet checked in a real browser.
+
 ### A-505 — the admin Store Fleet and Platform Users exports covered only the visible page
 - **Fixed:** 2026-12-24, server (`AdminListExportController`, `perPage` on `StoreListFilters`/`UserListFilters`) and web (`lib/admin-list-export.ts`, the two pages), from the stores-and-users redesign audit. Finishes the deeper option A-103 left open.
 - **Was:** "Export this page (N)" wrote only the 10 rows on screen.

@@ -1520,6 +1520,15 @@ filters, not the visible page: `exportAllStores`/`exportAllUsers`
 same `adminStoresQuery`/`buildUsersQuery` the list hooks use, then write the CSV
 with `escapeCsvCell`. N is the list's `meta.total`.
 
+**Row menus clear the admin header (A-506).** The Store Fleet row menu
+(`store-row-actions.tsx`) and the users table menu spread
+`ADMIN_ROW_MENU_PLACEMENT` (`lib/admin/row-menu-placement.ts`): `side="bottom"`
+plus `collisionPadding` of 88px at the top (the 80px `AdminHeader` and a gap).
+Radix keeps the menu on its trigger, flips it above only when it does not fit
+below, and the existing `max-h` of the available height makes a tall menu
+scroll instead of sliding over the header. Update the padding if the header
+height changes.
+
 **Sign-in and join dates are two labelled values (A-499).** The users table
 column is "Last signed in" (`lastActive`, relative) with "Joined <dd/MM/yyyy
 HH:mm>" under it; the profile panel shows "Joined" and "Last signed in" as full

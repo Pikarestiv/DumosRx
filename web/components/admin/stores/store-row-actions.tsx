@@ -27,6 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ADMIN_ROW_MENU_PLACEMENT } from "@/lib/admin/row-menu-placement";
 import { adminStoreActivityPath, adminStoreDetailPath } from "@/lib/admin-routes";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -120,6 +121,7 @@ export function StoreRowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
+        {...ADMIN_ROW_MENU_PLACEMENT}
         className="w-56 p-2 rounded-2xl shadow-xl border-slate-200 dark:border-slate-800"
       >
         <DropdownMenuLabel className="text-[10px] uppercase tracking-widest text-slate-400 px-3 py-2">

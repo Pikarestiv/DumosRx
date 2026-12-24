@@ -255,6 +255,10 @@ class AdminStoreListRowFieldsTest extends TestCase
         $this->assertSame(['Douala'], $this->found('+237 677 123 456'));
         $this->assertSame(['Douala'], $this->found('677123456'));
         $this->assertSame([], $this->found('+234 805 000 0000'));
+        $this->assertSame([], $this->found('+234 000'));
+
+        $this->store(null, ['name' => 'Kiosk 123456']);
+        $this->assertSame(['Kiosk 123456'], $this->found('123456'));
     }
 
     #[Test]

@@ -6,7 +6,7 @@ use App\Support\CurrencyTotals;
 
 final class PhoneSearch
 {
-    public const MIN_DIGITS = 6;
+    public const MIN_DIGITS = 7;
 
     private const CALLING_CODES = [
         'NGN' => '234',
@@ -27,15 +27,13 @@ final class PhoneSearch
             return null;
         }
 
-        if (str_starts_with($term, '+') || str_starts_with($digits, '00')) {
-            return self::withoutCallingCode(str_starts_with($digits, '00') ? substr($digits, 2) : $digits, false);
-        }
+        $national = match (true) {
+            str_starts_with($term, '+') || str_starts_with($digits, '00') => self::withoutCallingCode(str_starts_with($digits, '00') ? substr($digits, 2) : $digits, false),
+            str_starts_with($digits, '0') => substr($digits, 1),
+            default => self::withoutCallingCode($digits, true),
+        };
 
-        if (str_starts_with($digits, '0')) {
-            return substr($digits, 1);
-        }
-
-        return self::withoutCallingCode($digits, true);
+        return strlen($national) >= self::MIN_DIGITS ? $national : null;
     }
 
     public static function international(?string $phone, ?string $currency): ?string

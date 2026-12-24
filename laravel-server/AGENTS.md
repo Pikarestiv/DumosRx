@@ -863,7 +863,7 @@ live batches of live products, the same definition as the fleet stock value.
 **Search** matches the store name, id, `stores.device_id`, `location`,
 `address`, any `user_devices.device_id` registered to the store (a second
 till), and the owner's first name, last name and email. A term made only of
-digits and `+ - ( ) .` spaces with at least 6 digits is also a phone search:
+digits and `+ - ( ) .` spaces is also a phone search when at least 7 digits remain after the prefix below is stripped (so `+234 000` or `0000000` never becomes a broad match):
 `PhoneSearch::digits()` strips a `+`/`00` calling code (NGN 234, XAF 237, GHS
 233, KES 254, ZAR 27), or a leading trunk `0`, or an unprefixed calling code
 when the term has 11+ digits, and the rest is matched with `LIKE` against the

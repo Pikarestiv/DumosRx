@@ -3370,6 +3370,42 @@ equal count and version, any field value), why a portable hash was not an
 option on SQLite + MySQL, and why the bucketed Merkle shape was costed and
 deferred rather than rejected.
 
+## Store status and sync state (one function)
+
+`app/Services/Admin/StoreStatus/` is the only place that decides a store's sync
+state and its five-word status. The Sync tab badge, the "Sync Health" field, the
+Overview and the stores list must all read it; never re-derive either in a
+controller, another service or the web. Every threshold lives in
+`config/store_status.php`.
+
+**Sync state.** `DeviceSyncRows::merge()` joins the three `forStore()` outputs
+(queue, stock, table) by `device_id`; `last_report_at` is the newest of the
+three `reported_at` instants. `SyncStateResolver` (pure, no DB) classifies each
+device and picks the level, first match wins:
+
+`stuck` (red, badge "{n} stuck") → `stock_differs_red` (red, "{n} differ") →
+`differs` (amber, "{n} differ") → `offline` (contact null or older than 24h) →
+`catching_up` → `stopped_reporting` → `no_local_copy` → `not_measured` →
+`agrees` (green, no badge).
+
+- A device whose newest report is older than `stopped_after_days` (14) is
+  *stopped*: it is left out of every count and the badge, except
+  `stopped_devices` and `unsent_on_stopped` (the sum of its last
+  `queue_depth`). The 48h `stale` flag from the two report services is kept as
+  is: it means "not comparable", the 14-day rule means "out of the badge".
+- A device with `stuck_count > 0` shows its stock and records as
+  `after_it_sends`; it is never also counted as differing.
+- Stock is judged only when the existing `diverged` flag is true: red when
+  `|value_delta| > stock_value_red_ratio (0.01) × server_value_sum` with a
+  known delta and a positive server value, otherwise amber. A `diverged` table
+  report is amber, never red. `syncing`/`behind` tables are catching up.
+- `stale_disagreeing` counts 48h–14d devices whose last reading disagreed. It
+  is recomputed from the raw deltas and table verdicts, because the report
+  services' `diverged` flag is always false once a report is stale.
+- `table_check_blind_spot: true` rides in the payload: the table digest is
+  `COUNT(*)` and `SUM(_version)`, so a quantity-only `stock_batches` change
+  reads as agreement there. The stock check is the one that sees it.
+
 ## Unresolved references (`UnresolvedReferenceService`)
 
 Production declares zero foreign keys (A-292), so a child row naming a parent

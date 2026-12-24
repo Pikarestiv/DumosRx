@@ -18,7 +18,7 @@ class StockDivergenceService
     use ResolvesDeviceLabels;
 
     /** A device and the server agreeing to within this is not a divergence. */
-    private const EPSILON = 0.0005;
+    public const EPSILON = 0.0005;
 
     /**
      * Past this age a snapshot describes a device that has stopped reporting,

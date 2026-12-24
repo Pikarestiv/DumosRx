@@ -22,17 +22,13 @@ export * from "./admin-hooks-store-lifecycle";
 export const useAdminSummary = (options?: { enabled?: boolean }) => {
   return useQuery({
     queryKey: useScopedKey(["admin-summary"]),
-    // Timed, because the admin header's "Cloud API: Nms" badge needs a real
-    // round-trip measurement. This is the one request every admin page makes
-    // (and it refetches as it goes stale), so it doubles as the ping instead
-    // of adding a dedicated health poll.
     queryFn: async () => {
       const startedAt = performance.now();
       const data = await webApiClient.request<AdminSummary>("admin/summary");
       useAdminStore.getState().setLatency(Math.round(performance.now() - startedAt));
       return data;
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 5 * 60 * 1000,
     ...options,
   });
 };
@@ -53,8 +49,6 @@ export const useAdminStores = (filters: Partial<StoreListFilters> = {}) => {
   });
 };
 
-/** The scoped store list platform_admin/agent get in place of the fleet view
- * (which is super_admin-only server-side): the stores this caller registered. */
 export const useMyRegisteredStores = (page = 1, search = "") => {
   const query = new URLSearchParams({ page: String(page) });
   if (search) query.set("search", search);
@@ -70,9 +64,6 @@ export const useMyRegisteredStores = (page = 1, search = "") => {
   });
 };
 
-// Backs the Store Details page (/admin/stores/details?id=...). Far more than
-// the fleet-list row carries; the store's staff list is a separate call
-// (useStoreStaff) so the owner profile dialog can reuse the same one.
 export const useAdminStoreDetail = (storeId: string | null) => {
   return useQuery({
     queryKey: useScopedKey(["admin-store-detail", storeId]),
@@ -81,11 +72,6 @@ export const useAdminStoreDetail = (storeId: string | null) => {
   });
 };
 
-// Admin-scoped equivalent of the store-owner-self-service
-// `subscription/billing-history` endpoint, which is unusable here since it's
-// scoped to the currently-authenticated user, not an arbitrary store an
-// admin is viewing. See AdminController::billingHistory /
-// AdminService::getBillingHistoryForStore.
 export const useAdminStoreBillingHistory = (storeId: string | null) => {
   return useQuery({
     queryKey: useScopedKey(["admin-store-billing-history", storeId]),
@@ -150,7 +136,7 @@ export const useAdminHealth = () => {
   return useQuery({
     queryKey: useScopedKey(["admin-health"]),
     queryFn: () => webApiClient.request<AdminHealth>("admin/health"),
-    refetchInterval: 30000, // Every 30 seconds
+    refetchInterval: 30000,
   });
 };
 
@@ -158,7 +144,7 @@ export const useAdminErrors = () => {
   return useQuery({
     queryKey: useScopedKey(["admin-errors"]),
     queryFn: () => webApiClient.request<AdminErrors>("admin/errors"),
-    refetchInterval: 60000, // Every minute: Sentry issue counts don't need 30s freshness
+    refetchInterval: 60000,
   });
 };
 
@@ -186,7 +172,6 @@ export const useRestoreSessionMutation = () => {
   });
 };
 
-// Store Hooks
 export const useCreateStoreMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({

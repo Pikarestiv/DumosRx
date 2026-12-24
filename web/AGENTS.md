@@ -2527,6 +2527,16 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
 - **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx`, `admin-store-row-format.test.ts`, `admin-stores-list-table.test.tsx`, `admin-stores-list-phone.test.tsx`, plus the updated `admin-store-table-revenue-gating`, `admin-store-fleet-navigation`, `admin-action-permission-gating` and `admin-list-export` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
 - **Not yet:** the 7-item row menu, Help them sign in, Change plan, Delete and the phone row-actions bottom sheet (W4 to W7); the cards still open the old dropdown menu. Browser check owed (ACT-037).
 
+### Admin store hooks (`lib/api/admin-hooks-stores.ts`)
+
+Moved here from inline comments on 2026-12-25.
+
+- `useAdminSummary` is timed: the admin header's "Cloud API: Nms" badge needs a real round trip, and this is the one request every admin page makes (it refetches as it goes stale, `staleTime` 5 minutes), so it doubles as the ping instead of a dedicated health poll (`useAdminStore.setLatency`).
+- `useMyRegisteredStores` is the scoped list `platform_admin`/`agent` get on "My Stores": the stores whose owner they registered (`GET admin/stores/registered-by-me`).
+- `useAdminStoreDetail` backs the Store Details page and carries far more than a list row; the staff list is a separate call (`useStoreStaff`) so the owner profile dialog can reuse it.
+- `useAdminStoreBillingHistory` is the admin-scoped twin of the owner's `subscription/billing-history`, which only serves the signed-in user (`AdminController::billingHistory`, `AdminService::getBillingHistoryForStore`).
+- `useAdminHealth` polls every 30 s; `useAdminErrors` every minute, because Sentry issue counts don't need 30 s freshness.
+
 ## Storefront tile icons (2026-11-16)
 
 `categoryIcon(category, productName)` in `web/lib/storefront-categories.ts` mirrors

@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ADMIN_ROW_MENU_PLACEMENT } from "@/lib/admin/row-menu-placement";
+import { cn } from "@/lib/utils";
 import { adminStoreActivityPath, adminStoreDetailPath } from "@/lib/admin-routes";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -64,6 +65,7 @@ interface StoreRowActionsProps extends StoreRowActionHandlers {
   /** Set where the menu already sits on the store's own detail page, so the
    * entry that navigates there is not offered. */
   onStoreDetailPage?: boolean;
+  triggerClassName?: string;
 }
 
 const ITEM_CLASS = "rounded-xl px-3 py-2.5 cursor-pointer gap-3 font-bold";
@@ -78,6 +80,7 @@ export function StoreRowActions({
   router,
   trigger = "icon",
   onStoreDetailPage = false,
+  triggerClassName,
   handleImpersonate,
   handleViewBilling,
   handleOpenRelinkCode,
@@ -113,7 +116,7 @@ export function StoreRowActions({
             variant="ghost"
             size="icon"
             aria-label={`Actions for ${store.name}`}
-            className="hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
+            className={cn("hover:bg-indigo-50 dark:hover:bg-indigo-500/10", triggerClassName)}
           >
             <MoreVertical className="h-4 w-4 text-slate-400" />
           </Button>

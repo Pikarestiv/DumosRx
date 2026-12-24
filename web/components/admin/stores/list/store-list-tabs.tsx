@@ -1,4 +1,5 @@
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { ReactNode } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { STORE_LIST_TABS, type StoreListTab } from "@/lib/admin/store-list-filters";
 
@@ -14,11 +15,12 @@ interface StoreListTabsProps {
   value: StoreListTab;
   counts: Record<string, number> | undefined;
   onChange: (tab: StoreListTab) => void;
+  children: ReactNode;
 }
 
-export function StoreListTabs({ value, counts, onChange }: StoreListTabsProps) {
+export function StoreListTabs({ value, counts, onChange, children }: StoreListTabsProps) {
   return (
-    <Tabs value={value} onValueChange={(next) => onChange(STORE_LIST_TABS.find((tab) => tab === next) ?? "all")}>
+    <Tabs value={value} activationMode="manual" className="gap-6" onValueChange={(next) => onChange(STORE_LIST_TABS.find((tab) => tab === next) ?? "all")}>
       <TabsList className="h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b border-slate-200 bg-transparent p-0 dark:border-slate-800">
         {STORE_LIST_TABS.map((tab) => {
           const label = TAB_LABELS.get(tab) ?? tab;
@@ -48,6 +50,11 @@ export function StoreListTabs({ value, counts, onChange }: StoreListTabsProps) {
           );
         })}
       </TabsList>
+      {STORE_LIST_TABS.map((tab) => (
+        <TabsContent key={tab} value={tab} forceMount hidden={tab !== value}>
+          {tab === value && children}
+        </TabsContent>
+      ))}
     </Tabs>
   );
 }

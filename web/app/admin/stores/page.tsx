@@ -70,56 +70,56 @@ export default function StoresManagement() {
         onExport={() => void handleExport()}
         onRegister={() => router.push("/admin/stores/new")}
       />
-      <StoreListTabs value={filters.tab} counts={meta?.tab_counts} onChange={(tab) => setFilters({ tab })} />
+      <StoreListTabs value={filters.tab} counts={meta?.tab_counts} onChange={(tab) => setFilters({ tab })}>
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <StoreListToolbar
+            filters={filters}
+            searchInput={searchInput}
+            onSearchChange={setSearchInput}
+            onChange={setFilters}
+            statusCounts={meta?.status_counts}
+            managers={managerOptions}
+            total={meta?.total}
+            isFetching={isFetching}
+            phoneFilters={
+              <StoreListFilterSheet filters={filters} statusCounts={meta?.status_counts} managers={managerOptions} onApply={setFilters} />
+            }
+          />
 
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <StoreListToolbar
-          filters={filters}
-          searchInput={searchInput}
-          onSearchChange={setSearchInput}
-          onChange={setFilters}
-          statusCounts={meta?.status_counts}
-          managers={managerOptions}
-          total={meta?.total}
-          isFetching={isFetching}
-          phoneFilters={
-            <StoreListFilterSheet filters={filters} statusCounts={meta?.status_counts} managers={managerOptions} onApply={setFilters} />
-          }
-        />
+          <div className="min-h-[400px] overflow-x-auto">
+            {error ? (
+              <div role="alert" className="flex flex-col items-center justify-center gap-4 py-20">
+                <ShieldAlert className="h-10 w-10 text-rose-500" aria-hidden />
+                <p className="font-bold text-rose-600 dark:text-rose-400">The stores could not be loaded.</p>
+                <Button onClick={() => void refetch()} variant="outline">
+                  Retry
+                </Button>
+              </div>
+            ) : storeList.length === 0 ? (
+              <StoreListEmpty />
+            ) : (
+              <>
+                {totals && <div className="border-b border-slate-200 p-4 md:hidden dark:border-slate-800"><StoreListPhoneTotals totals={totals} /></div>}
+                <div className="md:hidden">
+                  <StoreListCards storeList={storeList} {...actions.handlers} pendingStoreId={actions.pendingStoreId} router={router} />
+                </div>
+                <div className="hidden md:block">
+                  <StoreListTable storeList={storeList} totals={totals} {...actions.handlers} pendingStoreId={actions.pendingStoreId} router={router} />
+                </div>
+              </>
+            )}
+          </div>
 
-        <div className="min-h-[400px] overflow-x-auto">
-          {error ? (
-            <div role="alert" className="flex flex-col items-center justify-center gap-4 py-20">
-              <ShieldAlert className="h-10 w-10 text-rose-500" aria-hidden />
-              <p className="font-bold text-rose-600 dark:text-rose-400">The stores could not be loaded.</p>
-              <Button onClick={() => void refetch()} variant="outline">
-                Retry
-              </Button>
-            </div>
-          ) : storeList.length === 0 ? (
-            <StoreListEmpty />
-          ) : (
-            <>
-              {totals && <div className="border-b border-slate-200 p-4 md:hidden dark:border-slate-800"><StoreListPhoneTotals totals={totals} /></div>}
-              <div className="md:hidden">
-                <StoreListCards storeList={storeList} {...actions.handlers} pendingStoreId={actions.pendingStoreId} router={router} />
-              </div>
-              <div className="hidden md:block">
-                <StoreListTable storeList={storeList} totals={totals} {...actions.handlers} pendingStoreId={actions.pendingStoreId} router={router} />
-              </div>
-            </>
+          {meta && (
+            <StorePagination
+              meta={meta}
+              onPageChange={(page) => {
+                if (page >= 1 && page <= meta.last_page) setPage(page);
+              }}
+            />
           )}
         </div>
-
-        {meta && (
-          <StorePagination
-            meta={meta}
-            onPageChange={(page) => {
-              if (page >= 1 && page <= meta.last_page) setPage(page);
-            }}
-          />
-        )}
-      </div>
+      </StoreListTabs>
 
       <StoreDialogHost {...actions.dialogHost} />
     </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { asAdmin, fullMeta, lastListQuery, nav, renderStores, request, resetStores, state, storeListUrls } from "./helpers/admin-stores";
 
@@ -54,6 +54,22 @@ describe("Stores list header, tabs and toolbar", () => {
     await waitFor(() => expect(lastListQuery().get("tab")).toBe("trial"));
     expect(lastListQuery().get("page")).toBe("1");
     expect(screen.getByRole("tab", { name: "On trial, 2" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("ties every tab to a panel that exists and only switches on Enter, not on arrow keys", async () => {
+    renderStores();
+    const all = await screen.findByRole("tab", { name: "All, 10" });
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(document.getElementById(tab.getAttribute("aria-controls") ?? "")).not.toBeNull();
+    }
+    expect(within(screen.getByRole("tabpanel")).getByRole("searchbox", { name: "Search stores" })).toBeInTheDocument();
+    const user = userEvent.setup();
+    all.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Need you, 3" })).toHaveFocus();
+    expect(nav.url).toBe("");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(nav.url).toBe("tab=need_you"));
   });
 
   it("filters by status with counts from the server and resets the page", async () => {

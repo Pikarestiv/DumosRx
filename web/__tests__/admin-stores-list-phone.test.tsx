@@ -95,6 +95,13 @@ describe("Stores list on a phone", () => {
     expect(screen.getByRole("button", { name: "Filters, 1 on" })).toBeInTheDocument();
   });
 
+  it("gives the card's menu button a 44px touch target", async () => {
+    renderStores();
+    const button = within(await cardFor("Zobia Pharmacy")).getByRole("button", { name: /actions for zobia pharmacy/i });
+    expect(button.className).toMatch(/\bh-11\b/);
+    expect(button.className).toMatch(/\bw-11\b/);
+  });
+
   it("labels the icon-only header buttons", async () => {
     renderStores();
     expect(await screen.findByRole("button", { name: "Export" })).toBeInTheDocument();

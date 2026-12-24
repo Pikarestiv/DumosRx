@@ -92,6 +92,16 @@ describe("Store Fleet row navigation", () => {
     expect(push).toHaveBeenCalledWith(adminStoreDetailPath(store.id));
   });
 
+  it("leaves a modifier click on the store name to the browser so it can open a new tab", () => {
+    renderTable();
+
+    const link = screen.getByRole("link", { name: "Pikarestiv Stores" });
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+      expect(fireEvent.click(link, modifier)).toBe(true);
+    }
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("does not navigate when the kebab menu trigger is clicked", () => {
     renderTable();
 

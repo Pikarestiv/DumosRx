@@ -55,7 +55,7 @@ export function StoreListCards({ storeList, pendingStoreId, router, ...actions }
               </div>
               <p className="text-sm text-slate-500 dark:text-slate-400">{[store.location, store.owner].filter(Boolean).join(" · ")}</p>
             </div>
-            <StoreRowActions store={store} {...permissions} pendingStoreId={pendingStoreId} router={router} {...actions} />
+            <StoreRowActions store={store} {...permissions} pendingStoreId={pendingStoreId} router={router} {...actions} triggerClassName="h-11 w-11" />
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <StoreStatusChip row={store} />

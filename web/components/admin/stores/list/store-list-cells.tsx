@@ -17,8 +17,9 @@ export function StoreNameLink({ row, onOpen }: { row: AdminStoreSummary; onOpen:
     <a
       href={adminStoreDetailPath(row.id)}
       onClick={(event) => {
-        event.preventDefault();
         event.stopPropagation();
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
         onOpen();
       }}
       className="font-semibold text-slate-900 rounded-sm hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 dark:hover:text-indigo-400"

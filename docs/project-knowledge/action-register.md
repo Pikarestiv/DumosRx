@@ -9,7 +9,15 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Owner:** Founder
 - **Status:** Open
 - **Priority:** Medium
-- **Outcome needed:** Between 25/12/2026 and 01/01/2027, on the production server shell: run `php artisan wrapped:send --all --dry-run` and check the table; send a test with real data to your own address with `php artisan wrapped:send --store=<STORE_ID> --to=<you@example.com>` (once per test store, and once with `--user=<OWNER_ID>` for a multi-store owner); optionally `php artisan wrapped:send --store=<STORE_ID>` for specific owners; then `php artisan wrapped:send --all`. If any send fails, re-run the same command: owners already mailed are skipped. Do not run `cache:clear` between runs (it holds the sent markers). Production sends need the founder's own clearance; nothing has been sent from any environment yet.
+- **Outcome needed:** Between 25/12/2026 and 01/01/2027, send every qualifying store owner their 2026 year in review. Run from `laravel-server/` on the production server shell, in this order:
+  1. **Preview who would get it (sends nothing):** `php artisan wrapped:send --all --dry-run`. Check the table: owner, store, numbers, skip reasons.
+  2. **Test with real data, to yourself only:** `php artisan wrapped:send --store=<STORE_ID> --to=<you@example.com>`. Repeat per test store. For an owner with several stores use `--user=<OWNER_ID> --to=<you@example.com>`. The subject gets a `[TEST] ` prefix; the owner is never mailed and never marked as sent. Look at it on a phone.
+  3. **Send to specific owners (optional):** `php artisan wrapped:send --store=<STORE_ID>` or `--user=<OWNER_ID>`; both can be repeated. Add `--dry-run` first to check.
+  4. **Send to everyone:** `php artisan wrapped:send --all`. Without `--all` or a filter the command refuses and sends nothing.
+  5. **If any send fails:** re-run the same command. Owners already mailed are skipped, the rest are retried.
+  - **Do not run `php artisan cache:clear` between runs:** it deletes the `wrapped:2026:sent:{owner id}` markers (kept 90 days) and a re-run would double-send.
+  - **Who is skipped:** blank or `@local.dumosrx.com` emails, inactive users, owners already mailed, owners with no counted 2026 sale.
+  - **Needs:** the command must be deployed to production first (`dev` → `main`); no migration is involved. Production sends need the founder's own clearance. Nothing has been sent from any environment yet. Technical detail: "Year-in-review email" in `laravel-server/AGENTS.md`.
 
 ### ACT-014 — Run a Personalised Field-Sales Campaign in Awka and Amawbia (Not a Bulk Message)
 - **Source:** Owner chat with ChatGPT about cold outreach to businesses found on billboards (2026-12-23)

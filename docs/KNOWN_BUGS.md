@@ -53,6 +53,12 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** the user-path activation records `$user->store?->currency` (an unordered `hasOne`), the worklist row uses `$owner->stores->first()`, and the users row uses `displayStore` (which falls back to the employer store). For an owner with an NGN and an XAF branch the label and the recorded currency can disagree; for a staff user the dialog shows the employer's FCFA while NGN is recorded.
 - **Fix, if wanted:** resolve one "billing store" per owner (oldest owned store) in one helper and use it in all three places.
 
+#### A-513. `laravel-server/` — a manual plan activation throws away the days the owner already paid for
+
+- **Found:** 2026-12-25, stores-and-users redesign phase 5 plan (S3).
+- **What's wrong:** `activatePaidPlan` (store and user paths) starts the new subscription now, ends at now plus the cycle, and expires the current one. An owner paid to 17 Jan who pays on 24 Dec for one more month is moved to 24 Jan, losing 24 paid days. A yearly owner who renews early is refused outright ("would shorten their remaining paid time"). The payment method is always recorded as bank transfer.
+- **Fix:** run the new plan from now to the later of now and the current paid-to date, plus the cycle, and record how they paid.
+
 #### A-512. `laravel-server/` — a multi-store owner's legacy unscoped sales count toward every one of their stores
 
 - **Found:** 2026-12-24, phase 4 review of the store status work.

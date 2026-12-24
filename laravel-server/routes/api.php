@@ -265,6 +265,7 @@ Route::prefix('v1')->group(function () {
                     Route::patch('/variants/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'overrideVariant'])->whereUuid('id');
                     Route::post('/families/{id}/archive', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'archiveFamily'])->whereUuid('id');
                     Route::post('/variants/{id}/archive', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'archiveVariant'])->whereUuid('id');
+                    Route::get('/decisions/recent', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'recent']);
                     Route::post('/decisions', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'store']);
                     Route::delete('/decisions/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'destroy'])->whereUuid('id');
                     Route::post('/decisions/bulk', [\App\Http\Controllers\Api\Admin\AdminCatalogBulkDecisionController::class, 'store']);

@@ -68,6 +68,7 @@ class AdminCatalogControllerTest extends TestCase
             'merge families' => ['postJson', '/families/merge', ['absorbed_id' => '{other}', 'survivor_id' => '{family}']],
             'merge variants' => ['postJson', '/variants/merge', ['absorbed_id' => '{variant24}', 'survivor_id' => '{variant12}']],
             'decision' => ['postJson', '/decisions', ['type' => 'ignore', 'observation' => ['store_id' => '{store}', 'store_product_id' => '{product}']]],
+            'recent decisions' => ['getJson', '/decisions/recent'],
             'revert' => ['deleteJson', '/decisions/{decision}'],
             'bulk decision' => ['postJson', '/decisions/bulk', ['action' => 'ignore', 'items' => [['store_id' => '{store}', 'store_product_id' => '{product}']]]],
             'revert batch' => ['deleteJson', '/decisions/batches/{batch}'],

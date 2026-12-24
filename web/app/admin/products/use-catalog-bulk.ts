@@ -31,6 +31,7 @@ export function useCatalogBulk() {
   const bulkMutation = useCatalogBulkDecision();
   const revertMutation = useCatalogBatchRevert();
   const submitting = useRef(false);
+  const undoing = useRef(false);
 
   const refuseWhileSaving = () => {
     toast.info(BUSY_MESSAGE, { id: BUSY_TOAST_ID });
@@ -42,6 +43,8 @@ export function useCatalogBulk() {
       offerUndo(message, batchId, description);
       return refuseWhileSaving();
     }
+    if (undoing.current) return false;
+    undoing.current = true;
     try {
       const { reverted } = await revertMutation.mutateAsync(batchId);
       toast.success(`Undone: ${reverted} ${reverted === 1 ? "change" : "changes"} reverted`);
@@ -49,6 +52,8 @@ export function useCatalogBulk() {
     } catch (error) {
       toast.error(undoErrorMessage(error));
       return false;
+    } finally {
+      undoing.current = false;
     }
   };
 
@@ -61,7 +66,7 @@ export function useCatalogBulk() {
     submitting.current = true;
     try {
       const result = await bulkMutation.mutateAsync(input);
-      const message = `Applied ${result.applied}`;
+      const message = result.applied === 0 ? "Nothing was applied" : `Applied ${result.applied}`;
       const description = skippedSummary(result.skipped);
       if (result.batch_id) offerUndo(message, result.batch_id, description);
       else toast.info(message, { description });

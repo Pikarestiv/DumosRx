@@ -103,7 +103,7 @@ describe("bulk review decisions", () => {
 
   describe("actions", () => {
     const cases = [
-      { button: "Ignore selected", title: "Ignore 3 selected store products?", text: /leave the review queue and stay out of the catalog/, action: "ignore" },
+      { button: "Ignore selected", title: "Ignore 3 selected store products?", text: /leave the review queue and stay out of the catalog\./, action: "ignore" },
       { button: "Confirm selected matches", title: "Confirm 3 matches?", text: /joins the single catalog entry it was matched with\. Rows with several candidates are skipped/, action: "confirm" },
       { button: "Keep as separate product", title: "Keep 3 store products as separate products?", text: /Each becomes its own catalog product/, action: "keep_separate" },
     ];
@@ -115,6 +115,7 @@ describe("bulk review decisions", () => {
       const dialog = await screen.findByRole("dialog");
       expect(within(dialog).getByText(title)).toBeInTheDocument();
       expect(within(dialog).getByText(text)).toBeInTheDocument();
+      expect(dialog).toHaveTextContent("Rows that can't be changed this way are skipped and listed afterwards.");
       fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
       await waitFor(() => expect(mutations()).toHaveLength(1));
       expect(mutations()[0]).toEqual(["admin/catalog/decisions/bulk", { method: "POST", body: { action, items: [ref(0), ref(1), ref(2)] } }]);
@@ -190,7 +191,7 @@ describe("bulk review decisions", () => {
       await waitFor(() => expect(toast.success).toHaveBeenCalled());
       const [message, options] = vi.mocked(toast.success).mock.calls[0] as [string, { description: string; action: { label: string; onClick: () => void } }];
       expect(message).toBe("Applied 1");
-      expect(options.description).toBe("2 skipped (1 with several candidates, 1 already matched)");
+      expect(options.description).toBe("2 skipped (1 had several candidates, 1 already matched)");
       expect(options.action.label).toBe("Undo");
     });
 
@@ -199,7 +200,7 @@ describe("bulk review decisions", () => {
       await run();
       await waitFor(() => expect(toast.success).toHaveBeenCalled());
       const options = vi.mocked(toast.success).mock.calls[0][1] as { description: string };
-      expect(options.description).toBe("1 skipped (1 already kept separate from its candidates)");
+      expect(options.description).toBe("1 skipped (1 already kept separate)");
     });
 
     it("says nothing was applied and offers no Undo when the batch is empty", async () => {
@@ -207,8 +208,8 @@ describe("bulk review decisions", () => {
       await run();
       await waitFor(() => expect(toast.info).toHaveBeenCalled());
       const [message, options] = vi.mocked(toast.info).mock.calls[0] as [string, { description: string; action?: unknown }];
-      expect(message).toBe("Applied 0");
-      expect(options.description).toBe("3 skipped (3 not a possible match)");
+      expect(message).toBe("Nothing was applied");
+      expect(options.description).toBe("3 skipped (3 were not possible matches)");
       expect(options.action).toBeUndefined();
       expect(toast.success).not.toHaveBeenCalled();
     });
@@ -230,6 +231,16 @@ describe("bulk review decisions", () => {
       expect(mutations()[1]).toEqual([`admin/catalog/decisions/batches/${BATCH}`, { method: "DELETE" }]);
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Undone: 3 changes reverted"));
       await waitFor(() => expect(request.mock.calls.filter((c) => String(c[0]).includes("possible-matches")).length).toBeGreaterThan(before));
+    });
+
+    it("sends one DELETE when Undo is clicked twice in the same tick", async () => {
+      await run();
+      await waitFor(() => expect(toast.success).toHaveBeenCalled());
+      state.hold = true;
+      undoAction().onClick();
+      undoAction().onClick();
+      await waitFor(() => expect(mutations()).toHaveLength(2));
+      expect(mutations().filter((c) => c[0].includes("batches"))).toHaveLength(1);
     });
 
     it("refuses Undo while another change is saving and offers it again", async () => {

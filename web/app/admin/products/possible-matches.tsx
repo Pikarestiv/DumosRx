@@ -73,7 +73,11 @@ export function PossibleMatches({ page, onPage, perPage, onPerPage }: PossibleMa
 
   const chosen = rows.filter((row) => selection.scope === scope && selection.ids.has(row.observation_id));
   const select = (ids: string[]) => setSelection({ scope, ids: new Set(ids) });
-  const toggle = (id: string) => select(chosen.some((row) => row.observation_id === id) ? chosen.filter((row) => row.observation_id !== id).map((row) => row.observation_id) : [...chosen.map((row) => row.observation_id), id]);
+  const toggle = (id: string) => {
+    const ids = new Set(chosen.map((row) => row.observation_id));
+    if (!ids.delete(id)) ids.add(id);
+    select([...ids]);
+  };
   const allChosen = rows.length > 0 && chosen.length === rows.length;
 
   useEffect(() => {

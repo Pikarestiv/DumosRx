@@ -11,23 +11,21 @@ const BULK_ERRORS = new Map<string, string>([
   ["invalid_item_count", "Select between 1 and 50 store products."],
 ]);
 
-const SKIP_REASONS = new Map<CatalogBulkSkipReason, string>([
-  ["already_grouped", "already matched"],
-  ["already_ignored", "already ignored"],
-  ["already_separate", "already kept separate from its candidates"],
-  ["not_possible", "not a possible match"],
-  ["no_candidate", "no candidate to match"],
-  ["ambiguous_candidates", "with several candidates"],
+const SKIP_REASONS = new Map<CatalogBulkSkipReason, (count: number) => string>([
+  ["already_grouped", (n) => `${n} already matched`],
+  ["already_ignored", (n) => `${n} already ignored`],
+  ["already_separate", (n) => `${n} already kept separate`],
+  ["not_possible", (n) => `${n} ${n === 1 ? "was" : "were"} not ${n === 1 ? "a possible match" : "possible matches"}`],
+  ["no_candidate", (n) => `${n} had no candidate`],
+  ["ambiguous_candidates", (n) => `${n} had several candidates`],
 ]);
 
 export const bulkErrorMessage = (code: string | null) => (code ? BULK_ERRORS.get(code) : undefined) ?? BULK_REJECTED;
 
 export function skippedSummary(skipped: CatalogBulkResult["skipped"]): string | undefined {
   if (skipped.length === 0) return undefined;
-  const counts = new Map<string, number>();
-  for (const { reason } of skipped) {
-    const words = SKIP_REASONS.get(reason) ?? "not applied";
-    counts.set(words, (counts.get(words) ?? 0) + 1);
-  }
-  return `${skipped.length} skipped (${[...counts].map(([words, n]) => `${n} ${words}`).join(", ")})`;
+  const counts = new Map<CatalogBulkSkipReason, number>();
+  for (const { reason } of skipped) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  const parts = [...counts].map(([reason, n]) => SKIP_REASONS.get(reason)?.(n) ?? `${n} not applied`);
+  return `${skipped.length} skipped (${parts.join(", ")})`;
 }

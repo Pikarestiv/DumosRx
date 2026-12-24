@@ -12,6 +12,12 @@ import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth
 import type { CatalogFilters } from "@/lib/types/admin-catalog";
 import { useCatalogExport } from "./use-catalog-export";
 
+export const BROWSER_BUILD_NOTE = "CSV is built in your browser like XLSX; keep the tab open until it finishes.";
+
+export const XLSX_COMFORT_ROWS = 20000;
+
+export const LARGE_XLSX_NOTE = "This is a large export. XLSX needs a lot of browser memory at this size; CSV is faster.";
+
 export const EXPORT_WARNING = "Prices and store names are your clients' commercial data. Don't share this file outside DumosRx.";
 
 const FORMATS: ReadonlyArray<{ value: CatalogExportFormat; label: string }> = [
@@ -95,7 +101,9 @@ function ExportDialog({ filters, total, onClose }: ExportDialogProps & { onClose
             {EXPORT_WARNING}
           </p>
         )}
-        {exporter.running && format === "xlsx" && (
+        <p className="text-xs text-slate-500">{BROWSER_BUILD_NOTE}</p>
+        {format === "xlsx" && total !== undefined && total > XLSX_COMFORT_ROWS && <p className="text-xs text-amber-700 dark:text-amber-300">{LARGE_XLSX_NOTE}</p>}
+        {exporter.running && (
           <div className="space-y-1" aria-live="polite">
             <Progress value={percent} aria-label="Export progress" />
             <p className="text-xs text-slate-500">

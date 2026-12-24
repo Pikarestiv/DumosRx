@@ -5,11 +5,11 @@ import {
   CATALOG_EXPORT_READY,
   catalogExportError,
   catalogExportFileName,
-  downloadCatalogCsv,
   fetchCatalogExportRows,
   type CatalogExportOptions,
   type CatalogExportProgress,
 } from "@/lib/catalog-export";
+import { buildCatalogCsv } from "@/lib/catalog-csv";
 import { buildCatalogWorkbook } from "@/lib/catalog-xlsx";
 import type { CatalogFilters } from "@/lib/types/admin-catalog";
 
@@ -30,14 +30,10 @@ export function useCatalogExport() {
     setError(null);
     setProgress(null);
     try {
-      if (options.format === "csv") {
-        await downloadCatalogCsv(filters, options, current.signal);
-      } else {
-        const { columns, rows } = await fetchCatalogExportRows(filters, options, current.signal, setProgress);
-        const workbook = await buildCatalogWorkbook(columns, rows);
-        if (current.signal.aborted) return false;
-        saveBlob(workbook, catalogExportFileName("xlsx"));
-      }
+      const { columns, rows } = await fetchCatalogExportRows(filters, options, current.signal, setProgress);
+      const file = options.format === "csv" ? buildCatalogCsv(columns, rows) : await buildCatalogWorkbook(columns, rows);
+      if (current.signal.aborted) return false;
+      saveBlob(file, catalogExportFileName(options.format));
       toast.success(CATALOG_EXPORT_READY);
       return true;
     } catch (caught) {

@@ -1,5 +1,5 @@
 import { webApiClient } from "@/lib/api/client";
-import { saveBlob } from "@/lib/admin-metrics-export";
+import { neutralizeCell } from "@/lib/utils";
 import type { CatalogFilters } from "@/lib/types/admin-catalog";
 
 export type CatalogExportFormat = "csv" | "xlsx";
@@ -28,6 +28,18 @@ export interface CatalogExportProgress {
 export const CATALOG_EXPORT_PATH = "admin/catalog/export";
 export const CATALOG_EXPORT_PAGE_SIZE = 500;
 export const CATALOG_EXPORT_READY = "Export ready";
+
+export const CATALOG_EXPORT_PRICE_COLUMNS: ReadonlySet<string> = new Set(["price_min", "price_avg", "price_max"]);
+const COUNT_COLUMNS: ReadonlySet<string> = new Set(["store_count", "priced_stores"]);
+
+export const catalogExportCell = (column: string, value: CatalogExportRow[string] | undefined): string | number | null => {
+  if (value === null || value === undefined || value === "") return null;
+  if (CATALOG_EXPORT_PRICE_COLUMNS.has(column) || COUNT_COLUMNS.has(column)) {
+    const number = Number(value);
+    if (Number.isFinite(number)) return number;
+  }
+  return neutralizeCell(String(value));
+};
 
 const STATUS_LABELS = new Map([["active", "active"], ["archived", "archived"], ["all", "all statuses"]]);
 const MISSING_LABELS = new Map([["category", "missing a category"], ["barcode", "missing a barcode"], ["nafdac", "missing a NAFDAC number"], ["details", "missing details"]]);
@@ -59,24 +71,13 @@ export const catalogExportFileName = (extension: "csv" | "xlsx", now: Date = new
   `dumosrx-catalog-${now.toISOString().slice(0, 16).replace("T", "-").replace(":", "")}.${extension}`;
 
 export const catalogExportBody = (filters: CatalogFilters, options: CatalogExportOptions) => ({
-  format: options.format === "csv" ? "csv" : "json",
+  format: "json",
   include_price_stats: options.includePriceStats,
   include_store_names: options.includeStoreNames,
   filters: { search: filters.search || null, missing: filters.missing || null, status: filters.status, source: filters.source || null },
 });
 
 const abortError = () => new DOMException("Export cancelled", "AbortError");
-
-export async function downloadCatalogCsv(filters: CatalogFilters, options: CatalogExportOptions, signal: AbortSignal) {
-  const blob = await webApiClient.request<Blob>(CATALOG_EXPORT_PATH, {
-    method: "POST",
-    body: catalogExportBody(filters, { ...options, format: "csv" }),
-    responseType: "blob",
-    signal,
-  });
-  if (signal.aborted) throw abortError();
-  saveBlob(blob, catalogExportFileName("csv"));
-}
 
 export async function fetchCatalogExportRows(
   filters: CatalogFilters,

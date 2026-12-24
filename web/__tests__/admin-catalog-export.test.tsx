@@ -3,14 +3,14 @@ import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import ExcelJS from "exceljs";
-import { CatalogExportButton, EXPORT_WARNING } from "@/app/admin/products/export-dialog";
+import { BROWSER_BUILD_NOTE, CatalogExportButton, EXPORT_WARNING } from "@/app/admin/products/export-dialog";
 import { asRole, nav, renderUi, request, resetCatalogMocks, row, state } from "./helpers/admin-catalog";
 import type { CatalogFilters } from "@/lib/types/admin-catalog";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
 
-type Init = { method?: string; body?: Record<string, unknown>; responseType?: string; signal?: AbortSignal };
+type Init = { method?: string; body?: Record<string, unknown>; signal?: AbortSignal };
 const EXPORT_ID = "0b6f3f0e-6f5b-4a39-9a2f-3f1d6a7c9e11";
 const columns = ["family_id", "variant_id", "brand", "store_count", "currency", "price_min", "price_avg", "price_max", "priced_stores", "stores"];
 const exportRow = (over: Record<string, string | number | null> = {}) => ({
@@ -82,25 +82,46 @@ describe("catalog export", () => {
     expect(within(dialog).getByRole("note")).toHaveTextContent(EXPORT_WARNING);
   });
 
-  it("posts the CSV request with the opted-in switches and downloads the blob without putting a token in a URL", async () => {
+  it("builds the CSV in the browser from the paged feed and downloads it without putting a token in a URL", async () => {
     nav.url = "source=NAFDAC";
-    pages = [new Blob(["﻿family_id\n"], { type: "text/csv" })];
+    pages = [
+      { export_id: EXPORT_ID, columns: ["variant_id", "brand", "stores"], rows: [{ variant_id: "v1", brand: "@SUM(A1)", stores: "Lagos" }], next_after: "v1", total_estimate: 2 },
+      { export_id: EXPORT_ID, rows: [{ variant_id: "v2", brand: "Zyrtec", stores: null }], next_after: null },
+    ];
     const { user, dialog } = await open();
+    expect(within(dialog).getByText(BROWSER_BUILD_NOTE)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("checkbox", { name: "Include store names" }));
     await user.click(within(dialog).getByRole("button", { name: "Export" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Export ready"));
-    const [call] = exportCalls();
-    expect(call).toMatchObject({
+    const calls = exportCalls();
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({
       method: "POST",
-      responseType: "blob",
-      body: { format: "csv", include_price_stats: false, include_store_names: true, filters: { search: null, missing: null, status: "active", source: "NAFDAC" } },
+      body: { format: "json", limit: 500, include_price_stats: false, include_store_names: true, filters: { search: null, missing: null, status: "active", source: "NAFDAC" } },
     });
-    expect(request.mock.calls.find((c) => String(c[0]).includes("catalog/export"))?.[0]).toBe("admin/catalog/export");
-    expect(blobs).toHaveLength(1);
+    expect(calls[1].body).toEqual({ format: "json", limit: 500, after: "v1", export_id: EXPORT_ID });
+    expect(request.mock.calls.filter((c) => String(c[0]).includes("catalog/export")).map((c) => c[0])).toEqual(["admin/catalog/export", "admin/catalog/export"]);
+    expect([...new Uint8Array(await blobs[0].arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(await blobs[0].text()).toBe('"variant_id","brand","stores"\r\n"v1","\'@SUM(A1)","Lagos"\r\n"v2","Zyrtec",\r\n');
     expect(names[0]).toMatch(/^dumosrx-catalog-\d{4}-\d{2}-\d{2}-\d{4}\.csv$/);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each(["CSV", "XLSX (Excel)"])("saves nothing when a later %s page fails", async (format) => {
+    pages = [
+      { export_id: EXPORT_ID, columns, rows: [exportRow()], next_after: "v1", total_estimate: 2 },
+      { reject: { response: { status: 500, data: { message: "SQLSTATE[HY000] secret" } } } },
+    ];
+    const { user, dialog } = await open();
+    await user.click(within(dialog).getByRole("radio", { name: format }));
+
+    await user.click(within(dialog).getByRole("button", { name: "Export" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("The export failed. Try again.");
+    expect(blobs).toHaveLength(0);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("pages the XLSX export until next_after is null and saves a workbook that reads back", async () => {
@@ -172,7 +193,7 @@ describe("catalog export", () => {
   });
 
   it("runs one export at a time", async () => {
-    pages = [new Blob(["x"])];
+    pages = [{ export_id: EXPORT_ID, columns, rows: [exportRow()], next_after: null, total_estimate: 1 }];
     hold = true;
     const { user, dialog } = await open();
 
@@ -189,7 +210,6 @@ describe("catalog export", () => {
   it("remembers nothing between openings and stores nothing in localStorage", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     onTestFinished(() => setItem.mockRestore());
-    pages = [new Blob(["x"])];
     const { user, dialog } = await open();
     await user.click(within(dialog).getByRole("checkbox", { name: "Include price statistics" }));
     await user.click(within(dialog).getByRole("radio", { name: "XLSX (Excel)" }));

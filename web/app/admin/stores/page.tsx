@@ -63,6 +63,7 @@ export default function StoresManagement() {
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <StoreListHeader
         meta={meta}
+        tab={filters.tab}
         canExport={isSuperAdmin}
         canRegister={canRegisterStore}
         isExporting={isExporting}

@@ -137,8 +137,15 @@ describe("Stores list header, tabs and toolbar", () => {
     expect(await screen.findByRole("option", { name: "Quiet" })).toBeInTheDocument();
   });
 
+  it.each(["test", "archived", "need_you"])("keeps the fleet count in the subtitle on the %s tab", async (tab) => {
+    nav.url = `tab=${tab}`;
+    state.meta = fullMeta({ total: 2, owner_count: 2 });
+    renderStores();
+    expect(await screen.findByText("10 stores. Test stores are left out of every total.")).toBeInTheDocument();
+  });
+
   it("says one store with one owner in the singular", async () => {
-    state.meta = fullMeta({ total: 1, owner_count: 1 });
+    state.meta = fullMeta({ total: 1, owner_count: 1, tab_counts: { all: 1, need_you: 0, trial: 0, test: 0, archived: 0 } });
     renderStores();
     expect(await screen.findByText("1 store with 1 owner. Test stores are left out of every total.")).toBeInTheDocument();
   });

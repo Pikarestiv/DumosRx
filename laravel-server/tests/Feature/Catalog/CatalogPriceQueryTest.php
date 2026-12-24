@@ -116,6 +116,24 @@ class CatalogPriceQueryTest extends TestCase
         $this->assertSame('100.01', $this->row($family)['price'][0]['avg']);
     }
 
+    public function test_large_sums_keep_exact_cents(): void
+    {
+        $family = $this->family();
+        $variant = $this->variant($family);
+        $store = $this->realStore('big');
+        $observation = $this->observe('big', ['selling_price' => '99999999.99']);
+        $rows = [];
+        foreach (range(1, 10000) as $n) {
+            $rows[] = ['id' => (string) \Illuminate\Support\Str::uuid(), 'store_id' => $store->id, 'store_product_id' => (string) \Illuminate\Support\Str::uuid()] + array_diff_key($observation->getAttributes(), ['id' => 1, 'store_id' => 1, 'store_product_id' => 1]);
+        }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('catalog_observations')->insert($chunk);
+        }
+        DB::table('catalog_matches')->insert(array_map(fn ($r) => ['observation_id' => $r['id'], 'variant_id' => $variant->id, 'confidence' => 'high'], $rows));
+
+        $this->assertSame([['currency' => 'NGN', 'min' => '99999999.99', 'avg' => '99999999.99', 'max' => '99999999.99', 'stores' => 1]], $this->row($family)['price']);
+    }
+
     public function test_empty_currency_is_reported_as_ngn(): void
     {
         $family = $this->family();

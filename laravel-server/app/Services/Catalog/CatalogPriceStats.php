@@ -56,7 +56,7 @@ class CatalogPriceStats
 
     private function aggregates(): string
     {
-        return self::CURRENCY.' as currency, min(o.selling_price) as low, sum(o.selling_price) as total, count(*) as observations, max(o.selling_price) as high, count(distinct o.store_id) as stores';
+        return self::CURRENCY.' as currency, min(CAST(ROUND(o.selling_price * 100) AS SIGNED)) as low, sum(CAST(ROUND(o.selling_price * 100) AS SIGNED)) as total, count(*) as observations, max(CAST(ROUND(o.selling_price * 100) AS SIGNED)) as high, count(distinct o.store_id) as stores';
     }
 
     private function base(): Builder
@@ -74,11 +74,16 @@ class CatalogPriceStats
         return $query->get()->map(fn ($row) => [
             'owner_id' => $row->owner_id ?? null,
             'currency' => $row->currency,
-            'min' => self::money($row->low),
-            'avg' => bcadd(bcdiv(self::money($row->total), (string) $row->observations, 10), '0.005', 2),
-            'max' => self::money($row->high),
+            'min' => self::fromCents((int) $row->low),
+            'avg' => self::fromCents(intdiv(2 * (int) $row->total + (int) $row->observations, 2 * (int) $row->observations)),
+            'max' => self::fromCents((int) $row->high),
             'stores' => (int) $row->stores,
         ]);
+    }
+
+    private static function fromCents(int $cents): string
+    {
+        return intdiv($cents, 100).'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
     }
 
     public static function money(mixed $value): ?string

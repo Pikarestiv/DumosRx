@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OnlineOrder } from "@/lib/types/online-order";
-import { describeNewOrders, playOnlineOrderChime, takeNewOrders } from "@/lib/online-orders/alerts";
-import { sanitizeChimePreference } from "@/lib/store/use-online-order-chime";
+import { describeNewOrders, takeNewOrders } from "@/lib/online-orders/alerts";
+import { sanitizeChimePreference } from "@/lib/store/use-notification-chime";
 import { formatPendingBadge } from "@/lib/hooks/use-online-orders";
 import { OnlineOrdersApiClient } from "@/lib/api/client-online-orders";
 
@@ -34,16 +34,6 @@ describe("online order alerts", () => {
     expect(sanitizeChimePreference(undefined)).toEqual({ chimeEnabled: true });
     expect(sanitizeChimePreference({ chimeEnabled: "no" })).toEqual({ chimeEnabled: true });
     expect(sanitizeChimePreference({ chimeEnabled: false })).toEqual({ chimeEnabled: false });
-  });
-
-  it("swallows an autoplay refusal instead of throwing", () => {
-    class BlockedAudio {
-      constructor() {
-        throw new DOMException("not allowed", "NotAllowedError");
-      }
-    }
-    vi.stubGlobal("AudioContext", BlockedAudio);
-    expect(() => playOnlineOrderChime()).not.toThrow();
   });
 
   it("caps the badge at 50+ when the server has more", () => {

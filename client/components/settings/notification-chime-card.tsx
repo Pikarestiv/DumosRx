@@ -1,19 +1,19 @@
 import { Switch } from "@/components/ui/switch";
 import { SettingRow, SettingsCard } from "@/components/settings/shared/settings-card";
 import { ScopeChip } from "@/components/settings/shared/settings-controls";
-import { useOnlineOrderChime } from "@/lib/store/use-online-order-chime";
+import { useNotificationChime } from "@/lib/store/use-notification-chime";
 
-export function OnlineOrderChimeCard() {
-  const { chimeEnabled, setChimeEnabled } = useOnlineOrderChime();
+export function NotificationChimeCard() {
+  const { chimeEnabled, setChimeEnabled } = useNotificationChime();
 
   return (
-    <SettingsCard title="Online orders" chip={<ScopeChip scope="device" />}>
+    <SettingsCard title="Notifications" chip={<ScopeChip scope="device" />}>
       <SettingRow
-        title="Chime when an online order arrives"
-        titleId="online-order-chime-label"
-        description="Plays once per new order on this till. A popup and the badge on POS still show when it's off."
+        title="Chime for new notifications"
+        titleId="notification-chime-label"
+        description="Plays once on this till when an online order arrives or a new notification reaches the bell. Popups, badges and the bell still show when it's off."
       >
-        <Switch aria-labelledby="online-order-chime-label" checked={chimeEnabled} onCheckedChange={setChimeEnabled} />
+        <Switch aria-labelledby="notification-chime-label" checked={chimeEnabled} onCheckedChange={setChimeEnabled} />
       </SettingRow>
     </SettingsCard>
   );

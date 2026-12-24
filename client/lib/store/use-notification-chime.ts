@@ -2,24 +2,24 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 
-interface OnlineOrderChimeState {
+interface NotificationChimeState {
   chimeEnabled: boolean;
   setChimeEnabled: (chimeEnabled: boolean) => void;
 }
 
-export function sanitizeChimePreference(persisted: unknown): Pick<OnlineOrderChimeState, "chimeEnabled"> {
+export function sanitizeChimePreference(persisted: unknown): Pick<NotificationChimeState, "chimeEnabled"> {
   const value = (persisted ?? {}) as { chimeEnabled?: unknown };
   return { chimeEnabled: typeof value.chimeEnabled === "boolean" ? value.chimeEnabled : true };
 }
 
-export const useOnlineOrderChime = create<OnlineOrderChimeState>()(
+export const useNotificationChime = create<NotificationChimeState>()(
   persist(
     (set) => ({
       chimeEnabled: true,
       setChimeEnabled: (chimeEnabled) => set({ chimeEnabled }),
     }),
     {
-      name: STORAGE_KEYS.onlineOrderChime,
+      name: STORAGE_KEYS.notificationChime,
       version: 1,
       storage: createJSONStorage(() => localStorage),
       partialize: ({ chimeEnabled }) => ({ chimeEnabled }),

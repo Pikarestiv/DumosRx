@@ -179,6 +179,19 @@ class StoreOperatingStatusTest extends TestCase
         $this->assertSame('selling', $this->statusOf($legacy)['key']);
     }
 
+    #[Test]
+    public function a_sale_from_a_device_clock_in_the_future_does_not_hide_a_quiet_store(): void
+    {
+        $store = $this->store();
+        $this->sellsDailyUntil($store, 5);
+        $this->sale($store, now()->addDays(30));
+
+        $status = $this->statusOf($store);
+
+        $this->assertSame('quiet', $status['key']);
+        $this->assertSame(now()->subDays(5)->setTime(10, 0)->toIso8601String(), $status['last_sale_at']);
+    }
+
     public static function rejections(): array
     {
         return [

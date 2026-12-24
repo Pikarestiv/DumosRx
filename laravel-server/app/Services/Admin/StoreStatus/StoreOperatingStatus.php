@@ -5,9 +5,9 @@ namespace App\Services\Admin\StoreStatus;
 use App\Models\Store;
 use App\Models\SyncFailure;
 use App\Services\Admin\AdminStoreMetricsService;
-use App\Services\Admin\AdminStoreOperationalMetricsService;
 use App\Support\StoreTimezones;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 
 class StoreOperatingStatus
@@ -23,7 +23,6 @@ class StoreOperatingStatus
     public function __construct(
         private StoreSyncState $syncState,
         private AdminStoreMetricsService $sales,
-        private AdminStoreOperationalMetricsService $clock,
     ) {}
 
     /** @param array{devices: list<array<string, mixed>>, contact_at: ?Carbon}|null $syncInputs */
@@ -31,7 +30,8 @@ class StoreOperatingStatus
     {
         $now = now();
         $inputs = $syncInputs ?? $this->syncState->inputs($store);
-        $lastSale = $this->clock->clampToNow($this->sales->salesQuery($store)->max('created_at'));
+        $maxSale = $this->sales($store, $now)->max('created_at');
+        $lastSale = $maxSale === null ? null : Carbon::parse($maxSale, 'UTC');
         $key = $this->key($store, $inputs['devices'], $inputs['contact_at'], $lastSale, $now);
 
         return [
@@ -97,13 +97,19 @@ class StoreOperatingStatus
         }
 
         $timezone = $this->timezone($store);
-        $saleTimes = $this->sales->salesQuery($store)
+        $quietAfter = (int) config('store_status.quiet_selling_days');
+        $saleTimes = $this->sales($store, $now)
             ->where('created_at', '>=', $now->copy()->subWeeks((int) config('store_status.selling_weekday_window_weeks'))->subDay())
             ->pluck('created_at')
             ->map(fn ($value) => Carbon::parse($value, 'UTC'));
 
         $weekdays = SellingDays::weekdays($saleTimes, $now, $timezone);
 
-        return SellingDays::missedSince($lastSale, $weekdays, $now, $timezone) >= (int) config('store_status.quiet_selling_days');
+        return SellingDays::missedSince($lastSale, $weekdays, $now, $timezone) >= $quietAfter;
+    }
+
+    private function sales(Store $store, CarbonInterface $now): Builder
+    {
+        return $this->sales->salesQuery($store)->where('created_at', '<=', $now);
     }
 }

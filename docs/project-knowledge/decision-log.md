@@ -272,15 +272,11 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Decision:** A hard store purge deletes that store's `catalog_observations`, their `catalog_matches` and its `catalog_refresh_state` (a privacy erasure, rather than the tombstone used for a deleted product). DumosRx-owned catalog tables (families, variants, field values, decisions) remain; decisions may then reference purged observations and the resolver tolerates the dangling keys.
 - **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog"), `laravel-server/app/Services/Admin/AdminStoreDeletionService.php`.
 
-### DEC-36 — Catalog audit rows are platform-scoped ActivityLog rows
+### DEC-36 — Catalog audit rows live in a server-only `catalog_audit_logs` table
 - **Date:** 2026-12-24
-- **Status:** Implemented on `feat/global-products-catalog`, not yet merged; needs owner confirmation (literal reading of "no synced-table writes")
-- **Decision:** Catalog decisions are audited by writing `activity_logs` rows, a synced table, with `store_id` NULL and an action prefix of `CATALOG_` only. This is the one exception to the no-synced-table-writes rule: the `audit_logs` sync pull scopes with `whereIn('store_id', ...)`, so NULL rows never reach store devices (a super admin's devices pull every `audit_logs` row because `SyncController` sets `$tenantScope = null`; the rows carry no PII or store data), and about 20 existing services already write NULL-store rows. A dedicated server-only `catalog_audit_logs` table was considered and rejected as redundant. Revisit if the pull scope ever changes to include NULL `store_id`. A super admin who owns a store sees these rows in that store's web log.
-- **Owner options (not yet chosen; DEC-036 stays "needs owner confirmation"):**
-  - **A:** keep the platform-scoped `activity_logs` exception and keep the isolation test.
-  - **B:** a catalog-only audit table with no synced-table write; the existing Activity Log screen no longer shows these rows.
-  - **C:** no activity log row; `catalog_decisions` plus `catalog_runs` are the audit trail.
-  - Recommendation: B or C. The change point is `CatalogAudit::record` (DEC-044).
+- **Status:** RESOLVED by the owner on 2026-12-24 (option B); implemented on `feat/global-products-catalog`, not yet merged. Supersedes the earlier platform-scoped `activity_logs` exception.
+- **Decision:** Catalog decisions are audited in `catalog_audit_logs` (migration `2026_12_24_000006`), a server-only table that is not in the sync manifest and has no `store_id` column. Catalog code writes nothing to any synced table, `activity_logs` included, which is the literal reading of the catalog's "no synced-table writes" rule. Options considered: A (keep `CATALOG_` rows in `activity_logs` with `store_id` NULL, relying on the `audit_logs` pull scope) and C (no log row at all). A was rejected because it made correctness depend on the pull scope never including NULL `store_id`; C was rejected because `catalog_decisions` alone does not record who reverted what or the bulk `batch_id` per row.
+- **Consequences:** The Activity Log screens (web and app) no longer show catalog actions; the audit lives only in `catalog_audit_logs` (`actor_id`, `action`, `subject_type` `catalog_decision`, `subject_id`, `batch_id`, `properties.type`). Rows created during local testing under the old exception can be moved with `php artisan catalog:audit-migrate-legacy` (dry run by default; `--apply` copies `activity_logs` rows with a `CATALOG_` prefix and NULL `store_id` and deletes them in one transaction). Nothing runs it automatically.
 - **Canonical Docs:** `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md` (Constraints), `laravel-server/AGENTS.md` ("Global products catalog").
 
 ### DEC-37 — Catalog runs execute as client-driven bounded batches, not queue jobs
@@ -328,5 +324,5 @@ Significant product, business, operational, and architectural decisions. Link to
 ### DEC-44 — All catalog audit writes go through one seam
 - **Date:** 2026-12-24
 - **Status:** Implemented on `feat/global-products-catalog`, not yet merged
-- **Decision:** Every catalog `activity_logs` write goes through `CatalogAudit::record`, so the owner's DEC-036 choice can be applied in one place. This does not resolve DEC-036.
+- **Decision:** Every catalog audit write goes through `CatalogAudit::record`, so the audit target is chosen in one place. Since DEC-036 was resolved (option B) it writes only to `catalog_audit_logs`; a source scan test fails if catalog services or `AdminCatalog*` controllers reference `ActivityLog`.
 - **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog").

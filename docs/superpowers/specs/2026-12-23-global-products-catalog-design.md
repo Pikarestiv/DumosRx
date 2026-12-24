@@ -32,7 +32,7 @@ Why: the page today lists raw per-store rows (10 per page), shows "General" as e
 - **Read-only extraction.** Store `products` are read with SELECT only. A test snapshots the store tables before and after every refresh and admin action and asserts nothing changed.
 - **Remove existing writes.** `AdminCatalogService::standardizeCatalog()` and `POST /admin/products/standardize` (with its UI button) overwrite blank `generic_name`/`manufacturer` on live synced rows. Remove them in phase 1.
 - **Backward compatibility.** No shipped client is affected: no synced schema change, no new endpoints the clients call.
-- **Audit exception.** Decisions are audited through `activity_logs`, a synced table, with `store_id` NULL and action prefix `CATALOG_` only; the `audit_logs` pull scopes by `whereIn('store_id')`, so these rows never reach store devices; a super admin's devices already pull every `audit_logs` row (DEC-036, needs owner confirmation). Archive is stored as an `override` of the pseudo-field `status`.
+- **Audit.** Decisions are audited in the server-only `catalog_audit_logs` table (not synced, no `store_id`); catalog code writes nothing to `activity_logs` or any other synced table, so the Activity Log screens show no catalog actions (DEC-036, owner chose option B on 2026-12-24). Archive is stored as an `override` of the pseudo-field `status`.
 - **Later decisions.** Retail matching is disabled and dry-run only (DEC-041); bulk review actions and their undo rules are in DEC-042.
 - **Access.** All new routes behind `role:super_admin`, with a Policy and a test; UI hides controls via the permission check.
 - **House rules.** Restyle mockups to emerald/navy, Playfair headings, house card classes, Shadcn Select, `formatDateSafe` dates, 50-row pages, files under 350 lines, no inline comments, never a bare `DRX-` id.
@@ -80,7 +80,7 @@ A family groups what is the same medicine (brand/generic, strength, form). A var
    - **Unmatched observations** create a new family and variant with store provenance ("Store scan"). Later observations match them under the same rules. Store-created entries never override NAFDAC or suggestions values.
    - **Variant rule:** a matching NAFDAC number with a different pack size is a new variant (a NAFDAC number admits new pack barcodes); the same pack with a matching NAFDAC number but a different barcode is a conflict.
    - **Uncertain matches** are never grouped. They are stored as "possible matches" and shown on the product panel (rows carry `candidates`) and a basic "Possible matches" list (read-only suggestions with "Same"/"Different" actions). The full review workflow is phase 2.
-4. **Decisions applied last.** Refresh and rebuild never delete decisions. Each is audited (Activity Log, platform-scoped rows, see Constraints) and reversible; undo restores the prior matching state.
+4. **Decisions applied last.** Refresh and rebuild never delete decisions. Each is audited (`catalog_audit_logs`, see Constraints) and reversible; undo restores the prior matching state.
 
 | Decision | Target | Behaviour |
 |---|---|---|

@@ -28,9 +28,9 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 ### ACT-027 — Decide the DEC-036 Audit Option
 - **Source:** DEC-036 (2026-12-24)
 - **Owner:** Business
-- **Status:** Open
+- **Status:** Closed 2026-12-24 (owner chose B)
 - **Priority:** Medium
-- **Outcome needed:** Choose A (keep the platform-scoped ActivityLog exception and its isolation test), B (catalog-only audit table, loses the Activity Log screen rows) or C (no log row; `catalog_decisions` plus `catalog_runs` are the trail). Recommendation: B or C. Change point: `CatalogAudit::record`.
+- **Outcome needed:** Done: catalog audit moved to the server-only `catalog_audit_logs` table. Remaining local step for the owner: after migrating `2026_12_24_000006` on the local database, run `php artisan catalog:audit-migrate-legacy` (dry run) and then `--apply` to move the `CATALOG_` test rows out of `activity_logs`. Production has no such rows until the branch ships.
 
 ### ACT-026 — Decide Whether to Loosen the Catalog Retail Rule, and Whether to Build a Super Admin CSV Export
 - **Source:** Retail dry run (DEC-041) and export discussion (2026-12-24)

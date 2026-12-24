@@ -90,7 +90,7 @@ export const catalogRun = (over: Partial<CatalogRun> = {}): CatalogRun => ({
 
 export type ScriptStep = CatalogRun | { reject: unknown };
 
-export const state = { data: catalogData(), script: [] as ScriptStep[],  matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void>, matchPages: 1 };
+export const state = { data: catalogData(), script: [] as ScriptStep[],  matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void>, matchPages: 1, bulk: null as unknown, batch: null as unknown };
 
 export const request = vi.spyOn(webApiClient, "request");
 export const mutations = () =>
@@ -105,6 +105,11 @@ export function wire() {
       return "reject" in next ? Promise.reject(next.reject) : Promise.resolve(next as never);
     }
     if (url.endsWith("catalog/data")) return Promise.resolve(state.data as never);
+    if (url.endsWith("decisions/bulk") || url.includes("decisions/batches/")) {
+      const outcome = url.endsWith("decisions/bulk") ? state.bulk : state.batch;
+      const settle = () => (outcome && typeof outcome === "object" && "reject" in outcome ? Promise.reject((outcome as { reject: unknown }).reject) : Promise.resolve(outcome as never));
+      return state.hold ? new Promise((resolve) => state.held.push(() => resolve(settle()))) : settle();
+    }
     if (method !== "GET") {
       if (state.failPatch && init?.method === "PATCH") return Promise.reject({ response: { status: 422, data: { message: "SQLSTATE[23000] secret" } } });
       if (state.failMerge && url.includes("merge")) return Promise.reject({ response: { status: 422, data: { message: "SQLSTATE[23000] secret" } } });
@@ -141,7 +146,7 @@ export function resetCatalogMocks() {
   request.mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
-  Object.assign(state, { data: catalogData(), script: [], matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [], matchPages: 1 });
+  Object.assign(state, { data: catalogData(), script: [], matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [], matchPages: 1, bulk: null, batch: null });
   state.detail = detail();
   nav.url = "";
   asRole("super_admin");

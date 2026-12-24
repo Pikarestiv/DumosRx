@@ -17,7 +17,7 @@ export const DECISION_REJECTED = "That decision can't be applied right now.";
 export const REVERT_REJECTED = "This can't be undone right now. Undo the later change first.";
 export const ACTION_FAILED = "Something went wrong. Please try again.";
 export const BUSY_MESSAGE = "Another change is still saving. Try again in a moment.";
-const BUSY_TOAST_ID = "catalog-busy";
+export const BUSY_TOAST_ID = "catalog-busy";
 export const UNDO_TOAST_MS = 10000;
 
 const MUTATION_FILTER = { mutationKey: [CATALOG_KEY] };

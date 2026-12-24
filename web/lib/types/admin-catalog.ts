@@ -196,7 +196,7 @@ export interface CatalogBulkInput {
   variant_id?: string;
 }
 
-export type CatalogBulkSkipReason = "already_grouped" | "already_ignored" | "not_possible" | "no_candidate" | "ambiguous_candidates";
+export type CatalogBulkSkipReason = "already_grouped" | "already_ignored" | "already_separate" | "not_possible" | "no_candidate" | "ambiguous_candidates";
 
 export interface CatalogBulkResult {
   batch_id: string | null;

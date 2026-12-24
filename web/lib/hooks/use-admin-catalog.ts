@@ -3,6 +3,9 @@ import { webApiClient } from "@/lib/api/client";
 import { useScopedKey } from "@/lib/api/query-scope";
 import { CATALOG_DEFAULT_PAGE_SIZE, catalogFiltersToParams } from "@/lib/catalog-filters";
 import type {
+  CatalogBatchRevertResult,
+  CatalogBulkInput,
+  CatalogBulkResult,
   CatalogData,
   CatalogDecision,
   CatalogDecisionInput,
@@ -62,7 +65,7 @@ export const useAdminCatalogPossibleMatches = (page = 1, perPage: CatalogPageSiz
     placeholderData: (previous) => previous,
   });
 
-function useCatalogMutation<TVars>(run: (vars: TVars) => Promise<CatalogDecision>) {
+function useCatalogMutation<TVars, TData = CatalogDecision>(run: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: [CATALOG_KEY],
@@ -100,6 +103,16 @@ export const useCatalogRecordDecision = () =>
 export const useCatalogRevert = () =>
   useCatalogMutation((decisionId: string) =>
     webApiClient.request<CatalogDecision>(`${CATALOG_BASE}/decisions/${encodeURIComponent(decisionId)}`, { method: "DELETE" }),
+  );
+
+export const useCatalogBulkDecision = () =>
+  useCatalogMutation((input: CatalogBulkInput) =>
+    webApiClient.request<CatalogBulkResult>(`${CATALOG_BASE}/decisions/bulk`, { method: "POST", body: input }),
+  );
+
+export const useCatalogBatchRevert = () =>
+  useCatalogMutation((batchId: string) =>
+    webApiClient.request<CatalogBatchRevertResult>(`${CATALOG_BASE}/decisions/batches/${encodeURIComponent(batchId)}`, { method: "DELETE" }),
   );
 
 export const CATALOG_DATA_POLL_MS = 3000;

@@ -23,7 +23,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Owner:** Platform
 - **Status:** Open
 - **Priority:** Low
-- **Outcome needed:** Decide and add a global Sentry `before_send` or a reportable for `QueryException` messages that mention `catalog_` tables, so commands and the scheduler cannot leak SQL bindings.
+- **Outcome needed:** Sentry events are now redacted globally (`SentryRedactor::beforeSend`); decide whether to also add a reportable for `QueryException` messages that mention `catalog_` tables so Laravel's own log files stop holding the raw SQL, or close this as accepted.
 
 ### ACT-027 — Decide the DEC-036 Audit Option
 - **Source:** DEC-036 (2026-12-24)

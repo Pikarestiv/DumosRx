@@ -728,12 +728,19 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** keep-separate on an observation whose own auto family already exists but was archived re-activates it. Undoing the batch deletes only entries the batch created, so that family stays active until the next `catalog:rebuild` archives the orphan. Severity: low, admin catalog only.
 - **Fix:** record the re-activation in the decision target and restore the archived state on undo.
 
-#### A-492. `laravel-server/` — catalog exceptions that escape outside the catalog catch sites are reported unredacted
+#### A-492. `laravel-server/` — catalog exceptions that escape outside the catalog catch sites still reach local logs with the raw message
 
 - **Found:** 2026-12-24, while adding `CatalogSafeReport`.
 - **Location:** commands (`catalog:*`) and scheduler entries in `routes/console.php`; the default exception handler.
-- **What's wrong:** only catch sites that call `CatalogSafeReport::sanitize` are redacted. A `QueryException` that escapes elsewhere reaches Sentry and logs with its SQL and bindings (store product names, selling prices). Severity: low.
-- **Fix:** a global Sentry `before_send` or an exception reportable for `QueryException` messages mentioning `catalog_` tables (ACT-028).
+- **What's wrong:** reduced: `SentryRedactor::beforeSend` now redacts SQL and bindings from any query exception in Sentry events, but only catch sites that call `CatalogSafeReport::sanitize` also keep them out of Laravel's own log files, so an uncaught `QueryException` still writes its raw message (store product names, selling prices) locally. Severity: low.
+- **Fix:** an exception reportable for `QueryException` messages mentioning `catalog_` tables (ACT-028).
+
+#### A-493. `laravel-server/` — a number dropped from a name as a pack size can hide a distinguishing number
+
+- **Found:** 2026-12-24, in the independent final review of the catalog matcher.
+- **Location:** `CatalogMatcher` name-number handling.
+- **What's wrong:** `x N` pack tokens and numbers equal to the observation's own pack size are dropped from the name before comparing numbers, so when the family brand has no number, "Mixtard 30" with pack 30 against a family "Mixtard" matches `high` instead of `possible`. Severity: low.
+- **Fix:** keep the number when the family brand carries none and the number is not an `x N` token, or surface it as a `name_number` difference.
 
 ---
 

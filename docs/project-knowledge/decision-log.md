@@ -321,8 +321,8 @@ Significant product, business, operational, and architectural decisions. Link to
 
 ### DEC-43 — Catalog exceptions are reported sanitised
 - **Date:** 2026-12-24
-- **Status:** Implemented on `feat/global-products-catalog`, not yet merged; known gap tracked as A-492 and ACT-028
-- **Decision:** Catalog catch sites report `CatalogSafeReport::sanitize($e)`, so no SQL, bindings, product names or prices reach Sentry or logs (a `QueryException` message embeds its bound values). Exceptions that escape outside those sites (commands, scheduler) still reach the default handler unredacted.
+- **Status:** Implemented on `feat/global-products-catalog`, not yet merged; gap reduced: a global Sentry `before_send` now redacts uncaught query exceptions, log files remain (A-492, ACT-028)
+- **Decision:** Catalog catch sites report `CatalogSafeReport::sanitize($e)`, so no SQL, bindings, product names or prices reach Sentry or logs (a `QueryException` message embeds its bound values). Exceptions that escape outside those sites (commands, scheduler) still reach local logs raw, but `SentryRedactor::beforeSend` strips SQL from any query exception in Sentry events.
 - **Canonical Docs:** `laravel-server/AGENTS.md` ("Global products catalog").
 
 ### DEC-44 — All catalog audit writes go through one seam

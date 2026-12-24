@@ -256,7 +256,7 @@ Phase 1 (internal, Super Admin only, read-only against stores) is built on `feat
 - **Looser retail matching rule** *(Idea)*: group retail items after dropping pack sizes and size codes from names; the exact-name rule would group 0 on today's local data (DEC-041, ACT-026).
 - **Super Admin CSV export** *(Idea)*: identity-only columns by default, opt-in switches for price statistics and store names, streamed, audited, never published (ACT-026).
 - **Catalog enrichment (coverage)** *(Idea)*: raise the share of families with category, barcode and NAFDAC number from sources checked for licence first.
-- **Global Sentry redaction** *(Idea)*: redact SQL bindings for catalog tables on exceptions outside catalog catch sites (A-492, ACT-028).
+- **Local log redaction** *(Idea)*: Sentry is redacted globally; redact SQL bindings in local log files for catalog exceptions outside catch sites (A-492, ACT-028).
 - **Import undo from the UI** *(Idea)*: `catalog:import undo` is CLI only.
 - **Run history page** *(Idea)*: the panel shows only the last run per action.
 - **Refuse a panel start during a CLI or scheduled run** *(To Investigate)*: today the skip is one-way (the commands skip while a panel run is active, not the reverse).

@@ -1244,7 +1244,7 @@ renderers consume it, so they cannot drift:
     page sends no `storeId`). Design: `docs/ADMIN_IMPERSONATION.md`. Tests:
     `__tests__/admin-help-sign-in-dialog.test.tsx` and
     `admin-help-sign-in-races.test.tsx` (shared setup in
-    `__tests__/helpers/help-sign-in.tsx`). Browser check: ACT-038.
+    `__tests__/helpers/help-sign-in.tsx`). Browser check: ACT-040.
 
 ### Guides & Video Tutorials Hub (`/guides` & `/guides/[slug]`, 2026-11-11)
 
@@ -2643,7 +2643,7 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
 - **Export CSV** gained Store status, Town, Phone, Sales, 30 days and Stock at cost after the old columns, blank when the server sent none.
 - **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered. No match shows "No stores match these filters".
 - **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx`, `admin-store-row-format.test.ts`, `admin-stores-list-table.test.tsx`, `admin-stores-list-phone.test.tsx`, plus the updated `admin-store-table-revenue-gating`, `admin-store-fleet-navigation`, `admin-action-permission-gating` and `admin-list-export` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
-- **Not yet:** the store page's Details tab, which will take Archive and Delete. Browser check owed (ACT-038; ACT-037 is the Sync badge check and does not cover this page).
+- **Not yet:** the store page's Details tab, which will take Archive and Delete. Browser check owed (ACT-040; ACT-037 is the Sync badge check and does not cover this page).
 
 ### Admin store hooks (`lib/api/admin-hooks-stores.ts`)
 

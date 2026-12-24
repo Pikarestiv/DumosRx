@@ -4,15 +4,8 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
-### ACT-039 — Retire the Legacy `DumosRx` Purge Confirmation
-- **Source:** Phase 5 S4 (2026-12-25), owner ruling O5
-- **Owner:** Platform
-- **Status:** Open
-- **Priority:** Low
-- **Outcome needed:** `DELETE /admin/stores/{id}/purge` accepts the store name (trimmed, any case) and, for one release only, the old literal `DumosRx` so shipped admin bundles keep working. One release after the web Delete dialog that types the store name reaches production, check the `STORE_PURGED` rows' `properties.confirmation`: once no recent row says `legacy_phrase`, remove `AdminStoreDeletionController::LEGACY_PURGE_CONFIRMATION` and its test case, and update `docs/ADMIN_STORE_LIFECYCLE.md` "Permanent delete (purge)".
-
-### ACT-038 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
-- **Source:** Phase 5 W1–W7 (2026-12-25), rule §9
+### ACT-040 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
+- **Source:** Phase 5 W1–W7 (2026-12-25), rule §9; numbered ACT-038 on the feature branch until dev took that ID for the Year-in-Review email
 - **Owner:** Platform
 - **Status:** Open
 - **Priority:** Medium
@@ -30,6 +23,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   - Change plan (desktop `09`, phone `08`): prices from the plan settings, the end date and button text change with plan and duration, a non-naira store must type the amount, a bottom sheet below 640px, keyboard only and dark mode.
 
   Only jsdom tests have run.
+
+### ACT-039 — Retire the Legacy `DumosRx` Purge Confirmation
+- **Source:** Phase 5 S4 (2026-12-25), owner ruling O5
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** `DELETE /admin/stores/{id}/purge` accepts the store name (trimmed, any case) and, for one release only, the old literal `DumosRx` so shipped admin bundles keep working. One release after the web Delete dialog that types the store name reaches production, check the `STORE_PURGED` rows' `properties.confirmation`: once no recent row says `legacy_phrase`, remove `AdminStoreDeletionController::LEGACY_PURGE_CONFIRMATION` and its test case, and update `docs/ADMIN_STORE_LIFECYCLE.md` "Permanent delete (purge)".
 
 ### ACT-037 — Browser-Check the Store Sync Badge for Both Admin Kinds
 - **Source:** Phase 4 T8, rule §9 (2026-12-24)

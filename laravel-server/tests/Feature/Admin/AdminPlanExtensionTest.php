@@ -233,4 +233,20 @@ class AdminPlanExtensionTest extends TestCase
         $this->assertSame('2027-01-07', $trial->end_date->utc()->toDateString());
         $this->assertSame(1, ActivityLog::where('action', 'GRANT_FREE_TRIAL')->count());
     }
+
+    #[Test]
+    public function store_details_give_the_change_plan_dialog_the_paid_to_date_and_the_owners_store_count(): void
+    {
+        $store = $this->store();
+        Store::create(['user_id' => $store->user_id, 'name' => 'Zobia Nnewi', 'device_id' => 'DEV-'.Str::random(6)]);
+        $this->subscribe($store, 'pro', '2027-01-17 09:00:00');
+
+        $detail = $this->actingAs($this->superAdmin)->getJson("/api/v1/admin/stores/{$store->id}")->assertOk();
+
+        $detail->assertJsonPath('owner_store_count', 2);
+        $detail->assertJsonPath('plan_summary.name', 'pro');
+        $detail->assertJsonPath('plan_summary.state', 'active');
+        $detail->assertJsonPath('plan_summary.is_trial', false);
+        $this->assertSame('2027-01-17 09:00:00', Carbon::parse($detail->json('plan_summary.ends_at'))->utc()->toDateTimeString());
+    }
 }

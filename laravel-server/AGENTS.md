@@ -4317,6 +4317,10 @@ ever future-dated (O3), because the resolver was not built for that.
   past the trial's end, and otherwise starts the trial now.
 - Online checkout (`activateSubscriptionFromTransaction`) still starts now:
   A-514.
+- **For the Change plan dialog,** `GET /admin/stores/{id}` also returns
+  `plan_summary` (`{name, state, is_trial, ends_at}`, the list row's
+  `subscription` shape from `PlanSummary`, ISO `ends_at`) and
+  `owner_store_count` (the owner's unarchived stores), additive.
 
 ## `subscriptions.status` is not self-maintaining — always pair it with `end_date`
 

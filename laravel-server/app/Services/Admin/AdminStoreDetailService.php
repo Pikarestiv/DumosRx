@@ -9,10 +9,12 @@ use App\Models\Storefront;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
+use App\Services\Admin\StoreList\PhoneSearch;
+use App\Services\Admin\StoreList\PlanSummary;
 use App\Services\Admin\StoreStatus\StoreOperatingStatus;
 use App\Services\Admin\StoreStatus\StoreSyncState;
-use App\Services\SubscriptionService;
 use App\Services\Storefront\StorefrontEntitlements;
+use App\Services\SubscriptionService;
 use App\Support\CurrencyTotals;
 use App\Support\StorefrontLocales;
 use App\Support\StorefrontThemes;
@@ -86,7 +88,10 @@ class AdminStoreDetailService
             'is_demo' => (bool) $store->is_demo,
             'created_at' => $store->created_at?->format('M d, Y'),
             'owner' => $this->ownerPayload($owner),
+            'owner_whatsapp' => PhoneSearch::international(filled($owner?->phone) ? $owner->phone : $store->phone, $store->currency ?: CurrencyTotals::FALLBACK_CURRENCY),
             'subscription' => $this->subscriptionPayload($owner),
+            'plan_summary' => $this->planSummary($owner),
+            'owner_store_count' => $owner ? Store::where('user_id', $owner->id)->count() : 0,
             'account_manager' => $manager ? [
                 'id' => $manager->id,
                 'name' => trim("{$manager->first_name} {$manager->last_name}"),
@@ -199,6 +204,17 @@ class AdminStoreDetailService
             'end_date' => $subscription->end_date->format('M d, Y'),
             'days_remaining' => (int) max(0, ceil(now()->diffInDays($subscription->end_date, false))),
         ];
+    }
+
+    /** @return array{name: string, state: string, is_trial: bool, ends_at: ?string} */
+    private function planSummary(?User $owner): array
+    {
+        $plan = PlanSummary::from(
+            $owner ? app(SubscriptionService::class)->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'],
+            $owner,
+        );
+
+        return [...$plan, 'ends_at' => $plan['ends_at']?->toIso8601String()];
     }
 
     private function lifecycleStatus(User $owner, Subscription $subscription): string

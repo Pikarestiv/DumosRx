@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import CatalogPage from "@/app/admin/products/page";
 import { webApiClient } from "@/lib/api/client";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
-import type { CatalogFieldValue, CatalogSource, CatalogFamilyDetail, CatalogFamilyRow, CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
+import type { CatalogData, CatalogFieldValue, CatalogRun, CatalogSource, CatalogFamilyDetail, CatalogFamilyRow, CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
 
 import { nav } from "./nav-mock";
 
@@ -65,7 +65,31 @@ export const match = (over: Partial<CatalogPossibleMatchRow> = {}): CatalogPossi
   candidates: [{ variant_id: "var-1", family_id: "fam-1", family_name: "Panadol", pack_size: "20 tablets" }], ...over,
 });
 
-export const state = { matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void> };
+export const catalogData = (over: Partial<CatalogData> = {}): CatalogData => ({
+  counts: { families: 120, variants: 310, observations: 4500, possible: 12, conflict: 3, unmatched: 40 },
+  last_runs: { import_suggestions: null, import_nafdac: null, refresh: null, reconcile: null, rebuild: null },
+  active_run: null,
+  refresh_enabled: true,
+  imports_enabled: true,
+  ...over,
+});
+
+export const catalogRun = (over: Partial<CatalogRun> = {}): CatalogRun => ({
+  id: "0b6f3f0e-6f5b-4a39-9a2f-3f1d6a7c9e11",
+  action: "import_nafdac",
+  status: "running",
+  processed: 0,
+  total: 12000,
+  error_code: null,
+  started_at: "2026-12-24T10:00:00Z",
+  finished_at: null,
+  summary: null,
+  ...over,
+});
+
+export type ScriptStep = CatalogRun | { reject: unknown };
+
+export const state = { data: catalogData(), script: [] as ScriptStep[],  matches: [] as unknown[], detail: null as unknown, list: [] as unknown[], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] as Array<(v: unknown) => void> };
 
 export const request = vi.spyOn(webApiClient, "request");
 export const mutations = () =>
@@ -74,6 +98,12 @@ export const mutations = () =>
 export function wire() {
   request.mockImplementation((url: string, init?: { method?: string; body?: unknown }) => {
     const method = init?.method ?? "GET";
+    if (url.includes("catalog/runs")) {
+      const next = state.script.shift();
+      if (!next) return Promise.reject({ response: { status: 500, data: { message: "unscripted" } } });
+      return "reject" in next ? Promise.reject(next.reject) : Promise.resolve(next as never);
+    }
+    if (url.endsWith("catalog/data")) return Promise.resolve(state.data as never);
     if (method !== "GET") {
       if (state.failPatch && init?.method === "PATCH") return Promise.reject({ response: { status: 422, data: { message: "SQLSTATE[23000] secret" } } });
       if (state.failMerge && url.includes("merge")) return Promise.reject({ response: { status: 422, data: { message: "SQLSTATE[23000] secret" } } });
@@ -109,7 +139,7 @@ export function resetCatalogMocks() {
   request.mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
-  Object.assign(state, { matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] });
+  Object.assign(state, { data: catalogData(), script: [], matches: [], list: [], failMerge: false, failPatch: false, failRevert: false, hold: false, held: [] });
   state.detail = detail();
   nav.url = "";
   asRole("super_admin");

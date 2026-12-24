@@ -3,6 +3,7 @@ import { webApiClient } from "@/lib/api/client";
 import { useScopedKey } from "@/lib/api/query-scope";
 import { catalogFiltersToParams } from "@/lib/catalog-filters";
 import type {
+  CatalogData,
   CatalogDecision,
   CatalogDecisionInput,
   CatalogFamilyDetail,
@@ -10,6 +11,8 @@ import type {
   CatalogListResponse,
   CatalogMissingCounts,
   CatalogPossibleMatchesResponse,
+  CatalogRun,
+  CatalogRunAction,
   CatalogTarget,
 } from "@/lib/types/admin-catalog";
 
@@ -91,3 +94,24 @@ export const useCatalogRevert = () =>
   useCatalogMutation((decisionId: string) =>
     webApiClient.request<CatalogDecision>(`${CATALOG_BASE}/decisions/${encodeURIComponent(decisionId)}`, { method: "DELETE" }),
   );
+
+export const CATALOG_DATA_POLL_MS = 3000;
+
+export const useCatalogData = (polling = false) =>
+  useQuery({
+    queryKey: useScopedKey([CATALOG_KEY, "data"]),
+    queryFn: () => webApiClient.request<CatalogData>(`${CATALOG_BASE}/data`),
+    refetchInterval: polling ? CATALOG_DATA_POLL_MS : false,
+  });
+
+export const useStartCatalogRun = () =>
+  useMutation({
+    mutationFn: (action: CatalogRunAction) =>
+      webApiClient.request<CatalogRun>(`${CATALOG_BASE}/runs`, { method: "POST", body: { action } }),
+  });
+
+export const useStepCatalogRun = () =>
+  useMutation({
+    mutationFn: (runId: string) =>
+      webApiClient.request<CatalogRun>(`${CATALOG_BASE}/runs/${encodeURIComponent(runId)}/step`, { method: "POST" }),
+  });

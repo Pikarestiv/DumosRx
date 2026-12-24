@@ -5,6 +5,7 @@ import CatalogPage from "@/app/admin/products/page";
 import { ProvenanceChip } from "@/app/admin/products/provenance-chip";
 import { webApiClient } from "@/lib/api/client";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
+import { catalogData } from "./helpers/admin-catalog";
 import { SERVER_FAULT_MESSAGE } from "@/lib/api/base-client";
 import type { CatalogFamilyRow } from "@/lib/types/admin-catalog";
 
@@ -67,9 +68,10 @@ const request = vi.spyOn(webApiClient, "request");
 const respond = (list: unknown) =>
   request.mockImplementation((url: string) => {
     if (url.includes("possible-matches")) return Promise.resolve(noMatches as never);
+    if (url.endsWith("catalog/data")) return Promise.resolve(catalogData() as never);
     return Promise.resolve((url.includes("missing-counts") ? counts : list) as never);
   });
-const listCalls = () => request.mock.calls.map((c) => c[0] as string).filter((u) => !u.includes("missing-counts") && !u.includes("possible-matches"));
+const listCalls = () => request.mock.calls.map((c) => c[0] as string).filter((u) => !u.includes("missing-counts") && !u.includes("possible-matches") && !u.endsWith("catalog/data"));
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -197,6 +199,8 @@ describe("admin catalog page", () => {
     request.mockImplementation((url: string) =>
       url.includes("possible-matches")
         ? Promise.resolve(noMatches as never)
+        : url.endsWith("catalog/data")
+        ? Promise.resolve(catalogData() as never)
         : url.includes("missing-counts")
         ? Promise.resolve(counts as never)
         : new Promise((resolve) => lists.push(resolve as (v: unknown) => void)),

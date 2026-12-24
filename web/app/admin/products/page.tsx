@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import { useAdminCatalogPossibleMatches } from "@/lib/hooks/use-admin-catalog";
+import { CatalogDataPanel } from "./catalog-data-panel";
 import { CatalogSkeleton } from "./catalog-states";
 import { CatalogTab } from "./catalog-tab";
 import { PossibleMatches } from "./possible-matches";
@@ -13,6 +14,7 @@ import { useCatalogFilters, type CatalogTab as TabId } from "./use-catalog-filte
 
 function CatalogView() {
   const { filters, family, tab, setTab, searchInput, setSearchInput, setFilters, openFamily } = useCatalogFilters();
+  const [panelOpen, setPanelOpen] = useState(false);
   const matches = useAdminCatalogPossibleMatches(1);
   const counts = matches.data?.counts;
   const reviewCount = counts ? counts.possible + counts.conflict + counts.unmatched : 0;
@@ -24,6 +26,8 @@ function CatalogView() {
         <p className="mt-1 font-medium text-slate-500 dark:text-slate-400">The platform catalog of product families and their variants</p>
       </div>
 
+      <CatalogDataPanel open={panelOpen} onOpenChange={setPanelOpen} />
+
       <Tabs value={tab} onValueChange={(value) => setTab(value as TabId)}>
         <TabsList>
           <TabsTrigger value="catalog">Catalog</TabsTrigger>
@@ -33,7 +37,7 @@ function CatalogView() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="catalog">
-          <CatalogTab filters={filters} searchInput={searchInput} onSearchChange={setSearchInput} onFilters={setFilters} onOpen={openFamily} />
+          <CatalogTab filters={filters} searchInput={searchInput} onSearchChange={setSearchInput} onFilters={setFilters} onOpen={openFamily} onOpenPanel={() => setPanelOpen(true)} />
         </TabsContent>
         <TabsContent value="matches">
           <PossibleMatches />

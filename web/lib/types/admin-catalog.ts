@@ -166,3 +166,39 @@ export type CatalogDecisionInput =
       b: { observation: CatalogObservationRef } | { variant_id: string };
     }
   | { type: "ignore"; observation: CatalogObservationRef };
+
+export const CATALOG_RUN_ACTIONS = ["import_suggestions", "import_nafdac", "refresh", "reconcile", "rebuild"] as const;
+export type CatalogRunAction = (typeof CATALOG_RUN_ACTIONS)[number];
+export type CatalogRunStatus = "running" | "succeeded" | "failed" | "abandoned";
+export type CatalogRunSummary = Record<string, number>;
+
+export interface CatalogRun {
+  id: string;
+  action: CatalogRunAction;
+  status: CatalogRunStatus;
+  processed: number;
+  total: number | null;
+  error_code: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  summary: CatalogRunSummary | null;
+}
+
+export type CatalogLastRun = Omit<CatalogRun, "id" | "action">;
+
+export interface CatalogDataCounts {
+  families: number;
+  variants: number;
+  observations: number;
+  possible: number;
+  conflict: number;
+  unmatched: number;
+}
+
+export interface CatalogData {
+  counts: CatalogDataCounts;
+  last_runs: Record<CatalogRunAction, CatalogLastRun | null>;
+  active_run: CatalogRun | null;
+  refresh_enabled: boolean;
+  imports_enabled: boolean;
+}

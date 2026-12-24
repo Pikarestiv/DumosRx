@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useAdminCatalogList, useAdminCatalogMissingCounts } from "@/lib/hooks/use-admin-catalog";
+import { useAdminCatalogList, useAdminCatalogMissingCounts, useCatalogData } from "@/lib/hooks/use-admin-catalog";
 import type { CatalogFamilyRow, CatalogFilters } from "@/lib/types/admin-catalog";
 import { CatalogFiltersBar } from "./catalog-filters";
 import { CatalogPagination } from "./catalog-pagination";
-import { CatalogEmpty, CatalogError, CatalogSkeleton } from "./catalog-states";
+import { CatalogEmpty, CatalogEmptyCatalog, CatalogError, CatalogSkeleton } from "./catalog-states";
 import { CatalogTable } from "./catalog-table";
 import { MissingCards } from "./missing-cards";
 import { SelectionBar } from "./selection-bar";
@@ -19,12 +19,16 @@ interface CatalogTabProps {
   onSearchChange: (value: string) => void;
   onFilters: (patch: Partial<CatalogFilters>) => void;
   onOpen: (id: string) => void;
+  onOpenPanel: () => void;
 }
 
-export function CatalogTab({ filters, searchInput, onSearchChange, onFilters, onOpen }: CatalogTabProps) {
+export function CatalogTab({ filters, searchInput, onSearchChange, onFilters, onOpen, onOpenPanel }: CatalogTabProps) {
   const list = useAdminCatalogList(filters);
   const counts = useAdminCatalogMissingCounts();
+  const catalogData = useCatalogData();
   const rows = list.data?.data ?? [];
+  const filtersActive = Boolean(filters.search || filters.missing || filters.source) || filters.status !== "active";
+  const catalogEmpty = !filtersActive && catalogData.data?.counts.families === 0;
   const [selected, setSelected] = useState<ReadonlyMap<string, string>>(new Map());
 
   const toggle = (row: CatalogFamilyRow) =>
@@ -51,7 +55,7 @@ export function CatalogTab({ filters, searchInput, onSearchChange, onFilters, on
           ) : list.isLoading ? (
             <CatalogSkeleton />
           ) : rows.length === 0 ? (
-            <CatalogEmpty />
+            catalogEmpty ? <CatalogEmptyCatalog onOpenPanel={onOpenPanel} /> : <CatalogEmpty />
           ) : (
             <CatalogTable rows={rows} onOpen={onOpen} selected={selected} onToggle={toggle} />
           )}

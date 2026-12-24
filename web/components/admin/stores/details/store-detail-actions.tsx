@@ -18,6 +18,9 @@ function toSummary(store: AdminStoreDetail): AdminStoreSummary {
     name: store.name,
     owner: store.owner?.name ?? "—",
     email: store.owner?.email ?? undefined,
+    owner_id: store.owner?.id ?? null,
+    owner_has_email: store.owner ? Boolean(store.owner.email) : undefined,
+    owner_phone: store.owner?.phone ?? null,
     plan: store.subscription?.plan ?? "—",
     status: store.status,
     date: store.created_at ?? "",
@@ -54,6 +57,7 @@ export function StoreDetailActions({
         canGrantTrials={checkHasPermission(user, "grant_trials")}
         canImpersonate={checkHasPermission(user, "impersonate_store")}
         canManageAccountStatus={checkHasPermission(user, "manage_account_status")}
+        canResetPasswords={checkHasPermission(user, "reset_user_passwords")}
         pendingStoreId={actions.pendingStoreId}
         router={router}
         {...actions.handlers}

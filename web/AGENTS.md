@@ -1098,36 +1098,49 @@ is the only place that mapping belongs.
 `"labelled"` (the detail page's visible "Actions" button). Both carry the same
 `aria-label`, so a test or a screen reader addresses them identically.
 
-- **Till Re-link Code CRM Fallback (2026-11-11)**: When staff at an unlinked till
-  cannot reach the store owner to log in with master credentials or PIN,
-  support/super admins with `impersonate_store` permission can trigger "Generate
-  Till Re-link Code" from the store's action menu. This calls
-  `useGenerateStoreRelinkCodeMutation` (`POST /admin/stores/{id}/relink-code`)
-  and displays `StoreRelinkCodeDialog`. The dialog renders the 8-character
-  single-use code, a 15-minute countdown timer, a quick-copy button, and clear
-  step-by-step instructions for the cashier on the till screen.
-  `handleOpenRelinkCode` is optional on `StoreRowActionHandlers` so legacy test
-  harnesses rendering `StoreRowActions` or `StoreListTable` retain backward compatibility.
-- **Demo login links (2026-12-04)**: for `is_demo` stores, holders of
-  `impersonate_store` see "Copy Demo Link" and "Regenerate Demo Link".
-  `hooks/use-store-demo-link.ts` calls `useStoreDemoLinkMutation`
-  (`POST /admin/stores/{id}/demo-link`, `{ regenerate }`), builds
-  `getAppURL() + "/start#key=" + encodeURIComponent(key)`, copies it, and falls
-  back to showing the link in a toast if the clipboard refuses. Regenerate goes
-  through a `ConfirmDialog` in `StoreDialogHost`. The impersonation
-  environment-mismatch check lives in `lib/app-url-environment.ts`, shared by
-  both hooks; for a demo link it downgrades the success toast to a warning
-  rather than blocking. Both handlers are optional on `StoreRowActionHandlers`,
-  like `handleOpenRelinkCode`. Full design: `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
-- **One-time onboarding links (2026-12-04)**: for non-demo stores the same
-  menu offers "Generate One-Time Sign-in Link (30 min)"
-  (`handleCopyOnboardingLink` → `useStoreDemoLink().copyOnboardingLink` →
-  `useStoreOnboardingLinkMutation`, `POST /admin/stores/{id}/onboarding-link`).
-  Every click mints a fresh key, so there is no confirm. The toast states the
-  lifetime from `expires_in` and that it works once.
-  `appUrlEnvironmentMismatch()` flags only a non-production API whose resolved
-  app URL equals `PRODUCTION_APP_URL` (A-448). Design:
-  `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
+- **Help them sign in (Phase 5 W4, 2026-12-25)** replaces the separate "Generate
+  Till Re-link Code", "Copy Demo Link", "Regenerate Demo Link" and "Generate
+  One-Time Sign-in Link" menu items. The store menu (list row, phone card and
+  the detail page's Actions) has one "Help them sign in" item, shown when the
+  admin holds `impersonate_store` or `reset_user_passwords` (hidden otherwise).
+  It opens `components/admin/stores/help-sign-in-dialog.tsx` (result panel in
+  `help-sign-in-result.tsx`, logic in `hooks/use-help-sign-in.ts`), matching
+  `refs/UI-UX-focused-redesigns/DumosRx-stores-and-users/` desktop `10` and
+  phone `09`; below `sm` it is a bottom sheet through the CSS-only
+  `lib/admin/mobile-sheet-dialog.ts` class string.
+  - **Options** (a `RadioGroup`, each gated like its endpoint):
+    "Sign-in link" (`impersonate_store`, `POST /admin/stores/{id}/onboarding-link`)
+    or, on a test store, "Demo link" (`POST …/demo-link`); "Till re-link code"
+    (`impersonate_store`, `POST …/relink-code`); "New password"
+    (`reset_user_passwords`, `POST /admin/users/{owner_id}/reset-password` with
+    `store_id` = the store being viewed, so the audit row lands on that branch;
+    hidden when the row has no `owner_id`). Without an email it stays visible
+    with "No email on file" and no send button, because that is a data state.
+  - **Owner ruling O6:** picking an option never calls the server. Only the
+    explicit button ("Make sign-in link", "Show demo link", "Make code", "Send
+    reset link") mints, because each is a live credential and an audit row.
+    "Make a new demo link" goes through a `ConfirmDialog` first. The credential
+    is shown once in the dialog (never in a toast or log) with Copy and, when
+    the row has `owner_whatsapp`, "Send on WhatsApp" (`whatsappLink`); closing
+    the dialog or switching option forgets it.
+  - **Wording** is true to the code (investigation §3, DEC-47): the link's
+    minutes come from `expires_in`; the code "only works on a till that already
+    has this store on it, not a new or wiped browser" (consume checks
+    `X-Store-Id`); New password "sends the owner a link … their current password
+    keeps working until they use it". Times are `dd/MM/yyyy HH:mm`. The footer
+    "Anyone with this link can get in, so send it only to {owner_phone}. Your
+    name goes in the activity log." is true: onboarding, demo (every fetch,
+    including a copy of the existing key), relink and reset each write an
+    activity row with the admin and the store.
+  - The link is `getAppURL() + "/start#key=" + encodeURIComponent(key)`;
+    `appUrlEnvironmentMismatch()` (A-448) adds an amber warning in the result
+    panel when a non-production API would hand out a production app link.
+  - The store detail page fills `owner_id`, `owner_has_email` and
+    `owner_phone` in `StoreDetailActions`' summary mapping; it has no
+    `owner_whatsapp`, so the WhatsApp button does not show there.
+  - `useResetUserPasswordMutation` now takes `{ id, storeId? }` (the Users
+    page sends no `storeId`). Design: `docs/ADMIN_IMPERSONATION.md`. Tests:
+    `__tests__/admin-help-sign-in-dialog.test.tsx`.
 
 ### Guides & Video Tutorials Hub (`/guides` & `/guides/[slug]`, 2026-11-11)
 
@@ -2525,7 +2538,7 @@ Replaces the old per-store rollup at `/admin/products`. Reads the server catalog
 - **Export CSV** gained Store status, Town, Phone, Sales, 30 days and Stock at cost after the old columns, blank when the server sent none.
 - **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered. No match shows "No stores match these filters".
 - **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx`, `admin-store-row-format.test.ts`, `admin-stores-list-table.test.tsx`, `admin-stores-list-phone.test.tsx`, plus the updated `admin-store-table-revenue-gating`, `admin-store-fleet-navigation`, `admin-action-permission-gating` and `admin-list-export` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
-- **Not yet:** the 7-item row menu, Help them sign in, Change plan, Delete and the phone row-actions bottom sheet (W4 to W7); the cards still open the old dropdown menu. Browser check owed (ACT-037).
+- **Not yet:** the 7-item row menu, Change plan, Delete and the phone row-actions bottom sheet (W5 to W7); the cards still open the old dropdown menu (Help them sign in, W4, is in it; see "Help them sign in" above). Browser check owed (ACT-037).
 
 ### Admin store hooks (`lib/api/admin-hooks-stores.ts`)
 

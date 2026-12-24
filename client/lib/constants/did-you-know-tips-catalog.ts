@@ -217,7 +217,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "instant-till-relink",
     title: "Link a device in seconds with a single-use code",
     description:
-      "The account owner presses Link a new device in Settings > Security for an 8-character code, so a new or wiped counter device reconnects without sharing passwords.",
+      "The account owner presses Link a new device in Settings > Security for an 8-character code, so a signed-out counter device that already works as that branch reconnects without sharing passwords.",
     permission: "manage_staff",
     href: "/settings/security",
     actionLabel: "Open Security",

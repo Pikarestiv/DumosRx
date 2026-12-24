@@ -26,6 +26,7 @@ export function useStoreRowPermissions() {
     canGrantTrials: checkHasPermission(user, "grant_trials"),
     canImpersonate: checkHasPermission(user, "impersonate_store"),
     canManageAccountStatus: checkHasPermission(user, "manage_account_status"),
+    canResetPasswords: checkHasPermission(user, "reset_user_passwords"),
   };
 }
 

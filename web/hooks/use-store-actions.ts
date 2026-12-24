@@ -12,7 +12,6 @@ import {
 } from "@/lib/api/admin-hooks";
 import { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
 import { useStoreImpersonation } from "@/hooks/use-store-impersonation";
-import { useStoreDemoLink } from "@/hooks/use-store-demo-link";
 import type { StoreRowActionHandlers } from "@/components/admin/stores/store-row-actions";
 import type { StoreDialogHostProps } from "@/components/admin/stores/store-dialog-host";
 import type { AdminStoreSummary } from "@/lib/types/admin";
@@ -30,7 +29,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
   const [isTrialDialogOpen, setIsTrialDialogOpen] = useState(false);
   const [isActivatePlanDialogOpen, setIsActivatePlanDialogOpen] = useState(false);
   const [isBillingDialogOpen, setIsBillingDialogOpen] = useState(false);
-  const [isRelinkDialogOpen, setIsRelinkDialogOpen] = useState(false);
+  const [isHelpSignInOpen, setIsHelpSignInOpen] = useState(false);
 
   const suspendMutation = useSuspendStoreMutation();
   const unsuspendMutation = useUnsuspendStoreMutation();
@@ -41,7 +40,6 @@ export function useStoreActions(onChanged: () => void): StoreActions {
 
   const deletion = useStoreDeletionActions(onChanged);
   const impersonation = useStoreImpersonation();
-  const demoLink = useStoreDemoLink();
 
   // TanStack exposes the in-flight mutation's own `variables` (the store id
   // here), so no extra state is needed to identify the busy row.
@@ -171,19 +169,16 @@ export function useStoreActions(onChanged: () => void): StoreActions {
     setIsBillingDialogOpen(true);
   };
 
-  const handleOpenRelinkCode = (store: AdminStoreSummary) => {
+  const handleOpenHelpSignIn = (store: AdminStoreSummary) => {
     setSelectedStore(store);
-    setIsRelinkDialogOpen(true);
+    setIsHelpSignInOpen(true);
   };
 
   return {
     handlers: {
       handleImpersonate: impersonation.handleImpersonate,
       handleViewBilling,
-      handleOpenRelinkCode,
-      handleCopyDemoLink: demoLink.copyDemoLink,
-      handleRegenerateDemoLink: demoLink.requestRegenerate,
-      handleCopyOnboardingLink: demoLink.copyOnboardingLink,
+      handleOpenHelpSignIn,
       setSelectedStore,
       setIsSuspendDialogOpen,
       setIsTrialDialogOpen,
@@ -216,10 +211,9 @@ export function useStoreActions(onChanged: () => void): StoreActions {
         isPending: activatePlanMutation.isPending,
       },
       billing: { isOpen: isBillingDialogOpen, onOpenChange: setIsBillingDialogOpen },
-      relinkCode: { isOpen: isRelinkDialogOpen, onOpenChange: setIsRelinkDialogOpen },
+      helpSignIn: { isOpen: isHelpSignInOpen, onOpenChange: setIsHelpSignInOpen },
       deletion,
       impersonation,
-      demoLink,
     },
   };
 }

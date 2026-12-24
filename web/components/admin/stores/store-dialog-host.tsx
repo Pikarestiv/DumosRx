@@ -9,10 +9,9 @@ import {
 import { SharedGrantTrialDialog } from "@/components/admin/shared-grant-trial-dialog";
 import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-plan-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { StoreRelinkCodeDialog } from "@/components/admin/stores/store-relink-code-dialog";
+import { HelpSignInDialog } from "@/components/admin/stores/help-sign-in-dialog";
 import type { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
 import type { useStoreImpersonation } from "@/hooks/use-store-impersonation";
-import type { useStoreDemoLink } from "@/hooks/use-store-demo-link";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 export interface StoreDialogHostProps {
@@ -21,10 +20,9 @@ export interface StoreDialogHostProps {
   trial: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (plan: string, duration?: string, endDate?: string) => void; isPending: boolean };
   activatePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: ComponentProps<typeof SharedActivatePlanDialog>["onConfirm"]; isPending: boolean };
   billing: { isOpen: boolean; onOpenChange: (open: boolean) => void };
-  relinkCode: { isOpen: boolean; onOpenChange: (open: boolean) => void };
+  helpSignIn: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   deletion: ReturnType<typeof useStoreDeletionActions>;
   impersonation: ReturnType<typeof useStoreImpersonation>;
-  demoLink: ReturnType<typeof useStoreDemoLink>;
 }
 
 export function StoreDialogHost({
@@ -33,10 +31,9 @@ export function StoreDialogHost({
   trial,
   activatePlan,
   billing,
-  relinkCode,
+  helpSignIn,
   deletion,
   impersonation,
-  demoLink,
 }: StoreDialogHostProps) {
   return (
     <>
@@ -90,9 +87,9 @@ export function StoreDialogHost({
         selectedStore={selectedStore}
       />
 
-      <StoreRelinkCodeDialog
-        isOpen={relinkCode.isOpen}
-        onOpenChange={relinkCode.onOpenChange}
+      <HelpSignInDialog
+        isOpen={helpSignIn.isOpen}
+        onOpenChange={helpSignIn.onOpenChange}
         store={selectedStore}
       />
 
@@ -126,21 +123,6 @@ export function StoreDialogHost({
         onConfirm={impersonation.confirmEnvironmentChallenge}
       />
 
-      <ConfirmDialog
-        open={demoLink.regenerateTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) demoLink.clearRegenerateTarget();
-        }}
-        title="Regenerate the demo link?"
-        description={
-          demoLink.regenerateTarget
-            ? `Every link already shared for ${demoLink.regenerateTarget.name} stops working. The new link is copied to your clipboard.`
-            : ""
-        }
-        confirmLabel="Regenerate"
-        variant="destructive"
-        onConfirm={demoLink.confirmRegenerate}
-      />
     </>
   );
 }

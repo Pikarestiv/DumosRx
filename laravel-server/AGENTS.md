@@ -914,7 +914,11 @@ the old `archived`/`demo` behaviour is unchanged.
   in grace included; a lapsed owner keeps their last plan's name; no
   subscription is `free`), the same columns the row's `subscription` is
   built from, so filter and cell agree. Before migration `000011` it falls back to the old
-  "active, unexpired subscription with that name" query.
+  "active, unexpired subscription with that name" query. After it runs and
+  before the first refresh every `plan_name`/`plan_state` is null, so the plan
+  filter (old bundles included) and the Trial tab return nothing until
+  `stores:refresh-status` runs; the owner should run it right after migrating
+  (ACT-036) instead of waiting for the hourly run.
 - `meta.tab_counts {all, need_you, trial, test, archived}` follow search and
   every dropdown but ignore the tab (and `archived`/`demo`).
   `meta.owner_count` is the distinct owners in the filtered set, tab applied.

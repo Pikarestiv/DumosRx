@@ -24,6 +24,13 @@ final class CurrencyTotals
         return $totals;
     }
 
+    public static function format(?string $currency, float $amount): string
+    {
+        $code = self::normalise($currency);
+
+        return ($code === self::FALLBACK_CURRENCY ? '₦' : $code.' ').number_format($amount, 0);
+    }
+
     private static function normalise(?string $currency): string
     {
         $trimmed = strtoupper(trim((string) $currency));

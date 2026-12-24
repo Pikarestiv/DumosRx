@@ -20,6 +20,9 @@ class StoreOperatingStatus
         'selling' => 'Selling',
     ];
 
+    /** @var array<string, string|null> */
+    private array $oldestStoreByOwner = [];
+
     public function __construct(
         private StoreSyncState $syncState,
         private AdminStoreMetricsService $sales,
@@ -124,12 +127,12 @@ class StoreOperatingStatus
 
     private function sales(Store $store, CarbonInterface $now): Builder
     {
-        $isOwnersOldestStore = Store::withTrashed()
+        $this->oldestStoreByOwner[$store->user_id] ??= Store::withTrashed()
             ->where('user_id', $store->user_id)
             ->orderBy('created_at')
             ->orderBy('id')
-            ->value('id') === $store->id;
+            ->value('id');
 
-        return $this->sales->salesQuery($store, $isOwnersOldestStore)->where('created_at', '<=', $now);
+        return $this->sales->salesQuery($store, $this->oldestStoreByOwner[$store->user_id] === $store->id)->where('created_at', '<=', $now);
     }
 }

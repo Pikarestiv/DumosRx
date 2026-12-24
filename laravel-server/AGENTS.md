@@ -3486,9 +3486,11 @@ Refresh triggers, each deferred with `DB::afterCommit` through
 failing refresh is logged and never fails the write that caused it (a rolled
 back transaction refreshes nothing):
 
-- After a push: `SyncActivityRecorder::refreshStoreStatus()` runs after the
-  fingerprints, outside the push transaction, calling `refreshIfDue()`. Its
-  own try/catch keeps the push
+- After a push: `SyncActivityRecorder::refreshStoreStatus()` is called after
+  the fingerprints and dispatches `refreshIfDue()` with
+  `dispatch(fn () => …)->afterResponse()` (the same pattern as the storefront
+  order notifier), so the till gets its response first and no queue worker is
+  needed. Its own try/catch keeps the push
   response unchanged if the writer throws (the push's outer catch would
   otherwise turn it into a 500).
 - After `DELETE …/{stock-divergence,table-agreement}/{deviceId}`.

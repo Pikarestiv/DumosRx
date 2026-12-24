@@ -52,11 +52,13 @@ class SyncActivityRecorder
             return;
         }
 
-        try {
-            app(\App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter::class)->refreshIfDue($storeId);
-        } catch (\Throwable $e) {
-            Log::warning('Store status refresh after push skipped', ['error' => $e->getMessage()]);
-        }
+        dispatch(function () use ($storeId) {
+            try {
+                app(\App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter::class)->refreshIfDue($storeId);
+            } catch (\Throwable $e) {
+                Log::warning('Store status refresh after push skipped', ['error' => $e->getMessage()]);
+            }
+        })->afterResponse();
     }
 
     public function recordQueueState(Request $request, $user, ?string $storeId): void

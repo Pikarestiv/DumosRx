@@ -10,6 +10,7 @@ use App\Models\Subscription;
 use App\Models\SystemConfig;
 use App\Models\User;
 use App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter;
+use App\Services\Sync\SyncActivityRecorder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -149,6 +150,33 @@ class StoreStatusRefreshTest extends TestCase
         Carbon::setTestNow(now()->addMinutes(10));
 
         $this->assertSame($expected, $this->push()->assertOk()->json());
+    }
+
+    #[Test]
+    public function the_post_push_refresh_runs_only_after_the_response_and_swallows_failures(): void
+    {
+        StoreStatusSnapshot::query()->delete();
+
+        app(SyncActivityRecorder::class)->refreshStoreStatus($this->store->id);
+        $this->assertNull(StoreStatusSnapshot::find($this->store->id));
+
+        $this->app->terminate();
+        $this->assertSame('2026-12-24 12:00:00', $this->computedAt());
+
+        StoreStatusSnapshot::query()->delete();
+        $this->app->instance(StoreStatusSnapshotWriter::class, new class extends StoreStatusSnapshotWriter
+        {
+            public function __construct() {}
+
+            public function refreshIfDue(string $storeId): bool
+            {
+                throw new RuntimeException('snapshot table is down');
+            }
+        });
+        app(SyncActivityRecorder::class)->refreshStoreStatus($this->store->id);
+        $this->app->terminate();
+
+        $this->assertNull(StoreStatusSnapshot::find($this->store->id));
     }
 
     #[Test]

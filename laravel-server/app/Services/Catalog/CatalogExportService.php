@@ -10,8 +10,11 @@ class CatalogExportService
 {
     public const SESSION_MINUTES = 60;
 
+    public const FAILURE_MARKER = 'EXPORT FAILED: this file is incomplete. Do not use it.';
+
     public function __construct(
         private readonly CatalogExportQuery $query,
+        private readonly CatalogStreamAbort $aborter,
         private readonly int $chunk = 500,
     ) {}
 
@@ -80,9 +83,15 @@ class CatalogExportService
             $completed = true;
         } catch (Throwable $e) {
             CatalogSafeReport::report($e);
+            fputcsv($out, [self::FAILURE_MARKER], ',', '"', '');
+            fflush($out);
+            flush();
         } finally {
             fclose($out);
             $log->update(['properties' => [...$log->properties, 'row_count' => $count, 'completed' => $completed]]);
+        }
+        if (! $completed) {
+            $this->aborter->abort();
         }
     }
 }

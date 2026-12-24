@@ -105,7 +105,7 @@ Review queue for low-confidence matches, sources and connectors, publishing (ext
 ## Resolved after builder review
 
 Answered by the codebase:
-- Store `products` already has structured `name`, `generic_name`, `manufacturer`, `nafdac_number`, `dosage_form`, `strength`, `pack_size`, `barcode`, `category_id`, `updated_at`, `deleted_at`. No name parsing in phase 1: a blank field lowers confidence and is never guessed.
+- Store `products` already has structured `name`, `generic_name`, `manufacturer`, `nafdac_number`, `dosage_form`, `strength`, `pack_size`, `barcode`, `category_id`, `updated_at`, `deleted_at`. No name parsing in phase 1: a blank field lowers confidence and is never guessed. (Superseded 2026-12-24: conservative name hints fill blank strength/form for matching only, see `2026-12-24-catalog-prices-names-parsing-design.md`.)
 - `nafdac_products` has `strength`, `dosage_form`, `pack_size`, `manufacturer_name`, `category`, `normalized_nrn` and a stable key `greenbook_product_id`, so its import is idempotent without parsing.
 - `standardize` is called only by the web admin page (`web/app/admin/products/page.tsx`); no shipped client uses it. Remove the route, service method and button outright, with no stub.
 

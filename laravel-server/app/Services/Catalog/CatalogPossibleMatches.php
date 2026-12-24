@@ -118,6 +118,8 @@ class CatalogPossibleMatches
             'candidate_family_ids' => $differences['candidate_family_ids'] ?? [],
             'candidate_variant_ids' => $differences['candidate_variant_ids'] ?? [],
             'differing_fields' => $fields,
+            'derived_strength' => $differences['derived_strength'] ?? null,
+            'derived_form' => $differences['derived_form'] ?? null,
         ];
     }
 

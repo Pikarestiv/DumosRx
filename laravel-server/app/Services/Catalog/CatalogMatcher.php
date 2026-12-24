@@ -36,7 +36,56 @@ class CatalogMatcher
 
     private const CONFLICT = 'conflict';
 
+    /**
+     * @param  array<array-key, array>  $families
+     * @return array<array-key, FamilyMatch>
+     */
+    public function matchFamilies(array $observation, array $families): array
+    {
+        $results = array_map(fn (array $family) => $this->matchFamily($observation, $family), $families);
+        $viaHints = array_filter($results, fn (FamilyMatch $m) => $m->confidence === FamilyMatch::HIGH && $m->derived !== []);
+        if (count($viaHints) > 1) {
+            foreach ($viaHints as $key => $match) {
+                $results[$key] = new FamilyMatch(FamilyMatch::POSSIBLE, $match->differences, $match->derived);
+            }
+        }
+
+        return $results;
+    }
+
     public function matchFamily(array $observation, array $family): FamilyMatch
+    {
+        $stored = $this->matchStoredFamily($observation, $family);
+        $derived = CatalogNameHints::derived($observation);
+        if ($derived === [] || $stored->confidence === FamilyMatch::CONFLICT) {
+            return new FamilyMatch($stored->confidence, $stored->differences, $derived);
+        }
+
+        $filled = [...$observation, 'strength' => $derived['derived_strength'] ?? $observation['strength'] ?? null, 'dosage_form' => $derived['derived_form'] ?? $observation['dosage_form'] ?? null];
+        $fields = [
+            'strength' => $this->compareStrength($filled['strength'], $family['strength'] ?? null),
+            'dosage_form' => $this->compareForm($filled['dosage_form'], $family['dosage_form'] ?? null),
+            'generic_name' => $this->compareTokens($observation['generic_name'] ?? null, $family['generic_name'] ?? null),
+        ];
+        $lost = array_keys(array_filter([
+            'derived_strength' => isset($derived['derived_strength']) && $fields['strength'] === self::CONFLICT,
+            'derived_form' => isset($derived['derived_form']) && $fields['dosage_form'] === self::CONFLICT,
+        ]));
+        if ($lost !== []) {
+            return new FamilyMatch(in_array(self::MATCH, $this->identifiers($observation, $family), true) ? FamilyMatch::POSSIBLE : FamilyMatch::NONE, [...$stored->differences, ...$lost], $derived);
+        }
+
+        $brand = ($family['brand'] ?? '') !== '' ? $family['brand'] : ($family['generic_name'] ?? null);
+        $sameName = $this->nameTokens(CatalogNameHints::from($observation['name'] ?? null)['remainder'], $this->numbersIn($filled['strength']))
+            === $this->nameTokens(CatalogNameHints::from($brand)['remainder'], $this->numbersIn($family['strength'] ?? null));
+        $high = $sameName && $fields['strength'] === self::MATCH && $fields['dosage_form'] === self::MATCH && $fields['generic_name'] !== self::DIFFERS;
+
+        return $high
+            ? new FamilyMatch(FamilyMatch::HIGH, $this->differences($fields), $derived)
+            : new FamilyMatch($stored->confidence, $stored->differences, $derived);
+    }
+
+    private function matchStoredFamily(array $observation, array $family): FamilyMatch
     {
         $fields = [
             'strength' => $this->compareStrength($observation['strength'] ?? null, $family['strength'] ?? null),
@@ -73,11 +122,7 @@ class CatalogMatcher
             && $fields['dosage_form'] === self::MATCH
             && $fields['generic_name'] !== self::DIFFERS;
 
-        $identifiers = [
-            'barcode' => $this->identifierState($this->barcode($observation['barcode'] ?? null), array_map($this->barcode(...), $family['barcodes'] ?? [])),
-            'nafdac_number' => $this->identifierState($this->nafdac($observation['nafdac_number'] ?? null), array_map($this->nafdac(...), $family['nafdac_numbers'] ?? [])),
-        ];
-
+        $identifiers = $this->identifiers($observation, $family);
         if (in_array(self::MATCH, $identifiers, true)) {
             $identifierConflicts = $identifiers['barcode'] === self::MATCH && $identifiers['nafdac_number'] === self::CONFLICT
                 ? ['nafdac_number']
@@ -126,6 +171,15 @@ class CatalogMatcher
         $same = $fields['pack_size'] === self::MATCH && ! $conflict;
 
         return new VariantMatch($same ? VariantMatch::SAME : VariantMatch::NEW_VARIANT, $differences);
+    }
+
+    /** @return array{barcode: string, nafdac_number: string} */
+    private function identifiers(array $observation, array $family): array
+    {
+        return [
+            'barcode' => $this->identifierState($this->barcode($observation['barcode'] ?? null), array_map($this->barcode(...), $family['barcodes'] ?? [])),
+            'nafdac_number' => $this->identifierState($this->nafdac($observation['nafdac_number'] ?? null), array_map($this->nafdac(...), $family['nafdac_numbers'] ?? [])),
+        ];
     }
 
     /** @param list<string> $familyValues */

@@ -26,6 +26,7 @@ class CatalogCandidateFinder
         ])));
         if ($leads !== []) {
             $strength = CatalogNormalizer::strength($observation['strength'] ?? null);
+            $strength = $strength !== '' ? $strength : (CatalogNameHints::derived($observation)['derived_strength'] ?? '');
             $ids = $ids->merge(CatalogProduct::whereIn('name_key', $leads)
                 ->when($strength !== '', fn ($q) => $q->whereIn('strength_key', [$strength, '']))
                 ->whereNull('merged_into_id')

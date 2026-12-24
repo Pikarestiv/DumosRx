@@ -25,6 +25,7 @@ class CatalogMatcherTest extends TestCase
 
         $this->assertSame($case['confidence'], $match->confidence);
         $this->assertSame($case['differences'], $match->differences);
+        $this->assertSame($case['derived'] ?? [], $match->derived);
     }
 
     #[DataProvider('variantCases')]
@@ -65,6 +66,23 @@ class CatalogMatcherTest extends TestCase
                 $this->assertNotSame('high', $matcher->matchFamily($full, [...$family, $field => $blank])->confidence, "family {$field}");
             }
         }
+    }
+
+    public function test_name_hints_reach_high_only_when_a_single_candidate_family_qualifies(): void
+    {
+        $matcher = new CatalogMatcher;
+        $observation = ['name' => 'atenolol 50mg tabs', 'generic_name' => '', 'strength' => '', 'dosage_form' => ''];
+        $suggestion = ['brand' => 'Atenolol 50mg', 'generic_name' => 'Atenolol', 'strength' => '50mg', 'dosage_form' => 'Tablet'];
+        $nafdac = ['brand' => 'Atenolol Tablet 50 mg', 'generic_name' => 'Atenolol', 'strength' => '50 mg', 'dosage_form' => 'Tablet'];
+        $other = ['brand' => 'Atenolol', 'generic_name' => 'Atenolol', 'strength' => '100mg', 'dosage_form' => 'Tablet'];
+        $confidences = fn (array $families) => array_map(fn ($m) => $m->confidence, $matcher->matchFamilies($observation, $families));
+
+        $this->assertSame(['s' => 'high', 'o' => 'none'], $confidences(['s' => $suggestion, 'o' => $other]));
+        $this->assertSame(['s' => 'possible', 'n' => 'possible', 'o' => 'none'], $confidences(['s' => $suggestion, 'n' => $nafdac, 'o' => $other]));
+        $this->assertSame(['derived_strength' => '50mg', 'derived_form' => 'tablet'], $matcher->matchFamilies($observation, [$suggestion, $nafdac])[1]->derived);
+
+        $stored = [...$observation, 'strength' => '50mg', 'dosage_form' => 'Tablet'];
+        $this->assertSame(['high', 'high'], array_map(fn ($m) => $m->confidence, $matcher->matchFamilies($stored, [$suggestion, $nafdac])));
     }
 
     private static function cases(string $kind): array

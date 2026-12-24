@@ -714,6 +714,13 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** rebuild runs in several batches, so matches are partial while it runs (the panel warns that counts may be incomplete), and a run that stalls or is abandoned leaves the catalog half-matched until it is rerun.
 - **Fix:** clear only matches of removed observations and of observations on a `different` decision side and overwrite the rest in place, keeping the existing equivalence guards (see `FEATURE_ROADMAP_SPEC.md`).
 
+#### A-490. `laravel-server/` — the first catalog match pass can list fewer possible candidates than the next rebuild
+
+- **Found:** 2026-12-24, while adding name hints (Q3).
+- **Location:** `CatalogMatchService::evaluate` with `CatalogCandidateFinder::families`.
+- **What's wrong:** an observation that matches nothing creates an auto family during the pass. Observations matched earlier in the same pass never see it, so their `candidate_family_ids` gain it only on the next rebuild ("Augmentin 625 tabs" gains the auto family of "Augmentin 625mg tabs"). Grouping is not affected, only possible-match candidate lists, and a second rebuild is stable. Name hints make this more frequent because a derived strength can send an observation to a new family.
+- **Fix:** run a second candidate pass for possible matches after the observation phase of a full rebuild, or accept and document that the first rebuild after new store products settles on the next one.
+
 ---
 
 ## Accepted tradeoffs (no fix planned)

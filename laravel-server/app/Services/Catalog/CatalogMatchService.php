@@ -125,8 +125,10 @@ class CatalogMatchService
     {
         $familyKey = CatalogIdentityKey::family(CatalogEntryBuilder::familyFields($fields));
         $exactId = CatalogSurvivor::family(CatalogProduct::where('identity_key', $familyKey)->value('id'))?->id;
-        $ranked = $this->finder->families($fields, $familyKey)
-            ->map(fn (CatalogProduct $family) => [$family, $this->compare($fields, $family, $family->id === $exactId)])
+        $families = $this->finder->families($fields, $familyKey);
+        $results = $this->matcher->matchFamilies($fields, $families->map($this->familyInput(...))->all());
+        $ranked = $families
+            ->map(fn (CatalogProduct $family, int $i) => [$family, $this->promote($results[$i], $family->id === $exactId)])
             ->sortBy(fn (array $pair) => [-self::RANK[$pair[1]->confidence], $pair[0]->id === $exactId ? 0 : 1, $pair[0]->id])
             ->values();
         [$best, $result] = $ranked->first() ?? [null, null];
@@ -135,7 +137,7 @@ class CatalogMatchService
             $family = $this->builder->family($fields, $familyKey);
             $family->setRelation('variants', $family->variants()->whereNull('merged_into_id')->orderBy('id')->get());
 
-            return $this->attach($observation, $fields, $family, $this->compare($fields, $family, true), $forbidden);
+            return $this->attach($observation, $fields, $family, $this->promote($this->matcher->matchFamily($fields, $this->familyInput($family)), true), $forbidden);
         }
         if ($result->confidence === FamilyMatch::HIGH) {
             return $this->attach($observation, $fields, $best, $result, $forbidden);
@@ -144,6 +146,7 @@ class CatalogMatchService
         $candidates = $ranked->filter(fn (array $pair) => $pair[1]->confidence !== FamilyMatch::NONE)->pluck(0);
 
         return $this->store($observation, null, $result->confidence, [
+            ...$result->derived,
             'family' => $result->differences,
             'candidate_family_ids' => $candidates->pluck('id')->all(),
             'candidate_variant_ids' => $candidates->flatMap(fn (CatalogProduct $f) => $f->variants->pluck('id'))->all(),
@@ -166,7 +169,7 @@ class CatalogMatchService
 
         if ($conflicts !== []) {
             return $this->store($observation, null, FamilyMatch::CONFLICT, [
-                'family' => $familyMatch->differences, 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => $conflicts,
+                ...$familyMatch->derived, 'family' => $familyMatch->differences, 'candidate_family_ids' => [$family->id], 'candidate_variant_ids' => $conflicts,
             ]);
         }
 
@@ -190,19 +193,23 @@ class CatalogMatchService
         $this->builder->activate($family);
         $this->builder->activate($variant);
 
-        return $this->store($observation, $variant->id, FamilyMatch::HIGH, ['family' => $familyMatch->differences, 'variant' => $variantDifferences]);
+        return $this->store($observation, $variant->id, FamilyMatch::HIGH, [...$familyMatch->derived, 'family' => $familyMatch->differences, 'variant' => $variantDifferences]);
     }
 
-    private function compare(array $fields, CatalogProduct $family, bool $exactKey): FamilyMatch
+    private function familyInput(CatalogProduct $family): array
     {
-        $result = $this->matcher->matchFamily($fields, [
+        return [
             ...$family->only(['brand', 'generic_name', 'strength', 'dosage_form']),
             'barcodes' => $family->variants->pluck('barcode')->filter()->values()->all(),
             'nafdac_numbers' => $family->variants->pluck('nafdac_number')->filter()->values()->all(),
-        ]);
+        ];
+    }
+
+    private function promote(FamilyMatch $result, bool $exactKey): FamilyMatch
+    {
         $exact = $exactKey && $result->confidence !== FamilyMatch::CONFLICT;
 
-        return $exact ? new FamilyMatch(FamilyMatch::HIGH, $result->differences) : $result;
+        return $exact ? new FamilyMatch(FamilyMatch::HIGH, $result->differences, $result->derived) : $result;
     }
 
     private function store(CatalogObservation $observation, ?string $variantId, string $confidence, array $differences): CatalogMatch

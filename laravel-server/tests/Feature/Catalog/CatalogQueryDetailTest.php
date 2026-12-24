@@ -62,11 +62,11 @@ class CatalogQueryDetailTest extends TestCase
         $this->assertSame([], array_values(array_intersect($this->keys($detail), self::FORBIDDEN)));
         $this->assertSame(['archive_decision_id', 'fields', 'id', 'merge_decision_id', 'merged_into_id', 'merged_variants', 'possible_matches', 'price', 'status', 'store_count', 'store_differences', 'survivor_id', 'variants'], $this->sortedKeys($detail));
         $this->assertSame(['archive_decision_id', 'barcode', 'fields', 'greenbook_product_id', 'id', 'merge_decision_id', 'nafdac_number', 'pack_size', 'price', 'registration_number', 'status', 'store_count'], $this->sortedKeys($detail['variants'][0]));
-        $observationKeys = ['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'confidence', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'selling_price', 'store_id', 'store_name', 'store_product_id', 'strength'];
+        $observationKeys = ['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'confidence', 'derived_form', 'derived_strength', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'selling_price', 'store_id', 'store_name', 'store_product_id', 'strength'];
         $storeRowKeys = [...$observationKeys, 'currency', 'is_demo', 'variant_id'];
         sort($storeRowKeys);
         $this->assertSame($storeRowKeys, $this->sortedKeys($detail['store_differences'][0]));
-        $this->assertSame(['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'candidates', 'confidence', 'currency', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'selling_price', 'store_id', 'store_name', 'store_product_id', 'strength'], $this->sortedKeys($detail['possible_matches'][0]));
+        $this->assertSame(['barcode', 'candidate_family_ids', 'candidate_variant_ids', 'candidates', 'confidence', 'currency', 'derived_form', 'derived_strength', 'differing_fields', 'dosage_form', 'generic_name', 'manufacturer', 'nafdac_number', 'name', 'observation_id', 'pack_size', 'selling_price', 'store_id', 'store_name', 'store_product_id', 'strength'], $this->sortedKeys($detail['possible_matches'][0]));
         $this->assertSame(['family_id', 'family_name', 'pack_size', 'variant_id'], $this->sortedKeys($detail['possible_matches'][0]['candidates'][0]));
         $this->assertSame(['brand', 'generic_name', 'strength', 'dosage_form', 'manufacturer', 'category'], array_keys($detail['fields']));
         $this->assertSame(['source', 'state', 'value', 'values'], $this->sortedKeys($detail['fields']['brand']));

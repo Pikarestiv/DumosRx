@@ -286,6 +286,133 @@
       "family": {"brand": "Mixtard 50/50", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
       "confidence": "possible",
       "differences": ["name", "name_number"]
+    },
+    {
+      "case": "hint_atenolol_50mg_without_a_form_word_stays_possible",
+      "observation": {"name": "atenolol 50mg", "generic_name": "", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Atenolol", "generic_name": "Atenolol", "strength": "50mg", "dosage_form": "Tablet"},
+      "confidence": "possible",
+      "differences": ["strength_missing", "dosage_form_missing", "generic_name_missing"],
+      "derived": {"derived_strength": "50mg"}
+    },
+    {
+      "case": "hint_atenolol_50mg_tabs_is_high_against_the_matching_family",
+      "observation": {"name": "atenolol 50mg tabs", "generic_name": "", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Atenolol", "generic_name": "Atenolol", "strength": "50mg", "dosage_form": "Tablet"},
+      "confidence": "high",
+      "differences": ["generic_name_missing"],
+      "derived": {"derived_strength": "50mg", "derived_form": "tablet"}
+    },
+    {
+      "case": "hint_atenolol_50mg_tabs_is_high_against_a_nafdac_shaped_brand",
+      "observation": {"name": "atenolol 50mg tabs", "generic_name": "", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Atenolol Tablet 50 mg", "generic_name": "Atenolol", "strength": "50 mg", "dosage_form": "Tablet"},
+      "confidence": "high",
+      "differences": ["generic_name_missing"],
+      "derived": {"derived_strength": "50mg", "derived_form": "tablet"}
+    },
+    {
+      "case": "hint_derived_strength_with_stored_form_is_high",
+      "observation": {"name": "Atenolol 50mg", "generic_name": "", "strength": "", "dosage_form": "Tablets"},
+      "family": {"brand": "Atenolol", "generic_name": "Atenolol", "strength": "50mg", "dosage_form": "Tablet"},
+      "confidence": "high",
+      "differences": ["generic_name_missing"],
+      "derived": {"derived_strength": "50mg"}
+    },
+    {
+      "case": "hint_mixtard_30_with_derived_strength_and_form_is_high_against_mixtard_30",
+      "observation": {"name": "Mixtard 30 100IU/ml inj", "generic_name": "Insulin", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Mixtard 30", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
+      "confidence": "high",
+      "differences": [],
+      "derived": {"derived_strength": "100iu/ml", "derived_form": "injection"}
+    },
+    {
+      "case": "hint_mixtard_30_inj_vs_mixtard_50_is_possible_not_high",
+      "observation": {"name": "Mixtard 30 inj", "generic_name": "Insulin", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Mixtard 50", "generic_name": "Insulin", "strength": "100IU/ml", "dosage_form": "Injection"},
+      "confidence": "possible",
+      "differences": ["strength_missing", "dosage_form_missing", "name", "name_number"],
+      "derived": {"derived_form": "injection"}
+    },
+    {
+      "case": "hint_vitamin_b_12_tabs_without_a_strength_is_never_high",
+      "observation": {"name": "Vitamin B 12 tabs", "generic_name": "", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Vitamin B 12", "generic_name": "Cyanocobalamin", "strength": "1000mcg", "dosage_form": "Tablet"},
+      "confidence": "possible",
+      "differences": ["strength_missing", "dosage_form_missing", "generic_name_missing"],
+      "derived": {"derived_form": "tablet"}
+    },
+    {
+      "case": "hint_vitamin_b_12_vs_vitamin_b_6_with_equal_strength_is_possible_not_high",
+      "observation": {"name": "Vitamin B 12 100mcg tabs", "generic_name": "", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Vitamin B 6", "generic_name": "", "strength": "100mcg", "dosage_form": "Tablet"},
+      "confidence": "possible",
+      "differences": ["strength_missing", "dosage_form_missing", "generic_name_missing", "name", "name_number"],
+      "derived": {"derived_strength": "100mcg", "derived_form": "tablet"}
+    },
+    {
+      "case": "hint_augmentin_625mg_tabs_vs_1000mg_family_loses",
+      "observation": {"name": "Augmentin 625mg tabs", "generic_name": "", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Augmentin", "generic_name": "Amoxicillin Clavulanic Acid", "strength": "1000mg", "dosage_form": "Tablet"},
+      "confidence": "none",
+      "differences": ["strength_missing", "dosage_form_missing", "generic_name_missing", "derived_strength"],
+      "derived": {"derived_strength": "625mg", "derived_form": "tablet"}
+    },
+    {
+      "case": "hint_augmentin_625_bare_number_is_not_a_strength_and_stays_possible",
+      "observation": {"name": "Augmentin 625 tabs", "generic_name": "", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Augmentin", "generic_name": "Amoxicillin Clavulanic Acid", "strength": "1000mg", "dosage_form": "Tablet"},
+      "confidence": "possible",
+      "differences": ["strength_missing", "dosage_form_missing", "generic_name_missing", "name", "name_number"],
+      "derived": {"derived_form": "tablet"}
+    },
+    {
+      "case": "hint_septrin_ds_vs_ts_stays_none",
+      "observation": {"name": "Septrin DS 960mg tabs", "generic_name": "Co-trimoxazole", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Septrin TS", "generic_name": "Co-trimoxazole", "strength": "960mg", "dosage_form": "Tablets"},
+      "confidence": "none",
+      "differences": ["strength_missing", "dosage_form_missing", "name", "name_suffix"],
+      "derived": {"derived_strength": "960mg", "derived_form": "tablet"}
+    },
+    {
+      "case": "hint_septrin_forte_vs_plain_stays_possible",
+      "observation": {"name": "Septrin Forte 480mg tabs", "generic_name": "Co-trimoxazole", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Septrin", "generic_name": "Co-trimoxazole", "strength": "480mg", "dosage_form": "Tablets"},
+      "confidence": "possible",
+      "differences": ["strength_missing", "dosage_form_missing", "name", "name_suffix"],
+      "derived": {"derived_strength": "480mg", "derived_form": "tablet"}
+    },
+    {
+      "case": "hint_derived_form_conflict_loses_never_conflict",
+      "observation": {"name": "Amoxil 250mg syrup", "generic_name": "Amoxicillin", "strength": "", "dosage_form": ""},
+      "family": {"brand": "Amoxil", "generic_name": "Amoxicillin", "strength": "250mg", "dosage_form": "Capsules"},
+      "confidence": "none",
+      "differences": ["strength_missing", "dosage_form_missing", "derived_form"],
+      "derived": {"derived_strength": "250mg", "derived_form": "syrup"}
+    },
+    {
+      "case": "hint_stored_strength_is_never_replaced_by_the_name",
+      "observation": {"name": "Panadol 1000mg tabs", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": ""},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "1000mg", "dosage_form": "Tablet"},
+      "confidence": "none",
+      "differences": ["strength", "dosage_form_missing"],
+      "derived": {"derived_form": "tablet"}
+    },
+    {
+      "case": "hint_derived_conflict_under_a_shared_barcode_stays_possible",
+      "observation": {"name": "Panadol 1000mg tabs", "generic_name": "Paracetamol", "strength": "", "dosage_form": "", "barcode": "5000158062405"},
+      "family": {"brand": "Panadol", "generic_name": "Paracetamol", "strength": "500mg", "dosage_form": "Tablet", "barcodes": ["5000158062405"]},
+      "confidence": "possible",
+      "differences": ["strength_missing", "dosage_form_missing", "derived_strength"],
+      "derived": {"derived_strength": "1000mg", "derived_form": "tablet"}
+    },
+    {
+      "case": "hint_golden_mourn_grams_are_not_a_strength",
+      "observation": {"name": "golden mourn 600g", "generic_name": "", "strength": "", "dosage_form": ""},
+      "family": {"brand": "golden mourn 950g", "generic_name": null, "strength": null, "dosage_form": null},
+      "confidence": "possible",
+      "differences": ["strength_missing", "dosage_form_missing", "generic_name_missing"]
     }
   ],
   "variant": [

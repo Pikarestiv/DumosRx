@@ -1,4 +1,4 @@
-import { Archive, FlaskConical } from "lucide-react";
+import { Archive, FlaskConical, Store as StoreIcon } from "lucide-react";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
 import { cn } from "@/lib/utils";
 import { lastSyncLines, planLines, TONE_CLASSES, type ToneLine } from "@/lib/admin/store-row-format";
@@ -93,6 +93,16 @@ export function PlanCell({ row, now }: { row: AdminStoreSummary; now: Date }) {
     <div className="flex flex-col">
       <span className="text-slate-900 dark:text-slate-100">{name}</span>
       <ToneText line={detail} />
+    </div>
+  );
+}
+
+export function StoreListEmpty() {
+  return (
+    <div className="flex flex-col items-center gap-2 py-20 text-center">
+      <StoreIcon className="h-10 w-10 text-slate-300 dark:text-slate-700" aria-hidden />
+      <p className="font-semibold text-slate-900 dark:text-white">No stores match these filters</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400">Clear a filter or change the search.</p>
     </div>
   );
 }

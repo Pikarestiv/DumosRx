@@ -40,7 +40,6 @@ const renderTable = (overrides: Partial<AdminStoreSummary> = {}) =>
   render(
     <StoreListTable
       storeList={[{ ...store, ...overrides }]}
-      isLoading={false}
       pendingStoreId={null}
       router={{ push } as unknown as AppRouterInstance}
       handleImpersonate={noop}

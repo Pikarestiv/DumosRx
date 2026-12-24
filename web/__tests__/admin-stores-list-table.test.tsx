@@ -5,7 +5,7 @@ import { asAdmin, fullMeta, nav, renderStores, resetStores, state, storeRow } fr
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
 
-const rowFor = async (name: string) => (await screen.findByRole("link", { name })).closest("tr") as HTMLElement;
+const rowFor = async (name: string) => (await within(await screen.findByRole("table")).findByRole("link", { name })).closest("tr") as HTMLElement;
 
 describe("Stores list table", () => {
   beforeEach(() => {

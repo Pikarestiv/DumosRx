@@ -1,4 +1,3 @@
-import { Store as StoreIcon } from "lucide-react";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StoreRowActions, type StoreRowActionHandlers } from "@/components/admin/stores/store-row-actions";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
@@ -17,7 +16,6 @@ export interface StoreListRowProps extends StoreRowActionHandlers {
 
 interface StoreListTableProps extends StoreListRowProps {
   storeList: AdminStoreSummary[];
-  isLoading: boolean;
   totals?: AdminStoreListTotals | null;
 }
 
@@ -34,7 +32,7 @@ export function useStoreRowPermissions() {
 const HEAD = "h-12 text-sm font-medium text-slate-500 dark:text-slate-400";
 const WIDE_ONLY = "hidden xl:table-cell";
 
-export function StoreListTable({ storeList, isLoading, totals, pendingStoreId, router, ...actions }: StoreListTableProps) {
+export function StoreListTable({ storeList, totals, pendingStoreId, router, ...actions }: StoreListTableProps) {
   const permissions = useStoreRowPermissions();
   const showMoney = permissions.isSuperAdmin;
   const now = new Date();
@@ -100,19 +98,8 @@ export function StoreListTable({ storeList, isLoading, totals, pendingStoreId, r
             </TableRow>
           );
         })}
-        {storeList.length === 0 && !isLoading && (
-          <TableRow>
-            <TableCell colSpan={8} className="py-20 text-center">
-              <div className="flex flex-col items-center gap-2">
-                <StoreIcon className="h-10 w-10 text-slate-300 dark:text-slate-700" aria-hidden />
-                <p className="font-semibold text-slate-900 dark:text-white">No stores match these filters</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Clear a filter or change the search.</p>
-              </div>
-            </TableCell>
-          </TableRow>
-        )}
       </TableBody>
-      {showMoney && totals && storeList.length > 0 && (
+      {showMoney && totals && (
         <TableFooter className="border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40">
           <TableRow className="hover:bg-transparent">
             <TableHead scope="row" className="py-4 pl-6 align-top font-normal text-slate-600 dark:text-slate-300">

@@ -143,7 +143,6 @@ describe("StoreListTable real permission-slug mapping", () => {
     render(
       <StoreListTable
         storeList={[store]}
-        isLoading={false}
         pendingStoreId={null}
         router={{ push: vi.fn() } as unknown as AppRouterInstance}
         {...rowActionHandlers}

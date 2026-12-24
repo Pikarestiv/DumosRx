@@ -50,7 +50,6 @@ describe("Stores list money column gating", () => {
     render(
       <StoreListTable
         storeList={[store]}
-        isLoading={false}
         pendingStoreId={null}
         router={{ push: noop } as never}
         {...actions}
@@ -66,7 +65,6 @@ describe("Stores list money column gating", () => {
     render(
       <StoreListTable
         storeList={[store]}
-        isLoading={false}
         pendingStoreId={null}
         router={{ push: noop } as never}
         {...actions}

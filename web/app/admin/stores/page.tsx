@@ -12,6 +12,10 @@ import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
 import { StoreListHeader } from "@/components/admin/stores/list/store-list-header";
 import { StoreListTabs } from "@/components/admin/stores/list/store-list-tabs";
 import { StoreListToolbar } from "@/components/admin/stores/list/store-list-toolbar";
+import { StoreListCards } from "@/components/admin/stores/list/store-list-cards";
+import { StoreListFilterSheet } from "@/components/admin/stores/list/store-list-filter-sheet";
+import { StoreListPhoneTotals } from "@/components/admin/stores/list/store-list-totals";
+import { StoreListEmpty } from "@/components/admin/stores/list/store-list-cells";
 import { useAdminAuthStore, checkHasPermission, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
 import { useStoreActions } from "@/hooks/use-store-actions";
 import { useStoreListFilters } from "@/hooks/use-store-list-filters";
@@ -36,6 +40,8 @@ export default function StoresManagement() {
 
   const storeList = response?.data ?? [];
   const meta = response?.meta;
+  const totals = isSuperAdmin && !TABS_WITHOUT_TOTALS.has(filters.tab) ? meta?.totals : undefined;
+  const managerOptions = isSuperAdmin ? (managers?.data ?? []) : null;
 
   const handleExport = async () => {
     setIsExporting(true);
@@ -72,9 +78,12 @@ export default function StoresManagement() {
           onSearchChange={setSearchInput}
           onChange={setFilters}
           statusCounts={meta?.status_counts}
-          managers={isSuperAdmin ? (managers?.data ?? []) : null}
+          managers={managerOptions}
           total={meta?.total}
           isFetching={isFetching}
+          phoneFilters={
+            <StoreListFilterSheet filters={filters} statusCounts={meta?.status_counts} managers={managerOptions} onApply={setFilters} />
+          }
         />
 
         <div className="min-h-[400px] overflow-x-auto">
@@ -86,15 +95,18 @@ export default function StoresManagement() {
                 Retry
               </Button>
             </div>
+          ) : storeList.length === 0 ? (
+            <StoreListEmpty />
           ) : (
-            <StoreListTable
-              storeList={storeList}
-              isLoading={isLoading}
-              totals={TABS_WITHOUT_TOTALS.has(filters.tab) ? null : meta?.totals}
-              {...actions.handlers}
-              pendingStoreId={actions.pendingStoreId}
-              router={router}
-            />
+            <>
+              {totals && <div className="border-b border-slate-200 p-4 md:hidden dark:border-slate-800"><StoreListPhoneTotals totals={totals} /></div>}
+              <div className="md:hidden">
+                <StoreListCards storeList={storeList} {...actions.handlers} pendingStoreId={actions.pendingStoreId} router={router} />
+              </div>
+              <div className="hidden md:block">
+                <StoreListTable storeList={storeList} totals={totals} {...actions.handlers} pendingStoreId={actions.pendingStoreId} router={router} />
+              </div>
+            </>
           )}
         </div>
 

@@ -114,7 +114,7 @@ class AdminStoreDeletionService
      * @return array<string, int>|null Rows removed per table, or null if no
      *                                 such store exists.
      */
-    public function purgeStore(string $storeId, User $actor): ?array
+    public function purgeStore(string $storeId, User $actor, ?string $confirmedWith = null): ?array
     {
         $store = Store::withTrashed()->find($storeId);
 
@@ -128,15 +128,15 @@ class AdminStoreDeletionService
         $removed = [];
 
         // SQLite ignores `PRAGMA foreign_keys` inside an open transaction, so this wraps it.
-        Schema::withoutForeignKeyConstraints(function () use ($store, $storeId, $storeName, $actor, &$removed) {
-            DB::transaction(function () use ($store, $storeId, $storeName, $actor, &$removed) {
+        Schema::withoutForeignKeyConstraints(function () use ($store, $storeId, $storeName, $actor, $confirmedWith, &$removed) {
+            DB::transaction(function () use ($store, $storeId, $storeName, $actor, $confirmedWith, &$removed) {
                 $this->purgeRows($store, $removed);
 
                 ActivityLog::create([
                     'user_id' => $actor->id,
                     'action' => 'STORE_PURGED',
                     'description' => mb_substr("Permanently deleted store: {$storeName} ({$storeId})", 0, 255),
-                    'properties' => ['rows_removed' => $removed],
+                    'properties' => ['rows_removed' => $removed, 'confirmation' => $confirmedWith],
                 ]);
             });
         });

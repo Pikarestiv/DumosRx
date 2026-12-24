@@ -128,16 +128,45 @@ Three guards:
   account. Both used to proceed and then fail partway through on the
   activity-log foreign key.
 
-- `confirmation` must equal the literal string `DumosRx`. It is validated
+- `confirmation` must be the store's name, compared trimmed and
+  case-insensitively (owner ruling O5, 2026-12-25). It is validated
   server-side, so a direct API call cannot skip the friction the dialog
-  imposes; the dialog's Delete Forever button stays disabled until the
-  phrase matches exactly. `TrimStrings` is skipped for this route
-  (`AppServiceProvider`), otherwise `" DumosRx"` would pass server-side
-  while the dialog rejected it, and the "exact match" claim would only be
-  true in the UI.
+  imposes; the dialog's "Delete for good" button stays off until the typed
+  text matches the same way. The old literal `DumosRx` is still accepted,
+  exactly as typed, for one release so shipped admin bundles keep working;
+  retire it per ACT-039. `TrimStrings` is skipped for this route
+  (`AppServiceProvider`) so the legacy phrase stays an exact match; the
+  name check trims for itself. An unknown store id is a 404 before the
+  confirmation is checked. The `STORE_PURGED` row records the actor,
+  `rows_removed` and `confirmation` (`store_name` or `legacy_phrase`), which
+  is how to tell when nobody uses the legacy phrase any more.
 - Every archive/restore/purge route carries `role:super_admin` in
   `routes/api.php`, on top of the group's `permission:manage_platform`. The
   UI hides the menu entries for other roles purely to avoid dead items.
+
+### Purge preview (`GET /admin/stores/{id}/purge-preview`, super_admin)
+
+Read-only counts for the Delete dialog (`StorePurgePreview`), worked out
+the way the purge itself scopes rows. Archived stores can be previewed.
+
+- `sales_count` / `sales_amount`: `AdminStoreMetricsService::salesQuery()`
+  (voided sales left out, legacy null-`store_id` cashier sales included),
+  the amount formatted in the store's own currency. The purge deletes the
+  voided rows too; they are just not counted as sales.
+- `products_count`, `customers_count`: rows with this `store_id` and no
+  `deleted_at`.
+- `owner_deleted_too`: the owner has no other store, archived ones
+  included, which is the purge's own rule.
+- `sign_ins_count`: live staff accounts with this `store_id`, plus the owner
+  when `owner_deleted_too`.
+- `online_store_removed`: true only when the owner goes too and has a
+  storefront. Storefronts belong to the owner (`storefronts.user_id`), so a
+  branch purge leaves the owner's online store in place.
+- `unsent_changes`: each device's last queue report (`device_queue_reports`)
+  with `queue_depth > 0`, with `device_label` from `ResolvesDeviceLabels` and
+  `reported_at`. It is only as fresh as that report.
+
+No customer details, costs or names other than the store's are returned.
 
 SQLite ignores `PRAGMA foreign_keys` inside an open transaction, so the
 purge suspends constraints *around* its transaction rather than inside it.

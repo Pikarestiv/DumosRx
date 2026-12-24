@@ -249,6 +249,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/stores/{id}/activate-plan', [AdminStoreController::class, 'activatePlan'])->middleware('permission:grant_trials');
                 Route::get('/stores/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forStore'])->middleware('permission:grant_trials');
                 Route::get('/stores/{id}/billing-history', [AdminStoreController::class, 'billingHistory'])->middleware('permission:view_platform_revenue');
+                Route::get('/stores/{id}/purge-preview', [AdminStoreDeletionController::class, 'purgePreview'])->middleware('role:super_admin');
                 Route::delete('/stores/{id}/purge', [AdminStoreDeletionController::class, 'purgeStore'])->middleware('role:super_admin');
                 Route::delete('/stores/{id}', [AdminStoreDeletionController::class, 'archiveStore'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/restore', [AdminStoreDeletionController::class, 'restoreStore'])->middleware('role:super_admin');

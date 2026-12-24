@@ -559,8 +559,11 @@ for the deeper, still-open quantity-accuracy issue this doesn't fix.
 only stamps `deleted_at`, so the global scope drops it from the fleet list,
 sync and every other Store query until `POST /admin/stores/{id}/restore`.
 The irreversible `DELETE /admin/stores/{id}/purge` lives in
-`AdminStoreDeletionController`/`AdminStoreDeletionService`; it requires the
-literal `confirmation` string `DumosRx` **server-side**, and it clears every
+`AdminStoreDeletionController`/`AdminStoreDeletionService`; it requires
+`confirmation` to be the store name (trimmed, any case; the legacy literal
+`DumosRx` is accepted for one release, ACT-039) **server-side**, and
+`GET /admin/stores/{id}/purge-preview` (`StorePurgePreview`, read-only) gives
+the Delete dialog its counts. The purge clears every
 table carrying a `store_id` by schema introspection because almost none of
 those columns has a real foreign key. On a whole-tenant purge, `PurgedUserRowSweeper`
 also sweeps storeless rows via `user_id` and user-alias columns

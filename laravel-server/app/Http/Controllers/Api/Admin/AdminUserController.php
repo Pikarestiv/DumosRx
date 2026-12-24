@@ -466,10 +466,11 @@ class AdminUserController extends AdminBaseController
     #[OA\Post(
         path: '/admin/users/{id}/reset-password',
         summary: 'Email a user a link to choose a new password',
-        description: 'Reuses the forgot-password reset token (60 minutes). The current password keeps working until the link is used. temp_password is always null and kept only for older admin bundles.',
+        description: 'Reuses the forgot-password reset token (60 minutes). The current password keeps working until the link is used. temp_password is always null and kept only for older admin bundles. store_id (optional, one of the target\'s stores) is the store the audit row lands on; without it, the oldest owned store.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(properties: [new OA\Property(property: 'store_id', type: 'string', nullable: true)])),
         responses: [
             new OA\Response(response: 200, description: 'Reset', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'message', type: 'string'),
@@ -477,15 +478,15 @@ class AdminUserController extends AdminBaseController
                 new OA\Property(property: 'temp_password', type: 'string', nullable: true),
             ])),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the reset_user_passwords permission'),
-            new OA\Response(response: 422, description: 'The user has no email address', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
+            new OA\Response(response: 422, description: 'The user has no email address, or store_id is not one of their stores', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
             new OA\Response(response: 429, description: 'Rate limited: 5 per minute per admin (throttle:admin-password-reset)'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
     public function forcePasswordReset(Request $request, $id)
     {
-        return $this->withErrorResponse('Force Reset', 'Failed to force password reset', function () use ($id) {
-            $result = $this->adminUserService->forcePasswordReset($id);
+        return $this->withErrorResponse('Force Reset', 'Failed to force password reset', function () use ($request, $id) {
+            $result = $this->adminUserService->forcePasswordReset($id, $request->validate(['store_id' => ['nullable', 'string']])['store_id'] ?? null);
 
             return response()->json([
                 'message' => "Reset link sent to {$result['email']}",

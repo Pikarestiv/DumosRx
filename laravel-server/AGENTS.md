@@ -649,7 +649,7 @@ Covered by `tests/Feature/Admin/AdminUserProfileUpdateTest.php`.
 
 ## Admin "New password": a reset link, never a password (A-497)
 
-`POST /admin/users/{id}/reset-password` (`AdminUserService::forcePasswordReset`)
+`POST /admin/users/{id}/reset-password` (`AdminUserService::forcePasswordReset`, from the `ForcesPasswordResets` concern)
 does not create a password. It calls `App\Services\Auth\PasswordResetLinkSender`,
 the same sender `POST /forgot-password` uses: a 64-char token hashed into
 `password_reset_tokens`, a `PasswordResetEmail` with
@@ -677,8 +677,14 @@ password keeps working until they use the link.
   for older admin bundles, which read it and show nothing; it can be removed
   once no cached bundle predates A-497.
 - The `PASSWORD_RESET_FORCE` row records the actor (`user_id`), the target's
-  email and id, and `store_id` (the target's oldest owned store, else their
-  employer `store_id`). The token never reaches a log, notification or
+  email and id, and `store_id`: the optional request field `store_id` when
+  given (the admin Stores "Help them sign in" dialog sends the store being
+  viewed, so a multi-store owner's reset lands on that branch), else the
+  target's oldest owned store, else their employer `store_id`. A `store_id`
+  that is neither one of the target's owned stores nor their employer store,
+  or is not a string, is a 422 on `store_id` and nothing is sent or logged.
+  The method lives in `Services/Admin/Concerns/ForcesPasswordResets.php`
+  (used by `AdminUserService`). The token never reaches a log, notification or
   response; the queued `PasswordResetEmail` payload holds the link, exactly as
   forgot-password's does.
 

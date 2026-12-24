@@ -77,8 +77,10 @@ no real business data, so the link is reusable and never expires.
   holders of `impersonate_store`. `POST /admin/stores/{id}/demo-link` creates
   `stores.demo_access_key` (48 random characters) on first call and returns
   the same key afterwards; `{ regenerate: true }` rotates it. A non-demo store
-  gets a 422. Every issue or rotation writes an `ADMIN_DEMO_LINK_ISSUED`
-  activity log row. The impersonation environment-mismatch check is shared
+  gets a 422. Every call (first issue, a copy of the existing key, or a
+  rotation) writes an `ADMIN_DEMO_LINK_ISSUED` activity log row with the admin
+  and the store; the description says issued, copied or regenerated and never
+  holds the key. The impersonation environment-mismatch check is shared
   (`web/lib/app-url-environment.ts`); for a demo link it only turns the toast
   into a warning, because a mismatched link fails harmlessly (the key does not
   exist on the other server).

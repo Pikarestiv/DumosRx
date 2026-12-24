@@ -7,6 +7,7 @@ use App\Mail\AdminNotification;
 use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Admin\Concerns\ForcesPasswordResets;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
@@ -21,7 +22,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 /**
  * User-domain admin actions: the platform-wide users list, platform referral
@@ -33,6 +33,7 @@ use Illuminate\Validation\ValidationException;
  */
 class AdminUserService
 {
+    use ForcesPasswordResets;
     use ResolvesTrialDuration;
     use UpdatesUserProfiles;
 
@@ -511,30 +512,6 @@ class AdminUserService
         }
 
         return true;
-    }
-
-    public function forcePasswordReset($id)
-    {
-        $user = User::findOrFail($id);
-
-        if (blank($user->email)) {
-            throw ValidationException::withMessages(['email' => 'This user has no email address, so a reset link cannot be sent.']);
-        }
-
-        DB::transaction(function () use ($user) {
-            ActivityLog::create([
-                'user_id' => Auth::id(),
-                'store_id' => $user->stores()->orderBy('created_at')->value('id') ?? $user->store_id,
-                'action' => 'PASSWORD_RESET_FORCE',
-                'description' => "Sent a password reset link to user: {$user->email} ({$user->id})",
-            ]);
-
-            $this->notifyUser($user->id, 'An administrator sent you a link to choose a new password. Check your email; the link expires in 60 minutes.', 'Security Alert');
-
-            $this->resetLinkSender->send($user);
-        });
-
-        return ['email' => $user->email];
     }
 
     public function notifyUser($id, $message, $title = 'Administrative Message')

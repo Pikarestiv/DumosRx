@@ -16,18 +16,20 @@ class DemoLinkService
 
     public function issueKey(Store $store, User $admin, bool $regenerate): string
     {
-        if ($store->demo_access_key && ! $regenerate) {
-            return $store->demo_access_key;
-        }
+        $verb = $regenerate ? 'regenerated' : 'issued';
 
-        $store->demo_access_key = Str::random(48);
-        $store->save();
+        if ($store->demo_access_key && ! $regenerate) {
+            $verb = 'copied';
+        } else {
+            $store->demo_access_key = Str::random(48);
+            $store->save();
+        }
 
         ActivityLog::create([
             'user_id' => $admin->id,
             'store_id' => $store->id,
             'action' => 'ADMIN_DEMO_LINK_ISSUED',
-            'description' => ($regenerate ? 'Admin regenerated' : 'Admin issued')." the demo login link for {$store->name}",
+            'description' => "Admin {$verb} the demo login link for {$store->name}",
         ]);
 
         return $store->demo_access_key;

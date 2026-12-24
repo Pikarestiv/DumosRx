@@ -58,6 +58,22 @@ class AdminStoreDemoLinkTest extends TestCase
     }
 
     #[Test]
+    public function every_fetch_of_the_existing_link_writes_its_own_audit_row_without_the_key(): void
+    {
+        $admin = $this->userWithRole('super_admin');
+
+        $key = $this->actingAs($admin)->postJson($this->generateUrl())->json('key');
+        $this->actingAs($admin)->postJson($this->generateUrl())->assertOk();
+
+        $logs = \App\Models\ActivityLog::where('action', 'ADMIN_DEMO_LINK_ISSUED')->orderBy('id')->get();
+        $this->assertCount(2, $logs);
+        $this->assertSame([$admin->id, $admin->id], $logs->pluck('user_id')->all());
+        $this->assertSame([$this->store->id, $this->store->id], $logs->pluck('store_id')->all());
+        $this->assertStringContainsString('copied', $logs[1]->description);
+        $this->assertStringNotContainsString($key, json_encode($logs->toArray()));
+    }
+
+    #[Test]
     public function regenerating_rotates_the_key_and_retires_the_old_one(): void
     {
         $admin = $this->userWithRole('super_admin');

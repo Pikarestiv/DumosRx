@@ -68,7 +68,9 @@ export function CatalogTab({ filters, searchInput, onSearchChange, onFilters, on
             page={list.data.current_page}
             lastPage={list.data.last_page}
             total={list.data.total}
+            perPage={filters.perPage}
             onPage={(page) => onFilters({ page })}
+            onPerPage={(perPage) => onFilters({ perPage })}
           />
         )}
       </div>

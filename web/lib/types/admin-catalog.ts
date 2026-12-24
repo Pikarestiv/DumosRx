@@ -5,12 +5,15 @@ export type CatalogSource = "You" | "NAFDAC" | "Suggestions" | "Store";
 export type CatalogMissing = "category" | "barcode" | "nafdac" | "details";
 export type CatalogStatusFilter = "active" | "archived" | "all";
 
+export type CatalogPageSize = 10 | 25 | 50;
+
 export interface CatalogFilters {
   search: string;
   missing: CatalogMissing | "";
   status: CatalogStatusFilter;
   source: CatalogSource | "";
   page: number;
+  perPage: CatalogPageSize;
 }
 
 export interface CatalogFamilyRow {

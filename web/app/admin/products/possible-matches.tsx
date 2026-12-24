@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCatalogPossibleMatches } from "@/lib/hooks/use-admin-catalog";
 import { fieldLabel } from "@/lib/catalog-edit";
-import type { CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
+import type { CatalogPageSize, CatalogPossibleMatchRow } from "@/lib/types/admin-catalog";
 import { CatalogPagination } from "./catalog-pagination";
 import { DecisionActions } from "./decision-actions";
 import { candidateOptions } from "./candidate-options";
@@ -39,10 +39,19 @@ function MatchRow({ row }: { row: CatalogPossibleMatchRow }) {
   );
 }
 
-export function PossibleMatches() {
+interface PossibleMatchesProps {
+  perPage: CatalogPageSize;
+  onPerPage: (perPage: CatalogPageSize) => void;
+}
+
+export function PossibleMatches({ perPage, onPerPage }: PossibleMatchesProps) {
   const [page, setPage] = useState(1);
-  const query = useAdminCatalogPossibleMatches(page);
+  const query = useAdminCatalogPossibleMatches(page, perPage);
   const rows = query.data?.matches.data ?? [];
+  const changeSize = (next: CatalogPageSize) => {
+    setPage(1);
+    onPerPage(next);
+  };
 
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -62,7 +71,7 @@ export function PossibleMatches() {
         </ul>
       )}
       {query.data && rows.length > 0 && (
-        <CatalogPagination page={query.data.matches.current_page} lastPage={query.data.matches.last_page} total={query.data.matches.total} onPage={setPage} />
+        <CatalogPagination page={query.data.matches.current_page} lastPage={query.data.matches.last_page} total={query.data.matches.total} perPage={perPage} onPage={setPage} onPerPage={changeSize} />
       )}
     </div>
   );

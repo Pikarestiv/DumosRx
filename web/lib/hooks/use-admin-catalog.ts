@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "@/lib/api/client";
 import { useScopedKey } from "@/lib/api/query-scope";
-import { catalogFiltersToParams } from "@/lib/catalog-filters";
+import { CATALOG_DEFAULT_PAGE_SIZE, catalogFiltersToParams } from "@/lib/catalog-filters";
 import type {
   CatalogData,
   CatalogDecision,
   CatalogDecisionInput,
   CatalogFamilyDetail,
   CatalogFilters,
+  CatalogPageSize,
   CatalogListResponse,
   CatalogMissingCounts,
   CatalogPossibleMatchesResponse,
@@ -47,10 +48,16 @@ export const useAdminCatalogDetail = (familyId: string | null) =>
     enabled: Boolean(familyId),
   });
 
-export const useAdminCatalogPossibleMatches = (page = 1, enabled = true) =>
+const possibleMatchesPath = (page: number, perPage: CatalogPageSize) => {
+  const params = new URLSearchParams({ page: String(page) });
+  if (perPage !== CATALOG_DEFAULT_PAGE_SIZE) params.set("per_page", String(perPage));
+  return `${CATALOG_BASE}/possible-matches?${params}`;
+};
+
+export const useAdminCatalogPossibleMatches = (page = 1, perPage: CatalogPageSize = CATALOG_DEFAULT_PAGE_SIZE, enabled = true) =>
   useQuery({
-    queryKey: useScopedKey([CATALOG_KEY, "possible-matches", page]),
-    queryFn: () => webApiClient.request<CatalogPossibleMatchesResponse>(`${CATALOG_BASE}/possible-matches?page=${page}`),
+    queryKey: useScopedKey([CATALOG_KEY, "possible-matches", page, perPage]),
+    queryFn: () => webApiClient.request<CatalogPossibleMatchesResponse>(possibleMatchesPath(page, perPage)),
     enabled,
     placeholderData: (previous) => previous,
   });

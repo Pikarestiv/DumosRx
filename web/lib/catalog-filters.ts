@@ -1,8 +1,11 @@
-import type { CatalogFilters, CatalogMissing, CatalogSource, CatalogStatusFilter } from "@/lib/types/admin-catalog";
+import type { CatalogFilters, CatalogPageSize, CatalogMissing, CatalogSource, CatalogStatusFilter } from "@/lib/types/admin-catalog";
 
 export const CATALOG_MISSING: readonly CatalogMissing[] = ["category", "barcode", "nafdac", "details"];
 export const CATALOG_SOURCES: readonly CatalogSource[] = ["You", "NAFDAC", "Suggestions", "Store"];
 export const CATALOG_STATUSES: readonly CatalogStatusFilter[] = ["active", "archived", "all"];
+
+export const CATALOG_PAGE_SIZES: readonly CatalogPageSize[] = [10, 25, 50];
+export const CATALOG_DEFAULT_PAGE_SIZE: CatalogPageSize = 50;
 
 export const CATALOG_SEARCH_MAX = 100;
 export const CATALOG_PAGE_MAX = 100000;
@@ -15,6 +18,9 @@ const parsePage = (value: string | null) => {
   return Number.isSafeInteger(page) && page >= 1 && page <= CATALOG_PAGE_MAX ? page : 1;
 };
 
+const parsePageSize = (value: string | null): CatalogPageSize =>
+  CATALOG_PAGE_SIZES.find((size) => String(size) === value) ?? CATALOG_DEFAULT_PAGE_SIZE;
+
 const pick = <T extends string>(allowed: readonly T[], value: string | null): T | null =>
   allowed.find((candidate) => candidate === value) ?? null;
 
@@ -25,6 +31,7 @@ export function parseCatalogFilters(params: URLSearchParams): CatalogFilters {
     status: pick(CATALOG_STATUSES, params.get("status")) ?? "active",
     source: pick(CATALOG_SOURCES, params.get("source")) ?? "",
     page: parsePage(params.get("page")),
+    perPage: parsePageSize(params.get("per_page")),
   };
 }
 
@@ -35,5 +42,6 @@ export function catalogFiltersToParams(filters: CatalogFilters): URLSearchParams
   if (filters.status !== "active") params.set("status", filters.status);
   if (filters.source) params.set("source", filters.source);
   if (filters.page > 1) params.set("page", String(filters.page));
+  if (filters.perPage !== CATALOG_DEFAULT_PAGE_SIZE) params.set("per_page", String(filters.perPage));
   return params;
 }

@@ -16,7 +16,7 @@ function setup() {
 
 describe("catalog filters URL round-trip", () => {
   it("serialises and parses back to the same filters", () => {
-    const filters = { search: "para cetamol&x", missing: "barcode", status: "all", source: "NAFDAC", page: 3 } as const;
+    const filters = { search: "para cetamol&x", missing: "barcode", status: "all", source: "NAFDAC", page: 3, perPage: 25 } as const;
     expect(parseCatalogFilters(catalogFiltersToParams(filters))).toEqual(filters);
   });
 });

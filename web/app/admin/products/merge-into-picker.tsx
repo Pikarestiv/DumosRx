@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useAdminCatalogList } from "@/lib/hooks/use-admin-catalog";
-import { normalizeCatalogSearch } from "@/lib/catalog-filters";
+import { CATALOG_DEFAULT_PAGE_SIZE, normalizeCatalogSearch } from "@/lib/catalog-filters";
 import type { CatalogFilters } from "@/lib/types/admin-catalog";
 import type { MergeSide } from "./merge-dialog";
 
@@ -22,7 +22,7 @@ interface MergeIntoPickerProps {
 export function MergeIntoPicker({ excludeId, onPick, onClose }: MergeIntoPickerProps) {
   const [term, setTerm] = useState("");
   const search = normalizeCatalogSearch(useDebounce(term, SEARCH_DEBOUNCE_MS));
-  const filters: CatalogFilters = { search, missing: "", status: "active", source: "", page: 1 };
+  const filters: CatalogFilters = { search, missing: "", status: "active", source: "", page: 1, perPage: CATALOG_DEFAULT_PAGE_SIZE };
   const list = useAdminCatalogList(filters);
   const choices = (list.data?.data ?? []).filter((row) => row.id !== excludeId).slice(0, MAX_CHOICES);
 

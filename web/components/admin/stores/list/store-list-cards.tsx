@@ -3,7 +3,7 @@ import { adminStoreDetailPath } from "@/lib/admin-routes";
 import { lastSyncLines, planLines, salesLines, TONE_CLASSES } from "@/lib/admin/store-row-format";
 import { cn } from "@/lib/utils";
 import type { AdminStoreSummary } from "@/lib/types/admin";
-import { StoreFlags, StoreNameLink } from "./store-list-cells";
+import { StoreFlags, StoreNameLink, SyncTime } from "./store-list-cells";
 import { StoreStatusChip } from "./store-status-chip";
 import { useStoreRowPermissions, type StoreListRowProps } from "./store-list-table";
 
@@ -14,6 +14,11 @@ const syncedText = (primary: string) => {
   if (primary === "Never") return "Never synced";
   return `Synced ${lowerFirst(primary)}`;
 };
+
+function CardSync({ row, now }: { row: AdminStoreSummary; now: Date }) {
+  const { primary, exact } = lastSyncLines(row, now);
+  return <SyncTime text={syncedText(primary)} exact={exact} className="text-sm text-slate-500 dark:text-slate-400" />;
+}
 
 function CardMoney({ row }: { row: AdminStoreSummary }) {
   const { amount, detail } = salesLines(row);
@@ -54,7 +59,7 @@ export function StoreListCards({ storeList, pendingStoreId, router, ...actions }
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <StoreStatusChip row={store} />
-            <span className="text-sm text-slate-500 dark:text-slate-400">{syncedText(lastSyncLines(store, now).primary)}</span>
+            <CardSync row={store} now={now} />
           </div>
           <div className="flex items-baseline justify-between gap-3 text-sm">
             {permissions.isSuperAdmin ? <CardMoney row={store} /> : <span />}

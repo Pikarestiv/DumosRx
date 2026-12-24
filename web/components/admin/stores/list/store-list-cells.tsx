@@ -1,5 +1,6 @@
 import { Archive, FlaskConical, Store as StoreIcon } from "lucide-react";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { lastSyncLines, planLines, TONE_CLASSES, type ToneLine } from "@/lib/admin/store-row-format";
 import type { AdminStoreSummary } from "@/lib/types/admin";
@@ -77,11 +78,27 @@ export function FigureCell({ amount, detail }: { amount: string; detail: string 
   );
 }
 
-export function LastSyncCell({ row, now }: { row: AdminStoreSummary; now: Date }) {
-  const { primary, secondary } = lastSyncLines(row, now);
+export function SyncTime({ text, exact, className }: { text: string; exact: string | null; className?: string }) {
+  if (!exact) return <span className={className}>{text}</span>;
   return (
-    <div className="flex flex-col">
-      <span className="text-slate-900 dark:text-slate-100">{primary}</span>
+    <TooltipProvider delayDuration={1000}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={0} className={cn("rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500", className)}>
+            {text}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>Last in touch {exact}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+export function LastSyncCell({ row, now }: { row: AdminStoreSummary; now: Date }) {
+  const { primary, secondary, exact } = lastSyncLines(row, now);
+  return (
+    <div className="flex flex-col items-start">
+      <SyncTime text={primary} exact={exact} className="text-slate-900 dark:text-slate-100" />
       <ToneText line={secondary} />
     </div>
   );

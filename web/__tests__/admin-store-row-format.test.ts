@@ -29,12 +29,20 @@ const sub = (over: Partial<AdminStoreRowSubscription>): AdminStoreRowSubscriptio
 });
 
 describe("last sync lines", () => {
-  it("says how long ago the store was last in touch", () => {
-    expect(lastSyncLines(row({ operating_status: status({ contact_at: "2026-12-24T11:59:40Z" }) }), NOW).primary).toBe("Just now");
-    expect(lastSyncLines(row({ operating_status: status({ contact_at: "2026-12-24T11:55:00Z" }) }), NOW).primary).toBe("5 min ago");
-    expect(lastSyncLines(row({ operating_status: status({ contact_at: "2026-12-24T11:00:00Z" }) }), NOW).primary).toBe("1 hour ago");
-    expect(lastSyncLines(row({ operating_status: status({ contact_at: "2026-12-24T10:00:00Z" }) }), NOW).primary).toBe("2 hours ago");
-    expect(lastSyncLines(row({ operating_status: status({ contact_at: "2026-12-23T08:40:00Z" }) }), NOW).primary).toBe("23/12/2026 08:40");
+  it("says minutes for the last hour, then the clock time today, yesterday, or the full date", () => {
+    const primary = (contact_at: string) => lastSyncLines(row({ operating_status: status({ contact_at }) }), NOW).primary;
+    expect(primary("2026-12-24T11:59:40Z")).toBe("Just now");
+    expect(primary("2026-12-24T11:55:00Z")).toBe("5 min ago");
+    expect(primary("2026-12-24T11:00:01Z")).toBe("59 min ago");
+    expect(primary("2026-12-24T09:12:00Z")).toBe("09:12 today");
+    expect(primary("2026-12-24T00:05:00Z")).toBe("00:05 today");
+    expect(primary("2026-12-23T18:40:00Z")).toBe("Yesterday 18:40");
+    expect(primary("2026-12-22T23:59:00Z")).toBe("22/12/2026 23:59");
+  });
+
+  it("carries the exact date and time for the tooltip", () => {
+    expect(lastSyncLines(row({ operating_status: status({ contact_at: "2026-12-24T09:12:00Z" }) }), NOW).exact).toBe("24/12/2026 09:12");
+    expect(lastSyncLines(row({ operating_status: status({ contact_at: null }) }), NOW).exact).toBeNull();
   });
 
   it("names the stuck changes on a failing sync in rose", () => {
@@ -56,8 +64,8 @@ describe("last sync lines", () => {
   });
 
   it("never fakes a time when the status was not worked out or the store never connected", () => {
-    expect(lastSyncLines(row({ operating_status: null }), NOW)).toEqual({ primary: "Not checked yet", secondary: null });
-    expect(lastSyncLines(row({}), NOW)).toEqual({ primary: "Not checked yet", secondary: null });
+    expect(lastSyncLines(row({ operating_status: null }), NOW)).toEqual({ primary: "Not checked yet", secondary: null, exact: null });
+    expect(lastSyncLines(row({}), NOW)).toEqual({ primary: "Not checked yet", secondary: null, exact: null });
     expect(lastSyncLines(row({ operating_status: status({ contact_at: null, key: "setting_up" }) }), NOW).primary).toBe("Never");
   });
 });

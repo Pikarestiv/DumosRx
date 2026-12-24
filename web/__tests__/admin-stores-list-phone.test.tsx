@@ -38,7 +38,7 @@ describe("Stores list on a phone", () => {
     const zobia = within(await cardFor("Zobia Pharmacy"));
     expect(zobia.getByText("Owerri · Ifeanyi Zobia")).toBeInTheDocument();
     expect(zobia.getByText("Sync failing")).toBeInTheDocument();
-    expect(zobia.getByText("Synced 2 hours ago")).toBeInTheDocument();
+    expect(zobia.getByText("Synced 09:12 today")).toBeInTheDocument();
     expect(zobia.getByText("₦3,214,500")).toBeInTheDocument();
     expect(zobia.getByText("Paid to 17/01/2027")).toBeInTheDocument();
     expect(zobia.getByRole("button", { name: /actions for zobia pharmacy/i })).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format, isSameDay, subDays } from "date-fns";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
@@ -31,13 +31,15 @@ export function formatStoreMoney(amount: number, currency: string | null | undef
 
 export const titleCase = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value);
 
-export function contactAgo(contactAt: string | null | undefined, now: Date): string {
+function contactAgo(contactAt: string | null | undefined, now: Date): string {
   const contact = timeOf(contactAt);
   if (contact === null) return "Never";
   const elapsed = now.getTime() - contact;
   if (elapsed < MINUTE) return "Just now";
   if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min ago`;
-  if (elapsed < DAY) return `${count(Math.floor(elapsed / HOUR), "hour")} ago`;
+  const clock = formatDateSafe(contactAt, "HH:mm", "");
+  if (isSameDay(contact, now)) return `${clock} today`;
+  if (isSameDay(contact, subDays(now, 1))) return `Yesterday ${clock}`;
   return formatDateSafe(contactAt, "dd/MM/yyyy HH:mm", "Never");
 }
 
@@ -70,9 +72,14 @@ export function storeChip(row: AdminStoreSummary): { key: string; label: string 
   return { key: status.key, label: status.display_label || status.label };
 }
 
-export function lastSyncLines(row: AdminStoreSummary, now: Date): { primary: string; secondary: ToneLine | null } {
-  if (!row.operating_status) return { primary: "Not checked yet", secondary: null };
-  return { primary: contactAgo(row.operating_status.contact_at, now), secondary: syncReason(row, now) };
+export function lastSyncLines(row: AdminStoreSummary, now: Date): { primary: string; secondary: ToneLine | null; exact: string | null } {
+  if (!row.operating_status) return { primary: "Not checked yet", secondary: null, exact: null };
+  const contactAt = row.operating_status.contact_at;
+  return {
+    primary: contactAgo(contactAt, now),
+    secondary: syncReason(row, now),
+    exact: timeOf(contactAt) === null ? null : formatDateSafe(contactAt, "dd/MM/yyyy HH:mm"),
+  };
 }
 
 export function planLines(row: AdminStoreSummary, now: Date): { name: string; detail: ToneLine | null } {

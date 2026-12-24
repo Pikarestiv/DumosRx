@@ -42,6 +42,14 @@ describe("Stores list table", () => {
     expect(row.queryByText("st-1")).not.toBeInTheDocument();
   });
 
+  it("shows the last sync as a clock time with the exact date and time in a tooltip", async () => {
+    renderStores();
+    const row = within(await rowFor("Zobia Pharmacy"));
+    const [trigger] = row.getAllByText("09:12 today");
+    trigger.focus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Last in touch 24/12/2026 09:12");
+  });
+
   it("labels every status chip in words, including suspended and not checked yet", async () => {
     const status = (key: string, label: string) => ({ key, label, display_label: label, needs_rank: 5, computed_at: "2026-12-24T11:00:00Z", contact_at: "2026-12-24T11:00:00Z" });
     state.rows = [

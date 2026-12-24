@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Concerns\ManagesAdminSessionCookie;
-use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\Admin\AdminFleetMetricsService;
 use App\Services\Admin\AdminStoreDetailService;
@@ -533,11 +532,7 @@ class AdminStoreController extends AdminBaseController
             return response()->json(['error' => 'Invalid restore token.'], 403);
         }
 
-        ActivityLog::create([
-            'user_id' => $admin->id,
-            'action' => 'ADMIN_IMPERSONATION_END',
-            'description' => 'Admin ended impersonation session',
-        ]);
+        $this->adminStoreService->endImpersonation($admin);
 
         $refreshToken = $admin->createToken('admin-refresh', ['refresh'], TokenLifetime::admin())->plainTextToken;
 

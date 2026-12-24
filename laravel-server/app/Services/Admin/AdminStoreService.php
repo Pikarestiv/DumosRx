@@ -547,8 +547,10 @@ class AdminStoreService
 
         ActivityLog::create([
             'user_id' => Auth::id(),
+            'store_id' => $store->id,
             'action' => 'ADMIN_IMPERSONATION',
             'description' => "Admin impersonating store owner: {$user->email} ({$store->name})",
+            'properties' => ['owner_id' => $user->id],
         ]);
 
         return [
@@ -561,5 +563,15 @@ class AdminStoreService
                 'store' => $store->name,
             ],
         ];
+    }
+
+    public function endImpersonation(User $admin): void
+    {
+        ActivityLog::create([
+            'user_id' => $admin->id,
+            'store_id' => ActivityLog::where('action', 'ADMIN_IMPERSONATION')->where('user_id', $admin->id)->latest()->value('store_id'),
+            'action' => 'ADMIN_IMPERSONATION_END',
+            'description' => 'Admin ended impersonation session',
+        ]);
     }
 }

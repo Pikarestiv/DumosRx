@@ -4,6 +4,17 @@ The Store Fleet row action that signs a super admin into the app as a store
 owner. Implemented by `web/hooks/use-store-impersonation.ts`; the server
 side is `POST /admin/stores/{id}/impersonate` plus `AuthHandoffController`.
 
+## Audit rows (A-504)
+
+`POST /admin/stores/{id}/impersonate` writes `ADMIN_IMPERSONATION` with the
+admin in `user_id`, the store in `store_id` and `properties.owner_id`, so it
+shows in that store's activity (Store Details and the store-filtered Activity
+Log) with the admin as actor. `POST /admin/restore-session` writes
+`ADMIN_IMPERSONATION_END` against the store of that admin's latest
+`ADMIN_IMPERSONATION` row (null if none). Like the demo and onboarding link
+rows, a row with `store_id` is pulled to that store's devices as an
+`audit_logs` row, so the owner can see that support used their store.
+
 ## Environment mismatch challenge
 
 A dev/staging admin session (talking to a non-production API) whose app

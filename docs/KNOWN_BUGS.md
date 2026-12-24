@@ -707,6 +707,13 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** the lists can drift from the NAFDAC and server values, so a saved value may not appear in the Select or may differ from the NAFDAC spelling.
 - **Fix:** serve the options from the server (distinct NAFDAC categories and normaliser forms), or add a parity test.
 
+#### A-489. `laravel-server/` — a catalog rebuild leaves `catalog_matches` empty until its last batch
+
+- **Found:** 2026-12-24, in the Catalog data panel review.
+- **Location:** `CatalogMatchService::rebuildBatch` (the first batch clears `catalog_matches`).
+- **What's wrong:** rebuild runs in several batches, so matches are partial while it runs (the panel warns that counts may be incomplete), and a run that stalls or is abandoned leaves the catalog half-matched until it is rerun.
+- **Fix:** clear only matches of removed observations and of observations on a `different` decision side and overwrite the rest in place, keeping the existing equivalence guards (see `FEATURE_ROADMAP_SPEC.md`).
+
 ---
 
 ## Accepted tradeoffs (no fix planned)

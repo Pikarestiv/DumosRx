@@ -252,6 +252,10 @@ Phase 1 (internal, Super Admin only, read-only against stores) is built on `feat
 - **Publishing to clients** *(Deferred until ACT-015 and ACT-016)*: extend the versioned `nafdac_catalog` download; keep the bundled `client/lib/constants/suggestions.ts` fallback; add columns, never repurpose.
 - **Paid access, API or export** *(Deferred until ACT-015 and ACT-016)*: only after data-use rights for store-derived and NAFDAC data are confirmed.
 - **Server-sourced category and form options** *(Idea)*: the edit dialog lists are hard-coded (A-488).
+- **Rebuild without a half-matched catalog** *(Idea)*: clear only matches of removed observations and observations on a `different` decision side, overwrite the rest in place, so a rebuild never leaves the whole catalog half-matched (needs the existing equivalence guards; A-489).
+- **Import undo from the UI** *(Idea)*: `catalog:import undo` is CLI only.
+- **Run history page** *(Idea)*: the panel shows only the last run per action.
+- **Refuse a panel start during a CLI or scheduled run** *(To Investigate)*: today the skip is one-way (the commands skip while a panel run is active, not the reverse).
 - **Indexed `owner_id` on `catalog_decisions`** *(Idea)*: override/undo lookups scan JSON paths today.
 
 ## 🔴 Large (1+ week)

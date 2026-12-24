@@ -4,6 +4,27 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-022 — MySQL Strict-Mode Test of `catalog:import nafdac` Before First Production Use
+- **Source:** Catalog data panel (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** On local MySQL with strict mode, run `catalog:import nafdac` with a real long `active_ingredients` value and a 255-character strength and pack size; SQLite tests cannot catch over-length values.
+
+### ACT-021 — Re-Run the Empty Catalog Migrations on Local and Dev Databases
+- **Source:** Catalog data panel (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** `2026_12_24_000001` was edited in place before release (columns widened, `generic_name` text; `split_from_id` in 000003, `catalog_runs` in 000004). Any local or dev database that ran an earlier version must roll back the empty catalog migrations and re-run them: `php artisan migrate:rollback --path=database/migrations/<file>` for 000002 then 000001, then `php artisan migrate`, because `migrate` alone will not apply in-place edits. No production database has run them.
+
+### ACT-020 — Confirm `cache_locks` Exists in Production MySQL Before Enabling the Catalog Panel
+- **Source:** Catalog data panel (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Run `SHOW TABLES LIKE 'cache_locks'` on production MySQL (read-only). The per-run step lock uses `Cache::lock` and production runs `CACHE_STORE=database`; the repo has no cache or `cache_locks` migration.
+
 ### ACT-019 — Verify the Admin Global Products Page in a Browser as Super Admin and a Lower Role
 - **Source:** Global products catalog build (2026-12-24)
 - **Owner:** Platform

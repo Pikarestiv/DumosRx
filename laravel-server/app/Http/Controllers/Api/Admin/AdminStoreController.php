@@ -9,6 +9,7 @@ use App\Services\Admin\AdminStoreDetailService;
 use App\Services\Admin\AdminStoreReferrerService;
 use App\Services\Admin\AdminStoreService;
 use App\Services\Admin\Filters\StoreListFilters;
+use App\Services\Admin\ManualPlanActivation;
 use App\Support\FullAccessToken;
 use App\Support\TokenLifetime;
 use Illuminate\Http\Request;
@@ -345,7 +346,7 @@ class AdminStoreController extends AdminBaseController
     #[OA\Post(
         path: '/admin/stores/{id}/activate-plan',
         summary: 'Manually activate a paid subscription for a store (e.g. after a bank transfer)',
-        description: 'For payments settled outside the automated checkout flow. Creates a non-trial active Subscription and a matching PaymentTransaction (provider=bank_transfer) so it appears in billing history and platform revenue reporting.',
+        description: 'For payments settled outside the automated checkout flow. Creates a non-trial active Subscription running from now to the later of now and the current paid-to date plus the cycle (paid days carry over, also when the plan changes), expires the previous active rows, and records a PaymentTransaction (provider=bank_transfer) so it appears in billing history and platform revenue reporting.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', description: 'Store ID', required: true, schema: new OA\Schema(type: 'string'))],
@@ -354,9 +355,10 @@ class AdminStoreController extends AdminBaseController
             properties: [
                 new OA\Property(property: 'plan', type: 'string', enum: ['starter', 'pro', 'enterprise']),
                 new OA\Property(property: 'billing_cycle', type: 'string', enum: ['monthly', 'yearly']),
-                new OA\Property(property: 'amount', type: 'number', description: 'Amount paid, in naira'),
+                new OA\Property(property: 'amount', type: 'number', description: "Amount paid, recorded in the store's currency"),
                 new OA\Property(property: 'reference', type: 'string', nullable: true, description: 'Bank reference/note for the transfer'),
                 new OA\Property(property: 'award_referral_reward', type: 'boolean', nullable: true, description: "super_admin only. Award the owner's referrer the standard referral reward on `amount` (see ReferralRewardService). Defaults to false."),
+                new OA\Property(property: 'payment_method', type: 'string', nullable: true, enum: ['transfer', 'cash', 'card_pos', 'mobile_money', 'other'], description: 'How they paid, stored in the payment metadata. Omitted by older admin bundles.'),
             ],
         )),
         responses: [
@@ -378,6 +380,7 @@ class AdminStoreController extends AdminBaseController
             'amount' => 'required|numeric|min:0',
             'reference' => 'nullable|string|max:255',
             'award_referral_reward' => 'sometimes|boolean',
+            'payment_method' => 'nullable|string|in:'.implode(',', array_keys(ManualPlanActivation::PAYMENT_METHODS)),
         ]);
 
         $awardReferralReward = $request->boolean('award_referral_reward');
@@ -386,7 +389,7 @@ class AdminStoreController extends AdminBaseController
         }
 
         try {
-            $this->adminStoreService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward);
+            $this->adminStoreService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['payment_method'] ?? null);
 
             return response()->json(['message' => 'Plan activated successfully']);
         } catch (\Exception $e) {

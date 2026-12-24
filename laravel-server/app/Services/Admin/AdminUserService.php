@@ -13,7 +13,6 @@ use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\Support\ListSortResolver;
 use App\Services\Auth\PasswordResetLinkSender;
-use App\Services\Referral\ReferralRewardService;
 use App\Support\CurrencyTotals;
 use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\Auth;
@@ -312,70 +311,19 @@ class AdminUserService
         });
     }
 
-    /**
-     * User-scoped counterpart of AdminStoreService::activatePaidPlan() -
-     * manually activates a paid (non-trial) subscription for a payment
-     * settled outside the automated checkout flow (e.g. bank transfer).
-     */
-    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false)
+    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, ?string $paymentMethod = null)
     {
-        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward) {
+        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $paymentMethod) {
             $user = User::findOrFail($userId);
 
-            $endDate = $billingCycle === 'yearly' ? now()->addYear() : now()->addMonth();
-
-            // Same guard as grantUserTrial(): don't let manually activating
-            // a new paid plan silently expire an existing active
-            // subscription that runs further into the future.
-            $wouldShortenExisting = $user->subscriptions()
-                ->where('status', 'active')
-                ->where('end_date', '>', $endDate)
-                ->exists();
-
-            if ($wouldShortenExisting) {
-                throw new \Exception('User already has an active subscription that extends beyond this billing cycle. Activating this plan would shorten their remaining paid time; extend or cancel it first.');
-            }
-
-            $user->subscriptions()->where('status', 'active')->update(['status' => 'expired']);
-
-            $subscription = \App\Models\Subscription::create([
-                'user_id' => $user->id,
-                'plan_name' => strtolower($plan),
-                'start_date' => now(),
-                'end_date' => $endDate,
-                'status' => 'active',
-                'is_trial' => false,
-                'license_key' => 'DRX-'.strtoupper(Str::random(12)),
-            ]);
-
-            \App\Models\PaymentTransaction::create([
-                'subscription_id' => $subscription->id,
-                'provider' => 'bank_transfer',
-                'provider_reference' => $reference ?: 'MANUAL-'.strtoupper(Str::random(10)),
-                'amount' => $amount,
-                'currency' => $user->store?->currency ?: CurrencyTotals::FALLBACK_CURRENCY,
-                'status' => 'success',
-                'metadata' => [
-                    'plan_name' => ucfirst($plan),
-                    'billing_cycle' => $billingCycle,
-                    'recorded_by' => Auth::id(),
-                    'user_id' => $user->id,
-                ],
-            ]);
-
-            if ($awardReferralReward) {
-                app(ReferralRewardService::class)->award($user, $subscription, (float) $amount, ucfirst($plan));
-            }
-
-            ActivityLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'ACTIVATE_PAID_PLAN',
-                'description' => "Activated {$plan} plan ({$billingCycle}) for user {$user->email} ({$user->id}) via bank transfer".($reference ? ", ref {$reference}" : ''),
-            ]);
+            $subscription = app(ManualPlanActivation::class)->activate(
+                $user, $plan, $billingCycle, $amount, $user->store?->currency ?: CurrencyTotals::FALLBACK_CURRENCY,
+                $reference, $paymentMethod, $awardReferralReward, ['user_id' => $user->id], "user {$user->email} ({$user->id})",
+            );
 
             $this->notifyUser(
                 $user->id,
-                'Your '.ucfirst($plan)." plan has been activated, valid until {$endDate->format('d/m/Y')}.",
+                'Your '.ucfirst($plan)." plan has been activated, valid until {$subscription->end_date->format('d/m/Y')}.",
                 'Subscription Activated'
             );
 

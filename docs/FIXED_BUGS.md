@@ -1,3 +1,10 @@
+### A-513 — a manual plan activation threw away the days the owner already paid for
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 5 S3 (branch `feat/global-products-catalog`).
+- **Was:** `activatePaidPlan` (store and user) started the new plan now and ended it at now plus the cycle, expiring the current one. An owner paid to 17 Jan who paid on 24 Dec for a month was moved to 24 Jan; an early yearly renewal was refused as "would shorten". The method was always bank transfer.
+- **Fix:** both paths call `ManualPlanActivation`: the new plan runs from now to the later of now and the paid-to date plus the cycle, also when the plan changes (DEC-50), and `payment_method` is stored in the payment metadata. A trial is not paid time.
+- **Tests:** `laravel-server/tests/Feature/Admin/AdminPlanExtensionTest.php`.
+
 ### A-511 — Store Details said "Healthy" while the Sync tab said devices disagreed
 
 - **Fixed:** 2026-12-24, stores-and-users redesign phase 4 (branch `feat/global-products-catalog`).

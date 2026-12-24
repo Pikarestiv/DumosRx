@@ -4291,6 +4291,33 @@ about who is subscribed. `SyncGate::validateSync()` also uses `resolveEffectiveS
   see `web/AGENTS.md` for the four-layer gate and, in particular, why a surface
   gated more narrowly than `admin/layout.tsx` needs its own page guard.
 
+## Manual plan activation keeps the paid days (A-513, DEC-50)
+
+`POST /admin/{stores|users}/{id}/activate-plan` goes through one class,
+`App\Services\Admin\ManualPlanActivation`, inside the caller's transaction.
+The new subscription starts now and ends at the later of now and the owner's
+paid-to date (the latest `end_date` of their active, non-trial, unexpired
+rows), plus one month or one year (`addMonthNoOverflow`, so 31 Jan + 1 month
+is 28 Feb). Every previous active row is expired. So paid days carry over,
+also to a different plan (O2), and an early renewal is never refused. A trial
+is not paid time: paying during a trial runs from now and ends the trial.
+Plans are per owner, so this applies to all of the owner's stores. No row is
+ever future-dated (O3), because the resolver was not built for that.
+
+- **`payment_method`** (optional, `transfer|cash|card_pos|mobile_money|other`,
+  O4) is stored in `payment_transactions.metadata.payment_method`; `provider`
+  stays `bank_transfer`. Older admin bundles omit it and the audit text then
+  reads "via bank transfer" as before.
+- **Audit:** `ACTIVATE_PAID_PLAN` names the plan, cycle, target, method and
+  the new end date (`until DD/MM/YYYY`).
+- **Amount and currency:** the admin sends the amount; it is recorded in the
+  store's currency (A-500). The referral reward still treats it as naira
+  (A-501, owner decision pending).
+- **Grant trial is unchanged:** it still refuses when an active paid row runs
+  past the trial's end, and otherwise starts the trial now.
+- Online checkout (`activateSubscriptionFromTransaction`) still starts now:
+  A-514.
+
 ## `subscriptions.status` is not self-maintaining — always pair it with `end_date`
 
 Until 2026-10-06 **nothing transitioned a subscription out of `active` when its
@@ -4540,7 +4567,7 @@ The rules that follow from that, all of which matter:
 `App\Services\Referral\ReferralRewardService` is the only place a referral
 reward is computed and paid. Checkout activation
 (`SubscriptionController::activateSubscriptionFromTransaction()`) and admin
-manual activation (`AdminUserService` / `AdminStoreService::activatePaidPlan()`)
+manual activation (`ManualPlanActivation`, behind both `activatePaidPlan()`s)
 both call `award($user, $subscription, $paidAmount, $planName)`; never copy the
 rules into a third caller.
 

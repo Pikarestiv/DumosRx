@@ -103,6 +103,11 @@ class AdminStoreListRowFieldsTest extends TestCase
         $product = Product::create(['name' => 'Paracetamol', 'store_id' => $store->id]);
         Product::create(['name' => 'Ibuprofen', 'store_id' => $store->id]);
         StockBatch::create(['product_id' => $product->id, 'store_id' => $store->id, 'batch_number' => 'B1', 'quantity' => 10, 'cost_price' => 250]);
+        StockBatch::create(['product_id' => $product->id, 'store_id' => $store->id, 'batch_number' => 'B2', 'quantity' => 4, 'cost_price' => 100])
+            ->forceFill(['deleted_at' => now()])->save();
+        $removed = Product::create(['name' => 'Discontinued', 'store_id' => $store->id]);
+        StockBatch::create(['product_id' => $removed->id, 'store_id' => $store->id, 'batch_number' => 'B3', 'quantity' => 8, 'cost_price' => 900]);
+        $removed->delete();
         $this->sale($store, 3000, now()->subDays(2));
         $this->sale($store, 1500, now()->subDays(29));
         $this->sale($store, 9000, now()->subDays(31));

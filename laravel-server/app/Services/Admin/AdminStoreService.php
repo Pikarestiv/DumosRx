@@ -107,14 +107,14 @@ class AdminStoreService
             });
     }
 
-    public function getStores(StoreListFilters $filters)
+    public function getStores(StoreListFilters $filters, bool $withListMeta = true)
     {
         $query = StoreListQuery::filtered($filters)
             ->with(['user.subscriptions', 'user.accountManager', 'user.registeredBy'])
             ->addSelect(['total_revenue' => self::revenueSubquery(), 'owner_store_count' => StoreListQuery::ownerStoreCount()]);
         StoreStatusListFields::withSnapshots($query);
 
-        $listMeta = StoreListMeta::for($filters, $query);
+        $listMeta = $withListMeta ? StoreListMeta::for($filters, $query) : [];
         StoreListQuery::sort($query, $filters);
 
         $paginator = $query->paginate($filters->perPage, ['*'], 'page', $filters->page);

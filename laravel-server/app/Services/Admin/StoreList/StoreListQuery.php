@@ -62,7 +62,7 @@ final class StoreListQuery
         $query->whereNull('stores.deleted_at')->where('stores.is_demo', $tab === 'test');
 
         return match ($tab) {
-            'need_you' => self::whereSnapshot($query, fn ($snapshot) => $snapshot->where('needs_rank', '<=', 3)),
+            'need_you' => self::whereSnapshot(self::notSuspended($query), fn ($snapshot) => $snapshot->where('needs_rank', '<=', 3)),
             'trial' => StoreStatusListFields::hasListColumns()
                 ? self::whereSnapshot($query, fn ($snapshot) => $snapshot->where('plan_state', 'trialing'))
                 : $query->whereRaw('1 = 0'),
@@ -131,16 +131,22 @@ final class StoreListQuery
     /** @param Builder<Store> $query */
     private static function operatingStatus(Builder $query, string $status): void
     {
-        $suspended = 'LOWER(COALESCE(stores.status, ?)) = ?';
-
         if ($status === StoreListFilters::SUSPENDED) {
-            $query->whereRaw($suspended, ['', StoreListFilters::SUSPENDED]);
+            $query->whereRaw('LOWER(COALESCE(stores.status, ?)) = ?', ['', StoreListFilters::SUSPENDED]);
 
             return;
         }
 
-        $query->whereRaw("NOT ({$suspended})", ['', StoreListFilters::SUSPENDED]);
-        self::whereSnapshot($query, fn ($snapshot) => $snapshot->where('operating_status', $status));
+        self::whereSnapshot(self::notSuspended($query), fn ($snapshot) => $snapshot->where('operating_status', $status));
+    }
+
+    /**
+     * @param  Builder<Store>  $query
+     * @return Builder<Store>
+     */
+    private static function notSuspended(Builder $query): Builder
+    {
+        return $query->whereRaw('NOT (LOWER(COALESCE(stores.status, ?)) = ?)', ['', StoreListFilters::SUSPENDED]);
     }
 
     /**

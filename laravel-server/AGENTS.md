@@ -899,8 +899,9 @@ web stops reading it (the `FleetStockValueCard`).
 **Tabs, filters, counts and totals (phase 5).** All additive; with no `tab`
 the old `archived`/`demo` behaviour is unchanged.
 - `tab=all|need_you|trial|test|archived` (an unknown value is ignored). `all`
-  = not archived and not a test store; `need_you` = `all` with snapshot
-  `needs_rank` ≤ 3; `trial` = `all` with snapshot `plan_state = trialing`;
+  = not archived and not a test store; `need_you` = `all`, not suspended,
+  with snapshot `needs_rank` ≤ 3 (the suspended guard keeps it equal to
+  `status_counts.need_you` even while a snapshot predates the suspension); `trial` = `all` with snapshot `plan_state = trialing`;
   `test` = `is_demo`, not archived; `archived` = trashed, test or not. A
   `tab` overrides `archived`/`demo`.
 - `operating_status=<status key>|suspended`, from the snapshot. A key never
@@ -944,7 +945,9 @@ the old `archived`/`demo` behaviour is unchanged.
 (`AdminListExportController`, `role:super_admin`) take the same query params as
 the lists and return one 50-row page (`{rows, meta}`) by calling
 `getStores()`/`getGlobalUsers()` with `perPage: 50`, so list and export can never
-filter differently. The web walks every page and builds the CSV, neutralising
+filter differently. The store export passes `withListMeta: false`, so its
+`meta` is pagination only (no tab, status or owner counts and no totals, which
+would otherwise be recomputed on every 50-row page). The web walks every page and builds the CSV, neutralising
 formula cells with `escapeCsvCell`. Page 1 writes one `ADMIN_LIST_EXPORT`
 activity row (actor, list, total, and an allow-list of filter values with the
 search text reduced to `search_used: true|false`); later pages are not logged.

@@ -38,7 +38,7 @@ class AdminListExportController extends Controller
     )]
     public function stores(Request $request): JsonResponse
     {
-        $payload = $this->stores->getStores(StoreListFilters::fromRequest($request, true, self::PER_PAGE));
+        $payload = $this->stores->getStores(StoreListFilters::fromRequest($request, true, self::PER_PAGE), withListMeta: false);
 
         return $this->respond($request, 'stores', $payload);
     }

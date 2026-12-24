@@ -246,7 +246,7 @@ class AdminStoreListTabsTest extends TestCase
     }
 
     #[Test]
-    public function pages_never_exceed_fifty_and_never_repeat_a_store(): void
+    public function list_pages_hold_ten_rows_and_never_repeat_a_store(): void
     {
         foreach (range(1, 12) as $i) {
             $this->store('Tied '.$i);
@@ -258,5 +258,51 @@ class AdminStoreListTabsTest extends TestCase
         $this->assertSame([10, 2], [count($first), count($second)]);
         $this->assertSame([], array_intersect($first, $second));
         $this->assertSame(Store::orderBy('id')->pluck('id')->all(), array_merge($first, $second));
+    }
+
+    #[Test]
+    public function an_export_page_holds_fifty_rows_and_carries_only_pagination(): void
+    {
+        foreach (range(1, 51) as $i) {
+            $this->store('Bulk '.$i);
+        }
+
+        $first = $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export?tab=all&page=1')->assertOk()->json();
+        $second = $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/export?tab=all&page=2')->assertOk()->json();
+
+        $this->assertSame([50, 1, 2, 51], [count($first['rows']), count($second['rows']), $first['meta']['last_page'], $first['meta']['total']]);
+        $this->assertArrayNotHasKey('tab_counts', $first['meta']);
+    }
+
+    #[Test]
+    public function a_suspended_store_with_an_old_urgent_snapshot_is_never_in_the_needs_you_tab(): void
+    {
+        $this->store('Suspended last week', ['needs_rank' => 2, 'operating_status' => 'quiet'], ['status' => 'Suspended']);
+        $this->store('Quiet', ['needs_rank' => 2, 'operating_status' => 'quiet']);
+
+        $response = $this->list(['tab' => 'need_you']);
+
+        $this->assertSame(['Quiet'], array_column($response->json('data'), 'name'));
+        $this->assertSame([1, 1], [$response->json('meta.tab_counts.need_you'), $response->json('meta.status_counts.need_you')]);
+    }
+
+    #[Test]
+    public function before_the_list_columns_migration_the_plan_filter_uses_the_old_query_and_trial_and_totals_are_empty(): void
+    {
+        $owner = $this->user('store_owner');
+        \App\Models\Subscription::create([
+            'user_id' => $owner->id, 'plan_name' => 'pro', 'license_key' => 'LIC-'.uniqid(), 'status' => 'active',
+            'is_trial' => true, 'start_date' => now()->subDay(), 'end_date' => now()->addDays(5),
+        ]);
+        $this->store('Pro trial', [], [], $owner);
+        $this->store('No plan', []);
+        Schema::table('store_status_snapshots', fn (\Illuminate\Database\Schema\Blueprint $table) => $table->dropColumn([
+            'sales_30d_amount', 'products_count', 'stock_at_cost', 'plan_name', 'plan_state', 'plan_ends_at', 'plan_is_trial',
+        ]));
+        Once::flush();
+
+        $this->assertSame(['Pro trial'], $this->names(['plan' => 'pro']));
+        $this->assertSame([], $this->names(['tab' => 'trial']));
+        $this->assertSame(['store_count' => 2, 'sales_30d_by_currency' => [], 'stock_at_cost_by_currency' => []], $this->list(['tab' => 'all'])->json('meta.totals'));
     }
 }

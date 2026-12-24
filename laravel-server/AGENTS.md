@@ -3406,6 +3406,14 @@ device and picks the level, first match wins:
   `COUNT(*)` and `SUM(_version)`, so a quantity-only `stock_batches` change
   reads as agreement there. The stock check is the one that sees it.
 
+`StoreSyncState` is the loader: it calls the three report services'
+`forStore()` (so stale/diverged keep one definition each) and computes
+`contact_at` = the newer of `stores.last_sync_at` and the store's newest
+`user_devices.last_synced_at`, clamped with `clampToNow()`. Pull and counts
+touch `user_devices` too, so a store whose pushes are refused still counts as
+having reached us. `inputs()` is public so the status function can reuse one
+load instead of repeating it.
+
 ## Unresolved references (`UnresolvedReferenceService`)
 
 Production declares zero foreign keys (A-292), so a child row naming a parent

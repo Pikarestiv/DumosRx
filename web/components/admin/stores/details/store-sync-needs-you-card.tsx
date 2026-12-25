@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
 import { AlertTriangle, Check, ChevronDown, Copy, Package, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAskDevicesToReport } from "@/hooks/use-ask-devices-to-report";
 import { refusalTime, storeSyncNeedsYou, type StockNeed, type StuckNeed } from "@/lib/admin/store-sync-needs-you";
-import { stuckItemErrorText } from "@/lib/admin/sync-copy-error";
+import { copyToClipboard, stuckItemErrorText } from "@/lib/admin/sync-copy-error";
 import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import { cn } from "@/lib/utils";
 import type { StoreSyncDevices } from "@/lib/types/admin-sync-devices";
@@ -19,15 +18,6 @@ const ICON_TONE = new Map([
   ["danger", "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300"],
   ["warning", "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"],
 ]);
-
-export async function copyToClipboard(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success("Copied");
-  } catch {
-    toast.error("Could not copy. Select the text and copy it instead.");
-  }
-}
 
 function ErrorRow({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
   return (

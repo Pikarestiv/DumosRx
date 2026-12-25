@@ -17,7 +17,7 @@ export function SectionCard({ title, action, description, className, children }:
   const id = useId();
   return (
     <section aria-labelledby={id} className={cn(CARD_SURFACE, "overflow-hidden", className)}>
-      <div className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-6 dark:border-slate-800">
+      <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-6 dark:border-slate-800">
         <div className="min-w-0">
           <h2 id={id} className="font-serif text-xl font-bold text-slate-900 dark:text-white">
             {title}

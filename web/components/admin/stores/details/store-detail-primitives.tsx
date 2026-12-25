@@ -59,6 +59,7 @@ export function formatDeviceVersion(
 
 const LatestBuildShaContext = createContext<string | null | undefined>(undefined);
 export const LatestBuildShaProvider = LatestBuildShaContext.Provider;
+export const useLatestBuildSha = () => useContext(LatestBuildShaContext);
 
 export function DeviceVersionBadge({
   appVersion,

@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import type { SyncFailureRow } from "@/lib/types/admin-platform";
 import type { SyncDeviceRow, SyncStuckItem } from "@/lib/types/admin-sync-devices";
@@ -50,4 +51,13 @@ export function refusalErrorText(row: SyncFailureRow): string {
     appVersion: row.app_version,
     time: row.created_at,
   });
+}
+
+export async function copyToClipboard(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success("Copied");
+  } catch {
+    toast.error("Could not copy. Select the text and copy it instead.");
+  }
 }

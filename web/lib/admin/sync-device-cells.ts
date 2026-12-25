@@ -1,3 +1,5 @@
+import { formatDateSafe } from "@/lib/utils/date-utils";
+import type { SyncCommandRow } from "@/lib/types/admin-platform";
 import type {
   SyncDeviceRecords,
   SyncDeviceRow,
@@ -113,3 +115,20 @@ export const CELL_TONE = new Map<CellTone, string>([
   ["neutral", "font-medium text-slate-900 dark:text-slate-100"],
   ["muted", "text-slate-500 dark:text-slate-400"],
 ]);
+
+export function reportRequestNote(commands: SyncCommandRow[] | undefined, deviceId: string): string | null {
+  const latest = (commands ?? []).find((command) => command.device_id === deviceId && command.action === "send_device_report");
+  switch (latest?.status) {
+    case "pending":
+      return "Asked to report, sends on its next sync";
+    case "sent":
+      return "Building its report";
+    case "applied":
+      return `Report received ${formatDateSafe(latest.acted_at, "dd/MM/yyyy HH:mm", "")}`.trim();
+    case "refused":
+    case "failed":
+      return latest.result ?? "Could not send its report";
+    default:
+      return null;
+  }
+}

@@ -86,12 +86,13 @@ describe("Store page Actions menu destructive entries", () => {
     expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
   });
 
-  it("hides both destructive entries from a non super admin", async () => {
+  it("hides Billing history and both destructive entries from a non super admin", async () => {
     renderActions("platform_admin");
     await openMenu();
 
     expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Billing history" })).not.toBeInTheDocument();
   });
 
   it("labels the store page trigger and keeps the row trigger a bare icon with the same name", () => {

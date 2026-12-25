@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { MoreVertical, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { MOBILE_SHEET_DIALOG } from "@/lib/admin/mobile-sheet-dialog";
 import { cn } from "@/lib/utils";
 import { useStoreMenuItems, type StoreRowActionHandlers } from "@/hooks/use-store-menu-items";
@@ -23,15 +23,16 @@ export function StoreRowSheet({ store, pendingStoreId, router, ...handlers }: St
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={`Actions for ${store.name}`}
-        className="h-11 w-11 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
-        onClick={() => setOpen(true)}
-      >
-        <MoreVertical className="h-4 w-4 text-slate-400" />
-      </Button>
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Actions for ${store.name}`}
+          className="h-11 w-11 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
+        >
+          <MoreVertical className="h-4 w-4 text-slate-400" />
+        </Button>
+      </DialogTrigger>
       <DialogContent showCloseButton={false} className={cn("gap-3 rounded-3xl border bg-background/95 shadow-sm backdrop-blur-sm", MOBILE_SHEET_DIALOG)}>
         <div className="flex items-center justify-between gap-3">
           <DialogTitle className="font-serif text-2xl font-bold">{store.name}</DialogTitle>

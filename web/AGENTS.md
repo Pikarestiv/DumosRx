@@ -1103,7 +1103,8 @@ renderers consume it, so they cannot drift:
 - `StoreRowSheet` (`store-row-sheet.tsx`): the phone card's 44px trigger
   opens a `Dialog` styled by `MOBILE_SHEET_DIALOG` (a bottom sheet below `sm`,
   matching phone `02`), titled with the store name, with a 44px Close and
-  56px rows. Choosing an item closes the sheet, then opens its dialog.
+  56px rows. The trigger is a `DialogTrigger`, so Close and Escape return
+  focus to it. Choosing an item closes the sheet, then opens its dialog.
 - **List items (desktop `02`), in three groups:** Open store; WhatsApp owner
   (a `wa.me` link from `owner_whatsapp`, hidden when null); Use as this store
   (`impersonate_store`) | Help them sign in (`impersonate_store` or
@@ -1147,7 +1148,9 @@ renderers consume it, so they cannot drift:
   platform-owned one) shows it in rose and keeps "Delete for good" off. "Delete for good"
   stays off until the typed text matches the store name trimmed and in any
   case (`storeNameMatches`, the server's rule, O5); the typed text is sent as
-  `confirmation`. The UI no longer accepts `DumosRx`, which the server takes
+  `confirmation`. A second press while the purge is in flight is ignored
+  (a ref in `use-store-deletion-actions.ts`, released on settle), so a double
+  click cannot send a second DELETE that 404s after the first succeeded. The UI no longer accepts `DumosRx`, which the server takes
   for one release only (ACT-039). "Archive instead" closes it and opens the
   Archive dialog, whose wording is now "Hides the store and signs everyone
   out. It can't sync until you bring it back. Their plan isn't changed."

@@ -167,6 +167,21 @@ describe("Phone actions sheet", () => {
     expect(await screen.findByRole("dialog", { name: "Suspend Zobia Pharmacy?" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Zobia Pharmacy" })).not.toBeInTheDocument();
   });
+
+  it("returns focus to the card's trigger when the sheet is closed with Escape or Close", async () => {
+    const user = userEvent.setup();
+    renderStores();
+    const trigger = await cardMenuTrigger();
+
+    await user.click(trigger);
+    await screen.findByRole("dialog", { name: "Zobia Pharmacy" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+
+    await user.click(trigger);
+    await user.click(within(await screen.findByRole("dialog", { name: "Zobia Pharmacy" })).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
 });
 
 describe("Store page Actions menu", () => {

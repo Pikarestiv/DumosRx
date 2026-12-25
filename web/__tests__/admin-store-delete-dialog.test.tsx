@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StoreDetailActions } from "@/components/admin/stores/details/store-detail-actions";
@@ -129,6 +129,24 @@ describe("Delete store dialog", () => {
     await waitFor(() =>
       expect(calls()).toContainEqual(["admin/stores/st-1/purge", { method: "DELETE", body: { confirmation: "  zobia PHARMACY " } }]),
     );
+  });
+
+  it("sends one purge when Delete for good is pressed twice in a row", async () => {
+    const user = userEvent.setup();
+    request.mockImplementation(((url: string) => {
+      if (url === "admin/stores/st-1/purge-preview") return Promise.resolve(previewBody);
+      return new Promise(() => undefined);
+    }) as never);
+    renderPage();
+    const dialog = await openDelete(user);
+    await user.type(within(dialog).getByLabelText("Type Zobia Pharmacy to confirm"), "Zobia Pharmacy");
+    const button = within(dialog).getByRole("button", { name: "Delete for good" });
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(calls().filter(([url]) => url === "admin/stores/st-1/purge")).toHaveLength(1);
   });
 
   it("forgets the typed name when the dialog is closed and opened again", async () => {

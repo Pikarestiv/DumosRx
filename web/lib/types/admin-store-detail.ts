@@ -82,6 +82,8 @@ export interface AdminStoreOperationalMetrics {
     movements_last_window: number;
     audits: number;
     audits_last_window: number;
+    adjustments?: number;
+    adjustments_last_window?: number;
   };
   last_active_at: string | null;
   last_active_human: string;
@@ -114,6 +116,23 @@ export interface AdminStoreOperatingStatus {
   computed_at: string;
 }
 
+export interface AdminStoreOverviewFigure {
+  count: number;
+  amount?: number;
+}
+
+export interface AdminStoreOverview {
+  timezone: string;
+  as_of: string | null;
+  today: AdminStoreOverviewFigure;
+  last_30: AdminStoreOverviewFigure & { average?: number | null };
+  all_time: AdminStoreOverviewFigure & { first_sale_at: string | null };
+  stock_at_cost?: number;
+  daily: Array<{ date: string; count: number }>;
+  monthly: Array<{ month: string; count: number }>;
+  count_change_pct: number | null;
+}
+
 export interface AdminStoreDetail {
   id: string;
   name: string;
@@ -136,7 +155,17 @@ export interface AdminStoreDetail {
   owner: AdminStoreDetailOwner | null;
   owner_whatsapp?: string | null;
   subscription: AdminStoreDetailSubscription | null;
-  plan_summary?: { name: string; state: string; is_trial: boolean; ends_at: string | null; paid_to?: string | null };
+  plan_summary?: {
+    name: string;
+    state: string;
+    is_trial: boolean;
+    ends_at: string | null;
+    paid_to?: string | null;
+    billing_cycle?: "monthly" | "yearly" | null;
+  };
+  support_access?: { count: number; includes_viewer: boolean };
+  billing_summary?: { paid_by_currency: Record<string, number> | []; payments_count: number };
+  registered_at?: string | null;
   owner_store_count?: number;
   account_manager: { id: string; name: string; email: string } | null;
   account_manager_is_explicit: boolean;
@@ -199,6 +228,7 @@ export interface AdminStoreDetail {
   business_metrics?: AdminStoreBusinessMetrics;
   operational_metrics: AdminStoreOperationalMetrics;
   operating_status?: AdminStoreOperatingStatus;
+  overview?: AdminStoreOverview;
   recent_transactions?: AdminBillingTransaction[];
   recent_activity: AdminStoreDetailActivity[];
 }

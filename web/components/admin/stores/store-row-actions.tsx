@@ -48,13 +48,9 @@ export function StoreRowActions({ store, pendingStoreId, router, surface = "list
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {surface === "detail" ? (
-          <Button
-            variant="outline"
-            aria-label={`Actions for ${store.name}`}
-            className="border-2 font-bold dark:bg-slate-900 dark:border-slate-800"
-          >
-            Actions
-            <ChevronDown className="h-4 w-4 ml-2 text-slate-400" />
+          <Button variant="outline" className="h-11 rounded-xl font-semibold dark:border-slate-800 dark:bg-slate-900">
+            More
+            <ChevronDown className="ml-1 h-4 w-4 text-slate-400" aria-hidden />
           </Button>
         ) : (
           <Button

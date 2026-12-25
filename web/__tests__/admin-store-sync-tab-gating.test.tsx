@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { StoreDetailTabs } from "@/components/admin/stores/details/store-detail-tabs";
+import { renderTabs } from "./helpers/admin-store-detail";
 import { StoreSyncTab } from "@/components/admin/stores/details/store-sync-tab";
 import type { AdminStoreDetail } from "@/lib/types/admin";
 
@@ -89,7 +89,7 @@ beforeEach(() => {
  */
 describe("Store details Sync tab permission gate", () => {
   it("offers neither the trigger nor the content without view_platform_health", () => {
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(screen.queryByRole("tab", { name: /Sync/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Device Table Agreement")).not.toBeInTheDocument();
@@ -98,7 +98,7 @@ describe("Store details Sync tab permission gate", () => {
 
   it("falls back to Overview for a ?tab=sync deep link without the permission", () => {
     nav.search = "?id=store-1&tab=sync";
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(screen.getByRole("tab", { name: /Overview/ })).toHaveAttribute(
       "aria-selected",
@@ -109,7 +109,7 @@ describe("Store details Sync tab permission gate", () => {
   });
 
   it("fires none of the Sync tab's report queries, and announces nothing, without the permission", () => {
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(sync.agreementEnabled).toEqual([]);
     expect(sync.divergenceEnabled).toEqual([]);
@@ -119,7 +119,7 @@ describe("Store details Sync tab permission gate", () => {
   it("offers the tab with the permission", () => {
     auth.permissions = ["view_platform_health"];
     nav.search = "?id=store-1&tab=sync";
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(screen.getByRole("tab", { name: /Sync/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Device Table Agreement")).toBeInTheDocument();
@@ -128,7 +128,7 @@ describe("Store details Sync tab permission gate", () => {
 
   it("offers the tab to a super admin, who carries every permission implicitly", () => {
     auth.role = "super_admin";
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(screen.getByRole("tab", { name: /Sync/ })).toBeInTheDocument();
   });

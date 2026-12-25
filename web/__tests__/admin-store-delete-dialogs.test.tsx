@@ -51,7 +51,7 @@ describe("ArchiveStoreDialog", () => {
   });
 });
 
-describe("Store page Actions menu destructive entries", () => {
+describe("Store page More menu", () => {
   const renderActions = (role: string, overrides: Partial<AdminStoreSummary> = {}, surface: "list" | "detail" = "detail") => {
     useAdminAuthStore.setState({ user: { id: "u1", email: "a@b.c", role, effective_permissions: [] } as never });
     return render(
@@ -66,19 +66,20 @@ describe("Store page Actions menu destructive entries", () => {
   };
 
   const openMenu = async () => {
-    await userEvent.click(screen.getByRole("button", { name: /actions for/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^More$|actions for/i }));
     await screen.findByText("Activity log");
   };
 
-  it("offers Archive and Delete to a super admin on the store page", async () => {
+  it("keeps Archive and Delete out of the store page menu even for a super admin, who still gets Billing history", async () => {
     renderActions("super_admin");
     await openMenu();
 
-    expect(screen.getByRole("menuitem", { name: "Archive" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Billing history" })).toBeInTheDocument();
   });
 
-  it("offers Bring back instead of Archive for an archived store", async () => {
+  it("offers Bring back for an archived store", async () => {
     renderActions("super_admin", { is_archived: true });
     await openMenu();
 
@@ -86,18 +87,17 @@ describe("Store page Actions menu destructive entries", () => {
     expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
   });
 
-  it("hides Billing history and both destructive entries from a non super admin", async () => {
+  it("hides Billing history from a non super admin", async () => {
     renderActions("platform_admin");
     await openMenu();
 
-    expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Billing history" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
   });
 
-  it("labels the store page trigger and keeps the row trigger a bare icon with the same name", () => {
+  it("labels the store page trigger More and keeps the row trigger a bare icon named for the store", () => {
     const { unmount } = renderActions("super_admin");
-    expect(screen.getByRole("button", { name: /actions for/i }).textContent).toContain("Actions");
+    expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
     unmount();
 
     renderActions("super_admin", {}, "list");

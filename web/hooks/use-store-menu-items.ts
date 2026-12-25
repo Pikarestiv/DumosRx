@@ -1,5 +1,4 @@
 import {
-  Archive,
   ArchiveRestore,
   Ban,
   CheckCircle,
@@ -11,7 +10,6 @@ import {
   MessageCircle,
   Receipt,
   Store as StoreIcon,
-  Trash2,
   type LucideIcon,
 } from "lucide-react";
 import { useAdminAuthStore, checkIsSuperAdmin, checkHasPermission } from "@/lib/store/use-admin-auth-store";
@@ -79,8 +77,7 @@ export function useStoreMenuItems(
   const detailExtras = present([
     can.isSuperAdmin && { key: "billing", label: "Billing history", icon: Receipt, onSelect: () => handlers.handleViewBilling(store) },
     { key: "activity", label: "Activity log", icon: History, onSelect: () => router.push(adminStoreActivityPath(store.id, store.name)) },
-    store.is_archived ? restore : can.isSuperAdmin && { key: "archive", label: "Archive", icon: Archive, onSelect: () => handlers.handleArchive(store) },
-    can.isSuperAdmin && { key: "delete", label: "Delete", icon: Trash2, danger: true, onSelect: () => handlers.handlePurge(store) },
+    store.is_archived === true && restore,
   ]);
 
   if (store.is_archived) {

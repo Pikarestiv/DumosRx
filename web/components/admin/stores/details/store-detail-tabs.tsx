@@ -10,8 +10,10 @@ import { StoreOverviewTab } from "@/components/admin/stores/details/store-overvi
 import { StoreStorefrontTab } from "@/components/admin/stores/details/store-storefront-tab";
 import { StoreSyncTab } from "@/components/admin/stores/details/store-sync-tab";
 import { StoreActivityTab } from "@/components/admin/stores/details/store-activity-tab";
+import { StoreDetailsTab } from "@/components/admin/stores/details/store-details-tab";
+import type { StoreActions } from "@/hooks/use-store-actions";
 
-type StoreDetailTab = "overview" | "storefront" | "sync" | "activity";
+type StoreDetailTab = "overview" | "storefront" | "sync" | "activity" | "details";
 
 function resolveTab(value: string | null | undefined, canViewSync: boolean): StoreDetailTab {
   switch (value ?? "") {
@@ -21,6 +23,8 @@ function resolveTab(value: string | null | undefined, canViewSync: boolean): Sto
       return "storefront";
     case "activity":
       return "activity";
+    case "details":
+      return "details";
     default:
       return "overview";
   }
@@ -29,13 +33,13 @@ function resolveTab(value: string | null | undefined, canViewSync: boolean): Sto
 function toneClasses(tone: AdminStoreSyncTone): string {
   switch (tone) {
     case "red":
-      return "bg-rose-500 text-white";
+      return "bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-300";
     case "amber":
-      return "bg-amber-500 text-white";
+      return "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
     case "green":
-      return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400";
+      return "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
     case "neutral":
-      return "bg-background/80 text-muted-foreground";
+      return "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
   }
 }
 
@@ -43,7 +47,7 @@ function SyncBadge({ state }: { state: AdminStoreSyncState | undefined }) {
   if (!state?.badge) return null;
 
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${toneClasses(state.tone)}`}>
+    <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${toneClasses(state.tone)}`}>
       {state.badge}
     </span>
   );
@@ -55,7 +59,18 @@ function syncAnnouncement(state: AdminStoreSyncState | undefined): string {
   return state.badge ? `Sync: ${state.label}, ${state.badge}` : `Sync: ${state.label}`;
 }
 
-export function StoreDetailTabs({ store }: { store: AdminStoreDetail }) {
+const TRIGGER =
+  "h-11 flex-none gap-2 rounded-none border-0 border-b-2 border-transparent px-0 text-base font-semibold text-slate-500 shadow-none data-[state=active]:border-indigo-600 data-[state=active]:bg-transparent data-[state=active]:text-slate-900 data-[state=active]:shadow-none dark:text-slate-400 dark:data-[state=active]:border-indigo-400 dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-white";
+
+const TABS: Array<{ value: StoreDetailTab; label: string }> = [
+  { value: "overview", label: "Overview" },
+  { value: "storefront", label: "Storefront" },
+  { value: "sync", label: "Sync" },
+  { value: "activity", label: "Activity" },
+  { value: "details", label: "Details" },
+];
+
+export function StoreDetailTabs({ store, actions }: { store: AdminStoreDetail; actions: StoreActions }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAdminAuthStore();
@@ -77,38 +92,18 @@ export function StoreDetailTabs({ store }: { store: AdminStoreDetail }) {
 
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <TabsList className="mb-4 bg-slate-100 dark:bg-slate-900 w-full flex overflow-x-auto whitespace-nowrap justify-start p-1 h-12 gap-1">
-        <TabsTrigger
-          value="overview"
-          className="px-4 shrink-0 gap-2 min-h-11 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:border-slate-700"
-          ref={activeTab === "overview" ? activeTriggerRef : undefined}
-        >
-          Overview
-        </TabsTrigger>
-        <TabsTrigger
-          value="storefront"
-          className="px-4 shrink-0 gap-2 min-h-11 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:border-slate-700"
-          ref={activeTab === "storefront" ? activeTriggerRef : undefined}
-        >
-          Storefront
-        </TabsTrigger>
-        {canViewSync && (
-          <TabsTrigger
-            value="sync"
-            className="px-4 shrink-0 gap-2 min-h-11 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:border-slate-700"
-            ref={activeTab === "sync" ? activeTriggerRef : undefined}
-          >
-            {"Sync "}
-            <SyncBadge state={syncState} />
+      <TabsList className="mb-6 h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b border-slate-200 bg-transparent p-0 dark:border-slate-800">
+        {TABS.filter((tab) => tab.value !== "sync" || canViewSync).map((tab) => (
+          <TabsTrigger key={tab.value} value={tab.value} className={TRIGGER} ref={activeTab === tab.value ? activeTriggerRef : undefined}>
+            {tab.label}
+            {tab.value === "sync" && syncState?.badge && (
+              <>
+                {" "}
+                <SyncBadge state={syncState} />
+              </>
+            )}
           </TabsTrigger>
-        )}
-        <TabsTrigger
-          value="activity"
-          className="px-4 shrink-0 gap-2 min-h-11 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:border-slate-700"
-          ref={activeTab === "activity" ? activeTriggerRef : undefined}
-        >
-          Activity
-        </TabsTrigger>
+        ))}
       </TabsList>
 
       <p role="status" aria-atomic="true" className="sr-only">
@@ -131,6 +126,10 @@ export function StoreDetailTabs({ store }: { store: AdminStoreDetail }) {
 
       <TabsContent value="activity" className="focus-visible:outline-none">
         <StoreActivityTab store={store} />
+      </TabsContent>
+
+      <TabsContent value="details" className="focus-visible:outline-none">
+        <StoreDetailsTab store={store} actions={actions} />
       </TabsContent>
     </Tabs>
   );

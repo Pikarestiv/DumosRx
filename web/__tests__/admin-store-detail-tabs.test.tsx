@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StoreDetailTabs } from "@/components/admin/stores/details/store-detail-tabs";
+import { renderTabs } from "./helpers/admin-store-detail";
 import type { AdminStoreDetail } from "@/lib/types/admin";
 import type { StoreStockDivergence, StoreTableAgreement } from "@/lib/types/admin-platform";
 
@@ -64,6 +64,10 @@ vi.mock("@/components/admin/stores/details/store-overview-tab", () => ({
   StoreOverviewTab: () => <div>Overview body</div>,
 }));
 
+vi.mock("@/components/admin/stores/details/store-details-tab", () => ({
+  StoreDetailsTab: () => <div>Details body</div>,
+}));
+
 vi.mock("@/components/admin/stores/details/store-activity-tab", () => ({
   StoreActivityTab: () => <div>Activity body</div>,
 }));
@@ -96,7 +100,7 @@ beforeEach(() => {
 
 describe("StoreDetailTabs", () => {
   it("opens on Overview with no tab param, and shows only that tab's body", () => {
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(screen.getByRole("tab", { name: /Overview/ })).toHaveAttribute(
       "aria-selected",
@@ -107,7 +111,7 @@ describe("StoreDetailTabs", () => {
   });
 
   it("defers the Sync tab's own queries until the tab is opened", async () => {
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(sync.healthCalls).toBe(0);
     expect(sync.queueCalls).toBe(0);
@@ -122,7 +126,7 @@ describe("StoreDetailTabs", () => {
 
   it("mounts the Sync tab's panels, and its queries, for a sync deep link", () => {
     nav.search = "?id=store-1&tab=sync";
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(screen.getByRole("tab", { name: /Sync/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Device Table Agreement")).toBeInTheDocument();
@@ -133,7 +137,7 @@ describe("StoreDetailTabs", () => {
 
   it("replaces rather than pushes, and drops the param when returning to Overview", async () => {
     nav.search = "?id=store-1&tab=activity";
-    render(<StoreDetailTabs store={store} />);
+    renderTabs(store);
 
     expect(screen.getByText("Activity body")).toBeInTheDocument();
 
@@ -143,5 +147,14 @@ describe("StoreDetailTabs", () => {
     expect(nav.replace).toHaveBeenCalledWith("/admin/stores/details/?id=store-1", {
       scroll: false,
     });
+  });
+
+  it("opens the Details tab from a details deep link and lists five tabs in the designed order", () => {
+    nav.search = "?id=store-1&tab=details";
+    renderTabs(store);
+
+    expect(screen.getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Details body")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Storefront", "Sync", "Activity", "Details"]);
   });
 });

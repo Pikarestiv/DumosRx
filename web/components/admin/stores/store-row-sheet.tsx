@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { MOBILE_SHEET_DIALOG } from "@/lib/admin/mobile-sheet-dialog";
 import { cn } from "@/lib/utils";
-import { useStoreMenuItems, type StoreRowActionHandlers } from "@/hooks/use-store-menu-items";
+import { useStoreMenuItems, type StoreMenuSurface, type StoreRowActionHandlers } from "@/hooks/use-store-menu-items";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { MENU_ITEM_TONE, MenuItemContent } from "./store-row-actions";
@@ -13,24 +13,25 @@ interface StoreRowSheetProps extends StoreRowActionHandlers {
   store: AdminStoreSummary;
   pendingStoreId: string | null;
   router: AppRouterInstance;
+  surface?: StoreMenuSurface;
 }
 
 const ROW = "flex min-h-14 w-full items-center gap-4 rounded-xl px-2 text-left text-lg font-medium hover:bg-slate-100 disabled:opacity-60 dark:hover:bg-slate-800";
 
-export function StoreRowSheet({ store, pendingStoreId, router, ...handlers }: StoreRowSheetProps) {
+export function StoreRowSheet({ store, pendingStoreId, router, surface = "list", ...handlers }: StoreRowSheetProps) {
   const [open, setOpen] = useState(false);
-  const groups = useStoreMenuItems(store, "list", handlers, pendingStoreId, router);
+  const groups = useStoreMenuItems(store, surface, handlers, pendingStoreId, router);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
-          variant="ghost"
+          variant={surface === "detail" ? "outline" : "ghost"}
           size="icon"
           aria-label={`Actions for ${store.name}`}
-          className="h-11 w-11 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
+          className={cn("h-11 w-11", surface === "detail" ? "rounded-xl dark:border-slate-800 dark:bg-slate-900" : "hover:bg-indigo-50 dark:hover:bg-indigo-500/10")}
         >
-          <MoreVertical className="h-4 w-4 text-slate-400" />
+          <MoreVertical className={cn("h-4 w-4", surface === "detail" ? "text-slate-700 dark:text-slate-300" : "text-slate-400")} />
         </Button>
       </DialogTrigger>
       <DialogContent showCloseButton={false} className={cn("gap-3 rounded-3xl border bg-background/95 shadow-sm backdrop-blur-sm", MOBILE_SHEET_DIALOG)}>

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen, within } from "@testing-library/react";
 import { webApiClient } from "@/lib/api/client";
 import { useDeleteStockReportMutation } from "@/lib/api/admin-hooks-sync";
-import { StoreDetailTabs } from "@/components/admin/stores/details/store-detail-tabs";
+import { renderTabs } from "./helpers/admin-store-detail";
 import { StoreOperationalMetricsCard } from "@/components/admin/stores/details/store-metrics-cards";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreDetail, AdminStoreSyncState } from "@/lib/types/admin";
@@ -70,28 +70,28 @@ beforeEach(() => signInWith(["view_platform_data", "view_platform_health"]));
 
 describe("Sync tab badge from the server sync state", () => {
   it("shows the server's stuck badge in red and announces the level", () => {
-    render(<StoreDetailTabs store={storeWith(syncState({ level: "stuck", tone: "red", label: "Changes stuck", badge: "214 stuck" }))} />);
+    renderTabs(storeWith(syncState({ level: "stuck", tone: "red", label: "Changes stuck", badge: "214 stuck" })));
 
     const tab = screen.getByRole("tab", { name: "Sync 214 stuck" });
-    expect(within(tab).getByText("214 stuck")).toHaveClass("bg-rose-500");
+    expect(within(tab).getByText("214 stuck")).toHaveClass("bg-rose-50");
     expect(screen.getByRole("status")).toHaveTextContent("Sync: Changes stuck, 214 stuck");
   });
 
   it("shows an amber badge for devices that differ", () => {
-    render(<StoreDetailTabs store={storeWith(syncState({ level: "differs", tone: "amber", label: "Differs", badge: "4 differ" }))} />);
+    renderTabs(storeWith(syncState({ level: "differs", tone: "amber", label: "Differs", badge: "4 differ" })));
 
-    expect(within(screen.getByRole("tab", { name: "Sync 4 differ" })).getByText("4 differ")).toHaveClass("bg-amber-500");
+    expect(within(screen.getByRole("tab", { name: "Sync 4 differ" })).getByText("4 differ")).toHaveClass("bg-amber-50");
   });
 
   it("shows no badge when every device agrees", () => {
-    render(<StoreDetailTabs store={storeWith(syncState({}))} />);
+    renderTabs(storeWith(syncState({})));
 
     expect(screen.getByRole("tab", { name: "Sync" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Sync: Agrees");
   });
 
   it("shows no badge and announces nothing when an older server sends no sync state", () => {
-    render(<StoreDetailTabs store={storeWith()} />);
+    renderTabs(storeWith());
 
     expect(screen.getByRole("tab", { name: "Sync" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("");
@@ -99,7 +99,7 @@ describe("Sync tab badge from the server sync state", () => {
 
   it("offers no Sync tab and no badge without view_platform_health", () => {
     signInWith(["view_platform_data"]);
-    render(<StoreDetailTabs store={storeWith(syncState({ level: "stuck", tone: "red", label: "Changes stuck", badge: "214 stuck" }))} />);
+    renderTabs(storeWith(syncState({ level: "stuck", tone: "red", label: "Changes stuck", badge: "214 stuck" })));
 
     expect(screen.queryByRole("tab", { name: /Sync/ })).not.toBeInTheDocument();
     expect(screen.queryByText("214 stuck")).not.toBeInTheDocument();

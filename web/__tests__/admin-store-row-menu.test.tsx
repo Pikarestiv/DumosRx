@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StoreDetailActions } from "@/components/admin/stores/details/store-detail-actions";
+import { renderWithStoreActions } from "./helpers/admin-store-detail";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 import {
   asAdmin,
@@ -189,7 +188,7 @@ describe("Store page Actions menu", () => {
     resetStores();
   });
 
-  it("keeps the row items and adds Billing history, Activity log, Archive and Delete, without Open store", async () => {
+  it("keeps the row items and adds Billing history and Activity log, without Open store, Archive or Delete", async () => {
     const user = userEvent.setup();
     const store = {
       id: "st-1",
@@ -207,15 +206,11 @@ describe("Store page Actions menu", () => {
       account_manager_is_explicit: false,
       sync: { device_id: null },
     } as unknown as AdminStoreDetail;
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
-        <StoreDetailActions store={store} onChanged={() => undefined} />
-      </QueryClientProvider>,
-    );
+    renderWithStoreActions(store);
 
-    await user.click(screen.getByRole("button", { name: "Actions for Zobia Pharmacy" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     const menu = await screen.findByRole("menu");
 
-    expect(itemNames(menu)).toEqual([...SEVEN.slice(1), "Billing history", "Activity log", "Archive", "Delete"]);
+    expect(itemNames(menu)).toEqual([...SEVEN.slice(1), "Billing history", "Activity log"]);
   });
 });

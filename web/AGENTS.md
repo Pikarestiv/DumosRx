@@ -1094,17 +1094,18 @@ in `hooks/use-store-menu-items.ts`.
 (`useStoreRowPermissions`) and returns permission-filtered groups. Three
 renderers consume it, so they cannot drift:
 - `StoreRowActions` (`store-row-actions.tsx`): the desktop list row's kebab
-  (`surface="list"`) and the store page's labelled "Actions" button
-  (`surface="detail"`, via `StoreDetailActions`, which also owns the
-  `AdminStoreDetail` → `AdminStoreSummary` mapping). Both triggers are named
-  "Actions for {store}". The menu keeps `ADMIN_ROW_MENU_PLACEMENT` (opens
+  (`surface="list"`, named "Actions for {store}") and the store page's
+  labelled "More" button (`surface="detail"`, rendered by `StorePageHeader`
+  from `sm` up). The menu keeps `ADMIN_ROW_MENU_PLACEMENT` (opens
   below the trigger, flips above, never over the header, A-506) and uses the
   house dialog surface.
 - `StoreRowSheet` (`store-row-sheet.tsx`): the phone card's 44px trigger
   opens a `Dialog` styled by `MOBILE_SHEET_DIALOG` (a bottom sheet below `sm`,
   matching phone `02`), titled with the store name, with a 44px Close and
   56px rows. The trigger is a `DialogTrigger`, so Close and Escape return
-  focus to it. Choosing an item closes the sheet, then opens its dialog.
+  focus to it. Choosing an item closes the sheet, then opens its dialog. It
+  takes `surface` too: the store page renders it below `sm` with
+  `surface="detail"` (an outlined 44px ⋮ beside WhatsApp and Use as store).
 - **List items (desktop `02`), in three groups:** Open store; WhatsApp owner
   (a `wa.me` link from `owner_whatsapp`, hidden when null); Use as this store
   (`impersonate_store`) | Help them sign in (`impersonate_store` or
@@ -1113,10 +1114,20 @@ renderers consume it, so they cannot drift:
   Unsuspend (`manage_account_status`). Hidden, never disabled; a toggle with
   its mutation in flight shows a spinner and is disabled.
 - **Archived rows:** Open store and Bring back (super admin) only (O8).
-- **Store page:** the same items without Open store, then Billing history
-  (super admin, as before), Activity log, Archive or Bring back, and Delete
-  (super admin). Archive and Delete left the row menu; they move to the
-  Details tab when it exists.
+- **Store page More (Phase 6 W1, 2026-12-25):** the same items without Open
+  store, then Billing history (super admin) and Activity log; an archived
+  store gets Billing history, Activity log and Bring back. **Archive and
+  Delete are in no menu**: they live only in the Details tab's Status card.
+  WhatsApp owner and Use as this store stay in More as well as being header
+  buttons.
+- **One actions instance per page.** `app/admin/stores/details/page.tsx`
+  calls `useStoreActions` once and passes it to `StorePageHeader`,
+  `StoreDetailTabs({ store, actions })` and one `StoreDialogHost`, so a
+  dialog opened from a tab (Change plan, See payments, Archive, Delete) uses
+  the same host and focus returns correctly. `toSummary()` (the
+  `AdminStoreDetail` → `AdminStoreSummary` mapping, now carrying
+  `operating_status` and `location`) and `storeSubtitle()` live in
+  `lib/admin/store-detail-summary.ts`.
 - **Suspend dialog** (`store-dialogs.tsx`): "Suspend {store}?", "Locks the
   app for everyone at this store the next time each device connects. Their
   data stays, and you can undo this." Suspending also deactivates the owner
@@ -2378,11 +2389,21 @@ the oldest unsynced edit's age and the delivered-age histogram. Both fields are
 without the migration still renders, and absent reads as nothing rather than as
 "delivered instantly".
 
-## Store details is four tabs, and the Sync tab carries the server's sync badge (2026-10-19; Storefront tab added 2026-11-14; badge from the server 2026-12-24)
+## Store details is five tabs, and the Sync tab carries the server's sync badge (2026-10-19; Storefront tab added 2026-11-14; badge from the server 2026-12-24; header and Details tab 2026-12-25)
 
-`app/admin/stores/details/page.tsx` keeps the header, the status badges and the
-stat tiles — fixed chrome — and renders `StoreDetailTabs`. The body is four
-tabs (Overview, Storefront, Sync, Activity), one grid each, in `components/admin/stores/details/`:
+`app/admin/stores/details/page.tsx` renders `StorePageHeader`
+(`store-page-header.tsx`, designs `03`/`08`, phone `03`/`07`) on every tab:
+a "‹ Stores" link, the serif name with `StoreStatusChip` (the list's
+`storeChip`: Suspended wins, "Not checked yet" without `operating_status`)
+and "Test store" / "Archived dd/MM/yyyy" chips, then
+"{location} · {owner name}, {owner phone} · With us since dd/MM/yyyy" from
+`registered_at` (falling back to the legacy `created_at` string; missing parts
+are left out, never "—"). Actions: WhatsApp owner (only with
+`owner_whatsapp`), Use as this store (`impersonate_store`, hidden on an
+archived or suspended store, O7) and More. The six stat tiles are gone. The
+body is five underline tabs (Overview, Storefront, Sync, Activity, Details),
+one grid each, in `components/admin/stores/details/`. The Sync badge is a
+light tone chip (rose for stuck, amber for differ):
 
 - **`overview`** (`store-overview-tab.tsx`) — business and operational metrics,
   profile (`StoreProfileCard` + `StoreProfileEditDialog` for `super_admin` via `PUT /admin/stores/{id}`),
@@ -2411,7 +2432,7 @@ matches `StoreSyncHealthPanel` sitting beside it; every `DetailCard` caller is
 on this page, which is why that was a safe one-line change.
 
 **The tab lives in `?tab=`, read with `useSearchParams()` and resolved with a
-`switch`** over `"sync" | "activity"` — anything else is `overview`. §8 forbids
+`switch`** over `"storefront" | "sync" | "activity" | "details"` — anything else is `overview`. §8 forbids
 a bracket lookup on a URL value, and the `switch` also makes a hand-edited
 `?tab=whatever` render the default rather than an empty page. `overview` is
 canonical **with no param**, matching the settings page's `DEFAULT_TAB`
@@ -2446,7 +2467,7 @@ render it gets re-exposed by the next refactor or default-tab change.
 Covered by `__tests__/admin-store-sync-tab-gating.test.tsx`. **A reviewer
 confirming this in a browser** needs a `platform_admin` or `agent` *without*
 `view_platform_health`, then: open any store's details and check the tab strip
-reads Overview / Activity only; paste `…/admin/stores/details/?id=<id>&tab=sync`
+reads Overview / Storefront / Activity / Details; paste `…/admin/stores/details/?id=<id>&tab=sync`
 and check it opens Overview with no Sync trigger; and confirm the network tab
 shows no request to `table-agreement` or `stock-divergence` (the tab strip
 makes none now; only the Sync tab's panels do). Then grant the permission and

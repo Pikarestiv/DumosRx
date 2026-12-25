@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StoreDetailActions } from "@/components/admin/stores/details/store-detail-actions";
+import { toSummary } from "@/lib/admin/store-detail-summary";
 import { webApiClient } from "@/lib/api/client";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
+import { renderWithStoreActions } from "./helpers/admin-store-detail";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -55,16 +55,19 @@ const detail = (over: Record<string, unknown> = {}) =>
 const onChanged = vi.fn();
 
 function renderPage(store = detail()) {
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
-      <StoreDetailActions store={store} onChanged={onChanged} />
-    </QueryClientProvider>,
-  );
+  renderWithStoreActions(store, {
+    onChanged,
+    onPurged: () => router.push("/admin/stores"),
+    body: (actions) => (
+      <button type="button" onClick={() => actions.handlers.handlePurge(toSummary(store))}>
+        Delete store
+      </button>
+    ),
+  });
 }
 
 async function openDelete(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "Actions for Zobia Pharmacy" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  await user.click(screen.getByRole("button", { name: "Delete store" }));
   return screen.findByRole("dialog", { name: "Delete Zobia Pharmacy?" });
 }
 
@@ -172,9 +175,7 @@ describe("Delete store dialog", () => {
   it("fills the phone footer with Delete for good alone on an archived store", async () => {
     const user = userEvent.setup();
     renderPage(detail({ is_archived: true }));
-    await user.click(screen.getByRole("button", { name: "Actions for Zobia Pharmacy" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Zobia Pharmacy?" });
+    const dialog = await openDelete(user);
 
     expect(within(dialog).queryByRole("button", { name: "Archive instead" })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Delete for good" }).parentElement).toHaveClass("max-sm:grid-cols-1");
@@ -217,12 +218,11 @@ describe("Delete store dialog", () => {
     expect(within(dialog).getByRole("button", { name: "Delete for good" })).toBeDisabled();
   });
 
-  it("never offers Delete to an admin who is not a super admin", async () => {
+  it("keeps Delete out of the page's More menu, even for a super admin", async () => {
     const user = userEvent.setup();
-    useAdminAuthStore.setState({ user: { id: "u2", email: "p@b.c", role: "platform_admin", effective_permissions: ["view_platform_data"] } as never });
     renderPage();
 
-    await user.click(screen.getByRole("button", { name: "Actions for Zobia Pharmacy" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     await screen.findByRole("menu");
 
     expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();

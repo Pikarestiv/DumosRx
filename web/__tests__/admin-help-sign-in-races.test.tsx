@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StoreDetailActions } from "@/components/admin/stores/details/store-detail-actions";
+import { renderWithStoreActions } from "./helpers/admin-store-detail";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 import { renderStores, resetStores, state, storeRow } from "./helpers/admin-stores";
 import { minted, openHelp, responses, wireSignInEndpoints, zobia } from "./helpers/help-sign-in";
@@ -164,13 +163,9 @@ describe("Help them sign in on the store page", () => {
       sync: { device_id: null },
     } as unknown as AdminStoreDetail;
     const user = userEvent.setup();
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
-        <StoreDetailActions store={store} onChanged={() => undefined} />
-      </QueryClientProvider>,
-    );
+    renderWithStoreActions(store);
 
-    await user.click(screen.getByRole("button", { name: "Actions for Nkiru Nnewi" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     await user.click(await screen.findByRole("menuitem", { name: "Help them sign in" }));
     const dialog = await screen.findByRole("dialog", { name: "Help them sign in" });
     await user.click(within(dialog).getByRole("button", { name: "Make sign-in link" }));

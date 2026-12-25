@@ -19,6 +19,7 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: "destructive" | "default";
   confirmDisabled?: boolean;
+  closeOnConfirm?: boolean;
   onConfirm: () => void;
 }
 
@@ -31,6 +32,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   variant = "destructive",
   confirmDisabled = false,
+  closeOnConfirm = true,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -49,7 +51,7 @@ export function ConfirmDialog({
             disabled={confirmDisabled}
             onClick={() => {
               onConfirm();
-              onOpenChange(false);
+              if (closeOnConfirm) onOpenChange(false);
             }}
           >
             {confirmLabel}

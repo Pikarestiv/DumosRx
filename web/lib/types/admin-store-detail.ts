@@ -112,6 +112,7 @@ export interface AdminStoreDetail {
   revenue?: string;
   owner: AdminStoreDetailOwner | null;
   subscription: AdminStoreDetailSubscription | null;
+  on_trial?: boolean;
   account_manager: { id: string; name: string; email: string } | null;
   account_manager_is_explicit: boolean;
   sync: {

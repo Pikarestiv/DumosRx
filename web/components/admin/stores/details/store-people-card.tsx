@@ -45,7 +45,7 @@ export function StorePeopleCard({ store }: { store: AdminStoreDetail }) {
       }
     >
       <ul aria-label="People" className="divide-y divide-slate-100 dark:divide-slate-800">
-        {owner && <PersonRow name={owner.name} role="Owner" detail={`Signed in ${owner.last_login_human}`} />}
+        {owner && <PersonRow name={owner.name} role="Owner" detail={!owner.last_login_human || owner.last_login_human === "Never" ? "Never signed in" : `Signed in ${owner.last_login_human}`} />}
         {shown.map((member) => (
           <PersonRow key={member.id} name={member.name} role={member.role} detail={staffDetail(member)} />
         ))}

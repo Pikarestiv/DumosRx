@@ -86,6 +86,7 @@ describe("Store row menu", () => {
     const menu = await openTableMenu(user);
 
     expect(itemNames(menu).slice(-2)).toEqual(["Not a test store", "Unsuspend"]);
+    expect(itemNames(menu)).not.toContain("Use as this store");
   });
 
   it("marks a store as a test store through the mark-demo endpoint", async () => {
@@ -188,7 +189,7 @@ describe("Store page Actions menu", () => {
     resetStores();
   });
 
-  it("keeps the row items and adds Billing history and Activity log, without Open store, Archive or Delete", async () => {
+  it("leaves out the header's own buttons, then adds Billing history and Activity log, without Archive or Delete", async () => {
     const user = userEvent.setup();
     const store = {
       id: "st-1",
@@ -211,6 +212,6 @@ describe("Store page Actions menu", () => {
     await user.click(screen.getByRole("button", { name: "More" }));
     const menu = await screen.findByRole("menu");
 
-    expect(itemNames(menu)).toEqual([...SEVEN.slice(1), "Billing history", "Activity log"]);
+    expect(itemNames(menu)).toEqual([...SEVEN.slice(3), "Billing history", "Activity log"]);
   });
 });

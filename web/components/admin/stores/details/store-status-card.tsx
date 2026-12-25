@@ -38,7 +38,7 @@ export function StoreStatusCard({ store, actions }: { store: AdminStoreDetail; a
       ? {
           key: "unsuspend",
           title: "Suspended",
-          line: "Nobody at this store can use the app until you unsuspend it.",
+          line: "The app is locked for everyone at this store once each device connects, until you unsuspend it.",
           control: <Button variant="outline" className={PLAIN} disabled={busy} onClick={() => handlers.handleUnsuspend(summary)}>Unsuspend</Button>,
         }
       : {

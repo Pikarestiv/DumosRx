@@ -13,7 +13,7 @@ const months = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"
 
 const overview = (over: Partial<AdminStoreOverview> = {}): AdminStoreOverview => ({
   timezone: "Africa/Lagos",
-  as_of: "2026-12-24T09:12:00",
+  as_of: "2026-12-24T08:12:00+00:00",
   today: { count: 18, amount: 46400 },
   last_30: { count: 1248, amount: 3214500, average: 2576 },
   all_time: { count: 3098, amount: 7980200, first_sale_at: "2026-10-05T09:00:00" },
@@ -51,6 +51,12 @@ describe("Store overview: Needs you and the four numbers", () => {
     expect(tiles.getByText("1,412 products")).toBeInTheDocument();
     expect(tiles.getByText("₦7,980,200")).toBeInTheDocument();
     expect(tiles.getByText("3,098 sales since 05/10/2026")).toBeInTheDocument();
+  });
+
+  it("tells the as-of time in the store's own time zone", async () => {
+    renderStorePage(detailStore({ overview: overview({ as_of: "2026-12-24T08:12:00+00:00", timezone: "Africa/Lagos" }) }));
+
+    expect(within(await numbers()).getByText("₦46,400, as of 09:12")).toBeInTheDocument();
   });
 
   it("shows counts without any amount when the server leaves the money out", async () => {

@@ -64,12 +64,22 @@ describe("Store page Details tab", () => {
     expect(within(card).queryByRole("button", { name: /edit/i })).not.toBeInTheDocument();
   });
 
+  it("marks a missing owner phone Not added in amber, like the store's own rows", async () => {
+    const base = detailStore();
+    await renderDetails({ owner: base.owner ? { ...base.owner, phone: null } : null });
+    const phone = value(await section("Owner"), "Phone");
+
+    expect(phone).toHaveTextContent("Not added");
+    expect(within(phone as HTMLElement).getByText("Not added")).toHaveClass("text-amber-700");
+  });
+
   it("gives a super admin every status row with the corrected wording", async () => {
     await renderDetails();
     const card = within(await section("Status"));
 
     expect(card.getByText("Keeps it out of every total.")).toBeInTheDocument();
     expect(card.getByText("Locks the app for everyone at this store the next time each device connects. You can undo this.")).toBeInTheDocument();
+    expect(card.queryByText(/Nobody at this store can use the app/)).not.toBeInTheDocument();
     expect(card.getByText("Hides the store and signs everyone out. Their plan isn't changed. You can bring it back.")).toBeInTheDocument();
     expect(card.getByText("Removes the store and all its records. This can't be undone.")).toBeInTheDocument();
     expect(card.queryByText(/billing|stops its plan|Nobody at the store can sign in/)).not.toBeInTheDocument();
@@ -130,6 +140,14 @@ describe("Store page Details tab", () => {
     await user.click(within(await section("Status")).getByRole("button", { name: "Delete" }));
 
     expect(await screen.findByRole("dialog", { name: "Delete Zobia Pharmacy?" })).toBeInTheDocument();
+  });
+
+  it("says a suspended store's tills keep selling until they connect", async () => {
+    await renderDetails({ status: "Suspended" });
+    const card = within(await section("Status"));
+
+    expect(card.getByText("The app is locked for everyone at this store once each device connects, until you unsuspend it.")).toBeInTheDocument();
+    expect(card.getByRole("button", { name: "Unsuspend" })).toBeInTheDocument();
   });
 
   it("gives an archived store only Bring back and Delete", async () => {

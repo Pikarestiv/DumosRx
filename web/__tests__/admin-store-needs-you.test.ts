@@ -80,6 +80,19 @@ describe("storeNeedsYou", () => {
     expect(items[0].body).toContain("Unpaid");
   });
 
+  it("says a suspended store's tills keep selling until they connect when no reason was given", () => {
+    const [item] = storeNeedsYou(detailStore({ status: "Suspended", suspension_reason: null }), NOW);
+
+    expect(item.body).toBe("The app is locked for everyone at this store once each device connects, until you unsuspend it.");
+  });
+
+  it("calls a lapsed trial an ended trial, never an overdue payment", () => {
+    const [item] = storeNeedsYou(detailStore({ plan_summary: { name: "pro", state: "lapsed", is_trial: true, ends_at: "2026-12-20T12:00:00+00:00" } }), NOW);
+
+    expect(item).toMatchObject({ key: "trial", tone: "warning", title: "Trial ended 20/12/2026" });
+    expect(item.body).not.toMatch(/paid/i);
+  });
+
   it("names the last sale for a quiet store, or no sales yet", () => {
     expect(storeNeedsYou(detailStore({ operating_status: status({ key: "quiet", last_sale_at: "2026-12-10T09:00:00+00:00" }) }), NOW)[0]).toMatchObject({
       key: "quiet",

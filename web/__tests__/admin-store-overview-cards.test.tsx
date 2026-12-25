@@ -159,6 +159,15 @@ describe("Store overview cards", () => {
     expect(people.queryByText(/support access/)).not.toBeInTheDocument();
   });
 
+  it("says an owner who has never signed in has never signed in", async () => {
+    const base = detailStore();
+    page({ owner: base.owner ? { ...base.owner, last_login_human: "Never" } : null });
+    const people = within(await section("People"));
+
+    expect(people.getByText("Never signed in")).toBeInTheDocument();
+    expect(people.queryByText("Signed in Never")).not.toBeInTheDocument();
+  });
+
   it("tells the viewer when their own support login is attached to the store", async () => {
     page({ support_access: { count: 1, includes_viewer: true } });
 

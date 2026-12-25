@@ -45,7 +45,12 @@ function offline(store: AdminStoreDetail, now: Date): NeedsYouItem | null {
 function plan(store: AdminStoreDetail, now: Date): NeedsYouItem | null {
   const summary = store.plan_summary;
   if (!summary) return null;
-  if (summary.state === "in_grace" || summary.state === "lapsed") {
+  const lapsed = summary.state === "in_grace" || summary.state === "lapsed";
+  if (lapsed && summary.is_trial) {
+    const ended = formatDateSafe(summary.ends_at, "dd/MM/yyyy", "");
+    return { key: "trial", tone: "warning", title: ended ? `Trial ended ${ended}` : "Trial ended", body: "The free trial is over and no plan has started since." };
+  }
+  if (lapsed) {
     const paidTo = formatDateSafe(summary.paid_to ?? summary.ends_at, "dd/MM/yyyy", "");
     return { key: "overdue", tone: "danger", title: "Payment overdue", body: paidTo ? `The plan was paid to ${paidTo}.` : "The plan has not been paid." };
   }
@@ -77,7 +82,7 @@ export function storeNeedsYou(store: AdminStoreDetail, now: Date): NeedsYouItem[
   const stuck = store.operating_status?.stuck_changes ?? 0;
   const items: Array<NeedsYouItem | null> = [
     isSuspended(store)
-      ? { key: "suspended", tone: "danger", title: "Suspended", body: store.suspension_reason ? `Reason: ${store.suspension_reason}` : "Nobody at this store can use the app until you unsuspend it." }
+      ? { key: "suspended", tone: "danger", title: "Suspended", body: store.suspension_reason ? `Reason: ${store.suspension_reason}` : "The app is locked for everyone at this store once each device connects, until you unsuspend it." }
       : null,
     stuck > 0
       ? { key: "stuck", tone: "danger", title: `${plural(stuck, "change")} stuck`, body: "Changes from this store's devices are waiting to reach the server, so today's numbers may look low until they do." }

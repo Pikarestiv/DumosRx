@@ -1,3 +1,10 @@
+### A-516 — the store menus offered "Use as this store" on a suspended store
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 6 review round (branch `feat/global-products-catalog`).
+- **Was:** the store page header hid Use as this store on a suspended store (O7), but `useStoreMenuItems` still listed it in the list row menu, the phone sheet and the store page's More menu. Suspending deactivates the owner, so the session it started could do nothing.
+- **Fix:** `hooks/use-store-menu-items.ts` leaves the `use` item out when the store is suspended. The store page's More also drops WhatsApp owner and Use as this store, which are header buttons there.
+- **Tests:** `web/__tests__/admin-store-row-menu.test.tsx` ("names the opposite toggles for a test store and a suspended store"), `web/__tests__/admin-store-page-header.test.tsx`.
+
 ### A-515 — the store page called the store's own sales "Lifetime Revenue"
 
 - **Fixed:** 2026-12-25, stores-and-users redesign phase 6 (S3 server, W3 web; branch `feat/global-products-catalog`).

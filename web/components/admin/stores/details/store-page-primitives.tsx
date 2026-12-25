@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+export const NOT_ADDED = <span className="text-amber-700 dark:text-amber-400">Not added</span>;
+
 export const CARD_SURFACE = "rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900";
 
 interface SectionCardProps {

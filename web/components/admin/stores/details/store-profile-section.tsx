@@ -7,9 +7,8 @@ import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth
 import { currencyLabel, paymentSentence, showsPcnLicence, storeTypeLabel, timezoneLabel } from "@/lib/admin/store-details-format";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 import { StoreProfileEditDialog } from "./store-profile-edit-dialog";
-import { InfoRow, SectionCard } from "./store-page-primitives";
+import { InfoRow, NOT_ADDED, SectionCard } from "./store-page-primitives";
 
-const NOT_ADDED = <span className="text-amber-700 dark:text-amber-400">Not added</span>;
 const MUTED = "text-slate-500 dark:text-slate-400";
 
 const orNotAdded = (value: string | null | undefined) => (value ? value : NOT_ADDED);

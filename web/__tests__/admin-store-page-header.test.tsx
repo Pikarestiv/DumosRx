@@ -64,6 +64,14 @@ describe("Store page header", () => {
     expect(within(await header()).queryByRole("button", { name: "Use as this store" })).not.toBeInTheDocument();
   });
 
+  it("names the Use as this store button with its visible words on every width", async () => {
+    renderStorePage();
+    const button = within(await header()).getByRole("button", { name: "Use as this store" });
+
+    expect(button).not.toHaveAttribute("aria-label");
+    expect(button.textContent).toBe("Use as this store");
+  });
+
   it("asks before using the app as the store", async () => {
     const user = userEvent.setup();
     renderStorePage();
@@ -94,7 +102,7 @@ describe("Store page header", () => {
     const menu = await screen.findByRole("menu");
     const names = within(menu).getAllByRole("menuitem").map((item) => item.textContent?.trim());
 
-    expect(names).toEqual(["WhatsApp owner", "Use as this store", "Help them sign in", "Change plan", "Mark as test store", "Suspend", "Billing history", "Activity log"]);
+    expect(names).toEqual(["Help them sign in", "Change plan", "Mark as test store", "Suspend", "Billing history", "Activity log"]);
   });
 
   it("gives an archived store's More only Billing history, Activity log and Bring back", async () => {

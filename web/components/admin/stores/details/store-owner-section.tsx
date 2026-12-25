@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { adminUserDetailPath } from "@/lib/admin-routes";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
-import { InfoRow, SectionCard } from "./store-page-primitives";
+import { InfoRow, NOT_ADDED, SectionCard } from "./store-page-primitives";
 
 export function StoreOwnerSection({ store }: { store: AdminStoreDetail }) {
   const owner = store.owner;
@@ -20,8 +20,8 @@ export function StoreOwnerSection({ store }: { store: AdminStoreDetail }) {
       {owner ? (
         <dl>
           <InfoRow label="Name">{owner.name}</InfoRow>
-          <InfoRow label="Phone">{owner.phone || "Not added"}</InfoRow>
-          <InfoRow label="Email">{owner.email || "Not added"}</InfoRow>
+          <InfoRow label="Phone">{owner.phone || NOT_ADDED}</InfoRow>
+          <InfoRow label="Email">{owner.email || NOT_ADDED}</InfoRow>
           {owner.deletion_requested && <InfoRow label="Account">Asked for their account to be deleted</InfoRow>}
         </dl>
       ) : (

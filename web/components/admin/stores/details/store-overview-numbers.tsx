@@ -11,6 +11,16 @@ interface Tile {
 const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
 const joined = (...parts: Array<string | null | false | undefined>) => parts.filter(Boolean).join(", ") || null;
 
+function storeClock(at: string, zone: string): string {
+  try {
+    const time = new Date(at);
+    if (Number.isNaN(time.getTime())) return "";
+    return new Intl.DateTimeFormat("en-GB", { timeZone: zone || undefined, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(time);
+  } catch {
+    return formatDateSafe(at, "HH:mm", "");
+  }
+}
+
 function tiles(store: AdminStoreDetail): Tile[] {
   const overview = store.overview;
   const products = store.operational_metrics?.inventory?.products ?? store.counts.products;
@@ -23,7 +33,8 @@ function tiles(store: AdminStoreDetail): Tile[] {
   }
 
   const money = (amount: number | null | undefined) => (amount == null ? null : formatStoreMoney(amount, store.currency));
-  const asOf = overview.as_of ? `as of ${formatDateSafe(overview.as_of, "HH:mm", "")}` : null;
+  const clock = overview.as_of ? storeClock(overview.as_of, overview.timezone) : "";
+  const asOf = clock ? `as of ${clock}` : null;
   const since = formatDateSafe(overview.all_time.first_sale_at, "dd/MM/yyyy", "");
   const last30Amount = money(overview.last_30.amount);
   const allAmount = money(overview.all_time.amount);

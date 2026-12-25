@@ -1114,12 +1114,15 @@ renderers consume it, so they cannot drift:
   Unsuspend (`manage_account_status`). Hidden, never disabled; a toggle with
   its mutation in flight shows a spinner and is disabled.
 - **Archived rows:** Open store and Bring back (super admin) only (O8).
-- **Store page More (Phase 6 W1, 2026-12-25):** the same items without Open
-  store, then Billing history (super admin) and Activity log; an archived
+- **Store page More (Phase 6 W1, 2026-12-25):** the row items without the
+  first group (Open store, WhatsApp owner, Use as this store: the last two are
+  header buttons), so Help them sign in, Change plan, the test toggle and
+  Suspend, then Billing history (super admin) and Activity log; an archived
   store gets Billing history, Activity log and Bring back. **Archive and
   Delete are in no menu**: they live only in the Details tab's Status card.
-  WhatsApp owner and Use as this store stay in More as well as being header
-  buttons.
+- **Use as this store is hidden on a suspended store** in every menu and the
+  header (O7, A-516): suspending deactivates the owner, so the impersonation
+  token would be refused.
 - **One actions instance per page.** `app/admin/stores/details/page.tsx`
   calls `useStoreActions` once and passes it to `StorePageHeader`,
   `StoreDetailTabs({ store, actions })` and one `StoreDialogHost`, so a
@@ -2423,12 +2426,14 @@ check (V1):
   `lib/admin/store-needs-you.ts`: Suspended, "{n} changes stuck" (no "since",
   the server does not know when the oldest change got stuck), offline over
   24h, payment overdue (`in_grace`/`lapsed`), trial ending within 3 days,
-  quiet; the card renders nothing when the list is empty; "See the errors"
+  quiet; a lapsed trial reads "Trial ended dd/MM/yyyy", never "Payment
+  overdue"; the card renders nothing when the list is empty; "See the errors"
   only with `view_platform_health`, Change plan with `grant_trials`, Unsuspend
   with `manage_account_status`) and the **four numbers**
   (`store-overview-numbers.tsx`, a 2×2 grid on phones, 4 across from `lg`) from
   the server's `overview` block: Sales today (count; amount "as of HH:mm"),
-  Last 30 days, Stock at cost (products), All sales so far. Amounts show only
+  Last 30 days, Stock at cost (products), All sales so far. "as of HH:mm" is
+  told in `overview.timezone`, the zone "today" uses. Amounts show only
   when the server sent them (super_admin, O1), always through
   `formatStoreMoney` in the store's own currency; without them the tiles show
   counts and Stock at cost becomes Products. An older server without
@@ -2452,7 +2457,7 @@ check (V1):
     existing Billing history dialog). Change plan (`grant_trials`) opens the
     existing dialog through the page's one actions instance.
   - **People** (`store-people-card.tsx`, `useStoreStaff`): owner ("Signed in
-    …", Open owner → `adminUserDetailPath`), first 5 staff with "On {device
+    …", or "Never signed in" when the server sends `Never`; Open owner → `adminUserDetailPath`), first 5 staff with "On {device
     label or Unnamed device}, {when}", then "and N more". Rows with
     `is_support_login` are left out and not counted; "You also have support
     access…" shows only when `support_access.includes_viewer`.
@@ -2499,7 +2504,10 @@ check (V1):
   **Status** (`store-status-card.tsx`): Test store switch (super_admin, takes
   effect at once with a toast, O12; "Keeps it out of every total."), Suspend
   / Unsuspend (`manage_account_status`; "Locks the app for everyone at this
-  store the next time each device connects. You can undo this."), Archive
+  store the next time each device connects. You can undo this."; a suspended
+  store reads "The app is locked for everyone at this store once each device
+  connects, until you unsuspend it.", because offline tills keep selling until
+  they connect), Archive
   ("Hides the store and signs everyone out. Their plan isn't changed. You can
   bring it back.") and Delete for good (super_admin). An archived store shows
   Bring back and Delete only; the card renders nothing when no row is

@@ -57,10 +57,9 @@ export function StorePageHeader({ store, actions }: { store: AdminStoreDetail; a
             </Button>
           )}
           {canUse && (
-            <Button variant="outline" className={ACTION} aria-label="Use as this store" onClick={() => actions.handlers.handleImpersonate(summary)}>
+            <Button variant="outline" className={ACTION} onClick={() => actions.handlers.handleImpersonate(summary)}>
               <ExternalLink className="h-4 w-4" aria-hidden />
-              <span className="sm:hidden">Use as store</span>
-              <span className="hidden sm:inline">Use as this store</span>
+              Use as this store
             </Button>
           )}
           <div className="hidden sm:block">

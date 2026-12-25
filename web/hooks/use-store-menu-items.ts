@@ -89,7 +89,7 @@ export function useStoreMenuItems(
     present([
       open,
       whatsapp !== null && { key: "whatsapp", label: "WhatsApp owner", icon: MessageCircle, href: whatsapp },
-      can.canImpersonate && { key: "use", label: "Use as this store", icon: ExternalLink, onSelect: () => handlers.handleImpersonate(store) },
+      can.canImpersonate && !suspended && { key: "use", label: "Use as this store", icon: ExternalLink, onSelect: () => handlers.handleImpersonate(store) },
     ]),
     present([
       (can.canImpersonate || can.canResetPasswords) && {
@@ -107,5 +107,5 @@ export function useStoreMenuItems(
     ]),
   ];
 
-  return [...groups, onList ? [] : detailExtras].filter((group) => group.length > 0);
+  return (onList ? groups : [...groups.slice(1), detailExtras]).filter((group) => group.length > 0);
 }

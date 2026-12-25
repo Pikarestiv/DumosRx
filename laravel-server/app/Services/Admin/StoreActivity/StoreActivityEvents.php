@@ -4,6 +4,7 @@ namespace App\Services\Admin\StoreActivity;
 
 use App\Models\ActivityLog;
 use App\Models\Store;
+use App\Support\CurrencyTotals;
 
 class StoreActivityEvents
 {
@@ -17,6 +18,8 @@ class StoreActivityEvents
     ];
 
     public const CORRELATED_ANCHOR_TABLES = ['sales', 'stock_audits'];
+
+    private const ACTORS_SHOWN = 3;
 
     private const STOCK_MOVES = [
         'STOCK_ADJUSTMENT' => 'Stock adjusted', 'STOCK_EXPIRED' => 'Stock marked expired', 'STOCK_DAMAGED' => 'Stock marked damaged',
@@ -72,26 +75,52 @@ class StoreActivityEvents
 
     public function describe(array $groups, Store $store, string $timezone, bool $withMoney): array
     {
-        return array_map(function (array $group) use ($timezone) {
+        $lookups = StoreActivityLookups::for($groups);
+
+        return array_map(function (array $group) use ($lookups, $store, $timezone, $withMoney) {
             $rows = $group['rows'];
             $newest = $rows[0];
             $oldest = end($rows);
+            $type = $this->refinedType($group, $lookups);
             $count = $this->count($group);
-
-            return [
-                'id' => $group['type'].':'.$newest->id,
-                'type' => $group['type'],
+            $event = [
+                'id' => $type.':'.$newest->id,
+                'type' => $type,
                 'kind' => $group['kind'],
-                'icon' => self::ICONS[$group['type']],
-                'title' => $this->title($group, $count),
-                'detail' => null,
+                'icon' => self::ICONS[$type],
+                'title' => $this->title(['type' => $type] + $group, $count, $lookups),
+                'detail' => $this->detail($group, $lookups),
                 'count' => $count,
                 'start_time' => $oldest->created_at->copy()->setTimezone($timezone)->format('H:i'),
                 'end_time' => count($rows) > 1 ? $newest->created_at->copy()->setTimezone($timezone)->format('H:i') : null,
                 'first_at' => $oldest->created_at->copy()->utc()->toIso8601String(),
                 'last_at' => $newest->created_at->copy()->utc()->toIso8601String(),
             ];
+
+            if ($withMoney && $type === 'sales') {
+                $total = array_sum(array_map(fn (array $sale) => $sale['voided'] ? 0 : $sale['total'], $this->sales($group, $lookups)));
+                $event['total'] = CurrencyTotals::format($store->currency, $total);
+                $event['total_raw'] = $total;
+            }
+
+            return $event;
         }, $groups);
+    }
+
+    private function refinedType(array $group, StoreActivityLookups $lookups): string
+    {
+        if ($group['type'] !== 'products_changed') {
+            return $group['type'];
+        }
+
+        $allPrices = collect($group['rows'])->every(fn (ActivityLog $row) => array_key_exists('selling_price', $lookups->details[$row->id] ?? []));
+
+        return $allPrices ? 'prices_changed' : 'products_changed';
+    }
+
+    private function sales(array $group, StoreActivityLookups $lookups): array
+    {
+        return array_values(array_filter(array_map(fn (ActivityLog $row) => $lookups->sales[$row->getAttribute('record_ref')] ?? null, $group['rows'])));
     }
 
     private function count(array $group): int
@@ -103,24 +132,68 @@ class StoreActivityEvents
         return count($group['rows']);
     }
 
-    private function title(array $group, int $count): string
+    private function title(array $group, int $count, StoreActivityLookups $lookups): string
     {
         $first = $group['rows'][0];
 
         return match ($group['type']) {
-            'sales' => self::plural($count, 'sale'),
+            'sales' => $this->salesTitle($group, $count, $lookups),
             'return' => self::plural($count, 'return'),
             'stock_count' => 'Stock count, '.self::plural($count, 'product').' changed',
-            'stock_received' => 'Stock received',
+            'stock_received' => $this->receivedTitle($lookups->details[$first->id] ?? []),
             'stock_moved' => $count === 1 ? self::STOCK_MOVES[$first->action] : "{$count} stock changes",
             'prices_changed' => self::plural($count, 'price').' changed',
             'products_changed' => self::plural($count, 'product').' changed',
-            'signed_in' => 'Signed in',
+            'signed_in' => ($lookups->users[$first->user_id]['full'] ?? 'Someone').' signed in',
             'sign_in_failed' => self::plural($count, 'failed sign-in'),
             'staff' => $count === 1 ? self::STAFF_TITLES[$first->action] : "{$count} staff account changes",
             'admin' => self::ADMIN_TITLES[$first->action],
             default => str_starts_with($group['key'], 'described:') ? $first->description : self::plural($count, 'other change'),
         };
+    }
+
+    private function salesTitle(array $group, int $count, StoreActivityLookups $lookups): string
+    {
+        $voided = count(array_filter($this->sales($group, $lookups), fn (array $sale) => $sale['voided']));
+
+        return self::plural($count, 'sale').($voided > 0 ? ", {$voided} voided" : '');
+    }
+
+    private function receivedTitle(array $details): string
+    {
+        $items = $details['total_items'] ?? null;
+
+        return is_numeric($items) ? 'Stock received, '.self::plural((int) $items, 'product') : 'Stock received';
+    }
+
+    private function detail(array $group, StoreActivityLookups $lookups): ?string
+    {
+        $first = $group['rows'][0];
+
+        return match ($group['type']) {
+            'signed_in', 'sign_in_failed' => null,
+            'admin' => $lookups->users[$first->user_id]['full'] ?? 'Someone',
+            'stock_received' => implode(', from ', array_filter([
+                $this->actors($group, $lookups), $lookups->suppliers[$first->getAttribute('record_ref')] ?? null,
+            ])),
+            default => $this->actors($group, $lookups),
+        };
+    }
+
+    private function actors(array $group, StoreActivityLookups $lookups): string
+    {
+        $counts = array_count_values(array_map(fn (ActivityLog $row) => (string) $row->user_id, $group['rows']));
+        $name = fn (string $id) => ($lookups->users[$id]['first'] ?? '') ?: 'Someone';
+
+        if (count($counts) === 1) {
+            return $name((string) array_key_first($counts));
+        }
+
+        arsort($counts);
+        $shown = array_map(fn ($id, int $n) => $name((string) $id).' '.$n, array_keys($counts), $counts);
+        $extra = count($shown) - self::ACTORS_SHOWN;
+
+        return implode(', ', array_slice($shown, 0, self::ACTORS_SHOWN)).($extra > 0 ? " +{$extra} more" : '');
     }
 
     private static function plural(int $count, string $noun): string

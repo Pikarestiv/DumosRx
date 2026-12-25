@@ -318,6 +318,9 @@ behind it. It keeps the name and id in `description`, plus the actor in
   an admin, whose user has no store) still never showed there. It now matches
   the row's `store_id`, falling back to the actor's store only for legacy rows
   with no `store_id`.
+- The store page's Activity tab (`GET /admin/stores/{id}/activity`) shows
+  them as "Store archived" / "Store restored" with the admin's name; see
+  `laravel-server/AGENTS.md`, "Store Activity tab: one event per sale".
 
 Covered by `tests/Feature/Admin/AdminStoreLifecycleAuditTest.php`, which
 fails the `STORE_PURGED` insert from a model event and asserts the store and

@@ -4352,6 +4352,68 @@ own `activity_logs.store_id`; a row with no `store_id` (written before rows
 carried one) falls back to the actor's store or owned stores. Matching only by
 the actor hid admin rows on the store and mixed an owner's branches (A-518).
 
+## Store Activity tab: one event per sale
+
+`GET /admin/stores/{id}/activity?kind=all|sales|stock|people&cursor=`
+(`permission:view_platform_data`, `AdminStoreActivityController` →
+`App\Services\Admin\StoreActivity\StoreActivityFeed`, wording in
+`StoreActivityEvents`, name/total/supplier lookups in `StoreActivityLookups`).
+Admin-only: it reads `visibleToCurrentOperator()` but **not**
+`withoutAdminOnlyActions`, so DEC-46 rows show here with plain titles and stay
+off every store-facing read. Covered by `AdminStoreActivityTest` and
+`AdminStoreActivityWordingTest`.
+
+- **Rows as the push stores them.** `PushPayloadNormalizer` moves a till
+  row's `table_name`/`record_id`/`details` into `properties`, so every filter
+  reads `properties->table_name`; `details` is a JSON string from the client
+  (an array is accepted too). Never select the whole `properties` for
+  candidate rows: a sale row carries the full sale JSON. `details` is loaded
+  by id only for delivery and product-edit groups.
+- **Candidates (SQL).** Hidden: `CLIENT_API_ERROR`, `LOGOUT`. A named action
+  is always kept. A generic `INSERT/UPDATE/DELETE/HARD_DELETE` is dropped when
+  its table is in `StoreActivityEvents::CHILD_TABLES` (sale_items,
+  sale_item_batches, sale_services, stock_movements, stock_batches,
+  loyalty_transactions, purchase_order_items, return_items), or when it has a
+  `correlation_id` and is not an `INSERT` on `sales` or `stock_audits`. Add a
+  table to the child list deliberately: its uncorrelated rows (a manual batch
+  insert) vanish from this view and stay only in the Raw log.
+- **Anchors.** One sale = one `INSERT` on `sales` (exact for pre-2026-09-23
+  clients without a correlation id too). A stock count = its `stock_audits`
+  rows (only changed products are written, so the title says "N products
+  changed"), grouped by correlation id or, without one, by actor. A delivery
+  = `RECEIVE_PO` with `details.total_items` and the supplier through
+  `purchase_orders.supplier_id`. `UPDATE products` runs read "N prices
+  changed" when every row's details has `selling_price`. A stock count's
+  uncorrelated `UPDATE products` (counted selling price) is not absorbed and
+  shows as its own line.
+- **Fold.** Newest first by `(created_at, id)`; a row joins the open group
+  when it has the same key on the same **store-local** day (`stores.timezone`
+  through Carbon, never SQL date functions). Sales merge across cashiers (O1,
+  per-cashier counts, top 3 then "+N more"); anything between two sales
+  starts a new line. The kind filter runs before folding, so under Sales a
+  sign-in no longer splits a run.
+- **Pages.** Rows are read 500 at a time; the page stops once a 51st group
+  starts (`next_cursor` = the oldest row of group 50, so a group never spans
+  two pages), at 5,000 scanned rows (`next_cursor` = the last scanned row; a
+  run longer than the cap continues as a second line on the next page) or at
+  the end (`null`). An unreadable cursor reads the first page. A day can span
+  two pages; the web merges by `date`.
+- **Money.** `total`/`total_raw` (sum of the group's non-deleted sales,
+  `CurrencyTotals::format($store->currency)`) only for super_admin; the keys
+  are absent otherwise. A voided sale is counted and named ("1 voided").
+- **Times.** `start_time`/`end_time` are store-local 24-hour `HH:mm`
+  (server-formatted times), `first_at`/`last_at` ISO instants. `created_at` is
+  device time: a till with a wrong clock files rows on the wrong day, and rows
+  synced late appear only on refresh. A store still on `UTC` groups days at
+  UTC midnight.
+- **Index.** Migration `2026_12_25_000002` adds `(store_id, created_at)` to
+  `activity_logs` (InnoDB appends the PK, so the keyset is covered). The code
+  needs no guard: before it runs the page only filesorts. Deploys don't run
+  migrations (ACT-047).
+- **Retirement.** `recent_activity` stays on `GET /admin/stores/{id}` for one
+  release so old admin bundles still render; drop it once the web Activity
+  tab reads this endpoint everywhere.
+
 ## Trends: what the schema can and cannot support (Phase 4)
 
 `AdminTrendsService` + `AdminChurnTrendService` + `App\Support\TimeSeries`.

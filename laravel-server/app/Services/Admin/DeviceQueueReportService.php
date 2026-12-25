@@ -68,6 +68,13 @@ class DeviceQueueReportService
         );
     }
 
+    public function forget(string $storeId, string $deviceId): int
+    {
+        return DeviceQueueReport::where('store_id', $storeId)
+            ->where('device_id', $deviceId)
+            ->delete();
+    }
+
     public function forStore(string $storeId): array
     {
         $reports = DeviceQueueReport::where('store_id', $storeId)

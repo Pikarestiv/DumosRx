@@ -39,6 +39,15 @@ class AdminSyncHealthController extends AdminBaseController
         );
     }
 
+    public function forgetSyncDevice(Request $request, string $id, string $deviceId)
+    {
+        $deleted = app(\App\Services\Admin\StoreStatus\SyncDeviceForgetter::class)->forget($id, $deviceId, $request->user());
+
+        abort_if($deleted === null, 404);
+
+        return response()->json(['deleted' => $deleted]);
+    }
+
     public function deleteTableReport(string $id, string $deviceId)
     {
         $deleted = app(\App\Services\Admin\TableAgreementService::class)->forget($id, $deviceId);

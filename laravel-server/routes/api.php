@@ -296,6 +296,7 @@ Route::prefix('v1')->group(function () {
 
                 Route::get('/stores/{id}/queue-state', [\App\Http\Controllers\Api\Admin\AdminSyncHealthController::class, 'queueState'])->middleware('permission:view_platform_health');
                 Route::get('/stores/{id}/sync-devices', [\App\Http\Controllers\Api\Admin\AdminSyncHealthController::class, 'syncDevices'])->middleware('permission:view_platform_health');
+                Route::delete('/stores/{id}/sync-devices/{deviceId}', [\App\Http\Controllers\Api\Admin\AdminSyncHealthController::class, 'forgetSyncDevice'])->middleware('role:super_admin');
                 // Acting ON a customer device is super_admin-only and never
                 // delegatable — see laravel-server/AGENTS.md.
                 Route::get('/stores/{id}/sync-commands', [\App\Http\Controllers\Api\Admin\AdminSyncCommandController::class, 'index'])->middleware('role:super_admin');

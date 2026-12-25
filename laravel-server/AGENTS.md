@@ -489,7 +489,8 @@ and in a store owner's profile dialog. An unrecognized `account_type` is a
 branch of `GET /alerts` and the device `audit_logs` pull drop
 `ActivityLog::ADMIN_ONLY_ACTIONS` (`withoutAdminOnlyActions()`), which since
 Phase 6 also lists the admin-issued sign-in rows (onboarding and demo link
-issued/used, `TILL_RELINK_CODE_ISSUED_BY_ADMIN`). The dashboard
+issued/used, `TILL_RELINK_CODE_ISSUED_BY_ADMIN`) and since Phase 7
+`ADMIN_SYNC_DEVICE_FORGOTTEN`. The dashboard
 also applies `visibleToCurrentOperator()` and returns rows through
 `ActivityLog::toStoreActivityRow()`: actor first/last name only, never the
 user's email, phone or role.
@@ -3666,6 +3667,18 @@ report or null), `records` (verdict plus the `sales`, `sale_items`,
 red/amber verdict. The queue and table loaders break ties on `reported_at` so
 the 50 they keep are the newest. The three report services' `forStore()` rows
 now include `user_id` (additive).
+
+**Forget a device: `DELETE admin/stores/{id}/sync-devices/{deviceId}`**
+(`role:super_admin`, `SyncDeviceForgetter`). In one transaction it deletes the
+device's queue, stock and table reports for this store only, writes
+`ADMIN_SYNC_DEVICE_FORGOTTEN` (admin `user_id`, `store_id`, properties
+`device_id`, `queue_depth_at_last_report` (null without a queue report),
+`last_report_at`) and calls `StoreStatusSnapshotWriter::refreshLater()`. It
+returns `{deleted: {queue, stock, table}}`, or 404 when the store held no
+report from that device. It never touches the device, its sign-in or its
+queue: changes still on the device send when it next syncs, and its next
+report puts it back on the list. So no confirm may claim changes "will be
+lost". The old per-report DELETE routes stay.
 
 **Store status.** `StoreOperatingStatus::forStore()` returns
 `{key, label, contact_at, last_sale_at, stuck_changes, computed_at}`, first

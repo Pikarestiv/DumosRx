@@ -18,6 +18,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Priority:** Low
 - **Outcome needed:** `GET /admin/stores/{id}` still sends `counts.stock_value` and `operational_metrics.stock_value`/`stock_value_raw` to every `view_platform_data` caller, although the list and the new `overview.stock_at_cost` hide stock at cost from non-super admins. One release after the Phase 6 store page (which reads `overview`) reaches production, send those keys to super_admin only and update `laravel-server/AGENTS.md` ("Admin: owner vs. staff accounts, and the store detail endpoint").
 
+### ACT-043 — Apply the `sync_failures` Device Columns Migration Locally and in Production
+- **Source:** Phase 7 S2 (2026-12-25)
+- **Owner:** Owner (rule §12: agents never migrate a real database)
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Run `2026_12_25_000001_add_device_columns_to_sync_failures_table` (nullable `device_id`, `app_version`, index `(store_id, reason, created_at)`) on the local MySQL before the Phase 7 browser check, and in production as part of the deploy that ships Phase 7. Until it runs, every push refusal fails to record its `sync_failures` row (the recorder swallows the error and logs a warning, the tally still counts) and `GET admin/sync/stores/{id}` errors on the missing columns.
+
 ### ACT-040 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
 - **Source:** Phase 5 W1–W7 (2026-12-25), rule §9; numbered ACT-038 on the feature branch until dev took that ID for the Year-in-Review email
 - **Owner:** Platform

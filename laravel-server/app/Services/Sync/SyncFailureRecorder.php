@@ -11,7 +11,7 @@ class SyncFailureRecorder
 {
     /** The reasons push() emits structurally. Anything else is an exception
      * message: see canonicalReason(). */
-    private const KNOWN_REASONS = [
+    public const KNOWN_REASONS = [
         'forbidden',
         'permission_denied',
         'unsupported_operation',
@@ -47,16 +47,19 @@ class SyncFailureRecorder
         ?string $storeId,
         ?string $userId,
         int $accepted,
-        array $remapped = []
+        array $remapped = [],
+        ?string $deviceId = null,
+        ?string $appVersion = null
     ): void {
         $reasons = array_map(fn ($entry) => $this->canonicalReason($entry['reason'] ?? null), $failed);
         $conflicted = count(array_intersect($reasons, self::CONFLICT_REASONS));
 
         try {
-            $this->recordFailures($failed, $changes, $storeId, $userId);
+            $source = $this->source($deviceId, $appVersion);
+            $this->recordFailures($failed, $changes, $storeId, $userId, $source);
             // Accepted changes with a corrected reference: recorded as events,
             // absent from the response's `failed`, counted in neither tally.
-            $this->recordFailures($remapped, $changes, $storeId, $userId);
+            $this->recordFailures($remapped, $changes, $storeId, $userId, $source);
         } catch (\Throwable $e) {
             Log::warning('Sync failure rows not recorded: '.$e->getMessage());
         }
@@ -80,7 +83,9 @@ class SyncFailureRecorder
         ?string $storeId,
         ?string $userId,
         string $reason,
-        int $changeCount
+        int $changeCount,
+        ?string $deviceId = null,
+        ?string $appVersion = null
     ): void {
         if (! $storeId) {
             return;
@@ -92,6 +97,7 @@ class SyncFailureRecorder
                 [],
                 $storeId,
                 $userId,
+                $this->source($deviceId, $appVersion),
             );
         } catch (\Throwable $e) {
             Log::warning('Rejected-push failure row not recorded: '.$e->getMessage());
@@ -146,7 +152,17 @@ class SyncFailureRecorder
         return self::FALLBACK_REASON;
     }
 
-    private function recordFailures(array $failed, array $changes, ?string $storeId, ?string $userId): void
+    /** @return array{device_id: ?string, app_version: ?string} */
+    private function source(?string $deviceId, ?string $appVersion): array
+    {
+        return [
+            'device_id' => filled($deviceId) ? Str::limit(trim($deviceId), 255, '') : null,
+            'app_version' => filled($appVersion) ? Str::limit(trim($appVersion), 32, '') : null,
+        ];
+    }
+
+    /** @param array{device_id: ?string, app_version: ?string} $source */
+    private function recordFailures(array $failed, array $changes, ?string $storeId, ?string $userId, array $source): void
     {
         if ($failed === []) {
             return;
@@ -169,6 +185,8 @@ class SyncFailureRecorder
                 'record_id' => $entry['record_id'] ?? null,
                 'operation' => $operations[$this->key($entry)] ?? null,
                 'reason' => $this->canonicalReason($entry['reason'] ?? null),
+                'device_id' => $source['device_id'],
+                'app_version' => $source['app_version'],
                 'created_at' => $now,
             ];
         }

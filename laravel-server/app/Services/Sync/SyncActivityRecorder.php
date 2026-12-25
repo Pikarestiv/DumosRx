@@ -125,6 +125,8 @@ class SyncActivityRecorder
                     default => 'server_error',
                 },
                 count((array) $request->input('changes', [])),
+                $request->header('X-Device-Id'),
+                $request->header('X-App-Version'),
             );
 
             $this->refreshStoreStatus($storeId);

@@ -2794,6 +2794,21 @@ reads that assembled array **once**, after the outer `DB::commit()`, beside
   second push of the day violates the unique constraint.
 - **Phase 2 is observation only.** It must not change what the server accepts,
   refuses or returns. `SyncPushFailureRecordingTest` pins the response shape.
+- **Each row names the device and bundle that pushed it** (2026-12-25):
+  nullable `device_id` (`X-Device-Id`, ≤255) and `app_version`
+  (`X-App-Version`, cut to 32), passed from `SyncController` and
+  `SyncActivityRecorder::recordRejectedPush()`. Rows written before then, and
+  header-less callers, leave both null; the admin says "Not recorded".
+- **`GET admin/sync/stores/{id}` adds `reasons`** (≤20 groups over the same
+  7-day `windowStart(7)`: `reason`, `count`, the top 3 `tables`, `last_at`,
+  the device with the most rows of that reason and its label), leaving out
+  `cross_store_reference` (accepted) and `sync_throttled` (deferred). It takes
+  `?reason=`, applied only when it is one of `SyncFailureRecorder::KNOWN_REASONS`
+  (anything else is ignored), and failure rows gain `device_id`,
+  `device_label`, `app_version`. Group counts are failure rows and will not
+  equal `sync_health_daily`: a rejected push is one row but counts every change
+  in the tally, and a throttled push is a row that tallies zero. Do not
+  reconcile them.
 
 ## A refused push still counts (PG-18)
 
@@ -4096,6 +4111,11 @@ their own queue on each push: depth, and the rows past the retry ceiling.
   to understate the problem.
 - **Recording can never fail a sync** — wrapped and logged, like the stock
   fingerprint.
+- **Stuck items on `sync-devices` carry `first_refused_at` and `operation`**
+  from one grouped `MIN(created_at)`/`MAX(operation)` query over this store's
+  `sync_failures` matched on `table_name|record_id`. Both are null when the
+  change never drew a recorded refusal (a network failure, or refusals older
+  than the `sync_failures` prune window).
 - **Silence is not health.** `forStore()` returns `measured: false` for a
   store no device has reported for, and the panel says nothing can be
   concluded rather than "nothing is stuck".

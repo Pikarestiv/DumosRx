@@ -103,6 +103,7 @@ class AdminSyncHealthController extends AdminBaseController
         parameters: [
             new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', default: 1)),
+            new OA\Parameter(name: 'reason', in: 'query', schema: new OA\Schema(type: 'string')),
         ],
         responses: [
             new OA\Response(response: 200, description: 'Store sync health', content: new OA\JsonContent(type: 'object')),
@@ -113,7 +114,7 @@ class AdminSyncHealthController extends AdminBaseController
     {
         return $this->withErrorResponse('Sync Health', 'Failed to fetch store sync health', function () use ($request, $id) {
             return response()->json(
-                $this->syncHealthService->storeHealth($id, (int) $request->query('page', 1))
+                $this->syncHealthService->storeHealth($id, (int) $request->query('page', 1), is_string($request->query('reason')) ? $request->query('reason') : null)
             );
         });
     }

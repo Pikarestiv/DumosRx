@@ -3,6 +3,7 @@
 namespace App\Services\Admin\StoreStatus;
 
 use App\Models\Store;
+use App\Models\SyncFailure;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use Illuminate\Support\Carbon;
@@ -30,6 +31,7 @@ final class StoreSyncDevices
             'versions' => $this->deviceAppVersions($ids),
             'shas' => $this->deviceBuildShas($ids),
             'users' => $this->userNames($rows),
+            'refusals' => $this->firstRefusals($store->id, $rows),
         ];
 
         $live = [];
@@ -67,18 +69,21 @@ final class StoreSyncDevices
             'app_version' => $context['versions'][$id] ?? null,
             'build_sha' => $context['shas'][$id] ?? null,
             'last_report_at' => $row['last_report_at'],
-            'waiting' => $this->waiting($row['queue']),
+            'waiting' => $this->waiting($row['queue'], $context['refusals']),
             'records' => $this->records($row['table'], $verdict['records']),
             'stock' => $this->stock($row['stock'], $verdict['stock'], $withMoney),
         ];
     }
 
-    private function waiting(?array $queue): ?array
+    private function waiting(?array $queue, array $refusals): ?array
     {
         return $queue === null ? null : [
             'queue_depth' => (int) $queue['queue_depth'],
             'stuck_count' => (int) $queue['stuck_count'],
-            'stuck_items' => array_values((array) ($queue['stuck_items'] ?? [])),
+            'stuck_items' => array_map(fn (array $item) => $item + [
+                'operation' => $refusals[$this->key($item)]['operation'] ?? null,
+                'first_refused_at' => $refusals[$this->key($item)]['first_refused_at'] ?? null,
+            ], array_values(array_filter((array) ($queue['stuck_items'] ?? []), 'is_array'))),
             'truncated' => (bool) $queue['truncated'],
             'oldest_queued_seconds' => $queue['oldest_queued_seconds'] ?? null,
             'reported_at' => $queue['reported_at'],
@@ -115,6 +120,36 @@ final class StoreSyncDevices
 
         return ['verdict' => $verdict]
             + array_intersect_key($stock, array_flip($withMoney ? [...$keys, ...self::MONEY_KEYS] : $keys));
+    }
+
+    /** @return array<string, array{operation: ?string, first_refused_at: string}> */
+    private function firstRefusals(string $storeId, array $rows): array
+    {
+        $items = array_merge(...array_map(fn (array $row) => (array) ($row['queue']['stuck_items'] ?? []), $rows));
+        $recordIds = array_values(array_unique(array_filter(array_column($items, 'record_id'))));
+        $found = [];
+
+        foreach (array_chunk($recordIds, 500) as $chunk) {
+            SyncFailure::where('store_id', $storeId)
+                ->whereIn('record_id', $chunk)
+                ->selectRaw('table_name, record_id, MIN(created_at) as first_at, MAX(operation) as operation')
+                ->groupBy('table_name', 'record_id')
+                ->toBase()
+                ->get()
+                ->each(function ($refusal) use (&$found) {
+                    $found[$this->key((array) $refusal)] = [
+                        'operation' => $refusal->operation,
+                        'first_refused_at' => Carbon::parse($refusal->first_at)->toIso8601String(),
+                    ];
+                });
+        }
+
+        return $found;
+    }
+
+    private function key(array $item): string
+    {
+        return ($item['table_name'] ?? '').'|'.($item['record_id'] ?? '');
     }
 
     private function newestUserId(array $row): ?string

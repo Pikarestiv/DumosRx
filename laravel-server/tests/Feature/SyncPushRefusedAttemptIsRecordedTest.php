@@ -177,6 +177,17 @@ class SyncPushRefusedAttemptIsRecordedTest extends TestCase
         $this->assertSame('sync_disabled', $failure->reason);
     }
 
+    public function test_a_rejected_push_records_the_device_it_came_from(): void
+    {
+        $this->planWithCloudSync(false);
+
+        $this->withHeader('X-App-Version', '0.0.43')->push()->assertStatus(403);
+
+        $failure = SyncFailure::where('store_id', $this->store->id)->first();
+
+        $this->assertSame(['DESKTOP-REFUSED', '0.0.43'], [$failure->device_id, $failure->app_version]);
+    }
+
     /** A push that reaches the hook must still tally exactly once, not twice. */
     public function test_a_normal_push_is_not_double_counted(): void
     {

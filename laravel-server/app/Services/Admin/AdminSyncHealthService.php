@@ -5,15 +5,23 @@ namespace App\Services\Admin;
 use App\Models\Store;
 use App\Models\SyncFailure;
 use App\Models\SyncHealthDaily;
+use App\Services\Admin\Concerns\ResolvesDeviceLabels;
+use App\Services\Sync\SyncFailureRecorder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class AdminSyncHealthService
 {
+    use ResolvesDeviceLabels;
+
     private const PER_PAGE = 50;
 
     private const WORST_STORES = 10;
 
     private const REASON_GROUPS = 20;
+
+    private const NOT_REFUSALS = ['cross_store_reference', 'sync_throttled'];
+
+    private const REASON_TABLES = 3;
 
     public function __construct(private UnresolvedReferenceService $unresolvedReferences) {}
 
@@ -43,7 +51,7 @@ class AdminSyncHealthService
         return now()->subDays(max(0, $days - 1))->startOfDay();
     }
 
-    public function storeHealth(string $storeId, int $page = 1): array
+    public function storeHealth(string $storeId, int $page = 1, ?string $reason = null): array
     {
         $store = Store::withTrashed()->find($storeId);
 
@@ -62,25 +70,70 @@ class AdminSyncHealthService
             ->all();
 
         $paginator = SyncFailure::where('store_id', $storeId)
+            ->when(in_array($reason, SyncFailureRecorder::KNOWN_REASONS, true), fn ($query) => $query->where('reason', $reason))
             ->orderByDesc('created_at')
             ->paginate(self::PER_PAGE, ['*'], 'page', max(1, $page));
+        $failures = collect($paginator->items());
+        $reasons = $this->reasons($storeId);
+        $labels = $this->deviceLabels($storeId, [...$failures->pluck('device_id')->all(), ...array_column($reasons, 'device_id')]);
 
         return [
             'store_name' => $store?->name,
             'last_sync_at' => $store?->last_sync_at?->toIso8601String(),
             'daily' => $daily,
+            'reasons' => array_map(fn (array $group) => $group + ['device_label' => $labels[$group['device_id']] ?? null], $reasons),
             'failures' => [
-                'data' => collect($paginator->items())->map(fn (SyncFailure $failure) => [
+                'data' => $failures->map(fn (SyncFailure $failure) => [
                     'id' => $failure->id,
                     'table_name' => $failure->table_name,
                     'record_id' => $failure->record_id,
                     'operation' => $failure->operation,
                     'reason' => $failure->reason,
+                    'device_id' => $failure->device_id,
+                    'device_label' => $labels[$failure->device_id] ?? null,
+                    'app_version' => $failure->app_version,
                     'created_at' => $failure->created_at?->toIso8601String(),
                 ])->all(),
                 'meta' => $this->meta($paginator),
             ],
         ];
+    }
+
+    /** @return list<array{reason: string, count: int, tables: list<string>, last_at: ?string, device_id: ?string}> */
+    private function reasons(string $storeId): array
+    {
+        $window = SyncFailure::where('store_id', $storeId)
+            ->where('created_at', '>=', $this->windowStart(7))
+            ->whereNotIn('reason', self::NOT_REFUSALS);
+
+        $byTable = (clone $window)
+            ->selectRaw('reason, table_name, COUNT(*) as total, MAX(created_at) as last_at')
+            ->groupBy('reason', 'table_name')
+            ->toBase()
+            ->get()
+            ->sortByDesc(fn ($row) => [(int) $row->total, (string) $row->last_at])
+            ->groupBy('reason');
+
+        $devices = (clone $window)
+            ->whereNotNull('device_id')
+            ->selectRaw('reason, device_id, COUNT(*) as total, MAX(created_at) as last_at')
+            ->groupBy('reason', 'device_id')
+            ->toBase()
+            ->get()
+            ->sortByDesc(fn ($row) => [(int) $row->total, (string) $row->last_at])
+            ->groupBy('reason');
+
+        return $byTable->map(fn ($rows, $reason) => [
+            'reason' => (string) $reason,
+            'count' => (int) $rows->sum('total'),
+            'tables' => $rows->take(self::REASON_TABLES)->pluck('table_name')->values()->all(),
+            'last_at' => \Illuminate\Support\Carbon::parse($rows->max('last_at'))->toIso8601String(),
+            'device_id' => $devices->get($reason)?->first()?->device_id,
+        ])
+            ->sortByDesc('count')
+            ->take(self::REASON_GROUPS)
+            ->values()
+            ->all();
     }
 
     private function successRate(\Illuminate\Support\Carbon $since): ?string

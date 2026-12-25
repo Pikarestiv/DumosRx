@@ -75,7 +75,8 @@ stateDiagram-v2
 4. **`Pull Pagination & Delta Application`**:
    - Client requests updates newer than `_sync_state.last_synced_at`.
    - Incoming records are written directly with `_synced = 1` via [`applyPulledRows()`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/pull-apply.ts), ensuring pulled records never echo back into `_sync_queue`.
-5. **`Remote Operator Commands`**:
+5. **`Server-side refusal record`**: every refused change (and every push rejected before the per-change loop) writes a `sync_failures` row with the canonical reason, table, record id and operation. Since 2026-12-25 the row also carries the pushing device's `X-Device-Id` (`device_id`) and `X-App-Version` (`app_version`, cut to 32 characters); older rows and header-less callers leave both null. The admin Sync tab groups these by reason over the last 7 days and matches a device's stuck items to their earliest refusal.
+6. **`Remote Operator Commands`**:
    - Pull payload may contain remote admin directives (e.g. `action: "retry"` or `"abandon"`).
    - Applied via [`applySyncCommands()`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/sync-commands.ts) and results staged in `_pending_command_results` until pushed and acknowledged.
 

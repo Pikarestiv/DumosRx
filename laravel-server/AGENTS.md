@@ -520,7 +520,7 @@ store's owner has no explicit `account_manager_id`, changing the referrer can
 also change that store's *resolved* account manager — the two endpoints are
 independent writes, but not independent reads.
 
-`GET /admin/stores/{id}` (`AdminStoreDetailService`, super_admin only, 404 for
+`GET /admin/stores/{id}` (`AdminStoreDetailService`, `view_platform_data`, 404 for
 an unknown id) is the single-store payload behind the admin panel's Store
 Details page: store profile, owner, current subscription, account manager,
 sync health, storefront publish state, Paystack subaccount/payment config,
@@ -532,7 +532,45 @@ the fleet list so the two can't drift apart.
 
 Its `business_metrics`/`operational_metrics` blocks come from
 `AdminStoreMetricsService`, a separate class for the file-size rule; every
-sales figure in it reuses the same store scoping as `revenueSubquery()`.
+sales figure in it reuses the same store scoping as `revenueSubquery()`
+(`salesQuery()`: `sales.store_id` when set, else the owner's or staff's
+`cashier_id` for rows synced before that column existed, soft-deleted rows
+excluded). `counts.products`/`counts.customers` read off
+`operational_metrics.inventory` rather than re-querying, so the two can never
+quote different numbers for one store (A-144).
+
+Access is `permission:view_platform_data`, not super_admin only: money
+(`revenue`, `business_metrics`, `recent_transactions`, `overview` amounts and
+`overview.stock_at_cost`) goes to super_admin only, and `sync_state` only to
+callers with `view_platform_health`. `counts.stock_value` and
+`operational_metrics.stock_value` still go to every caller; they are kept for
+one release for older admin bundles, then gated (O1, Phase 6).
+
+**`overview` (Phase 6, `StoreOverview\StoreSalesOverview`).** The Overview
+tab's numbers and chart: `timezone`, `as_of` (= `operating_status.contact_at`),
+`today {count, amount?}`, `last_30 {count, amount?, average?}`,
+`all_time {count, amount?, first_sale_at}`, `stock_at_cost?`, `daily`
+(30 store-local days, zero-filled, today last), `monthly` (6 months, current
+last) and `count_change_pct` (sale counts vs the 30 days before; null when
+that period had none). Amount keys are present only for super_admin and are
+raw numbers in the store currency. Sales come from
+`StoreOperatingStatus::salesQuery()`, so legacy null-store sales count only
+for the owner's oldest store, the same rule as the list's `sales_30d_count`;
+`last_30` is the same rolling `store_status.sales_count_days` window, so the
+two agree except for the snapshot's up-to-an-hour lag. The daily bars are
+calendar days and `last_30` is a rolling 30×24h, so the bars don't sum
+exactly to it; that is intended, not a second definition to reconcile. Days
+use `StoreOperatingStatus::timezone()` (the currency's zone while the store
+is still UTC, O13). It runs four queries: one with conditional sums for the
+windows, one all-time, one `GROUP BY` day and one `GROUP BY` month.
+`App\Support\LocalDaySql::date()` is `DATE()` over a zone's **current** UTC
+offset for every row (no driver converts per-row portably), so it only
+disagrees for rows on the other side of a DST switch; `activeDays()` uses it
+too. `registered_at` is the ISO `created_at`, beside the legacy `M d, Y`
+string. `operational_metrics.stock_activity.adjustments` /
+`adjustments_last_window` count only `movement_type = 'adjustment'`;
+`movements` still counts every type. Covered by
+`tests/Feature/Admin/AdminStoreOverviewTest.php`.
 
 `operational_metrics.last_active_at`/`last_active_human` name a timestamp;
 `last_active_by` (`AdminStoreOperationalMetricsService::lastActive()`) names
@@ -540,7 +578,9 @@ the person behind it. The three candidate signals (`stores.last_sync_at`,
 the latest sale's `cashier_id`, the latest `activity_logs.user_id`) already
 disagree on who acted, so the method takes the most recent of the three and
 resolves *that one's* actor — a sync has no actor, so it reports "Device
-sync" instead of a name.
+sync" instead of a name. `active_sessions` counts live tokens only: an
+expired token is not a session, and the admin's own `Impersonation Token`
+and rotated till tokens are platform activity, not the store's.
 
 `operationalMetrics()`/`businessMetrics()` are split across two services
 (`AdminStoreOperationalMetricsService`/`AdminStoreMetricsService`) purely

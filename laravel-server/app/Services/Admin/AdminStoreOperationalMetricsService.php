@@ -10,13 +10,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Operational metrics (inventory, stock value, sync health, "last active")
- * for one store, behind the admin panel's Store Details page. Split out of
- * AdminStoreMetricsService once that class also hit the repo's file-size
- * rule — see laravel-server/AGENTS.md for the business/operational split
- * and the "last_active_by" design this class's lastActive() implements.
- */
 class AdminStoreOperationalMetricsService
 {
     use ResolvesDeviceLabels;
@@ -55,6 +48,8 @@ class AdminStoreOperationalMetricsService
                     $store->id,
                     now()->subDays(self::RECENT_WINDOW_DAYS),
                 ),
+                'adjustments' => $this->countScoped('stock_movements', $store->id, null, 'adjustment'),
+                'adjustments_last_window' => $this->countScoped('stock_movements', $store->id, now()->subDays(self::RECENT_WINDOW_DAYS), 'adjustment'),
                 'audits' => $this->countScoped('stock_audits', $store->id),
                 'audits_last_window' => $this->countScoped(
                     'stock_audits',
@@ -73,8 +68,6 @@ class AdminStoreOperationalMetricsService
         ];
     }
 
-    // See laravel-server/AGENTS.md ("Admin: owner vs. staff accounts...")
-    // for why this resolves an actor per winning signal, not just a time.
     private function lastActive(Store $store): array
     {
         $lastSale = $this->businessMetrics->salesQuery($store)
@@ -123,11 +116,6 @@ class AdminStoreOperationalMetricsService
         ];
     }
 
-    /**
-     * Live sessions only: an expired token is not a session, and the
-     * admin panel's own impersonation token (AdminStoreService::
-     * impersonate) is platform activity, not the store's.
-     */
     private function activeSessionCount(array $userIds): int
     {
         if ($userIds === [] || ! Schema::hasTable('personal_access_tokens')) {
@@ -143,9 +131,6 @@ class AdminStoreOperationalMetricsService
             ->count();
     }
 
-    // stock_batches.store_id is not authoritative; scoped via
-    // product_id -> products.store_id instead. See laravel-server/AGENTS.md
-    // and docs/KNOWN_BUGS.md A-145 for why and its remaining limits.
     private function stockValueRaw(Store $store): float
     {
         if (! Schema::hasTable('stock_batches')) {
@@ -163,7 +148,7 @@ class AdminStoreOperationalMetricsService
         return (float) $total;
     }
 
-    private function countScoped(string $table, string $storeId, ?Carbon $since = null): int
+    private function countScoped(string $table, string $storeId, ?Carbon $since = null, ?string $movementType = null): int
     {
         if (! Schema::hasTable($table)) {
             return 0;
@@ -179,7 +164,7 @@ class AdminStoreOperationalMetricsService
             $query->where('created_at', '>=', $since);
         }
 
-        return (int) $query->count();
+        return (int) $query->when($movementType, fn ($q) => $q->where('movement_type', $movementType))->count();
     }
 
     private function syncHealth(Store $store): string
@@ -197,8 +182,6 @@ class AdminStoreOperationalMetricsService
         };
     }
 
-    // Clamps a clock-skewed device's future-dated push; see
-    // laravel-server/AGENTS.md ("operationalMetrics()/businessMetrics()...").
     public function clampToNow(string|Carbon|null $value): ?Carbon
     {
         if ($value === null) {

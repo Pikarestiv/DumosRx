@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Services\Admin\StoreList\PhoneSearch;
 use App\Services\Admin\StoreList\PlanSummary;
+use App\Services\Admin\StoreOverview\StoreSalesOverview;
 use App\Services\Admin\StoreStatus\StoreOperatingStatus;
 use App\Services\Admin\StoreStatus\StoreSyncState;
 use App\Services\Storefront\StorefrontEntitlements;
@@ -19,16 +20,6 @@ use App\Support\CurrencyTotals;
 use App\Support\StorefrontLocales;
 use App\Support\StorefrontThemes;
 
-/**
- * The single-store payload behind the admin panel's Store Details page.
- * Deliberately separate from AdminStoreService (which owns the fleet list
- * and the write actions) so neither file grows past the repo's file-size
- * rule, and so the detail payload can evolve without touching the list.
- *
- * It does not embed the store's staff list: that comes from
- * GET /admin/users?account_type=staff&store_id=..., the same endpoint the
- * owner's profile dialog uses, so one filter serves both surfaces.
- */
 class AdminStoreDetailService
 {
     use ResolvesDeviceLabels;
@@ -44,6 +35,7 @@ class AdminStoreDetailService
         private StorefrontEntitlements $entitlements,
         private StoreSyncState $syncState,
         private StoreOperatingStatus $operatingStatus,
+        private StoreSalesOverview $salesOverview,
     ) {}
 
     public function getStoreDetail(string $storeId, bool $includeRevenue = false, bool $includeSyncState = false): ?array
@@ -64,6 +56,8 @@ class AdminStoreDetailService
         $operationalMetrics = $this->operationalMetricsService->operationalMetrics($store);
         $syncInputs = $this->syncState->inputs($store);
         $syncState = $this->syncState->forStore($store, $syncInputs);
+
+        $operatingStatus = $this->operatingStatus->forStore($store, $syncInputs, $syncState);
 
         if ($includeSyncState) {
             $operationalMetrics['sync_state'] = $syncState;
@@ -87,6 +81,7 @@ class AdminStoreDetailService
             'suspension_reason' => $store->suspension_reason,
             'is_demo' => (bool) $store->is_demo,
             'created_at' => $store->created_at?->format('M d, Y'),
+            'registered_at' => $store->created_at?->toIso8601String(),
             'owner' => $this->ownerPayload($owner),
             'owner_whatsapp' => PhoneSearch::international(filled($owner?->phone) ? $owner->phone : $store->phone, $store->currency ?: CurrencyTotals::FALLBACK_CURRENCY),
             'subscription' => $this->subscriptionPayload($owner),
@@ -146,7 +141,8 @@ class AdminStoreDetailService
             'deletion_reason' => $store->deletion_reason,
             'counts' => $this->countsPayload($store, $operationalMetrics),
             'operational_metrics' => $operationalMetrics,
-            'operating_status' => $this->operatingStatus->forStore($store, $syncInputs, $syncState),
+            'operating_status' => $operatingStatus,
+            'overview' => $this->salesOverview->forStore($store, $operatingStatus['contact_at'], $includeRevenue, (float) $operationalMetrics['stock_value_raw']),
             'recent_activity' => $this->recentActivity($store->id),
         ];
 
@@ -228,14 +224,6 @@ class AdminStoreDetailService
         return $subscription->status === 'active' && $subscription->end_date->isPast() && ! $governs ? 'expired' : $subscription->status;
     }
 
-    /**
-     * A-144: 'products'/'customers' here used to read DB::table()->where()
-     * directly, with no deleted_at filter — disagreeing by exactly the
-     * soft-deleted row count with operational_metrics.inventory, which does
-     * filter it. Reads straight off the already-computed $operationalMetrics
-     * instead of re-querying, so the two can never again quote two
-     * different counts for the same store.
-     */
     private function countsPayload(Store $store, array $operationalMetrics): array
     {
         return [

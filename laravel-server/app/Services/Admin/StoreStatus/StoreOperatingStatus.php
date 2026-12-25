@@ -60,6 +60,11 @@ class StoreOperatingStatus
         return ['count' => (int) ($row->sales_count ?? 0), 'amount' => (float) ($row->amount ?? 0)];
     }
 
+    public function salesQuery(Store $store): Builder
+    {
+        return $this->sales($store, now());
+    }
+
     public function timezone(Store $store): string
     {
         return $store->timezone && $store->timezone !== 'UTC'

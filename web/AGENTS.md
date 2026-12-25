@@ -946,6 +946,23 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   `useAdminSubscriptionLifecycle` call and passes the payload down to both the
   figures and the tabs — one query, not two. While it is loading, labels render
   bare: a count of zero is a fact, an absent payload is not.
+- **Start choice and End trial (DEC-032).** `SharedActivatePlanDialog` takes a
+  `target` (`{kind, id}`) and calls `onConfirm` with one `ActivatePlanInput`
+  object. It loads `usePlanSchedule(target)` (`lib/api/admin-hooks-plan-schedule.ts`)
+  for the Start select ("Now" / "After the current plan ends (DD/MM/YYYY HH:mm)"),
+  disables the queue option with no current plan, and disables confirming while
+  the schedule is loading or a plan is already queued (the server refuses it).
+  The whole form resets each time it opens or its target changes, so a choice
+  made for one account never carries into the next. `EndTrialDialog` is a
+  `ConfirmDialog` with `closeOnConfirm={false}`: it stays open and disabled
+  while the request runs, closes on success and stays open on a failure (the
+  toast explains). It reads `trial` and `covered_after_trial_until` from the
+  schedule, so it says a queued plan starts now, or moves up to start when the
+  other covering plan ends, or that the other plan keeps running, rather than
+  promising Free. It is offered from the store menu, the store detail page and
+  the user menu only when `on_trial` is true, and from the trials worklist,
+  all behind `grant_trials`. The store detail card shows
+  `subscription.scheduled` as "Scheduled Next".
 - **Changing the day window resets paging.** A paginated list whose filter
   changes under it keeps asking for a page that no longer exists, and the panel
   then renders "Nothing needs attention here" over a bucket that has entries.
@@ -2401,8 +2418,8 @@ which is false on Pro.
 - **Plan editor.** `plan-tier-card.tsx` binds "Online Storefront" to `store_url`,
   the single storefront key; `ecommerce` is no longer shown or edited but stays
   in stored data (`TierFeatures.ecommerce?`) for old till bundles. The pricing
-  copy (`subscription-plans.ts`, `pricing-section.tsx`) reads `store_url` and
-  describes the Pro and Enterprise storefronts.
+  copy (`subscription-plans.ts`, and the landing page's `lib/landing/plan-receipts.ts`)
+  reads `store_url` and describes the Pro and Enterprise storefronts.
 - **Pro presets.** `StorefrontProPresetsCard` (Platform Settings > Billing, under
   the plan config; super admin only, as the whole settings page is) lists every
   preset with a checkbox and how many Pro storefronts use it
@@ -2454,6 +2471,95 @@ which is false on Pro.
   `storefront-payment-ways.test.ts`, `storefront-metadata-payment.test.ts`,
   `admin-storefront-opt-in-status.test.tsx`,
   `storefront-themes.test.ts` (server `CLASSIC_IDS` + `PRESET_IDS` pinned to the web lists).
+
+## Marketing landing page (redesign, 2026-12-25)
+
+`app/page.tsx` is a server component that composes one responsive page from
+`components/landing/*` (one file per section). The approved designs and brief
+live in `refs/DumosRx-landing-page/` (`brief.md` is authoritative). The page is
+light only (no `ModeToggle`; the root sets `bg-white` and `scheme-light`, so a
+dark system theme does not bleed in) and uses only the brief's colours, exposed
+as Tailwind tokens in `app/globals.css`: `lp-blue`, `lp-deep`, `lp-ink`,
+`lp-tint`, plus `lp-cutis` and `lp-divamax` for the two store cards only. Tints
+and muted text are opacity steps of those tokens (`text-lp-ink/70`), never new
+hex values. The hero switches to two columns at the `lp-wide` breakpoint
+(70rem); `lp-xwide` (83.125rem) bounds the range where the demo hides its two
+extra tiles. Arbitrary `min-[...]` breakpoints sort before the named ones in
+Tailwind v4 and lose to `sm:`, which is why these are named tokens.
+
+- **Plan names** are Free, Starter, Pro and Enterprise everywhere; no "Most
+  popular" badge.
+- **Pricing renders in the first HTML.** `buildLandingPricing()`
+  (`lib/landing/plan-receipts.ts`) turns a `subscription_plans` config into four
+  receipts with the same six lines in the same order (devices = `limits.stores`,
+  staff, online backup from `cloud_sync` + `limits.sync_interval`, online store
+  from `store_url` + `storefront_entitlements`, phone app from
+  `mobile_app ?? mobile_access`, prescriptions + expenses; `mobile_access` is the
+  stored seed's phone-app key on Free/Starter/Pro, and the till's
+  `use-feature-gate.ts` likewise reads `mobile_app` first, then it). With no config it uses
+  `LANDING_PLAN_DEFAULTS` (`lib/landing/plan-defaults.ts`), which mirrors
+  `laravel-server/database/seeders/data/subscription_plans.json` and
+  `config/storefront_entitlements.php`; `landing-plan-receipts.test.ts` reads
+  both files and fails when they drift. `useLandingPricing()` then fetches the
+  public `GET /system-configs/subscription_plans` and re-renders only if the live
+  config differs. A failed fetch keeps the build-time receipts (they are already
+  in the HTML) rather than showing an error. Inactive tiers are dropped. A
+  sync interval of 0 (Enterprise) reads "15 minutes or less" until the instant
+  mode is confirmed for marketing. Starter's store line stays "None" until a
+  super admin turns `store_url` on for Starter. Billing is per account
+  (`SubscriptionController` charges the tier price once), so no line says "per shop".
+- **Hero demo** (`components/landing/pos-demo*.tsx`, `hooks/use-pos-demo.ts`,
+  reducer in `lib/landing/pos-demo.ts`) is front end only: no API calls, nothing
+  stored. It starts offline with three products and two saved sales; Charge
+  queues a slip; turning the network on shows "Sending N sales", slides the slips
+  away after `SEND_DELAY_MS` + `SLIDE_OUT_MS`, then "Up to date". At most three
+  slips show while the sentence keeps the full count. Reduced motion skips the
+  slide step and CSS transitions.
+- **Loading.** Inter latin comes from `app/layout.tsx`; the page adds the
+  latin-ext subset (`app/fonts/inter-latin-ext-wght-normal.woff2`, needed for
+  ₦) through its own `localFont` variable `--font-inter-ext`, listed first in
+  `.landing`'s font stack. Store and stock images are WebP at displayed size in
+  `public/images/landing/` and lazy-load; the stock screenshot is a plain `<img>`
+  with a 1x/2x `srcSet` because `next/image` drops `srcSet` under the
+  unoptimized static export.
+- **Smartsupp** never loads on `/` (it competes with WhatsApp and covers phone
+  buttons). `SmartSuppWidget` skips script injection on `/` and on the whole
+  `/admin` tree: third-party JS on the same origin as a super_admin session
+  could hook fetch/XHR and read the bearer header, and once the loader is in the
+  document it cannot be unloaded, so the guard sits in the effect, not only the
+  render path. A soft navigation from a public page into `/admin` or `/` can
+  leave an already-running widget behind; the injected CSS hides it there. The
+  widget names the signed-in user and clears the identity on sign-out so agents
+  see no stale data.
+- **Server Config** (`ServerSelector`) stays in the header and hides itself in
+  production builds.
+- Links: WhatsApp sales number and paths come from `lib/landing/links.ts`
+  (`NEXT_PUBLIC_SALES_WHATSAPP_URL` overrides the wa.me link); store cards link
+  to `/s/{slug}/`; counter situations link to their `/guides/{slug}/` pages.
+- **Copy derived from the plan config.** The trial length in the pricing lead,
+  `TrialFinePrint`, the questions ("What happens after N days?") and the closing
+  line comes from `useLandingPricing().trialDays`. The page metadata and the
+  first paint of the static HTML use the build-time plan defaults
+  (`LANDING_PLAN_DEFAULTS` via `buildLandingPricing()`); in the browser the
+  copy refreshes from `GET /system-configs/subscription_plans`, but the
+  metadata stays at the build-time values until the next build. The yearly
+  tab label is `yearlySaving()`: "N months free" only when every paid plan's
+  `price_monthly * 12 - price_yearly` is the same whole number of months,
+  otherwise "save up to X%" (the largest saving, rounded down), and plain
+  "Yearly" when nothing is saved.
+- **Questions.** Phones get a button per question (`aria-expanded`, tap to
+  open). From `sm` up the button is `display: none` and a plain copy of the
+  question sits in the `h3`, with every answer shown, so there is no focusable
+  control that does nothing.
+- **Footer year** is `CurrentYear` (`useSyncExternalStore`): the static HTML
+  carries the build year as the server snapshot and the browser swaps in the
+  current year after hydration, with no mismatch warning.
+- Coverage: `landing-plan-receipts.test.ts`, `landing-pricing-section.test.tsx`,
+  `landing-pos-demo.test.ts`, `landing-pos-demo-component.test.tsx`,
+  `landing-questions-section.test.tsx`, `landing-footer-year.test.tsx`.
+- Outstanding before launch: the brief's "Before it goes live" list (owner
+  approvals of the Cynthia/Favour copy, photos, the live product count for
+  Cutis, the original white logo file, analytics events).
 
 ## Storefront tile icons (2026-11-16)
 

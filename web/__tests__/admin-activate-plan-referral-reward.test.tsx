@@ -23,7 +23,7 @@ function UsersActivatePlan() {
       open
       onOpenChange={() => {}}
       targetName={bola.name}
-      referralTarget={{ kind: "users", id: bola.id }}
+      target={{ kind: "users", id: bola.id }}
       onConfirm={actions.handleActivatePlan}
       isPending={actions.isActivatingPlan}
     />
@@ -60,7 +60,7 @@ describe("manual activation can award the referrer's reward", () => {
     await waitFor(() => expect(activateCall()).toBeDefined());
     expect(activateCall()?.[1]).toEqual({
       method: "POST",
-      body: { plan: "pro", billing_cycle: "monthly", amount: 8500, reference: undefined, award_referral_reward: true },
+      body: { plan: "pro", billing_cycle: "monthly", amount: 8500, reference: undefined, award_referral_reward: true, start: "now" },
     });
   });
 

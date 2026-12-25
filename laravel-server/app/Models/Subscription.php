@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,46 @@ class Subscription extends Model
         'end_date' => 'datetime',
         'is_trial' => 'boolean',
     ];
+
+    public const SCHEDULED = 'scheduled';
+
+    /** @param Builder<Subscription> $query */
+    public function scopeInEffect(Builder $query): void
+    {
+        $query->whereIn('status', ['active', self::SCHEDULED])->where('start_date', '<=', now());
+    }
+
+    /** @param Builder<Subscription> $query */
+    public function scopeNotYetStarted(Builder $query): void
+    {
+        $query->where('status', self::SCHEDULED)->where('start_date', '>', now());
+    }
+
+    /** @param Builder<Subscription> $query */
+    public function scopeExcludingNotYetStarted(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->where('status', '!=', self::SCHEDULED)->orWhere('start_date', '<=', now()));
+    }
+
+    /** @param Builder<Subscription> $query */
+    public function scopeActiveTrial(Builder $query): void
+    {
+        $query->where('status', 'active')->where('is_trial', true)->where('end_date', '>', now());
+    }
+
+    public function isNotYetStarted(): bool
+    {
+        return $this->status === self::SCHEDULED && $this->start_date->isFuture();
+    }
+
+    public static function activateDue(?string $userId = null): int
+    {
+        return static::query()
+            ->where('status', self::SCHEDULED)
+            ->where('start_date', '<=', now())
+            ->when($userId, fn (Builder $q) => $q->where('user_id', $userId))
+            ->update(['status' => 'active']);
+    }
 
     /**
      * @return BelongsTo<User, $this>

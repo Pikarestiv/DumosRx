@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { DetailCard, DeviceIdValue, Field } from "./store-detail-primitives";
 import { StoreOwnerEditDialog } from "./store-owner-edit-dialog";
 import { StoreProfileEditDialog } from "./store-profile-edit-dialog";
@@ -155,6 +156,18 @@ export function StoreSubscriptionCard({ store }: { store: AdminStoreDetail }) {
             value={subscription.days_remaining != null ? `${subscription.days_remaining} days` : null}
           />
           <Field label="Lifetime Revenue" value={store.revenue} />
+          {subscription.scheduled ? (
+            <Field
+              label="Scheduled Next"
+              value={
+                <span className="capitalize">
+                  {subscription.scheduled.plan} from {formatDateSafe(subscription.scheduled.start_date, "dd/MM/yyyy HH:mm")} to{" "}
+                  {formatDateSafe(subscription.scheduled.end_date, "dd/MM/yyyy HH:mm")}
+                  <Badge className="ml-2 bg-indigo-600 hover:bg-indigo-700">Scheduled</Badge>
+                </span>
+              }
+            />
+          ) : null}
         </div>
       ) : (
         <p className="text-sm font-medium text-slate-500">

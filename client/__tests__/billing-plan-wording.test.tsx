@@ -36,6 +36,23 @@ describe("plan status card", () => {
     expect(screen.getByText("Current plan")).toBeTruthy();
   });
 
+  it("names the queued plan and its start instead of asking a trial user to subscribe", () => {
+    render(
+      <SubscriptionStatusAlert
+        subStatus={status({
+          plan: "pro",
+          is_trial: true,
+          days_remaining: 3,
+          scheduled: { plan: "enterprise", starts_at: "2027-01-10T13:30:00+00:00", expires_at: "2027-02-10T13:30:00+00:00" },
+        })}
+        onSubscribe={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Your Enterprise plan starts on 10\/01\/2027 02:30 PM, when this one ends/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("never offers to subscribe to the Free plan", () => {
     render(<SubscriptionStatusAlert subStatus={status({ status: "inactive", plan: "free" })} onSubscribe={vi.fn()} />);
     expect(screen.queryByRole("button")).toBeNull();

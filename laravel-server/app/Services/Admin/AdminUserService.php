@@ -11,7 +11,6 @@ use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\Support\ListSortResolver;
-use App\Services\Referral\ReferralRewardService;
 use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -202,7 +201,9 @@ class AdminUserService
             $query->orderBy('users.id');
         }
 
-        $paginator = $query->with(['store', 'employerStore', 'userRole'])->paginate(10, ['*'], 'page', $filters->page);
+        $paginator = $query->with(['store', 'employerStore', 'userRole'])
+            ->withExists(['subscriptions as on_trial' => fn ($q) => $q->activeTrial()])
+            ->paginate(10, ['*'], 'page', $filters->page);
 
         $latestDeviceByUser = $this->deviceService->latestDevicePerUser(
             collect($paginator->items())->pluck('id'),
@@ -233,6 +234,7 @@ class AdminUserService
                     'store' => $user->displayStore ? $user->displayStore->name : 'Platform Admin',
                     'store_id' => $user->displayStore?->id,
                     'is_store_owner' => $user->store !== null,
+                    'on_trial' => (bool) $user->getAttribute('on_trial'),
                     'lastActive' => $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never',
                     'status' => $user->is_active ? 'Active' : 'Inactive',
                     'joinedAt' => $user->created_at->format('M d, Y'),
@@ -262,6 +264,7 @@ class AdminUserService
             $user = User::findOrFail($userId);
 
             $resolvedEndDate = $this->resolveTrialEndDate($durationString, $endDate);
+            app(AdminPlanScheduleService::class)->assertNothingScheduled($user);
 
             // Refuse to silently discard remaining time on an existing
             // active (non-trial) subscription that runs past what this
@@ -308,71 +311,24 @@ class AdminUserService
         });
     }
 
-    /**
-     * User-scoped counterpart of AdminStoreService::activatePaidPlan() -
-     * manually activates a paid (non-trial) subscription for a payment
-     * settled outside the automated checkout flow (e.g. bank transfer).
-     */
-    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false)
+    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, string $start = AdminPlanScheduleService::START_NOW)
     {
-        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward) {
+        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start) {
             $user = User::findOrFail($userId);
 
-            $endDate = $billingCycle === 'yearly' ? now()->addYear() : now()->addMonth();
-
-            // Same guard as grantUserTrial(): don't let manually activating
-            // a new paid plan silently expire an existing active
-            // subscription that runs further into the future.
-            $wouldShortenExisting = $user->subscriptions()
-                ->where('status', 'active')
-                ->where('end_date', '>', $endDate)
-                ->exists();
-
-            if ($wouldShortenExisting) {
-                throw new \Exception('User already has an active subscription that extends beyond this billing cycle. Activating this plan would shorten their remaining paid time; extend or cancel it first.');
-            }
-
-            $user->subscriptions()->where('status', 'active')->update(['status' => 'expired']);
-
-            $subscription = \App\Models\Subscription::create([
-                'user_id' => $user->id,
-                'plan_name' => strtolower($plan),
-                'start_date' => now(),
-                'end_date' => $endDate,
-                'status' => 'active',
-                'is_trial' => false,
-                'license_key' => 'DRX-'.strtoupper(Str::random(12)),
-            ]);
-
-            \App\Models\PaymentTransaction::create([
-                'subscription_id' => $subscription->id,
-                'provider' => 'bank_transfer',
-                'provider_reference' => $reference ?: 'MANUAL-'.strtoupper(Str::random(10)),
-                'amount' => $amount,
-                'currency' => 'NGN',
-                'status' => 'success',
-                'metadata' => [
-                    'plan_name' => ucfirst($plan),
-                    'billing_cycle' => $billingCycle,
-                    'recorded_by' => Auth::id(),
-                    'user_id' => $user->id,
-                ],
-            ]);
-
-            if ($awardReferralReward) {
-                app(ReferralRewardService::class)->award($user, $subscription, (float) $amount, ucfirst($plan));
-            }
+            $schedule = app(AdminPlanScheduleService::class);
+            $subscription = $schedule->activatePaidPlan($user, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, ['user_id' => $user->id], 'User');
 
             ActivityLog::create([
                 'user_id' => Auth::id(),
                 'action' => 'ACTIVATE_PAID_PLAN',
-                'description' => "Activated {$plan} plan ({$billingCycle}) for user {$user->email} ({$user->id}) via bank transfer".($reference ? ", ref {$reference}" : ''),
+                'description' => "Activated {$plan} plan ({$billingCycle}) for user {$user->email} ({$user->id}) via bank transfer".($reference ? ", ref {$reference}" : '').$schedule->activationLogSuffix($subscription),
             ]);
 
             $this->notifyUser(
                 $user->id,
-                'Your '.ucfirst($plan)." plan has been activated, valid until {$endDate->format('d/m/Y')}.",
-                'Subscription Activated'
+                $schedule->activationMessage($subscription),
+                $subscription->status === \App\Models\Subscription::SCHEDULED ? 'Subscription Scheduled' : 'Subscription Activated'
             );
 
             return true;

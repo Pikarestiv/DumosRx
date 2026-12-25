@@ -75,15 +75,20 @@ class SubscriptionService
      */
     public function resolveEffectiveSubscription(User $owner): ?Subscription
     {
-        $sub = $owner->subscriptions()->where('status', 'active')->where('end_date', '>', now())->latest()->first();
+        $sub = $owner->subscriptions()->inEffect()->where('end_date', '>', now())->latest()->first();
 
         if (! $sub) {
             $systemConfig = SystemConfig::getVal('subscription_plans', []);
             $graceDays = $systemConfig['grace_period_days'] ?? 1;
-            $sub = $owner->subscriptions()->where('status', 'active')->where('is_trial', false)->where('end_date', '>', now()->subDays($graceDays))->latest()->first();
+            $sub = $owner->subscriptions()->inEffect()->where('is_trial', false)->where('end_date', '>', now()->subDays($graceDays))->latest()->first();
         }
 
         return $sub;
+    }
+
+    public function scheduledSubscription(User $owner): ?Subscription
+    {
+        return $owner->subscriptions()->notYetStarted()->orderBy('start_date')->first();
     }
 
     /**

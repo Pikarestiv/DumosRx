@@ -28,6 +28,7 @@ import { UserTable } from "@/components/admin/users/user-table";
 import { useUserPlanActions } from "@/components/admin/users/use-user-plan-actions";
 import { SharedGrantTrialDialog } from "@/components/admin/shared-grant-trial-dialog";
 import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-plan-dialog";
+import { EndTrialDialog } from "@/components/admin/end-trial-dialog";
 import { UserPagination } from "@/components/admin/users/user-pagination";
 import { BulkNotifyDialog } from "@/components/admin/users/bulk-notify-dialog";
 import type { AdminAccountType, AdminUser } from "@/lib/types/admin";
@@ -112,6 +113,8 @@ function GlobalUsersDirectoryContent() {
     setIsTrialDialogOpen,
     isActivatePlanDialogOpen,
     setIsActivatePlanDialogOpen,
+    isEndTrialDialogOpen,
+    setIsEndTrialDialogOpen,
     handleGrantTrial,
     handleActivatePlan,
     isGrantingTrial,
@@ -196,6 +199,7 @@ function GlobalUsersDirectoryContent() {
               setIsDeleteDialogOpen={setIsDeleteDialogOpen}
               setIsTrialDialogOpen={setIsTrialDialogOpen}
               setIsActivatePlanDialogOpen={setIsActivatePlanDialogOpen}
+              setIsEndTrialDialogOpen={setIsEndTrialDialogOpen}
             />
           </div>
 
@@ -255,9 +259,17 @@ function GlobalUsersDirectoryContent() {
         open={isActivatePlanDialogOpen}
         onOpenChange={setIsActivatePlanDialogOpen}
         targetName={selectedUser?.name}
-        referralTarget={selectedUser ? { kind: "users", id: selectedUser.id } : null}
+        target={selectedUser ? { kind: "users", id: selectedUser.id } : null}
         onConfirm={handleActivatePlan}
         isPending={isActivatingPlan}
+      />
+
+      <EndTrialDialog
+        open={isEndTrialDialogOpen}
+        onOpenChange={setIsEndTrialDialogOpen}
+        target={selectedUser ? { kind: "users", id: selectedUser.id } : null}
+        targetName={selectedUser?.name}
+        onEnded={() => void refetch()}
       />
 
       <BulkNotifyDialog

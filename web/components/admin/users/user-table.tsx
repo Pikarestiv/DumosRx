@@ -10,7 +10,8 @@ import {
   Trash2,
   AlertTriangle,
   Gift,
-  BadgeCheck
+  BadgeCheck,
+  TimerOff
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +50,7 @@ interface UserTableProps {
   setIsDeleteDialogOpen: (val: boolean) => void;
   setIsTrialDialogOpen: (val: boolean) => void;
   setIsActivatePlanDialogOpen: (val: boolean) => void;
+  setIsEndTrialDialogOpen?: (val: boolean) => void;
 }
 
 export function UserTable({
@@ -64,7 +66,8 @@ export function UserTable({
   setIsReactivateDialogOpen,
   setIsDeleteDialogOpen,
   setIsTrialDialogOpen,
-  setIsActivatePlanDialogOpen
+  setIsActivatePlanDialogOpen,
+  setIsEndTrialDialogOpen
 }: UserTableProps) {
   const { user: viewerUser } = useAdminAuthStore();
   const canSendNotifications = checkHasPermission(viewerUser, "send_notifications");
@@ -232,6 +235,19 @@ export function UserTable({
                     >
                       <BadgeCheck className="h-4 w-4 text-emerald-500" />
                       Activate Paid Plan
+                    </DropdownMenuItem>
+                  )}
+
+                  {canGrantTrials && user.on_trial && setIsEndTrialDialogOpen && (
+                    <DropdownMenuItem
+                      className="rounded-xl px-3 py-2.5 cursor-pointer gap-3 font-bold"
+                      onClick={() => {
+                        setSelectedUser(user);
+                        setIsEndTrialDialogOpen(true);
+                      }}
+                    >
+                      <TimerOff className="h-4 w-4 text-rose-500" />
+                      End Free Trial
                     </DropdownMenuItem>
                   )}
 

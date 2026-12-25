@@ -18,6 +18,7 @@ export interface AdminUser {
   /** True only when the account OWNS a store (stores.user_id), as opposed to
    * working at one (users.store_id). See `AdminAccountType`. */
   is_store_owner?: boolean;
+  on_trial?: boolean;
   lastActive?: string;
   joinedAt?: string;
   status: string;

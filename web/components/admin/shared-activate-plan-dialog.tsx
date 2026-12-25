@@ -19,23 +19,21 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { ActivatePlanReferralReward } from "@/components/admin/activate-plan-referral-reward";
+import { ActivatePlanStartField } from "@/components/admin/activate-plan-start-field";
+import { useReferralRewardPreview } from "@/lib/api/admin-hooks-referrals";
 import {
-  useReferralRewardPreview,
-  type ReferralRewardTarget,
-} from "@/lib/api/admin-hooks-referrals";
+  usePlanSchedule,
+  type ActivatePlanInput,
+  type PlanStart,
+  type PlanTarget,
+} from "@/lib/api/admin-hooks-plan-schedule";
 
 interface SharedActivatePlanDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   targetName?: string;
-  referralTarget?: ReferralRewardTarget | null;
-  onConfirm: (
-    plan: string,
-    billingCycle: string,
-    amount: number,
-    reference: string | undefined,
-    awardReferralReward: boolean,
-  ) => void;
+  target?: PlanTarget | null;
+  onConfirm: (input: ActivatePlanInput) => void;
   isPending: boolean;
 }
 
@@ -43,7 +41,7 @@ export function SharedActivatePlanDialog({
   open,
   onOpenChange,
   targetName,
-  referralTarget = null,
+  target = null,
   onConfirm,
   isPending,
 }: SharedActivatePlanDialogProps) {
@@ -52,20 +50,37 @@ export function SharedActivatePlanDialog({
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [awardReferralReward, setAwardReferralReward] = useState(false);
-  const rewardPreview = useReferralRewardPreview(open ? referralTarget : null);
+  const [start, setStart] = useState<PlanStart>("now");
+  const formKey = open ? `${target?.kind}:${target?.id}` : null;
+  const [seenFormKey, setSeenFormKey] = useState(formKey);
+  if (formKey !== seenFormKey) {
+    setSeenFormKey(formKey);
+    if (formKey !== null) {
+      setPlan("pro");
+      setBillingCycle("monthly");
+      setAmount("");
+      setReference("");
+      setAwardReferralReward(false);
+      setStart("now");
+    }
+  }
+  const rewardPreview = useReferralRewardPreview(open ? target : null);
+  const schedule = usePlanSchedule(open ? target : null);
+  const isAlreadyScheduled = !!schedule.data?.scheduled;
 
   const amountValue = Number(amount);
   const isAmountValid = amount.trim() !== "" && !Number.isNaN(amountValue) && amountValue >= 0;
 
   const handleConfirm = () => {
-    if (!isAmountValid) return;
-    onConfirm(
+    if (!isAmountValid || isAlreadyScheduled || schedule.isLoading) return;
+    onConfirm({
       plan,
       billingCycle,
-      amountValue,
-      reference.trim() || undefined,
-      awardReferralReward && rewardPreview.data?.eligible === true,
-    );
+      amount: amountValue,
+      reference: reference.trim() || undefined,
+      awardReferralReward: awardReferralReward && rewardPreview.data?.eligible === true,
+      start: schedule.data?.current ? start : "now",
+    });
   };
 
   return (
@@ -108,6 +123,14 @@ export function SharedActivatePlanDialog({
               </SelectContent>
             </Select>
           </div>
+          {target && (
+            <ActivatePlanStartField
+              schedule={schedule.data}
+              isLoading={schedule.isLoading}
+              value={start}
+              onValueChange={setStart}
+            />
+          )}
           <div className="grid gap-3">
             <Label>Amount Paid (₦)</Label>
             <Input
@@ -130,7 +153,7 @@ export function SharedActivatePlanDialog({
               onChange={(e) => setReference(e.target.value)}
             />
           </div>
-          {referralTarget && (
+          {target && (
             <ActivatePlanReferralReward
               preview={rewardPreview.data}
               isLoading={rewardPreview.isLoading}
@@ -152,12 +175,12 @@ export function SharedActivatePlanDialog({
           <Button
             onClick={handleConfirm}
             className="rounded-xl h-11 bg-indigo-600 hover:bg-indigo-700 text-white"
-            disabled={isPending || !isAmountValid}
+            disabled={isPending || !isAmountValid || isAlreadyScheduled || schedule.isLoading}
           >
             {isPending ? (
               <Loader2 className="h-4 w-4 animate-spin mr-2" />
             ) : null}
-            Activate Plan
+            {start === "after_current" && schedule.data?.current ? "Schedule Plan" : "Activate Plan"}
           </Button>
         </DialogFooter>
       </DialogContent>

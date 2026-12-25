@@ -44,6 +44,7 @@ export interface AdminStoreSummary {
   owner: string;
   email?: string;
   plan: string;
+  on_trial?: boolean;
   /** The store's real account-state column (Active/Suspended) — the same
    * meaning everywhere this type is used (Store Fleet list, View Store
    * Details, and the dashboard's Recent Stores widget). */

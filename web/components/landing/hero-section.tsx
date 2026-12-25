@@ -1,67 +1,36 @@
-"use client";
-
-import Image from "next/image";
-import { WEB_APP_DASHBOARD_URL, getAppURL } from "@/lib/constants";
-import { Button } from "@/components/ui/button";
+import { MessageCircle } from "lucide-react";
+import { REGISTER_PATH, SALES_WHATSAPP_URL } from "@/lib/landing/links";
+import { LandingButton } from "./landing-button";
+import { PosDemo } from "./pos-demo";
+import { TrialFinePrint } from "./trial-fine-print";
 
 export function HeroSection() {
   return (
-    <section className="relative pt-20 pb-32 overflow-hidden">
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full -z-10 opacity-10 dark:opacity-20 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary rounded-full blur-[120px]" />
-        <div className="absolute bottom-[10%] right-[-10%] w-[30%] h-[30%] bg-blue-400 rounded-full blur-[100px]" />
-      </div>
-
-      <div className="container px-4 mx-auto text-center">
-        {/* <div className="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium leading-5 text-primary ring-1 ring-inset ring-primary/20 bg-primary/5 mb-8">
-          <span>Trusted by 500+ Nigerian Stores</span>
-          <ArrowRight className="ml-1 h-4 w-4" />
-        </div> */}
-        <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight mb-6 bg-clip-text text-transparent bg-linear-to-b from-foreground to-foreground/70">
-          The Intelligent Way to <br className="hidden md:block" />
-          <span className="leading-[84px]">Manage</span> Your{" "}
-          <span className="text-primary">Store</span>
-        </h1>
-        <p className="text-xl text-muted-foreground max-w-3xl mx-auto mb-10 leading-relaxed">
-          DumosRx is a leading offline-first store management system built for
-          African businesses. Reliable even during power outages and poor
-          internet connectivity
-        </p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-20">
-          <Button
-            size="lg"
-            className="h-14 px-8 text-lg font-bold shadow-xl shadow-primary/20"
-            onClick={() => (window.location.href = getAppURL())}
-          >
-            Get Started
-          </Button>
-        </div>
-
-        {/* App Mockup */}
-        <div className="relative mx-auto max-w-5xl">
-          <div className="absolute -inset-1 bg-linear-to-r from-primary to-blue-600 rounded-2xl blur-sm opacity-25" />
-          <div className="relative bg-background border rounded-xl overflow-hidden shadow-2xl">
-            <div className="h-12 bg-muted/50 border-b flex items-center px-4 gap-2">
-              <div className="flex gap-1.5">
-                <div className="w-3 h-3 rounded-full bg-red-500/20" />
-                <div className="w-3 h-3 rounded-full bg-amber-500/20" />
-                <div className="w-3 h-3 rounded-full bg-green-500/20" />
-              </div>
-              <div className="mx-auto w-full max-w-sm h-6 bg-background rounded-md border text-[10px] flex items-center px-3 text-muted-foreground">
-                {WEB_APP_DASHBOARD_URL.replace(/^https?:\/\//, "")}
-              </div>
-            </div>
-            <div className="aspect-video bg-muted/20 relative">
-              <Image
-                src="/images/dashboard-preview.png"
-                alt="DumosRx Dashboard"
-                fill
-                className="object-cover"
-              />
-              <div className="absolute inset-0 bg-linear-to-t from-background/40 to-transparent" />
-            </div>
+    <section id="top" className="on-blue bg-lp-blue px-5 pt-6 pb-10 text-white sm:px-[5vw] sm:pt-10 sm:pb-16 lg:pb-22">
+      <div className="mx-auto grid max-w-310 gap-8 lp-wide:grid-cols-[5fr_7fr] lp-wide:gap-16">
+        <div className="lp-wide:pt-20">
+          <h1 className="text-[clamp(46px,14.6vw,76px)] leading-[0.98] font-extrabold tracking-[-0.045em] sm:text-[clamp(52px,10vw,92px)] lp-wide:text-[clamp(50px,5.5vw,78px)]">
+            <span className="block">No network?</span>
+            <span className="block">Keep selling.</span>
+          </h1>
+          <p className="mt-4.5 max-w-[34em] text-lg leading-normal text-pretty sm:mt-6 lg:text-[21px]">
+            DumosRx runs your checkout and stock offline, backs up when the network returns, and gives your shop its own online store.
+            For pharmacies and shops of every kind.
+          </p>
+          <div className="mt-5.5 flex gap-2.5 sm:mt-8 sm:flex-wrap sm:gap-3">
+            <LandingButton href={REGISTER_PATH} variant="white" className="flex-1 px-2.5 sm:flex-none sm:px-6">
+              Start free trial
+            </LandingButton>
+            <LandingButton href={SALES_WHATSAPP_URL} variant="ghost" className="flex-1 px-2.5 sm:flex-none sm:px-6">
+              <MessageCircle className="size-5.5" aria-hidden="true" />
+              <span>
+                <span className="hidden sm:inline">Chat on </span>WhatsApp
+              </span>
+            </LandingButton>
           </div>
+          <TrialFinePrint />
         </div>
+        <PosDemo />
       </div>
     </section>
   );

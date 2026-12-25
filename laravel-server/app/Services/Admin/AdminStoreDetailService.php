@@ -9,8 +9,8 @@ use App\Models\Storefront;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
-use App\Services\SubscriptionService;
 use App\Services\Storefront\StorefrontEntitlements;
+use App\Services\SubscriptionService;
 use App\Support\StorefrontLocales;
 use App\Support\StorefrontThemes;
 
@@ -76,6 +76,7 @@ class AdminStoreDetailService
             'created_at' => $store->created_at?->format('M d, Y'),
             'owner' => $this->ownerPayload($owner),
             'subscription' => $this->subscriptionPayload($owner),
+            'on_trial' => $owner !== null && $owner->subscriptions()->activeTrial()->exists(),
             'account_manager' => $manager ? [
                 'id' => $manager->id,
                 'name' => trim("{$manager->first_name} {$manager->last_name}"),
@@ -172,6 +173,7 @@ class AdminStoreDetailService
         }
 
         $subscription = Subscription::where('user_id', $owner->id)
+            ->excludingNotYetStarted()
             ->orderByDesc('created_at')
             ->first();
 
@@ -186,12 +188,28 @@ class AdminStoreDetailService
             'start_date' => $subscription->start_date->format('M d, Y'),
             'end_date' => $subscription->end_date->format('M d, Y'),
             'days_remaining' => (int) max(0, ceil(now()->diffInDays($subscription->end_date, false))),
+            'scheduled' => $this->scheduledPayload($owner),
         ];
+    }
+
+    private function scheduledPayload(User $owner): ?array
+    {
+        $scheduled = app(SubscriptionService::class)->scheduledSubscription($owner);
+
+        return $scheduled ? [
+            'plan' => $scheduled->plan_name,
+            'start_date' => $scheduled->start_date->toIso8601String(),
+            'end_date' => $scheduled->end_date->toIso8601String(),
+        ] : null;
     }
 
     private function lifecycleStatus(User $owner, Subscription $subscription): string
     {
         $governs = app(SubscriptionService::class)->resolveEffectiveSubscription($owner)?->id === $subscription->id;
+
+        if ($subscription->status === Subscription::SCHEDULED && $governs) {
+            return 'active';
+        }
 
         return $subscription->status === 'active' && $subscription->end_date->isPast() && ! $governs ? 'expired' : $subscription->status;
     }

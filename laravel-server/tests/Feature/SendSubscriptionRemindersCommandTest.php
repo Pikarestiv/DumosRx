@@ -149,6 +149,23 @@ class SendSubscriptionRemindersCommandTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_a_plan_scheduled_after_the_trial_stops_the_trials_reminders(): void
+    {
+        Mail::fake();
+        $owner = $this->owner();
+        $this->subscribe($owner, 14, true);
+        $this->subscribe($owner, 30, false, [
+            'status' => Subscription::SCHEDULED,
+            'start_date' => Carbon::parse(self::END),
+            'end_date' => Carbon::parse(self::END)->addMonth(),
+        ]);
+
+        $this->travelToDaysBefore(3);
+        $this->artisan('subscriptions:remind')->assertSuccessful();
+
+        Mail::assertNothingSent();
+    }
+
     public static function skippedAccounts(): array
     {
         return [

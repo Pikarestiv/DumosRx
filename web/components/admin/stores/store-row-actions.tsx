@@ -17,6 +17,7 @@ import {
   KeyRound,
   Link2,
   RefreshCw,
+  TimerOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +43,7 @@ export interface StoreRowActionHandlers {
   setIsSuspendDialogOpen: (open: boolean) => void;
   setIsTrialDialogOpen: (open: boolean) => void;
   setIsActivatePlanDialogOpen: (open: boolean) => void;
+  setIsEndTrialDialogOpen?: (open: boolean) => void;
   handleUnsuspend: (store: AdminStoreSummary) => void;
   handleToggleDemo: (store: AdminStoreSummary) => void;
   handleArchive: (store: AdminStoreSummary) => void;
@@ -87,6 +89,7 @@ export function StoreRowActions({
   setIsSuspendDialogOpen,
   setIsTrialDialogOpen,
   setIsActivatePlanDialogOpen,
+  setIsEndTrialDialogOpen,
   handleUnsuspend,
   handleToggleDemo,
   handleArchive,
@@ -199,6 +202,18 @@ export function StoreRowActions({
           >
             <BadgeCheck className="h-4 w-4" />
             Activate Paid Plan
+          </DropdownMenuItem>
+        )}
+        {canGrantTrials && store.on_trial && setIsEndTrialDialogOpen && (
+          <DropdownMenuItem
+            className={`${ITEM_CLASS} text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors`}
+            onClick={() => {
+              setSelectedStore(store);
+              setIsEndTrialDialogOpen(true);
+            }}
+          >
+            <TimerOff className="h-4 w-4" />
+            End Trial
           </DropdownMenuItem>
         )}
         {(isSuperAdmin || canManageAccountStatus) && (

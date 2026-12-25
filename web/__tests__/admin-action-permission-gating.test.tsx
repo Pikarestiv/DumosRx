@@ -310,6 +310,19 @@ describe("UserTable permission gating", () => {
     expect(screen.getByText("Activate Paid Plan")).toBeInTheDocument();
   });
 
+  it("offers End Free Trial only for an account on an active trial", async () => {
+    authState.user = { role: "agent", effective_permissions: ["grant_trials"] };
+    const { unmount } = render(<UserTable userList={[{ ...user, on_trial: false }]} {...userTableHandlers} setIsEndTrialDialogOpen={noop} />);
+    await openMenu();
+    expect(screen.getByText("Grant Free Trial")).toBeInTheDocument();
+    expect(screen.queryByText("End Free Trial")).not.toBeInTheDocument();
+    unmount();
+
+    render(<UserTable userList={[{ ...user, on_trial: true }]} {...userTableHandlers} setIsEndTrialDialogOpen={noop} />);
+    await openMenu();
+    expect(screen.getByText("End Free Trial")).toBeInTheDocument();
+  });
+
   it("still hides the trial actions for a target account that cannot hold a plan", async () => {
     authState.user = { role: "super_admin", effective_permissions: [] };
     render(

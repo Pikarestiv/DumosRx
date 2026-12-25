@@ -7,7 +7,6 @@ use App\Services\Admin\AdminUserDeviceService;
 use App\Services\Admin\AdminUserService;
 use App\Services\Admin\Filters\UserListFilters;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
 
@@ -229,15 +228,11 @@ class AdminUserController extends AdminBaseController
             'end_date' => 'required_without:duration|nullable|date|after:today',
         ]);
 
-        try {
+        return $this->withErrorResponse('Grant User Trial', 'Failed to grant trial', function () use ($id, $validated) {
             $this->adminUserService->grantUserTrial($id, $validated['plan'], $validated['duration'] ?? null, $validated['end_date'] ?? null);
 
             return response()->json(['message' => 'Trial granted successfully']);
-        } catch (\Exception $e) {
-            Log::error('Admin Grant User Trial Error: '.$e->getMessage());
-
-            return response()->json(['error' => 'Failed to grant trial: '.$e->getMessage()], 500);
-        }
+        }, withReason: true);
     }
 
     #[OA\Post(
@@ -255,6 +250,7 @@ class AdminUserController extends AdminBaseController
                 new OA\Property(property: 'amount', type: 'number', description: 'Amount paid, in naira'),
                 new OA\Property(property: 'reference', type: 'string', nullable: true, description: 'Bank reference/note for the transfer'),
                 new OA\Property(property: 'award_referral_reward', type: 'boolean', nullable: true, description: "super_admin only. Award the owner's referrer the standard referral reward on `amount` (see ReferralRewardService). Defaults to false."),
+                new OA\Property(property: 'start', type: 'string', enum: ['now', 'after_current'], nullable: true, description: '`now` (default) replaces the current subscription immediately. `after_current` queues the plan to start when the current subscription (trial or paid) ends, keeping its remaining time. 422 when there is no current subscription, or a plan is already queued.'),
             ],
         )),
         responses: [
@@ -276,6 +272,7 @@ class AdminUserController extends AdminBaseController
             'amount' => 'required|numeric|min:0',
             'reference' => 'nullable|string|max:255',
             'award_referral_reward' => 'sometimes|boolean',
+            'start' => 'sometimes|nullable|string|in:now,after_current',
         ]);
 
         $awardReferralReward = $request->boolean('award_referral_reward');
@@ -283,15 +280,11 @@ class AdminUserController extends AdminBaseController
             return response()->json(['error' => 'Only a super admin can award a referral reward.'], 403);
         }
 
-        try {
-            $this->adminUserService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward);
+        return $this->withErrorResponse('Activate User Plan', 'Failed to activate plan', function () use ($id, $validated, $awardReferralReward) {
+            $this->adminUserService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['start'] ?? 'now');
 
             return response()->json(['message' => 'Plan activated successfully']);
-        } catch (\Exception $e) {
-            Log::error('Admin Activate User Plan Error: '.$e->getMessage());
-
-            return response()->json(['error' => 'Failed to activate plan: '.$e->getMessage()], 500);
-        }
+        }, withReason: true);
     }
 
     #[OA\Post(

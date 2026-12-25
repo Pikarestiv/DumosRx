@@ -1,4 +1,5 @@
 import type { PaginationMeta } from "./admin";
+import type { SyncReasonGroup } from "./admin-sync-devices";
 
 /**
  * Types for the platform-operations surfaces added in admin phases 4-6:
@@ -73,12 +74,16 @@ export interface SyncFailureRow {
   operation: string | null;
   reason: string;
   created_at: string | null;
+  device_id?: string | null;
+  device_label?: string | null;
+  app_version?: string | null;
 }
 
 export interface AdminStoreSyncHealth {
   store_name: string | null;
   last_sync_at: string | null;
   daily: Array<{ date: string; accepted: number; refused: number; conflicted: number }>;
+  reasons?: SyncReasonGroup[];
   failures: { data: SyncFailureRow[]; meta?: PaginationMeta };
 }
 

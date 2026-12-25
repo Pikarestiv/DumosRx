@@ -8,23 +8,11 @@ import type {
   StoreTableAgreement,
   SyncCommandRow,
 } from "@/lib/types/admin-platform";
+import type { StoreSyncDevices } from "@/lib/types/admin-sync-devices";
 
-/** Raw refusal reasons are the sync engine's own vocabulary. The gloss is for
- * the operator; the raw string stays on screen so a support conversation can
- * quote it. See web/AGENTS.md. */
-const REASON_LABELS: Record<string, string> = {
-  permission_denied: "Refused: the pushing session had no access to that store",
-  forbidden: "Refused: not permitted for this session, will retry",
-  unsupported_operation: "Refused: the server does not sync this table",
-  quantity_received_exceeds_ordered: "Rejected: received more stock than the order allows",
-  version_conflict: "Conflict: another device changed this record first",
-  stale_timestamp: "Conflict: an older edit arrived after a newer one",
-  server_error: "Server error while applying this change — see the server log",
-};
+export const SYNC_DEVICES_KEY = "admin-store-sync-devices";
 
-export function syncReasonLabel(reason: string): string | null {
-  return Object.hasOwn(REASON_LABELS, reason) ? REASON_LABELS[reason] : null;
-}
+export { syncReasonLabel } from "@/lib/admin/sync-reasons";
 
 export const useAdminSyncHealth = () =>
   useQuery({
@@ -43,6 +31,41 @@ export const useAdminStoreSyncHealth = (storeId?: string, page = 1) =>
     enabled: Boolean(storeId),
     staleTime: 60 * 1000,
   });
+
+export const useStoreSyncDevices = (storeId: string) =>
+  useQuery({
+    queryKey: useScopedKey([SYNC_DEVICES_KEY, storeId]),
+    queryFn: () => webApiClient.request<StoreSyncDevices>(`admin/stores/${storeId}/sync-devices`),
+    enabled: Boolean(storeId),
+    staleTime: 60 * 1000,
+  });
+
+export const useStoreSyncFailures = (storeId: string, reason: string | null, page = 1) =>
+  useQuery({
+    queryKey: useScopedKey(["admin-store-sync-health", storeId, page, reason]),
+    queryFn: () =>
+      webApiClient.request<AdminStoreSyncHealth>(
+        `admin/sync/stores/${storeId}?page=${page}&reason=${encodeURIComponent(reason ?? "")}`,
+      ),
+    enabled: Boolean(storeId && reason),
+    staleTime: 60 * 1000,
+  });
+
+export const useForgetSyncDeviceMutation = (storeId: string) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (deviceId: string) =>
+      webApiClient.request(`admin/stores/${storeId}/sync-devices/${encodeURIComponent(deviceId)}`, {
+        method: "DELETE",
+      }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: [SYNC_DEVICES_KEY, storeId] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-store-detail", storeId] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
+    },
+  });
+};
 
 export const useStoreStockDivergence = (storeId: string, enabled = true) =>
   useQuery({
@@ -117,8 +140,6 @@ export const useDeleteStockReportMutation = (storeId: string) => {
   });
 };
 
-/** A nickname is rendered by every admin screen that names a device, not just
- * the divergence panel, so this invalidates all of them. */
 export const useSetDeviceNicknameMutation = (storeId: string) => {
   const queryClient = useQueryClient();
   const queryKey = useScopedKey(["admin-store-stock-divergence", storeId]);
@@ -134,6 +155,7 @@ export const useSetDeviceNicknameMutation = (storeId: string) => {
       void queryClient.invalidateQueries({ queryKey: ["admin-store-detail"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-store-queue-state"] });
+      void queryClient.invalidateQueries({ queryKey: [SYNC_DEVICES_KEY, storeId] });
     },
   });
 };

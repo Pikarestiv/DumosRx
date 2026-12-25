@@ -41,7 +41,7 @@ describe("StoreSyncHealthSection", () => {
       />,
     );
 
-    expect(screen.getByText(/no access to that store/i)).toBeDefined();
+    expect(screen.getByText(/can't reach this store/i)).toBeDefined();
     expect(screen.getByText(/permission_denied/)).toBeDefined();
     expect(screen.getByText("pay-1")).toBeDefined();
     expect(screen.getByText("customer_payments")).toBeDefined();

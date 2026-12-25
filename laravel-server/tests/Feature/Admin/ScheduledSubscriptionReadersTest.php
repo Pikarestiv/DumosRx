@@ -61,7 +61,10 @@ class ScheduledSubscriptionReadersTest extends TestCase
         [$owner, , $trial] = $this->queueBehindTrial();
         $verify = fn () => $this->actingAs($owner)->postJson('/api/v1/subscription/verify-license', ['license_key' => 'DRX-QUEUED-1', 'machine_id' => 'M-1']);
 
-        $verify()->assertStatus(403);
+        $verify()->assertStatus(403)->assertExactJson([
+            'valid' => false,
+            'message' => "This plan has not started yet. It starts on {$trial->end_date->format('d/m/Y')}.",
+        ]);
 
         $this->travelTo($trial->end_date);
         $verify()->assertOk()->assertJsonPath('plan', 'enterprise');

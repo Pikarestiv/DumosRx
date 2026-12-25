@@ -116,7 +116,7 @@ class SubscriptionController extends Controller
                 new OA\Property(property: 'expires_at', type: 'string', format: 'date-time'),
                 new OA\Property(property: 'plan', type: 'string'),
             ])),
-            new OA\Response(response: 403, description: 'Subscription expired, or device deactivated', content: new OA\JsonContent(properties: [
+            new OA\Response(response: 403, description: 'Subscription expired, not started yet (a queued plan), or device deactivated', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'valid', type: 'boolean', example: false),
                 new OA\Property(property: 'message', type: 'string'),
             ])),
@@ -144,7 +144,11 @@ class SubscriptionController extends Controller
             return response()->json(['valid' => false, 'message' => 'Invalid license key.'], 404);
         }
 
-        if (! in_array($sub->status, ['active', Subscription::SCHEDULED], true) || $sub->start_date->isFuture() || $sub->end_date < now()) {
+        if (in_array($sub->status, ['active', Subscription::SCHEDULED], true) && $sub->start_date->isFuture()) {
+            return response()->json(['valid' => false, 'message' => "This plan has not started yet. It starts on {$sub->start_date->format('d/m/Y')}."], 403);
+        }
+
+        if (! in_array($sub->status, ['active', Subscription::SCHEDULED], true) || $sub->end_date < now()) {
             return response()->json(['valid' => false, 'message' => 'Subscription expired.'], 403);
         }
 

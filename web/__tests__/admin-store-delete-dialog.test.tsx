@@ -169,6 +169,18 @@ describe("Delete store dialog", () => {
     expect(within(dialog).getByLabelText("Type Zobia Pharmacy to confirm")).toBeInTheDocument();
   });
 
+  it("shows why the delete will be refused and keeps Delete for good off even with the name typed", async () => {
+    const user = userEvent.setup();
+    previewBody = { ...preview, blocked_reason: "You cannot permanently delete a store owned by your own account." };
+    renderPage();
+    const dialog = await openDelete(user);
+
+    expect(await within(dialog).findByText("You cannot permanently delete a store owned by your own account.")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Type Zobia Pharmacy to confirm"), "Zobia Pharmacy");
+
+    expect(within(dialog).getByRole("button", { name: "Delete for good" })).toBeDisabled();
+  });
+
   it("never offers Delete to an admin who is not a super admin", async () => {
     const user = userEvent.setup();
     useAdminAuthStore.setState({ user: { id: "u2", email: "p@b.c", role: "platform_admin", effective_permissions: ["view_platform_data"] } as never });

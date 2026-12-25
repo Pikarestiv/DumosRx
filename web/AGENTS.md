@@ -1140,7 +1140,9 @@ renderers consume it, so they cannot drift:
   account and plan for their other store(s)." for a multi-store owner), and
   one amber line per device with unsent changes, named by `device_label`
   ("Unnamed device" otherwise) and "as of its last report (dd/MM/yyyy HH:mm)".
-  A failed preview says so and still allows the delete. "Delete for good"
+  A failed preview says so and still allows the delete. A preview with
+  `blocked_reason` (the purge would refuse: the admin's own store, or a
+  platform-owned one) shows it in rose and keeps "Delete for good" off. "Delete for good"
   stays off until the typed text matches the store name trimmed and in any
   case (`storeNameMatches`, the server's rule, O5); the typed text is sent as
   `confirmation`. The UI no longer accepts `DumosRx`, which the server takes

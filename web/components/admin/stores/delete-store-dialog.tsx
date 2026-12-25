@@ -63,7 +63,8 @@ export function DeleteStoreDialog({ store, onOpenChange, onConfirm, onArchiveIns
   }
 
   const name = store?.name ?? "";
-  const canDelete = storeNameMatches(typed, name) && !isPending;
+  const blockedReason = preview?.blocked_reason ?? null;
+  const canDelete = storeNameMatches(typed, name) && !isPending && blockedReason === null;
 
   return (
     <Dialog open={store !== null} onOpenChange={onOpenChange}>
@@ -82,6 +83,7 @@ export function DeleteStoreDialog({ store, onOpenChange, onConfirm, onArchiveIns
           {isLoading && <p className="flex items-center gap-2 text-slate-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Counting what this removes…</p>}
           {isError && <p role="alert" className="text-rose-700 dark:text-rose-300">The counts could not be loaded. Deleting still removes everything this store holds.</p>}
           {preview && store && <RemovalList preview={preview} store={store} />}
+          {blockedReason && <p role="alert" className="rounded-2xl bg-rose-50 p-4 font-medium text-rose-800 dark:bg-rose-950 dark:text-rose-300">{blockedReason}</p>}
         </div>
 
         <div className="space-y-2">

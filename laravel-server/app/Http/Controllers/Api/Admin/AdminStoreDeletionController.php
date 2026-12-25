@@ -92,7 +92,7 @@ class AdminStoreDeletionController extends AdminBaseController
     #[OA\Get(
         path: '/admin/stores/{id}/purge-preview',
         summary: 'Counts of what a permanent delete would remove',
-        description: 'Read-only. Sales exclude voided ones; unsent_changes come from each device\'s last queue report.',
+        description: 'Read-only. Sales exclude voided ones (voided_sales_count holds them); unsent_changes come from each device\'s last queue report; blocked_reason names why the purge would be refused, else null.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
@@ -102,9 +102,9 @@ class AdminStoreDeletionController extends AdminBaseController
             new OA\Response(response: 404, description: 'Store not found'),
         ],
     )]
-    public function purgePreview(string $id)
+    public function purgePreview(Request $request, string $id)
     {
-        $preview = $this->purgePreview->forStore($id);
+        $preview = $this->purgePreview->forStore($id, $request->user());
 
         return $preview === null
             ? response()->json(['error' => 'Store not found'], 404)

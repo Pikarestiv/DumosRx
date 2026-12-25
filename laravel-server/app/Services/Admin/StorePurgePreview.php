@@ -16,10 +16,13 @@ class StorePurgePreview
 {
     use ResolvesDeviceLabels;
 
-    public function __construct(private AdminStoreMetricsService $metrics) {}
+    public function __construct(
+        private AdminStoreMetricsService $metrics,
+        private AdminStoreDeletionService $deletion,
+    ) {}
 
     /** @return array<string, mixed>|null */
-    public function forStore(string $storeId): ?array
+    public function forStore(string $storeId, User $actor): ?array
     {
         $store = Store::withTrashed()->find($storeId);
 
@@ -45,6 +48,7 @@ class StorePurgePreview
             'owner_deleted_too' => $ownerDeletedToo,
             'online_store_removed' => $ownerDeletedToo && Storefront::withTrashed()->where('user_id', $store->user_id)->exists(),
             'unsent_changes' => $this->unsentChanges($store->id),
+            'blocked_reason' => $this->deletion->purgeBlockReason($store, $actor),
         ];
     }
 

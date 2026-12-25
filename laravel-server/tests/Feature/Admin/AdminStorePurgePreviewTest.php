@@ -81,7 +81,29 @@ class AdminStorePurgePreviewTest extends TestCase
             'owner_deleted_too' => true,
             'online_store_removed' => true,
             'unsent_changes' => [],
+            'blocked_reason' => null,
         ]);
+    }
+
+    #[Test]
+    public function the_preview_names_the_refusal_for_a_store_the_purge_would_refuse()
+    {
+        $agent = User::create([
+            'first_name' => 'Field', 'last_name' => 'Agent', 'email' => 'agent@dumosrx.com',
+            'password' => bcrypt('password'), 'role' => 'agent',
+        ]);
+        $agentStore = Store::create(['user_id' => $agent->id, 'name' => 'Agent Demo', 'device_id' => 'DRX-AGENT', 'status' => 'Active']);
+        $ownStore = Store::create(['user_id' => $this->superAdmin->id, 'name' => 'My Own', 'device_id' => 'DRX-OWN', 'status' => 'Active']);
+
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/'.$agentStore->id.'/purge-preview')
+            ->assertOk()
+            ->assertJsonPath('blocked_reason', 'This store is owned by a platform account (agent). Reassign the store to a shop owner before deleting it.');
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/'.$ownStore->id.'/purge-preview')
+            ->assertOk()
+            ->assertJsonPath('blocked_reason', 'You cannot permanently delete a store owned by your own account.');
+        $this->actingAs($this->superAdmin)
+            ->deleteJson('/api/v1/admin/stores/'.$agentStore->id.'/purge', ['confirmation' => 'Agent Demo'])
+            ->assertStatus(422);
     }
 
     #[Test]

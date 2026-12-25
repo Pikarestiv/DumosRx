@@ -165,6 +165,11 @@ the way the purge itself scopes rows. Archived stores can be previewed.
   storefront (soft-deleted included). Storefronts belong to the owner
   (`storefronts.user_id`), so a branch purge leaves the owner's online store
   in place.
+- `blocked_reason`: the message the purge would refuse with (the owner is
+  the acting admin, or holds a platform role), from the same
+  `AdminStoreDeletionService::purgeBlockReason()` the purge's guard throws;
+  null otherwise. The Delete dialog shows it and keeps "Delete for good" off.
+  The purge still answers 422 on its own.
 - `AdminStorePurgePreviewParityTest` previews and then purges one fixture
   with soft-deleted rows and compares the counts with `rows_removed`.
 - `unsent_changes`: each device's last queue report (`device_queue_reports`)

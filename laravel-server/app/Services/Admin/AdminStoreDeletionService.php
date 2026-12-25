@@ -228,23 +228,30 @@ class AdminStoreDeletionService
 
     private function assertPurgeAllowed(Store $store, User $actor): void
     {
+        $reason = $this->purgeBlockReason($store, $actor);
+
+        if ($reason !== null) {
+            throw new StoreActionBlockedException($reason);
+        }
+    }
+
+    public function purgeBlockReason(Store $store, User $actor): ?string
+    {
         $owner = $store->user_id ? User::withTrashed()->find($store->user_id) : null;
 
         if (! $owner) {
-            return;
+            return null;
         }
 
         if ($owner->id === $actor->id) {
-            throw new StoreActionBlockedException(
-                'You cannot permanently delete a store owned by your own account.'
-            );
+            return 'You cannot permanently delete a store owned by your own account.';
         }
 
         if (in_array($owner->role, User::PLATFORM_ROLES, true)) {
-            throw new StoreActionBlockedException(
-                "This store is owned by a platform account ({$owner->role}). Reassign the store to a shop owner before deleting it."
-            );
+            return "This store is owned by a platform account ({$owner->role}). Reassign the store to a shop owner before deleting it.";
         }
+
+        return null;
     }
 
     /**

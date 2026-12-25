@@ -175,9 +175,10 @@ class SyncFailureRecorder
 
         $now = now();
         $rows = [];
+        $withSource = SyncFailure::hasDeviceColumns();
 
         foreach ($failed as $entry) {
-            $rows[] = [
+            $row = [
                 'id' => (string) Str::uuid(),
                 'store_id' => $storeId,
                 'user_id' => $userId,
@@ -185,10 +186,9 @@ class SyncFailureRecorder
                 'record_id' => $entry['record_id'] ?? null,
                 'operation' => $operations[$this->key($entry)] ?? null,
                 'reason' => $this->canonicalReason($entry['reason'] ?? null),
-                'device_id' => $source['device_id'],
-                'app_version' => $source['app_version'],
                 'created_at' => $now,
             ];
+            $rows[] = $withSource ? $row + $source : $row;
         }
 
         foreach (array_chunk($rows, self::INSERT_CHUNK) as $chunk) {

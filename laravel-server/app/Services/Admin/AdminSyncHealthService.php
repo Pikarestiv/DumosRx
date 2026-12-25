@@ -114,7 +114,7 @@ class AdminSyncHealthService
             ->sortByDesc(fn ($row) => [(int) $row->total, (string) $row->last_at])
             ->groupBy('reason');
 
-        $devices = (clone $window)
+        $devices = ! SyncFailure::hasDeviceColumns() ? collect() : (clone $window)
             ->whereNotNull('device_id')
             ->selectRaw('reason, device_id, COUNT(*) as total, MAX(created_at) as last_at')
             ->groupBy('reason', 'device_id')

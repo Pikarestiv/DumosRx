@@ -132,12 +132,13 @@ final class StoreSyncDevices
         foreach (array_chunk($recordIds, 500) as $chunk) {
             SyncFailure::where('store_id', $storeId)
                 ->whereIn('record_id', $chunk)
-                ->selectRaw('table_name, record_id, MIN(created_at) as first_at, MAX(operation) as operation')
-                ->groupBy('table_name', 'record_id')
+                ->selectRaw('table_name, record_id, operation, MIN(created_at) as first_at')
+                ->groupBy('table_name', 'record_id', 'operation')
                 ->toBase()
                 ->get()
+                ->sortBy(fn ($refusal) => [Carbon::parse($refusal->first_at)->getTimestamp(), (string) $refusal->operation])
                 ->each(function ($refusal) use (&$found) {
-                    $found[$this->key((array) $refusal)] = [
+                    $found[$this->key((array) $refusal)] ??= [
                         'operation' => $refusal->operation,
                         'first_refused_at' => Carbon::parse($refusal->first_at)->toIso8601String(),
                     ];

@@ -23,7 +23,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Owner:** Owner (rule §12: agents never migrate a real database)
 - **Status:** Open
 - **Priority:** High
-- **Outcome needed:** Run `2026_12_25_000001_add_device_columns_to_sync_failures_table` (nullable `device_id`, `app_version`, index `(store_id, reason, created_at)`) on the local MySQL before the Phase 7 browser check, and in production as part of the deploy that ships Phase 7. Until it runs, every push refusal fails to record its `sync_failures` row (the recorder swallows the error and logs a warning, the tally still counts) and `GET admin/sync/stores/{id}` errors on the missing columns.
+- **Outcome needed:** Run `2026_12_25_000001_add_device_columns_to_sync_failures_table` (nullable `device_id`, `app_version`, index `(store_id, reason, created_at)`) on the local MySQL before the Phase 7 browser check, and in production as part of the deploy that ships Phase 7. Until it runs, refusal rows save without the device and app version and the Sync tab names no device (`SyncFailure::hasDeviceColumns()` guard). Once it has run everywhere, remove that guard and its pre-migration test (`SyncFailureDeviceColumnsMissingTest`).
 
 ### ACT-044 — Investigate Why iOS Devices Stop Sending Table Reports
 - **Source:** Phase 7 plan §6 (2026-12-25)

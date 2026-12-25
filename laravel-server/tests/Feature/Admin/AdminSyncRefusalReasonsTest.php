@@ -157,6 +157,7 @@ class AdminSyncRefusalReasonsTest extends TestCase
         $this->failure('server_error', 'products', now()->subHours(1), 'DRX-TILL', 'p1');
         $this->failure('server_error', 'sales', now()->subDays(2), 'DRX-TILL', 'p1');
         $this->failure('server_error', 'products', now()->subDays(5), 'DRX-TILL', 'p1', $this->makeStore());
+        $this->failure('server_error', 'products', now()->subHours(2), 'DRX-TILL', 'p1', null, 'UPDATE');
 
         $items = $this->actingAs($this->superAdmin)
             ->getJson("/api/v1/admin/stores/{$this->store->id}/sync-devices")

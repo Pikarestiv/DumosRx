@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class SyncFailure extends Model
 {
@@ -19,6 +20,11 @@ class SyncFailure extends Model
     protected $casts = [
         'created_at' => 'datetime',
     ];
+
+    public static function hasDeviceColumns(): bool
+    {
+        return once(fn () => Schema::hasColumn((new self)->getTable(), 'device_id'));
+    }
 
     /**
      * @return BelongsTo<Store, $this>

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, screen, within } from "@testing-library/react";
 import { webApiClient } from "@/lib/api/client";
-import { useDeleteStockReportMutation } from "@/lib/api/admin-hooks-sync";
+import { useForgetSyncDeviceMutation } from "@/lib/api/admin-hooks-sync";
 import { detailStore, renderTabs, renderWithStoreActions } from "./helpers/admin-store-detail";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreDetail, AdminStoreSyncState } from "@/lib/types/admin";
@@ -120,19 +120,19 @@ describe("Sync health on the store page", () => {
   });
 });
 
-describe("clearing a device's stock report", () => {
+describe("removing a stopped device from the Sync tab", () => {
   it("refetches the store detail so the badge reflects the server's new sync state", async () => {
-    const request = vi.spyOn(webApiClient, "request").mockResolvedValue({ deleted: 1 } as never);
+    const request = vi.spyOn(webApiClient, "request").mockResolvedValue({ deleted: { queue: 1, stock: 1, table: 1 } } as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     client.setQueryData(["admin-store-detail", "store-1", "admin-1"], storeWith(syncState({ badge: "1 differ" })));
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    const { result } = renderHook(() => useDeleteStockReportMutation("store-1"), { wrapper });
+    const { result } = renderHook(() => useForgetSyncDeviceMutation("store-1"), { wrapper });
 
     await act(() => result.current.mutateAsync("DRX-OLD"));
 
-    expect(request).toHaveBeenCalledWith("admin/stores/store-1/stock-divergence/DRX-OLD", { method: "DELETE" });
+    expect(request).toHaveBeenCalledWith("admin/stores/store-1/sync-devices/DRX-OLD", { method: "DELETE" });
     expect(client.getQueryState(["admin-store-detail", "store-1", "admin-1"])?.isInvalidated).toBe(true);
     request.mockRestore();
   });

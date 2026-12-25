@@ -8,7 +8,7 @@ import { refusalTime, storeSyncNeedsYou, type StockNeed, type StuckNeed } from "
 import { copyToClipboard, stuckItemErrorText } from "@/lib/admin/sync-copy-error";
 import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import { cn } from "@/lib/utils";
-import type { StoreSyncDevices } from "@/lib/types/admin-sync-devices";
+import type { StoreSyncDevices, SyncStuckItem } from "@/lib/types/admin-sync-devices";
 import { DeviceIdValue } from "./store-detail-primitives";
 import { CARD_SURFACE, SectionCard } from "./store-page-primitives";
 
@@ -28,8 +28,7 @@ function ErrorRow({ label, children, mono }: { label: string; children: ReactNod
   );
 }
 
-function stuckChange(need: StuckNeed, now: Date): string {
-  const item = need.item!;
+function stuckChange(item: SyncStuckItem, now: Date): string {
   return [
     item.operation,
     item.first_refused_at ? `first refused ${refusalTime(item.first_refused_at, now)}` : null,
@@ -40,7 +39,7 @@ function stuckChange(need: StuckNeed, now: Date): string {
 function StuckItem({ need, now }: { need: StuckNeed; now: Date }) {
   const [open, setOpen] = useState(false);
   const { item, device } = need;
-  const change = item ? stuckChange(need, now) : "";
+  const change = item ? stuckChange(item, now) : "";
 
   return (
     <li className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-start sm:px-6">

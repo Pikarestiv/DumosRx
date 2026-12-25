@@ -35,12 +35,6 @@ export function DetailCard({ title, icon, action, children, className }: DetailC
 export const COLUMN_LABEL =
   "text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400";
 
-export const FIGURE_CELL = "text-right tabular-nums";
-
-export function signedCount(value: number): string {
-  return `${value > 0 ? "+" : ""}${value.toLocaleString()}`;
-}
-
 export function formatDeviceVersion(
   appVersion?: string | null,
   buildSha?: string | null,

@@ -3836,7 +3836,8 @@ even a soft-deleted one (A-296). `UnresolvedReferenceService` counts both:
 `unresolvableCategoryCount($storeId)` is store-scoped (a trashed category
 still resolves — only a genuinely absent one counts), wired into
 `TableAgreementService::forStore()`'s `unresolvable_category_products` and
-rendered on the Device Table Agreement panel. `orphanedPurchaseOrderItemsCount()`
+rendered on the Device Table Agreement panel until the Sync tab redesign
+(2026-12-25), which doesn't show it yet (ACT-046). `orphanedPurchaseOrderItemsCount()`
 is deliberately **not** store-scoped: an orphan this complete carries no
 resolvable store of its own, since its only parent is the thing that would
 have named one. It is wired into `AdminSyncHealthService::platformSummary()`'s

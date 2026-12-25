@@ -1,30 +1,8 @@
 "use client";
 
-import { Activity, Receipt, RefreshCw } from "lucide-react";
-import { DetailCard, DeviceIdValue, Field } from "./store-detail-primitives";
+import { Activity, Receipt } from "lucide-react";
+import { DetailCard } from "./store-detail-primitives";
 import type { AdminStoreDetail } from "@/lib/types/admin";
-
-export function StoreSyncCard({ store }: { store: AdminStoreDetail }) {
-  return (
-    <DetailCard title="Sync Settings" icon={<RefreshCw className="h-4 w-4" />}>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Last Sync" value={store.sync.last_sync_human} />
-        <Field label="Auto Sync" value={store.sync.auto_sync_enabled ? "Enabled" : "Disabled"} />
-        <Field
-          label="Sync Interval"
-          value={store.sync.auto_sync_interval != null ? `${store.sync.auto_sync_interval} min` : null}
-        />
-        <Field
-          label="Device ID"
-          value={
-            <DeviceIdValue deviceId={store.sync.device_id} deviceLabel={store.sync.device_label} />
-          }
-          mono
-        />
-      </div>
-    </DetailCard>
-  );
-}
 
 export function StoreRecentTransactionsCard({ store }: { store: AdminStoreDetail }) {
   const transactions = store.recent_transactions;

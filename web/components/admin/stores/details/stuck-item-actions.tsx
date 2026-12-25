@@ -13,13 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { useIssueSyncCommandMutation, useStoreSyncCommands } from "@/lib/api/admin-hooks-sync";
 import { useAdminAuthStore, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
-import type { DeviceStuckItem } from "@/lib/types/admin-platform";
+import type { SyncStuckItem } from "@/lib/types/admin-sync-devices";
 
-/**
- * Mirrors the server's allowlist. A business record exists only on the device
- * that made it, so discarding one permanently loses revenue data or falsifies
- * stock — the control is hidden rather than shown-and-refused.
- */
 const ABANDONABLE_TABLES = ["feedback", "audit_logs"];
 
 const COMMAND_LABELS = new Map([
@@ -31,10 +26,12 @@ const COMMAND_LABELS = new Map([
 interface StuckItemActionsProps {
   storeId: string;
   deviceId: string;
-  item: DeviceStuckItem;
+  deviceLabel: string | null;
+  item: SyncStuckItem;
 }
 
-export function StuckItemActions({ storeId, deviceId, item }: StuckItemActionsProps) {
+export function StuckItemActions({ storeId, deviceId, deviceLabel, item }: StuckItemActionsProps) {
+  const device = `${deviceLabel ?? "Unnamed device"} (${deviceId})`;
   const [confirmingAbandon, setConfirmingAbandon] = useState(false);
   const issue = useIssueSyncCommandMutation(storeId);
   const { data: commandData } = useStoreSyncCommands(storeId);
@@ -49,9 +46,6 @@ export function StuckItemActions({ storeId, deviceId, item }: StuckItemActionsPr
       command.record_id === item.record_id,
   );
 
-  // Both command routes are role:super_admin, while the panel itself is
-  // view_platform_health — so a delegated operator could see these controls
-  // and get only a refusal. Hidden, not disabled.
   if (!checkIsSuperAdmin(user?.role)) {
     return null;
   }
@@ -59,7 +53,7 @@ export function StuckItemActions({ storeId, deviceId, item }: StuckItemActionsPr
   if (queued) {
     return (
       <span className="text-xs text-muted-foreground shrink-0">
-        {`${COMMAND_LABELS.get(queued.action) ?? "Command queued"} — applies on ${deviceId}'s next sync`}
+        {`${COMMAND_LABELS.get(queued.action) ?? "Command queued"} — applies on ${device}'s next sync`}
       </span>
     );
   }
@@ -69,7 +63,7 @@ export function StuckItemActions({ storeId, deviceId, item }: StuckItemActionsPr
       { device_id: deviceId, action, table_name: item.table_name, record_id: item.record_id },
       {
         onSuccess: () => {
-          toast.success(`Queued for ${deviceId} — it applies on that device's next sync.`);
+          toast.success(`Queued for ${device}. It applies on that device's next sync.`);
           onDone?.();
         },
         onError: () => {
@@ -102,7 +96,7 @@ export function StuckItemActions({ storeId, deviceId, item }: StuckItemActionsPr
           <DialogHeader>
             <DialogTitle>Discard this queued row?</DialogTitle>
             <DialogDescription>
-              {`This tells ${deviceId} to drop ${item.table_name}/${item.record_id} from its sync queue. The device holds the only copy, so it will never reach the cloud. Diagnostic records only — a sale or stock movement cannot be discarded this way.`}
+              {`This tells ${device} to drop ${item.table_name}/${item.record_id} from its sync queue. The device holds the only copy, so it will never reach the cloud. Diagnostic records only — a sale or stock movement cannot be discarded this way.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

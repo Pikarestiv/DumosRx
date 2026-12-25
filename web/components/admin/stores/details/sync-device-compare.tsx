@@ -68,7 +68,8 @@ export function SyncDeviceCompare({ storeId, device, currency }: { storeId: stri
   const rows = compareRows(device, currency);
   const note = caption(device);
   const costsDiffer = device.stock.verdict === "agrees" && Boolean(device.stock.value_delta);
-  const stuck = device.waiting?.stuck_items ?? [];
+  const waiting = device.waiting;
+  const stuck = waiting?.stuck_items ?? [];
 
   return (
     <div className="max-w-3xl space-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
@@ -97,10 +98,10 @@ export function SyncDeviceCompare({ storeId, device, currency }: { storeId: stri
       )}
       {note && <p className="text-xs text-slate-500 dark:text-slate-400">{note}</p>}
       {costsDiffer && <p className="text-xs text-slate-500 dark:text-slate-400">Cost prices differ. Units and batches match, so stock is the same.</p>}
-      {stuck.length > 0 && (
+      {waiting && stuck.length > 0 && (
         <div>
           <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            {device.waiting!.truncated ? `Stuck changes, first ${stuck.length} of ${plural(device.waiting!.stuck_count, "change")}` : "Stuck changes"}
+            {waiting.truncated ? `Stuck changes, first ${stuck.length} of ${plural(waiting.stuck_count, "change")}` : "Stuck changes"}
           </p>
           <ul className="mt-1 divide-y divide-slate-200 dark:divide-slate-700">
             {stuck.map((item) => (
@@ -109,7 +110,7 @@ export function SyncDeviceCompare({ storeId, device, currency }: { storeId: stri
                   <p className="font-medium text-slate-900 dark:text-slate-100">{syncReasonName(item.reason)}</p>
                   <p className="break-all font-mono text-xs text-slate-500 dark:text-slate-400">{`${item.table_name} · ${item.record_id} · ${plural(item.attempts, "try", "tries")}`}</p>
                 </div>
-                <StuckItemActions storeId={storeId} deviceId={device.device_id} item={item} />
+                <StuckItemActions storeId={storeId} deviceId={device.device_id} deviceLabel={device.device_label} item={item} />
               </li>
             ))}
           </ul>

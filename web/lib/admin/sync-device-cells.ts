@@ -128,6 +128,7 @@ export function reportRequestNote(commands: SyncCommandRow[] | undefined, device
     case "refused":
     case "failed":
       return latest.result ?? "Could not send its report";
+    case undefined:
     default:
       return null;
   }

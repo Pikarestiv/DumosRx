@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { SyncHealthCard } from "@/components/admin/operations/sync-health-card";
-import { StoreSyncHealthSection } from "@/components/admin/stores/details/store-sync-health-section";
+import { StoreSyncLastSevenDays } from "@/components/admin/stores/details/store-sync-last-7-days";
+import { StoreSyncRefusalsCard } from "@/components/admin/stores/details/store-sync-refusals-card";
 import { LifecycleFiguresView } from "@/components/admin/subscriptions/lifecycle-figures";
 import { WorklistTable } from "@/components/admin/subscriptions/worklist-table";
 import { ActivityFeedList } from "@/components/admin/activity/activity-feed-list";
@@ -27,11 +28,14 @@ describe("admin panels distinguish a failed request from an empty result", () =>
     expect(screen.queryByText(/no refusals recorded/i)).toBeNull();
   });
 
-  it("StoreSyncHealthSection says unavailable rather than 'never synced'", () => {
-    render(<StoreSyncHealthSection data={undefined} isLoading={false} isError />);
+  it("the store Sync tab history says unavailable rather than a week of zeroes or no refusals", () => {
+    render(<StoreSyncLastSevenDays data={undefined} isError />);
+    render(<StoreSyncRefusalsCard storeId="st-1" data={undefined} isError stuckChanges={0} />);
 
-    expect(screen.getByText(/unavailable/i)).toBeDefined();
-    expect(screen.queryByText(/never synced/i)).toBeNull();
+    expect(screen.getByText("Sync history is unavailable for this store right now.")).toBeDefined();
+    expect(screen.getByText("Refusals are unavailable for this store right now.")).toBeDefined();
+    expect(screen.queryByText("None in the last 7 days.")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("LifecycleFiguresView says unavailable rather than showing zeroes", () => {

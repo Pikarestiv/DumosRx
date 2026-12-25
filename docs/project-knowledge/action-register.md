@@ -39,6 +39,16 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Priority:** Low
 - **Outcome needed:** two hints outside the Sync tab: devices showing extra units with no value difference (units without a cost price) and a "Cloud API 2361 ms" latency badge. Confirm whether either reflects a live problem and log a bug or close this.
 
+### ACT-046 — Browser-Check the Store Sync Tab and Bring Back Two Lost Notes
+- **Source:** Phase 7 W1–W6 (2026-12-25), rule §9
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:**
+  - After the owner applies ACT-043's migration locally, check the Sync tab on `localhost:3001` as a super admin and as a `platform_admin` holding `view_platform_health`, never against production: designs `05`/`06` at 1440 and 1024 and phone `05` at 390, light and dark; keyboard through ⌄, ⋮, The error, See, the stopped group and Remove, with focus returning to the trigger; run `accesslint:accessibility-scan`.
+  - The old Device Table Agreement panel showed "N products name a category that no longer exists" (`unresolvable_category_products` from `table-agreement`); `sync-devices` doesn't carry it, so the Sync tab no longer shows it. Decide whether to add it to `sync-devices.summary` or drop it.
+  - `not_comparable` reads "Old report" for both a stale report and a device with no local copy of the store; the old panels told those apart ("No local copy"). Decide whether `sync-devices` should say which.
+
 ### ACT-040 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
 - **Source:** Phase 5 W1–W7 (2026-12-25), rule §9; numbered ACT-038 on the feature branch until dev took that ID for the Year-in-Review email
 - **Owner:** Platform

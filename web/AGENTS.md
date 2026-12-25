@@ -954,6 +954,8 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
 
 ### Stuck data and divergence visibility (2026-10-07)
 
+> Superseded 2026-12-25 by "Store Sync tab: one row per device". The files named here are deleted; the rules that still apply moved there.
+
 Spec: `docs/superpowers/specs/2026-10-07-stuck-data-and-divergence-visibility-design.md`.
 
 Three sections on the store detail page, all **per-device** — the entire point
@@ -1017,6 +1019,8 @@ command for a different row, a different device, or one already `applied`,
 must leave the buttons alone.
 
 ### Requesting a device report (2026-10-09)
+
+> Superseded 2026-12-25 by "Store Sync tab: one row per device". The files named here are deleted; the rules that still apply moved there.
 
 `send_device_report` shipped end to end on 2026-10-08 — `SyncCommandService`,
 the client handler in `sync-commands.ts`, server tests — with **nothing in
@@ -2236,6 +2240,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## A queued command must show its outcome, not just its queueing
 
+> Superseded 2026-12-25 by "Store Sync tab: one row per device". The files named here are deleted; the rules that still apply moved there.
+
 `sync_commands` rows move `pending` → `sent` (the device claimed it) →
 `applied` / `refused` / `failed` (what the device did). A surface that renders
 only `pending` goes blank the moment the device picks the command up, which
@@ -2282,115 +2288,111 @@ rather than wrapped in a provider — that test is about nav role filtering, and
 the real app always has `QueryClientProvider` above the header from
 `app/layout.tsx`.
 
-## Device Table Agreement panel
+## Store Sync tab: one row per device (Phase 7, 2026-12-25)
 
-`store-table-agreement-section.tsx`, mounted on the store-details page below
-Device Stock Agreement. It lists only the tables that do **not** agree: a
-26-row table per device is unreadable and the useful signal is the exception.
-It inherits the stock panel's hard-won rules rather than re-earning them — "No
-local copy of this store" instead of a huge delta (A-274), "Stopped reporting"
-for a snapshot past 48h (A-252), and never "every table agrees" for a store
-nobody has reported for.
+Designs `05`/`06` and phone `05`. `store-sync-tab.tsx` is one column:
+**Needs you** (or the all-good card), **Devices** with the **stopped
+reporting** group inside it, then **Last 7 days** and **Why changes were
+refused** side by side from `xl`, stacked below. The four older panels
+(Device Table Agreement, Device Stock Agreement, Stuck On Devices, Sync
+Activity), `device-row-actions.tsx`, `device-report-action.tsx`,
+`reported-at.tsx` and the Sync Settings card (`StoreSyncCard`, O9) are gone;
+their behaviour lives in the pieces below.
 
-Three non-diverged verdicts are distinct on purpose, and none of them is an
-alarm: **"Still syncing"** (the drift fits this table's queued-edit count) and
-**"Catching up"** (`behind` — the device has not pulled another till's write
-yet, and only a second consecutive reading promotes it). A genuinely diverged
-table with the same row count but a different version sum renders as "same rows,
-other edits" with the signed version delta beneath. Collapsing that into
-"agrees" was the whole bug class this panel exists to catch.
+**Data.** `useStoreSyncDevices` reads `GET admin/stores/{id}/sync-devices`
+(`{summary, devices[≤50], stopped[≤50]}`, laravel AGENTS "Store status and
+sync state (one function)"). The server decides every verdict with the same
+`classify()` the tab badge uses, so a row and the badge cannot disagree; the
+web only words them. `useAdminStoreSyncHealth` feeds Last 7 days and the
+refusal groups (`reasons`), and `useStoreSyncFailures(storeId, reason, page)`
+the See dialog (`?reason=`, 50 a page). Types: `lib/types/admin-sync-devices.ts`.
+An older server answers 404 for `sync-devices` and sends no `reasons`; the
+Devices card then says the server needs updating and the refusals card says
+it can't group refusals yet, never "no devices" or "None".
 
-**Never print "Every table agrees" above a row that is catching up.** The
-device badge reads `Catching up on N` and the headline reads "No device
-disagrees with the cloud; N devices still catching up" whenever a comparable
-device has unsettled tables. An operator who spots that contradiction stops
-trusting the panel, which costs more than the reassurance is worth.
+**Wording is pure and tested** (`__tests__/admin-sync-device-cells.test.ts`):
+- `lib/admin/sync-device-cells.ts`: `waitingCell` ("{n} stuck" red, "50 or
+  more stuck" at exactly 50 with `truncated` false because old clients cap
+  the count at 50 (A-517, O10), "{n} waiting" since the server only knows what
+  was queued at report time (O5), "Nothing", "Not reported"); `recordsCell`
+  ("Match", "After it sends", "Old report" for `not_comparable`, "Not
+  reported", "{n} sale(s) behind/ahead" from the one off table, else "{n}
+  tables behind/differ"); `stockCell` ("{n} units more/fewer", "{n} batches
+  more/fewer" when units match, amber or red from the server verdict);
+  `appCell` ("Older build" in amber from the build hash only, O4; semver is not
+  maintained). `reportRequestNote` words the latest `send_device_report`
+  command under Last report (super admins only; the command routes are
+  super_admin).
+- `lib/admin/sync-reasons.ts`: a short name for every server and device reason
+  slug (`Map`, raw slug for an unknown one). `syncReasonLabel` is still
+  re-exported from `admin-hooks-sync.ts` for the Operations card. The raw slug
+  stays visible in The error, the See dialog and Copy error.
+- `lib/admin/sync-copy-error.ts`: Copy error lines `Reason`, `Table`,
+  `Record ID`, `Device ID (label)`, `App version`, `Time`. A stuck item uses the
+  first refusal time, else its queue report's time, and the device's current
+  app version; a refusal row uses its own `created_at` and recorded version.
+  Anything missing reads "Not recorded" (refusals from before the server kept
+  device and version).
+- `lib/admin/store-sync-needs-you.ts`: one stuck line per device ("Main till:
+  120 changes stuck since 09:12", since only when the server matched a
+  refusal; the body says how many other changes were waiting at the last
+  report and that nothing is lost, never that the stuck row blocks the queue);
+  live amber/red stock devices grouped by their unit difference, with "no cost
+  price" only when the money keys are present and value and batch deltas are
+  zero, and "Ask for a new report first" when one is catching up; the
+  all-good card only at `summary.level === 'agrees'`, worded from the oldest
+  live report (hour, N hours, day). A records-only `amber` device appears in
+  the Devices table but not in Needs you.
+- `lib/admin/sync-history.ts`: the last 7 **UTC** days (`sync_health_daily`
+  is stored by UTC date, O8) zero-filled, "Today" then "EEE d"; group lines
+  "Stock batches, last on Tue 22 at 19:32"; "None in the last 7 days." and
+  "{n} in the last 7 days. Nothing is stuck now." (the server cannot know a
+  refusal later went through). Group totals and daily totals differ on
+  purpose: a rejected push is one failure row but counts every change in the
+  daily tally.
 
-**"N still catching up" named no unit** — at N > 1 it read as three of
-nothing, in the badge announcement *and* in this panel's headline, which had
-copied it. The panel calls `catchingUpPhrase(n)`, now local to
-`store-table-agreement-section.tsx` since the badge moved to the server
-("1 device still catching up" / "N devices still catching up"), the one place
-the sentence can be changed. The headline also used to read "3 **is** still
-catching up". Any third reader of that phrase imports the helper rather than
-re-spelling it.
+**Devices card** (`store-sync-devices-card.tsx`, `aria-label="Devices"`
+table from `md`, a card list below). The ⌄ opens `sync-device-compare.tsx`:
+the server's compared tables (`sales`, `sale_items` as **"Sale lines"**, never
+"Items sold", since it is a row count, `stock_movements`, plus any table that
+does not agree), Units in stock, Batches and Stock at cost (super admin only;
+the server sends no money keys to anyone else, O2). When the records and stock
+reports are more than an hour apart the panel states both times (A-274). A
+value-only difference under agreeing units reads "Cost prices differ" (O1).
+Stuck changes list there with `StuckItemActions` (retry, abandon for
+`feedback`/`audit_logs` only, since a business record lives only on the device
+that made it). The ⋮ menu (`sync-device-menu.tsx`, super admin only, like
+every action here) has Ask to report, Name this device (pre-fills the
+nickname, never the sniffed label, so a no-op save can't freeze "Chrome on
+macOS") and Copy device ID. Ask all to report sends one command per live
+device, never a stopped one, then one toast (`hooks/use-ask-devices-to-report.ts`;
+move to a bulk route if a store passes 20 devices). Renaming invalidates
+`sync-devices`, the store detail and the store list. The name shown is
+`device_label` (nickname first, then the sniffed label) with `user_name` and
+the id beneath; a bare `DRX-` id never shows alone.
 
-A-284 — `sale_items`, `return_items` and `sale_item_batches` reading
-device-behind on any store with a voided sale — is **fixed** (2026-10-19,
-`docs/FIXED_BUGS.md`), so those three no longer light up by default; expect a
-transient delta on them during the one round where each device re-pulls those
-rows. A small positive row delta on some tables persists until A-288's backfill
-lands. `docs/DEVICE_TABLE_AGREEMENT.md` has both.
+**Stopped reporting** (`store-sync-stopped-group.tsx`): devices with no report
+for 14 days, closed by default while any device is live. Each row shows the
+last report as dd/MM/yyyy (time in the tooltip, O6) and "{n} change(s) waiting
+at its last report", never "never sent". Remove (super admin) calls
+`DELETE sync-devices/{id}`, which forgets the three reports and nothing else
+(O3); the confirm says what was waiting and that the changes stay on the
+device (O7). It invalidates `sync-devices`, the store detail and the store
+list.
 
-The panel's own copy states the digest's limit — row count and version sum,
-blind to two offsetting edits inside one table. Keep it there; a panel that
-implies proof it does not have is worse than no panel.
+**Tables, not sentences.** Every comparison is a real `<table>` with
+`scope="col"`/`scope="row"` and an `sr-only` caption, numbers `tabular-nums`
+and right-aligned. Every colour has its word; rose and amber only emphasise a
+label. The last-7-days bars are CSS widths inside the table.
 
-## The agreement rows are tables, not sentences (2026-10-19)
+**Not carried over yet (ACT-046):** the "products name a category that no
+longer exists" note from `table-agreement`, and telling a stale report from a
+device with no local copy (both read "Old report" now).
 
-Both agreement panels used to render a comparison as prose —
-`device 1,204 rows · cloud 1,207 rows · 2 queued` — which makes the reader
-*parse* a difference instead of *seeing* it. Both are now real `<table>`s.
-
-**Direction taken:** Minimalism / Swiss — grid-based, high contrast, essential
-— on a **dense dashboard spacing scale (8–32px)** rather than the roomy 16–64px
-these cards had. Rows are `py-1.5`, roughly half their old height, so a store
-with three devices and several unsettled tables fits without scrolling. The
-palette and typography are **§6's, unchanged**: the house card, `text-rose-600
-dark:text-rose-400` for alarm, `text-muted-foreground` otherwise, and no new
-font. A design pass proposed a dark slate palette with Fira Code/Fira Sans;
-§6 wins, and only the *structure* was taken. Do not re-litigate this.
-
-- **`store-table-agreement-section.tsx`** — one table per device:
-  `Table | Device | Cloud | Diff | Status`, `table-fixed` with fixed numeric
-  column widths so the figures align across rows. One scanning axis: **down the
-  Diff column**, because a device has N unsettled tables and the question is
-  always "which of them, and by how much", so the table name has to be the row.
-- **`store-stock-divergence-section.tsx`** — one table per device,
-  **transposed**: measures are the columns (`Units | Batches | Value`) and the
-  sides are the rows (`Device`, `Cloud`, `Diff`). Stock has three fixed
-  measures and two sides, so transposing puts Device directly *above* Cloud and
-  the comparison is digit-for-digit vertical. It also fits 360px without
-  degrading, which the 5-column shape does not.
-- **Numbers are `tabular-nums`** (`FIGURE_CELL` in
-  `store-detail-primitives.tsx`) and right-aligned, so `1,204` and `1,207` line
-  up column-for-column. This is the single largest readability win here; a
-  proportional font undoes it silently.
-- **A real `<table>` with `scope="col"`/`scope="row"` and an `sr-only`
-  `<caption>`**, not a CSS grid of `<span>`s. The grid version looked identical
-  and read to a screen reader as an unlabelled run of numbers; the table
-  announces "Device, Units, 49,680" for free, and `table-fixed` does the column
-  alignment that the grid needed two duplicated `grid-cols-[…]` templates for.
-  If you add a column, add its `<th scope="col">`.
-- **Never colour alone.** Every verdict has its word in the Status column —
-  `Still syncing`, `Catching up`, `Disagrees`, `Same rows, other edits` (with
-  the signed version sum beneath), plus `N queued` where a queue explains the
-  drift. Rose is emphasis on top of a label, never the label itself.
-- **A `Diff` row/column only exists for a device we can currently compare.** A
-  stale or copy-less device keeps its frozen Device and Cloud figures — it
-  always showed them — but nothing subtracts them, because A-249/A-252 is
-  precisely the mistake of printing `-45,727` for a till that honestly holds no
-  copy. The tests assert the *absence of the Diff row*, not the absence of a
-  digit string, which is what they were accidentally pinning before.
-- **An unsettled table now shows its own signed delta**, where the old prose
-  showed both counts and left the subtraction to you. Nothing new is disclosed;
-  the verdict word beside it is what distinguishes lag from loss.
-- **The device-level stock badge reads `Disagrees`, not the quantity**, since
-  the Diff row carries the number and a pill repeating it was the same fact
-  twice.
-- `COLUMN_LABEL` moved from `text-slate-400` to
-  `text-slate-500 dark:text-slate-400`: at 10px, slate-400 on white is ~2.9:1
-  and fails 4.5:1. It is shared by `Field` and `StatTile`, which now match
-  `DetailCard`'s own title.
-- The stock panel's device heading reads `device_nickname ?? device_label`,
-  matching the table panel. It previously used the label alone, so naming a
-  till from the pencil in that very row left the heading unchanged.
-
-The Stuck On Devices panel gained a delivery-timing block from the same work:
-the oldest unsynced edit's age and the delivered-age histogram. Both fields are
-**optional** in `DeviceQueueReport`, so a bundle served against a server
-without the migration still renders, and absent reads as nothing rather than as
-"delivered instantly".
+Tests: `admin-sync-device-cells`, `admin-store-sync-needs-you`,
+`admin-store-sync-devices-card`, `admin-store-sync-stopped-group`,
+`admin-store-sync-history`, `admin-store-sync-tab`, plus the gating and badge
+files.
 
 ## Store details is five tabs, and the Sync tab carries the server's sync badge (2026-10-19; Storefront tab added 2026-11-14; badge from the server 2026-12-24; header and Details tab 2026-12-25)
 
@@ -2465,15 +2467,12 @@ check (V1):
     customers, suppliers, stock counts and adjustments (last 30 days / in all;
     Adjustments only when the server sends it).
   `SectionCard`/`InfoRow` (`store-page-primitives.tsx`) are the house
-  `rounded-3xl` surface with a serif title; `DetailCard` stays for the Sync tab.
+  `rounded-3xl` surface with a serif title, on every tab including Sync.
   The old business/operational metrics cards, the Subscription card
   ("Lifetime Revenue", A-515) and the staff list left the page;
   `StoreStaffList` lives on in the user profile panel.
-- **`sync`** (`store-sync-tab.tsx`) — Device Table Agreement **first**, because
-  it is why the tab exists and where the badge lands you, then Device Stock
-  Agreement, Stuck On Devices, Sync Activity (`StoreSyncHealthPanel`, the
-  heaviest call on the page and the least urgent, so it is near the end) and
-  Sync Settings (`StoreSyncCard`).
+- **`sync`** (`store-sync-tab.tsx`) — see "Store Sync tab: one row per device"
+  above.
 - **`storefront`** (`store-storefront-tab.tsx`) — the example placeholders in
   `StorefrontSettingsForm` (WhatsApp, payment details, delivery note) come from
   `storefrontExamplesFor(store.currency)` in `lib/admin/storefront-examples.ts`
@@ -2518,13 +2517,6 @@ check (V1):
   plan" and "Nobody at the store can sign in" lines were wrong and are not
   used (see `docs/ADMIN_STORE_LIFECYCLE.md`).
 
-`StoreSyncCard` is titled **"Sync Settings"**, not "Sync Health" — it shows
-device, interval and last sync, while `StoreSyncHealthPanel` is "Sync
-Activity". The two titles used to read swapped. `DetailCard` now carries §6's
-`border-slate-200 dark:border-slate-800` instead of `border-none`, so it
-matches `StoreSyncHealthPanel` sitting beside it; every `DetailCard` caller is
-on this page, which is why that was a safe one-line change.
-
 **The tab lives in `?tab=`, read with `useSearchParams()` and resolved with a
 `switch`** over `"storefront" | "sync" | "activity" | "details"` — anything else is `overview`. §8 forbids
 a bracket lookup on a URL value, and the `switch` also makes a hand-edited
@@ -2540,14 +2532,13 @@ disagree.
 
 ### The Sync tab is gated on `view_platform_health` (A-290)
 
-Every one of its five panels is server-gated on that permission
+Every request it makes is server-gated on that permission
 (`routes/api.php`), so `StoreDetailTabs` hides the **trigger**, the
 **content** and the badge behind
 `checkHasPermission(user, "view_platform_health")`, and `resolveTab()` takes
 the same flag so a shared `?tab=sync` link lands an unpermitted operator on
 `overview` instead of an empty tab. Hide, never disable — the same rule as
-`device-row-actions.tsx`, `stuck-item-actions.tsx` and
-`device-report-action.tsx` beside it.
+`sync-device-menu.tsx`, `stuck-item-actions.tsx` and the Remove button beside it.
 
 **The badge is suppressed, not degraded.** The server omits
 `operational_metrics.sync_state` for a caller without the permission, and the
@@ -2563,9 +2554,9 @@ confirming this in a browser** needs a `platform_admin` or `agent` *without*
 `view_platform_health`, then: open any store's details and check the tab strip
 reads Overview / Storefront / Activity / Details; paste `…/admin/stores/details/?id=<id>&tab=sync`
 and check it opens Overview with no Sync trigger; and confirm the network tab
-shows no request to `table-agreement` or `stock-divergence` (the tab strip
-makes none now; only the Sync tab's panels do). Then grant the permission and
-check all five panels load.
+shows no request to `sync-devices` or `sync/stores` (the tab strip makes
+none; only the Sync tab does). Then grant the permission and check every card
+loads.
 
 ### The badge
 
@@ -2593,7 +2584,7 @@ denial reaches it). Before `sync_health` is retired, fall back to
 reads sync level **Offline** while its status reads Setting up; that is
 expected, the two answer different questions.
 
-Clearing a device's stock report (`useDeleteStockReportMutation`) also
+Removing a stopped device (`useForgetSyncDeviceMutation`) also
 invalidates `["admin-store-detail", storeId]`, so the badge reflects the
 server's new state. `syncVerdict()` and its two test files were deleted; their
 cases live server-side in `tests/Unit/StoreStatus/SyncStateResolverTest.php`.

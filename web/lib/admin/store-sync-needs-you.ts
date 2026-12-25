@@ -8,7 +8,7 @@ import {
   stuckCountText,
   unitsDifference,
 } from "@/lib/admin/sync-device-cells";
-import type { StoreSyncDevices, SyncDeviceRow, SyncStuckItem } from "@/lib/types/admin-sync-devices";
+import type { StoreSyncDevices, SyncDeviceRow, SyncDeviceWaiting, SyncStuckItem } from "@/lib/types/admin-sync-devices";
 
 export interface StuckNeed {
   kind: "stuck";
@@ -46,8 +46,7 @@ function firstRefusal(items: SyncStuckItem[]): string | null {
   return times[0] ?? null;
 }
 
-function stuckNeed(device: SyncDeviceRow, now: Date): StuckNeed {
-  const waiting = device.waiting!;
+function stuckNeed(device: SyncDeviceRow, waiting: SyncDeviceWaiting, now: Date): StuckNeed {
   const item = waiting.stuck_items[0] ?? null;
   const since = firstRefusal(waiting.stuck_items);
   const count = stuckCountText(waiting);
@@ -125,7 +124,7 @@ function reportedWithin(devices: SyncDeviceRow[], now: Date): string {
 
 export function storeSyncNeedsYou(data: StoreSyncDevices | undefined, now: Date = new Date()): SyncNeedsYou {
   if (!data) return null;
-  const stuck = data.devices.filter((device) => (device.waiting?.stuck_count ?? 0) > 0).map((device) => stuckNeed(device, now));
+  const stuck = data.devices.flatMap((device) => (device.waiting && device.waiting.stuck_count > 0 ? [stuckNeed(device, device.waiting, now)] : []));
   const items = [...stuck, ...stockNeeds(data.devices)];
   if (items.length > 0) return { kind: "needs", items };
   if (data.summary.level !== "agrees" || data.devices.length === 0) return null;

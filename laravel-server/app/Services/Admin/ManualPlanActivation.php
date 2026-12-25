@@ -22,7 +22,7 @@ class ManualPlanActivation
         'other' => 'other',
     ];
 
-    public static function newEndDate(User $owner, string $billingCycle): CarbonInterface
+    public static function paidTo(User $owner): ?CarbonInterface
     {
         $paidEnd = $owner->subscriptions()
             ->where('status', 'active')
@@ -30,7 +30,12 @@ class ManualPlanActivation
             ->where('end_date', '>', now())
             ->max('end_date');
 
-        $from = $paidEnd ? Carbon::parse($paidEnd) : now();
+        return $paidEnd ? Carbon::parse($paidEnd) : null;
+    }
+
+    public static function newEndDate(User $owner, string $billingCycle): CarbonInterface
+    {
+        $from = self::paidTo($owner) ?? now();
 
         return $billingCycle === 'yearly' ? $from->addYearNoOverflow() : $from->addMonthNoOverflow();
     }

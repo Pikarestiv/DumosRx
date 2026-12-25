@@ -264,4 +264,33 @@ class AdminPlanExtensionTest extends TestCase
         $this->assertSame('2027-03-17 09:00:00', $this->activeSubscription($store)->end_date->utc()->toDateTimeString());
         $this->assertSame(2, PaymentTransaction::count());
     }
+
+    #[Test]
+    public function a_zero_or_column_overflowing_amount_is_refused_on_both_endpoints_and_nothing_is_recorded(): void
+    {
+        $store = $this->store();
+
+        foreach ([0, -1, 10000000000] as $amount) {
+            $this->activate($store, ['amount' => $amount])->assertStatus(422)->assertJsonValidationErrors('amount');
+            $this->actingAs($this->superAdmin)->postJson("/api/v1/admin/users/{$store->user_id}/activate-plan", [
+                'plan' => 'pro', 'billing_cycle' => 'monthly', 'amount' => $amount,
+            ])->assertStatus(422)->assertJsonValidationErrors('amount');
+        }
+
+        $this->assertSame(0, PaymentTransaction::count());
+        $this->assertSame(0, Subscription::count());
+    }
+
+    #[Test]
+    public function store_details_give_the_paid_to_date_the_server_extends_from_even_with_overlapping_paid_rows(): void
+    {
+        $store = $this->store();
+        $this->subscribe($store, 'pro', '2027-03-01 09:00:00');
+        $this->travel(1)->seconds();
+        $this->subscribe($store, 'pro', '2027-01-17 09:00:00');
+
+        $detail = $this->actingAs($this->superAdmin)->getJson("/api/v1/admin/stores/{$store->id}")->assertOk();
+
+        $this->assertSame('2027-03-01 09:00:00', Carbon::parse($detail->json('plan_summary.paid_to'))->utc()->toDateTimeString());
+    }
 }

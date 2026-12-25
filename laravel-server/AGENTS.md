@@ -4324,8 +4324,9 @@ prove only the sequential chaining, not the MySQL wait.
   reads "via bank transfer" as before.
 - **Audit:** `ACTIVATE_PAID_PLAN` names the plan, cycle, target, method and
   the new end date (`until DD/MM/YYYY`).
-- **Amount and currency:** the admin sends the amount; it is recorded in the
-  store's currency (A-500). The referral reward still treats it as naira
+- **Amount and currency:** the admin sends the amount, which must be more
+  than 0 and fit `decimal(12,2)` (422 otherwise; a zero "payment" would count as
+  revenue); it is recorded in the store's currency (A-500). The referral reward still treats it as naira
   (A-501, owner decision pending).
 - **Grant trial is unchanged:** it still refuses when an active paid row runs
   past the trial's end, and otherwise starts the trial now.
@@ -4333,7 +4334,8 @@ prove only the sequential chaining, not the MySQL wait.
   A-514.
 - **For the Change plan dialog,** `GET /admin/stores/{id}` also returns
   `plan_summary` (`{name, state, is_trial, ends_at}`, the list row's
-  `subscription` shape from `PlanSummary`, ISO `ends_at`) and
+  `subscription` shape from `PlanSummary`, ISO `ends_at`, plus `paid_to`, the
+  exact date `ManualPlanActivation::paidTo()` would extend from) and
   `owner_store_count` (the owner's unarchived stores), additive.
 
 ## `subscriptions.status` is not self-maintaining — always pair it with `end_date`

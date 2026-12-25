@@ -206,7 +206,7 @@ class AdminStoreDetailService
         ];
     }
 
-    /** @return array{name: string, state: string, is_trial: bool, ends_at: ?string} */
+    /** @return array{name: string, state: string, is_trial: bool, ends_at: ?string, paid_to: ?string} */
     private function planSummary(?User $owner): array
     {
         $plan = PlanSummary::from(
@@ -214,7 +214,11 @@ class AdminStoreDetailService
             $owner,
         );
 
-        return [...$plan, 'ends_at' => $plan['ends_at']?->toIso8601String()];
+        return [
+            ...$plan,
+            'ends_at' => $plan['ends_at']?->toIso8601String(),
+            'paid_to' => $owner ? ManualPlanActivation::paidTo($owner)?->toIso8601String() : null,
+        ];
     }
 
     private function lifecycleStatus(User $owner, Subscription $subscription): string

@@ -253,7 +253,7 @@ class AdminUserController extends AdminBaseController
             properties: [
                 new OA\Property(property: 'plan', type: 'string', enum: ['starter', 'pro', 'enterprise']),
                 new OA\Property(property: 'billing_cycle', type: 'string', enum: ['monthly', 'yearly']),
-                new OA\Property(property: 'amount', type: 'number', description: "Amount paid, recorded in the store's currency"),
+                new OA\Property(property: 'amount', type: 'number', description: "Amount paid, more than 0, recorded in the store's currency"),
                 new OA\Property(property: 'reference', type: 'string', nullable: true, description: 'Bank reference/note for the transfer'),
                 new OA\Property(property: 'award_referral_reward', type: 'boolean', nullable: true, description: "super_admin only. Award the owner's referrer the standard referral reward on `amount` (see ReferralRewardService). Defaults to false."),
                 new OA\Property(property: 'payment_method', type: 'string', nullable: true, enum: ['transfer', 'cash', 'card_pos', 'mobile_money', 'other'], description: 'How they paid, stored in the payment metadata. Omitted by older admin bundles.'),
@@ -275,7 +275,7 @@ class AdminUserController extends AdminBaseController
         $validated = $request->validate([
             'plan' => 'required|string|in:starter,pro,enterprise',
             'billing_cycle' => 'required|string|in:monthly,yearly',
-            'amount' => 'required|numeric|min:0',
+            'amount' => 'required|numeric|gt:0|max:9999999999.99',
             'reference' => 'nullable|string|max:255',
             'award_referral_reward' => 'sometimes|boolean',
             'payment_method' => 'nullable|string|in:'.implode(',', array_keys(ManualPlanActivation::PAYMENT_METHODS)),

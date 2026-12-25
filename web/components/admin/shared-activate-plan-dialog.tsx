@@ -51,6 +51,19 @@ export function SharedActivatePlanDialog({
   const [reference, setReference] = useState("");
   const [awardReferralReward, setAwardReferralReward] = useState(false);
   const [start, setStart] = useState<PlanStart>("now");
+  const formKey = open ? `${target?.kind}:${target?.id}` : null;
+  const [seenFormKey, setSeenFormKey] = useState(formKey);
+  if (formKey !== seenFormKey) {
+    setSeenFormKey(formKey);
+    if (formKey !== null) {
+      setPlan("pro");
+      setBillingCycle("monthly");
+      setAmount("");
+      setReference("");
+      setAwardReferralReward(false);
+      setStart("now");
+    }
+  }
   const rewardPreview = useReferralRewardPreview(open ? target : null);
   const schedule = usePlanSchedule(open ? target : null);
   const isAlreadyScheduled = !!schedule.data?.scheduled;
@@ -59,7 +72,7 @@ export function SharedActivatePlanDialog({
   const isAmountValid = amount.trim() !== "" && !Number.isNaN(amountValue) && amountValue >= 0;
 
   const handleConfirm = () => {
-    if (!isAmountValid || isAlreadyScheduled) return;
+    if (!isAmountValid || isAlreadyScheduled || schedule.isLoading) return;
     onConfirm({
       plan,
       billingCycle,
@@ -162,7 +175,7 @@ export function SharedActivatePlanDialog({
           <Button
             onClick={handleConfirm}
             className="rounded-xl h-11 bg-indigo-600 hover:bg-indigo-700 text-white"
-            disabled={isPending || !isAmountValid || isAlreadyScheduled}
+            disabled={isPending || !isAmountValid || isAlreadyScheduled || schedule.isLoading}
           >
             {isPending ? (
               <Loader2 className="h-4 w-4 animate-spin mr-2" />

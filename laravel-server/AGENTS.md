@@ -573,7 +573,9 @@ See `docs/ADMIN_STORE_LIFECYCLE.md`.
 
 Two things restore and purge now guarantee, both from A-40/A-41 and both
 detailed in that file: every archive/restore/purge `ActivityLog` row is
-written **inside** the action's own transaction and carries `store_id`, and a
+written **inside** the action's own transaction (archive and restore rows
+carry `store_id`; `STORE_PURGED` does not, because the store is gone, and keeps
+the name and id in `description`), and a
 restore reports `was_suspended`/`suspension_reason`/`warning` because
 archiving never cleared `stores.status`. And a standing note for whoever
 changes the schema: `stores.store_slug`/`stores.device_id` are unique across

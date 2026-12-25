@@ -29,7 +29,7 @@ function salesLine(preview: StorePurgePreview) {
 }
 
 function RemovalList({ preview, store }: { preview: StorePurgePreview; store: AdminStoreSummary }) {
-  const otherStores = (store.owner_store_count ?? 1) - 1;
+  const otherStores = preview.owner_other_stores_count ?? (store.owner_store_count ?? 1) - 1;
   const signIns = count(preview.sign_ins_count, "sign-in", "sign-ins");
   return (
     <>

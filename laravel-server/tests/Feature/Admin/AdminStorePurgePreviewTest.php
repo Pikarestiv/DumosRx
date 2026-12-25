@@ -79,6 +79,7 @@ class AdminStorePurgePreviewTest extends TestCase
             'customers_count' => 1,
             'sign_ins_count' => 3,
             'owner_deleted_too' => true,
+            'owner_other_stores_count' => 0,
             'online_store_removed' => true,
             'unsent_changes' => [],
             'blocked_reason' => null,
@@ -117,6 +118,7 @@ class AdminStorePurgePreviewTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('owner_deleted_too', false)
+            ->assertJsonPath('owner_other_stores_count', 1)
             ->assertJsonPath('online_store_removed', false)
             ->assertJsonPath('sign_ins_count', 1);
     }
@@ -129,7 +131,8 @@ class AdminStorePurgePreviewTest extends TestCase
 
         $this->actingAs($this->superAdmin)->getJson($this->previewUrl())
             ->assertOk()
-            ->assertJsonPath('owner_deleted_too', false);
+            ->assertJsonPath('owner_deleted_too', false)
+            ->assertJsonPath('owner_other_stores_count', 1);
     }
 
     #[Test]

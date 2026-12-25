@@ -95,10 +95,10 @@ describe("Delete store dialog", () => {
     expect(calls().filter(([url]) => url === "admin/stores/st-1/purge-preview")).toHaveLength(1);
   });
 
-  it("says the owner keeps their account and plan when they have another store", async () => {
+  it("says the owner keeps their account and plan when they have another store, counting archived stores from the preview", async () => {
     const user = userEvent.setup();
-    previewBody = { ...preview, owner_deleted_too: false, online_store_removed: false, sign_ins_count: 1, unsent_changes: [] };
-    renderPage(detail({ owner_store_count: 2 }));
+    previewBody = { ...preview, owner_deleted_too: false, owner_other_stores_count: 1, online_store_removed: false, sign_ins_count: 1, unsent_changes: [] };
+    renderPage(detail({ is_archived: true, owner_store_count: 1 }));
 
     const dialog = await openDelete(user);
 

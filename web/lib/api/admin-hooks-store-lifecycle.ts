@@ -118,6 +118,7 @@ export interface StorePurgePreview {
   customers_count: number;
   sign_ins_count: number;
   owner_deleted_too: boolean;
+  owner_other_stores_count?: number;
   online_store_removed: boolean;
   blocked_reason?: string | null;
   unsent_changes: Array<{ device_id: string; device_label: string | null; changes: number; reported_at: string }>;

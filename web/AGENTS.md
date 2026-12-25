@@ -1137,7 +1137,9 @@ renderers consume it, so they cannot drift:
   (`useStorePurgePreview`, only while open) and lists "This removes, for
   good:" with the real counts, "{owner}'s account and plan, because this is
   their only store" when `owner_deleted_too` (else "{owner} keeps their
-  account and plan for their other store(s)." for a multi-store owner), and
+  account and plan for their other store(s)." from the preview's
+  `owner_other_stores_count`, which counts archived stores as the purge
+  does; the detail page's `owner_store_count` does not), and
   one amber line per device with unsent changes, named by `device_label`
   ("Unnamed device" otherwise) and "as of its last report (dd/MM/yyyy HH:mm)".
   A failed preview says so and still allows the delete. A preview with

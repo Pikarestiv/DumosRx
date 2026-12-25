@@ -157,7 +157,8 @@ the way the purge itself scopes rows. Archived stores can be previewed.
 - `products_count`, `customers_count`: every row with this `store_id`,
   soft-deleted ones included, because the purge removes those too.
 - `owner_deleted_too`: the owner has no other store, archived ones
-  included, which is the purge's own rule.
+  included, which is the purge's own rule. `owner_other_stores_count` is
+  that count of other stores (archived included).
 - `sign_ins_count`: staff accounts with this `store_id` (soft-deleted ones
   included), plus the owner when `owner_deleted_too`; equals
   `rows_removed.users`.
@@ -276,8 +277,12 @@ serializes writes anyway, so tests are unaffected.
 ## The audit trail is part of each action, not a follow-up to it
 
 All three actions write their `ActivityLog` row **inside** the same
-`DB::transaction()` that performs the change, and every row carries
-`store_id` as well as `user_id`:
+`DB::transaction()` that performs the change. `STORE_ARCHIVED` and
+`STORE_RESTORED` carry `store_id` as well as `user_id`. `STORE_PURGED`
+carries **no** `store_id`: the store is gone, and a `store_id` pointing at
+nothing would surface in `/admin/activity?store_id=` filters with no store
+behind it. It keeps the name and id in `description`, plus the actor in
+`user_id` and `rows_removed` and `confirmation` in `properties`.
 
 - `STORE_PURGED` used to be written after the purge transaction had already
   committed, so an audit-log insert that failed for any reason (a full disk,

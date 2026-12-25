@@ -30,7 +30,8 @@ class StorePurgePreview
             return null;
         }
 
-        $ownerDeletedToo = $this->ownerIsSolelyThisStore($store);
+        $otherStores = $this->ownerOtherStores($store);
+        $ownerDeletedToo = $store->user_id && $otherStores === 0;
         $sales = $this->metrics->salesQuery($store)
             ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM(total_amount), 0) as sales_total')
             ->first();
@@ -46,16 +47,18 @@ class StorePurgePreview
             'customers_count' => DB::table('customers')->where('store_id', $store->id)->count(),
             'sign_ins_count' => $this->signInsRemoved($store, $ownerDeletedToo),
             'owner_deleted_too' => $ownerDeletedToo,
+            'owner_other_stores_count' => $otherStores,
             'online_store_removed' => $ownerDeletedToo && Storefront::withTrashed()->where('user_id', $store->user_id)->exists(),
             'unsent_changes' => $this->unsentChanges($store->id),
             'blocked_reason' => $this->deletion->purgeBlockReason($store, $actor),
         ];
     }
 
-    private function ownerIsSolelyThisStore(Store $store): bool
+    private function ownerOtherStores(Store $store): int
     {
         return $store->user_id
-            && ! Store::withTrashed()->where('user_id', $store->user_id)->whereKeyNot($store->id)->exists();
+            ? Store::withTrashed()->where('user_id', $store->user_id)->whereKeyNot($store->id)->count()
+            : 0;
     }
 
     private function signInsRemoved(Store $store, bool $ownerDeletedToo): int

@@ -3934,7 +3934,9 @@ services only add their own activity log and notification.
   `now` and `grant-trial` with a 422 on `start` while one is queued. It
   first takes `lockForUpdate` on the owner's `users` row (inside the caller's
   transaction), so two concurrent requests serialise and the second sees the
-  first's queued row. The lock is on the user, not the subscription rows,
+  first's queued row. `endTrial()` takes the same lock first, so it cannot
+  read "nothing queued" while an `after_current` activation is still
+  committing a row for the trial's old end date. The lock is on the user, not the subscription rows,
   because an owner with none has nothing to lock. SQLite drops `FOR UPDATE`,
   so the test swaps in a grammar that renders it as a comment and asserts the
   lock runs before the check.
@@ -3949,10 +3951,15 @@ services only add their own activity log and notification.
   Free gap opens. With nothing covering and nothing queued the account
   resolves to Free, as trials get no grace. The owner notification names the
   plan that still covers and the queued plan's new start.
-- **`on_trial`** on each `GET admin/stores` and `GET admin/users` row is true
-  when the owner has a row matching `Subscription::activeTrial()` (the same
-  scope `endTrial()` looks up), so the web menus offer End Trial only where
-  it can succeed.
+- **`on_trial`** on each `GET admin/stores` and `GET admin/users` row and on
+  `GET admin/stores/{id}` is true when the owner has a row matching
+  `Subscription::activeTrial()` (the same scope `endTrial()` looks up), always
+  evaluated in SQL (`withExists` / `exists()`), so the web menus offer End
+  Trial only where it can succeed.
+- **`plan-schedule`** also returns `trial` (the active trial `end-trial` would
+  end) and `covered_after_trial_until` (the latest other active row's
+  `end_date`, null when nothing else covers), so the End Trial dialog can say
+  when a queued plan would start.
 - **Owner notification** says `Your Pro plan has been scheduled. It starts on
   DD/MM/YYYY, when your current plan ends, and runs until DD/MM/YYYY.`
 - Tests: `AdminPlanSchedulingTest`, `AdminEndTrialTest`,

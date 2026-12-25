@@ -954,10 +954,14 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   the schedule is loading or a plan is already queued (the server refuses it).
   The whole form resets each time it opens or its target changes, so a choice
   made for one account never carries into the next. `EndTrialDialog` is a
-  `ConfirmDialog` (with `confirmDisabled` until an active trial has loaded)
-  that says what the owner loses; it is offered from the store menu and the
-  user menu only for rows whose `on_trial` is true, and from the trials
-  worklist, all behind `grant_trials`. The store detail card shows
+  `ConfirmDialog` with `closeOnConfirm={false}`: it stays open and disabled
+  while the request runs, closes on success and stays open on a failure (the
+  toast explains). It reads `trial` and `covered_after_trial_until` from the
+  schedule, so it says a queued plan starts now, or moves up to start when the
+  other covering plan ends, or that the other plan keeps running, rather than
+  promising Free. It is offered from the store menu, the store detail page and
+  the user menu only when `on_trial` is true, and from the trials worklist,
+  all behind `grant_trials`. The store detail card shows
   `subscription.scheduled` as "Scheduled Next".
 - **Changing the day window resets paging.** A paginated list whose filter
   changes under it keeps asking for a page that no longer exists, and the panel
@@ -2534,8 +2538,11 @@ Tailwind v4 and lose to `sm:`, which is why these are named tokens.
   to `/s/{slug}/`; counter situations link to their `/guides/{slug}/` pages.
 - **Copy derived from the plan config.** The trial length in the pricing lead,
   `TrialFinePrint`, the questions ("What happens after N days?") and the closing
-  line comes from `useLandingPricing().trialDays`; the page metadata, built at
-  build time, uses `buildLandingPricing()` (the build-time defaults). The yearly
+  line comes from `useLandingPricing().trialDays`. The page metadata and the
+  first paint of the static HTML use the build-time plan defaults
+  (`LANDING_PLAN_DEFAULTS` via `buildLandingPricing()`); in the browser the
+  copy refreshes from `GET /system-configs/subscription_plans`, but the
+  metadata stays at the build-time values until the next build. The yearly
   tab label is `yearlySaving()`: "N months free" only when every paid plan's
   `price_monthly * 12 - price_yearly` is the same whole number of months,
   otherwise "save up to X%" (the largest saving, rounded down), and plain

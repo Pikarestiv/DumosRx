@@ -95,7 +95,7 @@ class AdminActivityService
             $query->where('created_at', '<=', $dateTo);
         }
 
-        $paginator = $query->latest()->paginate(50, ['*'], 'page', $page);
+        $paginator = $query->latest()->orderByDesc('id')->paginate(50, ['*'], 'page', $page);
 
         return [
             'data' => collect($paginator->items())->map(function (ActivityLog $log) {

@@ -91,4 +91,20 @@ class AdminActivityStoreFilterTest extends TestCase
 
         $this->assertSame(['PEER_ACTION'], $this->actionsFor($this->user('platform_admin'), $this->main));
     }
+
+    #[Test]
+    public function rows_sharing_one_second_page_without_repeats_or_gaps(): void
+    {
+        $at = now()->startOfSecond();
+        foreach (range(1, 60) as $i) {
+            ActivityLog::forceCreate(['user_id' => $this->owner->id, 'store_id' => $this->main->id, 'action' => "ROW_{$i}", 'description' => 'x', 'created_at' => $at, 'updated_at' => $at]);
+        }
+        $viewer = $this->user('super_admin');
+
+        $ids = collect([1, 2])->flatMap(fn (int $page) => array_column(
+            $this->actingAs($viewer)->getJson("/api/v1/admin/activity-logs?store_id={$this->main->id}&page={$page}")->assertOk()->json('data'), 'id'
+        ));
+
+        $this->assertSame(range(60, 1), $ids->all());
+    }
 }

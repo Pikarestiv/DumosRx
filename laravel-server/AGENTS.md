@@ -607,6 +607,15 @@ the same figures. This is what the store page shows as "Paid DumosRx"; the
 old `revenue` key is the store's own sales (A-515). Covered by
 `tests/Feature/Admin/AdminStoreBillingSummaryTest.php`.
 
+**Billing history rows (`BillingHistoryRows::from`).** Each row of
+`/admin/stores/{id}/billing-history` and of `recent_transactions` also
+carries `billing_cycle` (`metadata.billing_cycle`, else `metadata.interval`),
+`payment_method` (`metadata.payment_method` from a manual activation, else
+Paystack's `verification_data.channel`) and `period_end` (`Y-m-d` of the
+paid-for subscription's `end_date`, one `subscriptions` lookup per list),
+each null when nothing records it. Added fields only; the old keys keep their
+shape. Covered by `tests/Feature/Admin/AdminStoreBillingHistoryFieldsTest.php`.
+
 `operational_metrics.last_active_at`/`last_active_human` name a timestamp;
 `last_active_by` (`AdminStoreOperationalMetricsService::lastActive()`) names
 the person behind it. The three candidate signals (`stores.last_sync_at`,

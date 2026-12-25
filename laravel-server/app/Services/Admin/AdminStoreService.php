@@ -60,21 +60,10 @@ class AdminStoreService
 
         $subscriptionIds = Subscription::where('user_id', $ownerId)->pluck('id');
 
-        $transactions = PaymentTransaction::whereIn('subscription_id', $subscriptionIds)
+        $transactions = BillingHistoryRows::from(PaymentTransaction::whereIn('subscription_id', $subscriptionIds)
             ->orWhere('metadata->user_id', $ownerId)
             ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(function ($txn) {
-                return [
-                    'id' => $txn->id,
-                    'date' => $txn->created_at->format('M j, Y'),
-                    'desc' => ($txn->metadata['plan_name'] ?? 'Subscription').' Plan',
-                    'amount' => CurrencyTotals::format($txn->currency, (float) $txn->amount),
-                    'status' => ucfirst($txn->status),
-                    'reference' => $txn->provider_reference,
-                    'receipt_url' => $txn->metadata['verification_data']['receipt_url'] ?? null,
-                ];
-            });
+            ->get());
 
         return [
             'store_id' => $store->id,

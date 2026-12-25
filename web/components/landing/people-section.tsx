@@ -1,4 +1,4 @@
-import { SALES_WHATSAPP_URL } from "@/lib/landing/links";
+import { SUPPORT_PATH } from "@/lib/landing/links";
 import { LandingButton } from "./landing-button";
 import { SectionHeading } from "./section-heading";
 
@@ -40,11 +40,11 @@ export function PeopleSection() {
           <article className={`${CARD} on-blue border-lp-blue bg-lp-blue text-white`}>
             <h3 className="-mb-2 text-[clamp(23px,2.2vw,30px)] leading-tight font-bold tracking-tight">Stuck? We'll fix it with you.</h3>
             <p className="flex-1 text-[17px] leading-normal sm:text-[19px]">
-              Message us on WhatsApp. If it needs more than a chat, we can connect to your computer and sort it out while you watch.
+              Reach our support team. If it needs more than a chat, we can connect to your computer and sort it out while you watch.
               We've done it for both of them.
             </p>
-            <LandingButton href={SALES_WHATSAPP_URL} variant="white" className="self-start">
-              Message us
+            <LandingButton href={SUPPORT_PATH} variant="white" className="self-start">
+              Get support
             </LandingButton>
           </article>
         </div>

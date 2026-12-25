@@ -3,6 +3,7 @@ export const SALES_WHATSAPP_URL = process.env.NEXT_PUBLIC_SALES_WHATSAPP_URL || 
 
 export const REGISTER_PATH = "/register/";
 export const LOGIN_PATH = "/login/";
+export const SUPPORT_PATH = "/support/";
 
 export const registerForPlan = (plan: string) => `${REGISTER_PATH}?plan=${plan}`;
 

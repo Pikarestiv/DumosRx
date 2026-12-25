@@ -7,7 +7,10 @@ use App\Models\Notification;
 use App\Models\PaymentTransaction;
 use App\Models\Subscription;
 use App\Services\SubscriptionService;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AdminPlanSchedulingTest extends TestCase
@@ -128,6 +131,29 @@ class AdminPlanSchedulingTest extends TestCase
         $this->assertSame(1, Subscription::where('user_id', $owner->id)->where('status', 'scheduled')->count());
         $this->assertSame(1, Subscription::where('user_id', $owner->id)->where('status', 'active')->count());
         $this->assertSame(1, PaymentTransaction::count());
+    }
+
+    public function test_queueing_locks_the_owner_row_before_checking_for_an_existing_queued_plan(): void
+    {
+        [$owner, $store] = $this->makeStoreOwner();
+        $this->subscribe($owner, ['is_trial' => true, 'end_date' => now()->addDays(5)]);
+        DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
+        {
+            protected function compileLock(Builder $query, $value)
+            {
+                return $value === true ? '/* for update */' : '';
+            }
+        });
+        DB::enableQueryLog();
+
+        $this->activate($store->id, ['start' => 'after_current'])->assertOk();
+
+        $sql = array_column(DB::getQueryLog(), 'query');
+        $lock = collect($sql)->search(fn ($q) => str_contains($q, 'from "users"') && str_contains($q, '/* for update */'));
+        $check = collect($sql)->search(fn ($q) => str_contains($q, 'from "subscriptions"') && str_contains($q, '"status" = ?') && str_contains($q, '"start_date" > ?'));
+        $this->assertIsInt($lock);
+        $this->assertIsInt($check);
+        $this->assertLessThan($check, $lock);
     }
 
     public function test_now_still_refuses_to_shorten_a_longer_paid_plan(): void

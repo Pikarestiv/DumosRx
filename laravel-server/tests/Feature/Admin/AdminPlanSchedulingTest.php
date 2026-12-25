@@ -161,7 +161,9 @@ class AdminPlanSchedulingTest extends TestCase
         [$owner, $store] = $this->makeStoreOwner();
         $annual = $this->subscribe($owner, ['end_date' => now()->addMonths(9)]);
 
-        $this->activate($store->id, ['start' => 'now'])->assertStatus(500);
+        $this->activate($store->id, ['start' => 'now'])
+            ->assertStatus(500)
+            ->assertJsonPath('error', 'Failed to activate plan: Store already has an active subscription that extends beyond this billing cycle. Activating this plan would shorten their remaining paid time; extend or cancel it first.');
 
         $this->assertSame('active', $annual->fresh()->status);
         $this->assertSame(1, Subscription::where('user_id', $owner->id)->count());

@@ -31,6 +31,12 @@ final class SyncDeviceForgetter
                 ->filter()
                 ->max();
 
+            abort_if(
+                $lastReportAt !== null && ! SyncStateResolver::stopped(Carbon::parse($lastReportAt)->toIso8601String(), now()),
+                422,
+                'This device reported in the last '.config('store_status.stopped_after_days').' days, so it is still in use. Only a device that has stopped reporting can be removed.',
+            );
+
             $deleted = [
                 'queue' => $this->queue->forget($storeId, $deviceId),
                 'stock' => $this->stock->forget($storeId, $deviceId),

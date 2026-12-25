@@ -107,7 +107,7 @@ class AdminForgetSyncDeviceTest extends TestCase
             [$this->store->id, $this->superAdmin->id, ['device_id' => 'DRX-GONE', 'queue_depth_at_last_report' => 7, 'last_report_at' => now()->subDays(16)->toIso8601String()]],
             [$log->store_id, $log->user_id, $log->properties],
         );
-        $this->assertContains('ADMIN_SYNC_DEVICE_FORGOTTEN', ActivityLog::ADMIN_ONLY_ACTIONS);
+        $this->assertFalse(ActivityLog::withoutAdminOnlyActions()->where('store_id', $this->store->id)->exists());
     }
 
     #[Test]
@@ -158,17 +158,28 @@ class AdminForgetSyncDeviceTest extends TestCase
     }
 
     #[Test]
+    public function a_device_that_reported_within_the_stopped_threshold_is_refused_and_kept(): void
+    {
+        $this->reports($this->store, 'DRX-LIVE');
+        DeviceStockReport::where('device_id', 'DRX-LIVE')->update(['reported_at' => now()->subDays(13)]);
+
+        $this->forget($this->superAdmin, 'DRX-LIVE')
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'This device reported in the last 14 days, so it is still in use. Only a device that has stopped reporting can be removed.');
+
+        $this->assertSame(3, $this->reportCount($this->store, 'DRX-LIVE'));
+        $this->assertSame(0, ActivityLog::where('action', 'ADMIN_SYNC_DEVICE_FORGOTTEN')->count());
+    }
+
+    #[Test]
     public function the_store_status_snapshot_is_refreshed_once_the_device_is_forgotten(): void
     {
-        DeviceQueueReport::create([
-            'store_id' => $this->store->id, 'device_id' => 'DRX-STUCK', 'queue_depth' => 9, 'stuck_count' => 4,
-            'stuck_items' => [], 'reported_at' => now()->subMinutes(5),
-        ]);
+        $this->reports($this->store, 'DRX-GONE');
         app(StoreStatusSnapshotWriter::class)->refresh($this->store);
-        $this->assertSame(4, StoreStatusSnapshot::find($this->store->id)->stuck_changes);
+        Carbon::setTestNow(now()->addMinutes(10));
 
-        $this->forget($this->superAdmin, 'DRX-STUCK')->assertOk();
+        $this->forget($this->superAdmin, 'DRX-GONE')->assertOk();
 
-        $this->assertSame(0, StoreStatusSnapshot::find($this->store->id)->stuck_changes);
+        $this->assertSame(now()->toIso8601String(), StoreStatusSnapshot::find($this->store->id)->computed_at->toIso8601String());
     }
 }

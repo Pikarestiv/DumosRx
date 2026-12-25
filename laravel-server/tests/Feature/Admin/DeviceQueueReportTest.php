@@ -83,6 +83,16 @@ class DeviceQueueReportTest extends TestCase
         $this->assertSame([120, 50, true], [$device['stuck_count'], count($device['stuck_items']), $device['truncated']]);
     }
 
+    public function test_an_absurd_reported_stuck_count_is_clamped_so_the_report_still_saves(): void
+    {
+        $this->service()->record($this->store->id, 'DESKTOP-ONE', $this->owner->id, ['queue_depth' => 1, 'stuck_count' => 5_000_000_000, 'stuck' => $this->stuckItems(1)]);
+        $this->service()->record($this->store->id, 'DESKTOP-TWO', $this->owner->id, ['queue_depth' => 1, 'stuck_count' => -40, 'stuck' => $this->stuckItems(1)]);
+
+        $devices = collect($this->service()->forStore($this->store->id)['devices'])->keyBy('device_id');
+
+        $this->assertSame([1_000_000, 1], [$devices['DESKTOP-ONE']['stuck_count'], $devices['DESKTOP-TWO']['stuck_count']]);
+    }
+
     public function test_without_a_reported_stuck_count_the_item_count_stands_and_a_low_one_never_undercounts(): void
     {
         $this->service()->record($this->store->id, 'DESKTOP-ONE', $this->owner->id, ['queue_depth' => 60, 'stuck' => $this->stuckItems(50)]);

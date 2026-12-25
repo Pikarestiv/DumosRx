@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Models\Store;
 use App\Services\Admin\AdminSyncHealthService;
+use App\Services\Admin\StoreStatus\StoreSyncDevices;
+use App\Services\Admin\StoreStatus\SyncDeviceForgetter;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
@@ -29,19 +32,46 @@ class AdminSyncHealthController extends AdminBaseController
         );
     }
 
+    #[OA\Get(
+        path: '/admin/stores/{id}/sync-devices',
+        summary: "One row per device of a store from its queue, stock and table reports, with live and stopped devices apart; stock at cost for super_admin only",
+        tags: ['Admin'],
+        security: [['sanctum' => []]],
+        parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        responses: [
+            new OA\Response(response: 200, description: 'summary, devices, stopped', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Without view_platform_health'),
+            new OA\Response(response: 404, description: 'Unknown store'),
+        ],
+    )]
     public function syncDevices(Request $request, string $id)
     {
-        $store = \App\Models\Store::withTrashed()->findOrFail($id);
+        $store = Store::withTrashed()->findOrFail($id);
 
         return response()->json(
-            app(\App\Services\Admin\StoreStatus\StoreSyncDevices::class)
-                ->forStore($store, (bool) $request->user()?->hasRole('super_admin'))
+            app(StoreSyncDevices::class)->forStore($store, (bool) $request->user()?->hasRole('super_admin'))
         );
     }
 
+    #[OA\Delete(
+        path: '/admin/stores/{id}/sync-devices/{deviceId}',
+        summary: "Forget a stopped device's queue, stock and table reports for this store; never touches the device",
+        tags: ['Admin'],
+        security: [['sanctum' => []]],
+        parameters: [
+            new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'deviceId', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'deleted: {queue, stock, table}', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Non-super_admin'),
+            new OA\Response(response: 404, description: 'The store holds no report from this device'),
+            new OA\Response(response: 422, description: 'The device reported recently and is still in use'),
+        ],
+    )]
     public function forgetSyncDevice(Request $request, string $id, string $deviceId)
     {
-        $deleted = app(\App\Services\Admin\StoreStatus\SyncDeviceForgetter::class)->forget($id, $deviceId, $request->user());
+        $deleted = app(SyncDeviceForgetter::class)->forget($id, $deviceId, $request->user());
 
         abort_if($deleted === null, 404);
 

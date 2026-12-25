@@ -43,8 +43,7 @@ final class SyncStateResolver
 
         return [
             'device_id' => $row['device_id'],
-            'stopped' => $row['last_report_at'] === null
-                || Carbon::parse($row['last_report_at'])->lt($now->copy()->subDays((int) config('store_status.stopped_after_days'))),
+            'stopped' => self::stopped($row['last_report_at'], $now),
             'stuck_changes' => $stuckChanges,
             'queue_depth' => (int) ($row['queue']['queue_depth'] ?? 0),
             'stock' => $this->stockVerdict($row['stock'], $stuck),
@@ -55,6 +54,12 @@ final class SyncStateResolver
             'lacks_copy' => $instruments !== [] && array_filter($instruments, fn (array $report) => ($report['has_local_copy'] ?? true) !== false) === [],
             'stale_disagreeing' => $this->staleStockDisagreed($row['stock']) || $this->staleTablesDisagreed($row['table']),
         ];
+    }
+
+    public static function stopped(?string $lastReportAt, CarbonInterface $now): bool
+    {
+        return $lastReportAt === null
+            || Carbon::parse($lastReportAt)->lt($now->copy()->subDays((int) config('store_status.stopped_after_days')));
     }
 
     /** @param list<array{device_id: string, queue: ?array, stock: ?array, table: ?array, last_report_at: ?string}> $rows */

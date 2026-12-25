@@ -2800,6 +2800,13 @@ reads that assembled array **once**, after the outer `DB::commit()`, beside
   (`X-App-Version`, cut to 32), passed from `SyncController` and
   `SyncActivityRecorder::recordRejectedPush()`. Rows written before then, and
   header-less callers, leave both null; the admin says "Not recorded".
+  The deploy does not migrate, so `SyncFailure::hasDeviceColumns()` (a
+  memoised `Schema::hasColumn`) lets the recorder leave both keys out and
+  `reasons` skip its device query until
+  `2026_12_25_000001_add_device_columns_to_sync_failures_table` has run.
+  Retire the guard once every environment has run it (ACT-043). The same
+  migration adds `(store_id, record_id)` for the stuck-item first-refusal
+  lookup.
 - **`GET admin/sync/stores/{id}` adds `reasons`** (≤20 groups over the same
   7-day `windowStart(7)`: `reason`, `count`, the top 3 `tables`, `last_at`,
   the device with the most rows of that reason and its label), leaving out
@@ -3674,8 +3681,10 @@ device's queue, stock and table reports for this store only, writes
 `ADMIN_SYNC_DEVICE_FORGOTTEN` (admin `user_id`, `store_id`, properties
 `device_id`, `queue_depth_at_last_report` (null without a queue report),
 `last_report_at`) and calls `StoreStatusSnapshotWriter::refreshLater()`. It
-returns `{deleted: {queue, stock, table}}`, or 404 when the store held no
-report from that device. It never touches the device, its sign-in or its
+returns `{deleted: {queue, stock, table}}`, 404 when the store held no
+report from that device, or 422 with a plain message when its newest report is
+within `stopped_after_days` (the same `SyncStateResolver::stopped()` the
+classifier uses), so only a stopped device can be removed. It never touches the device, its sign-in or its
 queue: changes still on the device send when it next syncs, and its next
 report puts it back on the list. So no confirm may claim changes "will be
 lost". The old per-report DELETE routes stay.
@@ -4124,12 +4133,16 @@ their own queue on each push: depth, and the rows past the retry ceiling.
   `COUNT(*)` over the whole queue and the server stores
   `max(count(items), stuck_count)`, so `truncated` means "showing 50 of M".
   Older bundles send no count and stay capped at 50; the admin shows "50 or
-  more" at exactly 50. A cap must never be able to understate the problem.
+  more" at exactly 50. The reported count is clamped to 0..1,000,000 so a
+  bad value cannot fail the upsert. A cap must never be able to understate the
+  problem.
 - **Recording can never fail a sync** — wrapped and logged, like the stock
   fingerprint.
 - **Stuck items on `sync-devices` carry `first_refused_at` and `operation`**
-  from one grouped `MIN(created_at)`/`MAX(operation)` query over this store's
-  `sync_failures` matched on `table_name|record_id`. Both are null when the
+  from one query over this store's `sync_failures` grouped by
+  `table_name, record_id, operation` (index `(store_id, record_id)`); the
+  earliest group wins, ties broken by operation name, so `operation` is the
+  operation of the first recorded refusal. Both are null when the
   change never drew a recorded refusal (a network failure, or refusals older
   than the `sync_failures` prune window).
 - **Silence is not health.** `forStore()` returns `measured: false` for a

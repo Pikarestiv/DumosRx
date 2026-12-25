@@ -17,6 +17,8 @@ class DeviceQueueReportService
 
     private const MAX_STORED_ITEMS = 50;
 
+    private const MAX_STUCK_COUNT = 1_000_000;
+
     private const KNOWN_REASONS = [
         'forbidden',
         'permission_denied',
@@ -61,7 +63,7 @@ class DeviceQueueReportService
                 'queue_depth' => $depth,
                 'oldest_queued_seconds' => $this->nonNegativeIntOrNull($report['oldest_queued_seconds'] ?? null),
                 'delivered_ages' => $this->deliveredAges($report['delivered_ages'] ?? null),
-                'stuck_count' => max(count($stuck), $this->nonNegativeIntOrNull($report['stuck_count'] ?? null) ?? 0),
+                'stuck_count' => max(count($stuck), min(self::MAX_STUCK_COUNT, $this->nonNegativeIntOrNull($report['stuck_count'] ?? null) ?? 0)),
                 'stuck_items' => $items,
                 'reported_at' => now(),
             ],

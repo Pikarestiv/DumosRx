@@ -75,7 +75,10 @@ class AdminStoreBillingSummaryTest extends TestCase
     {
         $this->payment(8000, 'NGN', 'failed');
 
-        $this->assertSame(['paid_by_currency' => [], 'payments_count' => 0], $this->detail($this->superAdmin)->json('billing_summary'));
+        $response = $this->detail($this->superAdmin);
+
+        $this->assertSame(['paid_by_currency' => [], 'payments_count' => 0], $response->json('billing_summary'));
+        $this->assertInstanceOf(\stdClass::class, json_decode($response->getContent())->billing_summary->paid_by_currency);
     }
 
     #[Test]
@@ -97,6 +100,15 @@ class AdminStoreBillingSummaryTest extends TestCase
         $this->payment(8000, 'NGN', 'failed', ['billing_cycle' => 'yearly'], 'default', now()->subDay());
 
         $this->assertSame('monthly', $this->detail($this->superAdmin)->json('plan_summary.billing_cycle'));
+    }
+
+    #[Test]
+    public function an_online_checkout_payment_gives_its_interval_as_the_billing_cycle(): void
+    {
+        $this->payment(8000, 'NGN', 'success', ['billing_cycle' => 'monthly'], 'default', now()->subDays(40));
+        $this->payment(80000, 'NGN', 'success', ['interval' => 'yearly', 'plan_name' => 'Pro'], 'default', now()->subDays(5));
+
+        $this->assertSame('yearly', $this->detail($this->superAdmin)->json('plan_summary.billing_cycle'));
     }
 
     #[Test]

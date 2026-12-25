@@ -594,9 +594,11 @@ role list. No email-domain guessing. Covered by
 `metadata->user_id`), per currency through `CurrencyTotals::fromPairs`, never
 across currencies. It is present only for callers with
 `view_platform_revenue`, the Billing history route's gate; an owner who never
-paid gets `{paid_by_currency: [], payments_count: 0}` (an empty JSON array,
-not an object). `plan_summary.billing_cycle` is `monthly|yearly|null` from the
-newest successful payment's `metadata.billing_cycle`. Both are owner-wide:
+paid gets `{paid_by_currency: {}, payments_count: 0}` (always a JSON object).
+`plan_summary.billing_cycle` is `monthly|yearly|null` from the newest
+successful payment's `metadata.billing_cycle` (manual activations) or
+`metadata.interval` (online checkout); a payment carrying neither gives null,
+not the checkout's `monthly` default. Both are owner-wide:
 subscriptions belong to the owner, so a multi-store owner's stores all show
 the same figures. This is what the store page shows as "Paid DumosRx"; the
 old `revenue` key is the store's own sales (A-515). Covered by

@@ -20,7 +20,7 @@ export interface StoreActions {
   dialogHost: StoreDialogHostProps;
 }
 
-export function useStoreActions(onChanged: () => void): StoreActions {
+export function useStoreActions(onChanged: () => void, onPurged?: () => void): StoreActions {
   const [selectedStore, setSelectedStore] = useState<AdminStoreSummary | null>(null);
   const [isSuspendDialogOpen, setIsSuspendDialogOpen] = useState(false);
   const [isChangePlanOpen, setIsChangePlanOpen] = useState(false);
@@ -32,7 +32,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
   const markDemoMutation = useMarkStoreDemoMutation();
   const unmarkDemoMutation = useUnmarkStoreDemoMutation();
 
-  const deletion = useStoreDeletionActions(onChanged);
+  const deletion = useStoreDeletionActions(onChanged, onPurged);
   const impersonation = useStoreImpersonation();
 
   const pendingStoreId =

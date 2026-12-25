@@ -43,7 +43,7 @@ export function StoreDetailActions({
   onChanged: () => void;
 }) {
   const router = useRouter();
-  const actions = useStoreActions(onChanged);
+  const actions = useStoreActions(onChanged, () => router.push("/admin/stores"));
 
   return (
     <>

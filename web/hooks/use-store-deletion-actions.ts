@@ -7,7 +7,7 @@ import {
 } from "@/lib/api/admin-hooks-stores";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
-export function useStoreDeletionActions(onChanged: () => void) {
+export function useStoreDeletionActions(onChanged: () => void, onPurged: () => void = onChanged) {
   const [archiveTarget, setArchiveTarget] = useState<AdminStoreSummary | null>(null);
   const [purgeTarget, setPurgeTarget] = useState<AdminStoreSummary | null>(null);
 
@@ -49,7 +49,7 @@ export function useStoreDeletionActions(onChanged: () => void) {
             description: `${purgeTarget.name} and all of its records were permanently removed.`,
           });
           setPurgeTarget(null);
-          onChanged();
+          onPurged();
         },
         onError: fail("Failed to permanently delete store."),
         onSettled: () => {

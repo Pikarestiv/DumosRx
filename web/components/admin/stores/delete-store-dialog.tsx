@@ -97,7 +97,7 @@ export function DeleteStoreDialog({ store, onOpenChange, onConfirm, onArchiveIns
           />
         </div>
 
-        <DialogFooter className="gap-2 max-sm:grid max-sm:grid-cols-2">
+        <DialogFooter className={cn("gap-2 max-sm:grid", store?.is_archived ? "max-sm:grid-cols-1" : "max-sm:grid-cols-2")}>
           {!store?.is_archived && (
             <Button variant="outline" className="h-11 rounded-xl font-bold" onClick={() => store && onArchiveInstead(store)}>
               Archive instead

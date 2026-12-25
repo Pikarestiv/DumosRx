@@ -8,7 +8,8 @@ import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
-vi.mock("next/navigation", async () => (await import("./helpers/nav-mock")).navigationMock());
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const request = vi.spyOn(webApiClient, "request");
 
@@ -51,10 +52,12 @@ const detail = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as unknown as AdminStoreDetail;
 
+const onChanged = vi.fn();
+
 function renderPage(store = detail()) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
-      <StoreDetailActions store={store} onChanged={() => undefined} />
+      <StoreDetailActions store={store} onChanged={onChanged} />
     </QueryClientProvider>,
   );
 }
@@ -70,6 +73,8 @@ describe("Delete store dialog", () => {
     Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture || (() => false);
     Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || (() => {});
     previewBody = preview;
+    router.push.mockReset();
+    onChanged.mockReset();
     request.mockReset();
     request.mockImplementation(((url: string) => {
       if (url === "admin/stores/st-1/purge-preview") return Promise.resolve(previewBody);
@@ -129,6 +134,8 @@ describe("Delete store dialog", () => {
     await waitFor(() =>
       expect(calls()).toContainEqual(["admin/stores/st-1/purge", { method: "DELETE", body: { confirmation: "  zobia PHARMACY " } }]),
     );
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/admin/stores"));
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it("sends one purge when Delete for good is pressed twice in a row", async () => {
@@ -160,6 +167,17 @@ describe("Delete store dialog", () => {
 
     expect(within(again).getByLabelText("Type Zobia Pharmacy to confirm")).toHaveValue("");
     expect(within(again).getByRole("button", { name: "Delete for good" })).toBeDisabled();
+  });
+
+  it("fills the phone footer with Delete for good alone on an archived store", async () => {
+    const user = userEvent.setup();
+    renderPage(detail({ is_archived: true }));
+    await user.click(screen.getByRole("button", { name: "Actions for Zobia Pharmacy" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete Zobia Pharmacy?" });
+
+    expect(within(dialog).queryByRole("button", { name: "Archive instead" })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Delete for good" }).parentElement).toHaveClass("max-sm:grid-cols-1");
   });
 
   it("offers Archive instead, which opens the archive dialog with wording true to what archive does", async () => {

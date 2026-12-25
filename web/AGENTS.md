@@ -1150,7 +1150,11 @@ renderers consume it, so they cannot drift:
   case (`storeNameMatches`, the server's rule, O5); the typed text is sent as
   `confirmation`. A second press while the purge is in flight is ignored
   (a ref in `use-store-deletion-actions.ts`, released on settle), so a double
-  click cannot send a second DELETE that 404s after the first succeeded. The UI no longer accepts `DumosRx`, which the server takes
+  click cannot send a second DELETE that 404s after the first succeeded.
+  After a purge from the store page it goes back to `/admin/stores`
+  (`useStoreActions(onChanged, onPurged)`) instead of refetching a store that
+  no longer exists. On an archived store the phone footer is one full-width
+  button, because there is no "Archive instead". The UI no longer accepts `DumosRx`, which the server takes
   for one release only (ACT-039). "Archive instead" closes it and opens the
   Archive dialog, whose wording is now "Hides the store and signs everyone
   out. It can't sync until you bring it back. Their plan isn't changed."

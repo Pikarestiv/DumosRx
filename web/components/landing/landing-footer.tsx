@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { LOGIN_PATH, REGISTER_PATH, SALES_WHATSAPP_URL } from "@/lib/landing/links";
+import { CurrentYear } from "./current-year";
 
 const COLUMNS = [
   {
@@ -55,7 +56,7 @@ export function LandingFooter() {
             </ul>
           </div>
         ))}
-        <p className="col-span-full border-t border-white/20 pt-4.5 sm:pt-5.5">© {new Date().getFullYear()} DumosRx</p>
+        <p className="col-span-full border-t border-white/20 pt-4.5 sm:pt-5.5">© <CurrentYear fallback={new Date().getFullYear()} /> DumosRx</p>
       </div>
     </footer>
   );

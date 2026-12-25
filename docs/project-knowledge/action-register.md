@@ -25,6 +25,20 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Priority:** High
 - **Outcome needed:** Run `2026_12_25_000001_add_device_columns_to_sync_failures_table` (nullable `device_id`, `app_version`, index `(store_id, reason, created_at)`) on the local MySQL before the Phase 7 browser check, and in production as part of the deploy that ships Phase 7. Until it runs, every push refusal fails to record its `sync_failures` row (the recorder swallows the error and logs a warning, the tally still counts) and `GET admin/sync/stores/{id}` errors on the missing columns.
 
+### ACT-044 — Investigate Why iOS Devices Stop Sending Table Reports
+- **Source:** Phase 7 plan §6 (2026-12-25)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** `sync-devices` merges a device's three reports by their newest `reported_at`, so an iOS device with a fresh stock report and a weeks-old table report shows as live with Records "Old report". Find out why the table fingerprint stops arriving from iOS (payload size, a skipped code path, a thrown error swallowed by the reporter) and fix it separately.
+
+### ACT-045 — Look Into the "3 More Units, ₦0 Difference" Stock Drift and the Slow Cloud API Badge
+- **Source:** Phase 7 plan §6 (2026-12-25), seen in the Sync tab design handoff
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** two hints outside the Sync tab: devices showing extra units with no value difference (units without a cost price) and a "Cloud API 2361 ms" latency badge. Confirm whether either reflects a live problem and log a bug or close this.
+
 ### ACT-040 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
 - **Source:** Phase 5 W1–W7 (2026-12-25), rule §9; numbered ACT-038 on the feature branch until dev took that ID for the Year-in-Review email
 - **Owner:** Platform

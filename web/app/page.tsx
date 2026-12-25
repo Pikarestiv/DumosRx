@@ -11,6 +11,7 @@ import { PricingSection } from "@/components/landing/pricing-section";
 import { QuestionsSection } from "@/components/landing/questions-section";
 import { ClosingSection } from "@/components/landing/closing-section";
 import { LandingFooter } from "@/components/landing/landing-footer";
+import { buildLandingPricing } from "@/lib/landing/plan-receipts";
 import "@/components/landing/landing.css";
 
 const interExtended = localFont({
@@ -22,8 +23,7 @@ const interExtended = localFont({
   adjustFontFallback: false,
 });
 
-const DESCRIPTION =
-  "Keep selling when the network goes. DumosRx runs your checkout, stock and expiry dates offline, and gives your shop its own online store. 14 days free.";
+const DESCRIPTION = `Keep selling when the network goes. DumosRx runs your checkout, stock and expiry dates offline, and gives your shop its own online store. ${buildLandingPricing().trialDays} days free.`;
 
 export const metadata: Metadata = {
   title: { absolute: "DumosRx: offline checkout, stock and online stores for shops" },

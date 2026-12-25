@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { backupValue, buildLandingPricing, lowestPaidMonthly, type PlanSource } from "@/lib/landing/plan-receipts";
+import { LANDING_PLAN_DEFAULTS } from "@/lib/landing/plan-defaults";
+import { backupValue, buildLandingPricing, lowestPaidMonthly, yearlySaving, type PlanReceipt, type PlanSource } from "@/lib/landing/plan-receipts";
 
 const seed = JSON.parse(
   readFileSync(path.resolve(__dirname, "../../laravel-server/database/seeders/data/subscription_plans.json"), "utf8"),
@@ -96,5 +97,43 @@ describe("landing page plan receipts", () => {
     expect(lowestPaidMonthly(buildLandingPricing(undefined).receipts)).toBe(3000);
     const freeOnly = buildLandingPricing(undefined).receipts.filter((receipt) => receipt.id === "free");
     expect(lowestPaidMonthly(freeOnly)).toBeNull();
+  });
+});
+
+describe("yearly saving wording", () => {
+  const paid = (priceMonthly: number, priceYearly: number) => ({ id: "pro", name: "Pro", priceMonthly, priceYearly, lines: [] }) as PlanReceipt;
+  const free = { id: "free", name: "Free", priceMonthly: 0, priceYearly: 0, lines: [] } as PlanReceipt;
+
+  it("says 2 months free for the build-time prices, where a year costs ten months", () => {
+    expect(yearlySaving(buildLandingPricing(undefined).receipts)).toBe("2 months free");
+  });
+
+  it("names whole months only when every paid plan saves the same number of months", () => {
+    expect(yearlySaving([free, paid(5000, 55000), paid(10000, 110000)])).toBe("1 month free");
+    expect(yearlySaving([paid(5000, 45000)])).toBe("3 months free");
+  });
+
+  it("falls back to the largest real saving when the plans save different amounts", () => {
+    expect(yearlySaving([paid(3000, 30000), paid(8000, 90000)])).toBe("save up to 16%");
+    expect(yearlySaving([paid(3000, 35000)])).toBe("save up to 2%");
+  });
+
+  it("claims no saving when a year costs twelve months or more, or nothing is paid", () => {
+    expect(yearlySaving([paid(3000, 36000)])).toBeNull();
+    expect(yearlySaving([paid(3000, 40000)])).toBeNull();
+    expect(yearlySaving([free])).toBeNull();
+    expect(yearlySaving([])).toBeNull();
+  });
+});
+
+describe("landing page metadata", () => {
+  it("states the build-time trial length in the description", async () => {
+    vi.resetModules();
+    vi.doMock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
+    vi.doMock("@/lib/landing/plan-defaults", () => ({ LANDING_PLAN_DEFAULTS: { ...LANDING_PLAN_DEFAULTS, trial_days: 21 } }));
+    const { metadata } = await import("@/app/page");
+    expect(metadata.description).toMatch(/ 21 days free\.$/);
+    vi.doUnmock("@/lib/landing/plan-defaults");
+    vi.doUnmock("next/font/local");
   });
 });

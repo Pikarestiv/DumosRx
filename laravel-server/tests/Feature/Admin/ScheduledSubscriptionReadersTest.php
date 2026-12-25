@@ -61,7 +61,10 @@ class ScheduledSubscriptionReadersTest extends TestCase
         [$owner, , $trial] = $this->queueBehindTrial();
         $verify = fn () => $this->actingAs($owner)->postJson('/api/v1/subscription/verify-license', ['license_key' => 'DRX-QUEUED-1', 'machine_id' => 'M-1']);
 
-        $verify()->assertStatus(403);
+        $verify()->assertStatus(403)->assertExactJson([
+            'valid' => false,
+            'message' => "This plan has not started yet. It starts on {$trial->end_date->format('d/m/Y')}.",
+        ]);
 
         $this->travelTo($trial->end_date);
         $verify()->assertOk()->assertJsonPath('plan', 'enterprise');
@@ -105,13 +108,32 @@ class ScheduledSubscriptionReadersTest extends TestCase
         }
     }
 
+    public function test_plan_schedule_endpoint_says_how_long_other_plans_cover_once_the_trial_is_ended(): void
+    {
+        [$owner] = $this->makeStoreOwner();
+        $paid = $this->subscribe($owner, ['end_date' => now()->addDays(10)]);
+        $trial = $this->subscribe($owner, ['is_trial' => true, 'end_date' => now()->addDays(30)]);
+        $url = "/api/v1/admin/users/{$owner->id}/plan-schedule";
+
+        $this->actingAs($this->superAdmin)->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('trial.end_date', $trial->end_date->toIso8601String())
+            ->assertJsonPath('covered_after_trial_until', $paid->end_date->toIso8601String());
+
+        $paid->update(['status' => 'expired']);
+        $this->actingAs($this->superAdmin)->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('trial.is_trial', true)
+            ->assertJsonPath('covered_after_trial_until', null);
+    }
+
     public function test_plan_schedule_endpoint_is_empty_for_an_account_with_no_subscription(): void
     {
         [$owner] = $this->makeStoreOwner();
 
         $this->actingAs($this->superAdmin)->getJson("/api/v1/admin/users/{$owner->id}/plan-schedule")
             ->assertOk()
-            ->assertExactJson(['current' => null, 'scheduled' => null]);
+            ->assertExactJson(['current' => null, 'scheduled' => null, 'trial' => null, 'covered_after_trial_until' => null]);
     }
 
     public function test_an_owner_with_a_queued_plan_is_left_off_the_trials_ending_worklist(): void

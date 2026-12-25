@@ -87,6 +87,8 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'current', ref: '#/components/schemas/AdminPlanScheduleEntry', nullable: true),
         new OA\Property(property: 'scheduled', ref: '#/components/schemas/AdminPlanScheduleEntry', nullable: true),
+        new OA\Property(property: 'trial', ref: '#/components/schemas/AdminPlanScheduleEntry', nullable: true, description: 'The active free trial end-trial would end.'),
+        new OA\Property(property: 'covered_after_trial_until', type: 'string', format: 'date-time', nullable: true, description: 'When the latest other active plan ends; a queued plan would start then if the trial were ended now. Null when nothing else covers the account.'),
     ],
     type: 'object',
 )]

@@ -951,10 +951,17 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   object. It loads `usePlanSchedule(target)` (`lib/api/admin-hooks-plan-schedule.ts`)
   for the Start select ("Now" / "After the current plan ends (DD/MM/YYYY HH:mm)"),
   disables the queue option with no current plan, and disables confirming while
-  a plan is already queued (the server refuses it). `EndTrialDialog` is an
-  `AlertDialog` (`components/ui/alert-dialog.tsx`, ported from `client/`) that
-  says what the owner loses; it is offered from the store menu, the user menu
-  and the trials worklist, behind `grant_trials`. The store detail card shows
+  the schedule is loading or a plan is already queued (the server refuses it).
+  The whole form resets each time it opens or its target changes, so a choice
+  made for one account never carries into the next. `EndTrialDialog` is a
+  `ConfirmDialog` with `closeOnConfirm={false}`: it stays open and disabled
+  while the request runs, closes on success and stays open on a failure (the
+  toast explains). It reads `trial` and `covered_after_trial_until` from the
+  schedule, so it says a queued plan starts now, or moves up to start when the
+  other covering plan ends, or that the other plan keeps running, rather than
+  promising Free. It is offered from the store menu, the store detail page and
+  the user menu only when `on_trial` is true, and from the trials worklist,
+  all behind `grant_trials`. The store detail card shows
   `subscription.scheduled` as "Scheduled Next".
 - **Changing the day window resets paging.** A paginated list whose filter
   changes under it keeps asking for a page that no longer exists, and the panel
@@ -2487,7 +2494,9 @@ Tailwind v4 and lose to `sm:`, which is why these are named tokens.
   receipts with the same six lines in the same order (devices = `limits.stores`,
   staff, online backup from `cloud_sync` + `limits.sync_interval`, online store
   from `store_url` + `storefront_entitlements`, phone app from
-  `mobile_app ?? mobile_access`, prescriptions + expenses). With no config it uses
+  `mobile_app ?? mobile_access`, prescriptions + expenses; `mobile_access` is the
+  stored seed's phone-app key on Free/Starter/Pro, and the till's
+  `use-feature-gate.ts` likewise reads `mobile_app` first, then it). With no config it uses
   `LANDING_PLAN_DEFAULTS` (`lib/landing/plan-defaults.ts`), which mirrors
   `laravel-server/database/seeders/data/subscription_plans.json` and
   `config/storefront_entitlements.php`; `landing-plan-receipts.test.ts` reads
@@ -2527,8 +2536,27 @@ Tailwind v4 and lose to `sm:`, which is why these are named tokens.
 - Links: WhatsApp sales number and paths come from `lib/landing/links.ts`
   (`NEXT_PUBLIC_SALES_WHATSAPP_URL` overrides the wa.me link); store cards link
   to `/s/{slug}/`; counter situations link to their `/guides/{slug}/` pages.
+- **Copy derived from the plan config.** The trial length in the pricing lead,
+  `TrialFinePrint`, the questions ("What happens after N days?") and the closing
+  line comes from `useLandingPricing().trialDays`. The page metadata and the
+  first paint of the static HTML use the build-time plan defaults
+  (`LANDING_PLAN_DEFAULTS` via `buildLandingPricing()`); in the browser the
+  copy refreshes from `GET /system-configs/subscription_plans`, but the
+  metadata stays at the build-time values until the next build. The yearly
+  tab label is `yearlySaving()`: "N months free" only when every paid plan's
+  `price_monthly * 12 - price_yearly` is the same whole number of months,
+  otherwise "save up to X%" (the largest saving, rounded down), and plain
+  "Yearly" when nothing is saved.
+- **Questions.** Phones get a button per question (`aria-expanded`, tap to
+  open). From `sm` up the button is `display: none` and a plain copy of the
+  question sits in the `h3`, with every answer shown, so there is no focusable
+  control that does nothing.
+- **Footer year** is `CurrentYear` (`useSyncExternalStore`): the static HTML
+  carries the build year as the server snapshot and the browser swaps in the
+  current year after hydration, with no mismatch warning.
 - Coverage: `landing-plan-receipts.test.ts`, `landing-pricing-section.test.tsx`,
-  `landing-pos-demo.test.ts`, `landing-pos-demo-component.test.tsx`.
+  `landing-pos-demo.test.ts`, `landing-pos-demo-component.test.tsx`,
+  `landing-questions-section.test.tsx`, `landing-footer-year.test.tsx`.
 - Outstanding before launch: the brief's "Before it goes live" list (owner
   approvals of the Cynthia/Favour copy, photos, the live product count for
   Cutis, the original white logo file, analytics events).

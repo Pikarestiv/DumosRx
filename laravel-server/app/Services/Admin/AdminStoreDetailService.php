@@ -9,8 +9,8 @@ use App\Models\Storefront;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
-use App\Services\SubscriptionService;
 use App\Services\Storefront\StorefrontEntitlements;
+use App\Services\SubscriptionService;
 use App\Support\StorefrontLocales;
 use App\Support\StorefrontThemes;
 
@@ -76,6 +76,7 @@ class AdminStoreDetailService
             'created_at' => $store->created_at?->format('M d, Y'),
             'owner' => $this->ownerPayload($owner),
             'subscription' => $this->subscriptionPayload($owner),
+            'on_trial' => $owner !== null && $owner->subscriptions()->activeTrial()->exists(),
             'account_manager' => $manager ? [
                 'id' => $manager->id,
                 'name' => trim("{$manager->first_name} {$manager->last_name}"),

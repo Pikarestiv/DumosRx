@@ -14,7 +14,6 @@ use App\Support\FullAccessToken;
 use App\Support\TokenLifetime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
 use OpenApi\Attributes as OA;
 
 class AdminStoreController extends AdminBaseController
@@ -330,17 +329,11 @@ class AdminStoreController extends AdminBaseController
             'end_date' => 'required_without:duration|nullable|date|after:today',
         ]);
 
-        try {
+        return $this->withErrorResponse('Grant Trial', 'Failed to grant trial', function () use ($id, $validated) {
             $this->adminStoreService->grantTrial($id, $validated['plan'], $validated['duration'] ?? null, $validated['end_date'] ?? null);
 
             return response()->json(['message' => 'Trial granted successfully']);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (\Exception $e) {
-            Log::error('Admin Grant Trial Error: '.$e->getMessage());
-
-            return response()->json(['error' => 'Failed to grant trial: '.$e->getMessage()], 500);
-        }
+        }, withReason: true);
     }
 
     #[OA\Post(
@@ -388,17 +381,11 @@ class AdminStoreController extends AdminBaseController
             return response()->json(['error' => 'Only a super admin can award a referral reward.'], 403);
         }
 
-        try {
+        return $this->withErrorResponse('Activate Plan', 'Failed to activate plan', function () use ($id, $validated, $awardReferralReward) {
             $this->adminStoreService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['start'] ?? 'now');
 
             return response()->json(['message' => 'Plan activated successfully']);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (\Exception $e) {
-            Log::error('Admin Activate Plan Error: '.$e->getMessage());
-
-            return response()->json(['error' => 'Failed to activate plan: '.$e->getMessage()], 500);
-        }
+        }, withReason: true);
     }
 
     #[OA\Put(

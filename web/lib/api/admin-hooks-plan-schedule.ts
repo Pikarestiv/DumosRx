@@ -25,6 +25,8 @@ export interface PlanScheduleEntry {
 export interface AdminPlanSchedule {
   current: PlanScheduleEntry | null;
   scheduled: PlanScheduleEntry | null;
+  trial?: PlanScheduleEntry | null;
+  covered_after_trial_until?: string | null;
 }
 
 export const usePlanSchedule = (target: PlanTarget | null) => {

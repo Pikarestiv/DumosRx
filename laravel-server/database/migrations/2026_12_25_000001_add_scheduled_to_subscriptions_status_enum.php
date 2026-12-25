@@ -5,12 +5,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * 'scheduled' marks a subscription an admin queued to start when the current
- * plan ends (DEC-032). subscriptions is server-only, never in the client's
- * local SQLite schema. SQLite enforces an enum as a CHECK constraint, so the
- * test database gets a plain string column instead.
- */
 return new class extends Migration
 {
     public function up(): void

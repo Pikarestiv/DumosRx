@@ -6,7 +6,6 @@ export interface TierFeatures {
    * made it read as permanently false. */
   web_dashboard: boolean;
   mobile_app: boolean;
-  /** The stored seed's key for the phone app on Free/Starter/Pro; the till reads mobile_app first, then this. */
   mobile_access?: boolean;
   /** The online storefront: the single plan-editor key. */
   store_url: boolean;

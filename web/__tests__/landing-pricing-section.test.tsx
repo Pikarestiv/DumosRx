@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PricingSection } from "@/components/landing/pricing-section";
+import { QuestionsSection } from "@/components/landing/questions-section";
+import { ClosingSection } from "@/components/landing/closing-section";
 
 const { mockGetSystemConfig } = vi.hoisted(() => ({ mockGetSystemConfig: vi.fn() }));
 
@@ -9,14 +11,20 @@ vi.mock("@/lib/api/client", () => ({
   webApiClient: { getSystemConfig: mockGetSystemConfig },
 }));
 
-const renderSection = () => {
+const renderSection = (section = <PricingSection />) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <PricingSection />
-    </QueryClientProvider>,
-  );
+  return render(<QueryClientProvider client={queryClient}>{section}</QueryClientProvider>);
 };
+
+const liveConfig = (overrides: { trial_days: number; starterYearly: number }) => ({
+  trial_days: overrides.trial_days,
+  trial_plan: "pro",
+  tiers: {
+    free: { price_monthly: 0, price_yearly: 0, limits: { stores: 1, staff: 1 }, features: {} },
+    starter: { price_monthly: 3000, price_yearly: overrides.starterYearly, limits: { stores: 1, staff: 3 }, features: {} },
+    pro: { price_monthly: 8000, price_yearly: 80000, limits: { stores: 3, staff: 10 }, features: {} },
+  },
+});
 
 const receipt = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("article") as HTMLElement;
 
@@ -88,5 +96,21 @@ describe("landing pricing section", () => {
 
     await vi.waitFor(() => expect(mockGetSystemConfig).toHaveBeenCalled());
     expect(within(receipt("Starter")).getByText("₦3,000")).toBeInTheDocument();
+  });
+
+  it("names the trial length and the yearly saving from the live plan config", async () => {
+    mockGetSystemConfig.mockResolvedValue(liveConfig({ trial_days: 30, starterYearly: 33000 }));
+    renderSection(
+      <>
+        <PricingSection />
+        <QuestionsSection />
+        <ClosingSection />
+      </>,
+    );
+
+    expect(await screen.findByRole("button", { name: "What happens after 30 days?" })).toBeInTheDocument();
+    expect(screen.getByText("30 days, no card needed.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yearly, save up to 16%" })).toBeInTheDocument();
+    expect(screen.queryByText(/14 days/)).not.toBeInTheDocument();
   });
 });

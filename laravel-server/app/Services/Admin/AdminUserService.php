@@ -201,7 +201,9 @@ class AdminUserService
             $query->orderBy('users.id');
         }
 
-        $paginator = $query->with(['store', 'employerStore', 'userRole'])->paginate(10, ['*'], 'page', $filters->page);
+        $paginator = $query->with(['store', 'employerStore', 'userRole'])
+            ->withExists(['subscriptions as on_trial' => fn ($q) => $q->activeTrial()])
+            ->paginate(10, ['*'], 'page', $filters->page);
 
         $latestDeviceByUser = $this->deviceService->latestDevicePerUser(
             collect($paginator->items())->pluck('id'),
@@ -232,6 +234,7 @@ class AdminUserService
                     'store' => $user->displayStore ? $user->displayStore->name : 'Platform Admin',
                     'store_id' => $user->displayStore?->id,
                     'is_store_owner' => $user->store !== null,
+                    'on_trial' => (bool) $user->getAttribute('on_trial'),
                     'lastActive' => $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never',
                     'status' => $user->is_active ? 'Active' : 'Inactive',
                     'joinedAt' => $user->created_at->format('M d, Y'),

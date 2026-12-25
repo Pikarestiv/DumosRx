@@ -130,12 +130,25 @@ class AdminPlanSchedulingTest extends TestCase
         $this->assertSame(1, PaymentTransaction::count());
     }
 
+    public function test_queueing_locks_the_owner_row_before_checking_for_an_existing_queued_plan(): void
+    {
+        [$owner, $store] = $this->makeStoreOwner();
+        $this->subscribe($owner, ['is_trial' => true, 'end_date' => now()->addDays(5)]);
+        $this->logQueriesWithLocksVisible();
+
+        $this->activate($store->id, ['start' => 'after_current'])->assertOk();
+
+        $this->assertOwnerLockedBefore(fn ($q) => str_contains($q, 'from "subscriptions"') && str_contains($q, '"status" = ?') && str_contains($q, '"start_date" > ?'));
+    }
+
     public function test_now_still_refuses_to_shorten_a_longer_paid_plan(): void
     {
         [$owner, $store] = $this->makeStoreOwner();
         $annual = $this->subscribe($owner, ['end_date' => now()->addMonths(9)]);
 
-        $this->activate($store->id, ['start' => 'now'])->assertStatus(500);
+        $this->activate($store->id, ['start' => 'now'])
+            ->assertStatus(500)
+            ->assertJsonPath('error', 'Failed to activate plan: Store already has an active subscription that extends beyond this billing cycle. Activating this plan would shorten their remaining paid time; extend or cancel it first.');
 
         $this->assertSame('active', $annual->fresh()->status);
         $this->assertSame(1, Subscription::where('user_id', $owner->id)->count());

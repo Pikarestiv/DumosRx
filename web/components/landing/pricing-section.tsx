@@ -2,22 +2,22 @@
 
 import { useState } from "react";
 import { useLandingPricing } from "@/hooks/use-landing-pricing";
-import type { BillingPeriod } from "@/lib/landing/plan-receipts";
+import { yearlySaving, type BillingPeriod } from "@/lib/landing/plan-receipts";
 import { formatNaira } from "@/lib/landing/pos-demo";
 import { cn } from "@/lib/utils";
 import { PlanReceipt } from "./plan-receipt";
 import { H2, LEAD } from "./section-heading";
-
-const PERIODS: { id: BillingPeriod; label: string }[] = [
-  { id: "month", label: "Monthly" },
-  { id: "year", label: "Yearly, 2 months free" },
-];
 
 export function PricingSection() {
   const { receipts, trialDays, trialPlanName } = useLandingPricing();
   const [billing, setBilling] = useState<BillingPeriod>("month");
   const [chosen, setChosen] = useState("starter");
   const selected = receipts.some((receipt) => receipt.id === chosen) ? chosen : receipts[0]?.id;
+  const saving = yearlySaving(receipts);
+  const periods: { id: BillingPeriod; label: string }[] = [
+    { id: "month", label: "Monthly" },
+    { id: "year", label: saving ? `Yearly, ${saving}` : "Yearly" },
+  ];
 
   return (
     <section id="pricing" className="bg-lp-tint px-5 py-10.5 sm:px-[5vw] sm:py-[clamp(64px,8vw,112px)]">
@@ -30,7 +30,7 @@ export function PricingSection() {
             </p>
           </div>
           <div role="group" aria-label="Billing period" className="inline-flex w-full rounded-[14px] bg-white p-1.25 sm:w-auto">
-            {PERIODS.map((period) => (
+            {periods.map((period) => (
               <button
                 key={period.id}
                 type="button"

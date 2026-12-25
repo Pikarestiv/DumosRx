@@ -1,14 +1,5 @@
 import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   useEndTrialMutation,
   usePlanSchedule,
@@ -33,19 +24,25 @@ export function EndTrialDialog({
 }) {
   const schedule = usePlanSchedule(open ? target : null);
   const endTrial = useEndTrialMutation();
-  const trial = schedule.data?.current?.is_trial ? schedule.data.current : null;
+  const trial = schedule.data?.trial ?? null;
   const scheduled = schedule.data?.scheduled ?? null;
+  const coverEnds = schedule.data?.covered_after_trial_until ?? null;
   const name = targetName || "This account";
+  const when = (value: string) => formatDateSafe(value, "dd/MM/yyyy HH:mm");
+
+  const afterwards = scheduled
+    ? coverEnds
+      ? `Their queued ${capitalise(scheduled.plan)} plan moves up to start on ${when(coverEnds)}, when their other plan ends, with its full term.`
+      : `Their queued ${capitalise(scheduled.plan)} plan starts now instead, with its full term.`
+    : coverEnds
+      ? `Their other plan keeps running until ${when(coverEnds)}.`
+      : "Their account drops to the Free plan with no grace period, so paid features and extra staff seats stop at their next sync.";
 
   const description = schedule.isLoading
     ? "Checking the current plan..."
     : !trial
       ? `${name} has no active free trial to end.`
-      : `${name} loses the rest of their ${capitalise(trial.plan)} trial (it was due to run until ${formatDateSafe(trial.end_date, "dd/MM/yyyy HH:mm")}) straight away. ${
-          scheduled
-            ? `Their queued ${capitalise(scheduled.plan)} plan starts now instead, with its full term.`
-            : "Their account drops to the Free plan with no grace period, so paid features and extra staff seats stop at their next sync."
-        } Paid subscriptions are not touched.`;
+      : `${name} loses the rest of their ${capitalise(trial.plan)} trial (it was due to run until ${when(trial.end_date)}) straight away. ${afterwards} Paid subscriptions are not touched.`;
 
   const confirm = () => {
     if (!target) return;
@@ -62,29 +59,15 @@ export function EndTrialDialog({
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="bg-background/95 backdrop-blur-sm border shadow-sm rounded-3xl">
-        <AlertDialogHeader>
-          <AlertDialogTitle>End free trial?</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="rounded-xl" disabled={endTrial.isPending}>
-            Cancel
-          </AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            className="rounded-xl"
-            disabled={!trial || endTrial.isPending}
-            onClick={(event) => {
-              event.preventDefault();
-              confirm();
-            }}
-          >
-            End Trial
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="End free trial?"
+      description={description}
+      confirmLabel="End Trial"
+      confirmDisabled={!trial || endTrial.isPending}
+      closeOnConfirm={false}
+      onConfirm={confirm}
+    />
   );
 }

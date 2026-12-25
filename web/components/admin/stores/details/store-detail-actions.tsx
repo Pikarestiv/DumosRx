@@ -19,6 +19,7 @@ function toSummary(store: AdminStoreDetail): AdminStoreSummary {
     owner: store.owner?.name ?? "—",
     email: store.owner?.email ?? undefined,
     plan: store.subscription?.plan ?? "—",
+    on_trial: store.on_trial,
     status: store.status,
     date: store.created_at ?? "",
     revenue: store.revenue,

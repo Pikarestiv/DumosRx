@@ -26,6 +26,8 @@ class AdminActivityHiddenFromStoreTest extends TestCase
 
     private Store $store;
 
+    private int $linkUsedId;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -64,6 +66,12 @@ class AdminActivityHiddenFromStoreTest extends TestCase
         ActivityLog::create(['user_id' => $this->superAdmin->id, 'store_id' => $this->store->id, 'action' => 'ADMIN_DEMO_LINK_ISSUED', 'description' => 'Demo link']);
         ActivityLog::create(['user_id' => $this->partner->id, 'store_id' => $this->store->id, 'action' => 'GRANT_TRIAL', 'description' => 'Trial granted']);
         ActivityLog::create(['user_id' => $this->staff->id, 'store_id' => $this->store->id, 'action' => 'SALE_CREATED', 'description' => 'Sale']);
+        $this->linkUsedId = ActivityLog::create([
+            'user_id' => $this->owner->id, 'store_id' => $this->store->id, 'action' => 'ADMIN_ONBOARDING_LINK_USED',
+            'description' => 'The one-time sign-in link for Test Pharmacy was used to sign in',
+            'properties' => ['issued_by' => $this->superAdmin->id, 'device_id' => 'DRX-OWNERPHONE'],
+        ])->id;
+        ActivityLog::create(['user_id' => $this->owner->id, 'store_id' => $this->store->id, 'action' => 'SALE_RETURN', 'description' => 'Processed a sale return']);
         $this->assertSame(4, ActivityLog::whereIn('action', self::ADMIN_ONLY)->where('store_id', $this->store->id)->count());
     }
 
@@ -101,9 +109,30 @@ class AdminActivityHiddenFromStoreTest extends TestCase
                 ->postJson('/api/v1/app/sync/pull', ['last_synced' => []])->assertOk();
             $actions = collect($response->json('changes.audit_logs'))->pluck('action')->all();
 
-            $this->assertEmpty(array_intersect(self::ADMIN_ONLY, $actions), "{$user->role} pull");
+            $this->assertEmpty(array_intersect([...self::ADMIN_ONLY, 'ADMIN_ONBOARDING_LINK_USED'], $actions), "{$user->role} pull");
             $this->assertContains('SALE_CREATED', $actions);
         }
+    }
+
+    #[Test]
+    public function the_store_activity_log_leaves_out_an_owner_keyed_link_redemption_and_its_issuing_admin(): void
+    {
+        $response = $this->actingAs($this->owner)->getJson('/api/v1/logs')->assertOk();
+        $actions = collect($response->json('data'))->pluck('action')->all();
+
+        $this->assertNotContains('ADMIN_ONBOARDING_LINK_USED', $actions);
+        $this->assertContains('SALE_RETURN', $actions);
+        $this->assertContains('SALE_CREATED', $actions);
+        $this->assertStringNotContainsString($this->superAdmin->id, $response->getContent());
+    }
+
+    #[Test]
+    public function the_owners_alerts_leave_out_an_owner_keyed_link_redemption(): void
+    {
+        $ids = collect($this->actingAs($this->owner)->getJson('/api/v1/alerts')->assertOk()->json())->pluck('id');
+
+        $this->assertNotContains($this->linkUsedId, $ids->all());
+        $this->assertContains(ActivityLog::where('action', 'SALE_RETURN')->value('id'), $ids->all());
     }
 
     #[Test]
@@ -112,6 +141,6 @@ class AdminActivityHiddenFromStoreTest extends TestCase
         $actions = collect($this->actingAs($this->superAdmin)->getJson("/api/v1/admin/stores/{$this->store->id}")->assertOk()->json('recent_activity'))
             ->pluck('action')->all();
 
-        $this->assertEmpty(array_diff(self::ADMIN_ONLY, $actions));
+        $this->assertEmpty(array_diff([...self::ADMIN_ONLY, 'ADMIN_ONBOARDING_LINK_USED'], $actions));
     }
 }

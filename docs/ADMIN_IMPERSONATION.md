@@ -17,7 +17,8 @@ Log) with the admin as actor. `POST /admin/restore-session` writes
 `ADMIN_IMPERSONATION` row (null if none). These rows, and
 `ACCOUNT_SUSPENSION`/`ACCOUNT_UNSUSPENSION`, are listed in
 `ActivityLog::ADMIN_ONLY_ACTIONS` and kept away from the store: the device
-`audit_logs` pull and `/dashboard/summary` both apply
+`audit_logs` pull, `/dashboard/summary`, the store Activity log (`GET /logs`)
+and the non-super-admin `GET /alerts` all apply
 `withoutAdminOnlyActions()` (DEC-46, owner decision pending). The admin store
 activity still shows them. The dashboard also applies
 `visibleToCurrentOperator()` and serialises each actor as names only

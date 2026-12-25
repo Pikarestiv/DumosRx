@@ -112,6 +112,7 @@ class NotificationController extends Controller
                 // user already knows when they logged in/out or changed their
                 // own PIN.
                 $activityLogs = ActivityLog::where('user_id', $userId)
+                    ->withoutAdminOnlyActions()
                     ->whereNotIn('action', [
                         'CLIENT_API_ERROR', 'FRONTEND_ERROR', 'UNAUTHORIZED_ACCESS', 'LOGIN_FAILURE',
                         'INSERT', 'UPDATE', 'DELETE', 'HARD_DELETE',

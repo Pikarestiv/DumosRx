@@ -485,7 +485,8 @@ and in a store owner's profile dialog. An unrecognized `account_type` is a
 (the resolved owned-or-employer store) and `is_store_owner`.
 
 **What a store sees of admin activity (DEC-46).** `GET /dashboard/summary`
-`recent_activities` and the device `audit_logs` pull drop
+`recent_activities`, the store Activity log (`GET /logs`), the non-super-admin
+branch of `GET /alerts` and the device `audit_logs` pull drop
 `ActivityLog::ADMIN_ONLY_ACTIONS` (`withoutAdminOnlyActions()`), which since
 Phase 6 also lists the admin-issued sign-in rows (onboarding and demo link
 issued/used, `TILL_RELINK_CODE_ISSUED_BY_ADMIN`). The dashboard

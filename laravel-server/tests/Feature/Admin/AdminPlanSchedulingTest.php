@@ -7,10 +7,7 @@ use App\Models\Notification;
 use App\Models\PaymentTransaction;
 use App\Models\Subscription;
 use App\Services\SubscriptionService;
-use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AdminPlanSchedulingTest extends TestCase
@@ -137,23 +134,11 @@ class AdminPlanSchedulingTest extends TestCase
     {
         [$owner, $store] = $this->makeStoreOwner();
         $this->subscribe($owner, ['is_trial' => true, 'end_date' => now()->addDays(5)]);
-        DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
-        {
-            protected function compileLock(Builder $query, $value)
-            {
-                return $value === true ? '/* for update */' : '';
-            }
-        });
-        DB::enableQueryLog();
+        $this->logQueriesWithLocksVisible();
 
         $this->activate($store->id, ['start' => 'after_current'])->assertOk();
 
-        $sql = array_column(DB::getQueryLog(), 'query');
-        $lock = collect($sql)->search(fn ($q) => str_contains($q, 'from "users"') && str_contains($q, '/* for update */'));
-        $check = collect($sql)->search(fn ($q) => str_contains($q, 'from "subscriptions"') && str_contains($q, '"status" = ?') && str_contains($q, '"start_date" > ?'));
-        $this->assertIsInt($lock);
-        $this->assertIsInt($check);
-        $this->assertLessThan($check, $lock);
+        $this->assertOwnerLockedBefore(fn ($q) => str_contains($q, 'from "subscriptions"') && str_contains($q, '"status" = ?') && str_contains($q, '"start_date" > ?'));
     }
 
     public function test_now_still_refuses_to_shorten_a_longer_paid_plan(): void

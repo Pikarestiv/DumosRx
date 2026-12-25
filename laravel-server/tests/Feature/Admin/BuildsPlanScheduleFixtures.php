@@ -6,6 +6,9 @@ use App\Models\Store;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\SubscriptionService;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Grammars\SQLiteGrammar;
+use Illuminate\Support\Facades\DB;
 
 trait BuildsPlanScheduleFixtures
 {
@@ -66,5 +69,27 @@ trait BuildsPlanScheduleFixtures
     protected function plan(User $owner): string
     {
         return app(SubscriptionService::class)->resolveEffectivePlan($owner->fresh());
+    }
+
+    protected function logQueriesWithLocksVisible(): void
+    {
+        DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
+        {
+            protected function compileLock(Builder $query, $value)
+            {
+                return $value === true ? '/* for update */' : '';
+            }
+        });
+        DB::enableQueryLog();
+    }
+
+    protected function assertOwnerLockedBefore(callable $isCheck): void
+    {
+        $sql = collect(DB::getQueryLog())->pluck('query');
+        $lock = $sql->search(fn ($q) => str_contains($q, 'from "users"') && str_contains($q, '/* for update */'));
+        $check = $sql->search($isCheck);
+        $this->assertIsInt($lock);
+        $this->assertIsInt($check);
+        $this->assertLessThan($check, $lock);
     }
 }

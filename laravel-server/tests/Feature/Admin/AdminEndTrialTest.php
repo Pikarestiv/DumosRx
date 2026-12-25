@@ -137,6 +137,17 @@ class AdminEndTrialTest extends TestCase
         $this->assertFalse($users[$this->superAdmin->id]['on_trial']);
     }
 
+    public function test_ending_a_trial_locks_the_owner_row_before_reading_the_trial(): void
+    {
+        [$owner] = $this->makeStoreOwner();
+        $this->subscribe($owner, ['is_trial' => true, 'end_date' => now()->addDays(5)]);
+        $this->logQueriesWithLocksVisible();
+
+        $this->actingAs($this->superAdmin)->postJson("/api/v1/admin/users/{$owner->id}/end-trial")->assertOk();
+
+        $this->assertOwnerLockedBefore(fn ($q) => str_contains($q, 'from "subscriptions"') && str_contains($q, '"is_trial" = ?'));
+    }
+
     public function test_an_unknown_store_is_a_404(): void
     {
         $this->actingAs($this->superAdmin)->postJson('/api/v1/admin/stores/missing/end-trial')->assertNotFound();

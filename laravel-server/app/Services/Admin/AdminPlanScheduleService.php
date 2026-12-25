@@ -36,7 +36,7 @@ class AdminPlanScheduleService
 
     public function assertNothingScheduled(User $owner): void
     {
-        User::withTrashed()->whereKey($owner->id)->lockForUpdate()->first(['id']);
+        $this->lockOwner($owner);
         Subscription::activateDue($owner->id);
         $scheduled = $this->subscriptions->scheduledSubscription($owner);
 
@@ -126,6 +126,7 @@ class AdminPlanScheduleService
     public function endTrial(User $owner, string $subjectLabel): void
     {
         DB::transaction(function () use ($owner, $subjectLabel) {
+            $this->lockOwner($owner);
             Subscription::activateDue($owner->id);
 
             $trial = $owner->subscriptions()
@@ -193,6 +194,11 @@ class AdminPlanScheduleService
         ]);
 
         return $scheduled;
+    }
+
+    private function lockOwner(User $owner): void
+    {
+        User::withTrashed()->whereKey($owner->id)->lockForUpdate()->first(['id']);
     }
 
     private function currentSubscription(User $owner): ?Subscription

@@ -1,14 +1,5 @@
 import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   useEndTrialMutation,
   usePlanSchedule,
@@ -52,7 +43,6 @@ export function EndTrialDialog({
     endTrial.mutate(target, {
       onSuccess: () => {
         toast.success("Trial Ended", { description: `Ended the free trial for ${name}.` });
-        onOpenChange(false);
         onEnded?.();
       },
       onError: (err) => {
@@ -62,29 +52,14 @@ export function EndTrialDialog({
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="bg-background/95 backdrop-blur-sm border shadow-sm rounded-3xl">
-        <AlertDialogHeader>
-          <AlertDialogTitle>End free trial?</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="rounded-xl" disabled={endTrial.isPending}>
-            Cancel
-          </AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            className="rounded-xl"
-            disabled={!trial || endTrial.isPending}
-            onClick={(event) => {
-              event.preventDefault();
-              confirm();
-            }}
-          >
-            End Trial
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="End free trial?"
+      description={description}
+      confirmLabel="End Trial"
+      confirmDisabled={!trial || endTrial.isPending}
+      onConfirm={confirm}
+    />
   );
 }

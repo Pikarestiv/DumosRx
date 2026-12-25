@@ -4421,7 +4421,9 @@ off every store-facing read. Covered by `AdminStoreActivityTest` and
   migrations (ACT-047).
 - **Retirement.** `recent_activity` stays on `GET /admin/stores/{id}` for one
   release so old admin bundles still render; drop it once the web Activity
-  tab reads this endpoint everywhere.
+  tab reads this endpoint everywhere It orders by `created_at, id` desc:
+  with the new index, rows sharing a second otherwise came back oldest
+  first.
 
 ## Trends: what the schema can and cannot support (Phase 4)
 

@@ -249,6 +249,7 @@ class AdminStoreDetailService
             ->visibleToCurrentOperator()
             ->with('user:id,first_name,last_name')
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->limit(self::RECENT_ACTIVITY_LIMIT)
             ->get()
             ->map(fn (ActivityLog $log) => [

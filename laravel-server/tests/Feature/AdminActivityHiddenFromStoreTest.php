@@ -138,9 +138,12 @@ class AdminActivityHiddenFromStoreTest extends TestCase
     #[Test]
     public function the_admin_store_activity_still_shows_every_admin_row(): void
     {
-        $actions = collect($this->actingAs($this->superAdmin)->getJson("/api/v1/admin/stores/{$this->store->id}")->assertOk()->json('recent_activity'))
-            ->pluck('action')->all();
+        $recent = collect($this->actingAs($this->superAdmin)->getJson("/api/v1/admin/stores/{$this->store->id}")->assertOk()->json('recent_activity'));
+        $activityTitles = collect($this->getJson("/api/v1/admin/stores/{$this->store->id}/activity")->assertOk()->json('days'))
+            ->flatMap(fn ($day) => $day['events'])->pluck('title')->all();
 
-        $this->assertEmpty(array_diff([...self::ADMIN_ONLY, 'ADMIN_ONBOARDING_LINK_USED'], $actions));
+        $this->assertSame(ActivityLog::orderByDesc('id')->limit(8)->pluck('id')->all(), $recent->pluck('id')->all());
+        $this->assertEmpty(array_diff(['ADMIN_IMPERSONATION_END', 'ACCOUNT_SUSPENSION', 'ACCOUNT_UNSUSPENSION', 'ADMIN_ONBOARDING_LINK_USED'], $recent->pluck('action')->all()));
+        $this->assertEmpty(array_diff(['Used as this store', 'Stopped using as this store', 'Store suspended', 'Store unsuspended', 'Set-up link used'], $activityTitles));
     }
 }

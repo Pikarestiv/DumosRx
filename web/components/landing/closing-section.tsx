@@ -1,8 +1,12 @@
+"use client";
+
+import { useLandingPricing } from "@/hooks/use-landing-pricing";
 import { REGISTER_PATH, SALES_WHATSAPP_DISPLAY, SALES_WHATSAPP_URL } from "@/lib/landing/links";
 import { LandingButton } from "./landing-button";
 import { H2 } from "./section-heading";
 
 export function ClosingSection() {
+  const { trialDays } = useLandingPricing();
   return (
     <section className="on-blue bg-lp-blue px-5 py-10.5 text-white sm:px-[5vw] sm:py-[clamp(64px,8vw,112px)]">
       <div className="mx-auto max-w-310">
@@ -18,7 +22,7 @@ export function ClosingSection() {
           <LandingButton href={REGISTER_PATH} variant="white" className="px-5 sm:px-6">
             Start free trial
           </LandingButton>
-          <p className="flex-1 text-[15px] sm:text-[clamp(18px,1.6vw,21px)]">14 days, no card needed.</p>
+          <p className="flex-1 text-[15px] sm:text-[clamp(18px,1.6vw,21px)]">{trialDays} days, no card needed.</p>
         </div>
       </div>
     </section>

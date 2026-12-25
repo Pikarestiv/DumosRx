@@ -105,3 +105,13 @@ export const lowestPaidMonthly = (receipts: PlanReceipt[]): number | null => {
   const paid = receipts.map((receipt) => receipt.priceMonthly).filter((price) => price > 0);
   return paid.length > 0 ? Math.min(...paid) : null;
 };
+
+export function yearlySaving(receipts: PlanReceipt[]): string | null {
+  const paid = receipts.filter((receipt) => receipt.priceMonthly > 0);
+  const months = paid.map((receipt) => (receipt.priceMonthly * 12 - receipt.priceYearly) / receipt.priceMonthly);
+  if (months.length > 0 && months.every((value) => Number.isInteger(value) && value > 0 && value === months[0])) {
+    return months[0] === 1 ? "1 month free" : `${months[0]} months free`;
+  }
+  const percent = Math.floor(Math.max(0, ...months.map((value) => (value / 12) * 100)));
+  return percent > 0 ? `save up to ${percent}%` : null;
+}

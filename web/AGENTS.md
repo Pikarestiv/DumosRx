@@ -2490,7 +2490,9 @@ Tailwind v4 and lose to `sm:`, which is why these are named tokens.
   receipts with the same six lines in the same order (devices = `limits.stores`,
   staff, online backup from `cloud_sync` + `limits.sync_interval`, online store
   from `store_url` + `storefront_entitlements`, phone app from
-  `mobile_app ?? mobile_access`, prescriptions + expenses). With no config it uses
+  `mobile_app ?? mobile_access`, prescriptions + expenses; `mobile_access` is the
+  stored seed's phone-app key on Free/Starter/Pro, and the till's
+  `use-feature-gate.ts` likewise reads `mobile_app` first, then it). With no config it uses
   `LANDING_PLAN_DEFAULTS` (`lib/landing/plan-defaults.ts`), which mirrors
   `laravel-server/database/seeders/data/subscription_plans.json` and
   `config/storefront_entitlements.php`; `landing-plan-receipts.test.ts` reads
@@ -2530,8 +2532,24 @@ Tailwind v4 and lose to `sm:`, which is why these are named tokens.
 - Links: WhatsApp sales number and paths come from `lib/landing/links.ts`
   (`NEXT_PUBLIC_SALES_WHATSAPP_URL` overrides the wa.me link); store cards link
   to `/s/{slug}/`; counter situations link to their `/guides/{slug}/` pages.
+- **Copy derived from the plan config.** The trial length in the pricing lead,
+  `TrialFinePrint`, the questions ("What happens after N days?") and the closing
+  line comes from `useLandingPricing().trialDays`; the page metadata, built at
+  build time, uses `buildLandingPricing()` (the build-time defaults). The yearly
+  tab label is `yearlySaving()`: "N months free" only when every paid plan's
+  `price_monthly * 12 - price_yearly` is the same whole number of months,
+  otherwise "save up to X%" (the largest saving, rounded down), and plain
+  "Yearly" when nothing is saved.
+- **Questions.** Phones get a button per question (`aria-expanded`, tap to
+  open). From `sm` up the button is `display: none` and a plain copy of the
+  question sits in the `h3`, with every answer shown, so there is no focusable
+  control that does nothing.
+- **Footer year** is `CurrentYear` (`useSyncExternalStore`): the static HTML
+  carries the build year as the server snapshot and the browser swaps in the
+  current year after hydration, with no mismatch warning.
 - Coverage: `landing-plan-receipts.test.ts`, `landing-pricing-section.test.tsx`,
-  `landing-pos-demo.test.ts`, `landing-pos-demo-component.test.tsx`.
+  `landing-pos-demo.test.ts`, `landing-pos-demo-component.test.tsx`,
+  `landing-questions-section.test.tsx`, `landing-footer-year.test.tsx`.
 - Outstanding before launch: the brief's "Before it goes live" list (owner
   approvals of the Cynthia/Favour copy, photos, the live product count for
   Cutis, the original white logo file, analytics events).

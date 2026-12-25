@@ -44,6 +44,7 @@ export interface AdminUser {
   /** Server-computed hint that this row's deletion would be refused;
    * advisory only — the server still enforces it on delete. */
   can_delete?: boolean;
+  is_support_login?: boolean;
 }
 
 /** One row of a staff member's full sync history - `GET

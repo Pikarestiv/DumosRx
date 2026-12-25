@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, renderHook, screen, within } from "@testing-library/react";
+import { act, renderHook, screen, within } from "@testing-library/react";
 import { webApiClient } from "@/lib/api/client";
 import { useDeleteStockReportMutation } from "@/lib/api/admin-hooks-sync";
-import { renderTabs } from "./helpers/admin-store-detail";
-import { StoreOperationalMetricsCard } from "@/components/admin/stores/details/store-metrics-cards";
+import { detailStore, renderTabs, renderWithStoreActions } from "./helpers/admin-store-detail";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreDetail, AdminStoreSyncState } from "@/lib/types/admin";
 
@@ -107,24 +106,17 @@ describe("Sync tab badge from the server sync state", () => {
   });
 });
 
-describe("Sync Health field", () => {
-  it("shows the server's sync state label instead of the recency string", () => {
-    render(<StoreOperationalMetricsCard store={storeWith(syncState({ level: "differs", tone: "amber", label: "Differs", badge: "4 differ" }))} />);
+describe("Sync health on the store page", () => {
+  it("lives in the header's status chip, from the same server function, with no separate Sync Health field", async () => {
+    const store = {
+      ...storeWith(syncState({ level: "stuck", tone: "red", label: "Changes stuck", badge: "214 stuck" }), "Healthy"),
+      ...detailStore({ operating_status: { key: "sync_failing", label: "Sync failing", contact_at: null, last_sale_at: null, stuck_changes: 214, computed_at: "2026-12-24T11:00:00+00:00" } }),
+    };
+    renderWithStoreActions(store);
 
-    expect(screen.getByText("Differs")).toBeInTheDocument();
+    expect(within(screen.getByRole("banner")).getByText("Sync failing")).toBeInTheDocument();
+    expect(screen.queryByText("Sync Health")).not.toBeInTheDocument();
     expect(screen.queryByText("Healthy")).not.toBeInTheDocument();
-  });
-
-  it("reads Offline for a brand-new store that has not synced yet", () => {
-    render(<StoreOperationalMetricsCard store={storeWith(syncState({ level: "offline", tone: "amber", label: "Offline", contact_at: null, last_sync_at: null }), "Never synced")} />);
-
-    expect(screen.getByText("Offline")).toBeInTheDocument();
-  });
-
-  it("falls back to the legacy string when the server sends no sync state", () => {
-    render(<StoreOperationalMetricsCard store={storeWith(undefined, "Stale")} />);
-
-    expect(screen.getByText("Stale")).toBeInTheDocument();
   });
 });
 

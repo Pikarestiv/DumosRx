@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { StoreBusinessMetricsCard } from "@/components/admin/stores/details/store-metrics-cards";
 import { StoreRecentTransactionsCard } from "@/components/admin/stores/details/store-detail-sections";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 
@@ -53,20 +52,12 @@ const withMoney = {
 } as unknown as AdminStoreDetail;
 
 describe("Store Details money-bearing sections", () => {
-  it("renders nothing when the API omitted business_metrics for a delegated admin", () => {
-    const { container } = render(<StoreBusinessMetricsCard store={baseStore} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
   it("renders nothing when the API omitted recent_transactions for a delegated admin", () => {
     const { container } = render(<StoreRecentTransactionsCard store={baseStore} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("still renders both sections for a super_admin payload that carries them", () => {
-    render(<StoreBusinessMetricsCard store={withMoney} />);
-    expect(screen.getByText("Business Metrics")).toBeInTheDocument();
-
+  it("still renders the transactions for a super_admin payload that carries them", () => {
     render(<StoreRecentTransactionsCard store={withMoney} />);
     expect(screen.getByText("Recent Transactions")).toBeInTheDocument();
     expect(screen.getByText("₦10,000")).toBeInTheDocument();

@@ -2420,10 +2420,37 @@ light tone chip (rose for stuck, amber for differ):
   `formatStoreMoney` in the store's own currency; without them the tiles show
   counts and Stock at cost becomes Products. An older server without
   `overview` gets All sales so far and Products from the legacy `counts`.
-  Then business and operational metrics,
-  profile (`StoreProfileCard` + `StoreProfileEditDialog` for `super_admin` via `PUT /admin/stores/{id}`),
-  the owner/subscription stack (`StoreOwnerCard` + `StoreOwnerEditDialog` reusing `UserProfileEditForm` with `showRoleField={false}` via `PUT /admin/users/{id}`), staff, account manager, storefront,
-  payments.
+  Below them, from `xl` two columns (chart and In the store left, Plan and
+  People right; one grid with `row-[1/span_2]` so People starts right under
+  Plan), one column below in the phone order chart, Plan, People, In the store:
+  - **Sales chart** (`store-sales-chart.tsx`): recharts bars of sale
+    **counts** (O4), 30 store-local days or, with the `aria-pressed` toggle, 6
+    months; the last bar (today or this month) is drawn dashed through the
+    data's `current` flag. Growth line from `count_change_pct` ("2% less than
+    the 30 days before.", nothing when null). An sr-only table carries every
+    bucket (tests read it; jsdom draws no bars). The 30 bars are calendar days
+    and the Last 30 days number is a rolling 30×24h, so they need not sum.
+  - **Plan** (`store-plan-card.tsx`): plan name, the config list price "₦8,000
+    a month" only for an NGN store with a known `billing_cycle` (O8), "Paid to
+    dd/MM/yyyy, N days from now." / trial "Ends …" / "Ended …"; with
+    `billing_summary` only, "Paid DumosRx … so far, in N payments." (one line
+    per currency, "across their N stores" for multi-store owners;
+    `paid_by_currency` may be `[]` or `{}` when empty) and See payments (the
+    existing Billing history dialog). Change plan (`grant_trials`) opens the
+    existing dialog through the page's one actions instance.
+  - **People** (`store-people-card.tsx`, `useStoreStaff`): owner ("Signed in
+    …", Open owner → `adminUserDetailPath`), first 5 staff with "On {device
+    label or Unnamed device}, {when}", then "and N more". Rows with
+    `is_support_login` are left out and not counted; "You also have support
+    access…" shows only when `support_access.includes_viewer`.
+  - **In the store** (`store-in-the-store-card.tsx`): products in categories,
+    customers, suppliers, stock counts and adjustments (last 30 days / in all;
+    Adjustments only when the server sends it).
+  `SectionCard`/`InfoRow` (`store-page-primitives.tsx`) are the house
+  `rounded-3xl` surface with a serif title; `DetailCard` stays for the Sync tab.
+  The old business/operational metrics cards, the Subscription card
+  ("Lifetime Revenue", A-515) and the staff list left the page;
+  `StoreStaffList` lives on in the user profile panel.
 - **`sync`** (`store-sync-tab.tsx`) — Device Table Agreement **first**, because
   it is why the tab exists and where the badge lands you, then Device Stock
   Agreement, Stuck On Devices, Sync Activity (`StoreSyncHealthPanel`, the

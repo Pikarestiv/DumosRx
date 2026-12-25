@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { vi } from "vitest";
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import StoreDetailsPage from "@/app/admin/stores/details/page";
@@ -6,6 +7,7 @@ import { StorePageHeader } from "@/components/admin/stores/details/store-page-he
 import { StoreDetailTabs } from "@/components/admin/stores/details/store-detail-tabs";
 import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
 import { useStoreActions, type StoreActions } from "@/hooks/use-store-actions";
+import { webApiClient } from "@/lib/api/client";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 import { nav, request, state } from "./admin-stores";
 
@@ -87,9 +89,12 @@ export const detailStore = (over: Partial<AdminStoreDetail> = {}): AdminStoreDet
   ...over,
 });
 
-export const detail = { store: detailStore(), staff: [] as unknown[] };
+export const detail = { store: detailStore(), staff: [] as unknown[], plans: { tiers: { pro: { price_monthly: 8000, price_yearly: 80000, active: true } } } as unknown };
+
+export const systemConfig = vi.spyOn(webApiClient, "getSystemConfig");
 
 export function wireDetail() {
+  systemConfig.mockImplementation(() => Promise.resolve(detail.plans));
   request.mockImplementation((url: string) => {
     if (url === `admin/stores/${detail.store.id}`) return Promise.resolve(detail.store as never);
     if (url.startsWith("admin/account-managers")) return Promise.resolve({ data: state.managers } as never);

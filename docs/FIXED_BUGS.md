@@ -1,3 +1,10 @@
+### A-515 — the store page called the store's own sales "Lifetime Revenue"
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 6 (S3 server, W3 web; branch `feat/global-products-catalog`).
+- **Was:** the Subscription card and the header tile labelled `store.revenue` (the sum of the store's POS sales) "Lifetime Revenue", so an admin read a shop's takings as DumosRx income.
+- **Fix:** the server sends `billing_summary {paid_by_currency, payments_count}` (successful `payment_transactions` for the owner, per currency, `view_platform_revenue` only). The Overview's Plan card (`store-plan-card.tsx`) reads it as "Paid DumosRx … so far, in N payments", one line per currency, with See payments opening Billing history. The stat tiles, the Subscription card and `store-metrics-cards.tsx` are gone.
+- **Tests:** `laravel-server/tests/Feature/Admin/AdminStoreBillingSummaryTest.php`, `web/__tests__/admin-store-overview-cards.test.tsx`.
+
 ### A-513 — a manual plan activation threw away the days the owner already paid for
 
 - **Fixed:** 2026-12-25, stores-and-users redesign phase 5 S3 (branch `feat/global-products-catalog`).

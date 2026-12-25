@@ -53,13 +53,6 @@ suggested tackle order rather than a strict ranking.
 - **What's wrong:** the user-path activation records `$user->store?->currency` (an unordered `hasOne`), the worklist row uses `$owner->stores->first()`, and the users row uses `displayStore` (which falls back to the employer store). For an owner with an NGN and an XAF branch the label and the recorded currency can disagree; for a staff user the dialog shows the employer's FCFA while NGN is recorded.
 - **Fix, if wanted:** resolve one "billing store" per owner (oldest owned store) in one helper and use it in all three places.
 
-#### A-515. `web/` — the store page's "Lifetime Revenue" is the store's own sales, not what the owner paid DumosRx
-
-- **Found:** 2026-12-24, stores-and-users investigation (item 1.2).
-- **What's wrong:** the Subscription card (`store-detail-sections.tsx`) and the header tile (`app/admin/stores/details/page.tsx`) label `store.revenue` "Lifetime Revenue". That figure is `AdminStoreService::revenueSubquery()`, the sum of the store's POS sales, so an admin reads a shop's takings as DumosRx income.
-- **Status:** the server half shipped in Phase 6 S3: `GET /admin/stores/{id}` now carries `billing_summary {paid_by_currency, payments_count}` (successful `payment_transactions` for the owner, per currency, `view_platform_revenue` only) and `plan_summary.billing_cycle`. The web still shows the old label.
-- **Fix:** Phase 6 W3's Plan card reads `billing_summary` ("Paid DumosRx … so far, in N payments", one line per currency) and drops the tile; then move this entry to `docs/FIXED_BUGS.md`.
-
 #### A-514. `laravel-server/` — an online checkout renewal starts the new period today, so early renewers lose the days left
 
 - **Found:** 2026-12-25, while fixing A-513 for manual activations.

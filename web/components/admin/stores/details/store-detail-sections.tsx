@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   Activity,
-  CreditCard,
   Pencil,
   Receipt,
   RefreshCw,
@@ -125,42 +124,6 @@ export function StoreOwnerCard({ store }: { store: AdminStoreDetail }) {
       {canEdit && owner ? (
         <StoreOwnerEditDialog owner={owner} open={editOpen} onOpenChange={setEditOpen} />
       ) : null}
-    </DetailCard>
-  );
-}
-
-export function StoreSubscriptionCard({ store }: { store: AdminStoreDetail }) {
-  const subscription = store.subscription;
-
-  return (
-    <DetailCard title="Subscription" icon={<CreditCard className="h-4 w-4" />}>
-      {subscription ? (
-        <div className="grid grid-cols-2 gap-4">
-          <Field
-            label="Plan"
-            value={
-              <span className="capitalize">
-                {subscription.plan}
-                {subscription.is_trial ? (
-                  <Badge className="ml-2 bg-amber-500 hover:bg-amber-600">Trial</Badge>
-                ) : null}
-              </span>
-            }
-          />
-          <Field label="Status" value={<span className="capitalize">{subscription.status}</span>} />
-          <Field label="Started" value={subscription.start_date} />
-          <Field label="Ends" value={subscription.end_date} />
-          <Field
-            label="Days Remaining"
-            value={subscription.days_remaining != null ? `${subscription.days_remaining} days` : null}
-          />
-          <Field label="Lifetime Revenue" value={store.revenue} />
-        </div>
-      ) : (
-        <p className="text-sm font-medium text-slate-500">
-          No subscription record for this store&apos;s owner.
-        </p>
-      )}
     </DetailCard>
   );
 }

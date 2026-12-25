@@ -4369,8 +4369,8 @@ the actor hid admin rows on the store and mixed an owner's branches (A-518).
 `StoreActivityEvents`, name/total/supplier lookups in `StoreActivityLookups`).
 Admin-only: it reads `visibleToCurrentOperator()` but **not**
 `withoutAdminOnlyActions`, so DEC-46 rows show here with plain titles and stay
-off every store-facing read. Covered by `AdminStoreActivityTest` and
-`AdminStoreActivityWordingTest`.
+off every store-facing read. Covered by `AdminStoreActivityTest`,
+`AdminStoreActivityWordingTest` and `AdminStoreActivityBudgetTest`.
 
 - **Rows as the push stores them.** `PushPayloadNormalizer` moves a till
   row's `table_name`/`record_id`/`details` into `properties`, so every filter
@@ -4382,7 +4382,8 @@ off every store-facing read. Covered by `AdminStoreActivityTest` and
   is always kept. A generic `INSERT/UPDATE/DELETE/HARD_DELETE` is dropped when
   its table is in `StoreActivityEvents::CHILD_TABLES` (sale_items,
   sale_item_batches, sale_services, stock_movements, stock_batches,
-  loyalty_transactions, purchase_order_items, return_items), or when it has a
+  loyalty_transactions, purchase_order_items, return_items, return_services),
+  or when it has a
   `correlation_id` and is not an `INSERT` on `sales` or `stock_audits`. Add a
   table to the child list deliberately: its uncorrelated rows (a manual batch
   insert) vanish from this view and stay only in the Raw log.
@@ -4394,19 +4395,34 @@ off every store-facing read. Covered by `AdminStoreActivityTest` and
   `purchase_orders.supplier_id`. `UPDATE products` runs read "N prices
   changed" when every row's details has `selling_price`. A stock count's
   uncorrelated `UPDATE products` (counted selling price) is not absorbed and
-  shows as its own line.
+  shows as its own line. A return writes no correlation id: its `SALE_RETURN`
+  row is the anchor, and the generic `UPDATE` rows on `sales`, `customers`,
+  `prescriptions` and `prescription_items` beside it by the same actor fold
+  into the return (`RETURN_FOLLOW_UPS`); a group of those with no
+  `SALE_RETURN` is settled to "N other changes" when it closes, and leaves a
+  Sales filter. A staff group holding `PIN_CHANGED` plus only the actor's own
+  `UPDATE users` row (`updateUserPin`) reads "PIN changed", counting the
+  `PIN_CHANGED` rows.
 - **Fold.** Newest first by `(created_at, id)`; a row joins the open group
   when it has the same key on the same **store-local** day (`stores.timezone`
   through Carbon, never SQL date functions). Sales merge across cashiers (O1,
   per-cashier counts, top 3 then "+N more"); anything between two sales
   starts a new line. The kind filter runs before folding, so under Sales a
   sign-in no longer splits a run.
-- **Pages.** Rows are read 500 at a time; the page stops once a 51st group
-  starts (`next_cursor` = the oldest row of group 50, so a group never spans
-  two pages), at 5,000 scanned rows (`next_cursor` = the last scanned row; a
-  run longer than the cap continues as a second line on the next page) or at
-  the end (`null`). An unreadable cursor reads the first page. A day can span
-  two pages; the web merges by `date`.
+- **Pages.** Each step reads a window of 1,000 raw rows of the store in
+  `(store_id, created_at)` index order (`id`, `created_at` only), then the
+  candidate filters, visibility and the JSON reads run on those ids alone, so
+  the rows examined per page are bounded, not just the candidates. The page
+  stops once a 51st group starts (`next_cursor` = the oldest row of group
+  50, so a group never spans two pages, `truncated: false`), at the end
+  (`next_cursor: null`), or when the read budget runs out: 10,000 raw rows,
+  or 2,000 while the index migration has not run (each window then
+  filesorts). A budget stop returns `truncated: true` and `next_cursor` = the
+  last row read; a run longer than the budget continues as a second line,
+  and a filtered page can then hold no events at all. Only then is `days`
+  empty with a cursor: the web should offer Show older (or fetch on) rather
+  than "Nothing recorded yet". An unreadable cursor reads the first page. A
+  day can span two pages; the web merges by `date`.
 - **Money.** `total`/`total_raw` (sum of the group's non-deleted sales,
   `CurrencyTotals::format($store->currency)`) only for super_admin; the keys
   are absent otherwise. A voided sale is counted and named ("1 voided").
@@ -4416,12 +4432,16 @@ off every store-facing read. Covered by `AdminStoreActivityTest` and
   synced late appear only on refresh. A store still on `UTC` groups days at
   UTC midnight.
 - **Index.** Migration `2026_12_25_000002` adds `(store_id, created_at)` to
-  `activity_logs` (InnoDB appends the PK, so the keyset is covered). The code
-  needs no guard: before it runs the page only filesorts. Deploys don't run
-  migrations (ACT-047).
+  `activity_logs` (InnoDB appends the PK, so the keyset is covered). The feed
+  checks for it once per request (`Schema::hasIndex`) only to pick the
+  smaller read budget; nothing else depends on it. Deploys don't run
+  migrations, so apply it before the web tab ships (ACT-047). Still owed: a
+  timing on a copy of a large store (plan §6), for the window reads and the
+  `visibleToCurrentOperator` `NOT EXISTS` that non-super callers pay per
+  candidate.
 - **Retirement.** `recent_activity` stays on `GET /admin/stores/{id}` for one
   release so old admin bundles still render; drop it once the web Activity
-  tab reads this endpoint everywhere It orders by `created_at, id` desc:
+  tab reads this endpoint everywhere. It orders by `created_at, id` desc:
   with the new index, rows sharing a second otherwise came back oldest
   first.
 

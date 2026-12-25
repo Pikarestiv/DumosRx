@@ -14,8 +14,10 @@ class StoreActivityEvents
 
     public const CHILD_TABLES = [
         'sale_items', 'sale_item_batches', 'sale_services', 'stock_movements', 'stock_batches',
-        'loyalty_transactions', 'purchase_order_items', 'return_items',
+        'loyalty_transactions', 'purchase_order_items', 'return_items', 'return_services',
     ];
+
+    private const RETURN_FOLLOW_UPS = ['sales', 'customers', 'prescriptions', 'prescription_items'];
 
     public const CORRELATED_ANCHOR_TABLES = ['sales', 'stock_audits'];
 
@@ -54,7 +56,7 @@ class StoreActivityEvents
 
         return match (true) {
             $action === 'INSERT' && $table === 'sales' => self::kind('sales', 'sales', 'sales'),
-            $action === 'SALE_RETURN' => self::kind('return', 'sales', 'return'),
+            $action === 'SALE_RETURN', $action === 'UPDATE' && in_array($table, self::RETURN_FOLLOW_UPS, true) => self::kind('return', 'sales', 'return:'.$actor),
             $action === 'INSERT' && $table === 'stock_audits' => self::kind('stock_count', 'stock', 'stock_count:'.($row->correlation_id ?? $actor)),
             $action === 'RECEIVE_PO' => self::kind('stock_received', 'stock', 'stock_received:'.$row->id),
             isset(self::STOCK_MOVES[$action]) => self::kind('stock_moved', 'stock', 'stock_moved:'.$actor),
@@ -66,6 +68,21 @@ class StoreActivityEvents
             ! $generic && $row->description && ! str_starts_with($row->description, 'Action: ') => self::kind('other', 'other', 'described:'.$row->id),
             default => self::kind('other', 'other', 'other:'.$actor),
         };
+    }
+
+    public static function settle(array $group): array
+    {
+        $returns = $group['type'] === 'return' && collect($group['rows'])->contains('action', 'SALE_RETURN');
+
+        return $group['type'] === 'return' && ! $returns ? ['type' => 'other', 'kind' => 'other'] + $group : $group;
+    }
+
+    private static function isPinChange(array $group): bool
+    {
+        $rows = collect($group['rows']);
+
+        return $rows->contains('action', 'PIN_CHANGED') && $rows->every(fn (ActivityLog $row) => $row->action === 'PIN_CHANGED'
+            || ($row->action === 'UPDATE' && $row->getAttribute('record_ref') === $row->user_id));
     }
 
     private static function kind(string $type, string $kind, string $key): array
@@ -129,7 +146,13 @@ class StoreActivityEvents
             return array_sum(array_map(fn (ActivityLog $row) => max(1, (int) $row->occurrence_count), $group['rows']));
         }
 
-        return count($group['rows']);
+        $only = match (true) {
+            $group['type'] === 'return' => 'SALE_RETURN',
+            $group['type'] === 'staff' && self::isPinChange($group) => 'PIN_CHANGED',
+            default => null,
+        };
+
+        return $only ? collect($group['rows'])->where('action', $only)->count() : count($group['rows']);
     }
 
     private function title(array $group, int $count, StoreActivityLookups $lookups): string
@@ -146,7 +169,11 @@ class StoreActivityEvents
             'products_changed' => self::plural($count, 'product').' changed',
             'signed_in' => ($lookups->users[$first->user_id]['full'] ?? 'Someone').' signed in',
             'sign_in_failed' => self::plural($count, 'failed sign-in'),
-            'staff' => $count === 1 ? self::STAFF_TITLES[$first->action] : "{$count} staff account changes",
+            'staff' => match (true) {
+                self::isPinChange($group) => 'PIN changed'.($count > 1 ? " {$count} times" : ''),
+                $count === 1 => self::STAFF_TITLES[$first->action],
+                default => "{$count} staff account changes",
+            },
             'admin' => self::ADMIN_TITLES[$first->action],
             default => str_starts_with($group['key'], 'described:') ? $first->description : self::plural($count, 'other change'),
         };

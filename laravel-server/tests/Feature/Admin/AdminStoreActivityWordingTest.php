@@ -182,6 +182,71 @@ class AdminStoreActivityWordingTest extends TestCase
         ], array_map(fn ($e) => [$e['type'], $e['title'], $e['detail']], $events));
     }
 
+    private function realReturn(\App\Models\User $cashier, Carbon $at): void
+    {
+        $this->pushed('SALE_RETURN', 'returns', $cashier, $at);
+        $this->pushed('INSERT', 'return_items', $cashier, $at);
+        $this->pushed('INSERT', 'stock_movements', $cashier, $at);
+        $this->pushed('UPDATE', 'stock_batches', $cashier, $at);
+        $this->pushed('INSERT', 'return_services', $cashier, $at);
+        $this->pushed('UPDATE', 'sales', $cashier, $at, ['details' => json_encode(['payment_status' => 'refunded'])]);
+        $this->pushed('UPDATE', 'customers', $cashier, $at);
+        $this->pushed('INSERT', 'loyalty_transactions', $cashier, $at);
+        $this->pushed('UPDATE', 'sales', $cashier, $at, ['details' => json_encode(['amount_paid' => 500])]);
+    }
+
+    #[Test]
+    public function a_return_and_every_row_it_writes_is_one_return_line(): void
+    {
+        $chinedu = $this->person('cashier', 'Chinedu', 'Okoro', $this->store);
+        $this->sale($chinedu, $this->at('09:00:00'));
+        $this->realReturn($chinedu, $this->at('09:30:00'));
+
+        $events = $this->events($this->activity($this->superAdmin)->assertOk());
+
+        $this->assertSame([['return', '1 return', 'Chinedu'], ['sales', '1 sale', 'Chinedu']], array_map(fn ($e) => [$e['type'], $e['title'], $e['detail']], $events));
+    }
+
+    #[Test]
+    public function another_persons_sale_edit_beside_a_return_stays_an_other_change_and_leaves_the_sales_filter(): void
+    {
+        $this->pushed('UPDATE', 'sales', $this->person('cashier', 'Bayo', 'Till', $this->store), $this->at('09:00:00'));
+        $this->realReturn($this->owner, $this->at('08:00:00'));
+
+        $all = $this->events($this->activity($this->superAdmin)->assertOk());
+        $sales = $this->events($this->activity($this->superAdmin, '?kind=sales')->assertOk());
+
+        $this->assertSame([['other', '1 other change', 'Bayo'], ['return', '1 return', 'Ada']], array_map(fn ($e) => [$e['type'], $e['title'], $e['detail']], $all));
+        $this->assertSame(['1 return'], array_column($sales, 'title'));
+    }
+
+    #[Test]
+    public function a_lone_sale_edit_reads_as_one_other_change(): void
+    {
+        $this->pushed('UPDATE', 'sales', $this->owner, $this->at('09:00:00'));
+
+        $this->assertSame([['other', 'other', '1 other change']], array_map(fn ($e) => [$e['type'], $e['kind'], $e['title']], $this->events($this->activity($this->superAdmin)->assertOk())));
+        $this->assertSame([], $this->activity($this->superAdmin, '?kind=sales')->json('days'));
+    }
+
+    #[Test]
+    public function a_pin_change_reads_as_one_pin_change_and_editing_someone_else_stays_a_staff_change(): void
+    {
+        $staff = $this->person('cashier', 'Blessing', 'Eze', $this->store);
+        $this->pushed('UPDATE', 'users', $this->owner, $this->at('08:00:00'), ['record_id' => $staff->id]);
+        $this->pushed('LOGIN', 'users', $staff, $this->at('09:00:00'));
+        $this->pushed('UPDATE', 'users', $staff, $this->at('09:10:00'), ['record_id' => $staff->id, 'details' => json_encode(['pin' => 'hash'])]);
+        $this->pushed('PIN_CHANGED', 'users', $staff, $this->at('09:10:00'), ['record_id' => $staff->id]);
+
+        $events = $this->events($this->activity($this->superAdmin, '?kind=people')->assertOk());
+
+        $this->assertSame([
+            ['PIN changed', 1, 'Blessing'],
+            ['Blessing Eze signed in', 1, null],
+            ['Staff account changed', 1, 'Ada'],
+        ], array_map(fn ($e) => [$e['title'], $e['count'], $e['detail']], $events));
+    }
+
     #[Test]
     public function a_full_page_of_fifty_events_costs_a_bounded_number_of_queries(): void
     {

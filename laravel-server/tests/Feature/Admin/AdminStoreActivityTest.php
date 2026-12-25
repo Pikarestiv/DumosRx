@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Concerns\BuildsStoreActivity;
 use Tests\TestCase;
@@ -199,26 +198,6 @@ class AdminStoreActivityTest extends TestCase
         $ids = [...array_column($this->events($first), 'id'), ...array_column($this->events($second), 'id')];
         $this->assertSame([50, 10], [count($this->events($first)), count($this->events($second))]);
         $this->assertCount(60, array_unique($ids));
-        $this->assertNull($second->json('next_cursor'));
-    }
-
-    #[Test]
-    public function a_run_longer_than_the_scan_cap_continues_on_the_next_page(): void
-    {
-        $at = $this->at('06:00:00')->format('Y-m-d H:i:s');
-        foreach (array_chunk(range(1, 5010), 500) as $chunk) {
-            DB::table('activity_logs')->insert(array_map(fn () => [
-                'user_id' => $this->owner->id, 'store_id' => $this->store->id, 'action' => 'INSERT',
-                'description' => 'Action: INSERT on sales', 'properties' => json_encode(['table_name' => 'sales', 'record_id' => 'gone']),
-                'created_at' => $at, 'updated_at' => $at,
-            ], $chunk));
-        }
-
-        $first = $this->activity($this->superAdmin)->assertOk();
-        $second = $this->activity($this->superAdmin, '?cursor='.urlencode($first->json('next_cursor')))->assertOk();
-
-        $this->assertSame([5000], array_column($this->events($first), 'count'));
-        $this->assertSame([10], array_column($this->events($second), 'count'));
         $this->assertNull($second->json('next_cursor'));
     }
 

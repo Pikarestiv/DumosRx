@@ -113,6 +113,14 @@ class AdminStoreBillingHistoryFieldsTest extends TestCase
     }
 
     #[Test]
+    public function a_manual_activation_without_a_chosen_method_reads_as_a_transfer(): void
+    {
+        $this->payment($this->subscription('2027-01-17 10:00:00'), 'bank_transfer', ['plan_name' => 'Pro', 'billing_cycle' => 'monthly']);
+
+        $this->assertSame('transfer', $this->onlyTransaction()['payment_method']);
+    }
+
+    #[Test]
     public function the_store_page_recent_transactions_carry_the_same_fields(): void
     {
         $this->payment($this->subscription('2027-01-17 10:00:00'), 'bank_transfer', [

@@ -55,7 +55,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Owner:** Owner (rule §12: agents never migrate a real database)
 - **Status:** Open
 - **Priority:** High
-- **Outcome needed:** Run `2026_12_25_000002_add_store_created_index_to_activity_logs` on the local MySQL before the Phase 8 browser check, and in production as part of the deploy that ships Phase 8, in a quiet hour on shared hosting (`ADD INDEX` on the biggest per-store table). Until it runs, the store Activity tab still works but every page sorts the store's whole history in memory. No code guard to remove afterwards.
+- **Outcome needed:** Run `2026_12_25_000002_add_store_created_index_to_activity_logs` on the local MySQL before the Phase 8 browser check, and in production as part of the deploy that ships Phase 8, in a quiet hour on shared hosting (`ADD INDEX` on the biggest per-store table). Apply it before the web Activity tab ships. Until it runs, the tab still works but reads a smaller budget per page (2,000 rows, `truncated: true` with a cursor to continue) because each read filesorts the store's history. Also still owed: time a page on a copy of a large store (plan §6), as super admin and as a `platform_admin` (the `visibleToCurrentOperator` `NOT EXISTS`), with and without the index; if slow, lower `StoreActivityFeed::READ_BUDGET` or cache super-admin user ids.
 
 ### ACT-040 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
 - **Source:** Phase 5 W1–W7 (2026-12-25), rule §9; numbered ACT-038 on the feature branch until dev took that ID for the Year-in-Review email

@@ -7,6 +7,7 @@ use App\Models\Store;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class StoreActivityFeed
 {
@@ -14,16 +15,18 @@ class StoreActivityFeed
 
     public const PAGE_SIZE = 50;
 
-    public const CHUNK = 500;
+    public const WINDOW = 1000;
 
-    public const SCAN_CAP = 5000;
+    public const READ_BUDGET = 10000;
+
+    public const UNINDEXED_READ_BUDGET = 2000;
 
     public function __construct(private StoreActivityEvents $events) {}
 
     public function page(Store $store, string $kind, ?string $cursor, bool $withMoney): array
     {
         $timezone = $store->timezone ?: 'UTC';
-        [$groups, $nextCursor] = $this->fold($store->id, $kind, $timezone, self::decodeCursor($cursor));
+        [$groups, $nextCursor, $truncated] = $this->fold($store->id, $kind, $timezone, self::decodeCursor($cursor));
         $events = $this->events->describe($groups, $store, $timezone, $withMoney);
 
         $days = [];
@@ -41,52 +44,95 @@ class StoreActivityFeed
             'currency' => $store->currency,
             'days' => $days,
             'next_cursor' => $nextCursor,
+            'truncated' => $truncated,
         ];
     }
 
     private function fold(string $storeId, string $kind, string $timezone, ?array $after): array
     {
         $groups = [];
-        $scanned = 0;
+        $read = 0;
+        $budget = self::hasStoreTimeIndex() ? self::READ_BUDGET : self::UNINDEXED_READ_BUDGET;
 
         while (true) {
-            $rows = $this->candidates($storeId, $after);
+            $window = $this->window($storeId, $after);
+            $read += $window->count();
 
-            foreach ($rows as $row) {
-                $after = [$row->created_at, $row->id];
-                $scanned++;
+            foreach ($this->candidates($window->pluck('id')->all()) as $row) {
                 $class = StoreActivityEvents::classify($row);
-
-                if ($kind === 'all' || $class['kind'] === $kind) {
-                    $date = $row->created_at->copy()->setTimezone($timezone)->format('Y-m-d');
-                    $last = $groups === [] ? null : $groups[array_key_last($groups)];
-
-                    if ($last && $last['key'] === $class['key'] && $last['date'] === $date) {
-                        $groups[array_key_last($groups)]['rows'][] = $row;
-                    } elseif (count($groups) === self::PAGE_SIZE) {
-                        $oldest = end($groups[self::PAGE_SIZE - 1]['rows']);
-
-                        return [$groups, self::encodeCursor($oldest->created_at, $oldest->id)];
-                    } else {
-                        $groups[] = $class + ['date' => $date, 'rows' => [$row]];
-                    }
+                if ($kind !== 'all' && $class['kind'] !== $kind) {
+                    continue;
                 }
 
-                if ($scanned >= self::SCAN_CAP) {
-                    return [$groups, self::encodeCursor(...$after)];
+                $date = $row->created_at->copy()->setTimezone($timezone)->format('Y-m-d');
+                $last = array_key_last($groups);
+
+                if ($last !== null && $groups[$last]['key'] === $class['key'] && $groups[$last]['date'] === $date) {
+                    $groups[$last]['rows'][] = $row;
+
+                    continue;
                 }
+
+                $groups = $this->settleLast($groups, $kind);
+                if (count($groups) === self::PAGE_SIZE) {
+                    $oldest = end($groups[self::PAGE_SIZE - 1]['rows']);
+
+                    return [$groups, self::encodeCursor($oldest->created_at, $oldest->id), false];
+                }
+                $groups[] = $class + ['date' => $date, 'rows' => [$row]];
             }
 
-            if ($rows->count() < self::CHUNK) {
-                return [$groups, null];
+            if ($window->count() < self::WINDOW) {
+                return [$this->settleLast($groups, $kind), null, false];
+            }
+
+            $edge = $window->last();
+            $after = [$edge->created_at, $edge->id];
+            if ($read >= $budget) {
+                return [$this->settleLast($groups, $kind), self::encodeCursor(...$after), true];
             }
         }
     }
 
-    private function candidates(string $storeId, ?array $after): Collection
+    private function settleLast(array $groups, string $kind): array
+    {
+        $last = array_key_last($groups);
+        if ($last === null) {
+            return $groups;
+        }
+
+        $groups[$last] = StoreActivityEvents::settle($groups[$last]);
+        if ($kind !== 'all' && $groups[$last]['kind'] !== $kind) {
+            array_pop($groups);
+        }
+
+        return $groups;
+    }
+
+    private function window(string $storeId, ?array $after): Collection
     {
         return ActivityLog::query()
             ->where('store_id', $storeId)
+            ->whereNotNull('created_at')
+            ->when($after, function (Builder $q) use ($after) {
+                $at = $after[0]->format('Y-m-d H:i:s');
+                $q->where('created_at', '<=', $at)
+                    ->where(fn (Builder $older) => $older->where('created_at', '<', $at)->orWhere('id', '<', $after[1]));
+            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(self::WINDOW)
+            ->get(['id', 'created_at']);
+    }
+
+    private function candidates(array $ids): Collection
+    {
+        if ($ids === []) {
+            return collect();
+        }
+
+        return ActivityLog::query()
+            ->whereIn('id', $ids)
             ->visibleToCurrentOperator()
             ->whereNotIn('action', StoreActivityEvents::HIDDEN_ACTIONS)
             ->where(fn (Builder $q) => $q->whereNotIn('action', StoreActivityEvents::GENERIC_ACTIONS)
@@ -96,16 +142,17 @@ class StoreActivityFeed
                     ->where(fn (Builder $c) => $c->whereNull('correlation_id')
                         ->orWhere(fn (Builder $anchor) => $anchor->where('action', 'INSERT')
                             ->whereIn('properties->table_name', StoreActivityEvents::CORRELATED_ANCHOR_TABLES)))))
-            ->when($after, fn (Builder $q) => $q->where(fn (Builder $older) => $older
-                ->where('created_at', '<', $after[0]->format('Y-m-d H:i:s'))
-                ->orWhere(fn (Builder $tie) => $tie->where('created_at', $after[0]->format('Y-m-d H:i:s'))->where('id', '<', $after[1]))))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(self::CHUNK)
             ->get([
                 'id', 'user_id', 'action', 'description', 'correlation_id', 'occurrence_count', 'created_at',
                 'properties->table_name as table_ref', 'properties->record_id as record_ref',
             ]);
+    }
+
+    private static function hasStoreTimeIndex(): bool
+    {
+        return once(fn () => Schema::hasIndex((new ActivityLog)->getTable(), ['store_id', 'created_at']));
     }
 
     private static function encodeCursor(Carbon $at, int $id): string

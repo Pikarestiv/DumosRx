@@ -195,7 +195,7 @@ class AdminStoreController extends AdminBaseController
             new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'Billing history', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 200, description: 'store_id, store_name, transactions [{id, date, desc, amount, status, reference, receipt_url, billing_cycle, payment_method, period_end}]', content: new OA\JsonContent(type: 'object')),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Non-super_admin'),
             new OA\Response(response: 404, description: 'Store not found'),
         ],

@@ -29,7 +29,7 @@ class BillingHistoryRows
                 'reference' => $txn->provider_reference,
                 'receipt_url' => $metadata['verification_data']['receipt_url'] ?? null,
                 'billing_cycle' => $metadata['billing_cycle'] ?? $metadata['interval'] ?? null,
-                'payment_method' => $metadata['payment_method'] ?? $metadata['verification_data']['channel'] ?? null,
+                'payment_method' => $metadata['payment_method'] ?? $metadata['verification_data']['channel'] ?? ($txn->provider === 'bank_transfer' ? 'transfer' : null),
                 'period_end' => $periodEnd ? Carbon::parse($periodEnd)->format('Y-m-d') : null,
             ];
         });

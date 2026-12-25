@@ -22,7 +22,7 @@ class AdminStoreActivityController extends Controller
             new OA\Parameter(name: 'cursor', in: 'query', required: false, description: 'next_cursor of the previous page; an unreadable one reads the first page', schema: new OA\Schema(type: 'string')),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'time_zone, store_today, currency, days [{date, events}], next_cursor', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 200, description: 'time_zone, store_today, currency, days [{date, events: [{id, type, kind, icon, title, detail, count, start_time, end_time, first_at, last_at, total?, total_raw?}]}], next_cursor, truncated (the read budget ran out before the page filled; next_cursor continues)', content: new OA\JsonContent(type: 'object')),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Without view_platform_data'),
             new OA\Response(response: 404, description: 'Unknown store'),
             new OA\Response(response: 422, description: 'Unknown kind'),

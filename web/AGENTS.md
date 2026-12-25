@@ -2465,6 +2465,37 @@ light tone chip (rose for stuck, amber for differ):
   activity, and an **Open Activity Log button in the tab's header row**. The
   old "Full Activity Log" `DetailCard` is gone: a card whose only content is a
   link should be a button.
+- **`details`** (`store-details-tab.tsx`, design `08`, phone `07`) — left:
+  **Store details** (`store-profile-section.tsx`): Name, Type
+  (`STORE_TYPES` label), Address (address plus town unless it already names
+  it), Phone, Email, Money ("Naira (₦)"), Time zone ("Lagos (UTC+1)" via
+  `Intl`), VAT, PCN licence (pharmacy stores, or when one is recorded, O10)
+  and CAC number ("Not added" in amber when empty), Store ID in mono; Edit
+  (super_admin) opens the unchanged `StoreProfileEditDialog`
+  (`PUT /admin/stores/{id}`, changed fields only). **How customers pay**: the
+  till's methods as one sentence ("Cash, card, transfer, credit, or a mix";
+  a missing, empty or malformed list reads as the till's defaults, as
+  `client/lib/payment-methods.ts` does) and Card online ("Paystack (not)
+  connected", the subaccount code in mono for super_admin only, O9). The
+  formatting is pure, in `lib/admin/store-details-format.ts`. Right:
+  **Owner** (Name, Phone, Email, Open owner → the user page, which edits;
+  there is no owner Edit on the store page, O6), **Looked after by**
+  (`account-manager-card.tsx`: super_admin gets the Team member select and
+  Save; anyone else sees the name only and never calls
+  `GET admin/account-managers`, which is super_admin-only and 403s), and
+  **Status** (`store-status-card.tsx`): Test store switch (super_admin, takes
+  effect at once with a toast, O12; "Keeps it out of every total."), Suspend
+  / Unsuspend (`manage_account_status`; "Locks the app for everyone at this
+  store the next time each device connects. You can undo this."), Archive
+  ("Hides the store and signs everyone out. Their plan isn't changed. You can
+  bring it back.") and Delete for good (super_admin). An archived store shows
+  Bring back and Delete only; the card renders nothing when no row is
+  allowed. Every row calls the page's one `actions.handlers`, so Suspend,
+  Archive and Delete open the existing dialogs. The Archive dialog adds
+  "{owner} is signed out of their other stores too, and can sign back in."
+  when `owner_store_count > 1`. The design's "…and all billing", "stops its
+  plan" and "Nobody at the store can sign in" lines were wrong and are not
+  used (see `docs/ADMIN_STORE_LIFECYCLE.md`).
 
 `StoreSyncCard` is titled **"Sync Settings"**, not "Sync Health" — it shows
 device, interval and last sync, while `StoreSyncHealthPanel` is "Sync

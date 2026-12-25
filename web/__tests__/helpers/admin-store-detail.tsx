@@ -55,7 +55,7 @@ export const detailStore = (over: Partial<AdminStoreDetail> = {}): AdminStoreDet
     bank_code: null,
     account_number_last4: null,
     require_payment_account: false,
-    enabled_payment_methods: ["cash", "card", "transfer", "credit", "split"],
+    enabled_payment_methods: ["cash", "card", "transfer", "credit", "mixed"],
   },
   is_archived: false,
   archived_at: null,

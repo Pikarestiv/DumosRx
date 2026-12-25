@@ -43,6 +43,7 @@ export function ArchiveStoreDialog({
           <DialogTitle className="font-serif text-2xl font-bold">Archive {store?.name}?</DialogTitle>
           <DialogDescription className="text-slate-600 dark:text-slate-400 pt-2">
             Hides the store and signs everyone out. It can&apos;t sync until you bring it back. Their plan isn&apos;t changed.
+            {(store?.owner_store_count ?? 0) > 1 && ` ${store?.owner} is signed out of their other stores too, and can sign back in.`}
           </DialogDescription>
         </DialogHeader>
 

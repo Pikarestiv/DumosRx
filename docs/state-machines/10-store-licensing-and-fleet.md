@@ -23,7 +23,8 @@ Key entities:
 - `license_token`: Signed offline RS256/HS256 JWT string containing plan features, max tills, and expiry timestamp.
 
 ### Subscription Status (`subscriptions`)
-- `status`: `'trial'` | `'active'` | `'grace_period'` | `'expired'` | `'cancelled'`.
+- `status`: `'active'` | `'scheduled'` | `'expired'` | `'cancelled'` (`'grace_period'` is in the enum but never written). A trial is `is_trial = 1`, grace is derived from `end_date`.
+- `'scheduled'`: a paid plan an admin queued to start when the current one ends (DEC-032). It governs from `start_date` and is flipped to `'active'` by `subscriptions:activate-scheduled`.
 
 ### Client License Verification States (`LicenseGuard`)
 - **`VALID`**: Token signature valid, not expired, system clock authentic.
@@ -40,6 +41,9 @@ stateDiagram-v2
     [*] --> Trial: Store Sign Up
     Trial --> Active: Subscription Paid (Paystack / Flutterwave)
     Trial --> GracePeriod: Trial ends without payment
+    Trial --> Free: Admin ends the trial (end-trial), nothing queued
+    Trial --> Active: Trial ends or is ended by admin with a plan queued behind it
+    Active --> Active: Queued plan takes over at the current plan's end_date
     Active --> GracePeriod: Renewal charge fails
     GracePeriod --> Active: Payment recovered
     GracePeriod --> Expired: Grace period expires (subscription_plans.grace_period_days)
@@ -66,6 +70,7 @@ stateDiagram-v2
    - Webhook from Paystack verifies payment.
    - `SubscriptionController::activateSubscriptionFromTransaction()` sets `subscriptions.status = 'active'`.
    - Issues fresh cryptographically signed `license_token` to `stores.license_token`.
+   - Admin `activate-plan` (bank transfer) with `start = now` expires the active rows and starts now; with `start = after_current` it inserts a `'scheduled'` row starting at the current row's `end_date`. Only one may be queued. Admin `end-trial` expires the trial now and starts any queued plan immediately. See `laravel-server/AGENTS.md` "Scheduled plans and ending a trial from admin".
 2. **`Client Offline Verification & Anti-Backdating`**:
    - Client boot calls `LicenseGuard.verify()`:
      - Checks cryptographic signature and payload dates.

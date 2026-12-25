@@ -111,7 +111,7 @@ export function StoreDetailTabs({ store, actions }: { store: AdminStoreDetail; a
       </p>
 
       <TabsContent value="overview" className="focus-visible:outline-none">
-        <StoreOverviewTab store={store} />
+        <StoreOverviewTab store={store} actions={actions} />
       </TabsContent>
 
       <TabsContent value="storefront" className="focus-visible:outline-none">

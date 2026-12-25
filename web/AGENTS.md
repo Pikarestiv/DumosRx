@@ -2405,7 +2405,22 @@ body is five underline tabs (Overview, Storefront, Sync, Activity, Details),
 one grid each, in `components/admin/stores/details/`. The Sync badge is a
 light tone chip (rose for stuck, amber for differ):
 
-- **`overview`** (`store-overview-tab.tsx`) — business and operational metrics,
+- **`overview`** (`store-overview-tab.tsx`) — opens with **Needs you**
+  (`store-needs-you-card.tsx` over the pure `storeNeedsYou(store, now)` in
+  `lib/admin/store-needs-you.ts`: Suspended, "{n} changes stuck" (no "since",
+  the server does not know when the oldest change got stuck), offline over
+  24h, payment overdue (`in_grace`/`lapsed`), trial ending within 3 days,
+  quiet; the card renders nothing when the list is empty; "See the errors"
+  only with `view_platform_health`, Change plan with `grant_trials`, Unsuspend
+  with `manage_account_status`) and the **four numbers**
+  (`store-overview-numbers.tsx`, a 2×2 grid on phones, 4 across from `lg`) from
+  the server's `overview` block: Sales today (count; amount "as of HH:mm"),
+  Last 30 days, Stock at cost (products), All sales so far. Amounts show only
+  when the server sent them (super_admin, O1), always through
+  `formatStoreMoney` in the store's own currency; without them the tiles show
+  counts and Stock at cost becomes Products. An older server without
+  `overview` gets All sales so far and Products from the legacy `counts`.
+  Then business and operational metrics,
   profile (`StoreProfileCard` + `StoreProfileEditDialog` for `super_admin` via `PUT /admin/stores/{id}`),
   the owner/subscription stack (`StoreOwnerCard` + `StoreOwnerEditDialog` reusing `UserProfileEditForm` with `showRoleField={false}` via `PUT /admin/users/{id}`), staff, account manager, storefront,
   payments.

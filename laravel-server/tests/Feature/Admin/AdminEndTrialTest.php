@@ -116,6 +116,27 @@ class AdminEndTrialTest extends TestCase
         $this->assertSame(0, Notification::where('user_id', $owner->id)->count());
     }
 
+    public function test_the_store_and_user_lists_flag_only_accounts_on_an_active_trial(): void
+    {
+        [$trialOwner, $trialStore] = $this->makeStoreOwner();
+        $this->subscribe($trialOwner, ['is_trial' => true, 'end_date' => now()->addDays(5)]);
+        [$paidOwner, $paidStore] = $this->makeStoreOwner();
+        $this->subscribe($paidOwner);
+        [$lapsedOwner, $lapsedStore] = $this->makeStoreOwner();
+        $this->subscribe($lapsedOwner, ['is_trial' => true, 'end_date' => now()->subMinute()]);
+
+        $stores = collect($this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores')->assertOk()->json('data'))->keyBy('id');
+        $users = collect($this->actingAs($this->superAdmin)->getJson('/api/v1/admin/users')->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertTrue($stores[$trialStore->id]['on_trial']);
+        $this->assertFalse($stores[$paidStore->id]['on_trial']);
+        $this->assertFalse($stores[$lapsedStore->id]['on_trial']);
+        $this->assertTrue($users[$trialOwner->id]['on_trial']);
+        $this->assertFalse($users[$paidOwner->id]['on_trial']);
+        $this->assertFalse($users[$lapsedOwner->id]['on_trial']);
+        $this->assertFalse($users[$this->superAdmin->id]['on_trial']);
+    }
+
     public function test_an_unknown_store_is_a_404(): void
     {
         $this->actingAs($this->superAdmin)->postJson('/api/v1/admin/stores/missing/end-trial')->assertNotFound();

@@ -3949,6 +3949,10 @@ services only add their own activity log and notification.
   Free gap opens. With nothing covering and nothing queued the account
   resolves to Free, as trials get no grace. The owner notification names the
   plan that still covers and the queued plan's new start.
+- **`on_trial`** on each `GET admin/stores` and `GET admin/users` row is true
+  when the owner has a row matching `Subscription::activeTrial()` (the same
+  scope `endTrial()` looks up), so the web menus offer End Trial only where
+  it can succeed.
 - **Owner notification** says `Your Pro plan has been scheduled. It starts on
   DD/MM/YYYY, when your current plan ends, and runs until DD/MM/YYYY.`
 - Tests: `AdminPlanSchedulingTest`, `AdminEndTrialTest`,

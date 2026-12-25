@@ -951,10 +951,13 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   object. It loads `usePlanSchedule(target)` (`lib/api/admin-hooks-plan-schedule.ts`)
   for the Start select ("Now" / "After the current plan ends (DD/MM/YYYY HH:mm)"),
   disables the queue option with no current plan, and disables confirming while
-  a plan is already queued (the server refuses it). `EndTrialDialog` is an
-  `AlertDialog` (`components/ui/alert-dialog.tsx`, ported from `client/`) that
-  says what the owner loses; it is offered from the store menu, the user menu
-  and the trials worklist, behind `grant_trials`. The store detail card shows
+  the schedule is loading or a plan is already queued (the server refuses it).
+  The whole form resets each time it opens or its target changes, so a choice
+  made for one account never carries into the next. `EndTrialDialog` is a
+  `ConfirmDialog` (with `confirmDisabled` until an active trial has loaded)
+  that says what the owner loses; it is offered from the store menu and the
+  user menu only for rows whose `on_trial` is true, and from the trials
+  worklist, all behind `grant_trials`. The store detail card shows
   `subscription.scheduled` as "Scheduled Next".
 - **Changing the day window resets paging.** A paginated list whose filter
   changes under it keeps asking for a page that no longer exists, and the panel

@@ -49,7 +49,7 @@ class AdminPlanScheduleController extends AdminBaseController
     #[OA\Post(
         path: '/admin/stores/{id}/end-trial',
         summary: "End the store owner's active free trial now",
-        description: 'Expires the active trial (end_date set to now); paid subscriptions are untouched. A plan queued behind the trial starts immediately with its full term; otherwise the account drops to Free (trials get no grace).',
+        description: 'Expires the active trial (end_date set to now); paid subscriptions are untouched. A plan queued behind the trial moves forward to the end of any other plan still covering the account (starting immediately when none does) and keeps its full term; with nothing covering and nothing queued the account drops to Free (trials get no grace).',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', description: 'Store ID', required: true, schema: new OA\Schema(type: 'string'))],

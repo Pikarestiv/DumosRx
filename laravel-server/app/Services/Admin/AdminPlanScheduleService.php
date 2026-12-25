@@ -9,7 +9,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Referral\ReferralRewardService;
 use App\Services\SubscriptionService;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -129,9 +129,7 @@ class AdminPlanScheduleService
             Subscription::activateDue($owner->id);
 
             $trial = $owner->subscriptions()
-                ->where('status', 'active')
-                ->where('is_trial', true)
-                ->where('end_date', '>', now())
+                ->activeTrial()
                 ->latest()
                 ->first() ?? throw ValidationException::withMessages(['trial' => 'This account has no active free trial to end.']);
 
@@ -179,7 +177,7 @@ class AdminPlanScheduleService
         return "{$ended} Your account is now on the Free plan; upgrade any time to get the paid features back.";
     }
 
-    private function pullScheduledForward(User $owner, Carbon $startsAt): ?Subscription
+    private function pullScheduledForward(User $owner, CarbonInterface $startsAt): ?Subscription
     {
         $scheduled = $this->subscriptions->scheduledSubscription($owner);
 

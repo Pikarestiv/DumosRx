@@ -193,6 +193,7 @@ class AdminStoreService
                     'owner' => $store->user ? $store->user->first_name.' '.$store->user->last_name : 'N/A',
                     'email' => $store->user ? $store->user->email : 'N/A',
                     'plan' => $plan,
+                    'on_trial' => (bool) $store->user?->subscriptions->contains(fn (Subscription $sub) => $sub->isActiveTrial()),
                     'status' => $store->status ?: 'Active',
                     'stores' => 1,
                     'date' => $store->created_at->format('M d, Y'),

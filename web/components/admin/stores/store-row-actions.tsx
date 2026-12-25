@@ -204,7 +204,7 @@ export function StoreRowActions({
             Activate Paid Plan
           </DropdownMenuItem>
         )}
-        {canGrantTrials && setIsEndTrialDialogOpen && (
+        {canGrantTrials && store.on_trial && setIsEndTrialDialogOpen && (
           <DropdownMenuItem
             className={`${ITEM_CLASS} text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors`}
             onClick={() => {

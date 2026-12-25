@@ -76,10 +76,10 @@ describe("End Trial store menu entry", () => {
   const store = { id: "s1", name: "Kemi Pharmacy", owner: "Kemi", email: "k@x.com", plan: "pro", status: "Active", date: "Jan 02, 2026" } as AdminStoreSummary;
   const noop = () => undefined;
 
-  const renderMenu = (canGrantTrials: boolean, setIsEndTrialDialogOpen = vi.fn()) => {
+  const renderMenu = (canGrantTrials: boolean, setIsEndTrialDialogOpen = vi.fn(), onTrial = true) => {
     render(
       <StoreRowActions
-        store={store}
+        store={{ ...store, on_trial: onTrial }}
         isSuperAdmin={false}
         canGrantTrials={canGrantTrials}
         canImpersonate={false}
@@ -114,6 +114,14 @@ describe("End Trial store menu entry", () => {
 
     await userEvent.click(screen.getByText("End Trial"));
     expect(open).toHaveBeenCalledWith(true);
+  });
+
+  it("is hidden for a store that is not on an active trial", async () => {
+    renderMenu(true, vi.fn(), false);
+    await openMenu();
+
+    expect(screen.getByText("Activate Paid Plan")).toBeInTheDocument();
+    expect(screen.queryByText("End Trial")).not.toBeInTheDocument();
   });
 
   it("is hidden without grant_trials", async () => {

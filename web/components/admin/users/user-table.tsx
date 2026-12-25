@@ -238,7 +238,7 @@ export function UserTable({
                     </DropdownMenuItem>
                   )}
 
-                  {canGrantTrials && setIsEndTrialDialogOpen && (user.role_slug === 'store_owner' || user.role_slug === 'admin') && (
+                  {canGrantTrials && user.on_trial && setIsEndTrialDialogOpen && (
                     <DropdownMenuItem
                       className="rounded-xl px-3 py-2.5 cursor-pointer gap-3 font-bold"
                       onClick={() => {

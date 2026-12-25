@@ -45,6 +45,17 @@ class Subscription extends Model
         $query->where(fn (Builder $q) => $q->where('status', '!=', self::SCHEDULED)->orWhere('start_date', '<=', now()));
     }
 
+    /** @param Builder<Subscription> $query */
+    public function scopeActiveTrial(Builder $query): void
+    {
+        $query->where('status', 'active')->where('is_trial', true)->where('end_date', '>', now());
+    }
+
+    public function isActiveTrial(): bool
+    {
+        return $this->status === 'active' && $this->is_trial && $this->end_date->isFuture();
+    }
+
     public function isNotYetStarted(): bool
     {
         return $this->status === self::SCHEDULED && $this->start_date->isFuture();

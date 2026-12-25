@@ -3901,6 +3901,47 @@ reported 7 for a single account.
   notifications to accounts merely mid-renewal. If you ever change the grace
   source, change it in both places.
 
+## Scheduled plans and ending a trial from admin
+
+DEC-032. `POST admin/{stores|users}/{id}/activate-plan` takes `start`: `now`
+(default, what every old caller gets) or `after_current`.
+`AdminPlanScheduleService` holds the shared logic; the store and user
+services only add their own activity log and notification.
+
+- **`status = 'scheduled'`** marks a queued row (enum widened by
+  `2026_12_25_000001`, a plain string on SQLite). It starts at the
+  latest-ending current row's `end_date` and runs one month/year from there.
+  `subscriptions` is server-only, so there is no client schema or sync half.
+- **Readers.** `resolveEffectiveSubscription()` uses the `inEffect()` scope
+  (`active` or `scheduled`, and `start_date <= now`), so the queued plan grants
+  nothing early and governs from its first second whether or not
+  `subscriptions:activate-scheduled` (every five minutes) has flipped it.
+  Readers that pick "the latest row" skip rows that have not started
+  (`excludingNotYetStarted()` / `isNotYetStarted()`): the admin store list,
+  "My Stores", the summary list and the store detail card. The card adds
+  `subscription.scheduled`; `GET admin/{stores|users}/{id}/plan-schedule`
+  returns `{current, scheduled}` for the dialogs; `/subscription/status` adds
+  `scheduled` (additive, old clients ignore it); `verify-license` refuses a
+  key until its row starts; `subscriptions:remind` counts a queued row as a
+  renewal; the expiring and trials-ending worklists leave out owners with a
+  queued plan; the activity feed does not list a start that is still in the
+  future. Anything filtering `status = 'active'` ignores a queued row by
+  construction.
+- **One queued plan.** `assertNothingScheduled()` refuses `after_current`,
+  `now` and `grant-trial` with a 422 on `start` while one is queued.
+  `after_current` with no current unexpired row is a 422 too. The shorten
+  guard compares against the new row's real `end_date`.
+- **`POST admin/{stores|users}/{id}/end-trial`** (`grant_trials`) sets the
+  active trial to `expired` with `end_date = now`, logs `END_FREE_TRIAL` and
+  notifies the owner. Paid rows are untouched; no active trial is a 422 on
+  `trial`. A row queued behind the trial starts at once and keeps its full
+  term (both dates shift); otherwise the account resolves to Free, as trials
+  get no grace.
+- **Owner notification** says `Your Pro plan has been scheduled. It starts on
+  DD/MM/YYYY, when your current plan ends, and runs until DD/MM/YYYY.`
+- Tests: `AdminPlanSchedulingTest`, `AdminEndTrialTest`,
+  `ScheduledSubscriptionReadersTest`, two rows in `SubscriptionStateMatrixTest`.
+
 ## Subscription expiry reminder emails (`subscriptions:remind`)
 
 `SendSubscriptionReminders`, scheduled daily at 10:00 Africa/Lagos

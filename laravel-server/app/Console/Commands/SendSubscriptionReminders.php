@@ -55,7 +55,7 @@ class SendSubscriptionReminders extends Command
     {
         return Subscription::where('user_id', $subscription->user_id)
             ->where('id', '!=', $subscription->id)
-            ->where('status', 'active')
+            ->whereIn('status', ['active', Subscription::SCHEDULED])
             ->where('end_date', '>', $subscription->end_date)
             ->exists();
     }

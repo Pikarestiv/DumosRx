@@ -144,7 +144,7 @@ class AdminActivityFeedSources
     {
         $events = [];
 
-        $started = $this->applyCursor(Subscription::query(), 'start_date', 'subscription_started', $after)
+        $started = $this->applyCursor(Subscription::query()->where('start_date', '<=', now()), 'start_date', 'subscription_started', $after)
             ->orderByDesc('start_date')
             ->orderByDesc('id')
             ->limit($limit)

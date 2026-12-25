@@ -64,7 +64,7 @@ class AdminSummaryService
                     'id' => $store->id,
                     'name' => $store->name,
                     'owner' => $store->user ? $store->user->first_name.' '.$store->user->last_name : 'N/A',
-                    'plan' => ($store->user && $store->user->subscriptions->isNotEmpty()) ? ucwords($store->user->subscriptions->sortByDesc('created_at')->first()->plan_name) : 'Basic',
+                    'plan' => ucwords($store->user?->subscriptions->reject->isNotYetStarted()->sortByDesc('created_at')->first()->plan_name ?? 'Basic'),
                     'status' => $store->status ?: 'Active',
                     'sync_status' => $syncStatus,
                     'last_sync_human' => $lastSyncHuman,

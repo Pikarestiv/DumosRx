@@ -42,6 +42,11 @@ class SubscriptionController extends Controller
                     new OA\Property(property: 'license_key', type: 'string'),
                     new OA\Property(property: 'limits', type: 'object', nullable: true),
                     new OA\Property(property: 'features', type: 'object', nullable: true),
+                    new OA\Property(property: 'scheduled', type: 'object', nullable: true, description: 'A plan queued to start when this one ends', properties: [
+                        new OA\Property(property: 'plan', type: 'string'),
+                        new OA\Property(property: 'starts_at', type: 'string', format: 'date-time'),
+                        new OA\Property(property: 'expires_at', type: 'string', format: 'date-time'),
+                    ]),
                 ]),
             ])),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
@@ -72,6 +77,7 @@ class SubscriptionController extends Controller
         $systemConfig = SystemConfig::getVal('subscription_plans', []);
         $limits = $systemConfig['tiers'][$sub->plan_name]['limits'] ?? null;
         $features = $systemConfig['tiers'][$sub->plan_name]['features'] ?? null;
+        $scheduled = $subscriptionService->scheduledSubscription($owner);
 
         return response()->json([
             'status' => 'active',
@@ -82,6 +88,11 @@ class SubscriptionController extends Controller
             'license_key' => $sub->license_key,
             'limits' => $limits,
             'features' => $features,
+            'scheduled' => $scheduled ? [
+                'plan' => $scheduled->plan_name,
+                'starts_at' => $scheduled->start_date,
+                'expires_at' => $scheduled->end_date,
+            ] : null,
         ]);
     }
 
@@ -133,7 +144,7 @@ class SubscriptionController extends Controller
             return response()->json(['valid' => false, 'message' => 'Invalid license key.'], 404);
         }
 
-        if ($sub->status !== 'active' || $sub->end_date < now()) {
+        if (! in_array($sub->status, ['active', Subscription::SCHEDULED], true) || $sub->start_date->isFuture() || $sub->end_date < now()) {
             return response()->json(['valid' => false, 'message' => 'Subscription expired.'], 403);
         }
 

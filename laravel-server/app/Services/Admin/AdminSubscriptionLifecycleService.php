@@ -162,6 +162,7 @@ class AdminSubscriptionLifecycleService
             ->unique('user_id');
 
         $rows = $this->ownersInState($candidates, $states)
+            ->reject(fn (array $pair) => $pair['owner']->subscriptions->contains->isNotYetStarted())
             ->map(fn (array $pair) => $this->row($pair['owner'], $pair['subscription'], $pair['state']))
             ->values();
 

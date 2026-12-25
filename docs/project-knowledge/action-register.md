@@ -4,6 +4,23 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-039 — Clear the Landing Page Redesign for Launch
+- **Source:** Landing page redesign brief (`refs/DumosRx-landing-page/brief.md`, 2026-12-25); page built on `feat/landing-page-revamp`
+- **Owner:** Founder
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Every item in the brief's "Before it goes live" list is done or removed from the page:
+  - Cynthia and Favour approve, word for word, what the page reports about them (no quote marks unless they send their own words), and Cynthia is happy with "they kept failing her" being public.
+  - Their photos, if they want them (the page currently has no photo circles).
+  - A card for Chiamaka once she has something to say.
+  - Confirm remote help is offered on every plan, and in which hours.
+  - Cutis and Divamax agree to have their stores shown and linked.
+  - "1,928 beauty products" (a 25/12/2026 count): load it live or remove it.
+  - Swap `public/images/landing/logo-white.webp` (made from `logo-white.png`) for the original logo file in white.
+  - Analytics events: trial click, WhatsApp click (with section), demo used, plan tab.
+  - Confirm the Enterprise backup wording ("15 minutes or less"; the code's interval is 0, meaning on every change) and the live Pro interval (seed says 30 minutes, the admin defaults and till fallback say 15).
+  - Brief's "Fix elsewhere": FAQ payment methods and "end-to-end encryption" claims, support hours vs Enterprise "24/7 support", label the support number vs the WhatsApp sales number, and the word "Till" in the FAQ and guides. The Billing plan cards (`web/lib/constants/subscription-plans.ts`) still say Starter syncs every 30 minutes and Enterprise is "real-time", which the seeded config does not match.
+
 ### ACT-038 — Send the 2026 Year-in-Review Email
 - **Source:** `wrapped:send` command (2026-12-24)
 - **Owner:** Founder

@@ -148,6 +148,31 @@ class AdminEndTrialTest extends TestCase
         $this->assertOwnerLockedBefore(fn ($q) => str_contains($q, 'from "subscriptions"') && str_contains($q, '"is_trial" = ?'));
     }
 
+    public function test_the_store_list_user_list_and_store_detail_agree_on_who_is_on_trial(): void
+    {
+        $cases = [
+            'trial' => [['is_trial' => true, 'end_date' => now()->addDays(5)], true],
+            'cancelled trial' => [['is_trial' => true, 'status' => 'cancelled', 'end_date' => now()->addDays(5)], false],
+            'paid' => [[], false],
+        ];
+        $owners = [];
+        foreach ($cases as $label => [$attributes, $expected]) {
+            [$owner, $store] = $this->makeStoreOwner();
+            $this->subscribe($owner, $attributes);
+            $owners[$label] = [$owner, $store, $expected];
+        }
+
+        $stores = collect($this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores')->assertOk()->json('data'))->keyBy('id');
+        $users = collect($this->actingAs($this->superAdmin)->getJson('/api/v1/admin/users')->assertOk()->json('data'))->keyBy('id');
+
+        foreach ($owners as $label => [$owner, $store, $expected]) {
+            $detail = $this->actingAs($this->superAdmin)->getJson("/api/v1/admin/stores/{$store->id}")->assertOk()->json();
+            $this->assertSame($expected, $stores[$store->id]['on_trial'], "store list: {$label}");
+            $this->assertSame($expected, $users[$owner->id]['on_trial'], "user list: {$label}");
+            $this->assertSame($expected, $detail['on_trial'], "store detail: {$label}");
+        }
+    }
+
     public function test_an_unknown_store_is_a_404(): void
     {
         $this->actingAs($this->superAdmin)->postJson('/api/v1/admin/stores/missing/end-trial')->assertNotFound();

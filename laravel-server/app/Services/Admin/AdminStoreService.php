@@ -178,7 +178,8 @@ class AdminStoreService
             $query->orderBy('stores.id');
         }
 
-        $paginator = $query->paginate(10, ['*'], 'page', $filters->page);
+        $paginator = $query->withExists(['user as on_trial' => fn ($q) => $q->whereHas('subscriptions', fn ($sub) => $sub->activeTrial())])
+            ->paginate(10, ['*'], 'page', $filters->page);
         $deviceLabels = $this->deviceLabelsForStores($paginator->items());
 
         return [
@@ -193,7 +194,7 @@ class AdminStoreService
                     'owner' => $store->user ? $store->user->first_name.' '.$store->user->last_name : 'N/A',
                     'email' => $store->user ? $store->user->email : 'N/A',
                     'plan' => $plan,
-                    'on_trial' => (bool) $store->user?->subscriptions->contains(fn (Subscription $sub) => $sub->isActiveTrial()),
+                    'on_trial' => (bool) $store->getAttribute('on_trial'),
                     'status' => $store->status ?: 'Active',
                     'stores' => 1,
                     'date' => $store->created_at->format('M d, Y'),

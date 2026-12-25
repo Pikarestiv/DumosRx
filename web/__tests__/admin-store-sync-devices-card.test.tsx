@@ -154,6 +154,30 @@ describe("Devices card", () => {
     expect(screen.getByText("This server doesn't list devices yet. It needs the latest server update.")).toBeInTheDocument();
   });
 
+  it("says devices are unavailable for any other failure, without claiming the server is old", () => {
+    render(undefined, { response: { status: 500 } });
+
+    expect(screen.getByText("Devices are unavailable for this store right now. Try again later.")).toBeInTheDocument();
+    expect(screen.queryByText(/latest server update/)).not.toBeInTheDocument();
+  });
+
+  it("ignores Enter while a rename is saving, and opens the rename as a bottom sheet on a phone", async () => {
+    const user = userEvent.setup();
+    let resolve: (value: unknown) => void = () => undefined;
+    request.mockImplementation((url: string) =>
+      url.endsWith("/nickname") ? new Promise((done) => (resolve = done)) as never : Promise.resolve({ commands: [] } as never),
+    );
+    render(syncDevices({ devices: [device("DRX-1", { device_label: "Chrome on macOS" })] }));
+
+    await user.click(within(table()).getByRole("button", { name: "Actions for Chrome on macOS" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Name this device" }));
+    expect(await screen.findByRole("dialog", { name: "Name this device" })).toHaveClass("max-sm:bottom-0");
+    await user.type(screen.getByRole("textbox", { name: "Device name" }), "Front{Enter}{Enter}{Enter}");
+
+    expect(request.mock.calls.filter(([url]) => String(url).endsWith("/nickname"))).toHaveLength(1);
+    resolve({});
+  });
+
   it("lists the same devices as cards for a phone", () => {
     render();
 

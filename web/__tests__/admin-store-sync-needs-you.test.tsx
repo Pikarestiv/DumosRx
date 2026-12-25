@@ -72,6 +72,31 @@ describe("storeSyncNeedsYou", () => {
     expect(items.map((item) => item.kind === "stock" && item.tone)).toEqual(["warning", "danger"]);
   });
 
+  it("gives a device whose records differ while its stock agrees its own line, so Needs you agrees with the badge", () => {
+    const differs = device("DRX-5", {
+      device_label: "Back office laptop",
+      records: { verdict: "amber", tables: [{ table: "customers", device_rows: 40, server_rows: 42, row_delta: -2, verdict: "diverged" }] },
+    });
+    const items = needs(syncDevices({ summary: summary({ level: "differs" }), devices: [differs, amber("DRX-6", 3)] }));
+
+    expect(items.map((item) => item.title)).toEqual([
+      "Till -6 shows 3 units more than the cloud",
+      "Back office laptop: 2 records behind the cloud",
+    ]);
+    expect(items[1]).toMatchObject({
+      kind: "records",
+      body: "Its records differed from the cloud at its last report. Compare it in Devices below, then ask for a new report.",
+      deviceIds: ["DRX-5"],
+      askLabel: "Ask it to report",
+    });
+  });
+
+  it("leaves a records difference on a device whose stock also differs to the stock line", () => {
+    const both = device("DRX-7", { records: { verdict: "amber", tables: [] }, stock: { verdict: "amber", quantity_delta: 1, batch_delta: 0 } });
+
+    expect(needs(syncDevices({ devices: [both] })).map((item) => item.kind)).toEqual(["stock"]);
+  });
+
   it("is all good only at the agrees level, with the hour bucket from the oldest live report", () => {
     const at = (iso: string) => device("DRX-x", { last_report_at: iso });
     const body = (devices = [at("2026-12-24T09:30:00Z")]) => storeSyncNeedsYou(syncDevices({ devices }), NOW);

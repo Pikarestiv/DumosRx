@@ -32,7 +32,7 @@ export function DetailCard({ title, icon, action, children, className }: DetailC
   );
 }
 
-export const COLUMN_LABEL =
+const COLUMN_LABEL =
   "text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400";
 
 export function formatDeviceVersion(

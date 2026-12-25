@@ -78,6 +78,18 @@ describe("Stopped reporting group", () => {
     await vi.waitFor(() => expect(client.getQueryState(["admin-store-sync-devices", "st-1", "u1"])?.isInvalidated).toBe(true));
   });
 
+  it("opens Remove as a bottom sheet on a phone and moves focus to the group heading once removed", async () => {
+    const user = userEvent.setup();
+    renderGroup();
+
+    await user.click(screen.getByRole("button", { name: "Remove Laptop" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveClass("max-sm:bottom-0");
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /4 devices stopped reporting/ })).toHaveFocus());
+  });
+
   it("confirms without a loss warning when nothing was waiting", async () => {
     const user = userEvent.setup();
     renderGroup();

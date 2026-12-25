@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { deviceName, plural } from "@/lib/admin/sync-device-cells";
 import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import { cn } from "@/lib/utils";
+import { MOBILE_SHEET_DIALOG } from "@/lib/admin/mobile-sheet-dialog";
 import type { SyncDeviceRow } from "@/lib/types/admin-sync-devices";
 
 export function stoppedWaitingText(device: SyncDeviceRow): string {
@@ -30,6 +31,7 @@ export function StoreSyncStoppedGroup({ storeId, stopped, openByDefault }: { sto
   const [removing, setRemoving] = useState<SyncDeviceRow | null>(null);
   const role = useAdminAuthStore((state) => state.user?.role);
   const forget = useForgetSyncDeviceMutation(storeId);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   if (stopped.length === 0) return null;
 
   const heading = `${plural(stopped.length, "device")} stopped reporting`;
@@ -37,6 +39,7 @@ export function StoreSyncStoppedGroup({ storeId, stopped, openByDefault }: { sto
   return (
     <div className="border-t border-slate-200 dark:border-slate-800">
       <button
+        ref={toggleRef}
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -86,9 +89,13 @@ export function StoreSyncStoppedGroup({ storeId, stopped, openByDefault }: { sto
           title={`Remove ${deviceName(removing)} from this list?`}
           description={removeConfirmText(removing)}
           confirmLabel="Remove"
+          className={MOBILE_SHEET_DIALOG}
           onConfirm={() =>
             forget.mutate(removing.device_id, {
-              onSuccess: () => toast.success(`${deviceName(removing)} removed from this list`),
+              onSuccess: () => {
+                toggleRef.current?.focus();
+                toast.success(`${deviceName(removing)} removed from this list`);
+              },
               onError: () => toast.error("Could not remove that device. Try again."),
             })
           }

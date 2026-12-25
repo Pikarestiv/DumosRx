@@ -75,6 +75,19 @@ describe("Last 7 days", () => {
 });
 
 describe("Why changes were refused", () => {
+  it("lists a refusal recorded before the server kept the device without inventing one", async () => {
+    const user = userEvent.setup();
+    request.mockResolvedValue(health({ failures: { data: [{ ...failure("9"), device_id: null, device_label: null, app_version: null }], meta: { current_page: 1, last_page: 1, total: 1 } } }) as never);
+    renderWithClient(<StoreSyncRefusalsCard storeId="st-1" data={health()} isError={false} stuckChanges={0} now={NOW} />);
+
+    await user.click(screen.getByRole("button", { name: "See Server error while saving" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(await within(dialog).findByText("stock_batches · b-9")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/DRX-/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Unnamed device/)).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     request.mockReset();
     asAdmin("super_admin");
@@ -131,6 +144,7 @@ describe("Why changes were refused", () => {
     await user.click(screen.getByRole("button", { name: "See Server error while saving" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Server error while saving" });
+    expect(within(dialog).getByText("All recorded refusals with this reason, newest first, not only the last 7 days.")).toBeInTheDocument();
     expect(request).toHaveBeenCalledWith("admin/sync/stores/st-1?page=1&reason=server_error");
     expect(await within(dialog).findAllByRole("listitem")).toHaveLength(2);
     expect(within(dialog).getAllByText("DRX-SAMPLE01")[0].parentElement).toHaveTextContent("Main till");

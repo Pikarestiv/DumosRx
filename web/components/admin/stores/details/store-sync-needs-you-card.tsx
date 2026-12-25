@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, Check, ChevronDown, Copy, Package, RefreshCw } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Copy, Package, RefreshCw, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAskDevicesToReport } from "@/hooks/use-ask-devices-to-report";
 import { refusalTime, storeSyncNeedsYou, type StockNeed, type StuckNeed } from "@/lib/admin/store-sync-needs-you";
@@ -88,7 +88,7 @@ function StockItem({ need, storeId, canAct }: { need: StockNeed; storeId: string
   return (
     <li className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-start sm:px-6">
       <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", ICON_TONE.get(need.tone))}>
-        <Package className="h-5 w-5" aria-hidden />
+        {need.kind === "records" ? <Table2 className="h-5 w-5" aria-hidden /> : <Package className="h-5 w-5" aria-hidden />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-slate-900 dark:text-white">{need.title}</p>

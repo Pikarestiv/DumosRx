@@ -22,6 +22,8 @@ import {
 import { useSetDeviceNicknameMutation } from "@/lib/api/admin-hooks-sync";
 import { useAskDevicesToReport } from "@/hooks/use-ask-devices-to-report";
 import { ADMIN_ROW_MENU_PLACEMENT } from "@/lib/admin/row-menu-placement";
+import { MOBILE_SHEET_DIALOG } from "@/lib/admin/mobile-sheet-dialog";
+import { cn } from "@/lib/utils";
 import { deviceName } from "@/lib/admin/sync-device-cells";
 import { copyToClipboard } from "@/lib/admin/sync-copy-error";
 import type { SyncDeviceRow } from "@/lib/types/admin-sync-devices";
@@ -46,7 +48,7 @@ function RenameDialog({ storeId, device, open, onOpenChange }: { storeId: string
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-background/95 backdrop-blur-sm border shadow-sm">
+      <DialogContent className={cn("bg-background/95 backdrop-blur-sm border shadow-sm", MOBILE_SHEET_DIALOG)}>
         <DialogHeader>
           <DialogTitle>Name this device</DialogTitle>
           <DialogDescription>
@@ -59,7 +61,7 @@ function RenameDialog({ storeId, device, open, onOpenChange }: { storeId: string
           maxLength={60}
           placeholder={device.device_label ?? "e.g. Front counter till"}
           onChange={(event) => setNickname(event.target.value)}
-          onKeyDown={(event) => event.key === "Enter" && save()}
+          onKeyDown={(event) => event.key === "Enter" && !rename.isPending && save()}
         />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

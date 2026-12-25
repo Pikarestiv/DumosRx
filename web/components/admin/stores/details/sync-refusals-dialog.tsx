@@ -29,7 +29,10 @@ export function SyncRefusalsDialog({ storeId, reason, onOpenChange }: SyncRefusa
       <DialogContent className={cn("max-h-[85dvh] overflow-y-auto bg-background/95 backdrop-blur-sm border shadow-sm sm:max-w-2xl", MOBILE_SHEET_DIALOG)}>
         <DialogHeader>
           <DialogTitle className="font-serif">{reason ? syncReasonName(reason) : ""}</DialogTitle>
-          <DialogDescription className="font-mono">{reason}</DialogDescription>
+          <DialogDescription>
+            <span className="block font-mono">{reason}</span>
+            All recorded refusals with this reason, newest first, not only the last 7 days.
+          </DialogDescription>
         </DialogHeader>
         {isError && <p className="text-slate-600 dark:text-slate-400">These refusals are unavailable right now. Try again later.</p>}
         {isLoading && !data && <p className="text-slate-500 dark:text-slate-400">Loading…</p>}

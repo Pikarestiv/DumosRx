@@ -5,6 +5,7 @@ import {
   deviceName,
   hasUnitDifference,
   plural,
+  recordsCell,
   stuckCountText,
   unitsDifference,
 } from "@/lib/admin/sync-device-cells";
@@ -20,7 +21,7 @@ export interface StuckNeed {
 }
 
 export interface StockNeed {
-  kind: "stock";
+  kind: "stock" | "records";
   key: string;
   tone: "danger" | "warning";
   title: string;
@@ -113,6 +114,25 @@ function stockNeeds(devices: SyncDeviceRow[]): StockNeed[] {
   }));
 }
 
+function againstCloud(text: string): string {
+  if (text.endsWith("ahead")) return `${text} of the cloud`;
+  return text.endsWith("behind") ? `${text} the cloud` : `${text} from the cloud`;
+}
+
+function recordsNeeds(devices: SyncDeviceRow[]): StockNeed[] {
+  return devices
+    .filter((device) => device.records.verdict === "amber" && device.stock.verdict !== "red" && device.stock.verdict !== "amber")
+    .map((device) => ({
+      kind: "records",
+      key: `records-${device.device_id}`,
+      tone: "warning",
+      title: `${deviceName(device)}: ${againstCloud(recordsCell(device.records).text)}`,
+      body: "Its records differed from the cloud at its last report. Compare it in Devices below, then ask for a new report.",
+      deviceIds: [device.device_id],
+      askLabel: askLabel(1),
+    }));
+}
+
 function reportedWithin(devices: SyncDeviceRow[], now: Date): string {
   const oldest = Math.min(...devices.map((device) => new Date(device.last_report_at ?? 0).getTime()));
   const hours = Math.max(1, Math.ceil((now.getTime() - oldest) / 3_600_000));
@@ -125,7 +145,7 @@ function reportedWithin(devices: SyncDeviceRow[], now: Date): string {
 export function storeSyncNeedsYou(data: StoreSyncDevices | undefined, now: Date = new Date()): SyncNeedsYou {
   if (!data) return null;
   const stuck = data.devices.flatMap((device) => (device.waiting && device.waiting.stuck_count > 0 ? [stuckNeed(device, device.waiting, now)] : []));
-  const items = [...stuck, ...stockNeeds(data.devices)];
+  const items = [...stuck, ...stockNeeds(data.devices), ...recordsNeeds(data.devices)];
   if (items.length > 0) return { kind: "needs", items };
   if (data.summary.level !== "agrees" || data.devices.length === 0) return null;
   return {

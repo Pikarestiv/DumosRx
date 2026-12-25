@@ -32,7 +32,8 @@ export function refusalGroupLine(group: SyncReasonGroup, now: Date = new Date())
   const tables = group.tables.map((table, index) => (index === 0 ? syncTableName(table) : syncTableName(table).toLowerCase())).join(", ");
   const from = group.device_id ? `, from ${group.device_label ?? "Unnamed device"}` : "";
   if (!group.last_at) return `${tables}${from}`;
-  const today = formatDateSafe(group.last_at, "yyyy-MM-dd", "") === formatDateSafe(now, "yyyy-MM-dd", "-");
+  const last = new Date(group.last_at);
+  const today = !Number.isNaN(last.getTime()) && last.toISOString().slice(0, 10) === now.toISOString().slice(0, 10);
   const when = today ? "today" : `on ${formatDateSafe(group.last_at, "EEE d", "")}`;
   return `${tables}${from}, last ${when} at ${formatDateSafe(group.last_at, "HH:mm", "")}`;
 }

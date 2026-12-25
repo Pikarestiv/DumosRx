@@ -2341,15 +2341,20 @@ it can't group refusals yet, never "no devices" or "None".
   price" only when the money keys are present and value and batch deltas are
   zero, and "Ask for a new report first" when one is catching up; the
   all-good card only at `summary.level === 'agrees'`, worded from the oldest
-  live report (hour, N hours, day). A records-only `amber` device appears in
-  the Devices table but not in Needs you.
+  live report (hour, N hours, day). A device whose records are `amber` while
+  its stock agrees gets its own line ("Back office laptop: 2 records behind
+  the cloud", Ask it to report), so Needs you never stays empty under a
+  "differs" badge.
 - `lib/admin/sync-history.ts`: the last 7 **UTC** days (`sync_health_daily`
   is stored by UTC date, O8) zero-filled, "Today" then "EEE d"; group lines
   "Stock batches, last on Tue 22 at 19:32"; "None in the last 7 days." and
   "{n} in the last 7 days. Nothing is stuck now." (the server cannot know a
   refusal later went through). Group totals and daily totals differ on
   purpose: a rejected push is one failure row but counts every change in the
-  daily tally.
+  daily tally. "Today" in a group line means the same UTC day, as Last 7
+  days does. The See dialog pages through **all** of a reason's recorded
+  refusals (the server's `?reason=` has no window) and says so, while the
+  count beside the reason is the last 7 days.
 
 **Devices card** (`store-sync-devices-card.tsx`, `aria-label="Devices"`
 table from `md`, a card list below). The ⌄ opens `sync-device-compare.tsx`:
@@ -2378,7 +2383,10 @@ at its last report", never "never sent". Remove (super admin) calls
 `DELETE sync-devices/{id}`, which forgets the three reports and nothing else
 (O3); the confirm says what was waiting and that the changes stay on the
 device (O7). It invalidates `sync-devices`, the store detail and the store
-list.
+list, and moves focus to the group heading once the row goes. Rename, Remove
+and See open as bottom sheets on a phone (`MOBILE_SHEET_DIALOG`;
+`ConfirmDialog` takes a `className` for it), and Enter in the rename box is
+ignored while a save is in flight.
 
 **Tables, not sentences.** Every comparison is a real `<table>` with
 `scope="col"`/`scope="row"` and an `sr-only` caption, numbers `tabular-nums`

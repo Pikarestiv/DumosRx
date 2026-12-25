@@ -36,6 +36,7 @@ class AdminPlanScheduleService
 
     public function assertNothingScheduled(User $owner): void
     {
+        User::withTrashed()->whereKey($owner->id)->lockForUpdate()->first(['id']);
         Subscription::activateDue($owner->id);
         $scheduled = $this->subscriptions->scheduledSubscription($owner);
 
@@ -137,41 +138,60 @@ class AdminPlanScheduleService
             $endedAt = now();
             $trial->update(['status' => 'expired', 'end_date' => $endedAt]);
 
-            $promoted = $this->promoteScheduledAfter($owner, $endedAt);
+            $cover = $this->currentSubscription($owner);
+            $queued = $this->pullScheduledForward($owner, $cover ? $cover->end_date->copy() : $endedAt);
+            $started = $queued?->status === 'active';
             $plan = ucfirst($trial->plan_name);
 
             ActivityLog::create([
                 'user_id' => Auth::id(),
                 'action' => 'END_FREE_TRIAL',
-                'description' => "Ended {$plan} Free Trial for {$subjectLabel}".($promoted ? ", started the scheduled {$promoted->plan_name} plan" : ''),
+                'description' => "Ended {$plan} Free Trial for {$subjectLabel}".match (true) {
+                    $started => ", started the scheduled {$queued->plan_name} plan",
+                    $queued !== null => ", moved the scheduled {$queued->plan_name} plan to start {$queued->start_date->toDateString()}",
+                    default => '',
+                },
             ]);
 
             Notification::create([
                 'user_id' => $owner->id,
                 'title' => 'Free Trial Ended',
-                'message' => $promoted
-                    ? "Your {$plan} Free Trial has been ended. Your ".ucfirst($promoted->plan_name)." plan has started today and runs until {$promoted->end_date->format('d/m/Y')}."
-                    : "Your {$plan} Free Trial has been ended. Your account is now on the Free plan; upgrade any time to get the paid features back.",
+                'message' => $this->endTrialMessage($plan, $cover, $queued),
                 'type' => 'warning',
                 'is_read' => false,
             ]);
         });
     }
 
-    private function promoteScheduledAfter(User $owner, Carbon $at): ?Subscription
+    private function endTrialMessage(string $plan, ?Subscription $cover, ?Subscription $queued): string
     {
-        $stillCovered = $owner->subscriptions()->where('status', 'active')->where('end_date', '>', $at)->exists();
+        $ended = "Your {$plan} Free Trial has been ended.";
+
+        if ($queued?->status === 'active') {
+            return "{$ended} Your ".ucfirst($queued->plan_name)." plan has started today and runs until {$queued->end_date->format('d/m/Y')}.";
+        }
+
+        if ($cover) {
+            return "{$ended} Your ".ucfirst($cover->plan_name)." plan continues until {$cover->end_date->format('d/m/Y')}."
+                .($queued ? ' Your '.ucfirst($queued->plan_name)." plan now starts on {$queued->start_date->format('d/m/Y')}." : '');
+        }
+
+        return "{$ended} Your account is now on the Free plan; upgrade any time to get the paid features back.";
+    }
+
+    private function pullScheduledForward(User $owner, Carbon $startsAt): ?Subscription
+    {
         $scheduled = $this->subscriptions->scheduledSubscription($owner);
 
-        if ($stillCovered || ! $scheduled) {
+        if (! $scheduled || $startsAt->gte($scheduled->start_date)) {
             return null;
         }
 
         $term = (int) $scheduled->start_date->diffInSeconds($scheduled->end_date, true);
         $scheduled->update([
-            'status' => 'active',
-            'start_date' => $at,
-            'end_date' => $at->copy()->addSeconds($term),
+            'status' => $startsAt->isFuture() ? Subscription::SCHEDULED : 'active',
+            'start_date' => $startsAt,
+            'end_date' => $startsAt->copy()->addSeconds($term),
         ]);
 
         return $scheduled;

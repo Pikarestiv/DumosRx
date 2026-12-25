@@ -69,6 +69,36 @@ class AdminEndTrialTest extends TestCase
         $this->assertStringContainsString('started the scheduled enterprise plan', ActivityLog::where('action', 'END_FREE_TRIAL')->sole()->description);
     }
 
+    public function test_ending_a_trial_while_a_paid_plan_still_covers_pulls_the_queued_plan_forward_to_its_end(): void
+    {
+        [$owner] = $this->makeStoreOwner();
+        $paid = $this->subscribe($owner, ['end_date' => now()->addDays(10)]);
+        $trial = $this->subscribe($owner, ['is_trial' => true, 'plan_name' => 'enterprise', 'end_date' => now()->addDays(30)]);
+        $queued = $this->subscribe($owner, [
+            'plan_name' => 'enterprise',
+            'status' => Subscription::SCHEDULED,
+            'start_date' => $trial->end_date,
+            'end_date' => $trial->end_date->copy()->addMonth(),
+        ]);
+        $term = $queued->start_date->diffInSeconds($queued->end_date);
+
+        $this->actingAs($this->superAdmin)->postJson("/api/v1/admin/users/{$owner->id}/end-trial")->assertOk();
+
+        $queued->refresh();
+        $this->assertSame(Subscription::SCHEDULED, $queued->status);
+        $this->assertTrue($queued->start_date->equalTo($paid->end_date));
+        $this->assertEquals($term, $queued->start_date->diffInSeconds($queued->end_date));
+        $this->assertSame('pro', $this->plan($owner));
+
+        $this->travelTo($paid->end_date);
+        $this->assertSame('enterprise', $this->plan($owner));
+
+        $notice = Notification::where('user_id', $owner->id)->sole();
+        $this->assertStringContainsString("Pro plan continues until {$paid->end_date->format('d/m/Y')}", $notice->message);
+        $this->assertStringContainsString("Enterprise plan now starts on {$paid->end_date->format('d/m/Y')}", $notice->message);
+        $this->assertStringNotContainsString('Free plan', $notice->message);
+    }
+
     public function test_it_is_rejected_when_there_is_no_active_trial_and_leaves_paid_time_alone(): void
     {
         [$owner, $store] = $this->makeStoreOwner();

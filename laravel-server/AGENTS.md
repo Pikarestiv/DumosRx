@@ -572,6 +572,18 @@ string. `operational_metrics.stock_activity.adjustments` /
 `movements` still counts every type. Covered by
 `tests/Feature/Admin/AdminStoreOverviewTest.php`.
 
+**Support logins (O2, `StoreList\SupportLogins`).** A user whose `store_id`
+is this store but whose `role` is a platform role
+(`AdminUserService::platformRoleSlugs()`: the three built-ins plus custom
+non-system roles) is a support login, not staff. `counts.staff`,
+`operational_metrics.staff_count` and the active-session count leave them
+out (a correction: they used to be counted). The detail carries
+`support_access {count, includes_viewer}`, where `includes_viewer` is true
+when the calling admin is one of them, and every `GET /admin/users` row
+carries `is_support_login` so the web filters on a server flag instead of a
+role list. No email-domain guessing. Covered by
+`tests/Feature/Admin/AdminStoreSupportLoginsTest.php`.
+
 `operational_metrics.last_active_at`/`last_active_human` name a timestamp;
 `last_active_by` (`AdminStoreOperationalMetricsService::lastActive()`) names
 the person behind it. The three candidate signals (`stores.last_sync_at`,

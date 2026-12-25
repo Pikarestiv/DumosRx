@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Services\Admin\StoreList\PhoneSearch;
 use App\Services\Admin\StoreList\PlanSummary;
+use App\Services\Admin\StoreList\SupportLogins;
 use App\Services\Admin\StoreOverview\StoreSalesOverview;
 use App\Services\Admin\StoreStatus\StoreOperatingStatus;
 use App\Services\Admin\StoreStatus\StoreSyncState;
@@ -86,6 +87,7 @@ class AdminStoreDetailService
             'owner_whatsapp' => PhoneSearch::international(filled($owner?->phone) ? $owner->phone : $store->phone, $store->currency ?: CurrencyTotals::FALLBACK_CURRENCY),
             'subscription' => $this->subscriptionPayload($owner),
             'plan_summary' => $this->planSummary($owner),
+            'support_access' => SupportLogins::access($store, auth()->id()),
             'owner_store_count' => $owner ? Store::where('user_id', $owner->id)->count() : 0,
             'account_manager' => $manager ? [
                 'id' => $manager->id,
@@ -227,7 +229,7 @@ class AdminStoreDetailService
     private function countsPayload(Store $store, array $operationalMetrics): array
     {
         return [
-            'staff' => User::where('store_id', $store->id)->where('id', '!=', $store->user_id)->count(),
+            'staff' => SupportLogins::staffOf($store)->count(),
             'products' => $operationalMetrics['inventory']['products'],
             'customers' => $operationalMetrics['inventory']['customers'],
             'sales' => $this->metricsService->salesQuery($store)->count(),

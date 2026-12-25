@@ -11,6 +11,7 @@ use App\Services\Admin\Concerns\ForcesPasswordResets;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
+use App\Services\Admin\StoreList\SupportLogins;
 use App\Services\Admin\Support\ListSortResolver;
 use App\Services\Auth\PasswordResetLinkSender;
 use App\Support\CurrencyTotals;
@@ -233,6 +234,7 @@ class AdminUserService
                     'store' => $user->displayStore ? $user->displayStore->name : 'Platform Admin',
                     'store_id' => $user->displayStore?->id,
                     'is_store_owner' => $user->store !== null,
+                    'is_support_login' => SupportLogins::is($user, $platformRoleSlugs),
                     'currency' => $user->displayStore?->currency,
                     'lastActive' => $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never',
                     'status' => $user->is_active ? 'Active' : 'Inactive',

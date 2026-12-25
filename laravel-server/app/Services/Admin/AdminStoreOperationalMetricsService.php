@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
+use App\Services\Admin\StoreList\SupportLogins;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -20,7 +21,7 @@ class AdminStoreOperationalMetricsService
 
     public function operationalMetrics(Store $store): array
     {
-        $staffIds = User::where('store_id', $store->id)->where('id', '!=', $store->user_id)->pluck('id');
+        $staffIds = SupportLogins::staffOf($store)->pluck('id');
         $staffCount = $staffIds->count();
         $sessionUserIds = $staffIds->merge([$store->user_id])->filter()->unique();
         $stockValue = $this->stockValueRaw($store);

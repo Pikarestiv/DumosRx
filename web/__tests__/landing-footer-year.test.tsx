@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 describe("landing footer year", () => {
-  it("serves the build year, then shows the visitor's current year without a hydration warning", async () => {
+  it("serves the build year, then shows the visitor's current year without a hydration warning", () => {
     const html = renderToString(<CurrentYear fallback={2026} />);
     expect(html).toBe("2026");
 
@@ -23,7 +23,7 @@ describe("landing footer year", () => {
     document.body.appendChild(container);
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await act(async () => {
+    act(() => {
       hydrateRoot(container, <CurrentYear fallback={2026} />);
     });
 

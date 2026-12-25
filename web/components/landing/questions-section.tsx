@@ -51,13 +51,14 @@ export function QuestionsSection() {
                     type="button"
                     aria-expanded={expanded}
                     onClick={() => setOpen(expanded ? null : index)}
-                    className="flex min-h-14.5 w-full items-center justify-between gap-4 py-2.5 text-left sm:pointer-events-none sm:min-h-0 sm:py-0"
+                    className="flex min-h-14.5 w-full items-center justify-between gap-4 py-2.5 text-left sm:hidden"
                   >
                     {item.q}
-                    <span className={cn("shrink-0 transition-transform sm:hidden", expanded && "rotate-180")}>
+                    <span className={cn("shrink-0 transition-transform", expanded && "rotate-180")}>
                       <ChevronDown className="size-4.5" aria-hidden="true" />
                     </span>
                   </button>
+                  <span className="hidden sm:inline">{item.q}</span>
                 </h3>
                 <p className={cn("pb-4.5 text-lp-ink/75 text-pretty sm:mt-2 sm:block sm:pb-0", expanded ? "block" : "hidden")}>{item.a}</p>
               </div>

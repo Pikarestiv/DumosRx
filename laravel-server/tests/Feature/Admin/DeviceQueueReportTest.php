@@ -67,6 +67,35 @@ class DeviceQueueReportTest extends TestCase
         $this->assertSame(6, $row->stuck_items[0]['attempts']);
     }
 
+    private function stuckItems(int $count): array
+    {
+        return array_map(fn (int $i) => ['table_name' => 'products', 'record_id' => "p{$i}", 'attempts' => 6, 'reason' => 'server_error'], range(1, $count));
+    }
+
+    public function test_a_reported_stuck_count_past_the_fifty_items_is_kept_and_marks_the_list_truncated(): void
+    {
+        $this->service()->record($this->store->id, 'DESKTOP-ONE', $this->owner->id, [
+            'queue_depth' => 214, 'stuck_count' => 120, 'stuck' => $this->stuckItems(50),
+        ]);
+
+        $device = $this->service()->forStore($this->store->id)['devices'][0];
+
+        $this->assertSame([120, 50, true], [$device['stuck_count'], count($device['stuck_items']), $device['truncated']]);
+    }
+
+    public function test_without_a_reported_stuck_count_the_item_count_stands_and_a_low_one_never_undercounts(): void
+    {
+        $this->service()->record($this->store->id, 'DESKTOP-ONE', $this->owner->id, ['queue_depth' => 60, 'stuck' => $this->stuckItems(50)]);
+        $this->service()->record($this->store->id, 'DESKTOP-TWO', $this->owner->id, ['queue_depth' => 9, 'stuck_count' => 2, 'stuck' => $this->stuckItems(5)]);
+        $this->service()->record($this->store->id, 'DESKTOP-THREE', $this->owner->id, ['queue_depth' => 9, 'stuck_count' => 'lots', 'stuck' => $this->stuckItems(3)]);
+
+        $devices = collect($this->service()->forStore($this->store->id)['devices'])->keyBy('device_id');
+
+        $this->assertSame([50, false], [$devices['DESKTOP-ONE']['stuck_count'], $devices['DESKTOP-ONE']['truncated']]);
+        $this->assertSame(5, $devices['DESKTOP-TWO']['stuck_count']);
+        $this->assertSame(3, $devices['DESKTOP-THREE']['stuck_count']);
+    }
+
     /**
      * The raw last_error embeds the failing SQL and its bindings. Only the
      * canonical slug is stored, exactly as SyncFailureRecorder does.

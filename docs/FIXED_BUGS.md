@@ -1,3 +1,10 @@
+### A-517 — a device's stuck count stopped at 50 however many changes were stuck
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 7 (S3 server, C1 client; branch `feat/global-products-catalog`). Found while planning the Sync tab, logged and fixed in the same change.
+- **Was:** the client sent at most 50 stuck items and no count, and `DeviceQueueReportService::record` stored `stuck_count = count(items)`, so the count topped out at 50, `truncated` was always false and the badge read "50 stuck" for a till with 214. The AGENTS note claiming "`stuck_count` carries the true total" was wrong.
+- **Fix:** `buildQueueStateReport` (`client/lib/db/sync-engine/queue-state.ts`) adds `stuck_count` from `COUNT(*) WHERE retry_count >= STUCK_AFTER_ATTEMPTS`; the server stores `max(count(items), stuck_count)` when the field is present, so `truncated` is real. Bundles from before C1 send no count and stay capped at 50; the web shows "50 or more" at exactly 50 (O10).
+- **Tests:** `laravel-server/tests/Feature/Admin/DeviceQueueReportTest.php` (`test_a_reported_stuck_count_past_the_fifty_items_is_kept_and_marks_the_list_truncated`, `test_without_a_reported_stuck_count_the_item_count_stands_and_a_low_one_never_undercounts`), `client/__tests__/queue-state-report.test.ts` ("sends the true stuck count when the list is capped").
+
 ### A-516 — the store menus offered "Use as this store" on a suspended store
 
 - **Fixed:** 2026-12-25, stores-and-users redesign phase 6 review round (branch `feat/global-products-catalog`).

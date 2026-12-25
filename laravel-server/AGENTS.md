@@ -4107,8 +4107,11 @@ their own queue on each push: depth, and the rows past the retry ceiling.
   The client sends it un-canonicalised because it has no reason catalogue;
   the storage boundary is where that is enforced.
 - **The list is capped at 50 per device, but `stuck_count` carries the true
-  total** and the UI says "showing the first N of M". A cap must never be able
-  to understate the problem.
+  total** (A-517): bundles since 2026-12-25 send `stuck_count` from a
+  `COUNT(*)` over the whole queue and the server stores
+  `max(count(items), stuck_count)`, so `truncated` means "showing 50 of M".
+  Older bundles send no count and stay capped at 50; the admin shows "50 or
+  more" at exactly 50. A cap must never be able to understate the problem.
 - **Recording can never fail a sync** — wrapped and logged, like the stock
   fingerprint.
 - **Stuck items on `sync-devices` carry `first_refused_at` and `operation`**

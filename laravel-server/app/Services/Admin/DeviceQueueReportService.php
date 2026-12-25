@@ -15,8 +15,6 @@ class DeviceQueueReportService
 {
     use ResolvesDeviceLabels;
 
-    /** Stored per device. The true count is kept separately, so the cap
-     *  bounds the payload without ever understating the problem. */
     private const MAX_STORED_ITEMS = 50;
 
     private const KNOWN_REASONS = [
@@ -63,7 +61,7 @@ class DeviceQueueReportService
                 'queue_depth' => $depth,
                 'oldest_queued_seconds' => $this->nonNegativeIntOrNull($report['oldest_queued_seconds'] ?? null),
                 'delivered_ages' => $this->deliveredAges($report['delivered_ages'] ?? null),
-                'stuck_count' => count($stuck),
+                'stuck_count' => max(count($stuck), $this->nonNegativeIntOrNull($report['stuck_count'] ?? null) ?? 0),
                 'stuck_items' => $items,
                 'reported_at' => now(),
             ],

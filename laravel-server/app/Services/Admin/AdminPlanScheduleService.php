@@ -23,14 +23,18 @@ class AdminPlanScheduleService
 
     public function __construct(private SubscriptionService $subscriptions) {}
 
-    /** @return array{current: ?array, scheduled: ?array} */
+    /** @return array{current: ?array, scheduled: ?array, trial: ?array, covered_after_trial_until: ?string} */
     public function schedule(User $owner): array
     {
         Subscription::activateDue($owner->id);
+        $trial = $owner->subscriptions()->activeTrial()->latest()->first();
+        $cover = $trial ? $this->currentSubscription($owner, $trial) : null;
 
         return [
             'current' => $this->summary($this->currentSubscription($owner)),
             'scheduled' => $this->summary($this->subscriptions->scheduledSubscription($owner)),
+            'trial' => $this->summary($trial),
+            'covered_after_trial_until' => $cover?->end_date->toIso8601String(),
         ];
     }
 
@@ -201,11 +205,12 @@ class AdminPlanScheduleService
         User::withTrashed()->whereKey($owner->id)->lockForUpdate()->first(['id']);
     }
 
-    private function currentSubscription(User $owner): ?Subscription
+    private function currentSubscription(User $owner, ?Subscription $except = null): ?Subscription
     {
         return $owner->subscriptions()
             ->where('status', 'active')
             ->where('end_date', '>', now())
+            ->when($except, fn ($q) => $q->whereKeyNot($except->id))
             ->orderByDesc('end_date')
             ->first();
     }

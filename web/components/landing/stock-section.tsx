@@ -63,7 +63,7 @@ export function StockSection() {
             </h3>
             <p className={cn(LEAD, "hidden sm:block")}>What has finished, and what sold fastest this week, on one screen.</p>
           </div>
-          <div className="-mr-5 max-h-61 overflow-hidden rounded-l-[20px] border-[1.5px] border-lp-ink/15 bg-white shadow-xl shadow-lp-ink/10 sm:mr-0 sm:max-h-96 sm:rounded-[20px]">
+          <div className="overflow-x-auto rounded-[20px] border-[1.5px] border-lp-ink/15 bg-white shadow-xl shadow-lp-ink/10 sm:overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element -- next/image drops srcSet under unoptimized static export */}
             <img
               src="/images/landing/app-stock.webp"
@@ -73,7 +73,7 @@ export function StockSection() {
               height={370}
               loading="lazy"
               decoding="async"
-              className="h-auto w-[max(1192px,100%)] max-w-none"
+              className="h-auto w-190 max-w-none sm:w-full"
             />
           </div>
         </div>

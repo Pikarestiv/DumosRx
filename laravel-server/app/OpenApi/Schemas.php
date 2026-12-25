@@ -72,4 +72,22 @@ use OpenApi\Attributes as OA;
     ],
     type: 'object',
 )]
+#[OA\Schema(
+    schema: 'AdminPlanScheduleEntry',
+    properties: [
+        new OA\Property(property: 'plan', type: 'string'),
+        new OA\Property(property: 'is_trial', type: 'boolean'),
+        new OA\Property(property: 'start_date', type: 'string', format: 'date-time'),
+        new OA\Property(property: 'end_date', type: 'string', format: 'date-time'),
+    ],
+    type: 'object',
+)]
+#[OA\Schema(
+    schema: 'AdminPlanSchedule',
+    properties: [
+        new OA\Property(property: 'current', ref: '#/components/schemas/AdminPlanScheduleEntry', nullable: true),
+        new OA\Property(property: 'scheduled', ref: '#/components/schemas/AdminPlanScheduleEntry', nullable: true),
+    ],
+    type: 'object',
+)]
 class Schemas {}

@@ -37,6 +37,7 @@ export interface AdminStoreDetailSubscription {
   start_date: string | null;
   end_date: string | null;
   days_remaining: number | null;
+  scheduled?: { plan: string; start_date: string; end_date: string } | null;
 }
 
 export interface AdminStoreDetailActivity {

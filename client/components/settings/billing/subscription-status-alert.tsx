@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { SETTINGS_CARD_SURFACE } from "@/components/settings/shared/settings-card";
 import type { SubscriptionStatus } from "@/lib/types/subscription-plans";
 import { cn } from "@/lib/utils";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 const RING_DAYS = 30;
 
@@ -52,10 +53,13 @@ export function SubscriptionStatusAlert({ subStatus, onSubscribe, subscribeDisab
   const isTrial = subStatus.status === "active" && subStatus.is_trial === true;
   const isFreePlan = subStatus.plan?.toLowerCase().includes("free");
   const isExpiringSoon = subStatus.status === "active" && !isTrial && !isFreePlan && daysLeft < 7;
-  const needsAction = isInactive || isTrial || isExpiringSoon;
+  const scheduled = subStatus.status === "active" ? subStatus.scheduled : null;
+  const needsAction = !scheduled && (isInactive || isTrial || isExpiringSoon);
 
   const badge = isInactive ? "Expired" : isTrial ? "Free trial" : "Current plan";
-  const message = isInactive
+  const message = scheduled
+    ? `${daysLeft} days left. Your ${capitalize(scheduled.plan)} plan starts on ${formatDateSafe(scheduled.starts_at, "dd/MM/yyyy HH:mm")}, when this one ends.`
+    : isInactive
     ? "You have no active subscription. Subscribe to keep cloud sync and backups running."
     : isTrial
       ? `${daysLeft} days left. Subscribe before it ends to keep cloud sync and backups running.`

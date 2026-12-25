@@ -16,6 +16,7 @@ import { useStoreDemoLink } from "@/hooks/use-store-demo-link";
 import type { StoreRowActionHandlers } from "@/components/admin/stores/store-row-actions";
 import type { StoreDialogHostProps } from "@/components/admin/stores/store-dialog-host";
 import type { AdminStoreSummary } from "@/lib/types/admin";
+import type { ActivatePlanInput } from "@/lib/api/admin-hooks-plan-schedule";
 
 export interface StoreActions {
   handlers: StoreRowActionHandlers;
@@ -29,6 +30,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
   const [isSuspendDialogOpen, setIsSuspendDialogOpen] = useState(false);
   const [isTrialDialogOpen, setIsTrialDialogOpen] = useState(false);
   const [isActivatePlanDialogOpen, setIsActivatePlanDialogOpen] = useState(false);
+  const [isEndTrialDialogOpen, setIsEndTrialDialogOpen] = useState(false);
   const [isBillingDialogOpen, setIsBillingDialogOpen] = useState(false);
   const [isRelinkDialogOpen, setIsRelinkDialogOpen] = useState(false);
 
@@ -118,21 +120,15 @@ export function useStoreActions(onChanged: () => void): StoreActions {
     );
   };
 
-  const handleActivatePlan = (
-    plan: string,
-    billingCycle: string,
-    amount: number,
-    reference: string | undefined,
-    awardReferralReward: boolean,
-  ) => {
+  const handleActivatePlan = (input: ActivatePlanInput) => {
     if (!selectedStore) return;
 
     activatePlanMutation.mutate(
-      { id: selectedStore.id, plan, billingCycle, amount, reference, awardReferralReward },
+      { id: selectedStore.id, ...input },
       {
         onSuccess: () => {
-          toast.success("Plan Activated", {
-            description: `Activated ${billingCycle} ${plan} plan for ${selectedStore.name}.`,
+          toast.success(input.start === "after_current" ? "Plan Scheduled" : "Plan Activated", {
+            description: `${input.start === "after_current" ? "Scheduled" : "Activated"} ${input.billingCycle} ${input.plan} plan for ${selectedStore.name}.`,
           });
           setIsActivatePlanDialogOpen(false);
           setSelectedStore(null);
@@ -188,6 +184,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
       setIsSuspendDialogOpen,
       setIsTrialDialogOpen,
       setIsActivatePlanDialogOpen,
+      setIsEndTrialDialogOpen,
       handleUnsuspend,
       handleToggleDemo,
       handleArchive: deletion.handleArchive,
@@ -215,6 +212,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
         onConfirm: handleActivatePlan,
         isPending: activatePlanMutation.isPending,
       },
+      endTrial: { isOpen: isEndTrialDialogOpen, onOpenChange: setIsEndTrialDialogOpen, onEnded: onChanged },
       billing: { isOpen: isBillingDialogOpen, onOpenChange: setIsBillingDialogOpen },
       relinkCode: { isOpen: isRelinkDialogOpen, onOpenChange: setIsRelinkDialogOpen },
       deletion,

@@ -62,6 +62,14 @@ class SubscriptionStateMatrixTest extends TestCase
                 [$row(-70, -40 * 24, false, 'expired', -70), $row(-10, 20 * 24, false, 'active', -10)],
                 1, 'pro', 'active', 'active', [], false,
             ],
+            'live trial with a plan queued behind it' => [
+                [$row(-5, 2 * 24, true, 'active', -5), $row(2, 32 * 24, false, 'scheduled', -1)],
+                0, 'pro', 'trialing', 'active', [], false,
+            ],
+            'queued plan past its start before the flip' => [
+                [$row(-7, -24, true, 'active', -7), $row(-1, 29 * 24, false, 'scheduled', -3)],
+                1, 'pro', 'active', 'active', [], false,
+            ],
         ];
     }
 

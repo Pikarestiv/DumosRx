@@ -16,6 +16,7 @@ interface WorklistTableProps {
   canNotify: boolean;
   onGrantTrial?: (row: SubscriptionWorklistRow) => void;
   onActivatePlan?: (row: SubscriptionWorklistRow) => void;
+  onEndTrial?: (row: SubscriptionWorklistRow) => void;
   onNotify?: (row: SubscriptionWorklistRow) => void;
   isError?: boolean;
 }
@@ -29,6 +30,7 @@ export function WorklistTable({
   canNotify,
   onGrantTrial,
   onActivatePlan,
+  onEndTrial,
   onNotify,
 }: WorklistTableProps) {
   if (isError) {
@@ -119,6 +121,11 @@ export function WorklistTable({
               {canGrantTrials && (
                 <Button size="sm" variant="outline" onClick={() => onActivatePlan?.(row)}>
                   Activate plan
+                </Button>
+              )}
+              {canGrantTrials && bucket === "trials" && onEndTrial && (
+                <Button size="sm" variant="outline" onClick={() => onEndTrial(row)}>
+                  End trial
                 </Button>
               )}
               {canNotify && (

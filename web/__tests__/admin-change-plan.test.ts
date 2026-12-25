@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { planBlurb, planOutcome, planPrice } from "@/lib/admin/change-plan";
 import type { AdminStoreRowSubscription, SubscriptionConfig } from "@/lib/types/admin";
 
@@ -54,3 +54,39 @@ describe("plan settings", () => {
     expect(planPrice(undefined, "pro", "monthly")).toBeNull();
   });
 });
+
+describe("in a browser east of UTC", () => {
+  beforeAll(() => {
+    process.env.TZ = "Africa/Lagos";
+  });
+  afterAll(() => {
+    process.env.TZ = "UTC";
+  });
+
+  it("adds the month in UTC like the server, so a late-evening paid-to date does not lose a day", () => {
+    const outcome = planOutcome(choice, sub({ ends_at: "2027-01-30T23:30:00Z" }), now);
+    expect(outcome.ends.toISOString()).toBe("2027-02-28T23:30:00.000Z");
+  });
+
+  it("clamps a leap day the way addYearNoOverflow does", () => {
+    const outcome = planOutcome({ ...choice, duration: "yearly" }, sub({ ends_at: "2028-02-29T10:00:00Z" }), new Date("2028-01-10T12:00:00Z"));
+    expect(outcome.ends.toISOString()).toBe("2029-02-28T10:00:00.000Z");
+  });
+});
+
+describe("the paid-to date the server sends", () => {
+  it("wins over the row's subscription end, because the server extends from it", () => {
+    const outcome = planOutcome(choice, sub({ paid_to: "2027-03-01T09:00:00Z" }), now);
+    expect(outcome.ends.toISOString()).toBe("2027-04-01T09:00:00.000Z");
+  });
+
+  it("blocks a trial that would end before a running free trial, as the server refuses it", () => {
+    const outcome = planOutcome({ ...choice, duration: "trial" }, sub({ state: "trialing", is_trial: true, ends_at: "2027-01-20T10:00:00Z" }), now);
+    expect(outcome.blockedReason).toBe("Their free trial runs to 20/01/2027, so a shorter trial can't replace it.");
+  });
+
+  it("always starts on the day it is recorded, as the server writes it", () => {
+    expect(planOutcome(choice, sub({}), now).starts).toEqual(now);
+  });
+});
+

@@ -1,8 +1,8 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,7 +27,15 @@ export interface ChangePlanDialogProps {
 export function ChangePlanDialog({ store, isOpen, onOpenChange, onChanged }: ChangePlanDialogProps) {
   return (
     <Dialog open={isOpen && store !== null} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("gap-5 overflow-y-auto rounded-3xl border bg-background/95 shadow-sm backdrop-blur-sm sm:max-w-xl max-h-[90dvh]", MOBILE_SHEET_DIALOG)}>
+      <DialogContent
+        showCloseButton={false}
+        className={cn("gap-5 overflow-y-auto rounded-3xl border bg-background/95 shadow-sm backdrop-blur-sm sm:max-w-xl max-h-[90dvh]", MOBILE_SHEET_DIALOG)}
+      >
+        <DialogClose asChild>
+          <Button variant="ghost" size="icon" aria-label="Close" className="absolute top-4 right-4 h-11 w-11 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <X className="h-5 w-5" aria-hidden />
+          </Button>
+        </DialogClose>
         {store && (
           <ChangePlanForm
             store={store}
@@ -54,12 +62,12 @@ function ChangePlanForm({ store, onDone, onCancel }: { store: AdminStoreSummary;
 
   return (
     <>
-      <DialogHeader className="text-left">
+      <DialogHeader className="pr-12 text-left">
         <DialogTitle className="font-serif text-2xl font-bold">Change plan</DialogTitle>
-        <DialogDescription>{currentLine(store.name, store.subscription)}</DialogDescription>
+        <DialogDescription>{currentLine(store.name, form.subscription)}</DialogDescription>
       </DialogHeader>
 
-      <ChangePlanPlans plans={form.plans} value={form.plan} current={currentPlan(store.subscription)} onChange={form.setPlan} />
+      <ChangePlanPlans plans={form.plans} value={form.plan} current={currentPlan(form.subscription)} onChange={form.setPlan} />
       <ChangePlanDurations value={form.duration} onChange={form.setDuration} />
 
       {isTrial ? (

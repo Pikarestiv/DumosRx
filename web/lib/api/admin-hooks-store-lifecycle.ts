@@ -76,8 +76,9 @@ export const useGrantTrialMutation = () => {
         method: "POST",
         body: { plan, duration, end_date: endDate }
       }),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-store-detail", variables.id] });
       void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
     },
   });
@@ -98,8 +99,9 @@ export const useActivatePlanMutation = () => {
           ...(paymentMethod ? { payment_method: paymentMethod } : {}),
         },
       }),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-store-detail", variables.id] });
       void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-revenue"] });
     },

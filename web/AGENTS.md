@@ -1170,17 +1170,25 @@ renderers consume it, so they cannot drift:
     "What they have now" marks the live plan.
   - **Duration:** One month, One year (`activate-plan`), Free trial
     (`grant-trial` with the `TRIAL_DURATIONS` presets; no custom date here).
-  - **Starts** is read-only: the paid-to date when extending the same plan,
-    else today. The end date mirrors the server (A-513, DEC-50): the later of
-    now and the paid-to date (an active, non-trial `subscription.ends_at`), plus
-    `addMonths`/`addYears`. Summary lines: "Pro will run to … The time they
-    already paid for is kept." / "Enterprise starts today and runs to … The
-    days left on Pro carry over." / "… Their free trial ends today." The button
-    always names what is recorded: "Record ₦9,000 and extend", "Record ₦150,000
-    and start Enterprise", "Start 14-day trial". A trial that would end before
-    the paid-to date is blocked with the reason, because the server refuses it.
+  - **Starts** is read-only and always today, the `start_date` the server
+    writes (no future-dated rows). The end date mirrors the server (A-513,
+    DEC-50, pending owner confirmation): the later of now and the paid-to date,
+    plus one or twelve months added in UTC with the month-end clamp of
+    `addMonthNoOverflow` (date-fns would add in the browser's zone and lose a
+    day for a late-evening end in Lagos). The paid-to date is
+    `plan_summary.paid_to` from `GET /admin/stores/{id}` (fetched when the
+    dialog opens, cached on the store page), the same query the server extends
+    from; the row's `subscription` is only the fallback for an older server.
+    The button stays off while that request runs. Summary lines: "Pro will run
+    to … The time they already paid for is kept." / "Enterprise starts today
+    and runs to … The days left on Pro carry over." / "… Their free trial ends
+    today." The button always names what is recorded: "Record ₦9,000 and
+    extend", "Record ₦150,000 and start Enterprise", "Start 14-day trial". A
+    trial that would end before the paid-to date, or before a running free
+    trial, is blocked with the reason, because the server refuses both.
   - **Money:** NGN stores pay the configured price; any other currency gets a
-    required "Amount paid (FCFA)" field, recorded in the store's currency. The
+    required "Amount paid (FCFA)" field (more than 0, as the server requires),
+    recorded in the store's currency. The
     referral box (super admin only) then warns that the reward is still worked
     out as naira (A-501).
   - **How they paid** (Transfer, Cash, Card (POS), Mobile money, Other) is sent
@@ -1188,7 +1196,8 @@ renderers consume it, so they cannot drift:
   - **Owner-wide:** with `owner_store_count > 1` the dialog says the plan
     applies to all of the owner's stores. The detail page maps `plan_summary`,
     `currency` and `owner_store_count` from `GET /admin/stores/{id}`.
-  - A ref guard makes a double click record once. Tests:
+  - The close button is the 44px square from Help them sign in. A ref guard
+    makes a double click record once. Tests:
     `admin-change-plan-dialog.test.tsx`, `admin-change-plan.test.ts`.
 
 - **Help them sign in (Phase 5 W4, 2026-12-25)** replaces the separate "Generate

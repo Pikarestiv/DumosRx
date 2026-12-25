@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useSystemConfig } from "@/lib/api/hooks";
 import { useActivatePlanMutation, useGrantTrialMutation } from "@/lib/api/admin-hooks-store-lifecycle";
 import { useReferralRewardPreview } from "@/lib/api/admin-hooks-referrals";
+import { useAdminStoreDetail } from "@/lib/api/admin-hooks-stores";
 import {
   currentPlan,
   planOutcome,
@@ -23,6 +24,9 @@ export function useChangePlan(store: AdminStoreSummary, canAwardReferral: boolea
   const activate = useActivatePlanMutation();
   const trial = useGrantTrialMutation();
   const submitting = useRef(false);
+  const detail = useAdminStoreDetail(store.id);
+  const liveSummary = detail.data?.plan_summary;
+  const subscription = liveSummary ? { ...liveSummary, overdue_days: null } : store.subscription;
 
   const [plan, setPlan] = useState<PaidPlan>(currentPlan(store.subscription) ?? "pro");
   const [duration, setDuration] = useState<PlanDuration>("monthly");
@@ -41,12 +45,12 @@ export function useChangePlan(store: AdminStoreSummary, canAwardReferral: boolea
     duration === "trial"
       ? null
       : askAmount
-        ? typedAmount.trim() !== "" && Number.isFinite(typed) && typed >= 0 ? typed : null
+        ? typedAmount.trim() !== "" && Number.isFinite(typed) && typed > 0 ? typed : null
         : planPrice(plans, plan, duration);
 
-  const outcome = planOutcome({ plan, duration, trialLength, amount, currency: store.currency }, store.subscription, new Date());
+  const outcome = planOutcome({ plan, duration, trialLength, amount, currency: store.currency }, subscription, new Date());
   const isPending = activate.isPending || trial.isPending;
-  const canSubmit = !isPending && outcome.blockedReason === null && (duration === "trial" || amount !== null);
+  const canSubmit = !isPending && !detail.isFetching && outcome.blockedReason === null && (duration === "trial" || amount !== null);
 
   const finish = (title: string) => ({
     onSuccess: () => {
@@ -82,6 +86,7 @@ export function useChangePlan(store: AdminStoreSummary, canAwardReferral: boolea
 
   return {
     plans,
+    subscription,
     isLoadingPlans: config.isLoading,
     plan, setPlan,
     duration, setDuration,

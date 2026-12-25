@@ -92,6 +92,7 @@ export interface AdminStoreRowSubscription {
   is_trial: boolean;
   ends_at: string | null;
   overdue_days: number | null;
+  paid_to?: string | null;
 }
 
 export interface AdminStoreRowOperatingStatus {

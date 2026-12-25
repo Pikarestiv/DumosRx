@@ -1,4 +1,3 @@
-import { addDays, addMonths, addYears } from "date-fns";
 import { formatStoreMoney, titleCase } from "@/lib/admin/store-row-format";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import type { AdminStoreRowSubscription, SubscriptionConfig } from "@/lib/types/admin";
@@ -28,10 +27,31 @@ export const isPaidPlan = (value: string | null | undefined): value is PaidPlan 
 
 export const showDate = (value: Date | string | null | undefined) => formatDateSafe(value, "dd/MM/yyyy", "");
 
+const DAY_MS = 86_400_000;
+
+function addUtcMonths(date: Date, months: number): Date {
+  const target = new Date(date);
+  target.setUTCDate(1);
+  target.setUTCMonth(target.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+  return target;
+}
+
 export function paidTo(subscription: AdminStoreRowSubscription | undefined, now: Date): Date | null {
-  if (!subscription || subscription.is_trial || subscription.state !== "active" || !subscription.ends_at) return null;
-  const end = new Date(subscription.ends_at);
-  return end > now ? end : null;
+  if (!subscription) return null;
+  const end = subscription.paid_to !== undefined
+    ? subscription.paid_to
+    : !subscription.is_trial && subscription.state === "active" ? subscription.ends_at : null;
+  if (!end) return null;
+  const date = new Date(end);
+  return date > now ? date : null;
+}
+
+function liveEnd(subscription: AdminStoreRowSubscription | undefined, now: Date): Date | null {
+  if (!subscription?.ends_at || !LIVE_STATES.has(subscription.state)) return null;
+  const date = new Date(subscription.ends_at);
+  return date > now ? date : null;
 }
 
 export function currentPlan(subscription: AdminStoreRowSubscription | undefined): PaidPlan | null {
@@ -39,12 +59,12 @@ export function currentPlan(subscription: AdminStoreRowSubscription | undefined)
 }
 
 export function trialEnd(trialLength: string, now: Date): Date {
-  return addDays(now, TRIAL_DAYS.get(trialLength) ?? 14);
+  return new Date(now.getTime() + (TRIAL_DAYS.get(trialLength) ?? 14) * DAY_MS);
 }
 
 export function paidEnd(paidToDate: Date | null, duration: "monthly" | "yearly", now: Date): Date {
   const from = paidToDate ?? now;
-  return duration === "yearly" ? addYears(from, 1) : addMonths(from, 1);
+  return addUtcMonths(from, duration === "yearly" ? 12 : 1);
 }
 
 export function planPrice(config: Partial<SubscriptionConfig> | undefined, plan: PaidPlan, duration: "monthly" | "yearly"): number | null {
@@ -105,6 +125,8 @@ export function planOutcome(choice: PlanChoice, subscription: AdminStoreRowSubsc
   if (choice.duration === "trial") {
     const ends = trialEnd(choice.trialLength, now);
     const tooShort = paid !== null && paid > ends;
+    const running = liveEnd(subscription, now);
+    const underTrial = !tooShort && subscription?.state === "trialing" && running !== null && running > ends;
     return {
       starts: now,
       ends,
@@ -112,7 +134,11 @@ export function planOutcome(choice: PlanChoice, subscription: AdminStoreRowSubsc
         ? `The ${name} trial will run to ${showDate(ends)}. Their paid plan ends today.`
         : `The ${name} trial will run to ${showDate(ends)}.`,
       confirmLabel: `Start ${choice.trialLength.replace(/s$/, "").replace(" ", "-")} trial`,
-      blockedReason: tooShort ? `They have paid to ${showDate(paid)}, so a trial that ends sooner would cut that short.` : null,
+      blockedReason: tooShort
+        ? `They have paid to ${showDate(paid)}, so a trial that ends sooner would cut that short.`
+        : underTrial
+          ? `Their free trial runs to ${showDate(running)}, so a shorter trial can't replace it.`
+          : null,
     };
   }
 
@@ -129,7 +155,7 @@ export function planOutcome(choice: PlanChoice, subscription: AdminStoreRowSubsc
         : `${name} will run to ${showDate(ends)}.`;
 
   return {
-    starts: extending && paid ? paid : now,
+    starts: now,
     ends,
     summary,
     confirmLabel: extending ? `Record ${amount} and extend` : `Record ${amount} and start ${name}`,

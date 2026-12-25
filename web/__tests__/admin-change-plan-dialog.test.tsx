@@ -21,6 +21,7 @@ const plansConfig = {
 
 const getSystemConfig = vi.spyOn(webApiClient, "getSystemConfig");
 const posted: Array<[string, unknown]> = [];
+const detail = { paid_to: "2027-01-17T10:00:00+00:00" as string | null };
 
 function wirePlanEndpoints() {
   const list = request.getMockImplementation();
@@ -28,6 +29,10 @@ function wirePlanEndpoints() {
     if (url.endsWith("/activate-plan") || url.endsWith("/grant-trial")) {
       posted.push([url, options]);
       return new Promise((resolve) => setTimeout(() => resolve({ message: "ok" }), 0));
+    }
+    if (url === "admin/stores/st-1") {
+      const row = state.rows[0];
+      return Promise.resolve({ id: row.id, plan_summary: { ...row.subscription, paid_to: detail.paid_to } });
     }
     if (url.endsWith("/referral-reward-preview")) {
       return Promise.resolve({ eligible: true, reason: null, referrer_name: "Ada Obi", reward_percentage: 10 });
@@ -55,6 +60,7 @@ describe("Change plan", () => {
     Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture || (() => false);
     Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || (() => {});
     posted.length = 0;
+    detail.paid_to = "2027-01-17T10:00:00+00:00";
     resetStores();
     state.rows = [storeRow({ owner_store_count: 2 })];
     getSystemConfig.mockReset();
@@ -95,7 +101,7 @@ describe("Change plan", () => {
     expect(within(dialog).getByText("What they have now")).toBeInTheDocument();
     expect(within(dialog).getByText("Every storefront style and card checkout")).toBeInTheDocument();
     expect(within(dialog).getByRole("radio", { name: /Pro/ })).toBeChecked();
-    expect(within(dialog).getByLabelText("Starts")).toHaveValue("17/01/2027");
+    expect(within(dialog).getByLabelText("Starts")).toHaveValue("24/12/2026");
     expect(within(dialog).getByLabelText("Starts")).toHaveAttribute("readonly");
     expect(within(dialog).getByText("Pro will run to 17/02/2027. The time they already paid for is kept.")).toBeInTheDocument();
     expect(within(dialog).getByText(/applies to all 2 of Ifeanyi Zobia's stores/)).toBeInTheDocument();
@@ -113,6 +119,15 @@ describe("Change plan", () => {
     expect(within(dialog).getByText("Enterprise starts today and runs to 17/01/2028. The days left on Pro carry over.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Starts")).toHaveValue("24/12/2026");
     expect(confirmButton(dialog)).toHaveTextContent("Record ₦150,000 and start Enterprise");
+  });
+
+  it("previews the end from the paid-to date the server will extend from, not the row's", async () => {
+    const user = userEvent.setup();
+    detail.paid_to = "2027-03-01T09:00:00+00:00";
+    renderStores();
+    const dialog = await openChangePlan(user);
+
+    expect(await within(dialog).findByText("Pro will run to 01/04/2027. The time they already paid for is kept.")).toBeInTheDocument();
   });
 
   it("records how they paid and the reference, and a double click records once", async () => {
@@ -146,6 +161,9 @@ describe("Change plan", () => {
     expect(confirmButton(dialog)).toBeDisabled();
     expect(within(dialog).queryByText(/applies to all/)).not.toBeInTheDocument();
     expect(within(dialog).getByText(/still works out the referrer's reward as if this amount were naira/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Amount paid (FCFA)"), "0");
+    expect(confirmButton(dialog)).toBeDisabled();
+    await user.clear(within(dialog).getByLabelText("Amount paid (FCFA)"));
     await user.type(within(dialog).getByLabelText("Amount paid (FCFA)"), "25000");
     expect(confirmButton(dialog)).toHaveTextContent("Record XAF 25,000 and extend");
     await user.click(confirmButton(dialog));
@@ -157,6 +175,7 @@ describe("Change plan", () => {
   it("starts a free trial through grant-trial for a store with no paid time", async () => {
     const user = userEvent.setup();
     state.rows = [storeRow({ subscription: { name: "free", state: "none", is_trial: false, ends_at: null, overdue_days: null } })];
+    detail.paid_to = null;
     renderStores();
     const dialog = await openChangePlan(user);
 

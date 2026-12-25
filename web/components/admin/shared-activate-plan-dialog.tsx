@@ -58,7 +58,7 @@ export function SharedActivatePlanDialog({
   const rewardPreview = useReferralRewardPreview(open ? referralTarget : null);
 
   const amountValue = Number(amount);
-  const isAmountValid = amount.trim() !== "" && !Number.isNaN(amountValue) && amountValue >= 0;
+  const isAmountValid = amount.trim() !== "" && !Number.isNaN(amountValue) && amountValue > 0;
 
   const handleConfirm = () => {
     if (!isAmountValid) return;

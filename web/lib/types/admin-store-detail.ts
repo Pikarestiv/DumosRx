@@ -136,7 +136,7 @@ export interface AdminStoreDetail {
   owner: AdminStoreDetailOwner | null;
   owner_whatsapp?: string | null;
   subscription: AdminStoreDetailSubscription | null;
-  plan_summary?: { name: string; state: string; is_trial: boolean; ends_at: string | null };
+  plan_summary?: { name: string; state: string; is_trial: boolean; ends_at: string | null; paid_to?: string | null };
   owner_store_count?: number;
   account_manager: { id: string; name: string; email: string } | null;
   account_manager_is_explicit: boolean;

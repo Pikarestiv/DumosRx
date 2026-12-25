@@ -4,6 +4,20 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-041 — Retire the Plain-String Onboarding Link Cache Value
+- **Source:** Phase 6 S4 (2026-12-25)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** `DemoLinkService` now caches an onboarding key as `{store_id, admin_id}` and `storeById()` still accepts the old plain store-id string, because keys issued before the deploy live up to `onboarding_link_ttl_minutes` (30). One release after Phase 6 S4 reaches production, drop the string branch in `storeById()` and the `a_key_issued_before_the_cache_held_the_admin_still_redeems_and_logs_no_issuer` test, and update `docs/ADMIN_IMPERSONATION.md` "One-time onboarding links".
+
+### ACT-042 — Gate the Legacy Store Detail Stock Value for Non-Super Admins
+- **Source:** Phase 6 S1 (2026-12-25), owner decision O1 default
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** `GET /admin/stores/{id}` still sends `counts.stock_value` and `operational_metrics.stock_value`/`stock_value_raw` to every `view_platform_data` caller, although the list and the new `overview.stock_at_cost` hide stock at cost from non-super admins. One release after the Phase 6 store page (which reads `overview`) reaches production, send those keys to super_admin only and update `laravel-server/AGENTS.md` ("Admin: owner vs. staff accounts, and the store detail endpoint").
+
 ### ACT-040 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
 - **Source:** Phase 5 W1–W7 (2026-12-25), rule §9; numbered ACT-038 on the feature branch until dev took that ID for the Year-in-Review email
 - **Owner:** Platform

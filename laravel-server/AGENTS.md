@@ -486,7 +486,9 @@ and in a store owner's profile dialog. An unrecognized `account_type` is a
 
 **What a store sees of admin activity (DEC-46).** `GET /dashboard/summary`
 `recent_activities` and the device `audit_logs` pull drop
-`ActivityLog::ADMIN_ONLY_ACTIONS` (`withoutAdminOnlyActions()`). The dashboard
+`ActivityLog::ADMIN_ONLY_ACTIONS` (`withoutAdminOnlyActions()`), which since
+Phase 6 also lists the admin-issued sign-in rows (onboarding and demo link
+issued/used, `TILL_RELINK_CODE_ISSUED_BY_ADMIN`). The dashboard
 also applies `visibleToCurrentOperator()` and returns rows through
 `ActivityLog::toStoreActivityRow()`: actor first/last name only, never the
 user's email, phone or role.
@@ -544,7 +546,7 @@ Access is `permission:view_platform_data`, not super_admin only: money
 `overview.stock_at_cost`) goes to super_admin only, and `sync_state` only to
 callers with `view_platform_health`. `counts.stock_value` and
 `operational_metrics.stock_value` still go to every caller; they are kept for
-one release for older admin bundles, then gated (O1, Phase 6).
+one release for older admin bundles, then gated (O1, Phase 6; ACT-042).
 
 **`overview` (Phase 6, `StoreOverview\StoreSalesOverview`).** The Overview
 tab's numbers and chart: `timezone`, `as_of` (= `operating_status.contact_at`),
@@ -5109,7 +5111,12 @@ storefront ones do (see the next section):
   same 404. `POST /auth/demo-link/peek` (same throttle group) resolves either
   kind of key to `{ store_id, store_name }` without spending it (`Cache::get`)
   so `/start` can ask before replacing another store; same 404 rules. Covered by `tests/Feature/Admin/AdminStoreOnboardingLinkTest.php`;
-  design in `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
+  design in `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`. A
+  successful consume writes `ADMIN_DEMO_LINK_USED` / `ADMIN_ONBOARDING_LINK_USED`
+  (owner, store, IP, user agent, `properties {issued_by, device_id}`); the
+  onboarding cache value is `{store_id, admin_id}` and a pre-Phase-6 plain
+  store-id string is still accepted (ACT-041). Covered by
+  `tests/Feature/Admin/AdminSignInLinkRedemptionAuditTest.php`.
 
 `tests/Feature/PublicSurfaceHardeningTest.php` covers all of this (the
 downloads manifest in `tests/Feature/PublicDownloadsManifestTest.php`) and, like

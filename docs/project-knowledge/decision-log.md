@@ -338,6 +338,7 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Status:** Interim ruling by the coordinator, reversible; awaiting the owner's decision (transparency vs support trust)
 - **Decision:** `ADMIN_IMPERSONATION`, `ADMIN_IMPERSONATION_END`, `ACCOUNT_SUSPENSION` and `ACCOUNT_UNSUSPENSION` rows carry `store_id` so they show in the admin Store Details activity, but they are excluded from the store devices' `audit_logs` pull and from `/dashboard/summary` recent activities. Separately, the dashboard never serialises an actor's user record (names only) and hides super-admin actors (`visibleToCurrentOperator`). To reverse, drop an action from `ActivityLog::ADMIN_ONLY_ACTIONS`; rows already written then sync on the next full pull.
 - **Canonical Docs:** `docs/ADMIN_IMPERSONATION.md` ("Audit rows"), `laravel-server/AGENTS.md` ("Admin: owner vs. staff accounts").
+- **Phase 6 note (2026-12-25, O11 default):** widened to the admin-issued sign-in rows: `ADMIN_ONBOARDING_LINK_ISSUED`, `ADMIN_DEMO_LINK_ISSUED`, `TILL_RELINK_CODE_ISSUED_BY_ADMIN` (its description carried the admin's email to the store's dashboard) and the new redemption rows `ADMIN_ONBOARDING_LINK_USED` / `ADMIN_DEMO_LINK_USED`. Reversible the same way.
 
 ### DEC-47 — Admin "New password" sends the forgot-password reset link instead of creating a temporary password (D3)
 - **Date:** 2026-12-24

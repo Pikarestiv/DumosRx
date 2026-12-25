@@ -23,6 +23,25 @@ activity still shows them. The dashboard also applies
 `visibleToCurrentOperator()` and serialises each actor as names only
 (`ActivityLog::toStoreActivityRow()`), never the user record.
 
+Since Phase 6 (O11) the admin-issued sign-in rows are admin-only too:
+`ADMIN_ONBOARDING_LINK_ISSUED`, `ADMIN_ONBOARDING_LINK_USED`,
+`ADMIN_DEMO_LINK_ISSUED`, `ADMIN_DEMO_LINK_USED` and
+`TILL_RELINK_CODE_ISSUED_BY_ADMIN` (whose description carries the admin's
+email, which the store's dashboard used to show). The store's own
+`TILL_RELINK_CODE_ISSUED` and `TILL_RELINKED` stay visible.
+
+**Redemption is logged.** `DemoLinkService::consume` writes
+`ADMIN_DEMO_LINK_USED` or `ADMIN_ONBOARDING_LINK_USED` after minting the
+token: `user_id` = the owner signed in, `store_id`, `ip_address`,
+`user_agent` and `properties {issued_by, device_id}` (the token's device id,
+generated when the browser sent none). `issued_by` is the admin id cached
+with the onboarding key, or for a demo link the latest
+`ADMIN_DEMO_LINK_ISSUED` row's admin (a demo key is reusable, so this is who
+last handed it out, not necessarily who sent this copy). It is null for an
+onboarding key cached before the change. Expired, spent and unknown keys
+write nothing, and no row ever holds the key. Every demo-link click adds a
+row, like the token it mints.
+
 ## Environment mismatch challenge
 
 A dev/staging admin session (talking to a non-production API) whose app
@@ -145,7 +164,11 @@ single-use.
 - **Lifetime.** `config('dumos.onboarding_link_ttl_minutes')`
   (`ONBOARDING_LINK_TTL_MINUTES`, default 30).
 - **Cache, not DB.** The key is held only in the cache as
-  `onboarding_link:{key}` → store id (`DemoLinkService::issueOnboardingKey`).
+  `onboarding_link:{key}` → `{store_id, admin_id}`
+  (`DemoLinkService::issueOnboardingKey`). Keys issued before Phase 6 hold
+  the plain store id string; `storeById()` accepts both forms. Those keys
+  live at most `onboarding_link_ttl_minutes`, so the plain-string branch can
+  be removed one release after this ships (ACT-041).
   Nothing about it is stored durably, so a cache flush or restart only kills
   links still outstanding; the admin generates a new one. No migration, no
   sync surface, nothing to prune.

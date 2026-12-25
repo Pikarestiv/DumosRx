@@ -71,6 +71,25 @@ of soft-deleting the owner. It stamps `deleted_by_id` and a
 (422) to restore a store whose owner is still soft-deleted — otherwise a
 restore would put a live store back in the fleet with no owner.
 
+## What the status actions really do (store page wording)
+
+The store page's Status card describes each action in one line. The design
+handoff's lines were wrong in three places; the card uses these, and any copy
+describing these actions must match the code:
+
+- **Test store** (`is_demo`): "Keeps it out of every total." Nothing in
+  billing reads `is_demo`, so it does not keep a store out of billing.
+- **Suspend:** "Locks the app for everyone at this store the next time each
+  device connects. You can undo this." Devices lock on their next server
+  contact (offline tills keep selling until then), and suspension also sets
+  the owner `is_active = false`, which `CheckAccountStatus` checks first, so
+  the owner is locked out of **every** store they own.
+- **Archive:** "Hides the store and signs everyone out. Their plan isn't
+  changed. You can bring it back." Archive leaves the plan untouched and
+  deletes the tokens of every store user including the owner, so a
+  multi-store owner is signed out of all their stores (they can sign back in
+  to the others).
+
 ## Unsuspend undoes only what the suspension did (A-503)
 
 `StoreSuspensionService` sets `stores.status` and also deactivates the owner,
@@ -311,9 +330,17 @@ rule) adds two blocks:
   30-day window, and a six-month revenue trend.
 - `operational_metrics` — staff count, registered device and device id,
   active API sessions (unexpired, impersonation tokens excluded),
-  inventory (products, categories, suppliers, customers), stock movement
-  and stock audit activity (total and last 30 days), last-active timestamp
-  and a sync-health label.
+  inventory (products, categories, suppliers, customers), stock movement,
+  adjustment (`movement_type = 'adjustment'` only) and stock audit activity
+  (total and last 30 days), last-active timestamp and a sync-health label.
+
+Since Phase 6 the payload also carries `overview` (`StoreSalesOverview`: sales
+today, last 30 days, all time, 30 store-local daily and 6 monthly sale counts,
+money for super_admin only), `registered_at`, `support_access` (platform-role
+logins tied to the store, left out of the staff counts), `plan_summary.billing_cycle`
+and, for `view_platform_revenue`, `billing_summary` (what the owner paid
+DumosRx, per currency). Details in `laravel-server/AGENTS.md` ("Admin: owner vs.
+staff accounts, and the store detail endpoint").
 
 Every sales figure goes through the same store scoping as
 `AdminStoreService::revenueSubquery()` (`sales.store_id` when present,

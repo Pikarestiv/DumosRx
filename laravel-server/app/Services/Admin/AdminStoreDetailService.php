@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Services\Admin\StoreList\PhoneSearch;
 use App\Services\Admin\StoreList\PlanSummary;
+use App\Services\Admin\StoreList\StoreBillingSummary;
 use App\Services\Admin\StoreList\SupportLogins;
 use App\Services\Admin\StoreOverview\StoreSalesOverview;
 use App\Services\Admin\StoreStatus\StoreOperatingStatus;
@@ -39,7 +40,7 @@ class AdminStoreDetailService
         private StoreSalesOverview $salesOverview,
     ) {}
 
-    public function getStoreDetail(string $storeId, bool $includeRevenue = false, bool $includeSyncState = false): ?array
+    public function getStoreDetail(string $storeId, bool $includeRevenue = false, bool $includeSyncState = false, bool $includeBilling = false): ?array
     {
         $store = Store::withTrashed()
             ->with(['user'])
@@ -156,6 +157,10 @@ class AdminStoreDetailService
             )->take(self::RECENT_TRANSACTION_LIMIT)->values();
         }
 
+        if ($includeBilling) {
+            $payload['billing_summary'] = StoreBillingSummary::forOwner($owner);
+        }
+
         return $payload;
     }
 
@@ -204,7 +209,7 @@ class AdminStoreDetailService
         ];
     }
 
-    /** @return array{name: string, state: string, is_trial: bool, ends_at: ?string, paid_to: ?string} */
+    /** @return array{name: string, state: string, is_trial: bool, ends_at: ?string, paid_to: ?string, billing_cycle: ?string} */
     private function planSummary(?User $owner): array
     {
         $plan = PlanSummary::from(
@@ -216,6 +221,7 @@ class AdminStoreDetailService
             ...$plan,
             'ends_at' => $plan['ends_at']?->toIso8601String(),
             'paid_to' => $owner ? ManualPlanActivation::paidTo($owner)?->toIso8601String() : null,
+            'billing_cycle' => StoreBillingSummary::billingCycle($owner),
         ];
     }
 

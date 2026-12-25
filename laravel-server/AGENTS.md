@@ -584,6 +584,21 @@ carries `is_support_login` so the web filters on a server flag instead of a
 role list. No email-domain guessing. Covered by
 `tests/Feature/Admin/AdminStoreSupportLoginsTest.php`.
 
+**Plan card data (`StoreList\StoreBillingSummary`).** `billing_summary
+{paid_by_currency: {CODE: amount}, payments_count}` sums the owner's
+`payment_transactions` with `status = 'success'`, selected like
+`getBillingHistoryForStore()` (the owner's subscription ids, or
+`metadata->user_id`), per currency through `CurrencyTotals::fromPairs`, never
+across currencies. It is present only for callers with
+`view_platform_revenue`, the Billing history route's gate; an owner who never
+paid gets `{paid_by_currency: [], payments_count: 0}` (an empty JSON array,
+not an object). `plan_summary.billing_cycle` is `monthly|yearly|null` from the
+newest successful payment's `metadata.billing_cycle`. Both are owner-wide:
+subscriptions belong to the owner, so a multi-store owner's stores all show
+the same figures. This is what the store page shows as "Paid DumosRx"; the
+old `revenue` key is the store's own sales (A-515). Covered by
+`tests/Feature/Admin/AdminStoreBillingSummaryTest.php`.
+
 `operational_metrics.last_active_at`/`last_active_human` name a timestamp;
 `last_active_by` (`AdminStoreOperationalMetricsService::lastActive()`) names
 the person behind it. The three candidate signals (`stores.last_sync_at`,

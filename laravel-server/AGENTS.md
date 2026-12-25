@@ -584,7 +584,9 @@ out (a correction: they used to be counted). The detail carries
 `support_access {count, includes_viewer}`, where `includes_viewer` is true
 when the calling admin is one of them, and every `GET /admin/users` row
 carries `is_support_login` so the web filters on a server flag instead of a
-role list. No email-domain guessing. Covered by
+role list. No email-domain guessing. `SupportLogins` matches custom roles
+through a `roles` subquery, so the detail request runs no separate roles
+lookup. Covered by
 `tests/Feature/Admin/AdminStoreSupportLoginsTest.php`.
 
 **Plan card data (`StoreList\StoreBillingSummary`).** `billing_summary

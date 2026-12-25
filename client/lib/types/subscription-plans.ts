@@ -26,6 +26,7 @@ export interface SubscriptionStatus {
   expires_at?: string;
   limits?: { sync_interval?: number; staff?: number };
   features?: { daily_summary_email?: boolean };
+  scheduled?: { plan: string; starts_at: string; expires_at: string } | null;
 }
 
 export interface AppliedCoupon {

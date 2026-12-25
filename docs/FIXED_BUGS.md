@@ -1,3 +1,10 @@
+### A-518 — the store's Raw log filtered by who acted, not by the store the row is on
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 8 (S1 server; branch `feat/global-products-catalog`). Found while planning the store page Activity tab, logged and fixed in the same change.
+- **Was:** `AdminActivityService::getActivityLogs()` matched `?store_id=X` with `whereHas('user', store_id = X or owns X)` and ignored `activity_logs.store_id`. Admin rows written on the store (impersonation, suspension, `STORE_ARCHIVED`/`STORE_RESTORED`, sign-in links) never showed, because the admin's own user has no store, and an owner with several branches saw every branch's rows under each one.
+- **Fix:** the filter is `store_id = X`, or `store_id IS NULL` and the old user-membership match, so legacy rows written before rows carried a store still show.
+- **Tests:** `laravel-server/tests/Feature/Admin/AdminActivityStoreFilterTest.php`.
+
 ### A-517 — a device's stuck count stopped at 50 however many changes were stuck
 
 - **Fixed:** 2026-12-25, stores-and-users redesign phase 7 (S3 server, C1 client; branch `feat/global-products-catalog`). Found while planning the Sync tab, logged and fixed in the same change.

@@ -82,12 +82,10 @@ class AdminActivityService
         }
 
         if ($storeId) {
-            $query->whereHas('user', function ($uq) use ($storeId) {
-                $uq->where('store_id', $storeId)
-                    ->orWhereHas('stores', function ($sq) use ($storeId) {
-                        $sq->where('id', $storeId);
-                    });
-            });
+            $query->where(fn ($q) => $q->where('store_id', $storeId)
+                ->orWhere(fn ($legacy) => $legacy->whereNull('store_id')
+                    ->whereHas('user', fn ($uq) => $uq->where('store_id', $storeId)
+                        ->orWhereHas('stores', fn ($sq) => $sq->where('id', $storeId)))));
         }
 
         if ($dateFrom) {

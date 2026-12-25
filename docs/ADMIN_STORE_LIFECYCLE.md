@@ -313,6 +313,11 @@ behind it. It keeps the name and id in `description`, plus the actor in
 - `STORE_ARCHIVED` / `STORE_RESTORED` used to omit `store_id`, so the store's
   own activity view (`/admin/activity?store_id=`) never showed that it had
   been archived or restored; only the global admin feed did.
+- Until A-518 the `/admin/activity?store_id=` filter matched the acting
+  user's store rather than `activity_logs.store_id`, so these rows (written by
+  an admin, whose user has no store) still never showed there. It now matches
+  the row's `store_id`, falling back to the actor's store only for legacy rows
+  with no `store_id`.
 
 Covered by `tests/Feature/Admin/AdminStoreLifecycleAuditTest.php`, which
 fails the `STORE_PURGED` insert from a model event and asserts the store and

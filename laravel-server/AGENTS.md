@@ -4347,6 +4347,11 @@ The filter **fails closed** for an unauthenticated or direct service call, so
 a test that exercises the `role` parameter has to `actingAs()` a super admin
 or it will silently assert against a filtered set.
 
+`getActivityLogs(?store_id=X)` (the store page's Raw log) matches the row's
+own `activity_logs.store_id`; a row with no `store_id` (written before rows
+carried one) falls back to the actor's store or owned stores. Matching only by
+the actor hid admin rows on the store and mixed an owner's branches (A-518).
+
 ## Trends: what the schema can and cannot support (Phase 4)
 
 `AdminTrendsService` + `AdminChurnTrendService` + `App\Support\TimeSeries`.

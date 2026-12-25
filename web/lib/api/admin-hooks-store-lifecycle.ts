@@ -112,6 +112,7 @@ export interface StorePurgePreview {
   store_id: string;
   store_name: string;
   sales_count: number;
+  voided_sales_count?: number;
   sales_amount: string;
   products_count: number;
   customers_count: number;

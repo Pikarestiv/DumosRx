@@ -16,6 +16,7 @@ const preview = {
   store_id: "st-1",
   store_name: "Zobia Pharmacy",
   sales_count: 3098,
+  voided_sales_count: 12,
   sales_amount: "₦7,980,200",
   products_count: 1412,
   customers_count: 37,
@@ -85,7 +86,7 @@ describe("Delete store dialog", () => {
     const dialog = await openDelete(user);
 
     expect(within(dialog).getByText("This removes, for good:")).toBeInTheDocument();
-    expect(await within(dialog).findByText("3,098 sales, worth ₦7,980,200")).toBeInTheDocument();
+    expect(await within(dialog).findByText("3,098 sales, worth ₦7,980,200, plus 12 voided")).toBeInTheDocument();
     expect(within(dialog).getByText("1,412 products and 37 customers")).toBeInTheDocument();
     expect(within(dialog).getByText("4 sign-ins and the online store")).toBeInTheDocument();
     expect(within(dialog).getByText("Ifeanyi Zobia's account and plan, because this is their only store")).toBeInTheDocument();

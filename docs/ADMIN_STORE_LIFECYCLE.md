@@ -151,17 +151,22 @@ the way the purge itself scopes rows. Archived stores can be previewed.
 
 - `sales_count` / `sales_amount`: `AdminStoreMetricsService::salesQuery()`
   (voided sales left out, legacy null-`store_id` cashier sales included),
-  the amount formatted in the store's own currency. The purge deletes the
-  voided rows too; they are just not counted as sales.
-- `products_count`, `customers_count`: rows with this `store_id` and no
-  `deleted_at`.
+  the amount formatted in the store's own currency.
+  `voided_sales_count` is the voided rows the purge also removes, so the two
+  add up to its `rows_removed.sales`.
+- `products_count`, `customers_count`: every row with this `store_id`,
+  soft-deleted ones included, because the purge removes those too.
 - `owner_deleted_too`: the owner has no other store, archived ones
   included, which is the purge's own rule.
-- `sign_ins_count`: live staff accounts with this `store_id`, plus the owner
-  when `owner_deleted_too`.
+- `sign_ins_count`: staff accounts with this `store_id` (soft-deleted ones
+  included), plus the owner when `owner_deleted_too`; equals
+  `rows_removed.users`.
 - `online_store_removed`: true only when the owner goes too and has a
-  storefront. Storefronts belong to the owner (`storefronts.user_id`), so a
-  branch purge leaves the owner's online store in place.
+  storefront (soft-deleted included). Storefronts belong to the owner
+  (`storefronts.user_id`), so a branch purge leaves the owner's online store
+  in place.
+- `AdminStorePurgePreviewParityTest` previews and then purges one fixture
+  with soft-deleted rows and compares the counts with `rows_removed`.
 - `unsent_changes`: each device's last queue report (`device_queue_reports`)
   with `queue_depth > 0`, with `device_label` from `ResolvesDeviceLabels` and
   `reported_at`. It is only as fresh as that report.

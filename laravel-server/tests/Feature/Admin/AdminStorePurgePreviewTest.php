@@ -54,7 +54,7 @@ class AdminStorePurgePreviewTest extends TestCase
     }
 
     #[Test]
-    public function the_preview_counts_what_a_purge_would_remove_and_leaves_out_voided_sales()
+    public function the_preview_counts_what_a_purge_would_remove_with_voided_sales_apart()
     {
         $staff = $this->staff('staff@example.com');
         $this->staff('gone@example.com')->delete();
@@ -73,10 +73,11 @@ class AdminStorePurgePreviewTest extends TestCase
             'store_id' => $this->store->id,
             'store_name' => 'Zobia Pharmacy',
             'sales_count' => 2,
+            'voided_sales_count' => 1,
             'sales_amount' => '₦3,501',
-            'products_count' => 1,
+            'products_count' => 2,
             'customers_count' => 1,
-            'sign_ins_count' => 2,
+            'sign_ins_count' => 3,
             'owner_deleted_too' => true,
             'online_store_removed' => true,
             'unsent_changes' => [],

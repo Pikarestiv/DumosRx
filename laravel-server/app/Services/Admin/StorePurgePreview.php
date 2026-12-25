@@ -8,6 +8,7 @@ use App\Models\Storefront;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Support\CurrencyTotals;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /** Read-only counts of what AdminStoreDeletionService::purgeStore would remove. See docs/ADMIN_STORE_LIFECYCLE.md. */
@@ -30,17 +31,19 @@ class StorePurgePreview
         $sales = $this->metrics->salesQuery($store)
             ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM(total_amount), 0) as sales_total')
             ->first();
+        $salesCount = (int) ($sales->sales_count ?? 0);
 
         return [
             'store_id' => $store->id,
             'store_name' => $store->name,
-            'sales_count' => (int) ($sales->sales_count ?? 0),
+            'sales_count' => $salesCount,
+            'voided_sales_count' => $this->removableSales($store)->count() - $salesCount,
             'sales_amount' => CurrencyTotals::format($store->currency, (float) ($sales->sales_total ?? 0)),
-            'products_count' => $this->liveRows('products', $store->id),
-            'customers_count' => $this->liveRows('customers', $store->id),
+            'products_count' => DB::table('products')->where('store_id', $store->id)->count(),
+            'customers_count' => DB::table('customers')->where('store_id', $store->id)->count(),
             'sign_ins_count' => $this->signInsRemoved($store, $ownerDeletedToo),
             'owner_deleted_too' => $ownerDeletedToo,
-            'online_store_removed' => $ownerDeletedToo && Storefront::where('user_id', $store->user_id)->exists(),
+            'online_store_removed' => $ownerDeletedToo && Storefront::withTrashed()->where('user_id', $store->user_id)->exists(),
             'unsent_changes' => $this->unsentChanges($store->id),
         ];
     }
@@ -53,14 +56,17 @@ class StorePurgePreview
 
     private function signInsRemoved(Store $store, bool $ownerDeletedToo): int
     {
-        return User::where('store_id', $store->id)
+        return User::withTrashed()->where('store_id', $store->id)
             ->when($ownerDeletedToo, fn ($query) => $query->orWhere('id', $store->user_id))
             ->count();
     }
 
-    private function liveRows(string $table, string $storeId): int
+    private function removableSales(Store $store): Builder
     {
-        return DB::table($table)->where('store_id', $storeId)->whereNull('deleted_at')->count();
+        return DB::table('sales')->where(fn ($scope) => $scope->where('store_id', $store->id)
+            ->orWhere(fn ($legacy) => $legacy->whereNull('store_id')->where(fn ($cashier) => $cashier
+                ->where('cashier_id', $store->user_id)
+                ->orWhereIn('cashier_id', DB::table('users')->select('id')->where('store_id', $store->id)))));
     }
 
     /** @return list<array{device_id: string, device_label: string|null, changes: int, reported_at: string}> */

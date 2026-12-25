@@ -23,13 +23,18 @@ const count = (n: number, one: string, many: string) => `${n.toLocaleString("en-
 export const storeNameMatches = (typed: string, name: string) =>
   typed.trim().toLowerCase() !== "" && typed.trim().toLowerCase() === name.trim().toLowerCase();
 
+function salesLine(preview: StorePurgePreview) {
+  const sales = preview.sales_count === 0 ? "No sales" : `${count(preview.sales_count, "sale", "sales")}, worth ${preview.sales_amount}`;
+  return preview.voided_sales_count ? `${sales}, plus ${preview.voided_sales_count.toLocaleString("en-US")} voided` : sales;
+}
+
 function RemovalList({ preview, store }: { preview: StorePurgePreview; store: AdminStoreSummary }) {
   const otherStores = (store.owner_store_count ?? 1) - 1;
   const signIns = count(preview.sign_ins_count, "sign-in", "sign-ins");
   return (
     <>
       <ul className="list-disc space-y-1 pl-5">
-        <li>{preview.sales_count === 0 ? "No sales" : `${count(preview.sales_count, "sale", "sales")}, worth ${preview.sales_amount}`}</li>
+        <li>{salesLine(preview)}</li>
         <li>{`${count(preview.products_count, "product", "products")} and ${count(preview.customers_count, "customer", "customers")}`}</li>
         <li>{preview.online_store_removed ? `${signIns} and the online store` : signIns}</li>
         {preview.owner_deleted_too && <li>{`${store.owner}'s account and plan, because this is their only store`}</li>}

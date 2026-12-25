@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StorePagination } from "@/components/admin/stores/store-pagination";
 import { SharedGrantTrialDialog } from "@/components/admin/shared-grant-trial-dialog";
 import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-plan-dialog";
+import { EndTrialDialog } from "@/components/admin/end-trial-dialog";
 import { SendNotificationDialog } from "@/components/admin/users/send-notification-dialog";
 import { useAdminSubscriptionBucket } from "@/lib/api/admin-hooks-subscriptions";
 import { useResettingPage } from "@/hooks/use-resetting-page";
@@ -41,6 +42,7 @@ export function WorklistPanel({ bucket, days, canGrantTrials, canNotify }: Workl
   const [trialTarget, setTrialTarget] = useState<SubscriptionWorklistRow | null>(null);
   const [planTarget, setPlanTarget] = useState<SubscriptionWorklistRow | null>(null);
   const [notifyTarget, setNotifyTarget] = useState<SubscriptionWorklistRow | null>(null);
+  const [endTrialTarget, setEndTrialTarget] = useState<SubscriptionWorklistRow | null>(null);
 
   const { data, isLoading, isError } = useAdminSubscriptionBucket(bucket, days, page);
   const grantTrial = useGrantUserTrialMutation();
@@ -63,6 +65,7 @@ export function WorklistPanel({ bucket, days, canGrantTrials, canNotify }: Workl
             canNotify={canNotify}
             onGrantTrial={setTrialTarget}
             onActivatePlan={setPlanTarget}
+            onEndTrial={setEndTrialTarget}
             onNotify={setNotifyTarget}
           />
         </div>
@@ -93,20 +96,27 @@ export function WorklistPanel({ bucket, days, canGrantTrials, canNotify }: Workl
         open={planTarget !== null}
         onOpenChange={(open) => !open && setPlanTarget(null)}
         targetName={planTarget?.owner_name}
-        referralTarget={planTarget ? { kind: "users", id: planTarget.user_id } : null}
+        target={planTarget ? { kind: "users", id: planTarget.user_id } : null}
         isPending={activatePlan.isPending}
-        onConfirm={(plan, billingCycle, amount, reference, awardReferralReward) => {
+        onConfirm={(input) => {
           if (!planTarget) return;
           activatePlan.mutate(
-            { id: planTarget.user_id, plan, billingCycle, amount, reference, awardReferralReward },
+            { id: planTarget.user_id, ...input },
             {
               onSuccess: () => {
-                toast.success(`Plan activated for ${planTarget.owner_name}`);
+                toast.success(`Plan ${input.start === "after_current" ? "scheduled" : "activated"} for ${planTarget.owner_name}`);
                 setPlanTarget(null);
               },
             },
           );
         }}
+      />
+
+      <EndTrialDialog
+        open={endTrialTarget !== null}
+        onOpenChange={(open) => !open && setEndTrialTarget(null)}
+        target={endTrialTarget ? { kind: "users", id: endTrialTarget.user_id } : null}
+        targetName={endTrialTarget?.owner_name}
       />
 
       <SendNotificationDialog

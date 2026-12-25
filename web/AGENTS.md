@@ -946,6 +946,16 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   `useAdminSubscriptionLifecycle` call and passes the payload down to both the
   figures and the tabs — one query, not two. While it is loading, labels render
   bare: a count of zero is a fact, an absent payload is not.
+- **Start choice and End trial (DEC-032).** `SharedActivatePlanDialog` takes a
+  `target` (`{kind, id}`) and calls `onConfirm` with one `ActivatePlanInput`
+  object. It loads `usePlanSchedule(target)` (`lib/api/admin-hooks-plan-schedule.ts`)
+  for the Start select ("Now" / "After the current plan ends (DD/MM/YYYY HH:mm)"),
+  disables the queue option with no current plan, and disables confirming while
+  a plan is already queued (the server refuses it). `EndTrialDialog` is an
+  `AlertDialog` (`components/ui/alert-dialog.tsx`, ported from `client/`) that
+  says what the owner loses; it is offered from the store menu, the user menu
+  and the trials worklist, behind `grant_trials`. The store detail card shows
+  `subscription.scheduled` as "Scheduled Next".
 - **Changing the day window resets paging.** A paginated list whose filter
   changes under it keeps asking for a page that no longer exists, and the panel
   then renders "Nothing needs attention here" over a bucket that has entries.

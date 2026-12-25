@@ -5,6 +5,7 @@ import {
   useGrantUserTrialMutation,
 } from "@/lib/api/admin-hooks";
 import type { AdminUser } from "@/lib/types/admin";
+import type { ActivatePlanInput } from "@/lib/api/admin-hooks-plan-schedule";
 
 export function useUserPlanActions(
   selectedUser: AdminUser | null,
@@ -13,6 +14,7 @@ export function useUserPlanActions(
 ) {
   const [isTrialDialogOpen, setIsTrialDialogOpen] = useState(false);
   const [isActivatePlanDialogOpen, setIsActivatePlanDialogOpen] = useState(false);
+  const [isEndTrialDialogOpen, setIsEndTrialDialogOpen] = useState(false);
   const grantTrialMutation = useGrantUserTrialMutation();
   const activatePlanMutation = useActivateUserPlanMutation();
 
@@ -37,19 +39,13 @@ export function useUserPlanActions(
     });
   };
 
-  const handleActivatePlan = (
-    plan: string,
-    billingCycle: string,
-    amount: number,
-    reference: string | undefined,
-    awardReferralReward: boolean,
-  ) => {
+  const handleActivatePlan = (input: ActivatePlanInput) => {
     if (!selectedUser) return;
 
-    activatePlanMutation.mutate({ id: selectedUser.id, plan, billingCycle, amount, reference, awardReferralReward }, {
+    activatePlanMutation.mutate({ id: selectedUser.id, ...input }, {
       onSuccess: () => {
-        toast.success("Plan Activated", {
-          description: `Activated ${billingCycle} ${plan} plan for ${selectedUser.name}.`,
+        toast.success(input.start === "after_current" ? "Plan Scheduled" : "Plan Activated", {
+          description: `${input.start === "after_current" ? "Scheduled" : "Activated"} ${input.billingCycle} ${input.plan} plan for ${selectedUser.name}.`,
         });
         setIsActivatePlanDialogOpen(false);
         setSelectedUser(null);
@@ -68,6 +64,8 @@ export function useUserPlanActions(
     setIsTrialDialogOpen,
     isActivatePlanDialogOpen,
     setIsActivatePlanDialogOpen,
+    isEndTrialDialogOpen,
+    setIsEndTrialDialogOpen,
     handleGrantTrial,
     handleActivatePlan,
     isGrantingTrial: grantTrialMutation.isPending,

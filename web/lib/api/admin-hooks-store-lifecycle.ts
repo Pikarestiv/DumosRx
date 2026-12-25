@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "./client";
+import type { ActivatePlanInput } from "./admin-hooks-plan-schedule";
 import type { RestoreStoreResult } from "@/lib/types/admin";
 
 export const useSuspendStoreMutation = () => {
@@ -86,12 +87,13 @@ export const useGrantTrialMutation = () => {
 export const useActivatePlanMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, plan, billingCycle, amount, reference, awardReferralReward = false }: { id: string; plan: string; billingCycle: string; amount: number; reference?: string; awardReferralReward?: boolean }) =>
+    mutationFn: ({ id, plan, billingCycle, amount, reference, awardReferralReward, start }: { id: string } & ActivatePlanInput) =>
       webApiClient.request<unknown>(`admin/stores/${id}/activate-plan`, {
         method: "POST",
-        body: { plan, billing_cycle: billingCycle, amount, reference, award_referral_reward: awardReferralReward }
+        body: { plan, billing_cycle: billingCycle, amount, reference, award_referral_reward: awardReferralReward, start }
       }),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin-plan-schedule"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-revenue"] });

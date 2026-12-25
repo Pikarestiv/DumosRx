@@ -8,6 +8,7 @@ import {
 } from "@/components/admin/stores/store-delete-dialogs";
 import { SharedGrantTrialDialog } from "@/components/admin/shared-grant-trial-dialog";
 import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-plan-dialog";
+import { EndTrialDialog } from "@/components/admin/end-trial-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StoreRelinkCodeDialog } from "@/components/admin/stores/store-relink-code-dialog";
 import type { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
@@ -20,6 +21,7 @@ export interface StoreDialogHostProps {
   suspend: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (reason: string) => void; isPending: boolean };
   trial: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (plan: string, duration?: string, endDate?: string) => void; isPending: boolean };
   activatePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: ComponentProps<typeof SharedActivatePlanDialog>["onConfirm"]; isPending: boolean };
+  endTrial?: { isOpen: boolean; onOpenChange: (open: boolean) => void; onEnded: () => void };
   billing: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   relinkCode: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   deletion: ReturnType<typeof useStoreDeletionActions>;
@@ -32,6 +34,7 @@ export function StoreDialogHost({
   suspend,
   trial,
   activatePlan,
+  endTrial,
   billing,
   relinkCode,
   deletion,
@@ -60,10 +63,20 @@ export function StoreDialogHost({
         open={activatePlan.isOpen}
         onOpenChange={activatePlan.onOpenChange}
         targetName={selectedStore?.name}
-        referralTarget={selectedStore ? { kind: "stores", id: selectedStore.id } : null}
+        target={selectedStore ? { kind: "stores", id: selectedStore.id } : null}
         onConfirm={activatePlan.onConfirm}
         isPending={activatePlan.isPending}
       />
+
+      {endTrial && (
+        <EndTrialDialog
+          open={endTrial.isOpen}
+          onOpenChange={endTrial.onOpenChange}
+          target={selectedStore ? { kind: "stores", id: selectedStore.id } : null}
+          targetName={selectedStore?.name}
+          onEnded={endTrial.onEnded}
+        />
+      )}
 
       <ArchiveStoreDialog
         store={deletion.archiveTarget}

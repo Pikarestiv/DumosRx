@@ -3636,6 +3636,22 @@ touch `user_devices` too, so a store whose pushes are refused still counts as
 having reached us. `inputs()` is public so the status function can reuse one
 load instead of repeating it.
 
+**Per device: `GET admin/stores/{id}/sync-devices`** (`view_platform_health`,
+`StoreSyncDevices`). One `inputs()` load, `classify()` per merged row, and
+`summary` = the same `StoreSyncState::forStore()` the store detail returns as
+`sync_state`, so a row and the badge cannot disagree. `devices` (live, ≤50:
+stuck first by count, then red, amber, catching up, then newest report) and
+`stopped` (≤50, newest first) are separate lists. Each row carries the label,
+nickname, `user_name` (from the `user_id` of the newest of its three reports;
+one `users` query), current `app_version`/`build_sha`, `waiting` (the queue
+report or null), `records` (verdict plus the `sales`, `sale_items`,
+`stock_movements` rows and any table that does not agree) and `stock`
+(verdict, units and batches). `device_value_sum`, `server_value_sum` and
+`value_delta` go to `super_admin` only; everyone else still gets the server's
+red/amber verdict. The queue and table loaders break ties on `reported_at` so
+the 50 they keep are the newest. The three report services' `forStore()` rows
+now include `user_id` (additive).
+
 **Store status.** `StoreOperatingStatus::forStore()` returns
 `{key, label, contact_at, last_sale_at, stuck_changes, computed_at}`, first
 match wins:

@@ -74,6 +74,7 @@ class DeviceQueueReportService
     {
         $reports = DeviceQueueReport::where('store_id', $storeId)
             ->orderByDesc('stuck_count')
+            ->orderByDesc('reported_at')
             ->limit(50)
             ->get();
 
@@ -84,6 +85,7 @@ class DeviceQueueReportService
 
         $devices = $reports->map(fn (DeviceQueueReport $report) => [
             'device_id' => $report->device_id,
+            'user_id' => $report->user_id,
             'device_label' => $labels[$report->device_id] ?? null,
             'app_version' => $appVersions[$report->device_id] ?? null,
             'build_sha' => $buildShas[$report->device_id] ?? null,

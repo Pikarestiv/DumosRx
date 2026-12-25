@@ -29,6 +29,16 @@ class AdminSyncHealthController extends AdminBaseController
         );
     }
 
+    public function syncDevices(Request $request, string $id)
+    {
+        $store = \App\Models\Store::withTrashed()->findOrFail($id);
+
+        return response()->json(
+            app(\App\Services\Admin\StoreStatus\StoreSyncDevices::class)
+                ->forStore($store, (bool) $request->user()?->hasRole('super_admin'))
+        );
+    }
+
     public function deleteTableReport(string $id, string $deviceId)
     {
         $deleted = app(\App\Services\Admin\TableAgreementService::class)->forget($id, $deviceId);

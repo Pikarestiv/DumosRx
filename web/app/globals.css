@@ -59,6 +59,17 @@
   }
 }
 
+@theme {
+  --color-lp-blue: #1d6fd8;
+  --color-lp-deep: #124a99;
+  --color-lp-ink: #0e2240;
+  --color-lp-tint: #e6f0fd;
+  --color-lp-cutis: #33232a;
+  --color-lp-divamax: #f2b705;
+  --breakpoint-lp-wide: 70rem;
+  --breakpoint-lp-xwide: 83.125rem;
+}
+
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);

@@ -82,7 +82,7 @@ export function StoreDetailTabs({ store, actions }: { store: AdminStoreDetail; a
 
   useEffect(() => {
     activeTriggerRef.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, []);
+  }, [activeTab]);
 
   const handleTabChange = (value: string) => {
     const tab = resolveTab(value, canViewSync);
@@ -92,7 +92,7 @@ export function StoreDetailTabs({ store, actions }: { store: AdminStoreDetail; a
 
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <TabsList className="mb-6 h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b border-slate-200 bg-transparent p-0 dark:border-slate-800">
+      <TabsList className="mb-6 h-auto w-full justify-start gap-5 overflow-x-auto sm:gap-8 rounded-none border-b border-slate-200 bg-transparent p-0 dark:border-slate-800">
         {TABS.filter((tab) => tab.value !== "sync" || canViewSync).map((tab) => (
           <TabsTrigger key={tab.value} value={tab.value} className={TRIGGER} ref={activeTab === tab.value ? activeTriggerRef : undefined}>
             {tab.label}

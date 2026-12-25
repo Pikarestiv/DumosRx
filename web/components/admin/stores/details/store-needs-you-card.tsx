@@ -34,7 +34,8 @@ function useItemAction(store: AdminStoreDetail, actions: StoreActions) {
         return can.canGrantTrials ? { label: "Change plan", onClick: () => actions.handlers.handleOpenChangePlan(summary) } : null;
       case "suspended":
         return can.canManageAccountStatus ? { label: "Unsuspend", onClick: () => actions.handlers.handleUnsuspend(summary) } : null;
-      default:
+      case "offline":
+      case "quiet":
         return null;
     }
   };

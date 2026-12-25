@@ -2403,7 +2403,20 @@ are left out, never "—"). Actions: WhatsApp owner (only with
 archived or suspended store, O7) and More. The six stat tiles are gone. The
 body is five underline tabs (Overview, Storefront, Sync, Activity, Details),
 one grid each, in `components/admin/stores/details/`. The Sync badge is a
-light tone chip (rose for stuck, amber for differ):
+light tone chip (rose for stuck, amber for differ).
+
+**Phone and desktop layout (Phase 6 W5).** Below `lg` the header stacks
+(title block, then the action row); below `sm` the action row is WhatsApp,
+Use as store and an outlined 44px ⋮ that opens `StoreRowSheet` as a bottom
+sheet (`MOBILE_SHEET_DIALOG`), from `sm` up it is WhatsApp owner, Use as this
+store and the More dropdown. The tab strip scrolls sideways and scrolls the
+active trigger into view whenever the tab changes. The four numbers are a
+2×2 grid below `lg`. Overview and Details are two columns from `xl` (the
+sidebar leaves about 700px at 1024) and one column below, in the phone order
+of designs `03`/`07`. Every control is at least 44px tall (the Test store
+switch is 28px, inside a full-width row). Covered by
+`__tests__/admin-store-page-phone.test.tsx`; layout itself needs the browser
+check (V1):
 
 - **`overview`** (`store-overview-tab.tsx`) — opens with **Needs you**
   (`store-needs-you-card.tsx` over the pure `storeNeedsYou(store, now)` in

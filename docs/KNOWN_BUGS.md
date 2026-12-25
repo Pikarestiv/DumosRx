@@ -559,6 +559,12 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-516. `web/` — the store menus still offer "Use as this store" on a suspended store
+
+- **Found:** 2026-12-25, stores-and-users phase 6 W1.
+- **What's wrong:** the store page header hides Use as this store on a suspended store (O7: suspend deactivates the owner, so every request with the impersonation token is refused), but `useStoreMenuItems` still lists it for a suspended store in the list row menu, the phone sheet and the store page's More menu. Choosing it starts a session that cannot do anything.
+- **Fix:** skip the `use` item when `store.status` is Suspended in `hooks/use-store-menu-items.ts`, update `admin-store-row-menu.test.tsx`'s suspended-store case, and say so in the menu's AGENTS bullet.
+
 #### A-484. `client/` — the sync pill's tooltip says changes are pending "since" the last sync, not since they were queued
 
 - **Found:** 2026-12-23, alongside A-483: the tooltip read "5 local changes pending sync since 2 minutes ago" for changes queued a day earlier.

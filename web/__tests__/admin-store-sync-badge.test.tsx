@@ -107,7 +107,7 @@ describe("Sync tab badge from the server sync state", () => {
 });
 
 describe("Sync health on the store page", () => {
-  it("lives in the header's status chip, from the same server function, with no separate Sync Health field", async () => {
+  it("lives in the header's status chip, from the same server function, with no separate Sync Health field", () => {
     const store = {
       ...storeWith(syncState({ level: "stuck", tone: "red", label: "Changes stuck", badge: "214 stuck" }), "Healthy"),
       ...detailStore({ operating_status: { key: "sync_failing", label: "Sync failing", contact_at: null, last_sale_at: null, stuck_changes: 214, computed_at: "2026-12-24T11:00:00+00:00" } }),

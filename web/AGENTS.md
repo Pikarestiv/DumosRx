@@ -1862,13 +1862,13 @@ blanket rule:
   identical `version_conflict` entries and the page became unusable. Capped
   (`max-h-96`). "Recent days" is **30** one-line rows, capped at
   `max-h-64`.
-- *Recent Activity* (8, `RECENT_ACTIVITY_LIMIT`) and *Recent Transactions*
-  (5, `RECENT_TRANSACTION_LIMIT`) are short by construction and are
-  deliberately **not** capped — a scroll region around five rows is worse
-  than the rows. If either server-side limit is raised, cap them then.
+- *Payments to DumosRx* (5, `RECENT_TRANSACTION_LIMIT`) is short by
+  construction and deliberately **not** capped — a scroll region around five
+  rows is worse than the rows. If the server-side limit is raised, cap it
+  then. The store Activity feed pages 50 events with Show older instead.
 
 **The storefront is switchable from the detail page** (`store-storefront-card.tsx`,
-split out of `store-detail-sections.tsx` once it gained behaviour) via
+split out of the since-removed `store-detail-sections.tsx` once it gained behaviour) via
 `useSetStoreStorefrontMutation` → `PUT /admin/stores/{id}/storefront`, gated on
 `manage_account_status` — the same permission that governs suspending a store,
 which also takes the storefront offline. The `Switch` is **hidden** without that
@@ -2486,10 +2486,47 @@ check (V1):
   `storefrontExamplesFor(store.currency)` in `lib/admin/storefront-examples.ts`
   (NGN: +234/Lagos/₦, XAF: +237/Douala/FCFA, anything else a neutral hint).
   Never put a real customer's name or one country's number in a placeholder (A-498).
-- **`activity`** (`store-activity-tab.tsx`) — recent transactions, recent
-  activity, and an **Open Activity Log button in the tab's header row**. The
-  old "Full Activity Log" `DetailCard` is gone: a card whose only content is a
-  link should be a button.
+- **`activity`** (`store-activity-tab.tsx`, design `07`, phone `06`) —
+  **Activity** left, **Payments to DumosRx** right from `xl` (the sidebar
+  leaves about 700px at 1024, so `lg` would squeeze the feed), stacked below
+  with Payments second.
+  - **Activity** (`store-activity-card.tsx`) reads
+    `GET admin/stores/{id}/activity` through `useStoreActivity(storeId, kind)`
+    (`lib/api/admin-hooks-store-activity.ts`, `useInfiniteQuery` on
+    `next_cursor`, one cache slot per kind so a filter change starts at page
+    one). The All / Sales / Stock / People control is the `aria-pressed`
+    group from `store-sales-chart.tsx`; the kind is filtered on the server.
+    Days come grouped by the server in the store's zone; `dayLabel(date,
+    store_today)` (`lib/admin/store-activity-format.ts`) says Today,
+    Yesterday or "Monday 21 December" (year added outside the store's
+    current year) and `mergeDays` joins a day that spans two pages. Each row
+    is the server's `title` (plus ", {total}" only when the server sent
+    `total`, i.e. super admins), `detail`, and `start_time`/"start to end"
+    (store-local 24-hour, server-formatted) in a column from `md`, under the
+    detail below it; the time's `title` tooltip is
+    `formatDateSafe(first_at/last_at, "dd/MM/yyyy HH:mm")`. Icons come from a
+    `Map` on the server's `icon`. The web never words an event: wording,
+    grouping, money gating and DEC-46 rows are the server's (laravel AGENTS,
+    "Store Activity tab: one event per sale"). Show older appears only with a
+    `next_cursor`; Raw log links `adminStoreActivityPath` (it replaced the
+    Open Activity Log button). States: skeleton, "Nothing recorded yet.",
+    "Couldn't load activity." with Retry, and on a 404 (an older server
+    without the endpoint) a "needs the latest server update" line that
+    points at the Raw log. The design's "See sales/count/prices/delivery"
+    links, device lines and sync events are left out (DEC-52 O2, O3, O5).
+  - **Payments to DumosRx** (`store-payments-card.tsx`) renders only when the
+    payload carries `recent_transactions` (super admin). Each row is
+    "{plan}, one month|year" and "dd/MM/yyyy, by {method}. To dd/MM/yyyy."
+    from the billing row's `billing_cycle`, `payment_method` and
+    `period_end` (date-only, parsed with `parseISO` so it never shifts a
+    day); each part is left out when null or absent (an older server sends
+    none), and `other` reads as no method. Failed or pending rows keep their
+    status word. Footer: `paidLines(store)` (needs `billing_summary`) and
+    `planStatusLine`. The rows are the owner's payments, which can cover
+    several branches; `paidLines` says so.
+  - `recent_activity` on the detail payload is no longer read; the old
+    Recent Activity / Recent Transactions cards and
+    `store-detail-sections.tsx` are gone.
 - **`details`** (`store-details-tab.tsx`, design `08`, phone `07`) — left:
   **Store details** (`store-profile-section.tsx`): Name, Type
   (`STORE_TYPES` label), Address (address plus town unless it already names

@@ -131,6 +131,9 @@ export interface AdminBillingTransaction {
   status: string;
   reference: string | null;
   receipt_url: string | null;
+  billing_cycle?: string | null;
+  payment_method?: string | null;
+  period_end?: string | null;
 }
 
 export interface AdminStoreBillingHistory {

@@ -71,6 +71,7 @@ class AdminStoreRelinkCodeTest extends TestCase
             'store_id' => $this->store->id,
             'action' => 'TILL_RELINK_CODE_ISSUED_BY_ADMIN',
         ]);
+        $this->assertStringNotContainsString($admin->email, \App\Models\ActivityLog::where('action', 'TILL_RELINK_CODE_ISSUED_BY_ADMIN')->sole()->description);
     }
 
     #[Test]

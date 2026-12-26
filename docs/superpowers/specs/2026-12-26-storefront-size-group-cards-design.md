@@ -30,6 +30,12 @@ Non-goals:
 
 The hybrid. `AddonPickerDialog` gains an optional `sizes` prop instead of a parallel dialog. Sold-out, unavailable or price-on-request sizes are disabled chips and disabled picker options; the card reads Sold out only when every size is.
 
+Review fixes (2026-12-26, branch `fix/storefront-size-group-review-fixes`):
+- A price-on-request size is not sold out: its chip is not struck through and says "Price on request" to screen readers, the picker option shows "Price on request" instead of a price, and the "from" price ignores it. When no size can be ordered but one is price on request, the card reads "Price on request" with the same Ask (WhatsApp, else Call) link as a single product card.
+- A chosen size that becomes unorderable on a live refresh is dropped, so "+" opens the picker instead of adding it.
+- The chosen size shows its stock hint ("Only 3 left"); nothing shows before a choice. Sold-out wording follows the store type, as on a single product card (Sold out for restaurants, Out of stock or Unavailable otherwise).
+- The dish title is the card's keyboard control for the picker; the picker's size radios follow the radiogroup keyboard pattern (arrows, Home, End, one tab stop), and its title and description fit a size choice without extras.
+
 Grouping is done on the server, not only in the browser, because the catalog is paged at 50 (48 from the web): grouping one page in the browser would split a dish whose sizes straddle a page boundary and would make totals and category counts count sizes.
 
 ## 5. API shape
@@ -49,8 +55,9 @@ Implementation: `StorefrontSizeGroupCatalog` (server), `SizeGroupCard` and `Addo
 - `ids=` requests (cart repricing, live featured refresh) always return flat rows, even with the flag, because those callers key by product id.
 - A new web bundle against a server without the flag gets the flat list and renders per-size cards, as before.
 - NULL `variant_group` is grouped by product id, so ungrouped products never merge, even with the same name. `variant_group` is stored trimmed and lower-cased (`ProductBehaviourGuard`), so the card title goes through `toDisplayTitle()`.
-- Every listed size counts as a size of its dish even when it sits in a different category from the others.
+- Every listed size counts as a size of its dish even when it sits in a different category from the others: a category filter that matches one size returns the whole dish with all its sizes, and the dish counts once in each category that holds one of its sizes.
+- Sizes are assigned to their dish by the database's own comparison (MySQL `utf8mb4_unicode_ci` treats `crème` and `creme` as one group), so no size can drop off a card whose group the `GROUP BY` merged.
 
 ## 7. Not verified
 
-Nothing was checked in a real browser; the behaviour is covered by Laravel feature tests (SQLite in memory) and web component tests. The grouped SQL was written to run on MySQL (`ONLY_FULL_GROUP_BY`) but was only run on SQLite.
+Nothing was checked in a real browser; the behaviour is covered by Laravel feature tests (SQLite in memory) and web component tests. The grouped SQL was written to run on MySQL (`ONLY_FULL_GROUP_BY`) but was only run on SQLite. The accent merge and the size-to-dish key were checked on local MySQL with literal rows only (no tables); SQLite's binary collation cannot reproduce the merge. jsdom has no layout, so the stretched title target over the image and the 4:3 tiles are checked by class only.

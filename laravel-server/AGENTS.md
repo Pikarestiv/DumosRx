@@ -4699,6 +4699,9 @@ private `publishedBranch()`, which also resolves the plan's entitlements):
   excluding controlled substances, sorting in-stock first (`scopeInStockFirstAt`),
   landing page product slicing, paginated catalog searching with category counts,
   and owner storefront / multi-branch resolution (`resolveStorefront`, `resolveBranch`).
+- **`StorefrontPublishedSlugs::all()`**: the published storefront slugs for the static
+  export (`GET /storefront-slugs`), moved out of `StorefrontCatalogService` (2026-12-26)
+  to keep it under 350 lines; unchanged behaviour.
 - **`StorefrontPaymentService`**: encapsulates Paystack transaction initialization,
   payment intent creation, idempotency/reference verification, and unfulfillable
   order refunds.
@@ -4730,10 +4733,22 @@ Spec: `docs/superpowers/specs/2026-12-26-storefront-size-group-cards-design.md`.
   `variant_group` and `CASE WHEN variant_group IS NULL THEN id END`, so NULLs never merge).
   `meta.total`, `per_page` and `last_page` count dishes, and a group is never split across
   pages. A dish is in stock first when any size is (`track_stock = 0` or stock on hand at
-  the branch), then sorted by `LOWER(variant_group or name)`, then id.
+  the branch), then sorted by `LOWER(variant_group or name)`, then id. The stock totals
+  joined for that sort sum only the matching listed products' batches at this branch or
+  with NULL `store_id`, not the whole `stock_batches` table (the endpoint is hit on every
+  search keystroke).
+- Sizes are matched to their dish by the database, not PHP: the size query selects
+  `size_group_key`, a `CASE WHEN products.variant_group = ? THEN ?` over the page's group
+  values, so each size takes the group value it equals under the column collation, the
+  same comparison the `GROUP BY` used. On MySQL (`utf8mb4_unicode_ci`) `crème` and `creme`
+  are one group; a PHP `groupBy('variant_group')` would drop the sizes spelt differently.
+  Only NULL group values are skipped (strictly), so a group literally named `"0"` keeps
+  its sizes. The accent merge was checked on local MySQL with literal rows only; the
+  feature tests run on SQLite, whose binary collation keeps the two spellings apart.
 - Search and category filters decide which dishes appear (a match on any one size brings
   the dish); the dish then carries every listed size of the group from `storeProducts()`,
-  unfiltered. The grouped item is the cheapest size's normal product payload plus
+  unfiltered, including sizes in other categories than the one filtered on, each with its
+  own active add-ons. The grouped item is the cheapest size's normal product payload plus
   `sizes` (every size, by price, then size label, then name); an ungrouped item has no
   `sizes` key. Category counts use `StorefrontSizeGroupCatalog::DISH_COUNT_SQL` (also
   the listing cap's slot count) only with the flag.

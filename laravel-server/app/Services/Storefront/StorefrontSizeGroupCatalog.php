@@ -21,8 +21,8 @@ class StorefrontSizeGroupCatalog
      */
     public function paginate(Builder $matching, Builder $sizes, string $storeId, int $perPage): LengthAwarePaginator
     {
-        $dishes = $matching->toBase()
-            ->leftJoinSub($this->stockTotals($storeId), 'size_stock', 'size_stock.product_id', '=', 'products.id')
+        $dishes = $matching->clone()->toBase()
+            ->leftJoinSub($this->stockTotals($storeId, $matching->clone()->select('products.id')), 'size_stock', 'size_stock.product_id', '=', 'products.id')
             ->selectRaw('products.variant_group, MIN(products.id) AS first_id')
             ->selectRaw('MAX(CASE WHEN products.track_stock = 0 OR COALESCE(size_stock.quantity, 0) > 0 THEN 1 ELSE 0 END) AS stocked')
             ->selectRaw('LOWER(COALESCE(products.variant_group, MIN(products.name))) AS dish_name')
@@ -34,13 +34,15 @@ class StorefrontSizeGroupCatalog
             ->paginate($perPage);
 
         $rows = collect($dishes->items());
+        $groups = $rows->pluck('variant_group')->reject(fn (?string $group) => $group === null)->values();
         $products = $sizes
             ->where(fn (Builder $q) => $q
                 ->whereIn('products.id', $rows->whereNull('variant_group')->pluck('first_id'))
-                ->orWhereIn('products.variant_group', $rows->pluck('variant_group')->filter()->values()))
+                ->orWhereIn('products.variant_group', $groups))
+            ->when($groups->isNotEmpty(), fn (Builder $q) => $q->selectRaw($this->groupKeySql($groups->count()), $groups->flatMap(fn (string $group) => [$group, $group])->all()))
             ->get();
         $byId = $products->keyBy('id');
-        $byGroup = $products->whereNotNull('variant_group')->groupBy('variant_group');
+        $byGroup = $products->whereNotNull('size_group_key')->groupBy('size_group_key');
 
         return $dishes->setCollection($rows
             ->map(fn (object $row) => $row->variant_group === null
@@ -48,6 +50,11 @@ class StorefrontSizeGroupCatalog
                 : $this->dish($byGroup->get($row->variant_group)))
             ->filter()
             ->values());
+    }
+
+    private function groupKeySql(int $groups): string
+    {
+        return 'CASE'.str_repeat(' WHEN products.variant_group = ? THEN ?', $groups).' END AS size_group_key';
     }
 
     /** @param  Collection<int, Product>|null  $sizes */
@@ -66,9 +73,11 @@ class StorefrontSizeGroupCatalog
         return (clone $ordered->first())->setRelation('sizes', $ordered);
     }
 
-    private function stockTotals(string $storeId): QueryBuilder
+    /** @param  Builder<Product>  $productIds */
+    private function stockTotals(string $storeId, Builder $productIds): QueryBuilder
     {
         return DB::table('stock_batches')
+            ->whereIn('stock_batches.product_id', $productIds)
             ->where(fn ($q) => $q->where('stock_batches.store_id', $storeId)->orWhereNull('stock_batches.store_id'))
             ->groupBy('stock_batches.product_id')
             ->selectRaw('stock_batches.product_id, SUM(stock_batches.quantity) AS quantity');

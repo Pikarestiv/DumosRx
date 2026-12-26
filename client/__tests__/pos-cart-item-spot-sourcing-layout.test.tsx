@@ -51,6 +51,13 @@ describe("POS cart item spot-sourcing controls", () => {
     expect(screen.queryByText("Out of stock")).toBeNull();
   });
 
+  it("shows no out-of-stock status for an item that does not track stock", () => {
+    renderItem({ stock: 0, track_stock: false });
+
+    expect(screen.queryByRole("button", { name: "Source outside" })).toBeNull();
+    expect(screen.queryByText("Out of stock")).toBeNull();
+  });
+
   it("offers 'Source outside' once the quantity exceeds the stock by one", () => {
     renderItem({ stock: 3, quantity: 4 });
 

@@ -160,7 +160,7 @@ export interface PaginatedStorefrontProducts {
 
 export async function getStorefrontProducts(
   scope: string,
-  options?: { page?: number; q?: string; category?: string; per_page?: number; branch?: string; ids?: string[] },
+  options?: { page?: number; q?: string; category?: string; per_page?: number; branch?: string; ids?: string[]; group?: "sizes" },
 ): Promise<PaginatedStorefrontProducts | null> {
   const { slug: store_slug, branch: scopedBranch } = parseStorefrontScope(scope);
   const branch = scopedBranch ?? options?.branch;
@@ -178,6 +178,7 @@ export async function getStorefrontProducts(
   if (options?.per_page) params.set("per_page", String(options.per_page));
   if (branch) params.set("branch", branch);
   if (options?.ids?.length) params.set("ids", options.ids.join(","));
+  if (options?.group) params.set("group", options.group);
 
   const queryStr = params.toString() ? `?${params.toString()}` : "";
 

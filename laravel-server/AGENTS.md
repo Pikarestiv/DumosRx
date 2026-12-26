@@ -4716,8 +4716,31 @@ Public endpoints:
   page's "View all N products" is real), payment availability).
   Supports `?branch=<id>` query parameter.
 - `GET /storefront/{store_slug}/products`: paginated catalog endpoint supporting
-  search (`?q=`), category filtering (`?category=`), branch scoping (`?branch=`),
-  page numbers (`?page=`), and facet counts (`categories`). Throttled under `storefront-read`.
+  search (`?q=`, matching name, generic name, barcode or `variant_group`), category filtering
+  (`?category=`), branch scoping (`?branch=`), page numbers (`?page=`), and facet counts
+  (`categories`). Throttled under `storefront-read`. Every product carries `variant_group`
+  (additive, 2026-12-26). See "Storefront size-group cards" for `?group=sizes`.
+
+### Storefront size-group cards (2026-12-26)
+
+Spec: `docs/superpowers/specs/2026-12-26-storefront-size-group-cards-design.md`.
+- `?group=sizes` on the catalog endpoint (`StorefrontSizeGroupCatalog::paginate()`, called
+  from `StorefrontCatalogService::paginateProducts(groupSizes: true)`) pages by dish: one row
+  per `variant_group`, plus one per product whose `variant_group` IS NULL (grouped on
+  `variant_group` and `CASE WHEN variant_group IS NULL THEN id END`, so NULLs never merge).
+  `meta.total`, `per_page` and `last_page` count dishes, and a group is never split across
+  pages. A dish is in stock first when any size is (`track_stock = 0` or stock on hand at
+  the branch), then sorted by `LOWER(variant_group or name)`, then id.
+- Search and category filters decide which dishes appear (a match on any one size brings
+  the dish); the dish then carries every listed size of the group from `storeProducts()`,
+  unfiltered. The grouped item is the cheapest size's normal product payload plus
+  `sizes` (every size, by price, then size label, then name); an ungrouped item has no
+  `sizes` key. Category counts use `StorefrontSizeGroupCatalog::DISH_COUNT_SQL` (also
+  the listing cap's slot count) only with the flag.
+- Compatibility: without the flag the response is unchanged apart from the extra
+  `variant_group` field, so older cached web bundles keep their flat list. `ids=` (cart
+  repricing, live featured) always returns flat rows, even with the flag. The landing
+  endpoint's featured products stay per size.
 - `GET /storefront/{store_slug}/logo` (A-456, 2026-12-05): the store logo as image bytes, for the
   storefront's tab icon and `og:image`. Logos are stored as base64 data URIs (`stores.logo_url`,
   `storefronts.logo_url`), which a crawler cannot fetch. `StorefrontLogo` takes the same source as the

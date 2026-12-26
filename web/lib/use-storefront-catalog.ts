@@ -75,6 +75,7 @@ export function useStorefrontCatalog({ storeSlug, initialData, initialQuery, bra
           category: category ?? undefined,
           branch,
           per_page: CATALOG_PAGE_SIZE,
+          group: "sizes",
         });
         if (request !== latestRequest.current) return;
         if (!res) throw new Error("Store unavailable");

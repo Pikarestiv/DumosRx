@@ -100,6 +100,7 @@ class StorefrontController extends Controller
             new OA\Parameter(name: 'q', in: 'query', required: false, schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'category', in: 'query', required: false, schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'ids', in: 'query', required: false, description: 'Comma-separated product ids (at most 100): returns only those that are listed online, so a cart can be re-priced however far down the catalog its items sit', schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'group', in: 'query', required: false, description: 'sizes: one item per size group (variant_group) carrying its sizes, pages and category counts by dish; ignored when ids is given', schema: new OA\Schema(type: 'string', enum: ['sizes'])),
             new OA\Parameter(name: 'branch', in: 'query', required: false, schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'page', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(name: 'per_page', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
@@ -118,12 +119,14 @@ class StorefrontController extends Controller
         [$storefront, $branch, $entitlements] = $resolved;
 
         $rawPerPage = $request->input('per_page', StorefrontCatalogService::PER_PAGE);
+        $groupSizes = $request->input('group') === 'sizes';
         $paginated = $this->catalogService->paginateProducts(
             $branch,
             $this->scalarString($request, 'q'),
             $this->scalarString($request, 'category'),
             is_scalar($rawPerPage) ? (int) $rawPerPage : StorefrontCatalogService::PER_PAGE,
             $this->catalogService->parseRequestedIds($request->input('ids')),
+            $groupSizes,
         );
 
         $branchData = [
@@ -134,7 +137,7 @@ class StorefrontController extends Controller
         ];
 
         return StorefrontProductResource::collection($paginated)->additional([
-            'categories' => $this->catalogService->getStoreCategories($branch),
+            'categories' => $this->catalogService->getStoreCategories($branch, $groupSizes),
             'store' => $branchData,
             'selected_branch' => $branchData,
             'branches' => $this->presenter->branchSummaries($storefront, $this->catalogService->getStorefrontBranches($storefront), detailed: false),

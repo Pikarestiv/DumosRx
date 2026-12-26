@@ -39,7 +39,7 @@ export default async function StorefrontCatalogPage({
 
   const [data, initialCatalog] = await Promise.all([
     getStorefrontData(store_slug),
-    getStorefrontProducts(store_slug, { page: 1 }),
+    getStorefrontProducts(store_slug, { page: 1, group: "sizes" }),
   ]);
 
   if (!data) {

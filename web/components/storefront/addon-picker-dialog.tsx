@@ -15,7 +15,9 @@ import {
 } from "@/components/ui/dialog";
 import type { CartAddonItem } from "@/lib/store/use-cart-store";
 import { toDisplayTitle } from "@/lib/storefront-display";
-import type { StorefrontAddonOption } from "@/lib/types/storefront";
+import { isOrderableSize } from "@/lib/storefront-product";
+import type { StorefrontAddonOption, StorefrontProduct } from "@/lib/types/storefront";
+import { cn } from "@/lib/utils";
 
 interface AddonPickerDialogProps {
   open: boolean;
@@ -25,7 +27,8 @@ interface AddonPickerDialogProps {
   unitPrice: number;
   addons: StorefrontAddonOption[];
   currency?: string | null;
-  onConfirm: (selectedAddons: CartAddonItem[], quantity: number) => void;
+  sizes?: StorefrontProduct[];
+  onConfirm: (selectedAddons: CartAddonItem[], quantity: number, size?: StorefrontProduct) => void;
 }
 
 export function AddonPickerDialog({
@@ -34,36 +37,39 @@ export function AddonPickerDialog({
   productId,
   displayName,
   unitPrice,
-  addons,
+  addons: fixedAddons,
   currency,
+  sizes,
   onConfirm,
 }: AddonPickerDialogProps) {
   const { t, money } = useStorefrontI18n();
   const sessionKey = `${open}:${productId}`;
+  const fresh = { key: sessionKey, quantity: 1, counts: {}, sizeId: null };
   const [state, setState] = useState<{
     key: string;
     quantity: number;
     counts: Record<string, number>;
-  }>({ key: sessionKey, quantity: 1, counts: {} });
+    sizeId: string | null;
+  }>(fresh);
 
-  const active = state.key === sessionKey ? state : { key: sessionKey, quantity: 1, counts: {} };
+  const active = state.key === sessionKey ? state : fresh;
   const countsMap = new Map(Object.entries(active.counts));
+  const chosenSize = sizes?.find((size) => size.id === active.sizeId);
+  const addons = sizes ? (chosenSize?.addons ?? []) : fixedAddons;
+  const basePrice = sizes ? Number(chosenSize?.selling_price ?? 0) : unitPrice;
+  const needsSize = Boolean(sizes) && !chosenSize;
 
   const setAddonCount = (addonId: string, delta: number) => {
     const current = countsMap.get(addonId) ?? 0;
     const next = Math.max(0, current + delta);
     const updated = new Map(countsMap);
     updated.set(addonId, next);
-    setState({
-      key: sessionKey,
-      quantity: active.quantity,
-      counts: Object.fromEntries(updated),
-    });
+    setState({ ...active, counts: Object.fromEntries(updated) });
   };
 
   const setQuantity = (next: number) => {
     if (next < 1) return;
-    setState({ key: sessionKey, quantity: next, counts: active.counts });
+    setState({ ...active, quantity: next });
   };
 
   const addonsPerUnit = addons.reduce((sum, addon) => {
@@ -71,9 +77,10 @@ export function AddonPickerDialog({
     const effectivePrice = Number(addon.effective_price);
     return perUnit > 0 ? sum + effectivePrice * perUnit : sum;
   }, 0);
-  const total = (unitPrice + addonsPerUnit) * active.quantity;
+  const total = (basePrice + addonsPerUnit) * active.quantity;
 
   const handleConfirm = () => {
+    if (needsSize) return;
     const selected: CartAddonItem[] = [];
     for (const addon of addons) {
       const perUnitQuantity = countsMap.get(addon.id) ?? 0;
@@ -85,7 +92,7 @@ export function AddonPickerDialog({
         perUnitQuantity,
       });
     }
-    onConfirm(selected, active.quantity);
+    onConfirm(selected, active.quantity, chosenSize);
     onOpenChange(false);
   };
 
@@ -98,6 +105,30 @@ export function AddonPickerDialog({
         </DialogHeader>
 
         <div className="space-y-3 py-1">
+          {sizes ? (
+            <div role="radiogroup" aria-label={t("sizes.label")} className="flex flex-wrap gap-2 border-b pb-3">
+              {sizes.map((size) => {
+                const checked = size.id === active.sizeId;
+                return (
+                  <button
+                    key={size.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    disabled={!isOrderableSize(size)}
+                    onClick={() => setState({ ...active, sizeId: size.id })}
+                    className={cn(
+                      "flex min-h-11 flex-col items-start rounded-xl border px-3 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-40",
+                      checked ? "border-current font-semibold" : "border-slate-200 dark:border-slate-800",
+                    )}
+                  >
+                    <span className="text-sm leading-snug">{toDisplayTitle(size.strength?.trim() || size.name)}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{money(Number(size.selling_price), currency)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           {addons.map((addon) => {
             const label = toDisplayTitle(addon.name);
             const selectable = addon.is_available && addon.in_stock;
@@ -177,8 +208,8 @@ export function AddonPickerDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("addons.cancel")}
           </Button>
-          <Button type="button" onClick={handleConfirm}>
-            {t("addons.confirm", { total: money(total, currency) })}
+          <Button type="button" onClick={handleConfirm} disabled={needsSize}>
+            {needsSize ? t("sizes.choose") : t("addons.confirm", { total: money(total, currency) })}
           </Button>
         </DialogFooter>
       </DialogContent>

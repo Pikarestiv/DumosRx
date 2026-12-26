@@ -20,6 +20,15 @@ describe("storefront ProductCard image", () => {
     expect(img.getAttribute("height")).toBe("512");
   });
 
+  it("keeps the image tile a fixed 4:3 box so a portrait photo cannot stretch the card", () => {
+    render(<ProductCard product={{ ...base, image_url: IMAGE }} storeSlug="s" />);
+
+    const img = screen.getByRole("img", { name: "Paracetamol 500MG" });
+    const tile = img.parentElement as HTMLElement;
+    expect(tile.className.split(" ")).toEqual(expect.arrayContaining(["relative", "aspect-[4/3]", "overflow-hidden"]));
+    expect(img.className.split(" ")).toEqual(expect.arrayContaining(["absolute", "inset-0", "object-contain"]));
+  });
+
   it("renders no image for a product without one, including older API responses that omit the field", () => {
     render(<ProductCard product={{ ...base, image_url: null }} storeSlug="s" />);
     render(<ProductCard product={base} storeSlug="s" />);

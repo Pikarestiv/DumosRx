@@ -223,7 +223,9 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   - **Product card** (`product-card.tsx`): a 4:3 `CategoryTile` (tint hashed
     from the category name over the accent, line icon by keyword in
     `lib/storefront-categories.ts`, neutral box when nothing matches; renders
-    `product.image` instead once the API sends one), name (with `product.strength`
+    `product.image` instead once the API sends one, absolutely positioned
+    `object-contain` inside a `relative overflow-hidden` 4:3 box so a portrait
+    photo cannot make the tile taller than its neighbours), name (with `product.strength`
     size/portion shown when present via `formatProductDisplayName` / size label), price in the preset's
     price font, a stock/availability hint (`productAvailability()` / `stockHint()`: `"Temporarily unavailable"` when `is_available === false` disabling the add button; when available and `track_stock === false` shows available without a stock count; otherwise `"In stock"`, `"Only N left"` at 5 or fewer, `"Out of stock"` disabling the add button) and one 44px "+" button
     labelled "Add to cart: {name}". A price of 0 or missing reads "Price on

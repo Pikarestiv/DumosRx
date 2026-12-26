@@ -5,13 +5,13 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { AddonPickerDialog } from "@/components/storefront/addon-picker-dialog";
-
+import { AskPriceLink } from "@/components/storefront/ask-price-link";
 import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provider";
 import { CategoryTile } from "@/components/storefront/category-tile";
 import { useCart, type CartAddonItem } from "@/lib/store/use-cart-store";
 import { toDisplayTitle } from "@/lib/storefront-display";
-import { isPriceOnRequest, nameWithSize, phoneLink, stockHint, whatsappLink, type StockHint } from "@/lib/storefront-product";
-import { ADD_BUTTON, CARD_SURFACE, FOCUS_RING, PRICE_FONT } from "@/lib/storefront-styles";
+import { isPriceOnRequest, nameWithSize, stockHint, stockHintLabel } from "@/lib/storefront-product";
+import { ADD_BUTTON, CARD_SURFACE, PRICE_FONT, STOCK_HINT_STYLE } from "@/lib/storefront-styles";
 import type { StorefrontProduct } from "@/lib/types/storefront";
 import { cn } from "@/lib/utils";
 
@@ -25,30 +25,13 @@ interface ProductCardProps {
   className?: string;
 }
 
-const HINT_STYLE: Record<StockHint["kind"], string> = {
-  in: "text-emerald-700",
-  low: "text-amber-700",
-  out: "text-slate-600",
-  unknown: "",
-};
-
 export function ProductCard({ product, storeSlug, currency, whatsapp, phone, storeType, className }: ProductCardProps) {
   const { t, money } = useStorefrontI18n();
   const cart = useCart(storeSlug);
-  const isRestaurant = storeType === "restaurant";
-  const hintLabel = (hint: StockHint): string => {
-    if (hint.kind === "in") return t(isRestaurant ? "stock.in.restaurant" : "stock.in");
-    if (hint.kind === "low") return t("stock.low", { count: hint.left });
-    if (hint.kind === "out" && isRestaurant) return t("stock.out.restaurant");
-    if (hint.kind === "out") return t(product.is_available === false ? "stock.unavailable" : "stock.out");
-    return "";
-  };
   const displayName = nameWithSize(toDisplayTitle(product.name), product.strength, storeType);
   const price = parseFloat(String(product.selling_price));
   const onRequest = isPriceOnRequest(product.selling_price);
   const hint = stockHint(product);
-  const askLink = onRequest ? whatsappLink(whatsapp, t("card.askMessage", { name: displayName })) : null;
-  const callLink = onRequest && !askLink ? phoneLink(phone) : null;
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const addons = product.addons ?? [];
@@ -89,20 +72,11 @@ export function ProductCard({ product, storeSlug, currency, whatsapp, phone, sto
               {onRequest ? t("card.priceOnRequest") : money(price, currency)}
             </p>
             {!onRequest && hint.kind !== "unknown" && (
-              <p className={cn("text-xs", HINT_STYLE[hint.kind])}>{hintLabel(hint)}</p>
+              <p className={cn("text-xs", STOCK_HINT_STYLE[hint.kind])}>{stockHintLabel(t, hint, storeType, product.is_available === false)}</p>
             )}
           </div>
           {onRequest ? (
-            (askLink || callLink) && (
-              <a
-                href={askLink ?? callLink ?? undefined}
-                {...(askLink ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                aria-label={t(askLink ? "card.ask.aria" : "card.call.aria", { name: displayName })}
-                className={cn("inline-flex min-h-11 items-center rounded-[var(--sf-button-radius)] border border-current px-4 text-sm font-medium", FOCUS_RING)}
-              >
-                {t(askLink ? "card.ask" : "card.call")}
-              </a>
-            )
+            <AskPriceLink name={displayName} whatsapp={whatsapp} phone={phone} />
           ) : (
             <button
               type="button"

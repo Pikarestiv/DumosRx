@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Minus, Plus } from "lucide-react";
 
 import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provider";
@@ -15,9 +15,16 @@ import {
 } from "@/components/ui/dialog";
 import type { CartAddonItem } from "@/lib/store/use-cart-store";
 import { toDisplayTitle } from "@/lib/storefront-display";
-import { isOrderableSize } from "@/lib/storefront-product";
+import { isOrderableSize, isPriceOnRequest } from "@/lib/storefront-product";
 import type { StorefrontAddonOption, StorefrontProduct } from "@/lib/types/storefront";
 import { cn } from "@/lib/utils";
+
+const ARROW_STEPS = new Map([
+  ["ArrowRight", 1],
+  ["ArrowDown", 1],
+  ["ArrowLeft", -1],
+  ["ArrowUp", -1],
+]);
 
 interface AddonPickerDialogProps {
   open: boolean;
@@ -54,7 +61,9 @@ export function AddonPickerDialog({
 
   const active = state.key === sessionKey ? state : fresh;
   const countsMap = new Map(Object.entries(active.counts));
-  const chosenSize = sizes?.find((size) => size.id === active.sizeId);
+  const orderableSizes = sizes?.filter(isOrderableSize) ?? [];
+  const chosenSize = orderableSizes.find((size) => size.id === active.sizeId);
+  const focusableSizeId = chosenSize?.id ?? orderableSizes[0]?.id;
   const addons = sizes ? (chosenSize?.addons ?? []) : fixedAddons;
   const basePrice = sizes ? Number(chosenSize?.selling_price ?? 0) : unitPrice;
   const needsSize = Boolean(sizes) && !chosenSize;
@@ -65,6 +74,18 @@ export function AddonPickerDialog({
     const updated = new Map(countsMap);
     updated.set(addonId, next);
     setState({ ...active, counts: Object.fromEntries(updated) });
+  };
+
+  const moveSize = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = ARROW_STEPS.get(event.key);
+    const count = orderableSizes.length;
+    if (count === 0 || (step === undefined && event.key !== "Home" && event.key !== "End")) return;
+    event.preventDefault();
+    const current = orderableSizes.findIndex((size) => size.id === focusableSizeId);
+    const index = event.key === "Home" ? 0 : event.key === "End" ? count - 1 : (current + (step ?? 0) + count) % count;
+    const next = orderableSizes[index];
+    setState({ ...active, sizeId: next.id });
+    event.currentTarget.querySelector<HTMLElement>(`[data-size-id="${CSS.escape(next.id)}"]`)?.focus();
   };
 
   const setQuantity = (next: number) => {
@@ -100,21 +121,25 @@ export function AddonPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("addons.dialog.title", { name: displayName })}</DialogTitle>
-          <DialogDescription>{t("addons.dialog.subtitle")}</DialogDescription>
+          <DialogTitle>{t(sizes && addons.length === 0 ? "sizes.dialog.title" : "addons.dialog.title", { name: displayName })}</DialogTitle>
+          <DialogDescription>
+            {t(needsSize ? "sizes.dialog.pickSize" : sizes && addons.length === 0 ? "sizes.dialog.noExtras" : "addons.dialog.subtitle")}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-1">
           {sizes ? (
-            <div role="radiogroup" aria-label={t("sizes.label")} className="flex flex-wrap gap-2 border-b pb-3">
+            <div role="radiogroup" aria-label={t("sizes.label")} onKeyDown={moveSize} className="flex flex-wrap gap-2 border-b pb-3">
               {sizes.map((size) => {
-                const checked = size.id === active.sizeId;
+                const checked = size.id === chosenSize?.id;
                 return (
                   <button
                     key={size.id}
                     type="button"
                     role="radio"
                     aria-checked={checked}
+                    data-size-id={size.id}
+                    tabIndex={size.id === focusableSizeId ? 0 : -1}
                     disabled={!isOrderableSize(size)}
                     onClick={() => setState({ ...active, sizeId: size.id })}
                     className={cn(
@@ -123,7 +148,9 @@ export function AddonPickerDialog({
                     )}
                   >
                     <span className="text-sm leading-snug">{toDisplayTitle(size.strength?.trim() || size.name)}</span>
-                    <span className="text-xs text-muted-foreground tabular-nums">{money(Number(size.selling_price), currency)}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {isPriceOnRequest(size.selling_price) ? t("card.priceOnRequest") : money(Number(size.selling_price), currency)}
+                    </span>
                   </button>
                 );
               })}

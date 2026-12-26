@@ -121,7 +121,7 @@ export function StorefrontCatalogView({ storeSlug, currency, whatsapp, phone, st
           <div className={`grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 ${refreshing ? "opacity-60" : ""}`}>
             {items.map((product) => (
               product.sizes?.length ? (
-                <SizeGroupCard key={product.id} product={product} storeSlug={storeSlug} currency={currency} storeType={storeType} />
+                <SizeGroupCard key={product.id} product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
               ) : (
                 <ProductCard key={product.id} product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
               )

@@ -67,7 +67,7 @@ export function CategoryTile({ category, image, alt, productName }: CategoryTile
 
   if (image && failedImage !== image) {
     return (
-      <div className="aspect-[4/3] w-full" style={{ background: categoryTint(category ?? "") }}>
+      <div className="relative aspect-[4/3] w-full overflow-hidden" style={{ background: categoryTint(category ?? "") }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- static export arbitrary data URI */}
         <img
           src={image}
@@ -77,7 +77,7 @@ export function CategoryTile({ category, image, alt, productName }: CategoryTile
           loading="lazy"
           decoding="async"
           onError={() => setFailedImage(image)}
-          className="h-full w-full object-contain"
+          className="absolute inset-0 h-full w-full object-contain"
         />
       </div>
     );

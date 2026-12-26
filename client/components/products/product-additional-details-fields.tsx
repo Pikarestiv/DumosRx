@@ -8,6 +8,8 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { toast } from "sonner";
+import { useMemo } from "react";
+import { useProductList } from "@/lib/hooks/use-product-list";
 import { useStore } from "@/lib/context/store-context";
 import { ProductBarcodeField } from "./product-barcode-field";
 import { NafdacNumberField } from "./nafdac-number-field";
@@ -52,6 +54,11 @@ export function ProductAdditionalDetailsFields({
 }: Props) {
   const { canUseEcommerce, getUpgradeMessage } = useFeatureGate();
   const { storeType } = useStore();
+  const { data: catalog = [] } = useProductList();
+  const groupNames = useMemo(
+    () => Array.from(new Set(catalog.map((p) => p.variant_group?.trim()).filter((g): g is string => Boolean(g)))).sort(),
+    [catalog],
+  );
   const status = [
     filledCount > 0 ? `${filledCount} filled` : null,
     formData.barcode?.trim() ? "Barcode added" : null,
@@ -113,15 +120,16 @@ export function ProductAdditionalDetailsFields({
         {SIZE_GROUP_STORE_TYPES.has(storeType ?? "") && (
           <div className="space-y-1.5">
             <Label htmlFor="variantGroup">A size of which {t("product").toLowerCase()}?</Label>
-            <Input
+            <SearchableInput
               id="variantGroup"
+              options={groupNames}
               value={formData.variantGroup || ""}
-              onChange={(e) => onInputChange("variantGroup", e.target.value)}
+              onValueChange={(val) => onInputChange("variantGroup", val)}
               placeholder="e.g. Margherita"
             />
             <p className="text-sm leading-snug text-muted-foreground">
-              {t("products")} with the same group name show as sizes of one {t("product").toLowerCase()} and use one
-              online listing.
+              Type the {t("product").toLowerCase()} name, e.g. Margherita, or pick an existing one. Items with the same
+              name show as sizes of one {t("product").toLowerCase()} and use one online listing.
             </p>
           </div>
         )}

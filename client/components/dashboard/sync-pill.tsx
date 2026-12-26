@@ -20,7 +20,7 @@ const PILL_TONE: Record<HeadlineTone, { surface: string; icon: string }> = {
   amber: { surface: "border-amber-500/50 bg-amber-500/10", icon: "text-amber-500" },
   grey: { surface: "border-muted-foreground/30 bg-sidebar-accent/5", icon: "text-muted-foreground" },
   blue: { surface: "border-blue-500/50 bg-blue-500/10", icon: "text-blue-500" },
-  emerald: { surface: "border-emerald-500/50 bg-sidebar-accent/5", icon: "text-emerald-500" },
+  emerald: { surface: "border-emerald-500/50 bg-emerald-500/10", icon: "text-emerald-500" },
 };
 
 export function SyncPill({

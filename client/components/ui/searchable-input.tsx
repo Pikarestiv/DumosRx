@@ -153,7 +153,7 @@ export function SearchableInput({ options, value, onValueChange, onEscapeKey, on
         "min-w-[180px] bg-popover text-popover-foreground shadow-xl rounded-md border border-border outline-none animate-in fade-in-0 zoom-in-95 overflow-hidden",
         disablePortal
           ? "absolute left-0 right-0 top-full mt-1 z-50 w-full"
-          : "fixed z-[999] w-max max-w-xs",
+          : "fixed z-[999] w-max max-w-xs pointer-events-auto",
       )}
       style={
         disablePortal

@@ -255,7 +255,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "restaurant-made-to-order-items",
     title: "Set up items you do not count in stock",
     description:
-      "In any non-pharmacy store, choose the not-counted option under Stock, worded Not counted, Made to order in Fashion or Made fresh in Restaurants (restaurants start there), add an optional estimated cost to see the profit per sale, and share one online slot with size groups.",
+      "In any non-pharmacy store, choose the not-counted option under Stock, worded Not counted, Made to order in Fashion or Made fresh in Restaurants (restaurants start there), add an optional estimated cost to see the profit per sale, and share one online slot with size groups (type the dish name in 'A size of which menu item?' on every size; existing names are suggested).",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",

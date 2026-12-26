@@ -14,6 +14,7 @@ const PILL =
 const ICON = "w-3 h-3 shrink-0";
 
 function shelfStatus(item: CartItem): string | null {
+  if (item.track_stock === false) return null;
   const stock = item.stock ?? 0;
   if (item.quantity <= stock) return null;
   return stock <= 0 ? "Out of stock" : `${item.quantity - stock} short`;

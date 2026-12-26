@@ -33,7 +33,7 @@ class StorefrontListingCap
     public function listedCount(string $storeId): int
     {
         return (int) $this->listedSellable($storeId)
-            ->selectRaw('COUNT(DISTINCT CASE WHEN variant_group IS NULL THEN id END) + COUNT(DISTINCT variant_group) AS slots')
+            ->selectRaw(StorefrontSizeGroupCatalog::DISH_COUNT_SQL.' AS slots')
             ->value('slots');
     }
 

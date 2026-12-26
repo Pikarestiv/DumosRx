@@ -37,6 +37,7 @@ class StorefrontCatalogService
     public function __construct(
         private readonly StorefrontEntitlements $entitlements,
         private readonly StorefrontBranchSlugs $branchSlugs,
+        private readonly StorefrontSizeGroupCatalog $sizeGroups,
     ) {}
 
     public function storefrontEnabled(Store $store): bool
@@ -205,6 +206,7 @@ class StorefrontCatalogService
     }
 
     /**
+     * @param  array<int, string>|null  $ids
      * @return LengthAwarePaginator<int, Product>
      */
     public function paginateProducts(
@@ -213,8 +215,10 @@ class StorefrontCatalogService
         ?string $categoryId = null,
         int $perPage = self::PER_PAGE,
         ?array $ids = null,
+        bool $groupSizes = false,
     ): LengthAwarePaginator {
-        $query = $this->withActiveAddons($this->storeProducts($store), $store)->withStockAt($store->id);
+        $perPage = max(1, min(100, $perPage));
+        $query = $this->storeProducts($store);
 
         if ($ids !== null) {
             $query->whereIn('products.id', $ids);
@@ -225,7 +229,8 @@ class StorefrontCatalogService
             $query->where(function (Builder $q) use ($term) {
                 $q->where('name', 'LIKE', $term)
                     ->orWhere('generic_name', 'LIKE', $term)
-                    ->orWhere('barcode', 'LIKE', $term);
+                    ->orWhere('barcode', 'LIKE', $term)
+                    ->orWhere('variant_group', 'LIKE', $term);
             });
         }
 
@@ -233,21 +238,28 @@ class StorefrontCatalogService
             $query->where('category_id', $categoryId);
         }
 
-        return $query->inStockFirstAt($store->id)
+        if ($groupSizes && $ids === null) {
+            $sizes = $this->withActiveAddons($this->storeProducts($store), $store)->withStockAt($store->id);
+
+            return $this->sizeGroups->paginate($query, $sizes, $store->id, $perPage);
+        }
+
+        return $this->withActiveAddons($query, $store)->withStockAt($store->id)
+            ->inStockFirstAt($store->id)
             ->orderBy('name')
-            ->paginate(max(1, min(100, $perPage)));
+            ->paginate($perPage);
     }
 
     /**
-     * Categories with at least one public online product on this store.
+     * Categories with at least one public online product on this store, counted per dish when sizes are grouped.
      *
      * @return Collection<int, array{id: string, name: string, count: int}>
      */
-    public function getStoreCategories(Store $store): Collection
+    public function getStoreCategories(Store $store, bool $groupSizes = false): Collection
     {
         $categoryIds = $this->storeProducts($store)
             ->whereNotNull('category_id')
-            ->selectRaw('category_id, count(*) as product_count')
+            ->selectRaw('category_id, '.($groupSizes ? StorefrontSizeGroupCatalog::DISH_COUNT_SQL : 'count(*)').' as product_count')
             ->groupBy('category_id')
             ->pluck('product_count', 'category_id');
 

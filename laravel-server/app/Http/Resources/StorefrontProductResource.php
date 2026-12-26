@@ -46,6 +46,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'image_url', type: 'string', nullable: true, description: 'Public CDN URL of the product image; null when the product has none or product images are not configured.'),
         new OA\Property(property: 'category', type: 'string', nullable: true),
         new OA\Property(property: 'addons', type: 'array', items: new OA\Items(type: 'object')),
+        new OA\Property(property: 'variant_group', type: 'string', nullable: true, description: 'Size group shared by every size of one dish; null when the product stands alone'),
+        new OA\Property(property: 'sizes', type: 'array', description: 'Only with ?group=sizes, on a size group: every listed size, cheapest first', items: new OA\Items(ref: '#/components/schemas/StorefrontProduct')),
     ],
     type: 'object',
 )]
@@ -77,6 +79,8 @@ class StorefrontProductResource extends JsonResource
                 ? ['id' => $product->category->id, 'name' => $product->category->name]
                 : null),
             'addons' => $this->whenLoaded('addonLinks', fn () => $this->addonOptions($product)),
+            'variant_group' => $product->variant_group,
+            'sizes' => $this->whenLoaded('sizes', fn () => self::collection($product->getRelation('sizes'))),
         ];
     }
 

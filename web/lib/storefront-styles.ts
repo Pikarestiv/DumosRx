@@ -13,6 +13,13 @@ export const SECONDARY_BUTTON = `${BUTTON_BASE} border-current/40 bg-transparent
 export const ADD_BUTTON =
   `inline-flex h-11 w-11 shrink-0 items-center justify-center border rounded-[var(--sf-button-radius)] [background:var(--sf-add-bg)] [color:var(--sf-add-fg)] [border-color:var(--sf-add-border)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`;
 
+export const STOCK_HINT_STYLE = {
+  in: "text-emerald-700",
+  low: "text-amber-700",
+  out: "text-slate-600",
+  unknown: "",
+} as const;
+
 export const CARD_SURFACE = "overflow-hidden border border-black/10 bg-white rounded-[var(--sf-card-radius)]";
 
 export const categoryChip = (selected: boolean) =>

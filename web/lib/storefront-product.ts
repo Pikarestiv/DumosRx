@@ -1,3 +1,4 @@
+import type { MessageKey, MessageVars } from "@/lib/storefront-i18n";
 import type { StorefrontProduct } from "@/lib/types/storefront";
 
 export const LOW_STOCK_THRESHOLD = 5;
@@ -22,9 +23,27 @@ export function stockHint(product: Pick<StorefrontProduct, "stock_quantity" | "i
   return inStock ? { kind: "in" } : { kind: "unknown" };
 }
 
+export function stockHintLabel(
+  t: (key: MessageKey, vars?: MessageVars) => string,
+  hint: StockHint,
+  storeType: string | null | undefined,
+  unavailable: boolean,
+): string {
+  const isRestaurant = storeType === "restaurant";
+  if (hint.kind === "in") return t(isRestaurant ? "stock.in.restaurant" : "stock.in");
+  if (hint.kind === "low") return t("stock.low", { count: hint.left });
+  if (hint.kind === "out" && isRestaurant) return t("stock.out.restaurant");
+  if (hint.kind === "out") return t(unavailable ? "stock.unavailable" : "stock.out");
+  return "";
+}
+
 export function isPriceOnRequest(price: string | number | null | undefined): boolean {
   const amount = typeof price === "number" ? price : parseFloat(String(price ?? ""));
   return !Number.isFinite(amount) || amount <= 0;
+}
+
+export function isOrderableSize(size: StorefrontProduct): boolean {
+  return stockHint(size).kind !== "out" && !isPriceOnRequest(size.selling_price);
 }
 
 export function whatsappLink(number: string | null | undefined, message?: string): string | null {
@@ -42,5 +61,6 @@ export function withoutStock(product: StorefrontProduct): StorefrontProduct {
   const rest = { ...product };
   delete rest.stock_quantity;
   delete rest.in_stock;
+  if (rest.sizes) rest.sizes = rest.sizes.map(withoutStock);
   return rest;
 }

@@ -211,11 +211,11 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
   - Add a per-product on-demand image action: real candidate lookup (Open Food/Beauty Facts, stock APIs, or image search APIs—not raw HF text-to-image for regulated pharmacy packs) with owner preview-before-save, plus optional HF image generation for unbranded restaurant/custom items. Hold off on catalog-wide batch auto-fill for now.
 - **Effort:** ~3–5 days (excluding R2 image curation). Idea only.
 
-### Restaurant Menu Items — Phase 2 (Size Picker) (updated 2026-12-05)
+### Restaurant Menu Items — Phase 2 (Size Picker) (updated 2026-12-26)
 
 - **Shipped (Phases 1A & 1B):** `restaurant` store type, untracked menu items (`track_stock = 0`), POS Sold-out toggle (`is_available`), `variant_group` size-group slot sharing, `sale_items.product_name` snapshot, unknown-profit handling (`DEC-010`), plus Phase 1B linked add-ons (`product_addons` sync, `is_addon` activation & standalone refusal, POS/storefront add-on pickers with `per_unit_quantity`, `parent_line_id` nesting, `return_items.sale_item_id` paired partial returns & cumulative refund caps, `DEC-011`).
 - **Remaining to build:**
-  - **Phase 2 (Size Picker):** grouped size-picker modal/selector over `variant_group` rows on the storefront and POS.
+  - **Phase 2 (Size Picker):** the storefront menu shipped 2026-12-26 (one card per size group with size chips and a size-aware picker; `docs/superpowers/specs/2026-12-26-storefront-size-group-cards-design.md`). Still to build: the POS size picker, and grouping the storefront home page's featured products, which still show one card per size.
 
 ### Multi-Branch Staff Login Disambiguation *(To Investigate, raised 2026-11-28)*
 

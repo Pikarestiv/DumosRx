@@ -27,6 +27,10 @@ export function isPriceOnRequest(price: string | number | null | undefined): boo
   return !Number.isFinite(amount) || amount <= 0;
 }
 
+export function isOrderableSize(size: StorefrontProduct): boolean {
+  return stockHint(size).kind !== "out" && !isPriceOnRequest(size.selling_price);
+}
+
 export function whatsappLink(number: string | null | undefined, message?: string): string | null {
   const digits = (number ?? "").replace(/\D/g, "");
   if (digits === "") return null;
@@ -42,5 +46,6 @@ export function withoutStock(product: StorefrontProduct): StorefrontProduct {
   const rest = { ...product };
   delete rest.stock_quantity;
   delete rest.in_stock;
+  if (rest.sizes) rest.sizes = rest.sizes.map(withoutStock);
   return rest;
 }

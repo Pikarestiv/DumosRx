@@ -27,4 +27,6 @@ export interface StorefrontProduct {
   image?: string | null;
   image_url?: string | null;
   addons?: StorefrontAddonOption[];
+  variant_group?: string | null;
+  sizes?: StorefrontProduct[];
 }

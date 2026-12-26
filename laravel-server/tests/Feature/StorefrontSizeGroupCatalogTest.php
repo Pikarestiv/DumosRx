@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductAddon;
 use App\Models\StockBatch;
 use App\Models\Store;
 use App\Models\SystemConfig;
@@ -188,5 +189,95 @@ class StorefrontSizeGroupCatalogTest extends TestCase
         $this->assertSame(2, $res->json('meta.total'));
         $this->assertEqualsCanonicalizing([$sizes['Large']->id, $sizes['Mini']->id], collect($res->json('data'))->pluck('id')->all());
         $this->assertTrue(collect($res->json('data'))->every(fn (array $item) => ! array_key_exists('sizes', $item)));
+    }
+
+    private function batch(Product $product, float $quantity, ?string $storeId): void
+    {
+        StockBatch::create([
+            'product_id' => $product->id, 'user_id' => $this->owner->id, 'store_id' => $storeId,
+            'batch_number' => 'B-'.Str::random(6), 'quantity' => $quantity, 'cost_price' => 50, 'expiry_date' => now()->addYear(),
+        ]);
+    }
+
+    public function test_dish_stock_sums_only_this_branch_and_shared_batches_so_ordering_ignores_other_branches(): void
+    {
+        $otherBranch = Store::create([
+            'user_id' => $this->owner->id, 'name' => 'Annex', 'device_id' => 'DEV-annex', 'status' => 'Active', 'online_store_enabled' => true,
+        ]);
+        $stew = $this->product('Aardvark Stew', ['track_stock' => true, 'store_id' => null]);
+        $sizes = $this->pizza(['track_stock' => true]);
+        $hidden = $this->product('Hidden Soup', ['track_stock' => true, 'show_online' => false]);
+        $this->batch($sizes['Large'], 10, $otherBranch->id);
+        $this->batch($hidden, 7, null);
+        $this->batch($stew, 2, null);
+        $zebra = $this->product('Zebra Wrap', ['track_stock' => true]);
+        $this->batch($zebra, 3, $this->store->id);
+
+        $res = $this->getJson(self::URL.'?group=sizes')->assertOk();
+
+        $this->assertSame(['Aardvark Stew', 'Zebra Wrap', 'Chilli Mixed Pizza'], collect($res->json('data'))->pluck('name')->all());
+        $this->assertSame([0, 0, 0], array_map('intval', array_column($res->json('data.2.sizes'), 'stock_quantity')));
+        $this->assertSame(2, (int) $res->json('data.0.stock_quantity'));
+    }
+
+    public function test_a_size_group_literally_named_zero_keeps_its_card_and_sizes(): void
+    {
+        $this->product('Zero Combo', ['strength' => 'Small', 'selling_price' => 1000, 'variant_group' => '0']);
+        $this->product('Zero Combo', ['strength' => 'Large', 'selling_price' => 2000, 'variant_group' => '0']);
+
+        $res = $this->getJson(self::URL.'?group=sizes')->assertOk();
+
+        $this->assertSame(1, $res->json('meta.total'));
+        $this->assertSame('0', $res->json('data.0.variant_group'));
+        $this->assertSame(['Small', 'Large'], array_column($res->json('data.0.sizes'), 'strength'));
+    }
+
+    public function test_groups_that_differ_only_by_accent_keep_every_size_on_the_card_the_database_grouped_them_into(): void
+    {
+        $this->product('Crème Brûlée', ['strength' => 'Small', 'selling_price' => 1000, 'variant_group' => 'crème brûlée']);
+        $this->product('Creme Brulee', ['strength' => 'Large', 'selling_price' => 2000, 'variant_group' => 'creme brulee']);
+
+        $res = $this->getJson(self::URL.'?group=sizes')->assertOk();
+
+        $items = collect($res->json('data'));
+        $this->assertSame($res->json('meta.total'), $items->count());
+        $this->assertSame(['Large', 'Small'], $items->flatMap(fn (array $item) => array_column($item['sizes'], 'strength'))->sort()->values()->all());
+        $this->assertTrue($items->every(fn (array $item) => collect($item['sizes'])->every(fn (array $size) => $size['variant_group'] === $item['variant_group'])));
+    }
+
+    public function test_a_category_filter_matching_one_size_returns_the_whole_dish_with_sizes_from_other_categories(): void
+    {
+        $pizzas = Category::create(['id' => (string) Str::uuid(), 'name' => 'Pizzas']);
+        $specials = Category::create(['id' => (string) Str::uuid(), 'name' => 'Specials']);
+        $this->product('Chilli Mixed Pizza', ['strength' => 'Mini', 'selling_price' => 3000, 'variant_group' => 'chilli mixed pizza', 'category_id' => $pizzas->id]);
+        $this->product('Chilli Mixed Pizza', ['strength' => 'Large', 'selling_price' => 9000, 'variant_group' => 'chilli mixed pizza', 'category_id' => $specials->id]);
+        $this->product('Pepperoni Pizza', ['category_id' => $pizzas->id]);
+
+        $res = $this->getJson(self::URL.'?group=sizes&category='.$specials->id)->assertOk();
+
+        $this->assertSame(1, $res->json('meta.total'));
+        $this->assertSame(['Mini', 'Large'], array_column($res->json('data.0.sizes'), 'strength'));
+        $this->assertEqualsCanonicalizing(
+            [['id' => $pizzas->id, 'name' => 'Pizzas', 'count' => 2], ['id' => $specials->id, 'name' => 'Specials', 'count' => 1]],
+            $res->json('categories'),
+        );
+    }
+
+    public function test_each_nested_size_carries_its_own_active_addons(): void
+    {
+        $sizes = $this->pizza();
+        $cheese = $this->product('Extra Cheese', ['is_addon' => true, 'show_online' => false, 'selling_price' => 500]);
+        ProductAddon::create([
+            'store_id' => $this->store->id, 'parent_product_id' => $sizes['Large']->id, 'addon_product_id' => $cheese->id,
+            'price_override' => '700.00', 'sort_order' => 0, '_version' => 1, '_synced' => false, '_deleted' => false,
+        ]);
+
+        $res = $this->getJson(self::URL.'?group=sizes')->assertOk();
+
+        $bySize = collect($res->json('data.0.sizes'))->keyBy('strength');
+        $this->assertSame([], $bySize['Mini']['addons']);
+        $this->assertSame([], $bySize['Medium']['addons']);
+        $this->assertSame([$cheese->id], array_column($bySize['Large']['addons'], 'id'));
+        $this->assertSame(700, (int) $bySize['Large']['addons'][0]['effective_price']);
     }
 }

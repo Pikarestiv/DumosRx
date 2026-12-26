@@ -14,6 +14,7 @@ use App\Services\Storefront\StorefrontEntitlements;
 use App\Services\Storefront\StorefrontInteractionService;
 use App\Services\Storefront\StorefrontLogo;
 use App\Services\Storefront\StorefrontPresenter;
+use App\Services\Storefront\StorefrontPublishedSlugs;
 use App\Support\StorefrontCheckoutRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,7 +44,7 @@ class StorefrontController extends Controller
     )]
     public function slugs()
     {
-        $slugs = $this->catalogService->getPublishedSlugs();
+        $slugs = app(StorefrontPublishedSlugs::class)->all();
 
         return response()->json([
             'slugs' => $slugs,

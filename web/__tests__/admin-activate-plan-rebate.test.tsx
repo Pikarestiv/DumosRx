@@ -6,7 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
 import { BillingHistoryDialog } from "@/components/admin/stores/store-dialogs";
 import { StoreRecentTransactionsCard } from "@/components/admin/stores/details/store-detail-sections";
+import { checkRebate } from "@/components/admin/activate-plan-rebate-fields";
+import { WorklistPanel } from "@/components/admin/subscriptions/worklist-panel";
 import { useStoreActions } from "@/hooks/use-store-actions";
+import { toast } from "sonner";
 import type { AdminPlanSchedule } from "@/lib/api/admin-hooks-plan-schedule";
 import type { AdminBillingTransaction, AdminStoreSummary } from "@/lib/types/admin";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
@@ -124,6 +127,29 @@ describe("activate plan rebate fields", () => {
     expect(activateBody()).toMatchObject({ start: "after_current", amount: 50000, rebate_amount: 30000, rebate_reason: "Referral rebate" });
   });
 
+  it("tells the admin the owner sees the reason", async () => {
+    renderDialog({ current: null, scheduled: null });
+
+    await screen.findByText("No current plan, so this plan starts now.");
+    expect(screen.getByLabelText("Rebate reason")).toHaveAccessibleDescription("The store owner sees this reason in their Billing history.");
+  });
+
+  it("blocks an oversized or sub-kobo rebate instead of sending it", async () => {
+    const user = userEvent.setup();
+    renderDialog({ current: null, scheduled: null });
+
+    await screen.findByText("No current plan, so this plan starts now.");
+    await user.type(screen.getByPlaceholderText("e.g. 8000"), "50000");
+    await user.type(screen.getByLabelText("Rebate reason"), "Referral discount");
+    await user.type(screen.getByLabelText("Rebate (₦, optional)"), "10000000000");
+    expect(screen.getByRole("button", { name: "Activate Plan" })).toBeDisabled();
+
+    await user.clear(screen.getByLabelText("Rebate (₦, optional)"));
+    await user.type(screen.getByLabelText("Rebate (₦, optional)"), "0.001");
+    expect(screen.getByRole("button", { name: "Activate Plan" })).toBeDisabled();
+    expect(activateBody()).toBeUndefined();
+  });
+
   it("requires a reason once a rebate is entered", async () => {
     const user = userEvent.setup();
     renderDialog({ current: null, scheduled: null });
@@ -172,6 +198,27 @@ describe("activate plan rebate fields", () => {
   });
 });
 
+describe("checkRebate", () => {
+  it("accepts whole naira, kobo and the column maximum", () => {
+    expect(checkRebate("30000", "Referral discount")).toEqual({ valid: true, amount: 30000, reason: "Referral discount", error: null });
+    expect(checkRebate("12500.50", "Loyalty")).toMatchObject({ valid: true, amount: 12500.5 });
+    expect(checkRebate("0.01", "Rounding")).toMatchObject({ valid: true, amount: 0.01 });
+    expect(checkRebate("9999999999.99", "Boundary")).toMatchObject({ valid: true, amount: 9999999999.99 });
+  });
+
+  it("rejects sub-kobo, exponent, negative and oversized values the server would refuse", () => {
+    for (const rebate of ["0.001", "0.005", "12500.505", "1e3", "-1", "abc"]) {
+      expect(checkRebate(rebate, "Reason")).toMatchObject({ valid: false, error: expect.stringMatching(/at most 2 decimal places/) });
+    }
+    expect(checkRebate("10000000000", "Too big")).toMatchObject({ valid: false, error: expect.stringMatching(/at most ₦/) });
+  });
+
+  it("treats a reason of only non-breaking spaces or a byte-order mark as blank", () => {
+    expect(checkRebate("100", " ﻿")).toEqual({ valid: false, error: "Give a reason for the rebate." });
+    expect(checkRebate("", " ")).toEqual({ valid: true, error: null });
+  });
+});
+
 describe("billing history rebate display", () => {
   beforeEach(() => {
     mockRequest.mockReset();
@@ -191,5 +238,38 @@ describe("billing history rebate display", () => {
 
     expect(screen.getByText("Paid ₦50,000 · Rebate ₦30,000 (Referral rebate)")).toBeInTheDocument();
     expect(screen.getAllByText(/Rebate/)).toHaveLength(1);
+  });
+});
+
+describe("subscription worklist activation failure", () => {
+  beforeEach(() => {
+    mockRequest.mockReset();
+    vi.mocked(toast.error).mockClear();
+  });
+
+  it("toasts the server's refusal instead of failing silently", async () => {
+    const user = userEvent.setup();
+    mockRequest.mockImplementation((url: string) => {
+      if (url.startsWith("admin/subscriptions/expiring"))
+        return Promise.resolve({
+          data: [{ user_id: "u1", owner_name: "Ada Okonkwo", email: "ada@example.com", store_id: "s1", store_name: "Ikeja", plan: "pro", is_trial: false, end_date: "2027-01-10" }],
+        });
+      if (url === "admin/users/u1/plan-schedule") return Promise.resolve({ current: null, scheduled: null });
+      if (url === "admin/users/u1/referral-reward-preview")
+        return Promise.resolve({ eligible: false, reason: "This account has no referrer.", referrer_name: null, reward_percentage: 10 });
+      if (url === "admin/users/u1/activate-plan") return Promise.reject(new Error("The rebate reason field is required."));
+      return Promise.resolve({});
+    });
+    render(<WorklistPanel bucket="expiring" days={7} canGrantTrials canNotify={false} />, { wrapper });
+
+    await user.click(await screen.findByRole("button", { name: "Activate plan" }));
+    await screen.findByText("No current plan, so this plan starts now.");
+    await user.type(screen.getByPlaceholderText("e.g. 8000"), "8000");
+    await user.click(screen.getByRole("button", { name: "Activate Plan" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Action Failed", { description: "The rebate reason field is required." }),
+    );
+    expect(screen.getByRole("button", { name: "Activate Plan" })).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ManagesAdminSessionCookie;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\Admin\AdminFleetMetricsService;
+use App\Services\Admin\AdminPlanScheduleService;
 use App\Services\Admin\AdminStoreDetailService;
 use App\Services\Admin\AdminStoreReferrerService;
 use App\Services\Admin\AdminStoreService;
@@ -187,7 +188,7 @@ class AdminStoreController extends AdminBaseController
             new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'Billing history', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 200, description: 'Billing history; each transactions[] row has the /subscription/billing-history row shape, including the ISO-8601 UTC created_at', content: new OA\JsonContent(type: 'object')),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Non-super_admin'),
             new OA\Response(response: 404, description: 'Store not found'),
         ],
@@ -352,6 +353,8 @@ class AdminStoreController extends AdminBaseController
                 new OA\Property(property: 'reference', type: 'string', nullable: true, description: 'Bank reference/note for the transfer'),
                 new OA\Property(property: 'award_referral_reward', type: 'boolean', nullable: true, description: "super_admin only. Award the owner's referrer the standard referral reward on `amount` (see ReferralRewardService). Defaults to false."),
                 new OA\Property(property: 'start', type: 'string', enum: ['now', 'after_current'], nullable: true, description: '`now` (default) replaces the current subscription immediately. `after_current` queues the plan to start when the current subscription (trial or paid) ends, keeping its remaining time. 422 when there is no current subscription, or a plan is already queued.'),
+                new OA\Property(property: 'rebate_amount', type: 'number', nullable: true, description: 'Rebate/discount given on top of the cash in `amount`, in naira. Stored on the payment only: revenue and the referral reward stay on `amount`. 0 or omitted means no rebate.'),
+                new OA\Property(property: 'rebate_reason', type: 'string', maxLength: 120, nullable: true, description: 'Required when rebate_amount > 0; 422 when sent without a positive rebate_amount.'),
             ],
         )),
         responses: [
@@ -374,15 +377,17 @@ class AdminStoreController extends AdminBaseController
             'reference' => 'nullable|string|max:255',
             'award_referral_reward' => 'sometimes|boolean',
             'start' => 'sometimes|nullable|string|in:now,after_current',
+            ...AdminPlanScheduleService::REBATE_RULES,
         ]);
+        $rebate = app(AdminPlanScheduleService::class)->normalizeRebate($validated);
 
         $awardReferralReward = $request->boolean('award_referral_reward');
         if ($awardReferralReward && ! $request->user()->hasRole('super_admin')) {
             return response()->json(['error' => 'Only a super admin can award a referral reward.'], 403);
         }
 
-        return $this->withErrorResponse('Activate Plan', 'Failed to activate plan', function () use ($id, $validated, $awardReferralReward) {
-            $this->adminStoreService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['start'] ?? 'now');
+        return $this->withErrorResponse('Activate Plan', 'Failed to activate plan', function () use ($id, $validated, $awardReferralReward, $rebate) {
+            $this->adminStoreService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['start'] ?? 'now', $rebate);
 
             return response()->json(['message' => 'Plan activated successfully']);
         }, withReason: true);

@@ -1,3 +1,21 @@
+### A-519 — billing history dates were server-formatted `Dec 27, 2026`, with no time and not DD/MM/YYYY
+- **Fixed:** 2026-12-27, server (`PaymentTransaction::toBillingHistoryRow()`, `AdminRevenueService`), client (`components/settings/billing/billing-history.tsx`) and web (`BillingHistoryDialog`, `StoreRecentTransactionsCard`, `RevenueOverview`).
+- **Was:** the only date on a billing row was `created_at->format('M j, Y')`, printed as is by the owner's Billing history and the admin Billing History dialog, Recent Transactions card and Revenue overview, so it broke the house date rule and two payments on one day could not be told apart.
+- **Now:** every row also carries `created_at` as an ISO-8601 UTC instant (additive; `date` stays for old clients), rendered with `formatDateSafe(created_at, "dd/MM/yyyy HH:mm", date)`, which falls back to the old string when an older server omits it. Retire `date` once no shipped client reads it.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminStoreBillingHistoryTest.php` (all four endpoints), `client/__tests__/billing-history-rebate.test.tsx`, `web/__tests__/admin-billing-history-dates.test.tsx`.
+
+### A-486 — the listing trimmer counted accent variants of one size group as separate slots
+- **Fixed:** 2026-12-27, server (`StorefrontListingTrimmer::rankedGroups()`).
+- **Was:** the trimmer grouped in PHP by the exact `variant_group` string, while `StorefrontListingCap` counts `COUNT(DISTINCT variant_group)` under MySQL `utf8mb4_unicode_ci`, where `crème` and `creme` are one group. A dish spelt both ways was one slot to the cap and two to the trimmer, so a trim could split the group or keep the wrong number of slots.
+- **Now:** the ranked query left-joins the store's `GROUP BY variant_group` rows as `size_group_key` and groups by that, so the database picks one key per collation-equal group, as the cap and `StorefrontSizeGroupCatalog` do. Groups are still trimmed and relisted whole.
+- **Coverage:** `laravel-server/tests/Feature/StorefrontSizeGroupListingCapTest.php` (`test_a_trim_counts_spelling_variants_of_a_group_the_way_the_cap_does`, plus the existing whole-group tests). The tests run on SQLite, whose binary comparison keeps the two spellings apart on both sides, so they pin cap/trim agreement but cannot show the accent merge; that was checked on local MySQL 8.0.33 with literal CTE rows only (both spellings take one key, cap counts one slot).
+
+### A-485 — storefront checkout accepted a price-on-request (zero-priced) product line at ₦0
+- **Fixed:** 2026-12-27, server (`StorefrontCheckoutService::checkAvailability()`, `Product::isPriceOnRequest()`).
+- **Was:** `priceCart()` priced a line at `selling_price` and never refused a price of 0 or below. The web never offers such a product, but a crafted checkout or `checkout/initialize` (with a priced line beside it, so the total was positive) could order it at no charge; a product repriced to 0 while a Paystack payment verified was also accepted.
+- **Now:** a top-level product line whose `selling_price` is not positive (the web `isPriceOnRequest()` rule) is refused with 422 `Ask the store for the price of {name}.` in `priceCart()` (checkout and payment initialization: no intent, no provider call) and in the recheck under the store lock, which refunds a verified payment. Add-on lines stay exempt, since a zero `price_override` or zero-priced add-on on a priced parent is a legitimate free extra; services already required `price > 0`.
+- **Coverage:** `laravel-server/tests/Feature/StorefrontPriceOnRequestCheckoutTest.php`.
+
 ### A-482 — every till's pull would fail between the backend upload and running the device migration
 - **Fixed:** 2026-12-23, server (`SyncController::pull`), found in the pre-merge review of PR #426 before it reached production.
 - **Was:** the pull list named `inventory_units` unconditionally, so on a host whose `2026_12_23_000002` migration had not run yet every till's pull returned 500 (`no such table`) until someone ran it in Admin > Maintenance.

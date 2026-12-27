@@ -258,6 +258,24 @@ class StorefrontSizeGroupListingCapTest extends TestCase
         $this->assertFalse($this->insert('Margherita Medium', 'margherita')->show_online);
     }
 
+    /** A-486: under MySQL utf8mb4_unicode_ci both spellings are one group; SQLite compares them as two, and both engines must give the trimmer the cap's count. */
+    public function test_a_trim_counts_spelling_variants_of_a_group_the_way_the_cap_does(): void
+    {
+        $creme = [$this->product('Crème brûlée Small', 'crème brûlée'), $this->product('Creme brulee Large', 'creme brulee')];
+        $this->sell($creme[0], 9);
+        $this->sell($creme[1], 1);
+        foreach (['Alpha' => 8, 'Bravo' => 7, 'Charlie' => 6] as $name => $units) {
+            $this->sell($this->product($name), $units);
+        }
+        $slotsBefore = $this->listedCount();
+
+        $this->trim();
+
+        $this->assertSame(min(self::CAP, $slotsBefore), $this->listedCount());
+        $this->assertListed([$creme[0]], true);
+        $this->assertNoGroupIsSplit();
+    }
+
     public function test_a_controlled_member_does_not_inflate_a_group(): void
     {
         $this->margherita(['Small', 'Medium']);

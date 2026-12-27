@@ -2267,7 +2267,12 @@ on the server; the till and web only lock, hide and explain.
   hidden products and other branches never count. A new member of a group
   that already has a listed member in the same store is never withheld; the
   trim keeps or unlists whole groups (ranked at their best seller) and the
-  relist brings back whole groups, including members added after the trim. The cap applies only while the store's `online_store_enabled` is on
+  relist brings back whole groups, including members added after the trim.
+  The trim groups by a `size_group_key` the database supplies (a left join to
+  the store's `GROUP BY variant_group` rows), so members that compare equal
+  under the column collation (`crème` / `creme` on MySQL) are one group, as in
+  `DISH_COUNT_SQL` (A-486). SQLite tests cannot show the accent merge; it was
+  checked on local MySQL 8 with literal rows only. The cap applies only while the store's `online_store_enabled` is on
   and its plan has a `max_online_products`. Store-less legacy products are not
   capped.
 - **Sync push** (`StorefrontListingCap::withholdsListing()`, called in
@@ -4081,6 +4086,49 @@ pharmacies and other retail stores.
 - Coverage: `tests/Feature/Wrapped/WrappedStatsServiceTest.php` and
   `tests/Feature/Wrapped/SendWrappedYearInReviewTest.php`.
 
+## Rebates on manual plan activation
+
+DEC-034. `POST admin/{stores|users}/{id}/activate-plan` takes optional
+`rebate_amount` (numeric, `>= 0`, `decimal:0,2`, max 9999999999.99 = the column limit, so `0.001`, `0.005` and `1e3` are 422s) and `rebate_reason` (string, max 120),
+validated by `AdminPlanScheduleService::REBATE_RULES` and
+`normalizeRebate()`. Same route permission and role check as the activation;
+the rebate adds no rule of its own.
+
+- **Cross-field rule.** A rebate above zero needs a reason (422 on
+  `rebate_reason`). A reason with no positive rebate is a 422 too, not
+  dropped, so a typo in the amount is not lost silently. Omitted fields, an
+  empty reason and a rebate of 0 all store `NULL`, so old admin builds change
+  nothing. `normalizeRebate()` trims the reason with `\s`, `\p{Z}` and
+  `\x{FEFF}` like JS `trim()`, so a reason of only a non-breaking space or BOM
+  counts as blank even when it reaches the service without `TrimStrings`. The
+  store owner sees the reason, which the dialog states.
+- **Storage.** `payment_transactions.rebate_amount` (decimal 12,2) and
+  `rebate_reason` (string 120), both nullable, migration
+  `2026_12_27_000001_add_rebate_to_payment_transactions`. `payment_transactions`
+  is server-only (not in the client schema or sync pull; the
+  `PushPayloadNormalizer` user-id list naming it is inert), so there is no
+  client half. `NULL` means no rebate; every row from before the migration is
+  `NULL`.
+- **Scheduled plans.** The payment row is written when the plan is queued
+  (`after_current`), so the rebate is on it from then on; `activateDue()` only
+  flips the subscription and never touches the payment.
+- **Cash only.** `amount` stays the cash received. Revenue
+  (`AdminRevenueService`, the fleet revenue subquery, trends, metrics) sums
+  `amount`, and `ReferralRewardService::award()` is called with `amount`, so
+  the reward is a percentage of the cash only.
+- **Readers.** `PaymentTransaction::toBillingHistoryRow()` is the one row
+  shape for the owner's `subscription/billing-history`, the admin
+  `admin/stores/{id}/billing-history` and the store detail
+  `recent_transactions`. It adds `rebate` (`formatRebate()`: whole naira like `amount`, `₦30,000`, or two decimals when it has kobo, `₦12,500.50`)
+  and `rebate_reason`, both `null` when `rebate_amount` is `NULL`. The owner
+  sees their own rebate. `date` (`M j, Y`, no time) stays for old clients;
+  `created_at` (ISO-8601 UTC, `toIso8601ZuluString()`, additive 2026-12-27,
+  A-519) is what the client and web render via `formatDateSafe(created_at,
+  "dd/MM/yyyy HH:mm", date)`. `AdminRevenueService` transaction rows carry the
+  same pair. The `ACTIVATE_PAID_PLAN` activity log appends
+  `, rebate ₦30,000 (reason)` (`activationLogSuffix()`).
+- Coverage: `tests/Feature/Admin/AdminActivatePlanRebateTest.php`.
+
 ## Billing access (manage_billing)
 
 `App\Services\BillingAccess::allows()` is the one rule: the account owner (`store_owner` / `super_admin`, or a user who owns a store) or a user whose own permission group holds `manage_billing`. A user with no group is refused; there is no role fallback. The `billing` middleware alias (`CanManageBilling`) applies it to `/subscription/{validate-coupon,pay,verify,billing-history,referral-stats}` and answers 403 with `message: "Only the owner, or someone the owner allows, can manage billing."`, which older clients surface as-is. `/subscription/status` and `/subscription/verify-license` stay open to every signed-in user because every device reads them.
@@ -4252,7 +4300,7 @@ rules into a third caller.
   `first`, the user has no *other* non-trial subscription. That last check
   excludes the subscription just created and every trial, because every
   account gets a trial from `SubscriptionService::createTrial()`; counting it
-  made "first paid subscription" never true. Reward = `paidAmount ×
+  made "first paid subscription" never true. On manual activation `paidAmount` is the cash `amount`, never cash plus a recorded rebate (DEC-034). Reward = `paidAmount ×
   reward_percentage / 100`; a zero reward writes nothing.
 - **Idempotent per subscription.** The ledger row carries
   `referral_credit_transactions.subscription_id` (nullable, **unique**;
@@ -6051,6 +6099,14 @@ A booking is an ordinary storefront order whose lines name a service.
   `price > 0`, so a crafted request cannot book a "price on request" service at 0
   and have the till fulfil it as a free sale; the storefront shows Enquire on
   WhatsApp for those.
+- **A price-on-request product is not orderable (A-485).** `checkAvailability()`
+  refuses a top-level product line whose `selling_price` is not positive
+  (`Product::isPriceOnRequest()`, the web `isPriceOnRequest()` rule) with 422
+  `Ask the store for the price of {name}.`, so it applies in `priceCart()` for
+  checkout and `checkout/initialize` (no intent, no Paystack call) and again in
+  the locked recheck, where a price dropped to 0 during verification refunds the
+  payment. Add-on lines (`parent_line_key`) are exempt: a zero `price_override`
+  or zero-priced add-on on a priced parent is a legitimate free extra.
 - **Old tills (§11).** `GET /app/online-orders` keeps `items` as product lines
   only (`OnlineOrder::items()` is `whereNull('service_id')`) and returns booked
   services in a new `service_items` array (`OnlineOrder::serviceItems()`, with

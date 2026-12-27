@@ -75,7 +75,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     steps: [
       "Open Settings > Billing. The card at the top shows your plan and, during a trial or close to renewal, how many days are left with a Subscribe button for that plan.",
       "Under Compare plans, pick Monthly or Yearly. Your plan has a blue border; other plans say Choose or Switch to. Have a coupon? Tap the link to enter it.",
-      "Billing history lists every payment, and Referrals shows your link and the credit you have earned.",
+      "Billing history lists every payment, with any rebate support gave you and its reason shown under the amount paid, and Referrals shows your link and the credit you have earned.",
       "Questions about your plan? Your account manager's details sit at the bottom of the Plan tab, with Call and WhatsApp buttons.",
     ],
     proTip:

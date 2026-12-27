@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { useBillingHistory } from "@/lib/hooks/use-billing";
 import { formatCurrency } from "@/lib/utils";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 function formatBillAmount(amount: string | number) {
   return typeof amount === "number" ? formatCurrency(amount) : amount;
@@ -69,9 +70,17 @@ export function BillingHistory() {
             <TableBody>
               {transactions.map((bill) => (
                 <TableRow key={bill.id}>
-                  <TableCell className="text-sm">{bill.date}</TableCell>
+                  <TableCell className="text-sm">{formatDateSafe(bill.created_at, "dd/MM/yyyy HH:mm", bill.date)}</TableCell>
                   <TableCell className="font-medium text-sm">{bill.desc}</TableCell>
-                  <TableCell className="text-sm">{formatBillAmount(bill.amount)}</TableCell>
+                  <TableCell className="text-sm">
+                    {formatBillAmount(bill.amount)}
+                    {bill.rebate ? (
+                      <span className="block text-xs text-muted-foreground">
+                        Rebate {bill.rebate}
+                        {bill.rebate_reason ? ` (${bill.rebate_reason})` : ""}
+                      </span>
+                    ) : null}
+                  </TableCell>
                   <TableCell>
                     <Badge className={bill.status === "Success" ? "bg-green-500" : bill.status === "Pending" ? "bg-yellow-500" : "bg-red-500"}>
                       {bill.status}

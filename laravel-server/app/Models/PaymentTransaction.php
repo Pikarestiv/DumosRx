@@ -16,13 +16,43 @@ class PaymentTransaction extends Model
 
     protected $fillable = [
         'subscription_id', 'provider', 'provider_reference',
-        'amount', 'currency', 'status', 'metadata',
+        'amount', 'rebate_amount', 'rebate_reason', 'currency', 'status', 'metadata',
     ];
 
     protected $casts = [
         'metadata' => 'array',
         'amount' => 'decimal:2',
+        'rebate_amount' => 'decimal:2',
     ];
+
+    public static function formatNaira($amount): string
+    {
+        return '₦'.number_format((float) $amount, 0);
+    }
+
+    public static function formatRebate($amount): string
+    {
+        $kobo = (int) round((float) $amount * 100);
+
+        return '₦'.number_format($kobo / 100, $kobo % 100 === 0 ? 0 : 2);
+    }
+
+    /** @return array<string, mixed> */
+    public function toBillingHistoryRow(): array
+    {
+        return [
+            'id' => $this->id,
+            'date' => $this->created_at->format('M j, Y'),
+            'created_at' => $this->created_at->toIso8601ZuluString(),
+            'desc' => ($this->metadata['plan_name'] ?? 'Subscription').' Plan',
+            'amount' => self::formatNaira($this->amount),
+            'rebate' => $this->rebate_amount === null ? null : self::formatRebate($this->rebate_amount),
+            'rebate_reason' => $this->rebate_amount === null ? null : $this->rebate_reason,
+            'status' => ucfirst($this->status),
+            'reference' => $this->provider_reference,
+            'receipt_url' => $this->metadata['verification_data']['receipt_url'] ?? null,
+        ];
+    }
 
     /**
      * @return BelongsTo<Subscription, $this>

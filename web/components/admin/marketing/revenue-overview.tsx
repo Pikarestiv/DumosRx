@@ -29,6 +29,7 @@ import { useAdminRevenue } from "@/lib/api/admin-hooks";
 import { useDebounce } from "@/hooks/use-debounce";
 import { StorePagination } from "@/components/admin/stores/store-pagination";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 function formatNaira(amount: number) {
   return `₦${amount.toLocaleString()}`;
@@ -201,7 +202,7 @@ export function RevenueOverview() {
                     ) : (
                       transactions.map((txn) => (
                         <TableRow key={txn.id} className="border-slate-100 dark:border-slate-800">
-                          <TableCell className="pl-6 text-sm text-slate-500">{txn.date}</TableCell>
+                          <TableCell className="pl-6 text-sm text-slate-500">{formatDateSafe(txn.created_at, "dd/MM/yyyy HH:mm", txn.date)}</TableCell>
                           <TableCell>
                             <div className="text-sm font-bold text-slate-900 dark:text-slate-100">{txn.customer ?? "—"}</div>
                             <div className="text-xs text-slate-400">{txn.email ?? ""}</div>

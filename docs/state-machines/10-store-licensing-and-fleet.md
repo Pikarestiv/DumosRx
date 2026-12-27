@@ -70,7 +70,7 @@ stateDiagram-v2
    - Webhook from Paystack verifies payment.
    - `SubscriptionController::activateSubscriptionFromTransaction()` sets `subscriptions.status = 'active'`.
    - Issues fresh cryptographically signed `license_token` to `stores.license_token`.
-   - Admin `activate-plan` (bank transfer) with `start = now` expires the active rows and starts now; with `start = after_current` it inserts a `'scheduled'` row starting at the current row's `end_date`. Only one may be queued. Admin `end-trial` expires the trial now and pulls any queued plan forward to the end of the plan still covering the account, starting it immediately when nothing does. See `laravel-server/AGENTS.md` "Scheduled plans and ending a trial from admin".
+   - Admin `activate-plan` (bank transfer) with `start = now` expires the active rows and starts now; with `start = after_current` it inserts a `'scheduled'` row starting at the current row's `end_date`. Only one may be queued. Admin `end-trial` expires the trial now and pulls any queued plan forward to the end of the plan still covering the account, starting it immediately when nothing does. An optional rebate and reason go on the activation's payment row (written at queue time for a scheduled plan) and never change `amount`, revenue or the referral reward (DEC-034). See `laravel-server/AGENTS.md` "Scheduled plans and ending a trial from admin" and "Rebates on manual plan activation".
 2. **`Client Offline Verification & Anti-Backdating`**:
    - Client boot calls `LicenseGuard.verify()`:
      - Checks cryptographic signature and payload dates.

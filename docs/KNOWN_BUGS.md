@@ -41,12 +41,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
-#### A-485. `laravel-server/` — storefront checkout accepts a price-on-request (zero-priced) product line at ₦0
-
-- **Found:** 2026-12-26, tracing checkout for the size-group card review (PR #434).
-- **What's wrong:** `StorefrontCheckoutService::priceCart()` prices each line at the product's `selling_price` and never refuses `selling_price <= 0`. The web never offers such a product (single and grouped cards show "Price on request" and an Ask link), but a crafted `POST` to the checkout can order one at no charge. Sold-out (`Insufficient stock`, 422), unavailable (`is_available = false`, 422) and unlisted (404) lines are refused, and rechecked under the store lock.
-- **Fix:** refuse a product line whose server price is not positive with a 422 ("Ask the store for the price of {name}"), matching `isPriceOnRequest()`, with a feature test; services already require `price > 0`.
-
 #### A-473. `laravel-server/` — storefront availability counts store-less batches in every branch (to check)
 
 - **Found:** 2026-12-22, same trace (R-3).
@@ -522,12 +516,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
-#### A-486. `laravel-server/` — the listing trimmer counts accent or case variants of one size group as separate slots
-
-- **Found:** 2026-12-26, fixing the size-group card collation mismatch.
-- **What's wrong:** `StorefrontListingTrimmer` groups listed products in PHP by the exact `variant_group` string (`'group:'.$variant_group`), while `StorefrontListingCap` and the grouped catalog compare in MySQL (`utf8mb4_unicode_ci`), where `crème` and `creme` are one group. A dish whose sizes were typed with and without an accent counts as one slot to the cap but two to the trimmer, so a downgrade trim can keep or drop the wrong number. `ProductBehaviourGuard` lower-cases and trims `variant_group`, so only accent (and other collation-equal) differences reach it.
-- **Fix:** take the trimmer's group key from SQL as `StorefrontSizeGroupCatalog` does (`size_group_key`), or group in SQL, with a test.
-
 #### A-484. `client/` — the sync pill's tooltip says changes are pending "since" the last sync, not since they were queued
 
 - **Found:** 2026-12-23, alongside A-483: the tooltip read "5 local changes pending sync since 2 minutes ago" for changes queued a day earlier.
@@ -794,6 +782,7 @@ Logged per the 2026-10-25 rule: each file a fix edits that was already over the 
 - `laravel-server/app/Services/Web/DashboardService.php`: 707 lines, already over (the recent-transaction line query moved out to `RecentTransactionLines`, so it shrank).
 - `client/lib/db/local-database.ts`: 500 lines, already over (`forceSyncAllData()` gained the three services tables on one line).
 - `client/lib/db/core.ts`: 1294 lines, already over (A-375 added `stock_audit_drafts` to `LOCAL_WIPE_TABLES`; A-379 made `persistDatabaseExport()` report failure; A-384 added the reader-tab save guard, the per-call persist result and the pre-handoff flush hook).
+- Admin activation rebate (DEC-034, 2026-12-27), all already over: `laravel-server/app/Http/Controllers/Api/Admin/AdminStoreController.php` (546), `AdminUserController.php` (570), `laravel-server/app/Services/Admin/AdminStoreService.php` (539), `AdminUserService.php` (574), `laravel-server/app/Http/Controllers/Api/Web/SubscriptionController.php` (796; the billing-history row moved to `PaymentTransaction::toBillingHistoryRow()`, so it and `AdminStoreService` shrank).
 
 ### Architecture
 - `client/lib/db/procurement-receiving.ts`'s `createAndReceivePurchaseOrder()` is no longer called by any screen since the autosaving order screen receives drafts through `receivePurchaseOrder()` (2026-11-19). It is kept because four test files (`procurement-immediate`, `procurement-receiving`, `procurement-receipt-timestamps`, `sell-at-zero-stock-receipt`) pin cost-scaling and backorder-settlement behaviour through it; port those to `receivePurchaseOrder()` and delete it.

@@ -185,9 +185,12 @@ class SubscriptionController extends Controller
             new OA\Response(response: 200, description: 'Formatted transaction list', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'transactions', type: 'array', items: new OA\Items(properties: [
                     new OA\Property(property: 'id', type: 'string'),
-                    new OA\Property(property: 'date', type: 'string', example: 'Jan 5, 2026'),
+                    new OA\Property(property: 'date', type: 'string', example: 'Jan 5, 2026', description: 'Legacy server-formatted day, kept for old clients; render created_at instead'),
+                    new OA\Property(property: 'created_at', type: 'string', format: 'date-time', example: '2026-01-05T13:43:05Z', description: 'When the transaction was recorded, ISO-8601 UTC'),
                     new OA\Property(property: 'desc', type: 'string'),
-                    new OA\Property(property: 'amount', type: 'string', example: '₦15,000'),
+                    new OA\Property(property: 'amount', type: 'string', example: '₦15,000', description: 'Cash actually paid'),
+                    new OA\Property(property: 'rebate', type: 'string', nullable: true, example: '₦30,000', description: 'Rebate an admin recorded on a manual activation; null when none'),
+                    new OA\Property(property: 'rebate_reason', type: 'string', nullable: true),
                     new OA\Property(property: 'status', type: 'string'),
                     new OA\Property(property: 'reference', type: 'string'),
                     new OA\Property(property: 'receipt_url', type: 'string', nullable: true),
@@ -206,17 +209,7 @@ class SubscriptionController extends Controller
             ->orWhere('metadata->user_id', $userId)
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(function ($txn) {
-                return [
-                    'id' => $txn->id,
-                    'date' => $txn->created_at->format('M j, Y'),
-                    'desc' => ($txn->metadata['plan_name'] ?? 'Subscription').' Plan',
-                    'amount' => '₦'.number_format((float) $txn->amount, 0),
-                    'status' => ucfirst($txn->status),
-                    'reference' => $txn->provider_reference,
-                    'receipt_url' => $txn->metadata['verification_data']['receipt_url'] ?? null,
-                ];
-            });
+            ->map(fn (PaymentTransaction $txn) => $txn->toBillingHistoryRow());
 
         return response()->json(['transactions' => $transactions]);
     }

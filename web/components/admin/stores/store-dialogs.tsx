@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { useAdminStoreBillingHistory } from "@/lib/api/admin-hooks-stores";
 import type { AdminStoreSummary } from "@/lib/types/admin";
+import { BillingRebateNote } from "@/components/admin/billing-rebate-note";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 interface SuspendStoreDialogProps {
   isOpen: boolean;
@@ -105,11 +107,6 @@ interface BillingHistoryDialogProps {
   selectedStore: AdminStoreSummary | null;
 }
 
-// Replaces the old `handleViewBilling` toast stub, which called no API at
-// all. Backed by the new admin-scoped `GET admin/stores/{id}/billing-history`
-// endpoint (AdminController::billingHistory) — the store-owner-self-service
-// `subscription/billing-history` endpoint can't be reused here since it's
-// scoped to the currently-authenticated user, not an arbitrary store.
 export function BillingHistoryDialog({
   isOpen,
   onOpenChange,
@@ -167,9 +164,10 @@ export function BillingHistoryDialog({
                   <div>
                     <p className="font-bold text-slate-900 dark:text-slate-100">{txn.desc}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {txn.date}
+                      {formatDateSafe(txn.created_at, "dd/MM/yyyy HH:mm", txn.date)}
                       {txn.reference ? ` · Ref: ${txn.reference}` : ""}
                     </p>
+                    <BillingRebateNote txn={txn} />
                   </div>
                   <div className="text-right">
                     <p className="font-black">{txn.amount}</p>

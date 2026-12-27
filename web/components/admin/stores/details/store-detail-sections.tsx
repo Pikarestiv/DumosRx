@@ -17,6 +17,7 @@ import { formatDateSafe } from "@/lib/utils/date-utils";
 import { DetailCard, DeviceIdValue, Field } from "./store-detail-primitives";
 import { StoreOwnerEditDialog } from "./store-owner-edit-dialog";
 import { StoreProfileEditDialog } from "./store-profile-edit-dialog";
+import { BillingRebateNote } from "@/components/admin/billing-rebate-note";
 import type { AdminStoreDetail } from "@/lib/types/admin";
 
 export function StoreProfileCard({ store }: { store: AdminStoreDetail }) {
@@ -269,9 +270,10 @@ export function StoreRecentTransactionsCard({ store }: { store: AdminStoreDetail
                   {txn.desc}
                 </p>
                 <p className="text-[11px] text-slate-400 truncate">
-                  {txn.date}
+                  {formatDateSafe(txn.created_at, "dd/MM/yyyy HH:mm", txn.date)}
                   {txn.reference ? ` · ${txn.reference}` : ""}
                 </p>
+                <BillingRebateNote txn={txn} />
               </div>
               <div className="text-right shrink-0">
                 <p className="font-black text-sm">{txn.amount}</p>

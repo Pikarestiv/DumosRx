@@ -61,17 +61,7 @@ class AdminStoreService
             ->orWhere('metadata->user_id', $ownerId)
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(function ($txn) {
-                return [
-                    'id' => $txn->id,
-                    'date' => $txn->created_at->format('M j, Y'),
-                    'desc' => ($txn->metadata['plan_name'] ?? 'Subscription').' Plan',
-                    'amount' => '₦'.number_format((float) $txn->amount, 0),
-                    'status' => ucfirst($txn->status),
-                    'reference' => $txn->provider_reference,
-                    'receipt_url' => $txn->metadata['verification_data']['receipt_url'] ?? null,
-                ];
-            });
+            ->map(fn (PaymentTransaction $txn) => $txn->toBillingHistoryRow());
 
         return [
             'store_id' => $store->id,
@@ -487,9 +477,9 @@ class AdminStoreService
         });
     }
 
-    public function activatePaidPlan($storeId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, string $start = AdminPlanScheduleService::START_NOW)
+    public function activatePaidPlan($storeId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, string $start = AdminPlanScheduleService::START_NOW, array $rebate = AdminPlanScheduleService::NO_REBATE)
     {
-        return DB::transaction(function () use ($storeId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start) {
+        return DB::transaction(function () use ($storeId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, $rebate) {
             $store = Store::findOrFail($storeId);
             $user = $store->user;
 
@@ -498,12 +488,12 @@ class AdminStoreService
             }
 
             $schedule = app(AdminPlanScheduleService::class);
-            $subscription = $schedule->activatePaidPlan($user, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, ['store_id' => $store->id], 'Store');
+            $subscription = $schedule->activatePaidPlan($user, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, ['store_id' => $store->id], 'Store', $rebate);
 
             ActivityLog::create([
                 'user_id' => Auth::id(),
                 'action' => 'ACTIVATE_PAID_PLAN',
-                'description' => "Activated {$plan} plan ({$billingCycle}) for {$store->name} ({$store->id}) via bank transfer".($reference ? ", ref {$reference}" : '').$schedule->activationLogSuffix($subscription),
+                'description' => "Activated {$plan} plan ({$billingCycle}) for {$store->name} ({$store->id}) via bank transfer".($reference ? ", ref {$reference}" : '').$schedule->activationLogSuffix($subscription, $rebate),
             ]);
 
             Notification::create([

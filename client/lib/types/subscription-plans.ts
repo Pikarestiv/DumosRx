@@ -96,6 +96,7 @@ export interface ReferralStats {
 export interface BillingTransaction {
   id: string;
   date: string;
+  created_at?: string;
   desc: string;
   amount: string | number;
   rebate?: string | null;

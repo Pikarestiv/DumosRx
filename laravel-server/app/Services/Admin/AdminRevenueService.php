@@ -77,6 +77,7 @@ class AdminRevenueService
                     return [
                         'id' => $txn->id,
                         'date' => $txn->created_at->format('M j, Y'),
+                        'created_at' => $txn->created_at->toIso8601ZuluString(),
                         'plan' => $this->planNameFor($txn),
                         'provider' => $txn->provider,
                         'is_manual' => $txn->provider === 'bank_transfer',

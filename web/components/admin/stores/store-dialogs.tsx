@@ -14,6 +14,7 @@ import {
 import { useAdminStoreBillingHistory } from "@/lib/api/admin-hooks-stores";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 import { BillingRebateNote } from "@/components/admin/billing-rebate-note";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 
 interface SuspendStoreDialogProps {
   isOpen: boolean;
@@ -163,7 +164,7 @@ export function BillingHistoryDialog({
                   <div>
                     <p className="font-bold text-slate-900 dark:text-slate-100">{txn.desc}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {txn.date}
+                      {formatDateSafe(txn.created_at, "dd/MM/yyyy HH:mm", txn.date)}
                       {txn.reference ? ` · Ref: ${txn.reference}` : ""}
                     </p>
                     <BillingRebateNote txn={txn} />

@@ -5,6 +5,7 @@ import { useScopedKey } from "./query-scope";
 export interface RevenueTransaction {
   id: string;
   date: string;
+  created_at?: string;
   plan: string;
   provider: string;
   is_manual: boolean;

@@ -99,6 +99,7 @@ export interface SubscriptionStatus {
 export interface BillingTransaction {
   id: string;
   date: string;
+  created_at?: string;
   desc: string;
   amount: string | number;
   status: "Success" | "Pending" | "Failed" | string;

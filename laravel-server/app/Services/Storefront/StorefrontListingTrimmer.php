@@ -140,7 +140,7 @@ class StorefrontListingTrimmer
             ->orderBy('products.name')
             ->orderBy('products.id')
             ->get(['products.id', 'size_groups.size_group_key'])
-            ->groupBy(fn (Product $product) => $product->size_group_key === null ? 'id:'.$product->id : 'group:'.$product->size_group_key)
+            ->groupBy(fn (Product $product) => $product->getAttribute('size_group_key') === null ? 'id:'.$product->id : 'group:'.$product->getAttribute('size_group_key'))
             ->map(fn (Collection $members) => $members->map(fn (Product $product): string => (string) $product->id)->values())
             ->values();
     }

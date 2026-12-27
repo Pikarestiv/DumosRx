@@ -107,7 +107,7 @@ class Product extends Model
 
     public function isPriceOnRequest(): bool
     {
-        return ! is_numeric($this->selling_price) || (float) $this->selling_price <= 0;
+        return (float) $this->selling_price <= 0;
     }
 
     /**

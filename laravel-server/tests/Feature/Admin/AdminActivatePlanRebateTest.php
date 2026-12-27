@@ -9,8 +9,10 @@ use App\Models\Role;
 use App\Models\Subscription;
 use App\Models\SystemConfig;
 use App\Models\User;
+use App\Services\Admin\AdminPlanScheduleService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -78,10 +80,31 @@ class AdminActivatePlanRebateTest extends TestCase
         $txn = PaymentTransaction::sole();
         $this->assertSame('12500.50', $txn->rebate_amount);
         $this->assertSame('Loyalty discount', $txn->rebate_reason);
-        $this->assertStringContainsString('rebate ₦12,501 (Loyalty discount)', ActivityLog::where('action', 'ACTIVATE_PAID_PLAN')->sole()->description);
+        $this->assertStringContainsString('rebate ₦12,500.50 (Loyalty discount)', ActivityLog::where('action', 'ACTIVATE_PAID_PLAN')->sole()->description);
+        $this->assertSame('₦12,500.50', $this->actingAs($owner)->getJson('/api/v1/subscription/billing-history')->json('transactions.0.rebate'));
+        $this->assertSame('₦70,000', $this->actingAs($owner)->getJson('/api/v1/subscription/billing-history')->json('transactions.0.amount'));
     }
 
-    public function test_a_scheduled_plan_carries_its_rebate_through_to_activation(): void
+    public function test_the_largest_rebate_the_column_holds_is_accepted(): void
+    {
+        [, $store] = $this->makeStoreOwner();
+
+        $this->activateStore($store->id, ['rebate_amount' => '9999999999.99', 'rebate_reason' => 'Boundary'])->assertOk();
+
+        $this->assertSame('9999999999.99', PaymentTransaction::sole()->rebate_amount);
+    }
+
+    public function test_a_one_kobo_rebate_is_kept_and_shown_with_kobo(): void
+    {
+        [, $store] = $this->makeStoreOwner();
+
+        $this->activateStore($store->id, ['rebate_amount' => 0.01, 'rebate_reason' => 'Rounding'])->assertOk();
+
+        $this->assertSame('0.01', PaymentTransaction::sole()->rebate_amount);
+        $this->assertStringContainsString('rebate ₦0.01 (Rounding)', ActivityLog::where('action', 'ACTIVATE_PAID_PLAN')->sole()->description);
+    }
+
+    public function test_a_scheduled_plan_gets_its_rebate_on_the_payment_written_at_queue_time(): void
     {
         [$owner, $store] = $this->makeStoreOwner();
         $trialEnd = now()->addDays(5);
@@ -92,17 +115,17 @@ class AdminActivatePlanRebateTest extends TestCase
         ])->assertOk();
 
         $queued = Subscription::where('user_id', $owner->id)->where('status', Subscription::SCHEDULED)->sole();
-        $this->assertSame('30000.00', PaymentTransaction::where('subscription_id', $queued->id)->sole()->rebate_amount);
-        $this->assertStringContainsString('rebate ₦30,000 (Referral rebate)', ActivityLog::where('action', 'ACTIVATE_PAID_PLAN')->sole()->description);
-
-        $this->travelTo($trialEnd->copy()->addHour());
-        Subscription::activateDue($owner->id);
-
-        $this->assertSame('active', $queued->fresh()->status);
-        $txn = PaymentTransaction::where('subscription_id', $queued->id)->sole();
+        $this->assertTrue($queued->start_date->equalTo($trialEnd));
+        $txn = PaymentTransaction::sole();
+        $this->assertSame($queued->id, $txn->subscription_id);
+        $this->assertTrue($txn->created_at->equalTo(now()));
         $this->assertSame('50000.00', $txn->amount);
         $this->assertSame('30000.00', $txn->rebate_amount);
         $this->assertSame('Referral rebate', $txn->rebate_reason);
+        $this->assertStringContainsString('rebate ₦30,000 (Referral rebate), scheduled to start', ActivityLog::where('action', 'ACTIVATE_PAID_PLAN')->sole()->description);
+
+        $ownerRow = $this->actingAs($owner)->getJson('/api/v1/subscription/billing-history')->json('transactions.0');
+        $this->assertSame(['₦50,000', '₦30,000', 'Referral rebate'], [$ownerRow['amount'], $ownerRow['rebate'], $ownerRow['rebate_reason']]);
     }
 
     public function test_omitting_the_rebate_keeps_the_old_contract_and_stores_null(): void
@@ -139,6 +162,13 @@ class AdminActivatePlanRebateTest extends TestCase
             'reason with a zero rebate' => [['rebate_amount' => 0, 'rebate_reason' => 'Referral rebate'], 'rebate_reason'],
             'reason over 120 characters' => [['rebate_amount' => 100, 'rebate_reason' => str_repeat('a', 121)], 'rebate_reason'],
             'non-string reason' => [['rebate_amount' => 100, 'rebate_reason' => ['a']], 'rebate_reason'],
+            'a tenth of a kobo' => [['rebate_amount' => 0.001, 'rebate_reason' => 'Rounding'], 'rebate_amount'],
+            'half a kobo' => [['rebate_amount' => 0.005, 'rebate_reason' => 'Rounding'], 'rebate_amount'],
+            'three decimal places' => [['rebate_amount' => '12500.505', 'rebate_reason' => 'Rounding'], 'rebate_amount'],
+            'exponent notation' => [['rebate_amount' => '1e3', 'rebate_reason' => 'Exponent'], 'rebate_amount'],
+            'one kobo over the column maximum' => [['rebate_amount' => '10000000000.00', 'rebate_reason' => 'Too big'], 'rebate_amount'],
+            'reason of only a non-breaking space' => [['rebate_amount' => 100, 'rebate_reason' => "\u{00A0}"], 'rebate_reason'],
+            'reason of only a byte-order mark and em space' => [['rebate_amount' => 100, 'rebate_reason' => "\u{FEFF}\u{2003}"], 'rebate_reason'],
         ];
     }
 
@@ -151,6 +181,19 @@ class AdminActivatePlanRebateTest extends TestCase
 
         $this->assertSame(0, Subscription::where('user_id', $owner->id)->count());
         $this->assertSame(0, PaymentTransaction::count());
+    }
+
+    public function test_normalizing_a_rebate_trims_unicode_spaces_like_the_dialog_does(): void
+    {
+        $service = app(AdminPlanScheduleService::class);
+
+        $this->assertSame(
+            ['rebate_amount' => 100.0, 'rebate_reason' => 'Referral rebate'],
+            $service->normalizeRebate(['rebate_amount' => '100', 'rebate_reason' => "\u{FEFF}\u{00A0}Referral rebate\u{2003}"]),
+        );
+
+        $this->expectException(ValidationException::class);
+        $service->normalizeRebate(['rebate_amount' => '100', 'rebate_reason' => "\u{00A0}\u{FEFF}"]);
     }
 
     public function test_billing_history_shows_the_rebate_and_tolerates_legacy_rows(): void

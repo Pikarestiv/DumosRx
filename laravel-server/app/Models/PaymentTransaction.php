@@ -30,6 +30,13 @@ class PaymentTransaction extends Model
         return '₦'.number_format((float) $amount, 0);
     }
 
+    public static function formatRebate($amount): string
+    {
+        $kobo = (int) round((float) $amount * 100);
+
+        return '₦'.number_format($kobo / 100, $kobo % 100 === 0 ? 0 : 2);
+    }
+
     /** @return array<string, mixed> */
     public function toBillingHistoryRow(): array
     {
@@ -38,7 +45,7 @@ class PaymentTransaction extends Model
             'date' => $this->created_at->format('M j, Y'),
             'desc' => ($this->metadata['plan_name'] ?? 'Subscription').' Plan',
             'amount' => self::formatNaira($this->amount),
-            'rebate' => $this->rebate_amount === null ? null : self::formatNaira($this->rebate_amount),
+            'rebate' => $this->rebate_amount === null ? null : self::formatRebate($this->rebate_amount),
             'rebate_reason' => $this->rebate_amount === null ? null : $this->rebate_reason,
             'status' => ucfirst($this->status),
             'reference' => $this->provider_reference,

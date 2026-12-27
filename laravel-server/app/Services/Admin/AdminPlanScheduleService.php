@@ -22,7 +22,7 @@ class AdminPlanScheduleService
     public const START_AFTER_CURRENT = 'after_current';
 
     public const REBATE_RULES = [
-        'rebate_amount' => 'sometimes|nullable|numeric|min:0|max:9999999999',
+        'rebate_amount' => 'sometimes|nullable|numeric|decimal:0,2|min:0|max:9999999999.99',
         'rebate_reason' => 'sometimes|nullable|string|max:120',
     ];
 
@@ -62,7 +62,7 @@ class AdminPlanScheduleService
     public function normalizeRebate(array $validated): array
     {
         $amount = (float) ($validated['rebate_amount'] ?? 0);
-        $reason = trim((string) ($validated['rebate_reason'] ?? ''));
+        $reason = (string) preg_replace('/^[\s\p{Z}\x{FEFF}]+|[\s\p{Z}\x{FEFF}]+$/u', '', (string) ($validated['rebate_reason'] ?? ''));
 
         if ($amount > 0 && $reason === '') {
             throw ValidationException::withMessages(['rebate_reason' => 'Give a reason for the rebate.']);
@@ -152,7 +152,7 @@ class AdminPlanScheduleService
     {
         $rebateNote = $rebate['rebate_amount'] === null
             ? ''
-            : ', rebate '.PaymentTransaction::formatNaira($rebate['rebate_amount'])." ({$rebate['rebate_reason']})";
+            : ', rebate '.PaymentTransaction::formatRebate($rebate['rebate_amount'])." ({$rebate['rebate_reason']})";
 
         return $rebateNote.($subscription->status === Subscription::SCHEDULED
             ? ", scheduled to start {$subscription->start_date->toDateString()}"

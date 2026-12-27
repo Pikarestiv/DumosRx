@@ -4084,7 +4084,7 @@ pharmacies and other retail stores.
 ## Rebates on manual plan activation
 
 DEC-034. `POST admin/{stores|users}/{id}/activate-plan` takes optional
-`rebate_amount` (numeric, `>= 0`) and `rebate_reason` (string, max 120),
+`rebate_amount` (numeric, `>= 0`, `decimal:0,2`, max 9999999999.99 = the column limit, so `0.001`, `0.005` and `1e3` are 422s) and `rebate_reason` (string, max 120),
 validated by `AdminPlanScheduleService::REBATE_RULES` and
 `normalizeRebate()`. Same route permission and role check as the activation;
 the rebate adds no rule of its own.
@@ -4093,7 +4093,10 @@ the rebate adds no rule of its own.
   `rebate_reason`). A reason with no positive rebate is a 422 too, not
   dropped, so a typo in the amount is not lost silently. Omitted fields, an
   empty reason and a rebate of 0 all store `NULL`, so old admin builds change
-  nothing.
+  nothing. `normalizeRebate()` trims the reason with `\s`, `\p{Z}` and
+  `\x{FEFF}` like JS `trim()`, so a reason of only a non-breaking space or BOM
+  counts as blank even when it reaches the service without `TrimStrings`. The
+  store owner sees the reason, which the dialog states.
 - **Storage.** `payment_transactions.rebate_amount` (decimal 12,2) and
   `rebate_reason` (string 120), both nullable, migration
   `2026_12_27_000001_add_rebate_to_payment_transactions`. `payment_transactions`
@@ -4111,7 +4114,7 @@ the rebate adds no rule of its own.
 - **Readers.** `PaymentTransaction::toBillingHistoryRow()` is the one row
   shape for the owner's `subscription/billing-history`, the admin
   `admin/stores/{id}/billing-history` and the store detail
-  `recent_transactions`. It adds `rebate` (formatted like `amount`, `₦30,000`)
+  `recent_transactions`. It adds `rebate` (`formatRebate()`: whole naira like `amount`, `₦30,000`, or two decimals when it has kobo, `₦12,500.50`)
   and `rebate_reason`, both `null` when `rebate_amount` is `NULL`. The owner
   sees their own rebate. The `ACTIVATE_PAID_PLAN` activity log appends
   `, rebate ₦30,000 (reason)` (`activationLogSuffix()`).

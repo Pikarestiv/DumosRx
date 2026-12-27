@@ -522,7 +522,7 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
-#### A-487. `laravel-server/` — billing history dates are server-formatted `Dec 27, 2026`, with no time and not DD/MM/YYYY
+#### A-519. `laravel-server/` — billing history dates are server-formatted `Dec 27, 2026`, with no time and not DD/MM/YYYY
 
 - **Found:** 2026-12-27, adding the activation rebate to billing history.
 - **What's wrong:** `PaymentTransaction::toBillingHistoryRow()` (shared by `subscription/billing-history`, `admin/stores/{id}/billing-history` and the store detail `recent_transactions`) sends `date` as `created_at->format('M j, Y')`, and the owner's Billing history (client) and the admin Billing History dialog and Recent Transactions card (web) print it as is. That breaks the house date rule (`DD/MM/YYYY HH:mm` via `formatDateSafe`) and two payments on one day cannot be told apart.

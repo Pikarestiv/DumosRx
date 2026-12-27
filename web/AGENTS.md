@@ -970,11 +970,18 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   (`components/admin/activate-plan-rebate-fields.tsx`) adds "Rebate (₦,
   optional)" and "Rebate reason" (max 120) under Amount Paid. `checkRebate()`
   mirrors the server: a rebate above zero needs a reason, a reason with no
-  rebate blocks confirming, and an empty or 0 rebate sends neither field.
+  rebate blocks confirming, and an empty or 0 rebate sends neither field. The
+  rebate must be plain naira with at most 2 decimals (`/^\d+(\.\d{1,2})?$/`,
+  so `0.001` and `1e3` are refused like the server's `decimal:0,2`) and at
+  most `REBATE_MAX` (9999999999.99, the column limit), so the dialog blocks
+  what the server would 422. A helper line under the reason says the store
+  owner sees it in their Billing history; keep the placeholder free of
+  internal-note wording. The subscription worklist's activation now toasts a
+  refusal (`onError`), like the store and user pages.
   `ActivatePlanInput` carries `rebateAmount` / `rebateReason`, sent as
   `rebate_amount` / `rebate_reason` on both the `now` and `after_current` paths.
   Amount Paid stays the cash received. Billing history rows carry `rebate`
-  (server-formatted, like `amount`) and `rebate_reason`, both optional/null on
+  (server-formatted: whole naira like `amount`, or with kobo, `₦12,500.50`) and `rebate_reason`, both optional/null on
   rows without one; `BillingRebateNote` renders "Paid ₦50,000 · Rebate ₦30,000
   (reason)" in the store Billing History dialog and the store detail Recent
   Transactions card, and nothing for legacy rows.

@@ -77,6 +77,7 @@ export interface AdminStoreSummary {
 export interface AdminBillingTransaction {
   id: string;
   date: string;
+  created_at?: string;
   desc: string;
   amount: string;
   rebate?: string | null;

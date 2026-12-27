@@ -111,6 +111,27 @@ class AdminStoreBillingHistoryTest extends TestCase
     }
 
     /** @test */
+    public function every_billing_history_row_carries_its_utc_instant_beside_the_legacy_date()
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-27 13:43:05', 'UTC'));
+        [$owner, $store, $transaction] = $this->makeStoreOwnerWithTransaction();
+        $this->travelBack();
+
+        $rows = [
+            $this->actingAs($this->superAdmin)->getJson("/api/v1/admin/stores/{$store->id}/billing-history")->assertOk()->json('transactions.0'),
+            $this->actingAs($this->superAdmin)->getJson("/api/v1/admin/stores/{$store->id}")->assertOk()->json('recent_transactions.0'),
+            $this->actingAs($owner)->getJson('/api/v1/subscription/billing-history')->assertOk()->json('transactions.0'),
+            $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/marketing/revenue')->assertOk()->json('transactions.data.0'),
+        ];
+
+        foreach ($rows as $row) {
+            $this->assertSame($transaction->id, $row['id']);
+            $this->assertSame('2026-12-27T13:43:05Z', $row['created_at']);
+            $this->assertSame('Dec 27, 2026', $row['date']);
+        }
+    }
+
+    /** @test */
     public function non_super_admin_gets_403()
     {
         [, $store] = $this->makeStoreOwnerWithTransaction();

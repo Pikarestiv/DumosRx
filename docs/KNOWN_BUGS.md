@@ -41,12 +41,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
-#### A-485. `laravel-server/` — storefront checkout accepts a price-on-request (zero-priced) product line at ₦0
-
-- **Found:** 2026-12-26, tracing checkout for the size-group card review (PR #434).
-- **What's wrong:** `StorefrontCheckoutService::priceCart()` prices each line at the product's `selling_price` and never refuses `selling_price <= 0`. The web never offers such a product (single and grouped cards show "Price on request" and an Ask link), but a crafted `POST` to the checkout can order one at no charge. Sold-out (`Insufficient stock`, 422), unavailable (`is_available = false`, 422) and unlisted (404) lines are refused, and rechecked under the store lock.
-- **Fix:** refuse a product line whose server price is not positive with a 422 ("Ask the store for the price of {name}"), matching `isPriceOnRequest()`, with a feature test; services already require `price > 0`.
-
 #### A-473. `laravel-server/` — storefront availability counts store-less batches in every branch (to check)
 
 - **Found:** 2026-12-22, same trace (R-3).
@@ -521,18 +515,6 @@ suggested tackle order rather than a strict ranking.
 - **Next step:** a device report that lists sample ids of the orphaned rows, compared against the server by id.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
-
-#### A-519. `laravel-server/` — billing history dates are server-formatted `Dec 27, 2026`, with no time and not DD/MM/YYYY
-
-- **Found:** 2026-12-27, adding the activation rebate to billing history.
-- **What's wrong:** `PaymentTransaction::toBillingHistoryRow()` (shared by `subscription/billing-history`, `admin/stores/{id}/billing-history` and the store detail `recent_transactions`) sends `date` as `created_at->format('M j, Y')`, and the owner's Billing history (client) and the admin Billing History dialog and Recent Transactions card (web) print it as is. That breaks the house date rule (`DD/MM/YYYY HH:mm` via `formatDateSafe`) and two payments on one day cannot be told apart.
-- **Fix:** add an ISO `created_at` to the row (additive, keep `date` for old clients) and render it with `formatDateSafe(value, "dd/MM/yyyy HH:mm", …)` in both packages, with a test.
-
-#### A-486. `laravel-server/` — the listing trimmer counts accent or case variants of one size group as separate slots
-
-- **Found:** 2026-12-26, fixing the size-group card collation mismatch.
-- **What's wrong:** `StorefrontListingTrimmer` groups listed products in PHP by the exact `variant_group` string (`'group:'.$variant_group`), while `StorefrontListingCap` and the grouped catalog compare in MySQL (`utf8mb4_unicode_ci`), where `crème` and `creme` are one group. A dish whose sizes were typed with and without an accent counts as one slot to the cap but two to the trimmer, so a downgrade trim can keep or drop the wrong number. `ProductBehaviourGuard` lower-cases and trims `variant_group`, so only accent (and other collation-equal) differences reach it.
-- **Fix:** take the trimmer's group key from SQL as `StorefrontSizeGroupCatalog` does (`size_group_key`), or group in SQL, with a test.
 
 #### A-484. `client/` — the sync pill's tooltip says changes are pending "since" the last sync, not since they were queued
 

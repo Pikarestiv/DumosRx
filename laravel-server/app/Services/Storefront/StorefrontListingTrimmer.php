@@ -124,6 +124,7 @@ class StorefrontListingTrimmer
             ->whereNull('sale_items.deleted_at')
             ->groupBy('sale_items.product_id')
             ->selectRaw('sale_items.product_id, SUM(CASE WHEN sales.transaction_date >= ? THEN sale_items.quantity ELSE 0 END) AS units, MAX(sales.transaction_date) AS last_sold_at', [$cutoff]);
+        $groupKeys = Product::where('store_id', $store->id)->whereNotNull('variant_group')->groupBy('variant_group')->select('variant_group AS size_group_key');
 
         return Product::where('products.store_id', $store->id)
             ->where('products.show_online', $listed)
@@ -133,12 +134,13 @@ class StorefrontListingTrimmer
                 ->whereIn('products.id', $remembered)
                 ->orWhereIn('products.variant_group', $rememberedGroups)))
             ->leftJoinSub($sales, 'popularity', 'popularity.product_id', '=', 'products.id')
+            ->leftJoinSub($groupKeys, 'size_groups', 'size_groups.size_group_key', '=', 'products.variant_group')
             ->orderByRaw('COALESCE(popularity.units, 0) DESC')
             ->orderByDesc('popularity.last_sold_at')
             ->orderBy('products.name')
             ->orderBy('products.id')
-            ->get(['products.id', 'products.variant_group'])
-            ->groupBy(fn (Product $product) => $product->variant_group === null ? 'id:'.$product->id : 'group:'.$product->variant_group)
+            ->get(['products.id', 'size_groups.size_group_key'])
+            ->groupBy(fn (Product $product) => $product->getAttribute('size_group_key') === null ? 'id:'.$product->id : 'group:'.$product->getAttribute('size_group_key'))
             ->map(fn (Collection $members) => $members->map(fn (Product $product): string => (string) $product->id)->values())
             ->values();
     }

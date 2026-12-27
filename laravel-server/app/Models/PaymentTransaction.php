@@ -43,6 +43,7 @@ class PaymentTransaction extends Model
         return [
             'id' => $this->id,
             'date' => $this->created_at->format('M j, Y'),
+            'created_at' => $this->created_at->toIso8601ZuluString(),
             'desc' => ($this->metadata['plan_name'] ?? 'Subscription').' Plan',
             'amount' => self::formatNaira($this->amount),
             'rebate' => $this->rebate_amount === null ? null : self::formatRebate($this->rebate_amount),

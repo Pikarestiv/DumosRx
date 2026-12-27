@@ -270,7 +270,7 @@ export function StoreRecentTransactionsCard({ store }: { store: AdminStoreDetail
                   {txn.desc}
                 </p>
                 <p className="text-[11px] text-slate-400 truncate">
-                  {txn.date}
+                  {formatDateSafe(txn.created_at, "dd/MM/yyyy HH:mm", txn.date)}
                   {txn.reference ? ` · ${txn.reference}` : ""}
                 </p>
                 <BillingRebateNote txn={txn} />

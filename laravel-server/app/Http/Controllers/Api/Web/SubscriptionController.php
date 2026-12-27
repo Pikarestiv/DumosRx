@@ -185,7 +185,8 @@ class SubscriptionController extends Controller
             new OA\Response(response: 200, description: 'Formatted transaction list', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'transactions', type: 'array', items: new OA\Items(properties: [
                     new OA\Property(property: 'id', type: 'string'),
-                    new OA\Property(property: 'date', type: 'string', example: 'Jan 5, 2026'),
+                    new OA\Property(property: 'date', type: 'string', example: 'Jan 5, 2026', description: 'Legacy server-formatted day, kept for old clients; render created_at instead'),
+                    new OA\Property(property: 'created_at', type: 'string', format: 'date-time', example: '2026-01-05T13:43:05Z', description: 'When the transaction was recorded, ISO-8601 UTC'),
                     new OA\Property(property: 'desc', type: 'string'),
                     new OA\Property(property: 'amount', type: 'string', example: '₦15,000', description: 'Cash actually paid'),
                     new OA\Property(property: 'rebate', type: 'string', nullable: true, example: '₦30,000', description: 'Rebate an admin recorded on a manual activation; null when none'),

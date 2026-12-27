@@ -311,18 +311,18 @@ class AdminUserService
         });
     }
 
-    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, string $start = AdminPlanScheduleService::START_NOW)
+    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, string $start = AdminPlanScheduleService::START_NOW, array $rebate = AdminPlanScheduleService::NO_REBATE)
     {
-        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start) {
+        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, $rebate) {
             $user = User::findOrFail($userId);
 
             $schedule = app(AdminPlanScheduleService::class);
-            $subscription = $schedule->activatePaidPlan($user, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, ['user_id' => $user->id], 'User');
+            $subscription = $schedule->activatePaidPlan($user, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, ['user_id' => $user->id], 'User', $rebate);
 
             ActivityLog::create([
                 'user_id' => Auth::id(),
                 'action' => 'ACTIVATE_PAID_PLAN',
-                'description' => "Activated {$plan} plan ({$billingCycle}) for user {$user->email} ({$user->id}) via bank transfer".($reference ? ", ref {$reference}" : '').$schedule->activationLogSuffix($subscription),
+                'description' => "Activated {$plan} plan ({$billingCycle}) for user {$user->email} ({$user->id}) via bank transfer".($reference ? ", ref {$reference}" : '').$schedule->activationLogSuffix($subscription, $rebate),
             ]);
 
             $this->notifyUser(

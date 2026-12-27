@@ -4081,6 +4081,42 @@ pharmacies and other retail stores.
 - Coverage: `tests/Feature/Wrapped/WrappedStatsServiceTest.php` and
   `tests/Feature/Wrapped/SendWrappedYearInReviewTest.php`.
 
+## Rebates on manual plan activation
+
+DEC-034. `POST admin/{stores|users}/{id}/activate-plan` takes optional
+`rebate_amount` (numeric, `>= 0`) and `rebate_reason` (string, max 120),
+validated by `AdminPlanScheduleService::REBATE_RULES` and
+`normalizeRebate()`. Same route permission and role check as the activation;
+the rebate adds no rule of its own.
+
+- **Cross-field rule.** A rebate above zero needs a reason (422 on
+  `rebate_reason`). A reason with no positive rebate is a 422 too, not
+  dropped, so a typo in the amount is not lost silently. Omitted fields, an
+  empty reason and a rebate of 0 all store `NULL`, so old admin builds change
+  nothing.
+- **Storage.** `payment_transactions.rebate_amount` (decimal 12,2) and
+  `rebate_reason` (string 120), both nullable, migration
+  `2026_12_27_000001_add_rebate_to_payment_transactions`. `payment_transactions`
+  is server-only (not in the client schema or sync pull; the
+  `PushPayloadNormalizer` user-id list naming it is inert), so there is no
+  client half. `NULL` means no rebate; every row from before the migration is
+  `NULL`.
+- **Scheduled plans.** The payment row is written when the plan is queued
+  (`after_current`), so the rebate is on it from then on; `activateDue()` only
+  flips the subscription and never touches the payment.
+- **Cash only.** `amount` stays the cash received. Revenue
+  (`AdminRevenueService`, the fleet revenue subquery, trends, metrics) sums
+  `amount`, and `ReferralRewardService::award()` is called with `amount`, so
+  the reward is a percentage of the cash only.
+- **Readers.** `PaymentTransaction::toBillingHistoryRow()` is the one row
+  shape for the owner's `subscription/billing-history`, the admin
+  `admin/stores/{id}/billing-history` and the store detail
+  `recent_transactions`. It adds `rebate` (formatted like `amount`, `₦30,000`)
+  and `rebate_reason`, both `null` when `rebate_amount` is `NULL`. The owner
+  sees their own rebate. The `ACTIVATE_PAID_PLAN` activity log appends
+  `, rebate ₦30,000 (reason)` (`activationLogSuffix()`).
+- Coverage: `tests/Feature/Admin/AdminActivatePlanRebateTest.php`.
+
 ## Billing access (manage_billing)
 
 `App\Services\BillingAccess::allows()` is the one rule: the account owner (`store_owner` / `super_admin`, or a user who owns a store) or a user whose own permission group holds `manage_billing`. A user with no group is refused; there is no role fallback. The `billing` middleware alias (`CanManageBilling`) applies it to `/subscription/{validate-coupon,pay,verify,billing-history,referral-stats}` and answers 403 with `message: "Only the owner, or someone the owner allows, can manage billing."`, which older clients surface as-is. `/subscription/status` and `/subscription/verify-license` stay open to every signed-in user because every device reads them.
@@ -4252,7 +4288,7 @@ rules into a third caller.
   `first`, the user has no *other* non-trial subscription. That last check
   excludes the subscription just created and every trial, because every
   account gets a trial from `SubscriptionService::createTrial()`; counting it
-  made "first paid subscription" never true. Reward = `paidAmount ×
+  made "first paid subscription" never true. On manual activation `paidAmount` is the cash `amount`, never cash plus a recorded rebate (DEC-034). Reward = `paidAmount ×
   reward_percentage / 100`; a zero reward writes nothing.
 - **Idempotent per subscription.** The ledger row carries
   `referral_credit_transactions.subscription_id` (nullable, **unique**;

@@ -21,6 +21,13 @@ class AdminPlanScheduleService
 
     public const START_AFTER_CURRENT = 'after_current';
 
+    public const REBATE_RULES = [
+        'rebate_amount' => 'sometimes|nullable|numeric|min:0|max:9999999999',
+        'rebate_reason' => 'sometimes|nullable|string|max:120',
+    ];
+
+    public const NO_REBATE = ['rebate_amount' => null, 'rebate_reason' => null];
+
     public function __construct(private SubscriptionService $subscriptions) {}
 
     /** @return array{current: ?array, scheduled: ?array, trial: ?array, covered_after_trial_until: ?string} */
@@ -51,7 +58,25 @@ class AdminPlanScheduleService
         }
     }
 
-    public function activatePaidPlan(User $owner, string $plan, string $billingCycle, $amount, ?string $reference, bool $awardReferralReward, string $start, array $metadata, string $noun): Subscription
+    /** @return array{rebate_amount: ?float, rebate_reason: ?string} */
+    public function normalizeRebate(array $validated): array
+    {
+        $amount = (float) ($validated['rebate_amount'] ?? 0);
+        $reason = trim((string) ($validated['rebate_reason'] ?? ''));
+
+        if ($amount > 0 && $reason === '') {
+            throw ValidationException::withMessages(['rebate_reason' => 'Give a reason for the rebate.']);
+        }
+
+        if ($amount <= 0 && $reason !== '') {
+            throw ValidationException::withMessages(['rebate_reason' => 'A rebate reason needs a rebate amount above zero.']);
+        }
+
+        return $amount > 0 ? ['rebate_amount' => $amount, 'rebate_reason' => $reason] : self::NO_REBATE;
+    }
+
+    /** @param array{rebate_amount: ?float, rebate_reason: ?string} $rebate */
+    public function activatePaidPlan(User $owner, string $plan, string $billingCycle, $amount, ?string $reference, bool $awardReferralReward, string $start, array $metadata, string $noun, array $rebate = self::NO_REBATE): Subscription
     {
         $this->assertNothingScheduled($owner);
 
@@ -93,6 +118,8 @@ class AdminPlanScheduleService
             'provider' => 'bank_transfer',
             'provider_reference' => $reference ?: 'MANUAL-'.strtoupper(Str::random(10)),
             'amount' => $amount,
+            'rebate_amount' => $rebate['rebate_amount'],
+            'rebate_reason' => $rebate['rebate_reason'],
             'currency' => 'NGN',
             'status' => 'success',
             'metadata' => array_merge([
@@ -120,11 +147,16 @@ class AdminPlanScheduleService
         return "Your {$plan} plan has been activated, valid until {$subscription->end_date->format('d/m/Y')}.";
     }
 
-    public function activationLogSuffix(Subscription $subscription): string
+    /** @param array{rebate_amount: ?float, rebate_reason: ?string} $rebate */
+    public function activationLogSuffix(Subscription $subscription, array $rebate = self::NO_REBATE): string
     {
-        return $subscription->status === Subscription::SCHEDULED
+        $rebateNote = $rebate['rebate_amount'] === null
+            ? ''
+            : ', rebate '.PaymentTransaction::formatNaira($rebate['rebate_amount'])." ({$rebate['rebate_reason']})";
+
+        return $rebateNote.($subscription->status === Subscription::SCHEDULED
             ? ", scheduled to start {$subscription->start_date->toDateString()}"
-            : '';
+            : '');
     }
 
     public function endTrial(User $owner, string $subjectLabel): void

@@ -132,52 +132,87 @@ class StorefrontPriceOnRequestCheckoutTest extends TestCase
         );
     }
 
-    public function test_a_product_repriced_to_zero_while_payment_verifies_is_refused_and_refunded(): void
+    private function paystackIntent(string $reference): void
     {
         StorefrontPaymentIntent::create([
-            'store_id' => $this->store->id, 'reference' => 'SF-ASK-1', 'provider' => 'paystack', 'amount' => 4500,
+            'store_id' => $this->store->id, 'reference' => $reference, 'provider' => 'paystack', 'amount' => 4500,
             'currency' => 'NGN', 'status' => 'pending', 'customer_email' => 'ada@example.com',
             'items' => [['product_id' => $this->pizza->id, 'quantity' => 1, 'unit_price' => 4500, 'subtotal' => 4500]],
         ]);
+    }
+
+    private function paystackCheckout(string $reference)
+    {
+        return $this->checkout(
+            [['product_id' => $this->pizza->id, 'quantity' => 1]],
+            ['payment_method' => 'paystack', 'paystack_reference' => $reference],
+        );
+    }
+
+    private function assertRefundedOnceAndResubmitRefused(string $reference): void
+    {
+        $this->paystackCheckout($reference)
+            ->assertStatus(422)
+            ->assertJsonPath('refunded', true);
+
+        $this->assertSame('refunded', StorefrontPaymentIntent::where('reference', $reference)->value('status'));
+        $this->assertDatabaseCount('online_orders', 0);
+        $this->assertDatabaseCount('online_order_items', 0);
+        $refunds = fn () => Http::recorded(fn ($request) => $request->url() === 'https://api.paystack.co/refund' && $request['transaction'] === $reference);
+        $this->assertCount(1, $refunds());
+
+        $this->paystackCheckout($reference)
+            ->assertStatus(422)
+            ->assertExactJson(['message' => 'Ask the store for the price of Pepperoni pizza.']);
+
+        $this->assertCount(1, $refunds());
+        $this->assertDatabaseCount('online_orders', 0);
+    }
+
+    private function verifiedPayment(): \GuzzleHttp\Promise\PromiseInterface
+    {
+        return Http::response(['status' => true, 'data' => ['status' => 'success', 'amount' => 450000, 'currency' => 'NGN']], 200);
+    }
+
+    public function test_a_product_repriced_to_zero_while_payment_verifies_is_refused_and_refunded(): void
+    {
+        $this->paystackIntent('SF-ASK-1');
         Http::fake([
             'api.paystack.co/transaction/verify/*' => function () {
                 Product::whereKey($this->pizza->id)->update(['selling_price' => 0]);
 
-                return Http::response(['status' => true, 'data' => ['status' => 'success', 'amount' => 450000, 'currency' => 'NGN']], 200);
+                return $this->verifiedPayment();
             },
             'api.paystack.co/refund' => Http::response(['status' => true, 'message' => 'Refund processed'], 200),
         ]);
 
-        $response = $this->checkout(
-            [['product_id' => $this->pizza->id, 'quantity' => 1]],
-            ['payment_method' => 'paystack', 'paystack_reference' => 'SF-ASK-1'],
-        );
-
-        $this->assertNotSame(201, $response->status());
-        $this->assertDatabaseCount('online_orders', 0);
-        Http::assertSent(fn ($request) => $request->url() === 'https://api.paystack.co/refund' && $request['transaction'] === 'SF-ASK-1');
+        $this->assertRefundedOnceAndResubmitRefused('SF-ASK-1');
     }
 
     public function test_a_product_repriced_to_zero_before_a_paid_order_is_submitted_is_refunded(): void
     {
-        StorefrontPaymentIntent::create([
-            'store_id' => $this->store->id, 'reference' => 'SF-ASK-2', 'provider' => 'paystack', 'amount' => 4500,
-            'currency' => 'NGN', 'status' => 'pending', 'customer_email' => 'ada@example.com',
-            'items' => [['product_id' => $this->pizza->id, 'quantity' => 1, 'unit_price' => 4500, 'subtotal' => 4500]],
-        ]);
+        $this->paystackIntent('SF-ASK-2');
         $this->pizza->update(['selling_price' => 0]);
         Http::fake([
-            'api.paystack.co/transaction/verify/*' => Http::response(['status' => true, 'data' => ['status' => 'success', 'amount' => 450000, 'currency' => 'NGN']], 200),
+            'api.paystack.co/transaction/verify/*' => $this->verifiedPayment(),
             'api.paystack.co/refund' => Http::response(['status' => true, 'message' => 'Refund processed'], 200),
         ]);
 
-        $response = $this->checkout(
-            [['product_id' => $this->pizza->id, 'quantity' => 1]],
-            ['payment_method' => 'paystack', 'paystack_reference' => 'SF-ASK-2'],
+        $this->assertRefundedOnceAndResubmitRefused('SF-ASK-2');
+    }
+
+    public function test_a_product_loaded_without_its_price_is_refused_as_price_on_request(): void
+    {
+        $withoutPrice = Product::whereKey($this->pizza->id)->get(['id', 'track_stock', 'is_available'])->keyBy('id');
+
+        $refusal = app(\App\Services\Storefront\StorefrontCheckoutService::class)->checkAvailability(
+            $this->store,
+            [['line_key' => 'line-0', 'product_id' => $this->pizza->id, 'quantity' => 1]],
+            [$this->pizza->id => 'Pepperoni pizza'],
+            $withoutPrice,
         );
 
-        $this->assertNotSame(201, $response->status());
-        $this->assertDatabaseCount('online_orders', 0);
-        Http::assertSent(fn ($request) => $request->url() === 'https://api.paystack.co/refund' && $request['transaction'] === 'SF-ASK-2');
+        $this->assertSame(422, $refusal?->getStatusCode());
+        $this->assertSame(['message' => 'Ask the store for the price of Pepperoni pizza.'], $refusal->getData(true));
     }
 }

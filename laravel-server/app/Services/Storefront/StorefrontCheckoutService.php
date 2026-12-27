@@ -65,7 +65,7 @@ class StorefrontCheckoutService
     /**
      * @param  array<int, array<string, mixed>>  $orderItems
      * @param  array<string, string>  $productNames
-     * @param  Collection<string, Product>|null  $products  keyed by id, carrying track_stock and is_available
+     * @param  Collection<string, Product>|null  $products  keyed by id, carrying track_stock, is_available and selling_price; a model without selling_price reads as price on request, so its top-level line is refused
      */
     public function checkAvailability(Store $store, array $orderItems, array $productNames, ?Collection $products = null): ?JsonResponse
     {

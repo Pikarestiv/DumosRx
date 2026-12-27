@@ -2267,7 +2267,12 @@ on the server; the till and web only lock, hide and explain.
   hidden products and other branches never count. A new member of a group
   that already has a listed member in the same store is never withheld; the
   trim keeps or unlists whole groups (ranked at their best seller) and the
-  relist brings back whole groups, including members added after the trim. The cap applies only while the store's `online_store_enabled` is on
+  relist brings back whole groups, including members added after the trim.
+  The trim groups by a `size_group_key` the database supplies (a left join to
+  the store's `GROUP BY variant_group` rows), so members that compare equal
+  under the column collation (`crème` / `creme` on MySQL) are one group, as in
+  `DISH_COUNT_SQL` (A-486). SQLite tests cannot show the accent merge; it was
+  checked on local MySQL 8 with literal rows only. The cap applies only while the store's `online_store_enabled` is on
   and its plan has a `max_online_products`. Store-less legacy products are not
   capped.
 - **Sync push** (`StorefrontListingCap::withholdsListing()`, called in
@@ -4116,7 +4121,11 @@ the rebate adds no rule of its own.
   `admin/stores/{id}/billing-history` and the store detail
   `recent_transactions`. It adds `rebate` (`formatRebate()`: whole naira like `amount`, `₦30,000`, or two decimals when it has kobo, `₦12,500.50`)
   and `rebate_reason`, both `null` when `rebate_amount` is `NULL`. The owner
-  sees their own rebate. The `ACTIVATE_PAID_PLAN` activity log appends
+  sees their own rebate. `date` (`M j, Y`, no time) stays for old clients;
+  `created_at` (ISO-8601 UTC, `toIso8601ZuluString()`, additive 2026-12-27,
+  A-519) is what the client and web render via `formatDateSafe(created_at,
+  "dd/MM/yyyy HH:mm", date)`. `AdminRevenueService` transaction rows carry the
+  same pair. The `ACTIVATE_PAID_PLAN` activity log appends
   `, rebate ₦30,000 (reason)` (`activationLogSuffix()`).
 - Coverage: `tests/Feature/Admin/AdminActivatePlanRebateTest.php`.
 
@@ -6090,6 +6099,14 @@ A booking is an ordinary storefront order whose lines name a service.
   `price > 0`, so a crafted request cannot book a "price on request" service at 0
   and have the till fulfil it as a free sale; the storefront shows Enquire on
   WhatsApp for those.
+- **A price-on-request product is not orderable (A-485).** `checkAvailability()`
+  refuses a top-level product line whose `selling_price` is not positive
+  (`Product::isPriceOnRequest()`, the web `isPriceOnRequest()` rule) with 422
+  `Ask the store for the price of {name}.`, so it applies in `priceCart()` for
+  checkout and `checkout/initialize` (no intent, no Paystack call) and again in
+  the locked recheck, where a price dropped to 0 during verification refunds the
+  payment. Add-on lines (`parent_line_key`) are exempt: a zero `price_override`
+  or zero-priced add-on on a priced parent is a legitimate free extra.
 - **Old tills (§11).** `GET /app/online-orders` keeps `items` as product lines
   only (`OnlineOrder::items()` is `whereNull('service_id')`) and returns booked
   services in a new `service_items` array (`OnlineOrder::serviceItems()`, with

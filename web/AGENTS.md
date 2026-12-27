@@ -990,6 +990,12 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   `GET admin/stores/{id}/billing-history`; the owner's own
   `subscription/billing-history` is scoped to the signed-in user, so it cannot
   serve an arbitrary store.
+- **Billing and revenue dates (A-519, 2026-12-27):** the Billing History
+  dialog, the store detail Recent Transactions card and the Revenue overview
+  table render the row's `created_at` (ISO-8601 UTC, additive) with
+  `formatDateSafe(created_at, "dd/MM/yyyy HH:mm", date)`; a row without it
+  (older server) falls back to the legacy `date` string. Covered by
+  `__tests__/admin-billing-history-dates.test.tsx`.
 - **Changing the day window resets paging.** A paginated list whose filter
   changes under it keeps asking for a page that no longer exists, and the panel
   then renders "Nothing needs attention here" over a bucket that has entries.

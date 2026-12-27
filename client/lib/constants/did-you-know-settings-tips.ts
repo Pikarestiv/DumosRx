@@ -47,6 +47,15 @@ export const SETTINGS_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Open Roles",
   },
   {
+    id: "billing-history-rebates",
+    title: "See every payment, with any rebate you were given",
+    description:
+      "Settings > Billing > Billing history lists each payment. When support records a bank-transfer payment with a discount or rebate, it shows under the amount you paid, with the reason.",
+    permission: "manage_billing",
+    href: "/settings/billing",
+    actionLabel: "Open Billing",
+  },
+  {
     id: "hold-sale-on-branch-switch",
     title: "Switching branch mid-sale? Hold it first",
     description:

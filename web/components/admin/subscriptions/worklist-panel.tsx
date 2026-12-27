@@ -107,6 +107,9 @@ export function WorklistPanel({ bucket, days, canGrantTrials, canNotify }: Workl
                 toast.success(`Plan ${input.start === "after_current" ? "scheduled" : "activated"} for ${planTarget.owner_name}`);
                 setPlanTarget(null);
               },
+              onError: (err) => {
+                toast.error("Action Failed", { description: err.message || "Failed to activate plan." });
+              },
             },
           );
         }}

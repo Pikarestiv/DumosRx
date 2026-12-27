@@ -116,10 +116,10 @@ export const useGrantUserTrialMutation = () => {
 export const useActivateUserPlanMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, plan, billingCycle, amount, reference, awardReferralReward, start }: { id: string } & ActivatePlanInput) =>
+    mutationFn: ({ id, plan, billingCycle, amount, reference, rebateAmount, rebateReason, awardReferralReward, start }: { id: string } & ActivatePlanInput) =>
       webApiClient.request<unknown>(`admin/users/${id}/activate-plan`, {
         method: "POST",
-        body: { plan, billing_cycle: billingCycle, amount, reference, award_referral_reward: awardReferralReward, start }
+        body: { plan, billing_cycle: billingCycle, amount, reference, rebate_amount: rebateAmount, rebate_reason: rebateReason, award_referral_reward: awardReferralReward, start }
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-plan-schedule"] });

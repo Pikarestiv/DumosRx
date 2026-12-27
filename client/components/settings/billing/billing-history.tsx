@@ -71,7 +71,15 @@ export function BillingHistory() {
                 <TableRow key={bill.id}>
                   <TableCell className="text-sm">{bill.date}</TableCell>
                   <TableCell className="font-medium text-sm">{bill.desc}</TableCell>
-                  <TableCell className="text-sm">{formatBillAmount(bill.amount)}</TableCell>
+                  <TableCell className="text-sm">
+                    {formatBillAmount(bill.amount)}
+                    {bill.rebate ? (
+                      <span className="block text-xs text-muted-foreground">
+                        Rebate {bill.rebate}
+                        {bill.rebate_reason ? ` (${bill.rebate_reason})` : ""}
+                      </span>
+                    ) : null}
+                  </TableCell>
                   <TableCell>
                     <Badge className={bill.status === "Success" ? "bg-green-500" : bill.status === "Pending" ? "bg-yellow-500" : "bg-red-500"}>
                       {bill.status}

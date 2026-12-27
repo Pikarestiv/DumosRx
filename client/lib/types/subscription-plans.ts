@@ -98,6 +98,8 @@ export interface BillingTransaction {
   date: string;
   desc: string;
   amount: string | number;
+  rebate?: string | null;
+  rebate_reason?: string | null;
   status: "Success" | "Pending" | "Failed" | string;
   receipt_url?: string;
 }

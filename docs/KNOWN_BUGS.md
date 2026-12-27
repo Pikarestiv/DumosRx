@@ -522,6 +522,12 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-487. `laravel-server/` — billing history dates are server-formatted `Dec 27, 2026`, with no time and not DD/MM/YYYY
+
+- **Found:** 2026-12-27, adding the activation rebate to billing history.
+- **What's wrong:** `PaymentTransaction::toBillingHistoryRow()` (shared by `subscription/billing-history`, `admin/stores/{id}/billing-history` and the store detail `recent_transactions`) sends `date` as `created_at->format('M j, Y')`, and the owner's Billing history (client) and the admin Billing History dialog and Recent Transactions card (web) print it as is. That breaks the house date rule (`DD/MM/YYYY HH:mm` via `formatDateSafe`) and two payments on one day cannot be told apart.
+- **Fix:** add an ISO `created_at` to the row (additive, keep `date` for old clients) and render it with `formatDateSafe(value, "dd/MM/yyyy HH:mm", …)` in both packages, with a test.
+
 #### A-486. `laravel-server/` — the listing trimmer counts accent or case variants of one size group as separate slots
 
 - **Found:** 2026-12-26, fixing the size-group card collation mismatch.
@@ -794,6 +800,7 @@ Logged per the 2026-10-25 rule: each file a fix edits that was already over the 
 - `laravel-server/app/Services/Web/DashboardService.php`: 707 lines, already over (the recent-transaction line query moved out to `RecentTransactionLines`, so it shrank).
 - `client/lib/db/local-database.ts`: 500 lines, already over (`forceSyncAllData()` gained the three services tables on one line).
 - `client/lib/db/core.ts`: 1294 lines, already over (A-375 added `stock_audit_drafts` to `LOCAL_WIPE_TABLES`; A-379 made `persistDatabaseExport()` report failure; A-384 added the reader-tab save guard, the per-call persist result and the pre-handoff flush hook).
+- Admin activation rebate (DEC-034, 2026-12-27), all already over: `laravel-server/app/Http/Controllers/Api/Admin/AdminStoreController.php` (546), `AdminUserController.php` (570), `laravel-server/app/Services/Admin/AdminStoreService.php` (539), `AdminUserService.php` (574), `laravel-server/app/Http/Controllers/Api/Web/SubscriptionController.php` (796; the billing-history row moved to `PaymentTransaction::toBillingHistoryRow()`, so it and `AdminStoreService` shrank).
 
 ### Architecture
 - `client/lib/db/procurement-receiving.ts`'s `createAndReceivePurchaseOrder()` is no longer called by any screen since the autosaving order screen receives drafts through `receivePurchaseOrder()` (2026-11-19). It is kept because four test files (`procurement-immediate`, `procurement-receiving`, `procurement-receipt-timestamps`, `sell-at-zero-stock-receipt`) pin cost-scaling and backorder-settlement behaviour through it; port those to `receivePurchaseOrder()` and delete it.

@@ -966,6 +966,23 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   the user menu only when `on_trial` is true, and from the trials worklist,
   all behind `grant_trials`. The store detail card shows
   `subscription.scheduled` as "Scheduled Next".
+- **Rebate (DEC-034).** `ActivatePlanRebateFields`
+  (`components/admin/activate-plan-rebate-fields.tsx`) adds "Rebate (₦,
+  optional)" and "Rebate reason" (max 120) under Amount Paid. `checkRebate()`
+  mirrors the server: a rebate above zero needs a reason, a reason with no
+  rebate blocks confirming, and an empty or 0 rebate sends neither field.
+  `ActivatePlanInput` carries `rebateAmount` / `rebateReason`, sent as
+  `rebate_amount` / `rebate_reason` on both the `now` and `after_current` paths.
+  Amount Paid stays the cash received. Billing history rows carry `rebate`
+  (server-formatted, like `amount`) and `rebate_reason`, both optional/null on
+  rows without one; `BillingRebateNote` renders "Paid ₦50,000 · Rebate ₦30,000
+  (reason)" in the store Billing History dialog and the store detail Recent
+  Transactions card, and nothing for legacy rows.
+- **Store Billing History dialog** (`BillingHistoryDialog` in
+  `components/admin/stores/store-dialogs.tsx`) reads the admin-scoped
+  `GET admin/stores/{id}/billing-history`; the owner's own
+  `subscription/billing-history` is scoped to the signed-in user, so it cannot
+  serve an arbitrary store.
 - **Changing the day window resets paging.** A paginated list whose filter
   changes under it keeps asking for a page that no longer exists, and the panel
   then renders "Nothing needs attention here" over a bucket that has entries.

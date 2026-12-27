@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { ActivatePlanReferralReward } from "@/components/admin/activate-plan-referral-reward";
 import { ActivatePlanStartField } from "@/components/admin/activate-plan-start-field";
+import { ActivatePlanRebateFields, checkRebate } from "@/components/admin/activate-plan-rebate-fields";
 import { useReferralRewardPreview } from "@/lib/api/admin-hooks-referrals";
 import {
   usePlanSchedule,
@@ -49,6 +50,8 @@ export function SharedActivatePlanDialog({
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
+  const [rebate, setRebate] = useState("");
+  const [rebateReason, setRebateReason] = useState("");
   const [awardReferralReward, setAwardReferralReward] = useState(false);
   const [start, setStart] = useState<PlanStart>("now");
   const formKey = open ? `${target?.kind}:${target?.id}` : null;
@@ -60,6 +63,8 @@ export function SharedActivatePlanDialog({
       setBillingCycle("monthly");
       setAmount("");
       setReference("");
+      setRebate("");
+      setRebateReason("");
       setAwardReferralReward(false);
       setStart("now");
     }
@@ -70,14 +75,18 @@ export function SharedActivatePlanDialog({
 
   const amountValue = Number(amount);
   const isAmountValid = amount.trim() !== "" && !Number.isNaN(amountValue) && amountValue >= 0;
+  const rebateCheck = checkRebate(rebate, rebateReason);
+  const canConfirm = isAmountValid && rebateCheck.valid && !isAlreadyScheduled && !schedule.isLoading;
 
   const handleConfirm = () => {
-    if (!isAmountValid || isAlreadyScheduled || schedule.isLoading) return;
+    if (!canConfirm || !rebateCheck.valid) return;
     onConfirm({
       plan,
       billingCycle,
       amount: amountValue,
       reference: reference.trim() || undefined,
+      rebateAmount: rebateCheck.amount,
+      rebateReason: rebateCheck.reason,
       awardReferralReward: awardReferralReward && rewardPreview.data?.eligible === true,
       start: schedule.data?.current ? start : "now",
     });
@@ -144,6 +153,12 @@ export function SharedActivatePlanDialog({
               onChange={(e) => setAmount(e.target.value)}
             />
           </div>
+          <ActivatePlanRebateFields
+            rebate={rebate}
+            reason={rebateReason}
+            onRebateChange={setRebate}
+            onReasonChange={setRebateReason}
+          />
           <div className="grid gap-3">
             <Label>Reference / Note (optional)</Label>
             <Input
@@ -175,7 +190,7 @@ export function SharedActivatePlanDialog({
           <Button
             onClick={handleConfirm}
             className="rounded-xl h-11 bg-indigo-600 hover:bg-indigo-700 text-white"
-            disabled={isPending || !isAmountValid || isAlreadyScheduled || schedule.isLoading}
+            disabled={isPending || !canConfirm}
           >
             {isPending ? (
               <Loader2 className="h-4 w-4 animate-spin mr-2" />

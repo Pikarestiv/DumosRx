@@ -11,6 +11,8 @@ export interface ActivatePlanInput {
   billingCycle: string;
   amount: number;
   reference?: string;
+  rebateAmount?: number;
+  rebateReason?: string;
   awardReferralReward: boolean;
   start: PlanStart;
 }

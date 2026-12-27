@@ -79,6 +79,8 @@ export interface AdminBillingTransaction {
   date: string;
   desc: string;
   amount: string;
+  rebate?: string | null;
+  rebate_reason?: string | null;
   status: string;
   reference: string | null;
   receipt_url: string | null;

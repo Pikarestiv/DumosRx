@@ -105,6 +105,11 @@ class Product extends Model
             ->update(['storefront_dirty_at' => now()]);
     }
 
+    public function isPriceOnRequest(): bool
+    {
+        return ! is_numeric($this->selling_price) || (float) $this->selling_price <= 0;
+    }
+
     /**
      * @return BelongsTo<Category, $this>
      */

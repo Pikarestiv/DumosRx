@@ -75,6 +75,9 @@ class StorefrontCheckoutService
                 continue;
             }
             $productId = (string) $item['product_id'];
+            if (empty($item['parent_line_key']) && $products?->get($productId)?->isPriceOnRequest()) {
+                return response()->json(['message' => 'Ask the store for the price of '.($productNames[$productId] ?? 'this item').'.'], 422);
+            }
             $requestedByProduct[$productId] = ($requestedByProduct[$productId] ?? 0) + (int) ($item['quantity'] ?? 0);
         }
 
@@ -276,7 +279,7 @@ class StorefrontCheckoutService
                 Store::where('id', $store->id)->lockForUpdate()->first();
 
                 $flags = Product::whereIn('id', collect($orderItems)->pluck('product_id')->filter()->all())
-                    ->get(['id', 'track_stock', 'is_available'])
+                    ->get(['id', 'track_stock', 'is_available', 'selling_price'])
                     ->keyBy('id');
                 $stockError = $this->checkAvailability($store, $orderItems, $productNames, $flags);
                 if ($stockError) {

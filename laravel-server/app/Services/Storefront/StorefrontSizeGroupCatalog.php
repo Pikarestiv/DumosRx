@@ -21,19 +21,56 @@ class StorefrontSizeGroupCatalog
      */
     public function paginate(Builder $matching, Builder $sizes, string $storeId, int $perPage): LengthAwarePaginator
     {
-        $dishes = $matching->clone()->toBase()
-            ->leftJoinSub($this->stockTotals($storeId, $matching->clone()->select('products.id')), 'size_stock', 'size_stock.product_id', '=', 'products.id')
-            ->selectRaw('products.variant_group, MIN(products.id) AS first_id')
-            ->selectRaw('MAX(CASE WHEN products.track_stock = 0 OR COALESCE(size_stock.quantity, 0) > 0 THEN 1 ELSE 0 END) AS stocked')
-            ->selectRaw('LOWER(COALESCE(products.variant_group, MIN(products.name))) AS dish_name')
-            ->groupBy('products.variant_group')
-            ->groupByRaw('CASE WHEN products.variant_group IS NULL THEN products.id END')
+        $dishes = $this->dishes($matching, $storeId)
             ->orderByDesc('stocked')
             ->orderBy('dish_name')
             ->orderBy('first_id')
             ->paginate($perPage);
 
-        $rows = collect($dishes->items());
+        return $dishes->setCollection($this->hydrate(collect($dishes->items()), $sizes));
+    }
+
+    /**
+     * The top dishes by in stock first, then the summed score of their sizes, then name; a dish is atomic under the limit.
+     *
+     * @param  Builder<Product>  $matching  the listing, joined to whatever the score reads
+     * @param  Builder<Product>  $sizes  the unfiltered listing, eager loads included, that every size is read from
+     * @param  array<int, mixed>  $scoreBindings
+     * @return Collection<int, Product>
+     */
+    public function top(Builder $matching, Builder $sizes, string $storeId, string $scoreSql, array $scoreBindings, int $limit): Collection
+    {
+        $rows = $this->dishes($matching, $storeId)
+            ->selectRaw('SUM('.$scoreSql.') AS score', $scoreBindings)
+            ->orderByDesc('stocked')
+            ->orderByDesc('score')
+            ->orderBy('dish_name')
+            ->orderBy('first_id')
+            ->limit($limit)
+            ->get();
+
+        return $this->hydrate($rows, $sizes);
+    }
+
+    /** @param  Builder<Product>  $matching */
+    private function dishes(Builder $matching, string $storeId): QueryBuilder
+    {
+        return $matching->clone()->toBase()
+            ->leftJoinSub($this->stockTotals($storeId, $matching->clone()->select('products.id')), 'size_stock', 'size_stock.product_id', '=', 'products.id')
+            ->selectRaw('products.variant_group, MIN(products.id) AS first_id')
+            ->selectRaw('MAX(CASE WHEN products.track_stock = 0 OR COALESCE(size_stock.quantity, 0) > 0 THEN 1 ELSE 0 END) AS stocked')
+            ->selectRaw('LOWER(COALESCE(products.variant_group, MIN(products.name))) AS dish_name')
+            ->groupBy('products.variant_group')
+            ->groupByRaw('CASE WHEN products.variant_group IS NULL THEN products.id END');
+    }
+
+    /**
+     * @param  Collection<int, \stdClass>  $rows
+     * @param  Builder<Product>  $sizes
+     * @return Collection<int, Product>
+     */
+    private function hydrate(Collection $rows, Builder $sizes): Collection
+    {
         $groups = $rows->pluck('variant_group')->reject(fn (?string $group) => $group === null)->values();
         $products = $sizes
             ->where(fn (Builder $q) => $q
@@ -44,12 +81,12 @@ class StorefrontSizeGroupCatalog
         $byId = $products->keyBy('id');
         $byGroup = $products->whereNotNull('size_group_key')->groupBy('size_group_key');
 
-        return $dishes->setCollection($rows
-            ->map(fn (object $row) => $row->variant_group === null
+        return $rows
+            ->map(fn (\stdClass $row) => $row->variant_group === null
                 ? $byId->get($row->first_id)
                 : $this->dish($byGroup->get($row->variant_group)))
             ->filter()
-            ->values());
+            ->values();
     }
 
     private function groupKeySql(int $groups): string

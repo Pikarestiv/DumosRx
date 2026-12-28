@@ -4809,7 +4809,9 @@ Spec: `docs/superpowers/specs/2026-12-26-storefront-size-group-cards-design.md`.
   same dish query and size hydration as `paginate()`) and `product_count` by dish
   (`listedProductCount()`). The 50-item cap is a `LIMIT` on dishes, so a dish is never shown
   with only some of its sizes. Order: any size in stock first, then `SUM` of the sizes'
-  best-seller scores (`BEST_SELLER_SCORE_SQL`), then dish name, then id. Without the flag the
+  best-seller scores (`BEST_SELLER_SCORE_SQL`), then dish name, then id. The stock totals are
+  restricted to the plain listing's ids, not the ranked query, so the sales aggregates run
+  twice per request as on the flat path. Sizes tying on price, label and name sort by id. Without the flag the
   landing payload is unchanged (per size, `product_count` by size). `featuredProductIds()`
   hashes the top 8 dishes. Coverage: `tests/Feature/StorefrontLandingSizeGroupsTest.php`.
 - `GET /storefront/{store_slug}/logo` (A-456, 2026-12-05): the store logo as image bytes, for the

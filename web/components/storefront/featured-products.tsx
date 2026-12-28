@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useStorefrontI18n } from "@/components/storefront/storefront-i18n-provider";
 import { useLiveFeatured } from "@/lib/use-live-featured";
 import { ProductCard } from "@/components/storefront/product-card";
+import { SizeGroupCard } from "@/components/storefront/size-group-card";
 import { correctCategoryName } from "@/lib/storefront-categories";
 import { toDisplayTitle, viewAllProductsLabel } from "@/lib/storefront-display";
 import { DISPLAY_FONT, SECONDARY_BUTTON, categoryChip } from "@/lib/storefront-styles";
@@ -74,7 +75,11 @@ export function FeaturedProducts({ products: builtProducts, productCount: builtC
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
         {filtered.slice(0, layout.shownCount).map((product, index) => (
           <div key={product.id} className={cn("h-full", layout.itemClasses[index])}>
-            <ProductCard product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
+            {product.sizes?.length ? (
+              <SizeGroupCard product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
+            ) : (
+              <ProductCard product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
+            )}
           </div>
         ))}
         {layout.moreTile && <HomeGridMoreTile tile={layout.moreTile} label={t("products.more.aria")} href={catalogHref} />}

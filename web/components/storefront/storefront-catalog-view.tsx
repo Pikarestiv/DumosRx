@@ -9,6 +9,7 @@ import { ProductCard } from "@/components/storefront/product-card";
 import { SizeGroupCard } from "@/components/storefront/size-group-card";
 import type { PaginatedStorefrontProducts } from "@/lib/api/storefront-data";
 import { ProductGridSkeleton } from "@/components/storefront/product-grid-skeleton";
+import { storefrontItemKey } from "@/lib/storefront-product";
 import { FOCUS_RING, SECONDARY_BUTTON } from "@/lib/storefront-styles";
 import { useStorefrontCatalog } from "@/lib/use-storefront-catalog";
 
@@ -121,7 +122,7 @@ export function StorefrontCatalogView({ storeSlug, currency, whatsapp, phone, st
           <div className={`grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 ${refreshing ? "opacity-60" : ""}`}>
             {items.map((product) => (
               product.sizes?.length ? (
-                <SizeGroupCard key={product.id} product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
+                <SizeGroupCard key={storefrontItemKey(product)} product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
               ) : (
                 <ProductCard key={product.id} product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
               )

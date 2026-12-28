@@ -33,6 +33,9 @@ class StorefrontCatalogService
 
     public const NOT_SOLD_PAYMENT_STATUSES = ['failed', 'refunded'];
 
+    private const BEST_SELLER_SCORE_SQL = '(? * COALESCE(best_sellers.units / NULLIF(best_seller_peaks.max_units, 0), 0)'
+        .' + ? * COALESCE(best_sellers.revenue / NULLIF(best_seller_peaks.max_revenue, 0), 0))';
+
     public function __construct(
         private readonly StorefrontEntitlements $entitlements,
         private readonly StorefrontBranchSlugs $branchSlugs,
@@ -150,24 +153,33 @@ class StorefrontCatalogService
      */
     public function getLandingProducts(Store $store, int $limit = self::MAX_STOREFRONT_PRODUCTS): Collection
     {
-        $sales = $this->bestSellerTotals($store);
-        $peaks = DB::query()->fromSub($sales, 'totals')
-            ->selectRaw('MAX(units) AS max_units, MAX(revenue) AS max_revenue');
-
-        return $this->withActiveAddons($this->storeProducts($store), $store)
+        return $this->withActiveAddons($this->rankedListing($store), $store)
             ->select('products.*')
-            ->leftJoinSub($sales, 'best_sellers', 'best_sellers.product_id', '=', 'products.id')
-            ->crossJoinSub($peaks, 'best_seller_peaks')
             ->withStockAt($store->id)
             ->inStockFirstAt($store->id)
-            ->orderByRaw(
-                '(? * COALESCE(best_sellers.units / NULLIF(best_seller_peaks.max_units, 0), 0)'
-                .' + ? * COALESCE(best_sellers.revenue / NULLIF(best_seller_peaks.max_revenue, 0), 0)) DESC',
-                [self::BEST_SELLER_UNITS_WEIGHT, self::BEST_SELLER_REVENUE_WEIGHT],
-            )
+            ->orderByRaw(self::BEST_SELLER_SCORE_SQL.' DESC', self::bestSellerWeights())
             ->orderBy('products.name')
             ->limit($limit)
             ->get();
+    }
+
+    /**
+     * The landing list by dish: each size group is one item carrying its sizes and counts once toward the limit.
+     *
+     * @return Collection<int, Product>
+     */
+    public function getLandingDishes(Store $store, int $limit = self::MAX_STOREFRONT_PRODUCTS): Collection
+    {
+        $sizes = $this->withActiveAddons($this->storeProducts($store), $store)->withStockAt($store->id);
+
+        return $this->sizeGroups->top($this->rankedListing($store), $sizes, $store->id, self::BEST_SELLER_SCORE_SQL, self::bestSellerWeights(), $limit);
+    }
+
+    public function listedProductCount(Store $store, bool $groupSizes = false): int
+    {
+        return $groupSizes
+            ? (int) $this->storeProducts($store)->selectRaw(StorefrontSizeGroupCatalog::DISH_COUNT_SQL.' AS dishes')->value('dishes')
+            : $this->storeProducts($store)->count();
     }
 
     /**
@@ -175,7 +187,25 @@ class StorefrontCatalogService
      */
     public function featuredProductIds(Store $store): array
     {
-        return $this->getLandingProducts($store, self::FEATURED_PRODUCT_COUNT)->pluck('id')->all();
+        return $this->getLandingDishes($store, self::FEATURED_PRODUCT_COUNT)->pluck('id')->all();
+    }
+
+    /** @return array<int, float> */
+    private static function bestSellerWeights(): array
+    {
+        return [self::BEST_SELLER_UNITS_WEIGHT, self::BEST_SELLER_REVENUE_WEIGHT];
+    }
+
+    /** @return Builder<Product> */
+    private function rankedListing(Store $store): Builder
+    {
+        $sales = $this->bestSellerTotals($store);
+        $peaks = DB::query()->fromSub($sales, 'totals')
+            ->selectRaw('MAX(units) AS max_units, MAX(revenue) AS max_revenue');
+
+        return $this->storeProducts($store)
+            ->leftJoinSub($sales, 'best_sellers', 'best_sellers.product_id', '=', 'products.id')
+            ->crossJoinSub($peaks, 'best_seller_peaks');
     }
 
     private function bestSellerTotals(Store $store): QueryBuilder

@@ -90,11 +90,12 @@ export async function getStorefrontData(
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
-  const queryStr = branchParam ? `?branch=${encodeURIComponent(branchParam)}` : "";
+  const query = new URLSearchParams(branchParam ? { branch: branchParam } : {});
+  query.set("group", "sizes");
 
   let res: Response;
   try {
-    res = await fetch(`${apiUrl}/storefront/${store_slug}${queryStr}`);
+    res = await fetch(`${apiUrl}/storefront/${store_slug}?${query.toString()}`);
   } catch (error) {
     throw new StorefrontFetchError(
       `Could not reach the API for /s/${store_slug}: ` +

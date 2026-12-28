@@ -56,15 +56,18 @@ class StorefrontController extends Controller
         path: '/storefront/{store_slug}',
         summary: 'Fetch public storefront details and initial products',
         tags: ['Storefront'],
-        parameters: [new OA\Parameter(name: 'store_slug', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        parameters: [
+            new OA\Parameter(name: 'store_slug', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'group', in: 'query', required: false, description: 'sizes: products and product_count by dish, a size group (variant_group) being one item carrying its sizes', schema: new OA\Schema(type: 'string', enum: ['sizes'])),
+        ],
         responses: [
             new OA\Response(response: 200, description: 'Storefront details', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'storefront', type: 'object'),
                 new OA\Property(property: 'branches', type: 'array', items: new OA\Items(type: 'object')),
                 new OA\Property(property: 'selected_branch', type: 'object'),
                 new OA\Property(property: 'store', type: 'object'),
-                new OA\Property(property: 'products', type: 'array', description: 'First MAX_STOREFRONT_PRODUCTS (50) listed products, in-stock first', items: new OA\Items(ref: '#/components/schemas/StorefrontProduct')),
-                new OA\Property(property: 'product_count', type: 'integer', description: 'Total online-visible products on this branch, uncapped'),
+                new OA\Property(property: 'products', type: 'array', description: 'First MAX_STOREFRONT_PRODUCTS (50) listed products (dishes with group=sizes), in-stock first, then best sellers', items: new OA\Items(ref: '#/components/schemas/StorefrontProduct')),
+                new OA\Property(property: 'product_count', type: 'integer', description: 'Total online-visible products on this branch, uncapped; dishes with group=sizes'),
                 new OA\Property(property: 'online_payment_available', type: 'boolean'),
             ])),
             new OA\Response(response: 403, description: 'Store is suspended'),
@@ -80,14 +83,15 @@ class StorefrontController extends Controller
         [$storefront, $branch, $entitlements] = $resolved;
 
         $branchData = $this->presenter->branchPayload($branch, $this->catalogService->storeCurrency($branch), $entitlements);
+        $groupSizes = $request->input('group') === 'sizes';
 
         return response()->json([
             'storefront' => $this->presenter->profile($storefront, $branch, $entitlements),
             'branches' => $this->presenter->branchSummaries($storefront, $this->catalogService->getStorefrontBranches($storefront)),
             'selected_branch' => $branchData,
             'store' => $branchData,
-            'products' => StorefrontProductResource::collection($this->catalogService->getLandingProducts($branch)),
-            'product_count' => $this->catalogService->storeProducts($branch)->count(),
+            'products' => StorefrontProductResource::collection($groupSizes ? $this->catalogService->getLandingDishes($branch) : $this->catalogService->getLandingProducts($branch)),
+            'product_count' => $this->catalogService->listedProductCount($branch, $groupSizes),
             'online_payment_available' => $branchData['online_payment_available'],
         ]);
     }

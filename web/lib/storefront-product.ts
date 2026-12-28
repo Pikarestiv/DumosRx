@@ -42,6 +42,11 @@ export function isPriceOnRequest(price: string | number | null | undefined): boo
   return !Number.isFinite(amount) || amount <= 0;
 }
 
+export function storefrontItemKey(product: StorefrontProduct): string {
+  if (!product.sizes?.length) return product.id;
+  return `dish:${product.variant_group ?? product.sizes.map((size) => size.id).sort()[0]}`;
+}
+
 export function isOrderableSize(size: StorefrontProduct): boolean {
   return stockHint(size).kind !== "out" && !isPriceOnRequest(size.selling_price);
 }

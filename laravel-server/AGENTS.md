@@ -2153,7 +2153,8 @@ theirs. Coverage: `tests/Feature/BackfillShowOnlineCommandTest.php`.
   featured row from going stale without paying for a nightly deploy. For each
   published store (`online_store_enabled`, a slug, not suspended,
   `storefrontEnabled()`) it hashes the ordered ids from
-  `featuredProductIds()` (top `FEATURED_PRODUCT_COUNT` = 8), compares them
+  `featuredProductIds()` (top `FEATURED_PRODUCT_COUNT` = 8 dishes since 2026-12-28, a size
+  group's id being its cheapest size's), compares them
   with the map stored in `SystemConfig` under `storefront_featured_snapshot`,
   and calls `Product::markStorefrontsDirty()` only for stores whose hash
   changed; then it overwrites the map (unpublished stores drop out of it).
@@ -4765,7 +4766,7 @@ Public endpoints:
   `MAX_STOREFRONT_PRODUCTS` (50), `product_count` (the uncapped total of the branch's
   online-visible products, same `storeProducts()` filter, added 2026-11-13 so the home
   page's "View all N products" is real), payment availability).
-  Supports `?branch=<id>` query parameter.
+  Supports `?branch=<id>` and `?group=sizes` (dishes, see "Storefront size-group cards").
 - `GET /storefront/{store_slug}/products`: paginated catalog endpoint supporting
   search (`?q=`, matching name, generic name, barcode or `variant_group`), category filtering
   (`?category=`), branch scoping (`?branch=`), page numbers (`?page=`), and facet counts
@@ -4802,8 +4803,17 @@ Spec: `docs/superpowers/specs/2026-12-26-storefront-size-group-cards-design.md`.
   the listing cap's slot count) only with the flag.
 - Compatibility: without the flag the response is unchanged apart from the extra
   `variant_group` field, so older cached web bundles keep their flat list. `ids=` (cart
-  repricing, live featured) always returns flat rows, even with the flag. The landing
-  endpoint's featured products stay per size.
+  repricing, live featured) always returns flat rows, even with the flag.
+- Landing (2026-12-28): `GET /storefront/{slug}?group=sizes` returns `products` by dish
+  (`StorefrontCatalogService::getLandingDishes()` -> `StorefrontSizeGroupCatalog::top()`, the
+  same dish query and size hydration as `paginate()`) and `product_count` by dish
+  (`listedProductCount()`). The 50-item cap is a `LIMIT` on dishes, so a dish is never shown
+  with only some of its sizes. Order: any size in stock first, then `SUM` of the sizes'
+  best-seller scores (`BEST_SELLER_SCORE_SQL`), then dish name, then id. The stock totals are
+  restricted to the plain listing's ids, not the ranked query, so the sales aggregates run
+  twice per request as on the flat path. Sizes tying on price, label and name sort by id. Without the flag the
+  landing payload is unchanged (per size, `product_count` by size). `featuredProductIds()`
+  hashes the top 8 dishes. Coverage: `tests/Feature/StorefrontLandingSizeGroupsTest.php`.
 - `GET /storefront/{store_slug}/logo` (A-456, 2026-12-05): the store logo as image bytes, for the
   storefront's tab icon and `og:image`. Logos are stored as base64 data URIs (`stores.logo_url`,
   `storefronts.logo_url`), which a crawler cannot fetch. `StorefrontLogo` takes the same source as the

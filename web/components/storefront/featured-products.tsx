@@ -8,6 +8,7 @@ import { useLiveFeatured } from "@/lib/use-live-featured";
 import { ProductCard } from "@/components/storefront/product-card";
 import { SizeGroupCard } from "@/components/storefront/size-group-card";
 import { correctCategoryName } from "@/lib/storefront-categories";
+import { storefrontItemKey } from "@/lib/storefront-product";
 import { toDisplayTitle, viewAllProductsLabel } from "@/lib/storefront-display";
 import { DISPLAY_FONT, SECONDARY_BUTTON, categoryChip } from "@/lib/storefront-styles";
 import { HomeGridMoreTile } from "@/components/storefront/home-grid-more-tile";
@@ -34,14 +35,19 @@ function categoryNames(products: StorefrontProduct[]): string[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
 }
 
-export function FeaturedProducts({ products: builtProducts, productCount: builtCount, storeSlug, currency, whatsapp, phone, storeType, catalogHref }: FeaturedProductsProps) {
-  const { t, tp, locale } = useStorefrontI18n();
-  const { products, productCount } = useLiveFeatured(storeSlug, builtProducts, builtCount);
-  const [active, setActive] = useState<string | null>(null);
-  const categories = categoryNames(products);
+function featuredView(products: StorefrontProduct[], active: string | null, productCount?: number) {
   const total = productCount ?? products.length;
   const filtered = active ? products.filter((p) => p.category?.name === active) : products;
   const layout = homeGridLayout(active ? filtered.length : total, filtered.length, PRODUCT_GRID_CAPACITY);
+  return { total, layout, shown: filtered.slice(0, layout.shownCount) };
+}
+
+export function FeaturedProducts({ products: builtProducts, productCount, storeSlug, currency, whatsapp, phone, storeType, catalogHref }: FeaturedProductsProps) {
+  const { t, tp, locale } = useStorefrontI18n();
+  const [active, setActive] = useState<string | null>(null);
+  const products = useLiveFeatured(storeSlug, builtProducts, (list) => featuredView(list, active, productCount).shown);
+  const categories = categoryNames(products);
+  const { total, layout, shown } = featuredView(products, active, productCount);
 
   if (products.length === 0) {
     return (
@@ -73,8 +79,8 @@ export function FeaturedProducts({ products: builtProducts, productCount: builtC
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
-        {filtered.slice(0, layout.shownCount).map((product, index) => (
-          <div key={product.id} className={cn("h-full", layout.itemClasses[index])}>
+        {shown.map((product, index) => (
+          <div key={storefrontItemKey(product)} className={cn("h-full", layout.itemClasses[index])}>
             {product.sizes?.length ? (
               <SizeGroupCard product={product} storeSlug={storeSlug} currency={currency} whatsapp={whatsapp} phone={phone} storeType={storeType} />
             ) : (

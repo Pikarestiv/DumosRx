@@ -21,7 +21,7 @@ class StorefrontSizeGroupCatalog
      */
     public function paginate(Builder $matching, Builder $sizes, string $storeId, int $perPage): LengthAwarePaginator
     {
-        $dishes = $this->dishes($matching, $storeId)
+        $dishes = $this->dishes($matching, $matching->clone()->select('products.id'), $storeId)
             ->orderByDesc('stocked')
             ->orderBy('dish_name')
             ->orderBy('first_id')
@@ -40,7 +40,7 @@ class StorefrontSizeGroupCatalog
      */
     public function top(Builder $matching, Builder $sizes, string $storeId, string $scoreSql, array $scoreBindings, int $limit): Collection
     {
-        $rows = $this->dishes($matching, $storeId)
+        $rows = $this->dishes($matching, $sizes->clone()->select('products.id'), $storeId)
             ->selectRaw('SUM('.$scoreSql.') AS score', $scoreBindings)
             ->orderByDesc('stocked')
             ->orderByDesc('score')
@@ -52,11 +52,14 @@ class StorefrontSizeGroupCatalog
         return $this->hydrate($rows, $sizes);
     }
 
-    /** @param  Builder<Product>  $matching */
-    private function dishes(Builder $matching, string $storeId): QueryBuilder
+    /**
+     * @param  Builder<Product>  $matching
+     * @param  Builder<Product>  $stockIds  the products whose stock is summed, kept free of the ranking joins
+     */
+    private function dishes(Builder $matching, Builder $stockIds, string $storeId): QueryBuilder
     {
         return $matching->clone()->toBase()
-            ->leftJoinSub($this->stockTotals($storeId, $matching->clone()->select('products.id')), 'size_stock', 'size_stock.product_id', '=', 'products.id')
+            ->leftJoinSub($this->stockTotals($storeId, $stockIds), 'size_stock', 'size_stock.product_id', '=', 'products.id')
             ->selectRaw('products.variant_group, MIN(products.id) AS first_id')
             ->selectRaw('MAX(CASE WHEN products.track_stock = 0 OR COALESCE(size_stock.quantity, 0) > 0 THEN 1 ELSE 0 END) AS stocked')
             ->selectRaw('LOWER(COALESCE(products.variant_group, MIN(products.name))) AS dish_name')
@@ -105,6 +108,7 @@ class StorefrontSizeGroupCatalog
             fn (Product $a, Product $b) => (float) $a->selling_price <=> (float) $b->selling_price,
             fn (Product $a, Product $b) => strcasecmp((string) $a->strength, (string) $b->strength),
             fn (Product $a, Product $b) => strcasecmp((string) $a->name, (string) $b->name),
+            fn (Product $a, Product $b) => strcmp((string) $a->id, (string) $b->id),
         ])->values();
 
         return (clone $ordered->first())->setRelation('sizes', $ordered);

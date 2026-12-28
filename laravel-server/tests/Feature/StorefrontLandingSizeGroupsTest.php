@@ -11,6 +11,7 @@ use App\Models\SystemConfig;
 use App\Models\User;
 use App\Services\Storefront\StorefrontCatalogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Concerns\BuildsStorefrontPlans;
 use Tests\TestCase;
@@ -69,11 +70,11 @@ class StorefrontLandingSizeGroupsTest extends TestCase
         SaleItem::create(['sale_id' => $sale->id, 'product_id' => $product->id, 'quantity' => $units, 'unit_price' => 100, 'total_price' => $units * 100]);
     }
 
-    private function stock(Product $product, float $quantity): void
+    private function stock(Product $product, float $quantity, string $batch = 'B'): void
     {
         StockBatch::create([
             'product_id' => $product->id, 'user_id' => $this->owner->id, 'store_id' => $this->store->id,
-            'batch_number' => 'B-'.$product->id, 'quantity' => $quantity, 'cost_price' => 10, 'expiry_date' => now()->addYear(),
+            'batch_number' => $batch.'-'.$product->id, 'quantity' => $quantity, 'cost_price' => 10, 'expiry_date' => now()->addYear(),
         ]);
     }
 
@@ -188,5 +189,71 @@ class StorefrontLandingSizeGroupsTest extends TestCase
         $this->assertSame($branch->id, $res->json('store.id'));
         $this->assertSame(1, $res->json('product_count'));
         $this->assertSame([$shared->id, $lekki->id], collect($res->json('products.0.sizes'))->pluck('id')->all());
+    }
+
+    public function test_without_size_groups_the_dish_ranking_matches_the_flat_ranking(): void
+    {
+        $products = collect(['Akara', 'Boli', 'Chin Chin', 'Dodo', 'Ewa'])->map(fn (string $name) => $this->product($name, ['track_stock' => true]));
+        $this->sell($products[3], 40);
+        $this->sell($products[1], 25);
+        $this->sell($products[4], 25);
+        $this->stock($products[3], 5);
+        $this->stock($products[0], 5);
+        $this->stock($products[0], 2, 'C');
+
+        $catalog = app(StorefrontCatalogService::class);
+        $flat = $catalog->getLandingProducts($this->store->fresh())->pluck('id')->all();
+
+        $this->assertSame([$products[3]->id, $products[0]->id, $products[1]->id, $products[4]->id, $products[2]->id], $flat);
+        $this->assertSame($flat, $catalog->getLandingDishes($this->store->fresh())->pluck('id')->all());
+    }
+
+    public function test_a_sold_size_with_several_stock_batches_does_not_inflate_its_dish_score(): void
+    {
+        $sizes = $this->pizza(['track_stock' => true]);
+        $apple = $this->product('Apple Juice', ['track_stock' => true]);
+        $this->sell($apple, 50);
+        $this->sell($sizes['Mini'], 30);
+        $this->stock($apple, 5);
+        $this->stock($sizes['Mini'], 3);
+        $this->stock($sizes['Mini'], 4, 'C');
+
+        $dishes = app(StorefrontCatalogService::class)->getLandingDishes($this->store->fresh());
+
+        $this->assertSame(['Apple Juice', 'chilli mixed pizza'], $dishes->map(fn (Product $dish) => $dish->variant_group ?? $dish->name)->all());
+        $this->assertEquals(7, $dishes->last()->getRelation('sizes')->firstWhere('id', $sizes['Mini']->id)->stock_quantity);
+    }
+
+    public function test_the_landing_request_reads_the_sales_aggregates_no_more_often_than_the_flat_list(): void
+    {
+        $this->pizza();
+        $catalog = app(StorefrontCatalogService::class);
+        $count = 0;
+        DB::listen(function ($query) use (&$count) {
+            $count += substr_count($query->sql, 'from "sale_items"');
+        });
+        $reads = function (callable $run) use (&$count): int {
+            $count = 0;
+            $run();
+
+            return $count;
+        };
+
+        $flat = $reads(fn () => $catalog->getLandingProducts($this->store->fresh()));
+        $grouped = $reads(fn () => $catalog->getLandingDishes($this->store->fresh()));
+
+        $this->assertSame(2, $flat);
+        $this->assertSame($flat, $grouped);
+    }
+
+    public function test_sizes_that_tie_on_price_label_and_name_are_ordered_by_id(): void
+    {
+        $later = $this->product('Zobo', ['id' => 'ffffffff-0000-0000-0000-000000000000', 'strength' => 'Cup', 'variant_group' => 'zobo']);
+        $earlier = $this->product('Zobo', ['id' => '00000000-0000-0000-0000-000000000000', 'strength' => 'Cup', 'variant_group' => 'zobo']);
+
+        $dish = app(StorefrontCatalogService::class)->getLandingDishes($this->store->fresh())->first();
+
+        $this->assertSame($earlier->id, $dish->id);
+        $this->assertSame([$earlier->id, $later->id], $dish->getRelation('sizes')->pluck('id')->all());
     }
 }

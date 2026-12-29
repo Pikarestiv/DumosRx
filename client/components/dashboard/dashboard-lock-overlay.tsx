@@ -48,7 +48,7 @@ export function DashboardLockOverlay() {
     <div
       // Must stay below TauriTitleBar's z-[9999], or this full-viewport
       // background paints over the window controls.
-      className="fixed inset-0 z-[9000] bg-background flex flex-col items-center justify-center p-0 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[9000] bg-background flex flex-col items-center p-0 sm:p-4 overflow-y-auto"
       style={{
         paddingTop:
           "calc(var(--tauri-top, env(safe-area-inset-top, 0px)) + 1rem)",
@@ -64,7 +64,7 @@ export function DashboardLockOverlay() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5 }}
-        className="w-full h-[100dvh] sm:h-auto sm:max-w-md z-10 flex flex-col sm:justify-center"
+        className="w-full flex-1 sm:flex-none sm:my-auto sm:max-w-md z-10 flex flex-col"
       >
         <AuthCardShell variant="overlay">
           <div className="flex-1 flex flex-col pt-1 pb-0 px-4 sm:py-6 sm:px-6">

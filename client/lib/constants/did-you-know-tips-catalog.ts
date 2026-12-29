@@ -269,6 +269,13 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
   },
+  {
+    id: "lock-on-demand",
+    title: "Lock the till when you step away",
+    description:
+      "Open the account menu and choose Lock to return to the PIN screen without signing out. On a keyboard, Ctrl+L (⌘L on Mac) does the same.",
+    permission: "process_sales",
+  },
   ...REPORTS_TIPS,
   ...SETTINGS_TIPS,
 ];

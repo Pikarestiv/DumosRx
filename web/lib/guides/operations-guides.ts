@@ -151,7 +151,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     steps: [
       "Open Settings > Staff and tap '+ Add staff'.",
       "Enter the employee's name, assign their role/permission group, and set their 4-digit login PIN.",
-      "When cashiers arrive at work, they simply tap their profile or enter their PIN on the lock screen.",
+      "When cashiers arrive at work, they simply tap their profile or enter their PIN on the lock screen. To step away without signing out, open the account menu and choose Lock (or press Ctrl+L, ⌘L on Mac). To remove a profile from the lock screen, tap Manage under the profiles, then the ✕ on it.",
       "If a staff member departs, open the ⋯ menu on their row and choose Delete to archive their login (Edit and Disable sign-in live in the same menu). Old sales and receipts remain 100% intact, and you can find and recover their account at any time by setting the Status filter to Deleted.",
       "Open the Activity log tab to see what happened at this branch, grouped by day: sales, stock, settings changes and sign-ins. Filter by person, action type or dates (the last 7 days to start) and tap Load more to go further back.",
     ],

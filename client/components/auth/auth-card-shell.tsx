@@ -41,7 +41,10 @@ export function AuthCardShell({
       <Card
         className={cn(
           isOverlay ? "p-4 sm:p-6" : padding,
-          "flex-1 sm:flex-initial flex flex-col border-none sm:border-solid sm:border-border max-h-[85dvh] overflow-y-auto relative",
+          "flex-1 sm:flex-initial flex flex-col border-none sm:border-solid sm:border-border overflow-y-auto relative",
+          isOverlay
+            ? "sm:max-h-[calc(100dvh-2rem-var(--tauri-top,0px)-var(--tauri-bottom,0px))]"
+            : "max-h-[85dvh]",
           "sm:rounded-xl sm:shadow-2xl sm:bg-card/60 sm:backdrop-blur-2xl",
           isOverlay
             ? "rounded-none shadow-none bg-transparent"
@@ -56,7 +59,7 @@ export function AuthCardShell({
             className={cn(
               "shrink-0 flex flex-col items-center overflow-hidden",
               isOverlay
-                ? "text-center p-0 flex sm:hidden"
+                ? "text-center p-0 flex sm:hidden [@media(max-height:700px)]:hidden"
                 : "hidden sm:flex pt-6",
             )}
           >

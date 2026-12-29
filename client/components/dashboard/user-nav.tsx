@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -233,6 +234,11 @@ export function UserNav({
                   )}
                 />
                 <span>{action.label}</span>
+                {action.shortcut && (
+                  <DropdownMenuShortcut className="group-hover:text-white group-focus:text-white">
+                    {action.shortcut}
+                  </DropdownMenuShortcut>
+                )}
               </DropdownMenuItem>
               {idx < navActions.length - 1 && <DropdownMenuSeparator />}
             </Fragment>

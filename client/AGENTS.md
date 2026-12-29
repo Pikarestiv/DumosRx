@@ -3367,6 +3367,62 @@ note `useIsTouchDevice()` keys off
 is not a faithful reproduction of this screen's timing. Moving bcrypt to a
 worker would remove the need for the yield, not for the hold.
 
+## Lock screen and PIN entry behaviour (2026-12-29)
+
+`LockScreen` (`components/auth/lock-screen.tsx`) is rendered by `/login` and
+by `DashboardLockOverlay`; check both when changing it.
+
+- **Wrong PIN feedback** is two states: `shake` (cleared after `SHAKE_MS`,
+  drives the motion only) and `hasError` (the "Incorrect PIN" `role="alert"`),
+  which stays until the next digit is typed (`handlePinChange` clears it when
+  the PIN grows) or the user changes (`selectUser`). There is no toast for a
+  wrong PIN. After a failure, `applyLockoutIfActive()` re-checks
+  `login-lockout.ts`, since that failure may be the one that starts a lockout.
+- **Thrown errors** from `login()` are either `login-lockout.ts`'s own lockout
+  rejection (shown as the persistent countdown) or a real failure (sync
+  timeout, DB not ready), surfaced by its own message in a toast. Both clear
+  the PIN so the next 4th digit auto-submits again.
+- **One submit path:** `InputOTP`'s `onComplete` fires whenever the controlled
+  value reaches 4 digits, including from `PinPad`, so `PinEntry` does not pass
+  `PinPad` an `onSubmit`. `PinPad.onSubmit` still exists for other callers.
+- **Status line:** lockout notice, "Verifying..." and the error share one
+  `min-h-5` row so the boxes and keypad don't move. Keep a single
+  `role="alert"` on the screen.
+- **Focus:** `PinEntry` refocuses the OTP input when a lockout ends
+  (`autoFocus` only runs on mount). `PinPad` keys `preventDefault()` on
+  `mousedown` so a tap never steals focus from the OTP input; `InputOTPSlot`
+  only draws the active-box ring while that input is focused. The `id="pin"`
+  on `InputOTP` is forwarded to the real `<input>`, which is what the
+  `<Label htmlFor="pin">` resolves to.
+- **Sizing:** `PinPad` keys pass `size={null}` to `Button` so its
+  `pointer-coarse:h-11` / `size-11` and `[&_svg]:size-4` defaults don't apply;
+  keys are 56 px circles, 48 px under `[@media(max-height:700px)]`. OTP slots
+  add `first:rounded-xl last:rounded-xl` locally; the shared `InputOTPSlot`
+  keeps its joined corners for `ConfirmDialog`. Slot borders use
+  `border-muted-foreground/80` (≥3:1 on `--background` in light and dark).
+- **Overlay fit:** `DashboardLockOverlay` centres its card with `sm:my-auto`
+  on the child, never `justify-center` on the scrolling parent (that pushed
+  the top of a tall card out of reach). `AuthCardShell`'s overlay variant has
+  no height cap on phones (it fills the screen) and on `sm+` is capped to the
+  viewport minus the overlay's padding; its phone-only logo hides under
+  `[@media(max-height:700px)]` so the PIN screen and keypad fit at 360×640.
+  The page variant keeps `max-h-[85dvh]`.
+- **Profile picker (`user-selection.tsx`):** avatar accents come from
+  `avatarAccentFor(user.id)` in `lib/utils/recent-user-display.ts`, used by
+  the picker and `PinEntry`, so a colour follows the person, not the list
+  position (recent users are newest-first and reorder on every sign-in).
+  Duplicate first names get the last initial (`pickerDisplayNames`). The
+  remove ✕ reveals on hover with a fine pointer; on a coarse pointer it is
+  `display:none` until "Manage" is on, then 44 px. While managing, tiles are
+  disabled so a tap can't sign in. 0 users lay out like 1 so "Someone else"
+  stays centred. The muted store line reads `useOptionalStore()` (the picker
+  also renders outside `StoreProvider` in tests); the app has no separate
+  branch entity, so it shows the store's `name` and `location`.
+- **Lock action:** `useAccountActions` has a `lock` action above "Switch
+  Account" that calls `useAutoLockStore.lock()`, the same as `useLockShortcut`
+  (Ctrl/⌘+L). The desktop dropdown shows the shortcut; the touch drawer and
+  mobile More drawer do not.
+
 ## A clickable `MetricCard` is a button (2026-10-13)
 
 `MetricCard` renders a `Card` (a div), so an `onClick` alone left every

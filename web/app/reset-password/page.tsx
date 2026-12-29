@@ -22,6 +22,7 @@ function ResetPasswordForm() {
   
   const token = searchParams.get("token");
   const email = searchParams.get("email");
+  const loginPath = searchParams.get("next") === "admin" ? "/admin/login" : "/login";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +48,7 @@ function ResetPasswordForm() {
       });
       setSubmitted(true);
       toast.success("Password reset successfully!");
-      setTimeout(() => router.push("/login"), 3000);
+      setTimeout(() => router.push(loginPath), 3000);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to reset password");
     } finally {
@@ -131,7 +132,7 @@ function ResetPasswordForm() {
           <p className="text-gray-300">
             Your password has been reset. Redirecting to login...
           </p>
-          <Link href="/login">
+          <Link href={loginPath}>
             <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
               Login Now
             </Button>
@@ -145,7 +146,6 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-background">
-      {/* Background Layer */}
       <div className="absolute inset-0 z-0">
         <Image
           src="/auth-bg.png"

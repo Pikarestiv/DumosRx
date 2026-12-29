@@ -5,6 +5,7 @@ import { ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
+import { AddToTeamDialog } from "@/components/admin/users/add-to-team-dialog";
 import { BulkNotifyDialog } from "@/components/admin/users/bulk-notify-dialog";
 import { OwnerListCards } from "@/components/admin/users/owner-list-cards";
 import { OwnerListTable } from "@/components/admin/users/owner-list-table";
@@ -68,7 +69,7 @@ function UsersDirectory() {
         isExporting={isExporting}
         onMessageAll={() => setMessagingAll(true)}
         onExport={() => void handleExport()}
-        onAdd={() => update({ add: true })}
+        onAdd={() => update({ tab: "team", add: true })}
       />
       <UsersTabs value={tab} counts={{ owners: meta?.counts?.owners, team: meta?.counts?.platform }} showTeam={can.isSuperAdmin} onChange={(next) => update({ tab: next, user: null })}>
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -108,6 +109,7 @@ function UsersDirectory() {
 
       <UserPanel userId={state.user} onClose={() => update({ user: null })} onDialog={openDialog} />
       <UserDialogHost target={target} onClose={() => setTarget(null)} />
+      {can.isSuperAdmin && <AddToTeamDialog open={state.add} onOpenChange={(open) => !open && update({ add: false })} />}
       <BulkNotifyDialog
         isOpen={messagingAll}
         onOpenChange={setMessagingAll}

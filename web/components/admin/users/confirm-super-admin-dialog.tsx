@@ -8,21 +8,25 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import type { AdminFormValues } from "@/lib/admin/platform-admin-schema";
-
-interface ConfirmSuperAdminDialogProps {
-  pendingSuperAdmin: AdminFormValues | null;
-  loading: boolean;
-  onCancel: () => void;
-  onConfirm: (values: AdminFormValues) => void;
+interface PendingSuperAdmin {
+  first_name: string;
+  last_name: string;
+  email: string;
 }
 
-export function ConfirmSuperAdminDialog({
+interface ConfirmSuperAdminDialogProps<T extends PendingSuperAdmin> {
+  pendingSuperAdmin: T | null;
+  loading: boolean;
+  onCancel: () => void;
+  onConfirm: (values: T) => void;
+}
+
+export function ConfirmSuperAdminDialog<T extends PendingSuperAdmin>({
   pendingSuperAdmin,
   loading,
   onCancel,
   onConfirm,
-}: ConfirmSuperAdminDialogProps) {
+}: ConfirmSuperAdminDialogProps<T>) {
   return (
   <Dialog
     open={!!pendingSuperAdmin}

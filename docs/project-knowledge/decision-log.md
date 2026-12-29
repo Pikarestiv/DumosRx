@@ -506,7 +506,7 @@ Significant product, business, operational, and architectural decisions. Link to
 
 ### DEC-080 — "Turn off sign-in" stays on owners, worded as what really happens to their tills (owner decision pending)
 - **Date:** 2026-12-29
-- **Status:** Owner confirmation pending. O2 is the Platform users phase 10 plan's default, not an owner ruling; the server behaviour is pinned on `dev` (S0), the web copy lands with W5.
+- **Status:** Owner confirmation pending. O2 is the Platform users phase 10 plan's default, not an owner ruling; the server behaviour is pinned on `dev` (S0) and the web copy is on `dev` (W5: the owner panel footer and the Turn off sign-in confirm, list row menu included).
 - **Decision:** Keep Turn off sign-in for owners. `DeactivatedOwnerTillTest` shows the handoff's "Stops only Ifeanyi. Staff can still sell." is wrong: tills are linked by the owner and sync on the owner's token, so they get 403 `ACCOUNT_SUSPENDED` on their next server call and the client locks into the suspended screen (staff on PINs included); only staff signed in with their own account keep working. Turning the owner back on restores the same token without a relink. Copy: "Stops {first} signing in. Tills set up with {first}'s account stop syncing and lock until you turn it back on. Staff on their own sign-in keep working." The alternative (hide it for owners, point to Suspend store) was not taken. Turning off a super admin needs a super admin and never the last active one (A-572).
 - **Canonical Docs:** `docs/ADMIN_STORE_LIFECYCLE.md` ("Turning off a user's sign-in"), `laravel-server/AGENTS.md` ("Editing a platform user…"), ACT-052.
 
@@ -515,3 +515,15 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Status:** Owner confirmation pending. O3, O4, O5 and O8 are the Platform users phase 10 plan's defaults, not owner rulings; server side implemented on `dev` (S3, S5).
 - **Decision:** O4: `POST /admin/users` without a password invites by the existing reset link (60 minutes, `next=admin`); Reset password resends it. A 7-day invite token (its own table) was not built. O3: no admin "sign out of all devices", because an owner's tills run on the owner's token and it would unlink every till; the panel shows the signed-in device count only (`sign_in.devices`). O8: no "Safari on iOS" device names (no user-agent formatter). O5: `DELETE /admin/users/{id}` keeps its guards for old admin bundles, is marked deprecated, and goes after one release (ACT-050).
 - **Canonical Docs:** `laravel-server/AGENTS.md` ("Admin "New password"…", "Deleting a platform user…", "One user: `GET /admin/users/{id}`").
+
+### DEC-082 — Plan changes leave the Users page; the subscription worklist uses the store's Change plan (owner decision pending)
+- **Date:** 2026-12-29
+- **Status:** Owner confirmation pending. O1 is the Platform users phase 10 plan's default, not an owner ruling; implemented on `dev` (W3, W8).
+- **Decision:** The Users page has no Grant trial, Activate plan or End trial (the handoff: "Change plan… on the store only"). The subscription worklist's Grant trial and Activate plan buttons became one "Change plan" that opens the store's `ChangePlanDialog`, so every manual plan change records how they paid (`payment_method`), which the old user-level dialog never sent. Worklist rows without a store keep only Notify. `SharedActivatePlanDialog`, `SharedGrantTrialDialog`, `use-user-plan-actions.ts` and `activate-plan-start-field.tsx` were deleted. `POST /admin/users/{id}/grant-trial|activate-plan|end-trial` stay for old admin bundles. Alternative not taken: keep plan actions on owners and route them to the owner's first store.
+- **Canonical Docs:** `web/AGENTS.md` ("Subscriptions (Phase 3…)", "Platform users list and panel").
+
+### DEC-083 — Agents see every owner, Your team is super admin only, and Remove from team turns sign-in off (owner decision pending)
+- **Date:** 2026-12-29
+- **Status:** Owner confirmation pending. O6, O7 and O9 are the Platform users phase 10 plan's defaults, not owner rulings; implemented on `dev` (W3, W6).
+- **Decision:** O6: anyone with `view_platform_data` (agents included) keeps seeing every owner with phone and email, as before; the alternative (agents see only owners they registered, like `/admin/stores/mine`) was not built. O7: the Your team tab, Add to team and every team action are super admin only, because each of those endpoints is; the alternative (a read-only team list for everyone with page access) was not built. O9: Remove from team is deactivate (reversible and audited; the server refuses deleting platform accounts by design), so a removed member stays listed with a "Removed" chip and "Add back" (reactivate). Their stores keep them as account manager.
+- **Canonical Docs:** `web/AGENTS.md` ("Platform users list and panel"), `laravel-server/AGENTS.md` ("Editing a platform user…").

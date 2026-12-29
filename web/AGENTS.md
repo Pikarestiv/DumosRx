@@ -923,10 +923,13 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
 
 - **A worklist, not a report.** Four buckets — expiring, trials ending, lapsed,
   payments needing attention — each row carrying the action that resolves it.
-- **The actions are the existing ones.** `SharedGrantTrialDialog`,
-  `SharedActivatePlanDialog` and `SendNotificationDialog` call the endpoints that
-  already exist; this page adds no mutation endpoint and does not proxy any, so
-  no action's authorisation can be widened from here. Buttons are **hidden via
+- **The actions are the existing ones.** "Change plan" opens the store's
+  `ChangePlanDialog` (store summary from `useStoreSummary(store_id)`, which is
+  `useAdminStoreDetail` + `toSummary`), so every plan change from the worklist
+  records `payment_method` like the store menu does (phase 10 W8, DEC-082). A
+  row without a `store_id` keeps only Notify. `EndTrialDialog` and
+  `SendNotificationDialog` are unchanged. This page adds no mutation endpoint
+  and does not proxy any, so no action's authorisation can be widened from here. Buttons are **hidden via
   `checkHasPermission`, never disabled**.
 - **Gated at four layers**: `role:super_admin` route middleware (the control),
   a nav item defaulting to super_admin-only, the page guard above, and
@@ -944,25 +947,16 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   `useAdminSubscriptionLifecycle` call and passes the payload down to both the
   figures and the tabs — one query, not two. While it is loading, labels render
   bare: a count of zero is a fact, an absent payload is not.
-- **Start choice and End trial (DEC-032).** `SharedActivatePlanDialog` (Users
-  page and the subscription worklist; the store menu uses Change plan, which
-  offers the same queue as a checkbox) takes a
-  `target` (`{kind, id}`) and calls `onConfirm` with one `ActivatePlanInput`
-  object. It loads `usePlanSchedule(target)` (`lib/api/admin-hooks-plan-schedule.ts`)
-  for the Start select ("Now" / "After the current plan ends (DD/MM/YYYY HH:mm)"),
-  disables the queue option with no current plan, and disables confirming while
-  the schedule is loading or a plan is already queued (the server refuses it).
-  The whole form resets each time it opens or its target changes, so a choice
-  made for one account never carries into the next. The "Now" hint says a
-  trial's time left is not kept, and that a paid plan's time left carries over
-  (DEC-062). `EndTrialDialog` is a
+- **End trial (DEC-032).** The old `SharedActivatePlanDialog` Start select and
+  `SharedGrantTrialDialog` were deleted in phase 10 (W8); the store's Change plan
+  offers the queue as "Start when the current plan ends". `EndTrialDialog` is a
   `ConfirmDialog` with `closeOnConfirm={false}`: it stays open and disabled
   while the request runs, closes on success and stays open on a failure (the
   toast explains). It reads `trial` and `covered_after_trial_until` from the
   schedule, so it says a queued plan starts now, or moves up to start when the
   other covering plan ends, or that the other plan keeps running, rather than
-  promising Free. It is offered from the store menu, the store detail page and
-  the user menu only when `on_trial` is true, and from the trials worklist,
+  promising Free. It is offered from the store menu and the store detail page
+  only when `on_trial` is true, and from the trials worklist (rows with a store),
   all behind `grant_trials`. The store page Plan card shows
   `subscription.scheduled` as "Next: {plan} from … to …, already paid".
 - **Rebate (DEC-034).** `ActivatePlanRebateFields`
@@ -1656,7 +1650,7 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   needs:** a component needing only one or two slugs computes them itself
   (`const { user } = useAdminAuthStore(); const canX =
   checkHasPermission(user, "slug")`) right where it's rendered — see
-  `user-table.tsx`, `broadcasts-tab.tsx`, `app/admin/users/page.tsx`. A
+  `hooks/use-user-menu-items.ts`, `broadcasts-tab.tsx`. A
   component whose parent already computes role-derived booleans for other
   reasons (`store-list-table.tsx` computes `isSuperAdmin`/`canGrantTrials`
   once in `useStoreRowPermissions`) prop-drills the new booleans alongside the
@@ -1676,13 +1670,12 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   than "every tab inside it needs" has to be gated the same way — the nav
   filter only controls whether the page is reachable at all, not which of
   its tabs are.
-- **A person in the Users directory opens a page, not a modal.** Clicking a row, the
-  name, or "View Detailed Profile" in the kebab goes to `/admin/users/details/?id=`
-  (`adminUserDetailPath`, the same shape as the store page); the kebab cell swallows the
-  row click. `UserProfilePanel` is the profile card (edit, permissions, staff list). There
-  is no single-user endpoint, so the page searches `GET /admin/users` by id and keeps the
-  exact match. The kebab's other actions (notify, reset password, trials, deactivate,
-  delete) still live on the list page, not on the detail page.
+- **A person in the Users directory opens a side panel over the list, kept in the URL.**
+  Clicking a row, the name, or "Open" in the kebab sets `?user={id}` on `/admin/users/`
+  (`adminUserDetailPath`), so the panel can be linked and survives a refresh; closing it
+  drops the param and puts focus back on the row's name. The old
+  `/admin/users/details/?id=` page is a redirect to that URL. See "Platform users list
+  and panel" below.
 - **Email compose tools are shared.** `components/admin/email-compose-tools.tsx`
   (preview iframe, `sandbox=""`, plus "Send a test to") serves both Broadcasts and
   Email Campaigns; each caller passes its own `renderPreview` and `sendTest`. Enter in
@@ -1739,21 +1732,87 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
 
 Covered by `__tests__/admin-action-permission-gating.test.tsx` (per-action
 hidden/shown/super_admin-bypass cases across `StoreRowActions`, `StoreListTable`'s
-real slug mapping, `UserTable`, and `BroadcastsTab` including its per-row
-menu) and `__tests__/admin-users-page-notify-all-gating.test.tsx`.
+real slug mapping, and `BroadcastsTab` including its per-row menu) and, for the
+users page, `__tests__/admin-users-page.test.tsx`, `admin-user-owner-panel.test.tsx`
+and `admin-user-team.test.tsx`.
 
 ## Admin panel: store owners, staff, and the Store Details page
 
-**The Platform Users list (`app/admin/users/page.tsx`) no longer shows staff
-accounts.** It is a two-tab directory — *Store Owners* (the default) and
-*Platform Team* — backed by the `account_type` param on `GET /admin/users`
-(`owners` | `staff` | `platform`; see `laravel-server/AGENTS.md` for the
-column-level definition of each). The Roles dropdown is scoped per tab from
-`components/admin/users/user-directory-filters.ts`; staff-tier role slugs are
-deliberately absent from it, because selecting one could only ever return an
-empty list now. Switching tabs resets the role filter and the page number, and
-the tab is forwarded to `BulkNotifyDialog` as `filters.account_type` so
-"Notify All" reaches exactly the set whose count it quotes.
+### Platform users list and panel (phase 10, 2026-12-29)
+
+**Staff are not listed here; they are on each store's page.** `app/admin/users/page.tsx`
+has two tabs: *Store owners* (`account_type=owners`) and *Your team*
+(`account_type=platform`, super admin only, O7/DEC-083; a non-super admin with
+`tab=team` in the URL stays on owners). `hooks/use-users-url.ts` keeps `tab`,
+`search`, `signed_in`, `page`, `user` and `add` in the query string. The list asks
+for `per_page=50` (`USERS_PER_PAGE`); tab badges come from `meta.counts.owners` /
+`platform`, and the quick filter (Everyone / Never signed in / Not in 30 days,
+`signed_in=never|stale_30d`) from `meta.counts.everyone/never/stale_30d`. Search
+says "Name, phone, email or store" (the server matches phone digits and store names).
+Below `md` the rows become cards (`owner-list-cards.tsx`, `team-list-cards.tsx`).
+
+**Owner row** (`owner-list-table.tsx`): name + email, phone + WhatsApp icon
+(`whatsappLink(owner_whatsapp)`), store + status line, Last signed in, Joined.
+The line under the store is the store's status, not the owner's
+(`ownerStoreLine()` in `lib/admin/user-row-format.ts`: the `storeChip` label in the
+`TONE_CLASSES` tone, "Quiet, no sales since Friday", Suspended from
+`display_label`; two or more branches read "{first store}, {n} branches" with
+"Both selling"/"All selling" only when every branch was sent and is selling, else
+the branch that most needs you by `needs_rank`). `signInLine()` gives "Today HH:mm",
+"Yesterday", days, weeks, months or "Never", amber after 30 days, and "Staff are
+using it" when the owner never signed in but the first store is selling or quiet.
+Older servers without `stores`/`counts` still render: the plain `store` name, no
+status line, no count badges.
+
+**Row menu** (`user-row-menu.tsx`, items from `useUserMenuItems`): Open, Send app
+message (`send_notifications`), WhatsApp, Get a sign-in link (`impersonate_store`,
+owners with a store; `HelpSignInDialog` with `preset="link"`), Reset password
+(`reset_user_passwords`, `ResetPasswordDialog`), Turn off sign-in / Turn sign-in back on
+(`manage_account_status`; hidden on your own row and, for a non-super admin, on a
+super admin). There is **no Delete and no plan action** on this page (O1/DEC-082,
+O5/DEC-081): plans change only from the store's Change plan. Dialogs live in
+`user-dialog-host.tsx`; Message all owners is the unchanged `BulkNotifyDialog`, sent
+with `{account_type: "owners", search, signed_in}` so it reaches exactly the counted set.
+
+**Panel** (`user-panel.tsx`): a right `Sheet`, `md:max-w-xl`, full screen with a
+"‹ Platform users" back button below `md`. It reads `GET /admin/users/{id}`
+(`useAdminUser`); 404 shows "No one was found.", other errors a Retry, and a 405 from
+an older server falls back to the old list search by id. Owner body
+(`owner-panel-body.tsx`): WhatsApp and Send app message, Contact details with an inline
+edit (`user-contact-card.tsx`, super admin; "They sign in with this." under Email; role
+row "Store owner · Can't be changed"), the Store card (`StoreStatusChip`, "{location}.
+{plan}, paid to dd/MM/yyyy. {n} staff." from the detail's `plan_*`/`staff_count`, link to
+the store), Signing in (last signed in, "{n} devices" from `sign_in.devices`, Get a
+sign-in link, Reset password; no "Sign out" or browser names, DEC-081) and a footer with
+Turn off sign-in. Its confirm says what really happens (DEC-080): "Stops {first} signing
+in. Tills set up with {first}'s account stop syncing and lock until you turn it back on.
+Staff on their own sign-in keep working." Team body (`team-member-panel.tsx`): role
+radios (`usePlatformRoleOptions` with long descriptions), Save role sends only `{role}`
+and is enabled only when it changed, Manage permissions (not on a super admin), Looks
+after (`looks_after_stores` with chips), Contact details, and Remove from team / Add
+back, which is deactivate / reactivate (O9/DEC-083: removed members stay listed with a
+"Removed" chip). On your own row there is no menu, the radios are disabled with "You
+can't change your own role", and there is no Remove. A refusal (the server's
+last-super-admin 422, or 403 for a non-super admin) is toasted with the server's message.
+
+**Role descriptions come from the live permission matrix.** `roleSummary(slug,
+permissions, "short"|"long")` turns a role's permissions from `GET /admin/roles` into
+phrases in a fixed order (registers stores, gives trials, turns accounts off and on,
+sends password links, opens stores as the owner, messages owners, sees every store and
+owner); the row shows the first two, the radios all of them, with "Partner or
+co-founder." before the platform admin's. `super_admin` is always "Everything" / "Can
+do everything, including deleting stores and changing roles." `mergePlatformRoleOptions`
+uses it whenever the roles endpoint sends permissions, so custom roles are described the
+same way; the static descriptions in `PLATFORM_ROLE_OPTIONS` are only the fallback.
+
+**Add to team** (`add-to-team-dialog.tsx`, `?tab=team&add=1`; the old
+`/admin/users/new` redirects there): first/last name, email ("They sign in with this"),
+optional phone, role radios defaulting to Agent; picking Super admin keeps the second
+confirmation (`confirm-super-admin-dialog.tsx`). "Send invite" posts **without a
+password**; the server emails the 60-minute reset link with `&next=admin` (DEC-081).
+`invited: false` toasts "Account made, but the email didn't send. Use Reset password to
+send it again." `app/reset-password/page.tsx` sends a reset to `/admin/login` only when
+`next` is the literal `admin`, so the link cannot redirect anywhere else.
 
 **"Export" on Stores and "Export all matching (N)" on Platform Users (A-505)** is
 super admin only (hidden otherwise) and exports every row matching the current
@@ -1770,7 +1829,7 @@ the export:** before A-505 they could download their visible page; the button
 is now hidden for them because the export endpoints are super admin only.
 
 **Row menus clear the admin header (A-506).** The Store Fleet row menu
-(`store-row-actions.tsx`) and the users table menu spread
+(`store-row-actions.tsx`) and the users row menu (`user-row-menu.tsx`) spread
 `ADMIN_ROW_MENU_PLACEMENT` (`lib/admin/row-menu-placement.ts`): `side="bottom"`
 plus `collisionPadding` of 88px at the top (the 80px `AdminHeader` and a gap).
 Radix keeps the menu on its trigger, flips it above only when it does not fit
@@ -1778,60 +1837,26 @@ below, and the existing `max-h` of the available height makes a tall menu
 scroll instead of sliding over the header. Update the padding if the header
 height changes.
 
-**Sign-in and join dates are two labelled values (A-499).** The users table
-column is "Last signed in" (`lastActive`, relative) with "Joined <dd/MM/yyyy
-HH:mm>" under it; the profile panel shows "Joined" and "Last signed in" as full
-timestamps from the ISO `created_at`/`last_login_at` fields, falling back to the
-legacy `joinedAt`/`lastActive` strings when an older server omits them. The
-owner card on Store Details uses the same two labels.
+**Sign-in and join dates are two labelled values (A-499).** The users list has
+separate "Last signed in" and "Joined"/"Added" columns; the panel shows full
+`dd/MM/yyyy HH:mm` timestamps from the ISO `last_login_at`, falling back to the legacy
+`joinedAt` string when an older server omits `created_at`. The owner card on Store
+Details uses the same two labels.
 
-**Editing a user's profile** lives inside `UserProfileDialog`
-(`components/admin/users/user-profile-dialog.tsx`) as a mode toggle, not a
-separate dialog: the "Edit Profile" button is rendered only when
-`checkIsSuperAdmin(useAdminAuthStore(...).user?.role)` is true, and it swaps
-the read-only body for `user-profile-edit-form.tsx`. Keep the validation and
-payload shaping in `user-profile-edit-validation.ts` (pure, unit-tested)
-rather than in the component —`buildUserProfileUpdate()` sends **only the
-fields that actually changed**, which is what keeps an unedited email from
-tripping the server's uniqueness rule. The role control is a constrained
-`Select` over `lib/constants/platform-roles.ts`'s `PLATFORM_ROLE_OPTIONS`,
-shared with the create-platform-admin page so the two can't drift; never let
-it become free text, and never add password/status/plan fields to this form —
-the server `prohibited`s them and they each have their own row action.
-`UserProfilePanel` passes `showRoleField={isPlatformAccount}`: the role
-control is shown only when the target owns no store, has no `store_id` and
-holds a platform role slug, so a store owner or staff member is edited for
-contact fields only. `toEditValues()` keeps the user's own `role_slug`; it
-used to fall back to `platform_admin` for any non-platform slug, which made a
-store owner's form look pre-filled with "Platform Admin" (2026-12-24). See
+**Editing contact details** is the inline form in `user-contact-card.tsx` (super admin
+only). Validation and payload shaping stay in `user-profile-edit-validation.ts` (pure,
+unit-tested): `buildUserProfileUpdate()` sends **only the fields that actually
+changed**, which keeps an unedited email from tripping the server's uniqueness rule.
+The form never has role, password, status or plan fields (the server `prohibited`s the
+last three). A role changes only from the team panel's radios. See
 `laravel-server/AGENTS.md` for the self-demotion, last-active-super_admin and
-store-tenant guards behind the endpoint. Covered by
-`__tests__/admin-user-profile-edit.test.tsx` and
-`__tests__/user-profile-panel-permissions-gate.test.tsx`.
+store-tenant guards. Covered by `__tests__/admin-user-profile-edit.test.tsx` and
+`admin-user-owner-panel.test.tsx`.
 
-**The user directory's filter menu has roles only, no billing plan.**
-`AdminUserService::getGlobalUsers()` filters by search/role alone (there is
-no plan param, and a plan lives on the store, not the user), so the old
-"Billing Plan → Starter/Enterprise" items could never do anything and were
-removed rather than left as dead controls. Plan filtering belongs on the Store
-Fleet list, which supports it. Trial/plan grants from the directory live in
-`components/admin/users/use-user-plan-actions.ts`.
-
-**Creating a platform account** (`app/admin/users/new/page.tsx`, schema in
-`lib/admin/platform-admin-schema.ts`): choosing `super_admin` takes an
-explicit second confirmation, because it hands out impersonation access to
-every store on the platform and should not be one dropdown option away like
-the other roles. The password rule is deliberately modest (8+ characters, at
-least one letter and one number): these accounts can impersonate stores, so a
-purely alphabetic or numeric password is not enough, but it is not meant to be
-a full strength meter.
-
-**Per-admin permission overrides** use the same mode-toggle shape: a "Manage
-Permissions" button next to "Edit Profile" swaps the body for
-`user-permission-overrides-form.tsx`, gated on `checkIsSuperAdmin(viewer) &&
-selectedUser.role_slug !== "super_admin" && PLATFORM_ROLE_SLUGS.includes(
-selectedUser.role_slug)` — platform roles only, so the button never appears
-for a store owner or staff account even though neither is `super_admin`.
+**Per-admin permission overrides**: "Manage permissions" in the team panel swaps the
+body for
+`user-permission-overrides-form.tsx`, shown to a super admin for a team member who
+is not a super admin and not themselves (owners never get the team panel).
 Each catalog permission (`PLATFORM_PERMISSION_OPTIONS`) gets a 3-state
 `Select` — Inherited/Granted/Revoked, mapping to `null`/`true`/`false`.
 The form fetches the one user's effective permissions on demand
@@ -1855,13 +1880,11 @@ to submitting the whole `overrides` object; the display gap in A-133 is
 cosmetic, but reverting the touched-only submission reopens a real
 data-integrity bug.
 
-**Staff are reached from two places instead**, both rendering the same
-`components/admin/stores/store-staff-list.tsx` off the same
-`useStoreStaff(storeId)` hook (`GET /admin/users?account_type=staff&store_id=`):
-the Store Details page, and the owner's own `UserProfileDialog` (which shows
-the section only when the row carries `is_store_owner`, using its new
-`store_id` field). Don't add a second staff endpoint or a second list
-component — one filter, one component, two mount points.
+**Staff are reached from the store's page**, which renders
+`components/admin/stores/store-staff-list.tsx` off `useStoreStaff(storeId)`
+(`GET /admin/users?account_type=staff&store_id=`). The owner panel shows only a
+staff count per store and links to the store (phase 10). Don't add a second
+staff endpoint or a second list component.
 
 **Each staff row also shows last-synced info (2026-10-02)**: `lastSyncedAt`/
 `lastSyncDevice` on the same `AdminUser` the list already fetches (no extra
@@ -2015,16 +2038,14 @@ which are not separators — leave those alone.
   is hidden and cleared for a deduction. The confirm step shows the exact
   ledger description the server will store
   (`adjustmentLedgerDescription`, including `(ref: …)`).
-- **Activate paid plan** (`components/admin/shared-activate-plan-dialog.tsx`,
-  used by the users page and subscription worklist; the store menu uses Change
-  plan, which renders the same `ActivatePlanReferralReward` box):
-  pass `referralTarget` (`{ kind: "users" | "stores", id }`) to show the
+- **Activate paid plan** is the store's Change plan (store menu, store page and
+  the subscription worklist), which renders `ActivatePlanReferralReward`, the
   "Award referrer's reward" checkbox. It reads
-  `admin/{kind}/{id}/referral-reward-preview`, shows the referrer and
+  `admin/stores/{id}/referral-reward-preview`, shows the referrer and
   `referralRewardAmount()` of the typed amount, and is disabled with the
   server's reason (no referrer, program off, `first` trigger already used,
-  not a super admin). `onConfirm`'s fifth argument is the flag, sent as
-  `award_referral_reward` and only when the preview says eligible.
+  not a super admin). The flag is sent as `award_referral_reward` (false
+  unless ticked).
   Server rules: `laravel-server/AGENTS.md`, "Referral rewards: one service,
   idempotent per subscription".
 

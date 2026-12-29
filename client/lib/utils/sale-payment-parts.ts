@@ -46,6 +46,28 @@ export function salePaymentParts(sale: PayableSale): Record<PaymentBucket, numbe
   return parts;
 }
 
+export interface DaySalesTotals {
+  total: number;
+  count: number;
+  byMethod: Record<PaymentBucket, number>;
+  methodCounts: Record<PaymentBucket, number>;
+}
+
+export function daySalesTotals(sales: PayableSale[]): DaySalesTotals {
+  const byMethod: Record<PaymentBucket, number> = { cash: 0, card: 0, transfer: 0, credit: 0, other: 0 };
+  const methodCounts: Record<PaymentBucket, number> = { cash: 0, card: 0, transfer: 0, credit: 0, other: 0 };
+  let total = 0;
+  for (const sale of sales) {
+    total += sale.total_amount || 0;
+    const parts = salePaymentParts(sale);
+    for (const b of BUCKETS) {
+      byMethod[b] += parts[b];
+      if (parts[b] > 0) methodCounts[b] += 1;
+    }
+  }
+  return { total, count: sales.length, byMethod, methodCounts };
+}
+
 export function saleUsesMethod(sale: PayableSale, method: string): boolean {
   if (method === "all") return true;
   return salePaymentParts(sale)[bucketFor(method)] > 0;

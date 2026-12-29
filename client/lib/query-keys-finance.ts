@@ -116,8 +116,8 @@ export const biQueryKeys = {
 export const dailyCloseQueryKeys = {
   summaries: (from: string, to: string) =>
     resource(["dailyCloseSummaries", from, to] as const, ["sales", "returns", "expenses", "users"]),
-  data: (reportDate: string, userId?: string) =>
-    resource(["dailyCloseData", reportDate, userId ?? "all"] as const, [
+  data: (reportDate: string, userId?: string, withItems = true, until?: string) =>
+    resource(["dailyCloseData", reportDate, userId ?? "all", withItems ? "items" : "sales", until ?? "day"] as const, [
       "sales",
       "sale_items",
       "returns",

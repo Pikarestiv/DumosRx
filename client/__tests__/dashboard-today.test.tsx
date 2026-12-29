@@ -1,0 +1,148 @@
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
+import React from "react";
+import { renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import initSqlJs, { type Database } from "sql.js";
+
+vi.mock("idb-keyval", () => ({
+  get: vi.fn(() => Promise.resolve(undefined)),
+  set: vi.fn(() => Promise.resolve(undefined)),
+}));
+
+vi.mock("@/lib/context/store-context", () => ({
+  useStore: () => ({ storeProfile: { currency: "NGN" }, storeType: "pharmacy" }),
+}));
+
+let signedIn: { id: string; role: string } = { id: "owner", role: "store_owner" };
+vi.mock("@/lib/context/auth-context", () => ({
+  useAuth: () => ({ user: signedIn, permissionGroup: null }),
+}));
+
+const local = (y: number, m: number, d: number, h: number, min = 0, s = 0) => new Date(y, m - 1, d, h, min, s).toISOString();
+const NOW = new Date(2026, 11, 29, 15, 0, 0);
+
+describe("useDashboardToday", () => {
+  let db: Database;
+  let core: typeof import("@/lib/db/core");
+  let useDashboardToday: typeof import("@/lib/hooks/use-dashboard-today").useDashboardToday;
+  let useDailyCloseData: typeof import("@/lib/hooks/use-daily-close-data").useDailyCloseData;
+
+  beforeAll(async () => {
+    core = await import("@/lib/db/core");
+    ({ useDashboardToday } = await import("@/lib/hooks/use-dashboard-today"));
+    ({ useDailyCloseData } = await import("@/lib/hooks/use-daily-close-data"));
+    const { SCHEMA_SQL } = await import("@/lib/db/schema");
+    const SQL = await initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") });
+    db = new SQL.Database();
+    db.run(SCHEMA_SQL);
+    const { runSchemaMigrations, makeSqlJsAdapter } = await import("@/lib/db/schema-migrations");
+    await runSchemaMigrations(makeSqlJsAdapter(db));
+    core.__setDatabaseForTesting(db);
+  }, 30000);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    db.run("DELETE FROM sales; DELETE FROM sale_items; DELETE FROM returns; DELETE FROM return_items; DELETE FROM expenses;");
+    core.setActiveStoreId("store-a");
+    signedIn = { id: "owner", role: "store_owner" };
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  const sale = (id: string, user: string, method: string, total: number, at: string, details: object | null = null, change = 0) =>
+    db.run(
+      `INSERT INTO sales (id, transaction_number, store_id, user_id, payment_method, payment_details, change_given, total_amount, subtotal, transaction_date, _deleted)
+       VALUES (?, ?, 'store-a', ?, ?, ?, ?, ?, ?, ?, 0)`,
+      [id, `TXN-${id}`, user, method, details ? JSON.stringify(details) : null, change, total, total, at],
+    );
+  const item = (id: string, saleId: string, product: string, qty: number, unit: number, cost: number | null) =>
+    db.run(
+      `INSERT INTO sale_items (id, sale_id, product_id, quantity, unit_price, cost_price, total_price, store_id, _deleted) VALUES (?, ?, ?, ?, ?, ?, ?, 'store-a', 0)`,
+      [id, saleId, product, qty, unit, cost, qty * unit],
+    );
+
+  function seedBusyDay() {
+    sale("m1", "u1", "cash", 100, local(2026, 12, 29, 0, 0, 0));
+    item("i-m1", "m1", "p4", 1, 100, 50);
+    sale("s1", "u1", "cash", 1000, local(2026, 12, 29, 9));
+    item("i-s1", "s1", "p1", 2, 500, 300);
+    sale("s2", "u2", "mixed", 2000, local(2026, 12, 29, 10), { splits: [{ method: "cash", amount: 1000 }, { method: "transfer", amount: 1500 }] }, 500);
+    item("i-s2", "s2", "p2", 1, 2000, 1200);
+    sale("s3", "u1", "cheque", 500, local(2026, 12, 29, 11));
+    item("i-s3", "s3", "p3", 1, 500, null);
+    db.run(`INSERT INTO returns (id, sale_id, user_id, total_refunded, created_at, store_id, _deleted) VALUES ('r1', 's1', 'owner', 500, ?, 'store-a', 0)`, [local(2026, 12, 29, 12)]);
+    db.run(`INSERT INTO return_items (id, return_id, sale_item_id, product_id, quantity, unit_price, subtotal, store_id, _deleted) VALUES ('ri1', 'r1', 'i-s1', 'p1', 1, 500, 500, 'store-a', 0)`);
+    db.run(`INSERT INTO expenses (id, user_id, category, amount, date, payment_method, store_id, _deleted) VALUES ('e1', 'u1', 'Fuel', 200, '2026-12-29', 'cash', 'store-a', 0), ('e2', 'owner', 'Rent', 900, '2026-12-29', 'cash', 'store-a', 0)`);
+
+    sale("y1", "u2", "cash", 4000, local(2026, 12, 28, 10));
+    sale("y2", "u1", "cash", 3000, local(2026, 12, 28, 14, 59, 59));
+    sale("y3", "u1", "cash", 2000, local(2026, 12, 28, 15, 0, 30));
+    sale("m2", "u1", "cash", 100, local(2026, 12, 28, 23, 59, 59));
+  }
+
+  function render(withDailyClose = true) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(QueryClientProvider, { client: queryClient }, children);
+    const hook = renderHook(() => ({ today: useDashboardToday(), close: withDailyClose ? useDailyCloseData("2026-12-29", true) : null }), { wrapper });
+    return { ...hook, queryClient };
+  }
+
+  const sumParts = (parts: Record<string, number>) => Object.values(parts).reduce((a, b) => a + b, 0);
+
+  it("matches Daily close for today after a return and a split payment", async () => {
+    seedBusyDay();
+    const { result } = render();
+    await waitFor(() => expect(result.current.today.sales.yesterdayTotal).toBeGreaterThan(0));
+    await waitFor(() => expect(result.current.today.isLoaded && result.current.close?.returnsToday.length).toBe(1));
+    const { today, close } = result.current;
+    if (!close) throw new Error("Daily close hook did not render");
+
+    expect(today.scope).toBe("store");
+    expect(today.sales).toMatchObject({ gross: 3600, refunds: 500, afterRefunds: 3100, count: 4, average: 900 });
+    expect(today.sales.refunds).toBe(close.aggregatedTotals.refunds);
+    expect(today.sales.afterRefunds).toBe(close.aggregatedTotals.total);
+    expect(today.payments).toEqual({ cash: 1600, transfer: 1500, card: 0, credit: 0, other: 500 });
+    expect(sumParts(today.payments)).toBe(today.sales.gross);
+    expect(today.profit).toEqual({ amount: 1050, shareOfSales: 1050 / 3600, uncostedProducts: 1 });
+    expect(today.profit?.amount).toBe(close.totalProfit);
+  });
+
+  it("compares with yesterday up to this minute and keeps the whole of yesterday for the empty morning", async () => {
+    seedBusyDay();
+    const { result } = render();
+    await waitFor(() => expect(result.current.today.sales.yesterdayTotal).toBe(9100));
+    expect(result.current.today.sales.yesterdaySoFar).toBe(7000);
+    expect(result.current.today.sales.vsYesterday).toBe(3600 - 7000);
+  });
+
+  it("returns zeros, not NaN, for a shop with no sales", async () => {
+    const { result } = render();
+    await waitFor(() => expect(result.current.today.isLoaded).toBe(true));
+    const { sales, payments, profit } = result.current.today;
+    expect(sales).toEqual({ gross: 0, refunds: 0, afterRefunds: 0, count: 0, average: 0, yesterdaySoFar: 0, yesterdayTotal: 0, vsYesterday: 0 });
+    expect(sumParts(payments)).toBe(0);
+    expect(profit).toEqual({ amount: 0, shareOfSales: null, uncostedProducts: 0 });
+  });
+
+  it("gives sales staff only their own sales and never runs a store-wide read", async () => {
+    seedBusyDay();
+    signedIn = { id: "u1", role: "sales_staff" };
+    const { result, queryClient } = render(false);
+    await waitFor(() => expect(result.current.today.sales.yesterdayTotal).toBe(5100));
+    await waitFor(() => expect(result.current.today.cash.paidOut).toBe(200));
+    const { today } = result.current;
+
+    expect(today.scope).toBe("own");
+    expect(today.sales).toMatchObject({ gross: 1600, refunds: 500, count: 3, yesterdaySoFar: 3000 });
+    expect(today.payments).toEqual({ cash: 1100, transfer: 0, card: 0, credit: 0, other: 500 });
+    expect(today.profit).toBeNull();
+    expect(today.cash).toEqual({ expected: 1100 - 500 - 200, paidOut: 200 });
+
+    const reads = queryClient.getQueryCache().findAll().filter((q) => q.state.dataUpdateCount > 0).map((q) => q.queryKey);
+    const salesReads = reads.filter((key) => String(key[0]).startsWith("dailyClose"));
+    expect(salesReads.map((key) => key[0]).sort()).toEqual(["dailyCloseCashExpenses", "dailyCloseData", "dailyCloseData", "dailyCloseData"]);
+    for (const key of salesReads) expect(key[2]).toBe("u1");
+    expect(salesReads.some((key) => key[3] === "items")).toBe(false);
+  });
+});

@@ -26,7 +26,7 @@ vi.mock("@/lib/hooks/use-daily-close-data", () => ({
     currencyCode: "NGN",
     salesToday: sales,
     returnsToday: [],
-    aggregatedTotals: { refunds: 0 },
+    aggregatedTotals: { refunds: 200, total: 2200 },
     cashExpenses: 0,
     totalProfit: 900,
     profitAfterExpenses: 700,
@@ -57,6 +57,7 @@ describe("DayPage", () => {
     renderPage();
     const metric = (label: string) => screen.getByRole("button", { name: new RegExp(`^${label} ₦`) });
     expect(within(metric("Total sales")).getByText("₦2,400")).toBeTruthy();
+    expect(within(screen.getByText("Sales after refunds").closest("li") as HTMLElement).getByText("₦2,200")).toBeTruthy();
     expect(within(metric("Cash")).getByText("₦1,700")).toBeTruthy();
     expect(within(metric("Transfer")).getByText("₦300")).toBeTruthy();
     expect(within(metric("On credit")).getByText("₦400")).toBeTruthy();

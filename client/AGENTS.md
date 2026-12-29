@@ -6376,9 +6376,11 @@ staff mockup.
 - **Layout** (`data-slot` attributes in the composition). From `lg`, the left
   column is Needs attention then `recent-activity`
   (`DashboardRecentActivitySlot`); the right column is Quick actions, `tip`
-  (`DidYouKnowCard`) and `finish-setup` (`DashboardSetupCard`), in that order.
+  (`DidYouKnowCard`), `branches-today` (`DashboardBranchesToday`) and
+  `finish-setup` (`DashboardSetupCard`), in that order.
   Below `lg` the columns use `display: contents` and `order-*` stacks them as
-  Needs attention, Quick actions, tip, Finish setting up, Recent activity.
+  Needs attention, Quick actions, tip, Branches today, Finish setting up,
+  Recent activity.
   Slots that can render nothing carry `empty:hidden` so no gap is left.
 - **No Action Center** (deleted, DEC-065). Its items live in Needs attention
   (plan, oversold, owed) and Finish setting up (store profile, cloud account,
@@ -6393,6 +6395,40 @@ which queries a cashier never runs, row order and offline hiding, payment
 split sum, empty shop, before first sale, no spinner, no Action Center slot);
 the plan, oversold and owed rows by
 `__tests__/dashboard-needs-attention-account-rows.test.tsx`.
+
+### Dashboard Branches today (2026-12-29, DEC-070)
+
+`DashboardBranchesToday` (`components/dashboard/dashboard-branches-today.tsx`)
+with `useBranchesToday()` (`lib/hooks/use-branches-today.ts`) and the pure
+row rules in `lib/utils/branches-today.ts`.
+
+- **Who sees it.** `canManageMultiStore && availableStores.length > 1 &&
+  hasPermission("view_reports")`, the header's multi-store test plus reports.
+  Otherwise it renders nothing and no request is made, so a one-branch shop
+  and a cashier who can switch between two branches never see it. The server
+  re-checks both (`laravel-server/AGENTS.md`, "`GET /dashboard/branches-today`").
+- **Figures.** Other branches come from `apiClient.getBranchesToday()`
+  (`fleet.branchesToday(userId)` key, refreshed every 5 minutes). This branch
+  comes from the local database (`dailyClose.data(today, undefined, false)`
+  through `daySalesTotals`), so it reads "N sales · up to now" and equals Sales
+  today. Rows are the store switcher's `availableStores` merged with the cloud
+  rows by id, so a branch the cloud didn't return says "Figures not available"
+  (or "Needs a connection" offline) without blanking the others. Amounts use
+  `formatCurrency(total, branch.currency)`; "Synced 20 minutes ago" carries the
+  absolute `dd/MM/yyyy HH:mm` in `title` and screen-reader text.
+- **More than four branches.** This branch first, then the top three by
+  number of sales (ties by total, then name), then "See all N branches", a
+  dialog listing every row.
+- **Total.** The header total shows only when every row has a figure and all
+  share one currency.
+- **Offline.** Each successful fetch is written to
+  `STORAGE_KEYS.dashboardBranchesToday` through `per-user-storage` (keyed by
+  user id) with its `fetchedAt`, and seeds the query as `initialData`. While
+  offline, not cloud-linked or after a failed fetch, the card keeps those
+  figures and says "Last updated DD/MM/YYYY HH:mm"; with nothing cached it says
+  "Needs a connection" rather than loading forever.
+
+Pinned by `__tests__/dashboard-branches-today.test.tsx`.
 
 ### Product names follow the till's capitalisation rule (2026-12-15, round 4)
 

@@ -48,6 +48,7 @@ export const STORAGE_KEYS = {
   nafdacCatalogVersion: "drx_nafdac_catalog_version",
   dashboardTip: "drx_dashboard_tip",
   dashboardSetupHidden: "drx_dashboard_setup_hidden",
+  dashboardBranchesToday: "drx_dashboard_branches_today",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

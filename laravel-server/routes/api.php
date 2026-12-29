@@ -167,6 +167,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/summary', [DashboardController::class, 'summary']);
                 Route::get('/stats', [DashboardController::class, 'stats']);
                 Route::get('/widget-snapshot', [DashboardController::class, 'widgetSnapshot']);
+                Route::get('/branches-today', [\App\Http\Controllers\Api\Web\BranchesTodayController::class, 'index']);
                 Route::post('/reset', [DashboardController::class, 'resetData']);
                 Route::post('/send-summary', [\App\Http\Controllers\Api\StoreSummaryController::class, 'sendSummary'])->middleware('subscription:web_dashboard');
             });

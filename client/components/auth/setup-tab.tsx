@@ -83,9 +83,10 @@ export function SetupTab({ authHeader, onboarding }: SetupTabProps) {
       <StoreSwitchConfirmDialog
         open={onboarding.showConfirmSwitch}
         currentStoreName={onboarding.pendingStoreName}
+        targetStoreName={onboarding.pendingTargetStoreName}
         isNewRegistration={onboarding.isPendingNewRegistration}
         onConfirm={onboarding.confirmCloudRestoreSwitch}
-        onCancel={() => void onboarding.cancelCloudRestoreSwitch()}
+        onCancel={onboarding.cancelCloudRestoreSwitch}
       />
     </>
   );

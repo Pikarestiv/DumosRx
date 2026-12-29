@@ -1,7 +1,7 @@
 import { query } from "@/lib/db/core";
 import { update, insert } from "@/lib/db/local-database";
 import type { UserDbRow } from "@/lib/types/user";
-import { hashPin } from "@/lib/utils/pin-hash";
+import { hashPin, pinMatches } from "@/lib/utils/pin-hash";
 
 // Deliberately NOT scoped to the currently-active store.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-auth-L6
@@ -87,6 +87,13 @@ export async function getUserAutoLockDuration(userId: string) {
  * to every device via sync, same as updateUserPin() above. */
 export async function updateUserAutoLockDuration(userId: string, duration: number) {
   return update("users", userId, { auto_lock_duration: duration });
+}
+
+export async function isOwnerOrAdminPin(pin: string): Promise<boolean> {
+  const admins = await query<{ pin: string | null }>(
+    "SELECT pin FROM users WHERE is_active = 1 AND (_deleted = 0 OR _deleted IS NULL) AND role IN ('admin', 'store_owner', 'super_admin')",
+  );
+  return admins.some((admin) => pinMatches(pin, admin.pin));
 }
 
 export async function getStaffCount() {

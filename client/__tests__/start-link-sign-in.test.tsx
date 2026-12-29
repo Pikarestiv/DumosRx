@@ -10,7 +10,7 @@ const {
   consumeDemoLinkMock,
   peekDemoLinkMock,
   clearDatabaseMock,
-  syncQueueCountMock,
+  unsyncedSummaryMock,
   syncMock,
   getTotalUserCountMock,
   getLocalStoresMock,
@@ -21,7 +21,7 @@ const {
   consumeDemoLinkMock: vi.fn(),
   peekDemoLinkMock: vi.fn(),
   clearDatabaseMock: vi.fn(() => Promise.resolve()),
-  syncQueueCountMock: vi.fn(() => Promise.resolve(0)),
+  unsyncedSummaryMock: vi.fn(() => Promise.resolve({ sales: 0, salesTotal: 0, otherChanges: 0, currency: "NGN" })),
   syncMock: vi.fn(),
   getTotalUserCountMock: vi.fn(() => Promise.resolve(1)),
   getLocalStoresMock: vi.fn(() => Promise.resolve([] as { id: string; name: string }[])),
@@ -44,7 +44,11 @@ vi.mock("@/lib/db/core", async (importOriginal) => ({
 vi.mock("@/lib/db/queries/setup", () => ({
   getTotalUserCount: () => getTotalUserCountMock(),
   getLocalStores: () => getLocalStoresMock(),
-  getSyncQueueCount: () => syncQueueCountMock(),
+}));
+
+vi.mock("@/lib/db/queries/unsynced-summary", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db/queries/unsynced-summary")>()),
+  getUnsyncedSummary: () => unsyncedSummaryMock(),
 }));
 
 vi.mock("@/lib/db/queries/stock-audit-drafts", async (importOriginal) => ({
@@ -106,7 +110,7 @@ describe("/start sign-in link (demo and one-time)", () => {
     getLocalStoresMock.mockResolvedValue([]);
     consumeDemoLinkMock.mockResolvedValue(session);
     peekDemoLinkMock.mockResolvedValue({ store_id: "store-demo", store_name: "Demo Pharmacy" });
-    syncQueueCountMock.mockResolvedValue(0);
+    unsyncedSummaryMock.mockResolvedValue({ sales: 0, salesTotal: 0, otherChanges: 0, currency: "NGN" });
     syncMock.mockImplementation((_m: unknown, _s: unknown, onReady?: (ok: boolean) => void) => {
       onReady?.(true);
       return Promise.resolve({ success: true });
@@ -134,7 +138,20 @@ describe("/start sign-in link (demo and one-time)", () => {
 
     await openLink("#key=abc");
 
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(clearDatabaseMock).not.toHaveBeenCalled();
+    expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("signs straight in when the link's store is any one of the branches already on this browser", async () => {
+    getLocalStoresMock.mockResolvedValue([
+      { id: "branch-a", name: "Branch A" },
+      { id: "store-demo", name: "Demo Pharmacy" },
+    ]);
+
+    await openLink("#key=abc");
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(clearDatabaseMock).not.toHaveBeenCalled();
     expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard");
   });
@@ -142,7 +159,7 @@ describe("/start sign-in link (demo and one-time)", () => {
   it("signs a fresh browser in without asking", async () => {
     await openLink("#key=abc");
 
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(peekDemoLinkMock).toHaveBeenCalledWith({ key: "abc" });
     expect(consumeDemoLinkMock).toHaveBeenCalledWith({ key: "abc" });
   });
@@ -166,14 +183,13 @@ describe("/start sign-in link (demo and one-time)", () => {
 
   it("asks before replacing another store, naming both stores and the unsynced changes, without using the key", async () => {
     getLocalStoresMock.mockResolvedValue([{ id: "old-store", name: "Old Pharmacy" }]);
-    syncQueueCountMock.mockResolvedValue(3);
+    unsyncedSummaryMock.mockResolvedValue({ sales: 0, salesTotal: 0, otherChanges: 3, currency: "NGN" });
 
     await openLink("#key=one-time");
 
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain("Old Pharmacy");
-    expect(dialog.textContent).toContain("Demo Pharmacy");
-    expect(dialog.textContent).toMatch(/3 changes on this device have not been synced/);
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toContain("3 changes haven't synced");
+    expect(dialog.textContent).toContain("Setting it up for Demo Pharmacy deletes them.");
     expect(consumeDemoLinkMock).not.toHaveBeenCalled();
     expect(clearDatabaseMock).not.toHaveBeenCalled();
   });
@@ -262,7 +278,7 @@ describe("/start sign-in link (demo and one-time)", () => {
       getLocalStoresMock.mockResolvedValue([{ id: "old-store", name: "Old Pharmacy" }]);
       await openLink("", "/start/demo-pharmacy");
 
-      expect(screen.getByRole("dialog").textContent).toContain("Old Pharmacy");
+      expect(screen.getByRole("alertdialog").textContent).toContain("Old Pharmacy");
       expect(consumeDemoLinkMock).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole("button", { name: /wipe & sync new store/i }));

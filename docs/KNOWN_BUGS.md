@@ -18,6 +18,12 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 1 — cross-tenant writes, security, silent data loss
 
+#### A-520. `client/` — linking an unlinked device from Settings can push its store's rows under another account, which drops them silently
+
+- **Found:** 2026-12-29, fixing the setup store switch (DEC-036). Read from source only.
+- **What's wrong:** Settings' cloud link dialog calls `linkCloudAccount()`, which saves the new token straight away. Its only guard is the signed-in user's email; a user with no email on a device whose old token was cleared can link an account that owns none of the device's stores. The next push sends the old store's queued sales under that token, the server refuses them `permission_denied` (`SyncPushForeignStoreSaleRefusedTest`), and `push-response.ts` drops the queue rows and marks them synced, so they never reach either account.
+- **Fix:** before saving the token there, check `getStores(token)` against the local stores (`deviceDataBelongsToAccount()`) and refuse, or route through `StoreSwitchConfirmDialog`.
+
 #### A-326. `laravel-server/` — a store-less INSERT of a non-product row from a multi-store session still takes the active store
 
 - **Found:** 2026-10-23, closing A-248, whose part (c) stopped this guess for `products` only.
@@ -542,11 +548,6 @@ suggested tackle order rather than a strict ranking.
 - **What's still wrong:** `stores.logo_url` / `storefronts.logo_url` hold an inline `data:` URI of up to 1 MB (`SyncPayloadMapper::MAX_LOGO_BYTES`). The header and footer `<img>` and the RSC payload (`storefront.logo_url`) still carry it, so a store with a large logo ships about three copies of it in every static page (local demo build with a logo: 3 per page). An SVG logo (allowed by the till's `image/*` picker) is never served by the endpoint, so such a store keeps the neutral icon and share image.
 - **Fix, if wanted:** point the header/footer `<img>` at `logo_image_url` and drop `logo_url` from the public payload when `logo_image_url` is set (that puts the header on the API and its 120/min/IP `storefront-read` limit, which shared carrier IPs could reach), or upload logos to R2 like product images (`config/product_images.php`) and backfill.
 
-
-#### A-449. `client/` — confirming the setup tab's store switch also runs its cancel handler, which logs out
-- **Found:** 2026-12-04, while reusing the dialog for `/start`. Read from source only, not seen in a browser.
-- **What's wrong:** `ConfirmDialog.handleConfirm` calls `onOpenChange(false)` after `onConfirm` resolves, and the setup tab's `StoreSwitchConfirmDialog` maps a close to `cancelCloudRestoreSwitch()`, which calls `logout()`. So right after "Wipe & Sync New Store" starts the sync, the session user is cleared; the sync's own `login(email)` at the end appears to restore it, so the effect may be invisible. `/start` guards its own cancel with a ref and is not affected.
-- **Fix:** have `StoreSwitchConfirmDialog` (or `ConfirmDialog`) not report a cancel after a confirm, then check the setup tab's switch end to end in a browser.
 
 #### A-438. `client/` — a purchase order still implies a product's current cost to a role without `view_cost_fields`
 - **Found:** 2026-12-02, fixing A-437 (the Current Cost column, caption and placeholder are now gated).

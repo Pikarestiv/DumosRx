@@ -9,7 +9,6 @@ import { createRoot, type Root } from "react-dom/client";
 
 const routerPushMock = vi.fn();
 const loginMock = vi.fn(() => Promise.resolve(true));
-const logoutMock = vi.fn(() => Promise.resolve(undefined));
 const executeMock = vi.fn((_sql: string, _params?: unknown[]) => Promise.resolve(undefined));
 const setActiveStoreIdMock = vi.fn();
 const clearDatabaseForNewStoreMock = vi.fn(() => Promise.resolve(undefined));
@@ -37,7 +36,6 @@ vi.mock("@/lib/context/auth-context", () => ({
     login: loginMock,
     linkCloudAccount: vi.fn(),
     isCloudLinked: false,
-    logout: logoutMock,
   }),
 }));
 
@@ -187,12 +185,13 @@ describe("useOnboarding().handleRegister() and a leftover local store", () => {
     expect(hookResult.isLoading).toBe(false);
   });
 
-  it("leaves local data untouched and logs out if the user cancels", async () => {
+  it("leaves local data untouched and never saves the new account's token if the user cancels", async () => {
     getLocalStoresMock.mockResolvedValue([{ id: "old-store-1", name: "Old Store" }]);
     await renderRegister();
 
     await act(async () => {
-      await hookResult.cancelCloudRestoreSwitch();
+      hookResult.cancelCloudRestoreSwitch();
+      await Promise.resolve();
     });
 
     expect(clearDatabaseForNewStoreMock).not.toHaveBeenCalled();
@@ -200,7 +199,7 @@ describe("useOnboarding().handleRegister() and a leftover local store", () => {
       expect.stringContaining("INSERT INTO stores"),
       expect.anything(),
     );
-    expect(logoutMock).toHaveBeenCalled();
+    expect(setTokenMock).not.toHaveBeenCalled();
     expect(hookResult.showConfirmSwitch).toBe(false);
     expect(hookResult.isPendingNewRegistration).toBe(false);
   });

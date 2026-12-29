@@ -70,7 +70,9 @@ describe("SyncIndicator pending state and concurrent-sync handling", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const { useSyncRunStore, INITIAL_SYNC_RUN_STATE } = await import("@/lib/hooks/use-sync-indicator-state");
+    useSyncRunStore.setState(INITIAL_SYNC_RUN_STATE);
     mockSync.mockClear();
     mockSyncResult = { success: true };
     mockPendingCount = 0;

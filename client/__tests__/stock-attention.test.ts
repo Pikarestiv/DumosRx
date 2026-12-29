@@ -104,6 +104,7 @@ describe("shared expired / expiring / out / low definition", () => {
     expect(ids(data.expired.products)).toEqual(["yesterday"]);
     expect(ids(data.expiring.products)).toEqual(["today"]);
     expect(data.expiring.nearestExpiry).toBe("2026-12-29");
+    expect(data.expiring.nearestProduct).toBe("name today");
     expect([Number(row.expired_count), Number(row.expiring_soon_count)]).toEqual([1, 1]);
   });
 
@@ -240,5 +241,27 @@ describe("shared expired / expiring / out / low definition", () => {
       "SEARCH si USING INDEX idx_sale_items_sale_id (sale_id=?)",
       "USE TEMP B-TREE FOR DISTINCT",
     ]);
+  });
+
+  it("names the product whose batch expires first, the first by name on a tie", async () => {
+    product("later");
+    batch("b-later", "later", 3, "2027-01-10");
+    product("zeta");
+    batch("b-zeta", "zeta", 3, "2027-01-02");
+    product("alpha");
+    batch("b-alpha-1", "alpha", 3, "2027-01-20");
+    batch("b-alpha-2", "alpha", 3, "2027-01-02");
+
+    const data = await attention.getStockAttention(90);
+
+    expect(data.expiring.nearestExpiry).toBe("2027-01-02");
+    expect(data.expiring.nearestProduct).toBe("name alpha");
+  });
+
+  it("names no product when nothing is expiring", async () => {
+    product("fresh");
+    batch("b-fresh", "fresh", 3, "2028-01-01");
+    const data = await attention.getStockAttention(90);
+    expect(data.expiring).toEqual({ products: [], batchCount: 0, nearestExpiry: null, nearestProduct: null });
   });
 });

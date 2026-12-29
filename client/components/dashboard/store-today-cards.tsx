@@ -33,8 +33,9 @@ function SalesLines({ today, money }: { today: DashboardToday; money: (n: number
   );
 }
 
-function ProfitLines({ profit }: { profit: NonNullable<DashboardToday["profit"]> }) {
+function ProfitLines({ profit, empty, money }: { profit: NonNullable<DashboardToday["profit"]>; empty: boolean; money: (n: number) => string }) {
   const uncosted = profit.uncostedProducts;
+  if (empty && profit.yesterday !== null) return <span>Yesterday: {money(profit.yesterday)}</span>;
   return (
     <>
       {profit.shareOfSales !== null && <span>{Math.round(profit.shareOfSales * 100)}% of sales</span>}
@@ -98,7 +99,7 @@ export function StoreTodayCards({ today, currency }: { today: DashboardToday; cu
           value={loaded ? (profit.amount === null ? "Not known" : money(profit.amount)) : null}
           amount={profit.amount ?? 0}
           href={DAILY_CLOSE_TODAY}
-          lines={<ProfitLines profit={profit} />}
+          lines={<ProfitLines profit={profit} empty={today.sales.count === 0} money={money} />}
           className="lg:flex-[1_1_13rem]"
         />
       )}

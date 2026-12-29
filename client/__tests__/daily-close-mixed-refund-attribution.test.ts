@@ -49,6 +49,9 @@ describe("useDailyCloseData mixed-payment refund attribution", () => {
     return renderHook(() => useDailyCloseData(reportDate), { wrapper });
   }
 
+  const cashRefunded = (data: { netCashBreakdown: { lines: { label: string; amount: number }[] } }) =>
+    -(data.netCashBreakdown.lines.find((l) => l.label === "Cash refunded on returns")?.amount ?? 0);
+
   it("prorates a full refund of a mixed sale across its actual cash/card split, not all from cash", async () => {
     const paymentDetails = JSON.stringify({
       splits: [
@@ -74,13 +77,13 @@ describe("useDailyCloseData mixed-payment refund attribution", () => {
     await waitFor(() => expect(result.current.salesToday.length).toBe(1));
     await waitFor(() => expect(result.current.returnsToday.length).toBe(1));
 
-    // Sale contributed cash 3000 / card 7000. Full refund should reverse
-    // exactly that, not dump all 10000 out of cash.
-    expect(result.current.aggregatedTotals.cash).toBe(0);
-    expect(result.current.aggregatedTotals.card).toBe(0);
+    expect(cashRefunded(result.current)).toBe(3000);
+    expect(result.current.netCashExpected).toBe(0);
+    expect(result.current.aggregatedTotals.cash).toBe(3000);
+    expect(result.current.aggregatedTotals.card).toBe(7000);
   });
 
-  it("reduces credit extended-today proportionally too, consistent with how a pure-credit refund already works", async () => {
+  it("takes only the cash share of a refunded cash and credit split out of the drawer, leaving credit sales gross", async () => {
     const paymentDetails = JSON.stringify({
       splits: [
         { method: "cash", amount: 3000 },
@@ -106,10 +109,9 @@ describe("useDailyCloseData mixed-payment refund attribution", () => {
     await waitFor(() => expect(result.current.salesToday.length).toBe(1));
     await waitFor(() => expect(result.current.returnsToday.length).toBe(1));
 
-    // The full 10000 refund reverses the original 3000 cash / 7000 credit split exactly, the same as a pure-credit sale's refu…
-    // Rationale: docs/CLIENT_COMMENTS.md#line-__tests__-daily-close-mixed-refund-attribution-test-ts-L119
-    expect(result.current.aggregatedTotals.cash).toBe(0);
-    expect(result.current.aggregatedTotals.credit).toBe(0);
+    expect(cashRefunded(result.current)).toBe(3000);
+    expect(result.current.netCashExpected).toBe(0);
+    expect(result.current.aggregatedTotals.credit).toBe(7000);
   });
 
   it("prorates a partial refund proportionally across the original split", async () => {
@@ -138,9 +140,10 @@ describe("useDailyCloseData mixed-payment refund attribution", () => {
     await waitFor(() => expect(result.current.salesToday.length).toBe(1));
     await waitFor(() => expect(result.current.returnsToday.length).toBe(1));
 
-    // 60/40 split of the 5000 refund: cash -3000, card -2000.
-    expect(result.current.aggregatedTotals.cash).toBe(3000);
-    expect(result.current.aggregatedTotals.card).toBe(2000);
+    expect(cashRefunded(result.current)).toBe(3000);
+    expect(result.current.netCashExpected).toBe(3000);
+    expect(result.current.aggregatedTotals.cash).toBe(6000);
+    expect(result.current.aggregatedTotals.card).toBe(4000);
   });
   it("keeps the change handed back on an over-tendered split sale out of cash expected", async () => {
     const paymentDetails = JSON.stringify({

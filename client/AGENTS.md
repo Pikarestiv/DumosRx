@@ -6265,7 +6265,28 @@ number of distinct products sold with no cost price) and the cash figures, and
 `daySalesTotals` for gross, sale count and the payment split. The split is
 gross: a split sale counts under each method, refunds never change it, and any
 method outside cash/transfer/card/credit goes to `other`, so the parts always
-add up to Sales today (A-568 records where the export totals still differ).
+add up to Sales today. Daily close's `aggregatedTotals` method buckets, which
+the CSV and the PDF print, are the same `daySalesTotals` figures (A-568, DEC-067),
+and its card/transfer account sub-lines come from `saleAccountParts`, which
+scales each split's account share the same way, so they add up to their
+method. `aggregatedTotals.total` and `.refunds` stay after/of refunds.
+Yesterday's full-day profit (`profit.yesterday`) is a second
+`useDailyCloseData(yesterday, false, staffId, showProfit, true)`: its
+`totalProfit` is Daily close's own rule, and with `showProfit` false nothing
+of it loads.
+
+"Cash expected in tills" is a different question, what should physically be
+in the drawer, and is worked out by `drawerCashForDay(sales, returns)`
+(`lib/utils/daily-close-drawer.ts`): cash taken is a cash sale's total, or a
+split sale's cash splits less the change, the change capped at the cash part;
+cash refunded is a cash refund in full, or a split sale refund's cash share of
+the splits net of change, prorated. Change larger than the cash part (cash 100
++ transfer 1,100 on a ₦1,000 sale, ₦200 change) counts as ₦0 cash, not −₦100,
+and change on a single-method transfer or card overpayment is not taken off
+the drawer: this is the rule kept from before A-568 and pinned by
+`__tests__/daily-close-split-algorithms.test.ts`; whether the drawer should
+show the ₦100 going out is an open owner question (DEC-067). The CSV's "Cash
+Expected (gross)" row is cash taken less cash refunded, before expenses.
 "Same time yesterday" is `getDailyCloseData(yesterday, …, { until })` with
 `until` one day before now, floored to the minute so the query key changes at
 most once a minute; the whole of yesterday is the same call without `until`.
@@ -6309,7 +6330,9 @@ staff mockup.
   average"; before the first sale it shows ₦0 and "Yesterday: ₦…". Profit
   today and Stock value exist only when `today.profit` is non-null
   (`view_financial_reports`), never as locked cards. Profit says "Leaves out N
-  items with no cost price". Stock value uses `formatCompactCurrency`
+  items with no cost price"; before the first sale it says "Yesterday: ₦…"
+  from `today.profit.yesterday` (null when yesterday had no sales or its profit
+  is not known, and then the usual lines show). Stock value uses `formatCompactCurrency`
   (`lib/utils.ts`, "₦18.1m" from a million up) and opens
   `/reports?tab=reports&report=stock_batches`; the others open
   `/reports?tab=daily_close`. How customers paid is one bar with fixed colours
@@ -6337,7 +6360,11 @@ staff mockup.
   counts from `useStockAttention()`, so they equal the catalog lists each row
   opens (`?status=expired|sold_out_of_stock|expiring_soon|sold_low_stock`).
   Stock rows need one of `STOCK_ATTENTION_PERMISSIONS`; the expired cost figure
-  needs `view_cost_fields`. In `own` scope the card is "To do": online orders
+  needs `view_cost_fields`. The expiring row's second line is "First:
+  <product> on DD/MM/YYYY." from `getStockAttention().expiring.nearestProduct`
+  (the first product by name when several share the nearest date) and
+  `nearestExpiry`, built by `expiringFirstLine` (`lib/utils/needs-attention-text.ts`).
+  In `own` scope the card is "To do": online orders
   and the store's parked sales (`hold_sales`; `/pos?action=held` opens the held
   sales dialog), hidden when empty. Each row is one link or button: an outline
   button look on desktop, a chevron on phones, three rows then "Show N more".

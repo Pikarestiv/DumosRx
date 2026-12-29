@@ -1115,6 +1115,19 @@ the two tab totals, `everyone`/`never`/`stale_30d` are within the current
 export passes `withCounts: false`. `AdminUserListRowFieldsTest` pins the page's
 query count as independent of its row count.
 
+**One user: `GET /admin/users/{id}`** (`view_platform_data`,
+`AdminUserDetailController` → `AdminUserDetailService`, registered after
+`users/export` so the wildcard never takes the export) returns `{data}`: the
+list row above, with `stores` replaced by every owned unarchived store (at most
+50) each adding `plan_name`/`plan_ends_at`/`plan_is_trial` from the snapshot and
+`staff_count` (non-platform accounts on that store other than its owner);
+`sign_in: {last_login_at, devices}` (unexpired tokens, not `till-rotated` or
+`Impersonation Token` ones); `looks_after_stores` for platform-role users (at
+most 50, by name); `permissions` (effective) only when the caller is a super
+admin. A deleted or unknown id is 404 (no `withErrorResponse` wrapper, which
+would turn the not-found into a 500). This replaces the web's old trick of
+searching the list by id. Covered by `AdminUserDetailTest`.
+
 **`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`; `tab`,
 `operating_status` and `manager` were added in phase 5) exist
 because `getStores()`/`getGlobalUsers()` were already at the limit of a

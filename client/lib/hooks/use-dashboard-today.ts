@@ -27,7 +27,7 @@ export interface DashboardToday {
     vsYesterday: number;
   };
   payments: Record<PaymentBucket, number>;
-  profit: { amount: number | null; shareOfSales: number | null; uncostedProducts: number } | null;
+  profit: { amount: number | null; shareOfSales: number | null; uncostedProducts: number; yesterday: number | null } | null;
   cash: { expected: number; paidOut: number };
 }
 
@@ -51,6 +51,7 @@ export function useDashboardToday(): DashboardToday {
   const yesterday = format(until, "yyyy-MM-dd");
 
   const day = useDailyCloseData(today, showProfit, staffId, enabled, showProfit);
+  const yesterdayClose = useDailyCloseData(yesterday, false, staffId, showProfit, true);
   const { data: soFar } = useQuery({
     ...queryKeys.dailyClose.data(yesterday, staffId, false, until.toISOString()),
     queryFn: () => getDailyCloseData(yesterday, storeType, staffId, { until, withItems: false }),
@@ -88,6 +89,7 @@ export function useDashboardToday(): DashboardToday {
           amount: day.totalProfit,
           shareOfSales: day.totalProfit != null && totals.total > 0 ? day.totalProfit / totals.total : null,
           uncostedProducts: day.uncostedProductCount,
+          yesterday: yesterdayClose.salesToday.length > 0 ? yesterdayClose.totalProfit : null,
         }
       : null,
     cash: { expected: day.netCashExpected, paidOut: day.cashExpenses },

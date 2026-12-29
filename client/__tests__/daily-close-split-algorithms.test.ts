@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,15 +13,25 @@ vi.mock("@/lib/context/store-context", () => ({
   useStore: () => ({ storeProfile: { currency: "NGN" }, storeType: "pharmacy" }),
 }));
 
-describe("Daily close's export totals and its on-screen payment cards", () => {
+vi.mock("@/lib/context/auth-context", () => ({
+  useAuth: () => ({ user: { id: "owner", role: "store_owner" }, permissionGroup: null }),
+}));
+
+const DAY = "2026-12-15";
+const METHODS = ["cash", "card", "transfer", "credit", "other"] as const;
+
+describe("Daily close's export totals, its on-screen payment cards and the dashboard", () => {
   let db: Database;
   let core: typeof import("@/lib/db/core");
   let useDailyCloseData: typeof import("@/lib/hooks/use-daily-close-data").useDailyCloseData;
+  let useDashboardToday: typeof import("@/lib/hooks/use-dashboard-today").useDashboardToday;
   let daySalesTotals: typeof import("@/lib/utils/sale-payment-parts").daySalesTotals;
+  let csvBlobs: Blob[];
 
   beforeAll(async () => {
     core = await import("@/lib/db/core");
     ({ useDailyCloseData } = await import("@/lib/hooks/use-daily-close-data"));
+    ({ useDashboardToday } = await import("@/lib/hooks/use-dashboard-today"));
     ({ daySalesTotals } = await import("@/lib/utils/sale-payment-parts"));
     const { SCHEMA_SQL } = await import("@/lib/db/schema");
     const SQL = await initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") });
@@ -31,48 +41,107 @@ describe("Daily close's export totals and its on-screen payment cards", () => {
   });
 
   beforeEach(() => {
-    db.run("DELETE FROM sales; DELETE FROM sale_items; DELETE FROM returns; DELETE FROM return_items;");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 15, 18, 0, 0));
+    db.run("DELETE FROM sales; DELETE FROM sale_items; DELETE FROM returns; DELETE FROM return_items; DELETE FROM payment_accounts;");
     core.setActiveStoreId(null);
+    csvBlobs = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      csvBlobs.push(blob);
+      return "blob:csv";
+    });
+    URL.revokeObjectURL = vi.fn();
   });
 
-  const mixedSale = (id: string, splits: { method: string; amount: number }[], change: number) =>
+  afterEach(() => vi.useRealTimers());
+
+  const sale = (id: string, method: string, total: number, splits: object[] | null, change: number, accountId?: string) =>
     db.run(
       `INSERT INTO sales (id, transaction_number, subtotal, total_amount, payment_method, payment_details, change_given, transaction_date)
-       VALUES (?, ?, 1000, 1000, 'mixed', ?, ?, '2026-12-15T10:00:00.000Z')`,
-      [id, `TXN-${id}`, JSON.stringify({ splits }), change],
+       VALUES (?, ?, ?, ?, ?, ?, ?, '2026-12-15T10:00:00.000Z')`,
+      [id, `TXN-${id}`, total, total, method, splits || accountId ? JSON.stringify({ splits: splits ?? undefined, accountId }) : null, change],
     );
+  const mixedSale = (id: string, splits: object[], change: number) => sale(id, "mixed", 1000, splits, change);
+  const refund = (id: string, saleId: string, amount: number) =>
+    db.run(`INSERT INTO returns (id, sale_id, user_id, total_refunded, created_at) VALUES (?, ?, 'owner', ?, '2026-12-15T12:00:00.000Z')`, [id, saleId, amount]);
 
-  async function bothViews() {
+  async function allViews() {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(QueryClientProvider, { client: queryClient }, children);
-    const { result } = renderHook(() => useDailyCloseData("2026-12-15", false), { wrapper });
-    await waitFor(() => expect(result.current.isLoaded).toBe(true));
-    const exported = result.current.aggregatedTotals;
-    const onScreen = daySalesTotals(result.current.salesToday).byMethod;
+    const { result } = renderHook(() => ({ close: useDailyCloseData(DAY, false), dashboard: useDashboardToday() }), { wrapper });
+    await waitFor(() => expect(result.current.close.isLoaded && result.current.dashboard.isLoaded).toBe(true));
+    await waitFor(() => expect(result.current.close.returnsToday.length).toBe(Number(db.exec("SELECT COUNT(*) FROM returns")[0].values[0][0])));
+    const { close, dashboard } = result.current;
+    const pick = (source: Record<(typeof METHODS)[number], number>) => Object.fromEntries(METHODS.map((m) => [m, source[m]]));
+    close.exportToCSV();
+    const csv = await csvBlobs[0].text();
+    const csvRow = (label: string) => Number(csv.split("\n").filter((line) => line.startsWith(`${label},`)).pop()?.split(",")[1]);
     return {
-      exported: { cash: exported.cash, card: exported.card, transfer: exported.transfer, credit: exported.credit, other: exported.other },
-      onScreen,
+      close,
+      exported: pick(close.aggregatedTotals),
+      onScreen: pick(daySalesTotals(close.salesToday).byMethod),
+      dashboard: pick(dashboard.payments),
+      csv: { cash: csvRow("Cash"), card: csvRow("Card / POS"), transfer: csvRow("Transfer / Mobile"), credit: csvRow("Credit Sales") },
+      csvRow,
+      csvText: csv,
     };
   }
 
+  const expectAllAgree = (views: Awaited<ReturnType<typeof allViews>>) => {
+    expect(views.exported).toEqual(views.onScreen);
+    expect(views.dashboard).toEqual(views.onScreen);
+    expect(views.csv).toEqual({ cash: views.onScreen.cash, card: views.onScreen.card, transfer: views.onScreen.transfer, credit: views.onScreen.credit });
+  };
+
   it("agree on an ordinary split with change given from the cash", async () => {
     mixedSale("s1", [{ method: "cash", amount: 700 }, { method: "transfer", amount: 500 }], 200);
-    const { exported, onScreen } = await bothViews();
-    expect(onScreen).toEqual({ cash: 500, card: 0, transfer: 500, credit: 0, other: 0 });
-    expect(exported).toEqual(onScreen);
+    const views = await allViews();
+    expect(views.onScreen).toEqual({ cash: 500, card: 0, transfer: 500, credit: 0, other: 0 });
+    expectAllAgree(views);
+    expect(views.close.netCashExpected).toBe(500);
   });
 
-  it.fails("A-568: agree when the change is more than the cash part of a split", async () => {
+  it("A-568: agree when the change is more than the cash part of a split, and keep the drawer's cash at zero for it", async () => {
     mixedSale("s1", [{ method: "cash", amount: 100 }, { method: "transfer", amount: 1100 }], 200);
-    const { exported, onScreen } = await bothViews();
-    expect(onScreen.cash + onScreen.transfer).toBe(1000);
-    expect(exported).toEqual(onScreen);
+    const views = await allViews();
+    expect(views.onScreen).toEqual({ cash: 0, card: 0, transfer: 1000, credit: 0, other: 0 });
+    expectAllAgree(views);
+    expect(views.close.netCashExpected).toBe(0);
+    expect(views.csvRow("Cash Expected (gross)")).toBe(0);
   });
 
-  it.fails("A-568: agree on a split recorded with the legacy mobile method", async () => {
+  it("A-568: agree on a split recorded with the legacy mobile method and count it as transfer", async () => {
     mixedSale("s1", [{ method: "cash", amount: 500 }, { method: "mobile", amount: 500 }], 0);
-    const { exported, onScreen } = await bothViews();
-    expect(onScreen.transfer).toBe(500);
-    expect(exported).toEqual(onScreen);
+    sale("s2", "mobile", 300, null, 0);
+    const views = await allViews();
+    expect(views.onScreen).toEqual({ cash: 500, card: 0, transfer: 800, credit: 0, other: 0 });
+    expectAllAgree(views);
+    expect(views.csvText).not.toContain("Other (uncategorized)");
+  });
+
+  it("A-568: keep the method totals gross on a refund day while the drawer and sales after refunds net it", async () => {
+    mixedSale("s1", [{ method: "cash", amount: 600 }, { method: "card", amount: 400 }], 0);
+    sale("s2", "cash", 2000, null, 0);
+    refund("r1", "s1", 500);
+    refund("r2", "s2", 1000);
+    const views = await allViews();
+    expect(views.onScreen).toEqual({ cash: 2600, card: 400, transfer: 0, credit: 0, other: 0 });
+    expectAllAgree(views);
+    expect(Object.values(views.exported).reduce((a, b) => a + b, 0)).toBe(3000);
+    expect(views.close.aggregatedTotals.refunds).toBe(1500);
+    expect(views.close.aggregatedTotals.total).toBe(1500);
+    expect(views.close.netCashExpected).toBe(2600 - 300 - 1000);
+    expect(views.csvRow("Cash Expected (gross)")).toBe(1300);
+  });
+
+  it("scales a split's card and transfer account lines to the sale total, so they add up to their method", async () => {
+    db.run("INSERT INTO payment_accounts (id, name, account_type) VALUES ('acc-t', 'Moniepoint', 'transfer'), ('acc-c', 'POS 1', 'card')");
+    mixedSale("s1", [{ method: "cash", amount: 100 }, { method: "transfer", amount: 1100, accountId: "acc-t" }], 200);
+    sale("s2", "card", 400, null, 0, "acc-c");
+    const views = await allViews();
+    const { cardAccounts, transferAccounts } = views.close.aggregatedTotals;
+    expect(Object.values(transferAccounts)).toEqual([{ name: "Moniepoint", total: 1000 }]);
+    expect(Object.values(cardAccounts)).toEqual([{ name: "POS 1", total: 400 }]);
+    expect(views.csvRow("  - Moniepoint")).toBe(1000);
   });
 });

@@ -14,8 +14,9 @@ vi.mock("@/lib/context/store-context", () => ({
 }));
 
 let signedIn: { id: string; role: string } = { id: "owner", role: "store_owner" };
+let group: { permissions: string[]; userId: string } | null = null;
 vi.mock("@/lib/context/auth-context", () => ({
-  useAuth: () => ({ user: signedIn, permissionGroup: null }),
+  useAuth: () => ({ user: signedIn, permissionGroup: group }),
 }));
 
 const local = (y: number, m: number, d: number, h: number, min = 0, s = 0) => new Date(y, m - 1, d, h, min, s).toISOString();
@@ -46,6 +47,7 @@ describe("useDashboardToday", () => {
     db.run("DELETE FROM sales; DELETE FROM sale_items; DELETE FROM returns; DELETE FROM return_items; DELETE FROM expenses;");
     core.setActiveStoreId("store-a");
     signedIn = { id: "owner", role: "store_owner" };
+    group = null;
   });
 
   afterEach(() => vi.useRealTimers());
@@ -104,7 +106,7 @@ describe("useDashboardToday", () => {
     expect(today.sales.afterRefunds).toBe(close.aggregatedTotals.total);
     expect(today.payments).toEqual({ cash: 1600, transfer: 1500, card: 0, credit: 0, other: 500 });
     expect(sumParts(today.payments)).toBe(today.sales.gross);
-    expect(today.profit).toEqual({ amount: 1050, shareOfSales: 1050 / 3600, uncostedProducts: 1 });
+    expect(today.profit).toMatchObject({ amount: 1050, shareOfSales: 1050 / 3600, uncostedProducts: 1 });
     expect(today.profit?.amount).toBe(close.totalProfit);
   });
 
@@ -122,7 +124,7 @@ describe("useDashboardToday", () => {
     const { sales, payments, profit } = result.current.today;
     expect(sales).toEqual({ gross: 0, refunds: 0, afterRefunds: 0, count: 0, average: 0, yesterdaySoFar: 0, yesterdayTotal: 0, vsYesterday: 0 });
     expect(sumParts(payments)).toBe(0);
-    expect(profit).toEqual({ amount: 0, shareOfSales: null, uncostedProducts: 0 });
+    expect(profit).toEqual({ amount: 0, shareOfSales: null, uncostedProducts: 0, yesterday: null });
   });
 
   it("gives sales staff only their own sales and never runs a store-wide read", async () => {
@@ -144,5 +146,39 @@ describe("useDashboardToday", () => {
     expect(salesReads.map((key) => key[0]).sort()).toEqual(["dailyCloseCashExpenses", "dailyCloseData", "dailyCloseData", "dailyCloseData"]);
     for (const key of salesReads) expect(key[2]).toBe("u1");
     expect(salesReads.some((key) => key[3] === "items")).toBe(false);
+  });
+
+  function seedYesterdayOnly() {
+    sale("y1", "u2", "cash", 4000, local(2026, 12, 28, 10));
+    item("i-y1", "y1", "p1", 2, 2000, 1500);
+    sale("y2", "u1", "cash", 3000, local(2026, 12, 28, 16));
+    item("i-y2", "y2", "p2", 1, 3000, 2000);
+    db.run(`INSERT INTO returns (id, sale_id, user_id, total_refunded, created_at, store_id, _deleted) VALUES ('r-y', 'y1', 'owner', 2000, ?, 'store-a', 0)`, [local(2026, 12, 28, 17)]);
+    db.run(`INSERT INTO return_items (id, return_id, sale_item_id, product_id, quantity, unit_price, subtotal, store_id, _deleted) VALUES ('ri-y', 'r-y', 'i-y1', 'p1', 1, 2000, 2000, 'store-a', 0)`);
+  }
+
+  it("gives the whole of yesterday's profit by Daily close's own rule for the empty morning", async () => {
+    seedYesterdayOnly();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result } = renderHook(() => ({ today: useDashboardToday(), yesterday: useDailyCloseData("2026-12-28", true) }), { wrapper });
+    await waitFor(() => expect(result.current.today.profit?.yesterday).not.toBeNull());
+    await waitFor(() => expect(result.current.yesterday.returnsToday.length).toBe(1));
+
+    expect(result.current.today.sales.count).toBe(0);
+    expect(result.current.today.profit?.yesterday).toBe(7000 - 2000 - 3000 - 2000 + 1500);
+    expect(result.current.today.profit?.yesterday).toBe(result.current.yesterday.totalProfit);
+  });
+
+  it("reads no items for yesterday without view_financial_reports", async () => {
+    seedYesterdayOnly();
+    signedIn = { id: "m1", role: "manager" };
+    group = { permissions: ["view_reports"], userId: "m1" };
+    const { result, queryClient } = render(false);
+    await waitFor(() => expect(result.current.today.sales.yesterdayTotal).toBe(7000));
+    expect(result.current.today.scope).toBe("store");
+    expect(result.current.today.profit).toBeNull();
+    const reads = queryClient.getQueryCache().findAll().filter((q) => q.state.dataUpdateCount > 0).map((q) => q.queryKey);
+    expect(reads.some((key) => String(key[0]).startsWith("dailyClose") && key[3] === "items")).toBe(false);
   });
 });

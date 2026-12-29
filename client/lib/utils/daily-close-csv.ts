@@ -15,6 +15,7 @@ export interface DailyCloseCSVExportParams {
     transferAccounts: Record<string, { name: string; total: number }>;
   };
   cashExpenses: number;
+  cashBeforeExpenses: number;
   netCashExpected: number;
   showProfit: boolean;
   totalProfit: number | null;
@@ -25,6 +26,7 @@ export interface DailyCloseCSVExportParams {
 export function exportDailyCloseToCSV({
   aggregatedTotals,
   cashExpenses,
+  cashBeforeExpenses,
   netCashExpected,
   showProfit,
   totalProfit,
@@ -35,7 +37,7 @@ export function exportDailyCloseToCSV({
     ["Daily Close Report", `Generated: ${formatDateToDDMMYYYY(new Date())}`],
     ["Total Net Sales", aggregatedTotals.total.toString()],
     ["Total Refunds", aggregatedTotals.refunds.toString()],
-    ["Cash Expected (gross)", aggregatedTotals.cash.toString()],
+    ["Cash Expected (gross)", cashBeforeExpenses.toString()],
     ["Cash Expenses Paid Out", cashExpenses.toString()],
     ["Net Cash Expected", netCashExpected.toString()],
     ["Transfer / Mobile", aggregatedTotals.transfer.toString()],

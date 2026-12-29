@@ -284,6 +284,7 @@ Route::prefix('v1')->group(function () {
                 });
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');
                 Route::get('/users/export', [\App\Http\Controllers\Api\Admin\AdminListExportController::class, 'users'])->middleware(['role:super_admin', 'throttle:admin-list-export']);
+                Route::get('/users/{id}', [\App\Http\Controllers\Api\Admin\AdminUserDetailController::class, 'show'])->middleware('permission:view_platform_data');
                 Route::get('/users/{id}/permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('role:super_admin');
                 Route::get('/users/{id}/devices', [AdminUserController::class, 'devices'])->middleware('permission:view_platform_data');
                 Route::post('/users', [AdminUserController::class, 'createPlatformAdmin'])->middleware('role:super_admin');

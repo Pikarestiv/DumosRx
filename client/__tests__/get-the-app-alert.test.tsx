@@ -25,7 +25,7 @@ function renderCard() {
   });
 }
 
-describe("Get the App action card", () => {
+describe("Get the App setup row", () => {
   beforeEach(() => toastInfo.mockClear());
 
   it("falls back to the download options when there is no way to install in place", () => {

@@ -2,7 +2,21 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarClock, CalendarX, ChevronRight, CircleCheck, CirclePause, PackageX, ShoppingBag, TrendingDown, type LucideIcon } from "lucide-react";
+import {
+  AlertOctagon,
+  CalendarClock,
+  CalendarX,
+  ChevronRight,
+  CircleCheck,
+  CirclePause,
+  PackageCheck,
+  PackageX,
+  ShieldAlert,
+  ShoppingBag,
+  Timer,
+  TrendingDown,
+  type LucideIcon,
+} from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardAttention, type AttentionKind, type AttentionRow } from "@/lib/hooks/use-dashboard-attention";
@@ -17,6 +31,10 @@ const BLUE = "bg-blue-500/10 text-blue-700 dark:text-blue-400";
 const AMBER = "bg-amber-500/10 text-amber-700 dark:text-amber-400";
 
 const LOOKS = new Map<AttentionKind, { icon: LucideIcon; tone: string }>([
+  ["planExpired", { icon: ShieldAlert, tone: RED }],
+  ["planEnding", { icon: Timer, tone: AMBER }],
+  ["oversold", { icon: AlertOctagon, tone: RED }],
+  ["owed", { icon: PackageCheck, tone: AMBER }],
   ["expired", { icon: CalendarX, tone: RED }],
   ["online", { icon: ShoppingBag, tone: BLUE }],
   ["parked", { icon: CirclePause, tone: AMBER }],

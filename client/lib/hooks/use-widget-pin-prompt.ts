@@ -8,7 +8,7 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 
 const DISMISSED_KEY = STORAGE_KEYS.widgetPromptDismissed;
 
-// Drives the Action Center "Add Widget" card:
+// Drives the Finish setting up "Home screen widget" row:
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-widget-pin-prompt-L10
 export function useWidgetPinPrompt() {
   const hydrated = useHydrated();

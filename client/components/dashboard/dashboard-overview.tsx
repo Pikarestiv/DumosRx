@@ -4,7 +4,6 @@ import { useStore } from "@/lib/context/store-context";
 import { STOCK_ATTENTION_PERMISSIONS } from "@/lib/hooks/use-dashboard-attention";
 import { useDashboardToday } from "@/lib/hooks/use-dashboard-today";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
-import { DashboardActionCenterSlot } from "./dashboard-action-center-slot";
 import { DashboardNeedsAttention } from "./dashboard-needs-attention";
 import { DashboardQuickActions } from "./dashboard-quick-actions";
 import { DashboardRecentActivitySlot } from "./dashboard-recent-activity-slot";
@@ -34,9 +33,6 @@ function StoreDashboard() {
         <div data-slot="finish-setup" className="order-4 min-w-0 empty:hidden lg:order-none">
           <DashboardSetupCard />
         </div>
-      </div>
-      <div data-slot="action-center" className="order-6 min-w-0 empty:hidden lg:col-span-2">
-        <DashboardActionCenterSlot />
       </div>
     </div>
   );

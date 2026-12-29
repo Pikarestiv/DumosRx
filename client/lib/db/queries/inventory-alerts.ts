@@ -84,7 +84,7 @@ export async function getExpiryAlerts() {
   );
 }
 
-// Products carrying an oversell shortfall, biggest first, for the dashboard action centre and the stock-batch alerts.
+// Products carrying an oversell shortfall, biggest first, for the dashboard Needs attention list and the stock-batch alerts.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-inventory-L429
 export async function getOversoldAlerts() {
   if (!(await movementLogIsComplete())) return [];

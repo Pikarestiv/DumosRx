@@ -1,7 +1,7 @@
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { isIosDevice, isIosSafari } from "@/lib/utils/platform";
-import type { AlertItem } from "@/lib/hooks/use-action-center-alerts";
+import type { AlertItem } from "@/lib/hooks/alert-item";
 
 const IOS_INSTALL_STEPS = "Tap Share, then Add to Home Screen";
 const DOWNLOAD_OPTIONS_ROUTE = "/settings/app-updates";

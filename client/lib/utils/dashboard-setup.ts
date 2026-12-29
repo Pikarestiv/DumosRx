@@ -9,7 +9,13 @@ export type SetupRow =
   | { id: "trial"; daysLeft: number }
   | { id: "business-info"; percentage: number }
   | { id: "expiry-dates"; missing: number }
-  | { id: "install" };
+  | { id: "install" }
+  | { id: "store-profile" }
+  | { id: "cloud-account" }
+  | { id: "no-staff" }
+  | { id: "widget" };
+
+type TrialInputs = Pick<SetupInputs, "now" | "canManageBilling" | "trial" | "hiddenAt">;
 
 export interface SetupInputs {
   now: Date;
@@ -20,6 +26,11 @@ export interface SetupInputs {
   installed: boolean;
   trial: { isTrial?: boolean; expiryDate: string | null } | null | undefined;
   hiddenAt: string | null;
+  isAdmin: boolean;
+  hasStoreProfile: boolean;
+  cloudLinked: boolean;
+  staffCount: number | undefined;
+  widgetPrompt: boolean;
 }
 
 function trialEnd(trial: SetupInputs["trial"]): number | null {
@@ -28,17 +39,32 @@ function trialEnd(trial: SetupInputs["trial"]): number | null {
   return Number.isFinite(end) ? end : null;
 }
 
+function hiddenWindow(hiddenAtIso: string | null): { hiddenAt: number; hiddenUntil: number } {
+  const hiddenAt = hiddenAtIso ? new Date(hiddenAtIso).getTime() : NaN;
+  return { hiddenAt, hiddenUntil: Number.isFinite(hiddenAt) ? hiddenAt + SETUP_HIDE_DAYS * DAY_MS : -Infinity };
+}
+
+export function buildTrialSetupRow(input: TrialInputs): Extract<SetupRow, { id: "trial" }> | null {
+  const now = input.now.getTime();
+  const { hiddenAt, hiddenUntil } = hiddenWindow(input.hiddenAt);
+  const end = input.canManageBilling ? trialEnd(input.trial) : null;
+  if (end === null || end <= now || end - now > TRIAL_WARNING_DAYS * DAY_MS) return null;
+  const hiddenInWindow = now < hiddenUntil && hiddenAt >= end - TRIAL_WARNING_DAYS * DAY_MS;
+  return hiddenInWindow ? null : { id: "trial", daysLeft: Math.ceil((end - now) / DAY_MS) };
+}
+
 export function buildSetupRows(input: SetupInputs): SetupRow[] {
   const now = input.now.getTime();
-  const hiddenAt = input.hiddenAt ? new Date(input.hiddenAt).getTime() : NaN;
-  const hiddenUntil = Number.isFinite(hiddenAt) ? hiddenAt + SETUP_HIDE_DAYS * DAY_MS : -Infinity;
+  const { hiddenUntil } = hiddenWindow(input.hiddenAt);
   const rows: SetupRow[] = [];
 
-  const end = input.canManageBilling ? trialEnd(input.trial) : null;
-  if (end !== null && end > now && end - now <= TRIAL_WARNING_DAYS * DAY_MS) {
-    const windowStart = end - TRIAL_WARNING_DAYS * DAY_MS;
-    const hiddenInWindow = now < hiddenUntil && hiddenAt >= windowStart;
-    if (!hiddenInWindow) rows.push({ id: "trial", daysLeft: Math.ceil((end - now) / DAY_MS) });
+  const trial = buildTrialSetupRow(input);
+  if (trial) rows.push(trial);
+
+  if (input.isAdmin && now >= hiddenUntil) {
+    if (!input.hasStoreProfile) rows.push({ id: "store-profile" });
+    if (!input.cloudLinked) rows.push({ id: "cloud-account" });
+    if (input.staffCount === 0) rows.push({ id: "no-staff" });
   }
 
   if (input.canManageSettings && now >= hiddenUntil) {
@@ -46,6 +72,8 @@ export function buildSetupRows(input: SetupInputs): SetupRow[] {
     if (input.missingExpiryCount > 0) rows.push({ id: "expiry-dates", missing: input.missingExpiryCount });
     if (!input.installed) rows.push({ id: "install" });
   }
+
+  if (input.isAdmin && input.cloudLinked && input.widgetPrompt && now >= hiddenUntil) rows.push({ id: "widget" });
   return rows;
 }
 

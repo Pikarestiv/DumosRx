@@ -11,6 +11,12 @@ import { buildGetTheAppAlert } from "@/lib/hooks/get-the-app-alert";
 import type { SetupRow } from "@/lib/utils/dashboard-setup";
 import { StoreProfileChecklistDialog } from "./store-profile-checklist-dialog";
 
+const SETTINGS_ROUTES = new Map<SetupRow["id"], string>([
+  ["store-profile", "/settings/business-info"],
+  ["cloud-account", "/settings/cloud"],
+  ["no-staff", "/settings/staff"],
+]);
+
 function describeRow(row: SetupRow): { title: string; detail: string } {
   switch (row.id) {
     case "trial":
@@ -27,12 +33,20 @@ function describeRow(row: SetupRow): { title: string; detail: string } {
       };
     case "install":
       return { title: "Install DumosRx", detail: "Opens faster on this device." };
+    case "store-profile":
+      return { title: "Store profile", detail: "Not set up yet. Add your business details." };
+    case "cloud-account":
+      return { title: "Cloud account", detail: "Link one to back up and sync your data." };
+    case "no-staff":
+      return { title: "Staff accounts", detail: "None yet. Create staff PINs for POS access." };
+    case "widget":
+      return { title: "Home screen widget", detail: "See today's sales at a glance." };
   }
 }
 
 export function DashboardSetupCard({ className }: { className?: string }) {
   const router = useRouter();
-  const { rows, hide } = useDashboardSetup();
+  const { rows, hide, promptPinWidget } = useDashboardSetup();
   const { canInstall, promptInstall } = useInstallPrompt();
   const [checklistOpen, setChecklistOpen] = useState(false);
 
@@ -42,6 +56,9 @@ export function DashboardSetupCard({ className }: { className?: string }) {
     if (row.id === "trial") return router.push("/settings/billing");
     if (row.id === "business-info") return setChecklistOpen(true);
     if (row.id === "expiry-dates") return router.push("/inventory/catalog?status=missing_expiry");
+    const route = SETTINGS_ROUTES.get(row.id);
+    if (route) return router.push(route);
+    if (row.id === "widget") return promptPinWidget();
     const install = buildGetTheAppAlert(canInstall, promptInstall);
     if (install.onAction) install.onAction();
     else if (install.actionRoute) router.push(install.actionRoute);

@@ -2780,8 +2780,8 @@ permission) is read through `useFeatureGate().canSellWithoutStock`.
   (pinned). COGS reads `sale_items` and sees the re-cost, nothing else.
 - **Persistent warning (owner decision 6, no cap).** `useOutstandingBackorders()`
   (`lib/hooks/`, key `stockBatches.outstandingBackorders`) feeds: the
-  dashboard's Action Center `owed-units` warning (the `action-center` slot;
-  admin-only, product count only, routes to
+  dashboard's Needs attention `owed` row (`manage_staff`, store scope only,
+  product count only, routes to
   `/inventory/catalog?status=stock_owed`); the
   Analytics stock alert list ("Owed to customers", high); the count screen
   (`useCountFreshness().owed`, warn-and-acknowledge, never block, owner
@@ -3544,7 +3544,7 @@ same for any other card-shaped shortcut rather than re-adding a bare
 Three self-contained cards, each taking only `className` (and `onActivityClick` for activity), so the page decides placement (DEC-043):
 
 - **`DashboardActivityCard`** (`components/dashboard/dashboard-activity-card.tsx`, data from `useDashboardActivityFeed()`): reads the same `queryKeys.dashboard.overview(viewerId)` query as `useDashboardOverview`, so there is no second load, with the same rule (`viewerId` is the user unless they have `view_activity_log`; the query waits for a user so it never runs store-wide by accident). Rows are grouped by the device's local day: `TODAY`, `YESTERDAY`, then `SUN 27 DEC` (year added outside the current one). `describeDashboardActivity()` (`lib/utils/dashboard-activity-display.ts`) says what happened: "Sale: Viva Omo 180g ×2 and 2 more", "Return: …", "Purchase order to <supplier>", "New product: …", then method or status and who. It never falls back to an id, transaction or PO number. Tone: `out` (minus sign, red) only for refunds and expenses; `pending` (grey) for an order not fully received; a new product has no amount, its price is the second line. The first line's name and quantity come from `SALE_FIRST_LINE_NAME_SQL` / `SALE_FIRST_LINE_QTY_SQL` (`sale-line-summary-sql.ts`, root product lines before services); returns name their first `return_items` line and say the original sale's method ("Cash refund"), because how a refund was paid is not stored yet (DEC-040). At most 10 rows.
-- **`DashboardSetupCard`** (`dashboard-setup-card.tsx`, `useDashboardSetup()`, rules in `buildSetupRows()` in `lib/utils/dashboard-setup.ts`): rows Business info (`getBusinessProfileCompleteness`, opens `StoreProfileChecklistDialog`), Expiry dates (`missingExpiryCount` from `useStockBatchStats`, opens `?status=missing_expiry`) and Install DumosRx (hidden under Tauri or a standalone PWA; the action is `buildGetTheAppAlert`'s). Setup rows need `manage_store_settings`. The trial row comes first, only in the trial's last 7 days and only with `manage_billing`. The ✕ stores `hiddenAt` per user in `drx_dashboard_setup_hidden` (`lib/utils/per-user-storage.ts`, an array of `{ userId, … }` entries, never an object keyed by id) and the card returns after 30 days if anything is unfinished. A trial whose last week starts after the card was hidden shows again; hiding during that week hides it.
+- **`DashboardSetupCard`** (`dashboard-setup-card.tsx`, `useDashboardSetup()`, rules in `buildSetupRows()` in `lib/utils/dashboard-setup.ts`): rows Business info (`getBusinessProfileCompleteness`, opens `StoreProfileChecklistDialog`), Expiry dates (`missingExpiryCount` from `useStockBatchStats`, opens `?status=missing_expiry`) and Install DumosRx (hidden under Tauri or a standalone PWA; the action is `buildGetTheAppAlert`'s). Setup rows need `manage_store_settings`. Admin rows (`manage_staff`, moved from the deleted Action Center, DEC-065): Store profile when there is none (to `/settings/business-info`; Business info stays out then), Cloud account when not signed in (`/settings/cloud`), Staff accounts when `getStaffCount()` has loaded as 0 (`/settings/staff`), and Home screen widget (`useWidgetPinPrompt`: Android app only, signed in, the tap pins the widget and dismisses it for good under `dumos_widget_prompt_dismissed`). The ✕ hides these too. The trial row comes first, only in the trial's last 7 days and only with `manage_billing`. The ✕ stores `hiddenAt` per user in `drx_dashboard_setup_hidden` (`lib/utils/per-user-storage.ts`, an array of `{ userId, … }` entries, never an object keyed by id) and the card returns after 30 days if anything is unfinished. A trial whose last week starts after the card was hidden shows again; hiding during that week hides it.
 - **`DidYouKnowCard`** (`did-you-know-card.tsx`, `useDailyTip()`): one tip a day, `dailyTipIndex()` = (local day number + a hash of the user id + Next tip offset) mod the visible tips, so the tip changes every day and stays put all day. Offset and the hidden day live per user in `drx_dashboard_tip`; the ✕ hides tips until the next local day. Tips go through `selectVisibleDidYouKnowTips` (permission and `pharmacyOnly`), and plan-locked tips are skipped unless the user has `manage_billing`, who sees the badge and "View upgrade plans". No auto-rotate. Every tip description is at most 120 characters (`__tests__/did-you-know-card.test.tsx` checks the catalog).
 
 Covered by `__tests__/dashboard-activity-card.test.tsx`, `__tests__/dashboard-setup-card.test.tsx` and `__tests__/did-you-know-card.test.tsx`; the placement (right column under the tip) by `__tests__/dashboard-redesign.test.tsx`.
@@ -6302,12 +6302,22 @@ staff mockup.
   are `aria-hidden`, kept clear of the label and number, left off the small
   phone cards and dropped from ₦1,000,000 up.
 - **Needs attention** (`dashboard-needs-attention.tsx`, data in
-  `lib/hooks/use-dashboard-attention.ts`) replaced the Action Center's stock
-  cards. Rows, most urgent first and only when the count is above 0: expired
+  `lib/hooks/use-dashboard-attention.ts`) replaced the Action Center. Rows,
+  most urgent first and only when the count is above 0: an expired paid plan,
+  oversold (`getOversoldAlerts`, "sold out" or "oversold" by
+  `allow_sale_without_stock`, to `?status=out_of_stock`), expired
   stock, online orders to pack (`usePendingOnlineOrdersQuery`, so the same
   `process_sales` + `online_store_enabled` + auth-token gate, and hidden
   offline), out of stock and running low among items sold in the last 30 days,
-  and stock expiring within the shop's warning period. Counts are product
+  a paid plan ending within 7 days (or a trial in its last 3 days when
+  Finish setting up is not showing it: no `manage_billing`, or the card was
+  hidden in the trial's last week; `buildTrialSetupRow` decides, rules in
+  `lib/utils/dashboard-plan-attention.ts`), units owed to customers
+  (`useOutstandingBackorders`, `?status=stock_owed`), and stock expiring
+  within the shop's warning period, then running low. Plan, oversold and owed
+  rows need `manage_staff` and the store scope; their queries do not run
+  otherwise. Renew goes to Billing with `manage_billing`, else to the account
+  manager. Stock counts are product
   counts from `useStockAttention()`, so they equal the catalog lists each row
   opens (`?status=expired|sold_out_of_stock|expiring_soon|sold_low_stock`).
   Stock rows need one of `STOCK_ATTENTION_PERMISSIONS`; the expired cost figure
@@ -6327,21 +6337,19 @@ staff mockup.
   Below `lg` the columns use `display: contents` and `order-*` stacks them as
   Needs attention, Quick actions, tip, Finish setting up, Recent activity.
   Slots that can render nothing carry `empty:hidden` so no gap is left.
-- **Action Center** (`action-center` slot, full width at the bottom,
-  `DashboardActionCenterSlot` → `DashboardActionCenter`,
-  `useActionCenterAlerts`): admin only, and only what no other card shows:
-  no cloud account, paid subscription expired or within 7 days of expiry,
-  no staff, no store profile, oversold (`getOversoldAlerts`), owed units, and
-  the Android widget prompt. Trial, business info, missing expiry and install
-  belong to Finish setting up; stock to Needs attention; supplier payments to
-  the notification bell; unsent changes to the sync button. With none of its
-  items it renders nothing.
+- **No Action Center** (deleted, DEC-065). Its items live in Needs attention
+  (plan, oversold, owed) and Finish setting up (store profile, cloud account,
+  staff, widget); supplier payments are in the notification bell, unsent
+  changes on the sync button. `AlertItem` (`lib/hooks/alert-item.ts`) is
+  still the shape `buildGetTheAppAlert` and `buildPayableAlerts` return.
 - `getDashboardOverviewData` no longer reads today's or yesterday's totals or
   the category count; it returns only the activity feed.
 
 Pinned by `__tests__/dashboard-redesign.test.tsx` (permission matrix incl.
 which queries a cashier never runs, row order and offline hiding, payment
-split sum, empty shop, before first sale, no spinner).
+split sum, empty shop, before first sale, no spinner, no Action Center slot);
+the plan, oversold and owed rows by
+`__tests__/dashboard-needs-attention-account-rows.test.tsx`.
 
 ### Product names follow the till's capitalisation rule (2026-12-15, round 4)
 
@@ -9769,7 +9777,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 
 - **View mode** renders `ProfileCompletenessCard`, then one `BusinessProfileView` card ("Business profile": identity and logo, Contact, Registration & tax) whose last, tinted group is `StoreSettingsGroup` (`store-settings-group.tsx`, "Store settings": PCN premises licence for pharmacies, Loyalty program, Include retail items in suggestions for pharmacies), then `TaxCurrencySection` ("Tax & currency", pattern B) and `BusinessVerticalCard` ("Business type"). The contact-specialist card moved to Billing and the storefront card to Online store in the 2026-12-10 revamp. **Edit mode** renders only `BusinessProfileEditForm`, which edits the profile fields only.
 - **Registration number** is labelled "Business registration number" with the helper "Your company or business registration number, if you have one" and no placeholder, because the CAC wording is Nigeria-only and Cameroon stores exist. The column stays `registration_number`.
-- **Completeness** (`lib/business-profile-completeness.ts`) is the one count used by this page, the dashboard `StoreProfileChecklistDialog` and the Action Center `profile-incomplete` alert. It counts saved, trimmed values: name, logo, address, phone, email, business registration number (`registration_number`), TIN (`tax_number`), plus PCN licence (`pcn_license`) for pharmacies, giving 8 items for pharmacies and 7 otherwise. Callers pass `normalizeStoreType(store_type)`, so a store with no saved type counts as a pharmacy everywhere. The card hides at 100%. "Complete profile" and each "+ Add ..." link call `focusField(fieldId)`, which opens edit mode with that input `autoFocus`ed. `pcn` opens the inline PCN editor instead. The checklist dialog rows link to `/settings/business-info#<fieldId>` from the same items.
+- **Completeness** (`lib/business-profile-completeness.ts`) is the one count used by this page, the dashboard `StoreProfileChecklistDialog` and the Finish setting up Business info row. It counts saved, trimmed values: name, logo, address, phone, email, business registration number (`registration_number`), TIN (`tax_number`), plus PCN licence (`pcn_license`) for pharmacies, giving 8 items for pharmacies and 7 otherwise. Callers pass `normalizeStoreType(store_type)`, so a store with no saved type counts as a pharmacy everywhere. The card hides at 100%. "Complete profile" and each "+ Add ..." link call `focusField(fieldId)`, which opens edit mode with that input `autoFocus`ed. `pcn` opens the inline PCN editor instead. The checklist dialog rows link to `/settings/business-info#<fieldId>` from the same items.
 - **Deep links:** a URL hash naming a profile field id (`store-name`, `address`, `phone`, `email`, `registration-number`, `tax-number`, `business-logo`) opens edit mode, and `#pcn` opens the PCN editor inside the Business profile card. The hash is read with `useSyncExternalStore` so SSR renders view mode.
 - **Saving:** "Save changes" still calls `handleSaveProfile` (same full payload) inside `withRestriction`, and it leaves edit mode only if the save ran. Save is disabled while the business name is blank. Cancel with edits (`isDirty` compares the six text fields to `storeProfile`) opens `DiscardChangesDialog`, an AlertDialog. Logo upload and remove still write at once through `handleLogoUpload`/`handleRemoveLogo`, which the form's helper text states.
 - **Leaving with unsaved edits:** while editing with changes the editor registers through `useUnsavedEdit`, so a reload or tab close gets the browser's `beforeunload` prompt and `UnsavedEditsGuard` (mounted in `DashboardLayout`) asks before a same-origin link or browser Back. `settings-client.tsx` wraps the header back button and the settings tab rail (`Tabs onValueChange`) in `leaveSafely`, which opens `DiscardChangesDialog` when `hasUnsavedEdits()`; Discard calls `discardAllUnsavedEdits()` and `resetToSaved()` and then navigates. Not guarded: programmatic navigation started elsewhere (idle auto-lock, logout, session expiry, a forced PWA reload after a deploy).

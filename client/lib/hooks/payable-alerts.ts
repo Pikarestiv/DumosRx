@@ -1,7 +1,7 @@
 import { AlertTriangle, CalendarClock } from "lucide-react";
 import { formatCurrency, pluralize } from "@/lib/utils";
 import type { PayablesDueSummary } from "@/lib/db/queries/payables";
-import type { AlertItem } from "@/lib/hooks/use-action-center-alerts";
+import type { AlertItem } from "@/lib/hooks/alert-item";
 
 export function buildPayableAlerts(summary: PayablesDueSummary | undefined, currencyCode?: string): AlertItem[] {
   if (!summary) return [];

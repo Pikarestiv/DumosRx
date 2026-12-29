@@ -18,7 +18,7 @@ export async function getExistingCustomers() {
   return existingCustomers;
 }
 
-// The single source for every "X changes unsynced" surface (sync indicator, Action Center alert, the logout warning dialog).
+// The single source for every "X changes unsynced" surface (sync indicator, the logout warning dialog).
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-setup-ts-L21
 export async function getSyncQueueCount() {
   const result = await query<{ count: number }>(

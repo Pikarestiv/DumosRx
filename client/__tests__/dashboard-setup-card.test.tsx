@@ -7,11 +7,16 @@ import { buildSetupRows, type SetupInputs } from "@/lib/utils/dashboard-setup";
 vi.mock("idb-keyval", () => ({ get: vi.fn(() => Promise.resolve(undefined)), set: vi.fn(() => Promise.resolve(undefined)) }));
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const widget = vi.hoisted(() => ({ show: false, promptPinWidget: vi.fn() }));
+vi.mock("@/lib/hooks/use-widget-pin-prompt", () => ({
+  useWidgetPinPrompt: () => ({ showWidgetPrompt: widget.show, promptPinWidget: widget.promptPinWidget }),
+}));
 
 const auth = vi.hoisted(() => ({
   current: {
     user: { id: "u-owner", role: "store_owner" } as { id: string; role: string },
     permissionGroup: null as { userId: string; permissions: string[] } | null,
+    isAuthenticated: true,
   },
 }));
 vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => auth.current }));
@@ -42,6 +47,11 @@ const base: SetupInputs = {
   installed: false,
   trial: null,
   hiddenAt: null,
+  isAdmin: false,
+  hasStoreProfile: true,
+  cloudLinked: true,
+  staffCount: 2,
+  widgetPrompt: false,
 };
 const ids = (input: Partial<SetupInputs>) => buildSetupRows({ ...base, ...input }).map((row) => row.id);
 const trialEndingIn = (days: number) => ({ isTrial: true, expiryDate: new Date(NOW.getTime() + days * DAY).toISOString() });
@@ -79,6 +89,16 @@ describe("Finish setting up rows", () => {
     expect(ids({ hiddenAt: "not a date" })).toEqual(["business-info", "expiry-dates", "install"]);
   });
 
+  it("lists the missing store profile, cloud account, staff and widget for an admin only, and hides them with the cross", () => {
+    const missing = { isAdmin: true, hasStoreProfile: false, cloudLinked: false, staffCount: 0, widgetPrompt: true, profilePercentage: 100, missingExpiryCount: 0, installed: true };
+    expect(ids(missing)).toEqual(["store-profile", "cloud-account", "no-staff"]);
+    expect(ids({ ...missing, cloudLinked: true })).toEqual(["store-profile", "no-staff", "widget"]);
+    expect(ids({ ...missing, isAdmin: false })).toEqual([]);
+    expect(ids({ ...missing, staffCount: undefined, widgetPrompt: false, cloudLinked: true, hasStoreProfile: true })).toEqual([]);
+    expect(ids({ ...missing, hiddenAt: new Date(NOW.getTime() - DAY).toISOString() })).toEqual([]);
+    expect(ids({ ...missing, canManageSettings: false })).toEqual(["store-profile", "cloud-account", "no-staff"]);
+  });
+
   it("brings the trial back when its last week starts after the card was hidden, but not when hidden during it", () => {
     const tenDaysAgo = new Date(NOW.getTime() - 10 * DAY).toISOString();
     expect(ids({ hiddenAt: tenDaysAgo, trial: trialEndingIn(3) })).toEqual(["trial"]);
@@ -98,11 +118,13 @@ describe("DashboardSetupCard", () => {
   });
 
   beforeEach(() => {
-    db.run("DELETE FROM products; DELETE FROM stock_batches; DELETE FROM stores;");
+    db.run("DELETE FROM products; DELETE FROM stock_batches; DELETE FROM stores; DELETE FROM users;");
     localStorage.clear();
     push.mockClear();
     store.profile = { ...COMPLETE_PROFILE, logo_url: "" };
-    auth.current = { user: { id: "u-owner", role: "store_owner" }, permissionGroup: null };
+    auth.current = { user: { id: "u-owner", role: "store_owner" }, permissionGroup: null, isAuthenticated: true };
+    widget.show = false;
+    widget.promptPinWidget.mockClear();
   });
 
   afterEach(cleanup);
@@ -135,14 +157,50 @@ describe("DashboardSetupCard", () => {
     expect(screen.queryByRole("heading", { name: "Finish setting up" })).toBeNull();
     cleanup();
 
-    auth.current = { user: { id: "u-manager", role: "manager" }, permissionGroup: { userId: "u-manager", permissions: ["manage_store_settings"] } };
+    auth.current = { user: { id: "u-manager", role: "manager" }, permissionGroup: { userId: "u-manager", permissions: ["manage_store_settings"] }, isAuthenticated: true };
     renderCard();
     expect(await screen.findByRole("heading", { name: "Finish setting up" })).toBeTruthy();
   });
 
   it("is never shown to staff without manage_store_settings or billing", async () => {
-    auth.current = { user: { id: "u-cashier", role: "sales_staff" }, permissionGroup: { userId: "u-cashier", permissions: ["process_sales"] } };
+    auth.current = { user: { id: "u-cashier", role: "sales_staff" }, permissionGroup: { userId: "u-cashier", permissions: ["process_sales"] }, isAuthenticated: false };
     const { container } = renderCard();
     await waitFor(() => expect(container.textContent).toBe(""));
+  });
+
+  it("sends an owner with no staff, no cloud account or the Android widget to where each is fixed", async () => {
+    auth.current = { ...auth.current, isAuthenticated: false };
+    widget.show = true;
+    renderCard();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Staff accounts.*Create staff PINs/ }));
+    expect(push).toHaveBeenCalledWith("/settings/staff");
+    fireEvent.click(screen.getByRole("button", { name: /Cloud account/ }));
+    expect(push).toHaveBeenCalledWith("/settings/cloud");
+    expect(screen.queryByRole("button", { name: /Home screen widget/ })).toBeNull();
+    cleanup();
+
+    auth.current = { ...auth.current, isAuthenticated: true };
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: /Home screen widget/ }));
+    expect(widget.promptPinWidget).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Cloud account/ })).toBeNull();
+  });
+
+  it("asks for a store profile when the store has none, instead of a business-info percentage", async () => {
+    store.profile = null as unknown as Record<string, string>;
+    db.run(`INSERT INTO users (id, username, role, is_active, _deleted) VALUES ('u2', 'ada', 'sales_staff', 1, 0)`);
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: /Store profile/ }));
+    expect(push).toHaveBeenCalledWith("/settings/business-info");
+    expect(screen.queryByRole("button", { name: /Business info/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Staff accounts/ })).toBeNull();
+  });
+
+  it("keeps the admin-only rows from a manager who only manages store settings", async () => {
+    auth.current = { user: { id: "u-m", role: "manager" }, permissionGroup: { userId: "u-m", permissions: ["manage_store_settings"] }, isAuthenticated: false };
+    renderCard();
+    expect(await screen.findByRole("heading", { name: "Finish setting up" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Staff accounts|Cloud account/ })).toBeNull();
   });
 });

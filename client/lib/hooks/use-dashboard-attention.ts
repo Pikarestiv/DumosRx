@@ -1,8 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/context/auth-context";
 import { useStore } from "@/lib/context/store-context";
 import { getHeldTransactions } from "@/lib/db/queries/held-transactions";
+import { getOversoldAlerts } from "@/lib/db/queries/inventory-alerts";
+import { checkLicenseStatus } from "@/lib/licensing/licensing-manager";
+import { useOutstandingBackorders } from "@/lib/hooks/use-outstanding-backorders";
 import type { AttentionProduct } from "@/lib/db/queries/stock-attention";
 import { formatPendingBadge, usePendingOnlineOrdersQuery } from "@/lib/hooks/use-online-orders";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
@@ -11,8 +15,20 @@ import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { queryKeys } from "@/lib/query-keys";
 import { formatMetricCurrency } from "@/lib/utils";
 import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
+import { buildPlanAttention } from "@/lib/utils/dashboard-plan-attention";
+import { buildTrialSetupRow, readSetupHiddenAt } from "@/lib/utils/dashboard-setup";
 
-export type AttentionKind = "expired" | "online" | "outOfStock" | "expiring" | "lowStock" | "parked";
+export type AttentionKind =
+  | "planExpired"
+  | "planEnding"
+  | "oversold"
+  | "owed"
+  | "expired"
+  | "online"
+  | "outOfStock"
+  | "expiring"
+  | "lowStock"
+  | "parked";
 
 export interface AttentionRow {
   kind: AttentionKind;
@@ -37,8 +53,11 @@ function namesLine(products: AttentionProduct[], displayName: (name: string) => 
 const earliest = (dates: string[]) => dates.reduce<string | null>((min, d) => (min === null || d < min ? d : min), null);
 
 export function useDashboardAttention(scope: "store" | "own"): { rows: AttentionRow[]; loading: boolean } {
+  const { user } = useAuth();
   const { storeProfile } = useStore();
   const displayName = useDisplayName();
+  const showAccount = useHasPermission("manage_staff") && scope === "store";
+  const canManageBilling = useHasPermission("manage_billing");
   const canSeeStock = useHasPermission(STOCK_ATTENTION_PERMISSIONS);
   const canSeeCost = useHasPermission("view_cost_fields");
   const canPark = useHasPermission("hold_sales");
@@ -50,10 +69,43 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
     queryFn: () => getHeldTransactions(),
     enabled: showParked,
   });
+  const { data: oversold = [] } = useQuery({
+    ...queryKeys.stockBatches.oversoldAlerts(),
+    queryFn: () => getOversoldAlerts(),
+    enabled: showAccount,
+  });
+  const owed = useOutstandingBackorders(undefined, showAccount);
+  const { data: license } = useQuery({
+    ...queryKeys.licensing.status(),
+    queryFn: () => checkLicenseStatus(),
+    enabled: showAccount,
+  });
 
   const money = (amount: number) => formatMetricCurrency(amount, storeProfile?.currency);
   const time = (iso: string | null) => formatDateSafe(iso, "HH:mm", "");
   const rows: AttentionRow[] = [];
+  const now = new Date();
+  const plan = showAccount
+    ? buildPlanAttention({
+        now,
+        license,
+        canManageBilling,
+        setupShowsTrial: !!buildTrialSetupRow({ now, canManageBilling, trial: license, hiddenAt: readSetupHiddenAt(user?.id ?? "") }),
+      })
+    : null;
+  if (plan?.kind === "planExpired") rows.push({ ...plan, count: 1 });
+
+  if (showAccount && oversold.length > 0) {
+    const n = oversold.length;
+    rows.push({
+      kind: "oversold",
+      count: n,
+      title: `${n} ${plural(n, "item", "items")} ${storeProfile?.allow_sale_without_stock ? "oversold" : "sold out"}`,
+      detail: n === 1 && oversold[0].product ? `${displayName(oversold[0].product)} has stock floored at zero.` : "Stock floored at zero. Reconcile it now.",
+      action: "Reconcile",
+      href: "/inventory/catalog?status=out_of_stock",
+    });
+  }
 
   if (canSeeStock && attention) {
     const n = attention.expired.products.length;
@@ -102,6 +154,23 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
       action: "Reorder",
       href: "/inventory/catalog?status=sold_out_of_stock",
     });
+  }
+
+  if (plan?.kind === "planEnding") rows.push({ ...plan, count: 1 });
+
+  if (showAccount && owed.length > 0) {
+    const n = owed.length;
+    rows.push({
+      kind: "owed",
+      count: n,
+      title: `${n} ${plural(n, "product is", "products are")} owed to customers`,
+      detail: n === 1 ? `${owed[0].productName}. Receive stock to settle it.` : "Sold before stock arrived. Receive the delivery to settle them.",
+      action: "See list",
+      href: "/inventory/catalog?status=stock_owed",
+    });
+  }
+
+  if (canSeeStock && attention) {
     const expiring = attention.expiring;
     const n = expiring.products.length;
     const first = expiring.nearestExpiry ? formatDateSafe(parseLocalDateOnly(expiring.nearestExpiry), "dd/MM/yyyy", "") : "";

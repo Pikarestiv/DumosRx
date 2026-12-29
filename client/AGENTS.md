@@ -6296,7 +6296,12 @@ number of distinct products sold with no cost price) and the cash figures, and
 `daySalesTotals` for gross, sale count and the payment split. The split is
 gross: a split sale counts under each method, refunds never change it, and any
 method outside cash/transfer/card/credit goes to `other`, so the parts always
-add up to Sales today. Daily close's `aggregatedTotals` method buckets, which
+add up to Sales today. `daySalesTotals` rounds `total` and each `byMethod`
+part to kobo with `roundMoney` and puts the leftover kobo on the largest part,
+so a ₦1,000 split a third / two thirds reads ₦333.33 + ₦666.67 and the parts
+still sum to the rounded total exactly (DEC-086). The CSV writes every money
+cell through `roundMoney`, so no cell carries more than 2 decimals; card and
+transfer account sub-lines are rounded only on output. Daily close's `aggregatedTotals` method buckets, which
 the CSV and the PDF print, are the same `daySalesTotals` figures (A-568, DEC-067),
 and its card/transfer account sub-lines come from `saleAccountParts`, which
 scales each split's account share the same way, so they add up to their

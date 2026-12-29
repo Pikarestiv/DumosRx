@@ -1,3 +1,5 @@
+import { roundMoney } from "@/lib/utils/pos-calculations";
+
 export type PaymentBucket = "cash" | "card" | "transfer" | "credit" | "other";
 
 export interface PayableSale {
@@ -107,7 +109,16 @@ export function daySalesTotals(sales: PayableSale[]): DaySalesTotals {
       if (parts[b] > 0) methodCounts[b] += 1;
     }
   }
-  return { total, count: sales.length, byMethod, methodCounts };
+  return { total: roundMoney(total), count: sales.length, byMethod: roundedParts(byMethod, total), methodCounts };
+}
+
+function roundedParts(parts: Record<PaymentBucket, number>, total: number): Record<PaymentBucket, number> {
+  const rounded = { ...parts };
+  for (const b of BUCKETS) rounded[b] = roundMoney(parts[b]);
+  const largest = BUCKETS.reduce((max, b) => (rounded[b] > rounded[max] ? b : max), BUCKETS[0]);
+  const residueKobo = Math.round(total * 100) - BUCKETS.reduce((sum, b) => sum + Math.round(rounded[b] * 100), 0);
+  rounded[largest] = roundMoney(rounded[largest] + residueKobo / 100);
+  return rounded;
 }
 
 export function saleUsesMethod(sale: PayableSale, method: string): boolean {

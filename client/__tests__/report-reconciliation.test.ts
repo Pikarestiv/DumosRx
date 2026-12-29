@@ -244,22 +244,6 @@ describe("report/dashboard aggregate reconciliation against independent raw sums
     expect(netSales).toBeCloseTo(11738.0952, 4);
   });
 
-  it("getDashboardOverviewData's salesToday reconciles with a raw-row JS sum bucketed by local calendar day", async () => {
-    // "Now" inside the fixture: 2026-03-03T18:00Z -> local Mar 3 19:00.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-03-03T18:00:00.000Z"));
-
-    const { salesToday } = await reports.getDashboardOverviewData();
-
-    const today = localDay(new Date().toISOString());
-    const todays = rawRows<RawSale>(`SELECT * FROM sales`).filter(
-      (s) => live(s) && s.store_id === STORE_A && localDay(s.transaction_date) === today,
-    );
-
-    expect(salesToday.total ?? 0).toBe(todays.reduce((a, s) => a + s.total_amount, 0));
-    expect(salesToday.count ?? 0).toBe(todays.length);
-  });
-
   it("getAdvancedMonthlySalesData's monthly revenue reconciles with a raw-row JS sum - including a sale whose UTC month differs from its local month", async () => {
     const { rawMonthlyData } = await reports.getAdvancedMonthlySalesData("2026-02-01T00:00:00.000Z");
 

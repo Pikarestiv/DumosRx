@@ -2,6 +2,27 @@ import type { GuideItem } from "./types";
 
 export const OPERATIONS_GUIDES: GuideItem[] = [
   {
+    id: "dashboard-today-and-needs-attention",
+    title: "Your Dashboard: Today's Figures and What Needs You",
+    category: "Reports & Finance",
+    badge: "Dashboard",
+    readTime: "2 min read",
+    videoDuration: "1:15",
+    summary:
+      "The dashboard shows today's sales, profit, stock value and how customers paid, then lists only the things that need you now. It works offline from this device's data.",
+    steps: [
+      "Sales today is the same figure as Daily close: every sale today before refunds. Under it you see how far ahead or behind you are compared with yesterday at the same time, and the refunds or the average sale.",
+      "Profit today and Stock value need 'View financial reports'. Profit leaves out items with no cost price and says how many. Stock value is at cost; tap it for Inventory valuation.",
+      "How customers paid splits today's sales by cash, transfer, card and credit. A split payment counts under each method, so the parts add up to Sales today.",
+      "Needs attention lists, most urgent first: expired stock, online orders to pack (only while online), items you sell often that are out of stock, stock expiring soon and items you sell often that are running low. Each row opens the list already filtered to those items.",
+      "Quick actions are Scan, Add stock, Daily close, Reorder, Add expense and Reports. You only see the ones your role allows.",
+      "Sales staff see only their own sales, the cash they took and what they paid out, a To do list with online orders and the shop's parked sales, and a Daily close card that opens their own day.",
+    ],
+    proTip:
+      "When Needs attention says 'Nothing needs you right now', expired stock, orders and items running out are all clear.",
+    videoPlaceholderText: "Video Walkthrough: Reading the dashboard's Today cards and clearing Needs attention",
+  },
+  {
     id: "settings-tour",
     title: "Find Your Way Around Settings",
     category: "Device & Security",

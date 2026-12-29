@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 
-// getDashboardOverviewData and getBIMetrics each fan out to a dozen-plus independent reads.
+// getDashboardOverviewData and getBIMetrics each fan out to many independent reads.
 // Rationale: docs/CLIENT_COMMENTS.md#block-__tests__-report-fanout-parallelism-test-ts-L3
 
 const pending: { resolve: () => void }[] = [];
@@ -47,6 +47,10 @@ async function drainAllPending() {
 }
 
 describe("report fan-out parallelism", () => {
+  beforeAll(async () => {
+    await import("@/lib/db/queries/reports");
+  }, 30000);
+
   beforeEach(() => {
     pending.length = 0;
     issued = 0;
@@ -64,7 +68,7 @@ describe("report fan-out parallelism", () => {
     await settleMicrotasks();
 
     // Sequential awaits would leave exactly one query in flight here.
-    expect(issued).toBeGreaterThanOrEqual(10);
+    expect(issued).toBeGreaterThanOrEqual(7);
 
     await drainAllPending();
     await inFlight;

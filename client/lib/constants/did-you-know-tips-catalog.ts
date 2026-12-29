@@ -276,6 +276,14 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
       "Open the account menu and choose Lock to return to the PIN screen without signing out. On a keyboard, Ctrl+L (⌘L on Mac) does the same.",
     permission: "process_sales",
   },
+  {
+    id: "dashboard-needs-attention",
+    title: "Needs attention opens the exact list",
+    description: "Each row on the dashboard opens Inventory already filtered to those items, so the count always matches the list.",
+    permission: "manage_products",
+    href: "/inventory/catalog?status=expired",
+    actionLabel: "See expired stock",
+  },
   ...REPORTS_TIPS,
   ...SETTINGS_TIPS,
 ];

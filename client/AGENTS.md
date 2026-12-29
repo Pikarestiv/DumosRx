@@ -2778,8 +2778,9 @@ permission) is read through `useFeatureGate().canSellWithoutStock`.
   (pinned). COGS reads `sale_items` and sees the re-cost, nothing else.
 - **Persistent warning (owner decision 6, no cap).** `useOutstandingBackorders()`
   (`lib/hooks/`, key `stockBatches.outstandingBackorders`) feeds: the
-  dashboard Action Center's `owed-units` warning (admin-only like every
-  action-centre card, product count only, routes to `/procurement`); the
+  dashboard's legacy Action Center `owed-units` warning (now inside the
+  `finish-setup` slot until that card is replaced; admin-only, product count
+  only, routes to `/procurement`); the
   Analytics stock alert list ("Owed to customers", high); the count screen
   (`useCountFreshness().owed`, warn-and-acknowledge, never block, owner
   decision 4); and the assistant's `product_stock` reply ("N owed to
@@ -6212,7 +6213,7 @@ and `getCashExpensesForDate(reportDate, userId?)` take an optional staff id;
 `/my-day` (`components/reports/my-day/`) passes the signed-in user, opens with
 `process_sales` or `run_daily_close` (default `sales_staff` has only the first),
 never shows profit, and shares a text summary through
-`WHATSAPP_SHARE_URL`. The sidebar and End of Day quick action send users
+`WHATSAPP_SHARE_URL`. The sidebar and the Daily close quick action send users
 without `view_reports` there.
 
 ### Daily Close lands on today (2026-12-15, round 4)
@@ -6255,6 +6256,71 @@ transaction_date)` index behind these reads is pinned in
 `getDailyCloseData`'s four reads go out together in one `Promise.all`, as in
 `getCurrentMonthRevenue`.
 
+### Dashboard page: Today cards, Needs attention, Quick actions, staff view (2026-12-29)
+
+`DashboardOverview` (`components/dashboard/dashboard-overview.tsx`) is one page
+with permission checks, not two dashboards. `useDashboardToday().scope` picks
+the shape: `store` (has `view_reports`) renders `StoreTodayCards`, Needs
+attention, Quick actions and the three slots below; `own` renders
+`OwnTodayCards` (Your sales today, Cash taken with what was paid out), the
+`DailyCloseCard` to `/my-day` (only with `process_sales` or `run_daily_close`),
+a "To do" list and `OwnSalesToday` (reads the same `dailyClose.data(today,
+user, false)` key as the hook, so no extra query; phones show four, then "See
+all N" to `/my-day`). Quick actions show in `own` scope only for someone with a
+stock right (`STOCK_ATTENTION_PERMISSIONS`), so default sales staff match the
+staff mockup.
+
+- **No full-page spinner.** `app/(dashboard)/dashboard/page.tsx` renders the
+  page as soon as it hydrates and every card shows its own skeleton until its
+  number arrives. Live updates come from the existing table invalidation (local
+  writes and one predicate invalidation per sync pull); `LiveClock` keeps its
+  own state in the header, so its tick does not re-render this page.
+- **Today cards** (`store-today-cards.tsx`, `today-stat-card.tsx`,
+  `payment-split-card.tsx`). Sales today is gross with "₦X ahead of/behind
+  yesterday" (same time yesterday) and "N sales · ₦X refunded" or "· ₦X
+  average"; before the first sale it shows ₦0 and "Yesterday: ₦…". Profit
+  today and Stock value exist only when `today.profit` is non-null
+  (`view_financial_reports`), never as locked cards. Profit says "Leaves out N
+  items with no cost price". Stock value uses `formatCompactCurrency`
+  (`lib/utils.ts`, "₦18.1m" from a million up) and opens
+  `/reports?tab=reports&report=stock_batches`; the others open
+  `/reports?tab=daily_close`. How customers paid is one bar with fixed colours
+  (cash blue, transfer teal, card violet, credit amber, other slate), skips ₦0
+  methods, and is hidden on phones until there is a sale. The decoration bars
+  are `aria-hidden`, kept clear of the label and number, left off the small
+  phone cards and dropped from ₦1,000,000 up.
+- **Needs attention** (`dashboard-needs-attention.tsx`, data in
+  `lib/hooks/use-dashboard-attention.ts`) replaced the Action Center's stock
+  cards. Rows, most urgent first and only when the count is above 0: expired
+  stock, online orders to pack (`usePendingOnlineOrdersQuery`, so the same
+  `process_sales` + `online_store_enabled` + auth-token gate, and hidden
+  offline), out of stock and running low among items sold in the last 30 days,
+  and stock expiring within the shop's warning period. Counts are product
+  counts from `useStockAttention()`, so they equal the catalog lists each row
+  opens (`?status=expired|sold_out_of_stock|expiring_soon|sold_low_stock`).
+  Stock rows need one of `STOCK_ATTENTION_PERMISSIONS`; the expired cost figure
+  needs `view_cost_fields`. In `own` scope the card is "To do": online orders
+  and the store's parked sales (`hold_sales`; `/pos?action=held` opens the held
+  sales dialog), hidden when empty. Each row is one link or button: an outline
+  button look on desktop, a chevron on phones, three rows then "Show N more".
+- **Quick actions** (`dashboard-quick-actions.tsx`): Scan (`process_sales`),
+  Add stock (`manage_purchase_orders`/`receive_purchase_orders`), Daily close
+  (`view_reports` to the store page, else `/my-day`), Reorder
+  (`manage_purchase_orders`), Add expense (`record_expenses`), Reports
+  (`view_reports`). Three per row on every screen.
+- **Slots for the parallel work** (`data-slot` attributes in the
+  composition): `recent-activity` (`DashboardRecentActivitySlot`, the old feed
+  and its dialogs), `tip` (`DidYouKnowCard`) and `finish-setup`
+  (`DashboardSetupSlot`, the old Action Center with its stock counts zeroed,
+  so profile, install, subscription, oversold, owed and missing-expiry cards
+  still show until the setup card replaces it).
+- `getDashboardOverviewData` no longer reads today's or yesterday's totals or
+  the category count; it returns only the activity feed.
+
+Pinned by `__tests__/dashboard-redesign.test.tsx` (permission matrix incl.
+which queries a cashier never runs, row order and offline hiding, payment
+split sum, empty shop, before first sale, no spinner).
+
 ### Product names follow the till's capitalisation rule (2026-12-15, round 4)
 
 Product and category names are stored lowercase; the till shows them through
@@ -6294,19 +6360,11 @@ listing transactions is where you ask "what was in that one?".
   single record, so their rows must not look clickable, and don't. The one
   column name is shared with the `sales` headers array so the two cannot
   drift.
-- **A dashboard metric card leads to where its figure is itemised.**
-  `StatCard.href` (`components/dashboard/dashboard-stats.tsx`) is optional:
-  with it the card becomes a `role="button"` that answers Enter and Space and
-  carries a focus ring, because `MetricCard` already does that work; without
-  it the card renders exactly as before, so a figure that is itemised nowhere
-  does not look clickable. Today's Sales, Orders Today and the two cashier
-  equivalents go to `/pos?tab=history`; Total Products to
-  `/inventory/catalog`; Inventory Value to `/inventory/overview`. No
-  permission gate: Inventory and Point of Sale are both ungated in the
-  sidebar, so a card cannot reach a screen its viewer could not already open —
-  **check that again before adding an href to a gated destination**, since a
-  reachable page whose data call 403s is the trap root `AGENTS.md` §9
-  describes.
+- **A dashboard card leads to where its figure is itemised.** The Today cards
+  are links (see "Dashboard page: Today cards, Needs attention, Quick actions,
+  staff view"). **Check the viewer can open a destination before linking a
+  card to a gated page**, since a reachable page whose data call 403s is the
+  trap root `AGENTS.md` §9 describes.
 - **`TransactionDetailsDialog` is mounted only while a sale is selected**, not
   unconditionally with `open={!!selected}` the way Daily Close mounts it. It
   calls `useAuth()`, which throws outside `AuthProvider`, and two

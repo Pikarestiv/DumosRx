@@ -1,9 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getDashboardOverviewData } from "@/lib/db/queries/reports";
-import { getOversoldAlerts } from "@/lib/db/queries/inventory";
-import { useOutstandingBackorders } from "@/lib/hooks/use-outstanding-backorders";
-import { useStockBatchStats } from "@/lib/hooks/use-stock-batch-stats";
 import { useStore } from "@/lib/context/store-context";
 import { useAuth } from "@/lib/context/auth-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
@@ -15,19 +12,12 @@ import { getTypeLabel, resolveMovementDisplayType } from "@/components/stock-bat
 
 const NO_ACTIVITIES: DashboardActivity[] = [];
 
-export type SalesComparison =
-  | { state: "none" }
-  | { state: "up" | "down"; percent: number };
-
-/** All business logic for the Dashboard home page: stats, recent activity feed, and the sales-vs-yesterday comparison. */
+/** The Dashboard's recent activity feed and the activity row the user opened. */
 export function useDashboardOverview() {
   const { t, storeProfile } = useStore();
   const { user } = useAuth();
   const [selectedActivity, setSelectedActivity] =
     useState<ActivityFeedItem | null>(null);
-
-  // Single source of truth for all stock-batch-related stat cards
-  const stock_batchStats = useStockBatchStats();
 
   const viewerId = useHasPermission("view_activity_log") ? undefined : user?.id;
   const { data: dashboardData } = useQuery({
@@ -35,52 +25,7 @@ export function useDashboardOverview() {
     queryFn: () => getDashboardOverviewData(viewerId),
   });
 
-  // Oversold products (bug #4's floor-at-zero alert):
-  // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-dashboard-overview-ts-L37
-  const { data: oversoldAlerts } = useQuery({
-    ...queryKeys.stockBatches.oversoldAlerts(),
-    queryFn: () => getOversoldAlerts(),
-  });
-
-  const owed = useOutstandingBackorders();
-
-  const salesToday = dashboardData?.salesToday
-    ? [dashboardData.salesToday]
-    : [];
-  const refundsToday = dashboardData?.refundsToday
-    ? [dashboardData.refundsToday]
-    : [];
   const recentActivities = dashboardData?.recentActivities ?? NO_ACTIVITIES;
-  // Both sides of the "vs yesterday" comparison are net of refunds:
-  // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-dashboard-overview-ts-L52
-  const yesterdayRevenue =
-    (dashboardData?.salesYesterday?.total || 0) -
-    (dashboardData?.refundsYesterday?.total || 0);
-  const activeCategories = dashboardData?.activeCategories || 0;
-
-  const todayRevenue =
-    (salesToday[0]?.total || 0) - (refundsToday[0]?.total || 0);
-
-  let salesComparison: SalesComparison = { state: "none" };
-  if (yesterdayRevenue > 0) {
-    const diff = todayRevenue - yesterdayRevenue;
-    const percent = (Math.abs(diff) / yesterdayRevenue) * 100;
-    salesComparison = { state: diff >= 0 ? "up" : "down", percent };
-  } else if (todayRevenue > 0) {
-    salesComparison = { state: "up", percent: 100 };
-  }
-
-  const stats = {
-    totalProducts: stock_batchStats.activeProducts,
-    dailySalesRevenue: todayRevenue,
-    expiringSoonCount: stock_batchStats.expiringSoonCount,
-    lowStockCount: stock_batchStats.lowStockCount,
-    missingExpiryCount: stock_batchStats.missingExpiryCount,
-    oversoldCount: oversoldAlerts?.length || 0,
-    oversoldProduct: oversoldAlerts?.[0]?.product,
-    owedCount: owed.length,
-    owedProduct: owed[0]?.productName,
-  };
 
   // Memoized, like getActivityColor below, because both are handed to the activity feed's rows.
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-dashboard-overview-ts-L82
@@ -180,17 +125,10 @@ export function useDashboardOverview() {
   }, []);
 
   return {
-    t,
     storeProfile,
     selectedActivity,
     setSelectedActivity,
-    stock_batchStats,
-    stats,
-    activeCategories,
-    salesToday,
-    salesComparison,
     activities,
     getActivityColor,
-    isLoading: stock_batchStats.loading && !salesToday.length,
   };
 }

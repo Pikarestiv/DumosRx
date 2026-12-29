@@ -11,7 +11,6 @@ vi.mock("idb-keyval", () => ({
 describe("dashboard ratio metrics: denominator populations", () => {
   let db: Database;
   let core: typeof import("@/lib/db/core");
-  let getDashboardOverviewData: typeof import("@/lib/db/queries/reports").getDashboardOverviewData;
   let getBIMetrics: typeof import("@/lib/db/queries/reports").getBIMetrics;
   let getStockMoM: typeof import("@/lib/db/queries/inventory").getStockMoM;
   let getStockBatchStats: typeof import("@/lib/db/queries/inventory").getStockBatchStats;
@@ -19,12 +18,10 @@ describe("dashboard ratio metrics: denominator populations", () => {
 
   beforeAll(async () => {
     originalTZ = process.env.TZ;
-    // Fixed UTC so the local-calendar "today"/"yesterday" boundaries in
-    // getDashboardOverviewData are predictable.
     process.env.TZ = "UTC";
 
     core = await import("@/lib/db/core");
-    ({ getDashboardOverviewData, getBIMetrics } = await import("@/lib/db/queries/reports"));
+    ({ getBIMetrics } = await import("@/lib/db/queries/reports"));
     ({ getStockMoM, getStockBatchStats } = await import("@/lib/db/queries/inventory"));
 
     const { SCHEMA_SQL } = await import("@/lib/db/schema");
@@ -51,49 +48,6 @@ describe("dashboard ratio metrics: denominator populations", () => {
       `DELETE FROM products; DELETE FROM stock_batches; DELETE FROM stock_movements; DELETE FROM sales; DELETE FROM sale_items; DELETE FROM returns; DELETE FROM return_items; DELETE FROM customers; DELETE FROM expenses; DELETE FROM users;`,
     );
     core.setActiveStoreId(null);
-  });
-
-  it("nets refunds out of yesterday's revenue too, counting only refunds issued yesterday", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-01-15T10:00:00.000Z"));
-
-    db.run(
-      `INSERT INTO sales (id, transaction_number, total_amount, subtotal, tax_amount, transaction_date, payment_method, _deleted) VALUES
-        ('s-today', 'TXN-1', 1000, 1000, 0, '2026-01-15T09:00:00.000Z', 'cash', 0),
-        ('s-yest', 'TXN-2', 1000, 1000, 0, '2026-01-14T09:00:00.000Z', 'cash', 0),
-        ('s-older', 'TXN-3', 5000, 5000, 0, '2026-01-10T09:00:00.000Z', 'cash', 0)`,
-    );
-    db.run(
-      `INSERT INTO returns (id, sale_id, user_id, total_refunded, created_at, _deleted) VALUES
-        ('r-yest', 's-yest', 'u1', 400, '2026-01-14T15:00:00.000Z', 0),
-        ('r-today', 's-today', 'u1', 100, '2026-01-15T09:30:00.000Z', 0),
-        ('r-older', 's-older', 'u1', 900, '2026-01-10T15:00:00.000Z', 0)`,
-    );
-
-    const data = await getDashboardOverviewData();
-
-    // Numerator (today): gross 1000 less today's 100 refund = 900.
-    expect(data.salesToday.total).toBe(1000);
-    expect(data.refundsToday.total).toBe(100);
-    // Denominator (yesterday):
-    // Rationale: docs/CLIENT_COMMENTS.md#line-__tests__-dashboard-ratio-denominators-test-ts-L97
-    expect(data.salesYesterday.total).toBe(1000);
-    expect(data.refundsYesterday.total).toBe(400);
-  });
-
-  it("reports no refunds for yesterday when none were issued that day", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-01-15T10:00:00.000Z"));
-
-    db.run(
-      `INSERT INTO sales (id, transaction_number, total_amount, subtotal, tax_amount, transaction_date, payment_method, _deleted) VALUES
-        ('s-yest', 'TXN-2', 800, 800, 0, '2026-01-14T09:00:00.000Z', 'cash', 0)`,
-    );
-
-    const data = await getDashboardOverviewData();
-
-    expect(data.salesYesterday.total).toBe(800);
-    expect(data.refundsYesterday.total ?? 0).toBe(0);
   });
 
   it("measures the previous period's revenue net of its own tax and refunds, like the current period's Net Sales", async () => {

@@ -66,12 +66,15 @@ stateDiagram-v2
    - Server creates a single-use 8-character code, stores it with a 900-second TTL, bound to that `store_id`.
    - The device enters it under Settings > Data & sync > "Have a re-link code?". `consume` refuses unless the device's `X-Store-Id` matches the code's store, so it works for a device that already works as that branch, not a blank one. Server mints a device-scoped Sanctum token.
    - Settings > Security > Devices lists each token with the branch from `user_devices.store_id`; the owner can rename it (`PUT /sessions/{id}/name`, `device_nicknames`) or sign it out.
-2. **`InspectionActive Initiation`**:
+2. **`Store switch on a device that already holds data`** (setup cloud sign-in, a new registration, `/start` links):
+   - Same account (any local store is one of the account's stores): nothing is deleted; the active store changes and a sync runs.
+   - Otherwise `StoreSwitchConfirmDialog` opens while the new token is held in memory only. Unsynced sales or changes (counted locally) offer **Sync them first** with the old token, then **Delete and continue** with an owner or admin PIN only after that sync left something unsent. The new token is saved only after the wipe. See `client/AGENTS.md` ("Store switch guard") and DEC-036.
+3. **`InspectionActive Initiation`**:
    - Super Admin physically arrives at a store till during an audit.
    - Types their assigned 6-digit admin code. Server validates against `admin_till_codes.code_hash`.
    - Creates row in `admin_till_sessions` with `expires_at = now + 20min`.
    - Client receives inspection token and sets in-memory flag `dumos_till_inspection = true`.
-3. **`Inspection Enforcement (assertWritable)`**:
+4. **`Inspection Enforcement (assertWritable)`**:
    - Every write operation in the client (`insert()`, `update()`, `softDelete()`, `foldStockQuantities()`) passes through `assertWritable()`:
      ```typescript
      if (isTillInspectionSession()) {
@@ -79,7 +82,7 @@ stateDiagram-v2
      }
      ```
    - Automatically prevents auto-heal or cashier transactions from running in the background.
-4. **`Session Termination`**:
+5. **`Session Termination`**:
    - Admin clicks "Exit Inspection", or client detects rolling idle timeout (20 mins) or hard ceiling (4 hours).
    - Server marks `ended_at = NOW()` and logs `end_reason`.
    - Client clears `dumos_till_inspection` and restores normal cashier mode.
@@ -91,6 +94,7 @@ stateDiagram-v2
 - **Invariant 1: Absolute Read-Only in Inspection**: While `dumos_till_inspection` is active, NO database mutations can occur on the physical till. Background sync pushes and stock auto-healing are suppressed.
 - **Invariant 2: Single-Use Relink Codes**: Relink codes are purged from cache immediately upon first successful consumption.
 - **Invariant 3: Hard Ceiling Cap**: An inspection session cannot be extended indefinitely by continuous activity; after 4 hours, termination is mandatory.
+- **Invariant 4: No Silent Wipe of Unsynced Sales**: A store switch never deletes sales or changes that exist only on the device without a failed sync attempt and an owner or admin PIN, and never saves the new account's token before the wipe.
 - **Impossible State**: An `admin_till_sessions` row with a non-null `ended_at` but a null `end_reason`.
 
 ---

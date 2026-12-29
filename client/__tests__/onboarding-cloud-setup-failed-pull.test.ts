@@ -10,7 +10,8 @@ import { createRoot, type Root } from "react-dom/client";
 
 const routerPushMock = vi.fn();
 const loginMock = vi.fn(() => Promise.resolve(true));
-const linkCloudAccountMock = vi.fn(() => Promise.resolve({ success: true, message: "" }));
+const cloudLoginMock = vi.fn(() => Promise.resolve({ token: "cloud-token" }));
+const linkWithTokenMock = vi.fn();
 const getStoresMock = vi.fn(() => Promise.resolve([{ id: "store-1", name: "Store One" }]));
 const getTotalUserCountMock = vi.fn(() => Promise.resolve(0));
 const syncMock =
@@ -30,9 +31,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({
     login: loginMock,
-    linkCloudAccount: linkCloudAccountMock,
+    linkWithToken: linkWithTokenMock,
     isCloudLinked: true,
-    logout: vi.fn(),
   }),
 }));
 
@@ -57,7 +57,7 @@ vi.mock("@/lib/db/sync-engine", () => ({
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     register: vi.fn(),
-    getProfile: vi.fn(() => Promise.resolve({})),
+    login: () => cloudLoginMock(),
     getStores: () => getStoresMock(),
     setToken: vi.fn(),
   },
@@ -88,7 +88,7 @@ describe("useOnboarding() cloud setup when the identity pull fails", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     getTotalUserCountMock.mockResolvedValue(0);
-    linkCloudAccountMock.mockResolvedValue({ success: true, message: "" });
+    cloudLoginMock.mockResolvedValue({ token: "cloud-token" });
     getStoresMock.mockResolvedValue([{ id: "store-1", name: "Store One" }]);
 
     const { useOnboarding } = await import("@/app/setup/use-onboarding");
@@ -127,6 +127,7 @@ describe("useOnboarding() cloud setup when the identity pull fails", () => {
     });
 
     expect(syncMock).toHaveBeenCalledWith(true, true, expect.any(Function));
+    expect(linkWithTokenMock).toHaveBeenCalledWith("cloud-token");
     expect(toastErrorMock).toHaveBeenCalledWith(
       expect.stringContaining("Cloud sync failed: server unreachable"),
     );

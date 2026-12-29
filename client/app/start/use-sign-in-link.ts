@@ -78,9 +78,10 @@ export function useSignInLink() {
       if (!target) return setError(SIGN_IN_LINK_INVALID);
 
       const localStores = await getLocalStores();
-      const otherStore = localStores.find((store) => store.id !== target.store_id);
-      if (otherStore) {
-        return setPendingSwitch({ credential, currentStoreName: otherStore.name, targetStoreName: target.store_name });
+      const targetIsOnDevice = localStores.some((store) => store.id === target.store_id);
+      if (localStores.length > 0 && !targetIsOnDevice) {
+        const currentStoreName = localStores.map((store) => store.name).join(", ");
+        return setPendingSwitch({ credential, currentStoreName, targetStoreName: target.store_name });
       }
 
       await signIn(credential);

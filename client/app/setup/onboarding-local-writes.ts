@@ -13,6 +13,7 @@ export interface PendingNewRegistration extends LocalAdminSeed {
   store: { id: string; name: string };
   pin: string;
   storeName: string;
+  token: string;
 }
 
 const INSERT_STORE_SQL =

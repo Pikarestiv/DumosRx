@@ -13,8 +13,8 @@ import type {
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#api-client-fleet-billing-ts-L13
 export class FleetBillingApiClient extends OnlineOrdersApiClient {
   // Stores
-  async getStores() {
-    return this.request<StoreOption[]>("/stores");
+  async getStores(token?: string) {
+    return this.request<StoreOption[]>("/stores", token ? { headers: { Authorization: `Bearer ${token}` } } : {});
   }
 
   async getPaymentBanks(storeId: string, country: string) {

@@ -1,3 +1,9 @@
+### A-449 — confirming the setup tab's store switch also ran its cancel handler, which logged out
+- **Fixed:** 2026-12-29, client (`components/auth/store-switch-confirm-dialog.tsx`, `app/setup/use-onboarding.ts`), with DEC-036.
+- **Was:** `ConfirmDialog.handleConfirm` called `onOpenChange(false)` after `onConfirm` resolved, and the setup tab mapped any close to `cancelCloudRestoreSwitch()`, which called `logout()` right after "Wipe & Sync New Store" started the sync.
+- **Now:** the dialog is built on `AlertDialog` with its own buttons, so only Cancel or Escape reports a cancel, and `cancelCloudRestoreSwitch()` no longer logs out (the new token is not saved until the wipe is confirmed, so there is nothing to undo).
+- **Coverage:** `client/__tests__/store-switch-unsynced-sales-dialog.test.tsx` ("confirms the short wipe without also reporting a cancel").
+
 ### A-519 — billing history dates were server-formatted `Dec 27, 2026`, with no time and not DD/MM/YYYY
 - **Fixed:** 2026-12-27, server (`PaymentTransaction::toBillingHistoryRow()`, `AdminRevenueService`), client (`components/settings/billing/billing-history.tsx`) and web (`BillingHistoryDialog`, `StoreRecentTransactionsCard`, `RevenueOverview`).
 - **Was:** the only date on a billing row was `created_at->format('M j, Y')`, printed as is by the owner's Billing history and the admin Billing History dialog, Recent Transactions card and Revenue overview, so it broke the house date rule and two payments on one day could not be told apart.

@@ -97,6 +97,7 @@ class TillRelinkService
             'message' => 'Login successful',
             'user' => $owner->append('effective_permissions'),
             'token' => $tokenResult->plainTextToken,
+            'store_id' => $store->id,
             'role' => $owner->role,
             'require_email_verification' => EnsureEmailIsVerified::isRequired(),
         ];

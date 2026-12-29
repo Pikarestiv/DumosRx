@@ -42,7 +42,6 @@ final class StoreListRow
             'stores' => 1,
             'date' => $store->created_at->format('M d, Y'),
             'is_demo' => (bool) $store->is_demo,
-            'demo_slug' => $store->demo_slug,
             'currency' => $currency,
             'device_id' => $store->device_id,
             'device_label' => $deviceLabel,

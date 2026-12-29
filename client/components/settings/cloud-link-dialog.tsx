@@ -99,7 +99,7 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
       <StoreSwitchConfirmDialog
         open={storesToReplace !== null}
         currentStoreName={storesToReplace ?? ""}
-        targetStoreName={email}
+        targetStoreName={useCode ? undefined : email}
         onConfirm={replaceDeviceStore}
         onCancel={() => setStoresToReplace(null)}
       />

@@ -107,6 +107,19 @@ class ProfileSetPinTest extends TestCase
         $this->withToken($temporary)->getJson('/api/v1/user')->assertUnauthorized();
     }
 
+    public function test_a_throwaway_sign_in_carrying_the_tills_device_id_would_end_the_tills_grace_token(): void
+    {
+        $graceToken = $this->owner->createToken('till-rotated');
+        $graceToken->accessToken->forceFill(['device_id' => 'DRX-TILL0001', 'expires_at' => now()->addMinutes(30)])->save();
+
+        $temporary = $this->withHeaders(['X-Device-Id' => 'DRX-TILL0001'])->postJson('/api/v1/login', [
+            'email' => 'owner@dumosrx.com', 'password' => 'password', 'device_name' => 'PIN reset',
+        ])->assertOk()->json('token');
+        $this->withToken($temporary)->postJson('/api/v1/logout')->assertOk();
+
+        $this->assertSame(0, $this->owner->tokens()->count());
+    }
+
     public function test_it_is_rate_limited_per_user(): void
     {
         for ($i = 0; $i < 60; $i++) {

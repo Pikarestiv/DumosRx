@@ -33,7 +33,7 @@ const demoStore = { id: "store-demo", name: "Demo Pharmacy", is_demo: true } as 
 const writeText = vi.fn();
 
 function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: 0 } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } } });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
@@ -72,7 +72,7 @@ describe("memorable demo slug", () => {
     mockRequest.mockResolvedValue({ key: "k", slug: null });
     const { result } = renderHook(() => useDemoSlug(), { wrapper });
 
-    act(() => result.current.requestSlug?.({ ...demoStore, demo_slug: "old-slug" }));
+    act(() => result.current.requestSlug?.(demoStore));
     act(() => result.current.saveSlug(""));
 
     await waitFor(() => expect(mockToast.success).toHaveBeenCalledWith("Memorable link removed", expect.anything()));
@@ -97,15 +97,15 @@ describe("memorable demo slug", () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
-  it("dialog prefills the current slug, lowercases input and blocks an invalid slug", async () => {
+  it("dialog prefills the slug it reads from the demo-link endpoint, lowercases input and blocks an invalid slug", async () => {
+    mockRequest.mockResolvedValue({ slug: "old-slug" });
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(
-      <DemoSlugDialog store={{ ...demoStore, demo_slug: "old-slug" }} isPending={false} onOpenChange={vi.fn()} onSave={onSave} />,
-    );
+    render(<DemoSlugDialog store={demoStore} isPending={false} onOpenChange={vi.fn()} onSave={onSave} />, { wrapper });
 
-    const input = screen.getByLabelText("Slug");
+    const input = await screen.findByLabelText("Slug");
     expect((input as HTMLInputElement).value).toBe("old-slug");
+    expect(mockRequest).toHaveBeenCalledWith("admin/stores/store-demo/demo-link");
 
     await user.clear(input);
     await user.type(input, "Bad--Slug");
@@ -115,5 +115,14 @@ describe("memorable demo slug", () => {
     await user.type(input, "Demo-Pharmacy");
     await user.click(screen.getByRole("button", { name: /save & copy link/i }));
     expect(onSave).toHaveBeenCalledWith("demo-pharmacy");
+  });
+
+  it("dialog offers no field and no save while the current slug can't be read", async () => {
+    mockRequest.mockRejectedValue(new Error("This action is unauthorized."));
+    render(<DemoSlugDialog store={demoStore} isPending={false} onOpenChange={vi.fn()} onSave={vi.fn()} />, { wrapper });
+
+    expect(await screen.findByText("This action is unauthorized.")).toBeTruthy();
+    expect(screen.queryByLabelText("Slug")).toBeNull();
+    expect(screen.queryByRole("button", { name: /save & copy link|remove link/i })).toBeNull();
   });
 });

@@ -70,7 +70,7 @@ describe("owner PIN reset with email and password", () => {
   });
 
   beforeEach(() => {
-    db.run(`DELETE FROM users; DELETE FROM sales; DELETE FROM audit_logs; DELETE FROM _sync_queue;`);
+    db.run(`DELETE FROM users; DELETE FROM sales; DELETE FROM audit_logs; DELETE FROM _sync_queue; DELETE FROM feedback;`);
     localStorage.clear();
     sessionStorage.clear();
     core.setCurrentUser(null);
@@ -233,5 +233,43 @@ describe("owner PIN reset with email and password", () => {
 
     expect(outcome).toEqual({ ok: false, message: "Connect to the internet to reset your PIN." });
     expect(pinHash.pinMatches("1111", storedPin())).toBe(true);
+  });
+
+  it("retries a failed sign-out once and leaves the reset in place", async () => {
+    routes["/logout"] = { status: 500 };
+    fetchMock.mockImplementation((url: string) => {
+      const endpoint = url.replace(BASE, "");
+      if (endpoint === "/logout" && callsTo("/logout").length === 2) return Promise.resolve(new Response("{}", { status: 200 }));
+      const route = routes[endpoint] ?? { status: 200 };
+      return Promise.resolve(new Response(JSON.stringify(route.body ?? {}), { status: route.status }));
+    });
+    const { result } = renderReset();
+
+    let outcome: Awaited<ReturnType<typeof result.current.reset.resetPin>> | undefined;
+    await act(async () => {
+      outcome = await result.current.reset.resetPin("ada@shop.ng", "s3cret-pass", "4826");
+    });
+
+    expect(outcome).toEqual({ ok: true, signedIn: true });
+    expect(callsTo("/logout")).toHaveLength(2);
+    expect(db.exec("SELECT COUNT(*) FROM feedback")[0].values[0][0]).toBe(0);
+  });
+
+  it("reports a sign-out that fails twice without the token or password", async () => {
+    routes["/logout"] = { status: 500 };
+    const { result } = renderReset();
+
+    let outcome: Awaited<ReturnType<typeof result.current.reset.resetPin>> | undefined;
+    await act(async () => {
+      outcome = await result.current.reset.resetPin("ada@shop.ng", "s3cret-pass", "4826");
+    });
+
+    expect(outcome).toEqual({ ok: true, signedIn: true });
+    expect(callsTo("/logout")).toHaveLength(2);
+    const reports = db.exec("SELECT content FROM feedback WHERE type = 'bug'")[0]?.values ?? [];
+    expect(reports).toHaveLength(1);
+    expect(String(reports[0][0])).toContain("PIN reset sign-in was not signed out");
+    expect(String(reports[0][0])).not.toContain("temp-token");
+    expect(String(reports[0][0])).not.toContain("s3cret-pass");
   });
 });

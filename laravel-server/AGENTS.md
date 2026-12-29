@@ -439,7 +439,16 @@ once. It sends **no `device_id`** on that `/login`: `logout()` runs
 the token's device, so a throwaway token carrying the till's own device id
 would delete the till's grace token. Without one the server mints a random
 `DRX-` id and the logout touches only the throwaway token. Covered by
-`tests/Feature/ProfileSetPinTest.php`.
+`tests/Feature/ProfileSetPinTest.php`, which also pins that a throwaway login
+carrying the till's id ends the till's grace token. That random id means
+`login()`'s new-device check can email the owner a "new device login" alert
+for the reset; this is kept on purpose (DEC-087): there is no request flag to
+skip the alert, because anyone holding the password could send it too. The
+alert only fires when none of the owner's other tokens shares the IP or user
+agent, so a till linked as the owner does not trigger it. The client retries
+a failed `/logout` once and then logs a crash report (no token or password);
+a token left behind lives until its normal expiry and shows in the owner's
+Sessions list as "PIN reset".
 
 ## No tenant-facing endpoint may create a lockout only a super_admin can undo
 
@@ -1494,7 +1503,10 @@ at it. `App\Http\Controllers\Api\App\TillRelinkController` (thin) over
   email_not_verified` when verification is required), then
   `SubscriptionService::enforceStaffLimits()`. It then mints `Client App` with
   `TokenLifetime::till()`, stamps `ip_address`/`user_agent` like `login()` so
-  the Sessions list shows it, and returns `login()`'s exact body shape.
+  the Sessions list shows it, and returns `login()`'s body shape plus the
+  code's `store_id` (additive, 2026-12-29, DEC-087), which the till checks
+  against its local stores before saving the token. A missing or empty
+  `X-Store-Id` is the same 422, so a blank till cannot use a code.
 - **Audit:** issuing a code writes `TILL_RELINK_CODE_ISSUED` (store, ip, user
   agent, expiry; never the code or its hash). Consuming one writes an
   `activity_logs` row `TILL_RELINKED` with the store, ip, user
@@ -5568,8 +5580,12 @@ storefront ones do (see the next section):
   `POST /admin/stores/{id}/demo-link` with `{ slug }` (3-40 chars,
   `^[a-z0-9]+(-[a-z0-9]+)*$`, unique; empty or null clears; 422 in production
   before validation), logs `ADMIN_DEMO_SLUG_CHANGED`, survives `regenerate`,
-  is cleared with the key by unmark-demo, and is returned in the response and
-  the Store Fleet row as `demo_slug`. Hidden and push-forbidden like the key.
+  is cleared with the key by unmark-demo, and is returned in that response as
+  `slug`. `GET /admin/stores/{id}/demo-link` (also `impersonate_store`, same
+  limiter) returns just `{ slug }` without issuing a key or logging, for the
+  slug dialog. It is not in the Store Fleet row any more (2026-12-29, DEC-087):
+  off production a slug is a working owner sign-in, and `GET /admin/stores`
+  needs only `view_platform_data`. Hidden and push-forbidden like the key.
   Covered by `tests/Feature/Admin/AdminStoreDemoSlugTest.php`.
 
 `tests/Feature/PublicSurfaceHardeningTest.php` covers all of this (the

@@ -40,7 +40,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "If this device shows different data from your other devices after a normal sync, use Re-download everything under Troubleshooting. Changes this device hasn't sent yet go up first and are never thrown away.",
       "The top of the page says in one sentence whether everything is in the cloud, and when this device last sent and received. Offline is normal: changes stay on the device and send by themselves when you're back online.",
       "Needs you lists anything the cloud refused, one card per problem. Use its button to fix it, or press Send to support; retrying won't help. On the way lists what sends by itself, such as each sale with its total, and Retry now on any that are waiting for a slow connection.",
-      "At checkout, the sync badge shows the same status. Tap it to see what's sending or stuck; staff who can't open Settings see who to ask.",
+      "The sync button at the top of every page, checkout and Settings included, shows the same status. Tap it to see what's sending or stuck; staff who can't open Settings see who to ask. If this device hasn't synced for more than a day, it says so, for example \"Synced 3 days ago\".",
     ],
     proTip: "Sync now before you restore, so the cloud already holds this device's latest sales. Clicking the sync pill at the bottom of the sidebar syncs; its i button shows the details and a link to Data & sync. On an iPad or phone, tap the i button or press and hold the pill: the details stay open until you tap outside or tap i again.",
     videoPlaceholderText: "Video Walkthrough: Syncing, downloading a backup and restoring with Undo",

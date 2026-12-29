@@ -58,7 +58,7 @@ const NotificationTrigger = ({
   <Button
     variant="ghost"
     size="icon"
-    className="relative size-9 pointer-coarse:size-9 rounded-full"
+    className="relative size-9 pointer-coarse:size-11 rounded-full"
     aria-label={
       unreadCount > 0
         ? `Notifications, ${unreadCount} unread`

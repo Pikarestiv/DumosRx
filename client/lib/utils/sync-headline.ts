@@ -1,3 +1,5 @@
+import { formatDistance } from "date-fns";
+
 export type HeadlineKind = "sign_in" | "stuck" | "offline" | "syncing" | "unreachable" | "waiting" | "up_to_date" | "disabled";
 export type HeadlineTone = "amber" | "grey" | "blue" | "emerald";
 
@@ -31,11 +33,22 @@ export interface SyncHeadline {
   badge: string | null;
   badgeShort: string | null;
   fix?: "billing";
+  stale?: boolean;
   progress?: { sent: number; total: number };
 }
 
 const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 const saved = (n: number) => `${changes(n)} ${n === 1 ? "is" : "are"} saved on this device`;
+
+const DAY_MS = 86_400_000;
+const STALE_KINDS: ReadonlySet<HeadlineKind> = new Set<HeadlineKind>(["up_to_date", "offline", "unreachable"]);
+
+export function withStaleSync(headline: SyncHeadline, visible: number, lastSyncAt: string | null, now: number = Date.now()): SyncHeadline {
+  const last = lastSyncAt ? Date.parse(lastSyncAt) : NaN;
+  if (visible > 0 || !STALE_KINDS.has(headline.kind) || !(now - last > DAY_MS)) return headline;
+  const age = `${formatDistance(last, now)} ago`;
+  return { ...headline, tone: "grey", badge: `Synced ${age}`, badgeShort: age, stale: true };
+}
 
 export function deriveSyncHeadline(input: HeadlineInput): SyncHeadline {
   const n = input.visible;

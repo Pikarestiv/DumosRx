@@ -2064,14 +2064,42 @@ page is hidden.
   one row per type from `COUNT`/`SUM` queries, opening 50 at a time, and
   Just synced lists the last 20 delivered this session
   (`readRecentDeliveries()` in `delivery-age.ts`, memory only).
-- **Badge** (`components/dashboard/sync-badge.tsx`): the checkout header
-  (`SyncIndicator variant="badge"`, which does not install a second auto-sync
-  daemon) and the mobile dashboard header. Popover on desktop, bottom sheet on
-  phones; "See what's stuck" for `backup_restore_data`, otherwise "Ask the
-  owner or a manager…". The panel never takes focus, so a barcode scan is not
-  captured.
+- **Badge** (`components/dashboard/sync-badge.tsx`, `SyncIndicator
+  variant="badge"`, which never runs the auto-sync daemon): one per page, in
+  every header (2026-12-29, DEC-041). The checkout header, the dashboard
+  header on desktop (before the assistant, and the page actions) and on phones
+  (beside the greeting or page title), and the settings header
+  (`settings-header.tsx`), since settings pages have no dashboard header or
+  sidebar. Desktop and phone placements are switched with `useMediaQuery`,
+  never both mounted. Popover on desktop, bottom sheet on phones; "See what's
+  stuck" for `backup_restore_data`, otherwise "Ask the owner or a manager…".
+  The panel never takes focus, so a barcode scan is not captured. 44 px on
+  touch (`pointer-coarse:`). **Stale:** `withStaleSync()` in
+  `lib/utils/sync-headline.ts` (badge only; the sidebar pill is unchanged)
+  shows "Synced 3 days ago" (phone: "3 days ago", date-fns `formatDistance`)
+  in grey once the last sync is more than 24 hours old, only for Up to date,
+  Offline and Can't reach cloud with nothing waiting; any count, stuck, sign-in
+  or syncing state keeps its own text. The panel keeps the exact time
+  (`formatDateSafe`, DD/MM/YYYY HH:mm).
 - **No discard.** The only discard remains the super-admin `abandon` sync
   command, limited to `feedback`/`audit_logs`.
+
+#### Dashboard header (`components/dashboard/dashboard-header.tsx`, 2026-12-29)
+
+- Greeting (`getGreeting()` in `header-page-heading.tsx`): "Good morning"
+  before 12:00, "Good afternoon" from 12:00 to 16:59, "Good evening" from
+  17:00. There is no "Good noon". Headings are Inter (no `font-serif`).
+- Desktop: store switcher, date, `LiveClock`, heading; then the sync badge,
+  page actions (New Sale on the home page), assistant and notifications.
+- Phone: store switcher, assistant, notifications and account on the first
+  row; the heading with the sync badge (and any page action other than New
+  Sale) on the second. New Sale is dropped on phones, since the round cart
+  button in the bottom bar does it. Desktop-only controls are not rendered on
+  phones (not CSS-hidden), so each control mounts once.
+- `LiveClock` keeps its own timer state, so a tick re-renders only the clock
+  (`__tests__/dashboard-header-layout.test.tsx`).
+- Settings pages have no dashboard header; their `SettingsHeader` carries the
+  same sync badge.
 
 #### The sync indicator (`components/dashboard/sync-indicator.tsx`)
 

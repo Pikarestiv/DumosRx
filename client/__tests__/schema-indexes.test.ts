@@ -18,6 +18,7 @@ const EXPECTED_INDEXES = [
   "idx_sales_customer_id",
   "idx_sales_created_at",
   "idx_sales_store_id_created_at",
+  "idx_sales_store_id_transaction_date",
   "idx_stock_movements_product_id",
   "idx_stock_movements_reference_id",
   "idx_stock_movements_store_id_created_at",
@@ -178,6 +179,23 @@ describe("local schema indexes (A-6)", () => {
       );
       expect(plan).toContain("idx_sales_store_id_created_at");
       expect(plan).not.toContain("SCAN sales");
+    });
+
+    it("Daily close and the dashboard read a store's day of sales by transaction date", async () => {
+      const salesPlan = await planFor(
+        `SELECT s.* FROM sales s WHERE s.transaction_date >= '2026-12-28T23:00:00.000Z'
+         AND s.transaction_date <= '2026-12-29T22:59:59.999Z' AND s._deleted = 0 AND s.store_id = 'x'`,
+      );
+      expect(salesPlan).toContain("idx_sales_store_id_transaction_date (store_id=? AND transaction_date>? AND transaction_date<?)");
+      expect(salesPlan).not.toContain("SCAN s");
+
+      const itemsPlan = await planFor(
+        `SELECT si.* FROM sale_items si JOIN sales s ON si.sale_id = s.id
+         WHERE s.transaction_date >= '2026-12-28T23:00:00.000Z' AND s.transaction_date <= '2026-12-29T22:59:59.999Z'
+         AND (si._deleted = 0 OR si._deleted IS NULL) AND (s._deleted = 0 OR s._deleted IS NULL) AND s.store_id = 'x'`,
+      );
+      expect(itemsPlan).toContain("idx_sales_store_id_transaction_date");
+      expect(itemsPlan).toContain("idx_sale_items_sale_id");
     });
 
     it("getRecentSales' per-row sale_items subquery seeks by sale_id", async () => {

@@ -2,10 +2,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 
 const dataCalls: unknown[][] = [];
-let canRun = true;
-vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => canRun }));
+let role = "sales_staff";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("day=2026-12-14") }));
-vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", first_name: "Store1", last_name: "Cashier1" } }) }));
+vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", role, first_name: "Store1", last_name: "Cashier1" }, permissionGroup: null }) }));
 vi.mock("@/lib/context/store-context", () => ({ useStore: () => ({ storeProfile: { name: "Pikalocal Store", currency: "NGN", uppercase_display_enabled: 0 } }) }));
 vi.mock("@/lib/hooks/use-report-freshness", () => ({ useReportFreshness: () => null }));
 vi.mock("@/components/reports/daily-close/daily-close-sync-note", () => ({ DailyCloseSyncNote: () => null }));
@@ -31,7 +30,7 @@ import MyDayPage from "@/app/(dashboard)/my-day/page";
 describe("My day (staff Daily Close)", () => {
   afterEach(() => {
     cleanup();
-    canRun = true;
+    role = "sales_staff";
     dataCalls.length = 0;
   });
 
@@ -55,10 +54,16 @@ describe("My day (staff Daily Close)", () => {
     expect(decodeURIComponent(link.href)).toContain("Cash from my sales to hand in: ₦1,400");
   });
 
-  it("explains instead of showing data without the Run Daily Close permission", () => {
-    canRun = false;
+  it("opens for default sales staff, who sell but don't hold Run Daily Close", () => {
     render(<MyDayPage />);
-    expect(screen.getByText(/doesn't include Daily Close/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Mon 14/12/2026" })).toBeTruthy();
+    expect(screen.queryByText(/doesn't include selling/)).toBeNull();
+  });
+
+  it("explains instead of showing data to a role that neither sells nor runs Daily Close", () => {
+    role = "auditor";
+    render(<MyDayPage />);
+    expect(screen.getByText(/doesn't include selling/)).toBeTruthy();
     expect(dataCalls).toHaveLength(0);
   });
 });

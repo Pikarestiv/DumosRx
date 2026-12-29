@@ -17,7 +17,7 @@ import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { buildMyDayMessage, myDayWhatsAppLink } from "@/lib/utils/my-day-summary";
 import { printNode } from "@/lib/utils/print-node";
 import { formatReportMoney, shortReceiptNumber } from "@/lib/utils/report-cell-format";
-import { salePaymentParts, type PaymentBucket } from "@/lib/utils/sale-payment-parts";
+import { daySalesTotals, type PaymentBucket } from "@/lib/utils/sale-payment-parts";
 import type { Sale } from "@/lib/types/sale";
 import { DailyCloseSyncNote } from "../daily-close/daily-close-sync-note";
 import { DayBarCard, DayMetricGrid } from "../daily-close/day-metric-grid";
@@ -45,15 +45,7 @@ export function MyDayView({ initialDay }: { initialDay: string }) {
   const staffName = user ? `${user.first_name} ${user.last_name ?? ""}`.trim() : "Me";
   const { salesToday } = data;
 
-  const byMethod = useMemo(() => {
-    const sums: Record<PaymentBucket, number> = { cash: 0, card: 0, transfer: 0, credit: 0, other: 0 };
-    for (const sale of salesToday) {
-      const parts = salePaymentParts(sale);
-      for (const key of Object.keys(parts) as PaymentBucket[]) sums[key] += parts[key];
-    }
-    return sums;
-  }, [salesToday]);
-  const total = salesToday.reduce((sum, s) => sum + s.total_amount, 0);
+  const { byMethod, total } = useMemo(() => daySalesTotals(salesToday), [salesToday]);
 
   const message = buildMyDayMessage(
     {

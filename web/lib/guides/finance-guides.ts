@@ -31,7 +31,7 @@ export const FINANCE_GUIDES: GuideItem[] = [
       "Close the register at the end of each shift or business day. The system subtracts cash expenses from gross cash sales, showing the exact physical cash you should find in the drawer.",
     steps: [
       "At shift end, owners open Reports > Daily Close: it opens on today's close. Use the arrows for yesterday, or All days to scan every day in a period (quiet days show as No sales). Sales staff open Daily close from the menu to see My day: only their own sales and the cash from them to hand in.",
-      "Review the financial summary: Total Sales, Cash Collected, Card/Transfers, Refunds, and Cash Expenses.",
+      "Review the financial summary: Total Sales (before refunds), Cash Collected, Card/Transfers, Refunds, Sales after refunds, and Cash Expenses.",
       "Inspect 'Net Cash Expected' to see the exact cash that should remain physically in the till drawer.",
       "Count the drawer and compare it with Net Cash Expected, then Print or Export the day (PDF or CSV) to keep a record of the close. The list of days has its own Print / Export menu too.",
     ],

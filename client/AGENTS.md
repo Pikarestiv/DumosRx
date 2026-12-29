@@ -6008,12 +6008,16 @@ expenses). `DayPage` (`components/reports/daily-close/day-page.tsx`) replaces
 `DailyCloseReport`, its header banner (Backup / Cloud Sync buttons) and the
 metric cards: nine tappable numbers computed with `salePaymentParts`
 (`lib/utils/sale-payment-parts.ts`, the JS twin of the SQL share: change comes
-off the cash splits, parts always add up to the sale). Profit there follows
+off the cash splits, parts always add up to the sale; `daySalesTotals` sums
+them for a day and is what the day page, My day and the dashboard read), plus
+"Sales after refunds" (`aggregatedTotals.total`, gross minus refunds) beside
+the gross "Total sales" headline. Profit there follows
 `view_financial_reports`. `SalesListModal` filters with `saleUsesMethod`, so
 "Cash" includes split sales. `getDailyCloseData(reportDate, storeType, userId?)`
 and `getCashExpensesForDate(reportDate, userId?)` take an optional staff id;
-`/my-day` (`components/reports/my-day/`) passes the signed-in user, is gated by
-`run_daily_close`, never shows profit, and shares a text summary through
+`/my-day` (`components/reports/my-day/`) passes the signed-in user, opens with
+`process_sales` or `run_daily_close` (default `sales_staff` has only the first),
+never shows profit, and shares a text summary through
 `WHATSAPP_SHARE_URL`. The sidebar and End of Day quick action send users
 without `view_reports` there.
 
@@ -6026,6 +6030,36 @@ without `view_reports` there.
 bookmarked link follows the calendar) and every move is a `router.push`, so
 browser back/forward retrace the visits. Pinned by
 `__tests__/daily-close-landing.test.ts`.
+
+### Dashboard Today data and Daily close's Sales after refunds (2026-12-29)
+
+`useDashboardToday()` (`lib/hooks/use-dashboard-today.ts`) is the data for the
+dashboard's Today cards and is built on Daily close's own pieces, so its
+figures equal Daily close by construction: `useDailyCloseData(today, …)` for
+refunds, sales after refunds, profit (`totalProfit`, already after the day's
+returns, with sales of uncosted items left out; `uncostedProductCount` is the
+number of distinct products sold with no cost price) and the cash figures, and
+`daySalesTotals` for gross, sale count and the payment split. The split is
+gross: a split sale counts under each method, refunds never change it, and any
+method outside cash/transfer/card/credit goes to `other`, so the parts always
+add up to Sales today (A-568 records where the export totals still differ).
+"Same time yesterday" is `getDailyCloseData(yesterday, …, { until })` with
+`until` one day before now, floored to the minute so the query key changes at
+most once a minute; the whole of yesterday is the same call without `until`.
+Both pass `withItems: false`, which skips the two item reads (and the
+`dailyClose.data` key carries `items`/`sales` and the `until` so the variants
+never share a cache slot). Day bounds are the shop's local midnight, not UTC.
+
+Scope follows the rule that sends people from Daily close to My day: without
+`view_reports` every read is the user's own (`staffId`), so no store-wide
+sales, expense or profit read runs at all; refunds are counted by the sale's
+cashier, not by who processed the refund, as in My day. Profit loads (items
+read, `profit` non-null) only with `view_financial_reports` and store scope.
+Pinned by `__tests__/dashboard-today.test.tsx`; the `(store_id,
+transaction_date)` index behind these reads is pinned in
+`__tests__/schema-indexes.test.ts` (see `docs/LOCAL_DB_INDEXES.md`).
+`getDailyCloseData`'s four reads go out together in one `Promise.all`, as in
+`getCurrentMonthRevenue`.
 
 ### Product names follow the till's capitalisation rule (2026-12-15, round 4)
 

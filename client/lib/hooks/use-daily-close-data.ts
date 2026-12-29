@@ -28,13 +28,13 @@ function splitsNetOfChange(splits: PaymentSplitEntry[], change: number | null | 
   });
 }
 
-export function useDailyCloseData(reportDate: string, showProfit = true, userId?: string, enabled = true) {
+export function useDailyCloseData(reportDate: string, showProfit = true, userId?: string, enabled = true, withItems = true) {
   const { storeProfile, storeType } = useStore();
   const currencyCode = storeProfile?.currency;
 
   const { data: dailyCloseData } = useQuery({
-    ...queryKeys.dailyClose.data(reportDate, userId),
-    queryFn: () => getDailyCloseData(reportDate, storeType, userId),
+    ...queryKeys.dailyClose.data(reportDate, userId, withItems),
+    queryFn: () => getDailyCloseData(reportDate, storeType, userId, { withItems }),
     enabled,
   });
 
@@ -56,7 +56,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
 
   const paymentAccounts = useMemo(() => paymentAccountsData || [], [paymentAccountsData]);
 
-  const { aggregatedTotals, profitBreakdown, uncostedRevenue, profitKnown, cashSales, cashRefunds, topSellingMeds } = useMemo(() => {
+  const { aggregatedTotals, profitBreakdown, uncostedRevenue, uncostedProductCount, profitKnown, cashSales, cashRefunds, topSellingMeds } = useMemo(() => {
     const totals = {
       cash: 0,
       card: 0,
@@ -195,6 +195,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
     // Calculate top sellers & profit
     let totalCostPrice = 0;
     let uncostedSales = 0;
+    const uncostedProducts = new Set<string>();
     const itemMap: Record<
       string,
       { name: string; quantity: number; revenue: number }
@@ -202,7 +203,10 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
 
     itemsToday.forEach((item) => {
       const cost = item.cost_price ?? item.med_cost_price;
-      if (cost == null) uncostedSales += item.total_price;
+      if (cost == null) {
+        uncostedSales += item.total_price;
+        uncostedProducts.add(item.product_id);
+      }
       else totalCostPrice += cost * item.quantity;
 
       if (!itemMap[item.product_id]) {
@@ -257,6 +261,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
         uncostedSales,
       }),
       uncostedRevenue: uncostedSales,
+      uncostedProductCount: uncostedProducts.size,
       profitKnown: profitIsKnown(grossSales - totals.refunds - totalTaxToday, uncostedSales),
       cashSales: cashSalesBeforeRefunds,
       cashRefunds: cashSalesBeforeRefunds - totals.cash,
@@ -318,6 +323,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
   };
 
   return {
+    isLoaded: dailyCloseData !== undefined,
     currencyCode,
     salesToday,
     returnsToday,
@@ -331,6 +337,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
     netCashBreakdown,
     topSellingMeds,
     uncostedRevenue,
+    uncostedProductCount,
     profitKnown,
     exportToCSV,
   };

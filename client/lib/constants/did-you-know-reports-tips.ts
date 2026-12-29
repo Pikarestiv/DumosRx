@@ -5,7 +5,7 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "daily-close-reconcile",
     title: "Reconcile your cash drawer with Daily Close",
     description:
-      "Daily Close opens on today: tap any number to see what's behind it, step back a day with the arrows, or open All days to scan the whole period.",
+      "Daily Close opens on today: total sales before refunds, refunds beside them, and sales after refunds. Tap any number to see what's behind it.",
     permission: "run_daily_close",
     href: "/reports?tab=daily_close",
     actionLabel: "Open Daily Close",
@@ -35,7 +35,7 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     title: "See your own day and send it to the owner",
     description:
       "My day shows only your sales, what you took by cash, transfer, POS and credit, and the cash to hand in. Send it to the owner on WhatsApp in one tap.",
-    permission: "run_daily_close",
+    permission: "process_sales",
     href: "/my-day",
     actionLabel: "Open My day",
   },

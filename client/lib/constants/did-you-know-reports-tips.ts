@@ -6,7 +6,7 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     title: "Reconcile your cash drawer with Daily close",
     description:
       "Daily close shows today's sales, the refunds beside them and sales after refunds. Tap a number to see what's behind it.",
-    permission: "run_daily_close",
+    permission: "view_reports",
     href: "/reports?tab=daily_close",
     actionLabel: "Open Daily close",
   },

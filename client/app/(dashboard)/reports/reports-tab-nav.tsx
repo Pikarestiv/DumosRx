@@ -28,18 +28,20 @@ export function ReportsTabNav({ canViewAnalytics = false }: { canViewAnalytics?:
           <ResponsiveTabLabel short="Reports" long="All reports" />
         </TabsTrigger>
       )}
-      <TabsTrigger value="daily_close" className={tabTriggerClass}>
-        <svg
-          className="w-3.5 h-3.5"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="M20 6L9 17l-5-5" />
-        </svg>
-        Daily Close
-      </TabsTrigger>
+      {canViewReports && (
+        <TabsTrigger value="daily_close" className={tabTriggerClass}>
+          <svg
+            className="w-3.5 h-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
+          Daily Close
+        </TabsTrigger>
+      )}
       {canViewAnalytics && (
         <TabsTrigger value="analytics" className={tabTriggerClass}>
           <svg

@@ -105,4 +105,20 @@ class AdminStorefrontSettingsThemeTest extends TestCase
 
         $this->assertSame('workshop', $this->storefront()->theme);
     }
+
+    #[Test]
+    public function when_the_details_fail_to_save_the_style_and_its_log_row_roll_back(): void
+    {
+        Storefront::saving(function (Storefront $storefront) {
+            if ($storefront->isDirty('tagline')) {
+                throw new \RuntimeException('Disk full');
+            }
+        });
+
+        $this->save($this->admin('super_admin'), ['theme' => 'market', 'tagline' => 'Never saved'])->assertStatus(500);
+
+        $this->assertSame('workshop', $this->storefront()->theme);
+        $this->assertNull($this->storefront()->tagline);
+        $this->assertSame(0, ActivityLog::where('action', 'STOREFRONT_THEME_CHANGED')->count());
+    }
 }

@@ -5558,8 +5558,10 @@ Public endpoints:
   `locale` (`en`/`fr`, French uses "Banque :"), and a `locale`-only change recomposes
   when fields are saved. All empty → `null` (transfer hidden, as before). Sending
   `payment_instructions` without any `transfer_*` (an old admin tab, or the owner's
-  `PUT /app/storefront-settings`, which never validates the fields) wins and nulls
-  the four fields so the two never disagree.
+  `PUT /app/storefront-settings`, which never validates the fields) wins and, when
+  the text differs from the saved one, nulls the four fields so the two never
+  disagree; the same text resent (today's admin form sends it on every save) keeps
+  them. Text and fields in one save: the fields win.
 - Only the admin `PUT …/storefront/settings` accepts the fields
   (`StorefrontTransferDetails::rules()`: account number `^[0-9A-Za-z \-]{4,34}$`,
   note ≤600). The composed text cannot pass 1000 characters at those maxima, so

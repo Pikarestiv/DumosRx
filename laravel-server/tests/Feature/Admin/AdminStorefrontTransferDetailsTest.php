@@ -223,4 +223,37 @@ class AdminStorefrontTransferDetailsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('storefront.transfer_bank_name', null);
     }
+
+    #[Test]
+    public function a_stale_tab_resending_the_same_text_keeps_the_fields(): void
+    {
+        $this->save(self::DETAILS)->assertOk();
+
+        $this->save(['payment_instructions' => self::COMPOSED, 'tagline' => 'Open late'])->assertOk();
+
+        $storefront = $this->storefront();
+        $this->assertSame('Open late', $storefront->tagline);
+        $this->assertSame(self::COMPOSED, $storefront->payment_instructions);
+        $this->assertSame('GTBank', $storefront->transfer_bank_name);
+        $this->assertSame('0123456789', $storefront->transfer_account_number);
+    }
+
+    #[Test]
+    public function a_language_change_on_a_free_text_store_leaves_its_text_alone(): void
+    {
+        $this->save(['locale' => 'fr'])->assertOk();
+
+        $this->assertSame('fr', $this->storefront()->locale);
+        $this->assertSame('GTB 0123456789 Zobia', $this->storefront()->payment_instructions);
+        $this->assertNull($this->storefront()->transfer_bank_name);
+    }
+
+    #[Test]
+    public function the_fields_win_over_text_sent_in_the_same_save(): void
+    {
+        $this->save([...self::DETAILS, 'payment_instructions' => 'Old note'])->assertOk();
+
+        $this->assertSame(self::COMPOSED, $this->storefront()->payment_instructions);
+        $this->assertSame('GTBank', $this->storefront()->transfer_bank_name);
+    }
 }

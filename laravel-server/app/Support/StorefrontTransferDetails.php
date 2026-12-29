@@ -58,7 +58,7 @@ final class StorefrontTransferDetails
 
         if ($sent !== [] || (! array_key_exists('payment_instructions', $settings) && array_key_exists('locale', $settings) && array_filter($stored, 'filled') !== [])) {
             $settings['payment_instructions'] = self::compose([...$stored, ...$sent], $locale);
-        } elseif (array_key_exists('payment_instructions', $settings)) {
+        } elseif (array_key_exists('payment_instructions', $settings) && $settings['payment_instructions'] !== $storefront->payment_instructions) {
             $settings = [...$settings, ...array_fill_keys(self::FIELDS, null)];
         }
 

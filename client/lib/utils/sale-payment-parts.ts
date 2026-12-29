@@ -15,16 +15,57 @@ function bucketFor(method: unknown): PaymentBucket {
   return value === "cash" || value === "card" || value === "transfer" || value === "credit" ? value : "other";
 }
 
-function readSplits(details: string | null | undefined): { method: unknown; amount: number }[] {
-  if (!details) return [];
+interface ParsedDetails {
+  accountId: string | null;
+  splits: { method: unknown; amount: number; accountId: string | null }[];
+}
+
+const asAccountId = (value: unknown) => (typeof value === "string" && value ? value : null);
+
+function readDetails(details: string | null | undefined): ParsedDetails {
+  if (!details) return { accountId: null, splits: [] };
   try {
-    const parsed = JSON.parse(details) as { splits?: { method?: unknown; amount?: unknown }[] };
-    return Array.isArray(parsed.splits)
-      ? parsed.splits.map((s) => ({ method: s.method, amount: Math.max(0, Number(s.amount) || 0) }))
-      : [];
+    const parsed = JSON.parse(details) as { accountId?: unknown; splits?: { method?: unknown; amount?: unknown; accountId?: unknown }[] };
+    return {
+      accountId: asAccountId(parsed?.accountId),
+      splits: Array.isArray(parsed?.splits)
+        ? parsed.splits.map((s) => ({ method: s?.method, amount: Math.max(0, Number(s?.amount) || 0), accountId: asAccountId(s?.accountId) }))
+        : [],
+    };
   } catch {
-    return [];
+    return { accountId: null, splits: [] };
   }
+}
+
+const readSplits = (details: string | null | undefined) => readDetails(details).splits;
+
+export interface AccountPart {
+  method: "card" | "transfer";
+  accountId: string | null;
+  amount: number;
+}
+
+export function saleAccountParts(sale: PayableSale): AccountPart[] {
+  const { accountId, splits } = readDetails(sale.payment_details);
+  const total = sale.total_amount || 0;
+  const accountMethod = (method: unknown) => {
+    const bucket = bucketFor(method);
+    return bucket === "card" || bucket === "transfer" ? bucket : null;
+  };
+  if ((sale.payment_method ?? "").toLowerCase() !== "mixed") {
+    const method = accountMethod(sale.payment_method);
+    return method ? [{ method, accountId, amount: total }] : [];
+  }
+  const parts = salePaymentParts(sale);
+  const raw = { card: 0, transfer: 0 };
+  for (const split of splits) {
+    const method = accountMethod(split.method);
+    if (method) raw[method] += split.amount;
+  }
+  return splits.flatMap((split) => {
+    const method = accountMethod(split.method);
+    return method && raw[method] > 0 ? [{ method, accountId: split.accountId, amount: (split.amount / raw[method]) * parts[method] }] : [];
+  });
 }
 
 export function salePaymentParts(sale: PayableSale): Record<PaymentBucket, number> {

@@ -47,13 +47,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
-#### A-568. `client/` — Daily close's export totals and cash figure split some payments differently from its own method cards
-
-- **Found:** 2026-12-29, building the dashboard's Today data on Daily close's figures.
-- **What's wrong:** the method cards (and now the dashboard) use `salePaymentParts`, which scales a split sale's parts to its total. `useDailyCloseData`'s `aggregatedTotals`, which feed the CSV, the PDF and "Cash expected in tills", add the raw splits net of change instead. They disagree when the change is more than the cash part (cash 100 + transfer 1,100 on a ₦1,000 sale with ₦200 change: the cards say transfer ₦1,000, the export ₦1,100) and when a split's method is the legacy `mobile` (the cards count it as transfer, the export as other). The POS allows the first case, since change is worked out from all non-credit tender. Neither rule shows the drawer actually losing ₦100 in that sale.
-- **Pinned by:** `client/__tests__/daily-close-split-algorithms.test.ts` (two `it.fails` cases; drop `.fails` when fixed).
-- **Fix, if wanted:** build `aggregatedTotals`' method buckets from `salePaymentParts` and decide what the drawer figure should do with change paid out of the drawer for a non-cash overpayment. It changes the exported and cash-expected figures, so it needs a product decision rather than a silent switch.
-
 #### A-507. `laravel-server/` — the admin revenue plan breakdown adds payment amounts across currencies
 
 - **Found:** 2026-12-24, phase 3 review of the stores-and-users fixes.

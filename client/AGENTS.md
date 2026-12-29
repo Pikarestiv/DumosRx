@@ -4909,7 +4909,12 @@ than on history.
   `attentionBadgeCount()` (expired + out of stock) is the sidebar Inventory
   badge, shown uncapped and only to users holding one of
   `STOCK_ATTENTION_PERMISSIONS`, the same rule as the dashboard's stock rows,
-  so it never shows a number the user can't open (2026-12-29). Coverage:
+  so it never shows a number the user can't open (2026-12-29).
+  `useStockAttention(enabled = true)`: the sidebar and
+  `useDashboardAttention` pass `useHasPermission(STOCK_ATTENTION_PERMISSIONS)`,
+  so for anyone without one of them the store-wide read never runs (it would
+  otherwise rerun on every sale and sync and be thrown away). The catalog
+  (`product-database.tsx`) keeps the default. Coverage:
   `__tests__/stock-attention.test.ts`, `__tests__/dashboard-sidebar-inventory-badge.test.tsx`.
 
   **Three places compute "inventory/stock value", and they must agree.**

@@ -74,7 +74,7 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
   const { canUseProcurement } = useFeatureGate();
   const showPayables = canOpenProcurement && canUseProcurement;
   const payables = usePayablesDue(usePurchaseOrderViewerId(), showPayables);
-  const { attention, expiryDays, loading } = useStockAttention();
+  const { attention, expiryDays, loading } = useStockAttention(canSeeStock);
   const online = usePendingOnlineOrdersQuery();
   const { data: parked = [] } = useQuery({
     ...queryKeys.heldTransactions.all(),

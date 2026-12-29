@@ -309,7 +309,7 @@ describe("dashboard redesign", () => {
     expect(screen.getAllByRole("region", { name: "Daily close" }).length).toBeGreaterThan(0);
 
     const keys = readKeys(client);
-    expect(keys.some((k) => k[0] === "stockBatchStats" || k[0] === "dashboardOverviewData" || k[0] === "oversoldAlerts")).toBe(false);
+    expect(keys.some((k) => k[0] === "stockBatchStats" || k[0] === "dashboardOverviewData" || k[0] === "oversoldAlerts" || k[0] === "stockAttention")).toBe(false);
     expect(keys.filter((k) => String(k[0]).startsWith("dailyClose")).every((k) => k[2] === "u1")).toBe(true);
   });
 

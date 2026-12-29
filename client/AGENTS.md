@@ -3568,7 +3568,7 @@ Covered by `__tests__/dashboard-activity-card.test.tsx`, `__tests__/dashboard-se
 
 ## Dashboard Recent Activity "View All" opens the Activity Log (2026-11-19)
 
-`dashboard-recent-activity.tsx` (superseded by `DashboardActivityCard`, which keeps the same link) links "View All" to `/activity-log`, not `/reports`. The two read the same scope: `use-dashboard-overview.ts` and `ActivityLogPage` both show everyone's entries with `view_activity_log` and only the viewer's own without it, and the page has no route guard, so the link is shown to everyone. Cashiers do not have Activity Log in their sidebar but land on their own entries, which is what their feed shows. The page takes no query parameters, so the link cannot preselect a filter. Covered by `__tests__/dashboard-recent-activity-view-all.test.tsx`.
+`DashboardActivityCard` (`components/dashboard/dashboard-activity-card.tsx`; the old `dashboard-recent-activity.tsx` was deleted 2026-12-29) links "View all" to `/activity-log`, not `/reports`. The two read the same scope: `use-dashboard-activity-feed.ts` and `ActivityLogPage` both show everyone's entries with `view_activity_log` and only the viewer's own without it, and the page has no route guard, so the link is shown to everyone. Cashiers do not have Activity Log in their sidebar but land on their own entries, which is what their feed shows. The page takes no query parameters, so the link cannot preselect a filter. Covered by `__tests__/dashboard-activity-card.test.tsx` ("sends View all to the Activity Log"). `use-dashboard-overview.ts` now only holds the opened activity row.
 
 ## A toast with its own duration uses `toastTiming()` (2026-11-13, A-360)
 
@@ -4904,7 +4904,10 @@ than on history.
   each count equals its list. The catalog's own `low_stock` and
   `out_of_stock` filters are unchanged and still show every product.
   `attentionBadgeCount()` (expired + out of stock) is the sidebar Inventory
-  badge, shown uncapped. Coverage: `__tests__/stock-attention.test.ts`.
+  badge, shown uncapped and only to users holding one of
+  `STOCK_ATTENTION_PERMISSIONS`, the same rule as the dashboard's stock rows,
+  so it never shows a number the user can't open (2026-12-29). Coverage:
+  `__tests__/stock-attention.test.ts`, `__tests__/dashboard-sidebar-inventory-badge.test.tsx`.
 
   **Three places compute "inventory/stock value", and they must agree.**
   `getStockBatchStats()` (dashboard "Inventory Value"), `fetchStockBatchReportData()`

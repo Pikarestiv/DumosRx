@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { useStockAttention } from "@/lib/hooks/use-stock-attention";
+import { STOCK_ATTENTION_PERMISSIONS } from "@/lib/hooks/use-dashboard-attention";
 
 interface DashboardSidebarProps {
   onOpenFeedback: () => void;
@@ -63,7 +64,9 @@ export function DashboardSidebar({
   const canViewReports = useHasPermission("view_reports");
   const { currentTier } = useFeatureGate();
 
-  const { badgeCount: actionableItemsCount } = useStockAttention();
+  const canSeeStock = useHasPermission(STOCK_ATTENTION_PERMISSIONS);
+  const { badgeCount } = useStockAttention();
+  const actionableItemsCount = canSeeStock ? badgeCount : 0;
 
   const isLocked = (href: string) => {
     if (currentTier !== "free") return false;

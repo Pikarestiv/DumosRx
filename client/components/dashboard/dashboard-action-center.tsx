@@ -8,15 +8,9 @@ import {
   ShieldOff,
   UserX,
   Store,
-  PackageSearch,
   Siren,
-  CalendarClock,
-  CalendarX,
   Smartphone,
-  CloudUpload,
   CloudOff,
-  Download,
-  Monitor,
   PackageCheck,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -32,25 +26,13 @@ const BACKDROP_ICONS: Record<string, React.ElementType> = {
   "subscription-expired": ShieldOff,
   "subscription-expiring": Timer,
   "no-staff": UserX,
-  "profile-incomplete": Store,
   "profile-missing": Store,
-  "expiring-soon": CalendarClock,
-  "low-stock": PackageSearch,
   oversold: Siren,
   "owed-units": PackageCheck,
-  "missing-expiry": CalendarX,
   "add-widget": Smartphone,
-  "get-the-app": Download,
-  "desktop-download": Monitor,
-  "pending-sync": CloudUpload,
 };
 
-import { StoreProfileChecklistDialog } from "./store-profile-checklist-dialog";
-
 interface ActionCenterProps {
-  expiringCount: number;
-  lowStockCount: number;
-  missingExpiryCount: number;
   oversoldCount: number;
   oversoldProduct?: string;
   owedCount?: number;
@@ -123,25 +105,12 @@ function ActionCenterCard({ alert }: { alert: AlertItem }) {
 
 // --- Main Container Component ---
 export function DashboardActionCenter({
-  expiringCount,
-  lowStockCount,
-  missingExpiryCount,
   oversoldCount,
   oversoldProduct,
   owedCount,
   owedProduct,
 }: ActionCenterProps) {
-  const [showProfileChecklist, setShowProfileChecklist] = useState(false);
-  const alerts = useActionCenterAlerts(
-    expiringCount,
-    lowStockCount,
-    missingExpiryCount,
-    oversoldCount,
-    oversoldProduct,
-    owedCount,
-    owedProduct,
-    () => setShowProfileChecklist(true),
-  );
+  const alerts = useActionCenterAlerts(oversoldCount, oversoldProduct, owedCount, owedProduct);
   const [isPaused, setIsPaused] = useState(false);
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
@@ -192,10 +161,6 @@ export function DashboardActionCenter({
           </div>
         ))}
       </div>
-      <StoreProfileChecklistDialog
-        open={showProfileChecklist}
-        onOpenChange={setShowProfileChecklist}
-      />
     </div>
   );
 }

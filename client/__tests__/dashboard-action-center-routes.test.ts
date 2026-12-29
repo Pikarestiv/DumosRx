@@ -81,7 +81,7 @@ describe('dashboard action center routes', () => {
       'utf-8',
     );
     const overviewSource = fs.readFileSync(
-      path.join(__dirname, '../components/dashboard/dashboard-setup-slot.tsx'),
+      path.join(__dirname, '../components/dashboard/dashboard-action-center-slot.tsx'),
       'utf-8',
     );
 

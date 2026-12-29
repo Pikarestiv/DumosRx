@@ -4,10 +4,11 @@ import { useStore } from "@/lib/context/store-context";
 import { STOCK_ATTENTION_PERMISSIONS } from "@/lib/hooks/use-dashboard-attention";
 import { useDashboardToday } from "@/lib/hooks/use-dashboard-today";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { DashboardActionCenterSlot } from "./dashboard-action-center-slot";
 import { DashboardNeedsAttention } from "./dashboard-needs-attention";
 import { DashboardQuickActions } from "./dashboard-quick-actions";
 import { DashboardRecentActivitySlot } from "./dashboard-recent-activity-slot";
-import { DashboardSetupSlot } from "./dashboard-setup-slot";
+import { DashboardSetupCard } from "./dashboard-setup-card";
 import { DidYouKnowCard } from "./did-you-know-card";
 import { OwnSalesToday } from "./own-sales-today";
 import { DailyCloseCard, OwnTodayCards } from "./own-today-cards";
@@ -21,7 +22,7 @@ function StoreDashboard() {
     <div className={PAGE}>
       <div className={COLUMN}>
         <DashboardNeedsAttention scope="store" className="order-1 lg:order-none" />
-        <div data-slot="recent-activity" className="order-4 min-w-0 lg:order-none">
+        <div data-slot="recent-activity" className="order-5 min-w-0 lg:order-none">
           <DashboardRecentActivitySlot />
         </div>
       </div>
@@ -30,9 +31,12 @@ function StoreDashboard() {
         <div data-slot="tip" className="order-3 min-w-0 lg:order-none">
           <DidYouKnowCard />
         </div>
+        <div data-slot="finish-setup" className="order-4 min-w-0 empty:hidden lg:order-none">
+          <DashboardSetupCard />
+        </div>
       </div>
-      <div data-slot="finish-setup" className="order-5 min-w-0 lg:col-span-2">
-        <DashboardSetupSlot />
+      <div data-slot="action-center" className="order-6 min-w-0 empty:hidden lg:col-span-2">
+        <DashboardActionCenterSlot />
       </div>
     </div>
   );

@@ -2780,9 +2780,9 @@ permission) is read through `useFeatureGate().canSellWithoutStock`.
   (pinned). COGS reads `sale_items` and sees the re-cost, nothing else.
 - **Persistent warning (owner decision 6, no cap).** `useOutstandingBackorders()`
   (`lib/hooks/`, key `stockBatches.outstandingBackorders`) feeds: the
-  dashboard's legacy Action Center `owed-units` warning (now inside the
-  `finish-setup` slot until that card is replaced; admin-only, product count
-  only, routes to `/procurement`); the
+  dashboard's Action Center `owed-units` warning (the `action-center` slot;
+  admin-only, product count only, routes to
+  `/inventory/catalog?status=stock_owed`); the
   Analytics stock alert list ("Owed to customers", high); the count screen
   (`useCountFreshness().owed`, warn-and-acknowledge, never block, owner
   decision 4); and the assistant's `product_stock` reply ("N owed to
@@ -3547,7 +3547,7 @@ Three self-contained cards, each taking only `className` (and `onActivityClick` 
 - **`DashboardSetupCard`** (`dashboard-setup-card.tsx`, `useDashboardSetup()`, rules in `buildSetupRows()` in `lib/utils/dashboard-setup.ts`): rows Business info (`getBusinessProfileCompleteness`, opens `StoreProfileChecklistDialog`), Expiry dates (`missingExpiryCount` from `useStockBatchStats`, opens `?status=missing_expiry`) and Install DumosRx (hidden under Tauri or a standalone PWA; the action is `buildGetTheAppAlert`'s). Setup rows need `manage_store_settings`. The trial row comes first, only in the trial's last 7 days and only with `manage_billing`. The ✕ stores `hiddenAt` per user in `drx_dashboard_setup_hidden` (`lib/utils/per-user-storage.ts`, an array of `{ userId, … }` entries, never an object keyed by id) and the card returns after 30 days if anything is unfinished. A trial whose last week starts after the card was hidden shows again; hiding during that week hides it.
 - **`DidYouKnowCard`** (`did-you-know-card.tsx`, `useDailyTip()`): one tip a day, `dailyTipIndex()` = (local day number + a hash of the user id + Next tip offset) mod the visible tips, so the tip changes every day and stays put all day. Offset and the hidden day live per user in `drx_dashboard_tip`; the ✕ hides tips until the next local day. Tips go through `selectVisibleDidYouKnowTips` (permission and `pharmacyOnly`), and plan-locked tips are skipped unless the user has `manage_billing`, who sees the badge and "View upgrade plans". No auto-rotate. Every tip description is at most 120 characters (`__tests__/did-you-know-card.test.tsx` checks the catalog).
 
-Covered by `__tests__/dashboard-activity-card.test.tsx`, `__tests__/dashboard-setup-card.test.tsx` and `__tests__/did-you-know-card.test.tsx`.
+Covered by `__tests__/dashboard-activity-card.test.tsx`, `__tests__/dashboard-setup-card.test.tsx` and `__tests__/did-you-know-card.test.tsx`; the placement (right column under the tip) by `__tests__/dashboard-redesign.test.tsx`.
 
 ## Dashboard Recent Activity "View All" opens the Activity Log (2026-11-19)
 
@@ -4863,7 +4863,7 @@ than on history.
   `date-fns` and inlined as a `'YYYY-MM-DD'` literal, never SQLite's UTC
   `date('now')`, so the boundary follows the device's timezone; the literal
   is generated, never user input. `getStockBatchStats()` (batch counts for
-  Stock overview, the current Action Center and the assistant),
+  Stock overview, Finish setting up and the assistant),
   `getExpiringBatches()` (the inventory page's Needs attention list: expired
   plus expiring batches, so its length equals `expired_count +
   expiring_soon_count`), the catalog's `missing_expiry_batches` and
@@ -6320,12 +6320,22 @@ staff mockup.
   (`view_reports` to the store page, else `/my-day`), Reorder
   (`manage_purchase_orders`), Add expense (`record_expenses`), Reports
   (`view_reports`). Three per row on every screen.
-- **Slots for the parallel work** (`data-slot` attributes in the
-  composition): `recent-activity` (`DashboardRecentActivitySlot`, the old feed
-  and its dialogs), `tip` (`DidYouKnowCard`) and `finish-setup`
-  (`DashboardSetupSlot`, the old Action Center with its stock counts zeroed,
-  so profile, install, subscription, oversold, owed and missing-expiry cards
-  still show until the setup card replaces it).
+- **Layout** (`data-slot` attributes in the composition). From `lg`, the left
+  column is Needs attention then `recent-activity`
+  (`DashboardRecentActivitySlot`); the right column is Quick actions, `tip`
+  (`DidYouKnowCard`) and `finish-setup` (`DashboardSetupCard`), in that order.
+  Below `lg` the columns use `display: contents` and `order-*` stacks them as
+  Needs attention, Quick actions, tip, Finish setting up, Recent activity.
+  Slots that can render nothing carry `empty:hidden` so no gap is left.
+- **Action Center** (`action-center` slot, full width at the bottom,
+  `DashboardActionCenterSlot` → `DashboardActionCenter`,
+  `useActionCenterAlerts`): admin only, and only what no other card shows:
+  no cloud account, paid subscription expired or within 7 days of expiry,
+  no staff, no store profile, oversold (`getOversoldAlerts`), owed units, and
+  the Android widget prompt. Trial, business info, missing expiry and install
+  belong to Finish setting up; stock to Needs attention; supplier payments to
+  the notification bell; unsent changes to the sync button. With none of its
+  items it renders nothing.
 - `getDashboardOverviewData` no longer reads today's or yesterday's totals or
   the category count; it returns only the activity feed.
 
@@ -9539,7 +9549,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
   the grab handle, outside tap blocked; X and Esc still close.
 - A PO due date drives `getPayableDueState` (`lib/utils/payables.ts`): overdue
   once past, "due soon" within 3 days. Only unpaid, non-draft orders count. It
-  feeds the dashboard Action Center, the notification bell and an order badge.
+  feeds the notification bell and an order badge.
 
 ## Catalog actions, product form and camera (2026-11-17)
 

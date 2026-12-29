@@ -58,7 +58,8 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Decision:** The dashboard "Install the App" action card promotes the PWA only (browser install prompt, or the iPhone Safari Add to Home Screen steps). The desktop download is a separate "Desktop Download" action card (owner only, hidden in Tauri and in a standalone PWA, routes to `/settings/system`) that is never built while `SHOW_DESKTOP_DOWNLOAD_CARD` in `client/lib/constants/action-center-flags.ts` is `false`. Flip it once a Tauri-first decision is made.
 - **Reason:** A "Desktop download" link inside the install card made the card taller than its text area and broke its padding; the PWA is the path being promoted for now.
 - **Still reachable:** Settings > System keeps the desktop download, and the install card falls back to it ("View Options") when the browser offers no install prompt and it is not iPhone Safari.
-- **Canonical Docs:** `docs/FEATURE_LIST.md` (Action Center), `client/lib/hooks/get-the-app-alert.ts`.
+- **Superseded (2026-12-29):** install now lives in the dashboard's Finish setting up card (DEC-043), and the parked Desktop Download card and its `SHOW_DESKTOP_DOWNLOAD_CARD` flag were deleted. A Tauri-first push would add a row there instead.
+- **Canonical Docs:** `client/lib/hooks/get-the-app-alert.ts`, `client/AGENTS.md` ("Dashboard Recent activity, Finish setting up and the daily tip").
 
 ### DEC-008 — Store subdomains via an Apache rewrite onto the existing static export
 - **Date:** 2026-12-03

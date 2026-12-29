@@ -31,7 +31,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api/client", () => ({ apiClient: { getOnlineOrders: state.getOnlineOrders } }));
 vi.mock("@/components/dashboard/did-you-know-card", () => ({ DidYouKnowCard: () => <aside>Tip slot</aside> }));
 vi.mock("@/components/dashboard/dashboard-recent-activity-slot", () => ({ DashboardRecentActivitySlot: () => <aside>Activity slot</aside> }));
-vi.mock("@/components/dashboard/dashboard-setup-slot", () => ({ DashboardSetupSlot: () => <aside>Setup slot</aside> }));
+vi.mock("@/components/dashboard/dashboard-setup-card", () => ({ DashboardSetupCard: () => <aside>Setup slot</aside> }));
+vi.mock("@/components/dashboard/dashboard-action-center-slot", () => ({ DashboardActionCenterSlot: () => <aside>Alerts slot</aside> }));
 
 const STORE = "store-a";
 const local = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
@@ -284,7 +285,7 @@ describe("dashboard redesign", () => {
     expect(within(own).queryByText(/Vitamin C/)).toBeNull();
     expect(within(own).getByRole("link", { name: "See all 5" }).getAttribute("href")).toBe("/my-day");
 
-    for (const hidden of ["Profit today", "Stock value", "Sales today", "Needs attention", "Activity slot", "Setup slot"]) {
+    for (const hidden of ["Profit today", "Stock value", "Sales today", "Needs attention", "Activity slot", "Setup slot", "Alerts slot"]) {
       expect(screen.queryByText(hidden, { exact: true })).toBeNull();
     }
     expect(screen.queryByRole("navigation", { name: "Quick actions" })).toBeNull();
@@ -310,6 +311,19 @@ describe("dashboard redesign", () => {
     expect(screen.queryByText("Profit today", { exact: true }) !== null).toBe(seesCost);
     expect(screen.queryByText("Stock value", { exact: true }) !== null).toBe(seesCost);
     expect(screen.queryByText(/locked|upgrade/i)).toBeNull();
+  });
+
+  it("tucks Finish setting up into the right column under the tip, and above Recent activity on a phone", async () => {
+    renderDashboard();
+    const slot = (name: string) => document.querySelector(`[data-slot="${name}"]`) as HTMLElement;
+    const order = (name: string) => Number(slot(name).className.match(/(?:^| )order-(\d)/)?.[1]);
+    const rightColumn = (await screen.findByRole("navigation", { name: "Quick actions" })).parentElement;
+
+    expect(within(slot("finish-setup")).getByText("Setup slot")).toBeTruthy();
+    expect(slot("finish-setup").parentElement).toBe(rightColumn);
+    expect(slot("tip").nextElementSibling).toBe(slot("finish-setup"));
+    expect(order("tip")).toBeLessThan(order("finish-setup"));
+    expect(order("finish-setup")).toBeLessThan(order("recent-activity"));
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import React from "react";
@@ -23,14 +23,7 @@ const state = {
   isTauri: true,
   isStandalonePwa: false,
   payables: { overdueCount: 0, overdueTotal: 0, dueSoonCount: 0, dueSoonTotal: 0 },
-  showDesktopDownloadCard: false,
 };
-
-vi.mock("@/lib/constants/action-center-flags", () => ({
-  get SHOW_DESKTOP_DOWNLOAD_CARD() {
-    return state.showDesktopDownloadCard;
-  },
-}));
 
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({
@@ -79,6 +72,7 @@ vi.mock("@/lib/hooks/use-widget-pin-prompt", () => ({
 }));
 
 import { useActionCenterAlerts } from "@/lib/hooks/use-action-center-alerts";
+import { checkLicenseStatus } from "@/lib/licensing/licensing-manager";
 
 const FULL_STORE = {
   name: "Pharma",
@@ -106,7 +100,6 @@ describe("useActionCenterAlerts", () => {
       isTauri: true,
       isStandalonePwa: false,
       payables: { overdueCount: 0, overdueTotal: 0, dueSoonCount: 0, dueSoonTotal: 0 },
-      showDesktopDownloadCard: false,
     });
     promptPinWidget.mockClear();
   });
@@ -117,10 +110,10 @@ describe("useActionCenterAlerts", () => {
   }
 
   async function alerts(
-    counts: { expiring?: number; lowStock?: number; missingExpiry?: number; oversold?: number; oversoldProduct?: string; owed?: number; owedProduct?: string } = {},
+    counts: { oversold?: number; oversoldProduct?: string; owed?: number; owedProduct?: string } = {},
   ) {
     const { result } = renderHook(
-      () => useActionCenterAlerts(counts.expiring ?? 0, counts.lowStock ?? 0, counts.missingExpiry ?? 0, counts.oversold ?? 0, counts.oversoldProduct, counts.owed ?? 0, counts.owedProduct),
+      () => useActionCenterAlerts(counts.oversold ?? 0, counts.oversoldProduct, counts.owed ?? 0, counts.owedProduct),
       { wrapper },
     );
     await waitFor(() => expect(result.current).toBeDefined());
@@ -132,27 +125,8 @@ describe("useActionCenterAlerts", () => {
 
   it("shows a non-admin nothing at all, however bad the inventory looks", async () => {
     state.isAdmin = false;
-    const result = await alerts({ expiring: 9, lowStock: 9, oversold: 9, missingExpiry: 9 });
+    const result = await alerts({ oversold: 9, owed: 9 });
     expect(result.current).toEqual([]);
-  });
-
-  it("raises a critical alert for overdue supplier payments and a warning for ones due soon", async () => {
-    state.payables = { overdueCount: 2, overdueTotal: 50000, dueSoonCount: 1, dueSoonTotal: 8000 };
-    const result = await alerts();
-    await waitFor(() => expect(ids(result.current)).toContain("payables-overdue"));
-    const overdue = result.current.find((a) => a.id === "payables-overdue");
-    const dueSoon = result.current.find((a) => a.id === "payables-due-soon");
-    expect(overdue?.priority).toBe("critical");
-    expect(overdue?.title).toBe("2 Supplier Payments Overdue");
-    expect(overdue?.actionRoute).toBe("/procurement?status=overdue");
-    expect(dueSoon?.priority).toBe("warning");
-    expect(dueSoon?.actionRoute).toBe("/procurement?status=due-soon");
-  });
-
-  it("stays quiet about supplier payments when none are due", async () => {
-    const result = await alerts();
-    expect(ids(result.current)).not.toContain("payables-overdue");
-    expect(ids(result.current)).not.toContain("payables-due-soon");
   });
 
   it("keeps a warning up while units are owed to customers, pointing at the deliveries to receive", async () => {
@@ -186,41 +160,16 @@ describe("useActionCenterAlerts", () => {
     expect(alert?.actionRoute).toBe("/settings/staff");
   });
 
-  it("reports the same completion percentage as the Business Info page", async () => {
-    state.storeProfile = {
-      name: "Pharma",
-      address: "1 Road",
-      phone: "080",
-      email: null,
-      logo_url: null,
-      store_type: "supermarket",
-    };
+  it("leaves the trial, profile, install, supplier payments and unsent changes to the cards that already show them", async () => {
+    state.license = { isValid: true, tier: "pro", isTrial: true, expiryDate: new Date(Date.now() + 3 * DAY).toISOString() };
+    state.storeProfile = { name: "Pharma", store_type: "supermarket" };
+    state.isTauri = false;
+    state.payables = { overdueCount: 2, overdueTotal: 50000, dueSoonCount: 1, dueSoonTotal: 8000 };
+    state.syncQueueCount = 4;
     const result = await alerts();
-    expect(result.current.find((a) => a.id === "profile-incomplete")?.title).toBe(
-      "Profile 43% Complete",
-    );
-  });
-
-  it("counts the pharmacy-only PCN licence field against a pharmacy's completion", async () => {
-    state.storeProfile = { ...FULL_STORE, store_type: "pharmacy" };
-    const result = await alerts();
-    expect(result.current.find((a) => a.id === "profile-incomplete")?.title).toBe(
-      "Profile 88% Complete",
-    );
-  });
-
-  it("counts the registration number and TIN, and treats blank text as missing", async () => {
-    state.storeProfile = { ...FULL_STORE, registration_number: "  ", tax_number: null };
-    const result = await alerts();
-    expect(result.current.find((a) => a.id === "profile-incomplete")?.title).toBe(
-      "Profile 71% Complete",
-    );
-  });
-
-  it("raises no profile alert once every field a supermarket needs is filled", async () => {
-    const result = await alerts();
-    expect(ids(result.current)).not.toContain("profile-incomplete");
-    expect(ids(result.current)).not.toContain("profile-missing");
+    await waitFor(() => expect(checkLicenseStatus).toHaveBeenCalled());
+    await act(async () => {});
+    expect(result.current).toEqual([]);
   });
 
   it("raises a critical setup alert when there is no store profile at all", async () => {
@@ -293,37 +242,14 @@ describe("useActionCenterAlerts", () => {
     expect(ids(result.current)).not.toContain("subscription-expiring");
   });
 
-  it("warns about a trial however many days are left on it", async () => {
-    state.license = {
-      isValid: true,
-      tier: "pro",
-      isTrial: true,
-      expiryDate: new Date(Date.now() + 20 * DAY + 60_000).toISOString(),
-    };
-    const result = await alerts();
-    await waitFor(() =>
-      expect(ids(result.current)).toContain("subscription-expiring"),
-    );
-    expect(result.current.find((a) => a.id === "subscription-expiring")?.title).toBe(
-      "Trial (20 Days Left)",
-    );
-  });
+  it("pluralizes the oversold count, marks it critical and raises nothing while it is zero", async () => {
+    let result = await alerts({ oversold: 3 });
+    const oversold = result.current.find((a) => a.id === "oversold");
+    expect(oversold?.title).toBe("3 Items Sold Out");
+    expect(oversold?.priority).toBe("critical");
 
-  it("pluralizes the inventory counts and marks oversold/sold-out stock critical", async () => {
-    const result = await alerts({
-      expiring: 1,
-      lowStock: 2,
-      missingExpiry: 1,
-      oversold: 3,
-    });
-    const byId = Object.fromEntries(result.current.map((a) => [a.id, a]));
-    expect(byId["expiring-soon"].title).toBe("1 Item Expiring");
-    expect(byId["low-stock"].title).toBe("2 Items Low Stock");
-    expect(byId["missing-expiry"].title).toBe("1 Batch Missing Expiry");
-    expect(byId["missing-expiry"].actionRoute).toBe("/inventory/catalog?status=missing_expiry");
-    expect(byId["oversold"].title).toBe("3 Items Sold Out");
-    expect(byId["oversold"].priority).toBe("critical");
-    expect(byId["low-stock"].priority).toBe("warning");
+    result = await alerts();
+    expect(ids(result.current)).not.toContain("oversold");
   });
 
   it("uses 'Oversold' when sell-at-zero is enabled and capitalizes the product name", async () => {
@@ -345,14 +271,6 @@ describe("useActionCenterAlerts", () => {
     );
   });
 
-  it("raises no inventory alerts when every count is zero", async () => {
-    const result = await alerts();
-    expect(ids(result.current)).not.toContain("expiring-soon");
-    expect(ids(result.current)).not.toContain("low-stock");
-    expect(ids(result.current)).not.toContain("oversold");
-    expect(ids(result.current)).not.toContain("missing-expiry");
-  });
-
   it("offers the widget prompt as a handler rather than a route", async () => {
     state.showWidgetPrompt = true;
     const result = await alerts();
@@ -369,75 +287,9 @@ describe("useActionCenterAlerts", () => {
     expect(ids(result.current)).not.toContain("add-widget");
   });
 
-  it("pitches the app only to a store owner on a plain browser tab", async () => {
-    state.isTauri = false;
-    let result = await alerts();
-    expect(ids(result.current)).toContain("get-the-app");
-
-    state.isStandalonePwa = true;
-    result = await alerts();
-    expect(ids(result.current)).not.toContain("get-the-app");
-
-    state.isStandalonePwa = false;
-    state.role = "pharmacist";
-    result = await alerts();
-    expect(ids(result.current)).not.toContain("get-the-app");
-  });
-
-  it("keeps the desktop download card out while its flag is off", async () => {
-    state.isTauri = false;
-    const result = await alerts();
-    expect(ids(result.current)).toContain("get-the-app");
-    expect(ids(result.current)).not.toContain("desktop-download");
-  });
-
-  it("offers the desktop download, routed to Settings > App & updates, only to an owner on a plain browser tab when its flag is on", async () => {
-    state.showDesktopDownloadCard = true;
-    state.isTauri = false;
-    let result = await alerts();
-    expect(result.current.find((a) => a.id === "desktop-download")?.actionRoute).toBe("/settings/app-updates");
-
-    state.isTauri = true;
-    result = await alerts();
-    expect(ids(result.current)).not.toContain("desktop-download");
-
-    state.isTauri = false;
-    state.isStandalonePwa = true;
-    result = await alerts();
-    expect(ids(result.current)).not.toContain("desktop-download");
-
-    state.isStandalonePwa = false;
-    state.role = "pharmacist";
-    result = await alerts();
-    expect(ids(result.current)).not.toContain("desktop-download");
-  });
-
-  it("warns about unsynced changes with the pending count", async () => {
-    state.syncQueueCount = 4;
-    const result = await alerts();
-    await waitFor(() => expect(ids(result.current)).toContain("pending-sync"));
-    expect(result.current.find((a) => a.id === "pending-sync")?.title).toBe(
-      "4 Changes Unsynced",
-    );
-  });
-
-  it("sends the unsynced-changes card to Data & sync, a page every owner can open", async () => {
-    state.syncQueueCount = 2;
-    const result = await alerts();
-    await waitFor(() => expect(ids(result.current)).toContain("pending-sync"));
-    expect(result.current.find((a) => a.id === "pending-sync")?.actionRoute).toBe("/settings/data-sync");
-  });
-
   it("sorts alerts critical first, then warning, then info", async () => {
-    state.storeProfile = {
-      name: "Pharma",
-      address: null,
-      phone: null,
-      email: null,
-      logo_url: null,
-      store_type: "supermarket",
-    };
-    const result = await alerts({ lowStock: 2, oversold: 1 });
+    state.showWidgetPrompt = true;
+    const result = await alerts({ owed: 2, oversold: 1 });
     const priorities = result.current.map((a) => a.priority);
     const weight = { critical: 3, warning: 2, info: 1, success: 0 } as const;
     expect(priorities.length).toBeGreaterThan(2);

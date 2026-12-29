@@ -33,12 +33,7 @@ describe("ActionCenterCard background", () => {
       "@/components/dashboard/dashboard-action-center"
     );
     const { container } = render(
-      <DashboardActionCenter
-        expiringCount={0}
-        lowStockCount={0}
-        missingExpiryCount={0}
-        oversoldCount={0}
-      />,
+      <DashboardActionCenter oversoldCount={0} />,
     );
     const card = container.querySelector('[data-slot="card"]');
     expect(card?.className).toMatch(/\bbg-card\b/);

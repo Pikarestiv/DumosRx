@@ -239,7 +239,12 @@ describe("dashboard redesign", () => {
     await waitFor(() => expect(card("Sales today").textContent).toContain("₦0"));
     expect(card("Sales today").textContent).toContain("No sales yet today");
     expect(await screen.findByText("Nothing needs you right now")).toBeTruthy();
-    expect(screen.getByText("Cash, transfer, card and credit show here after the first sale.")).toBeTruthy();
+    const paid = screen.getByRole("link", { name: /How customers paid/ });
+    expect(paid.className.split(" ")).not.toContain("hidden");
+    expect(within(paid).getByText("Fills in after your first sale")).toBeTruthy();
+    expect(within(paid).getAllByRole("term").map((dt) => dt.textContent)).toEqual(["Cash", "Transfer", "Card", "On credit"]);
+    expect(within(paid).getAllByRole("definition").map((dd) => dd.textContent)).toEqual(["₦0", "₦0", "₦0", "₦0"]);
+    expect(within(paid).queryByText("Yesterday")).toBeNull();
     await waitFor(() => expect(card("Stock value").textContent).toContain("₦0"));
     expect(document.body.textContent).not.toMatch(/NaN|undefined|Infinity/);
   });
@@ -247,11 +252,19 @@ describe("dashboard redesign", () => {
   it("shows yesterday's full day, sales and profit, before the first sale", async () => {
     sale("y1", "owner", "cash", 1000, local(2026, 12, 28, 10));
     line("ly1", "y1", "p-a", "Amoxil", 2, 500, 300);
-    sale("y2", "owner", "cash", 600, local(2026, 12, 28, 20));
+    sale("y2", "owner", "transfer", 600, local(2026, 12, 28, 20));
     line("ly2", "y2", "p-b", "Panadol", 1, 600, 200);
+    sale("old", "owner", "card", 5000, local(2026, 12, 27, 10));
     renderDashboard();
     await waitFor(() => expect(card("Sales today").textContent).toContain("Yesterday: ₦1,600"));
     await waitFor(() => expect(card("Profit today").textContent).toBe("Profit today₦0Yesterday: ₦800"));
+
+    const paid = screen.getByRole("link", { name: /How customers paid yesterday/ });
+    expect(paid.className.split(" ")).not.toContain("hidden");
+    expect(within(paid).getByText("Yesterday")).toBeTruthy();
+    expect(within(paid).getAllByRole("term").map((dt) => dt.textContent)).toEqual(["Cash", "Transfer"]);
+    expect(within(paid).getAllByRole("definition").map((dd) => dd.textContent)).toEqual(["₦1,000", "₦600"]);
+    expect(within(paid).getByRole("img").getAttribute("aria-label")).toBe("Yesterday: Cash 63%, Transfer 38%");
   });
 
   it("hides the decoration bars from screen readers and drops them once a figure reaches a million", async () => {
@@ -317,7 +330,7 @@ describe("dashboard redesign", () => {
     expect(screen.queryByText(/locked|upgrade/i)).toBeNull();
   });
 
-  it("tucks Finish setting up under the tip, above Recent activity on a phone, with no Action Center strip left", async () => {
+  it("tucks Finish setting up under the tip on a desktop and puts it last, below Recent activity, on a phone", async () => {
     renderDashboard();
     const slot = (name: string) => document.querySelector(`[data-slot="${name}"]`) as HTMLElement;
     const order = (name: string) => Number(slot(name).className.match(/(?:^| )order-(\d)/)?.[1]);
@@ -329,8 +342,7 @@ describe("dashboard redesign", () => {
     expect(slot("branches-today").nextElementSibling).toBe(slot("finish-setup"));
     expect(order("tip")).toBeLessThan(order("branches-today"));
     expect(order("branches-today")).toBeLessThan(order("recent-activity"));
-    expect(order("tip")).toBeLessThan(order("finish-setup"));
-    expect(order("finish-setup")).toBeLessThan(order("recent-activity"));
+    expect(order("recent-activity")).toBeLessThan(order("finish-setup"));
     expect(slot("action-center")).toBeNull();
     expect(screen.queryByText("Action Center")).toBeNull();
   });

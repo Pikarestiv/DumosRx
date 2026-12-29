@@ -13,7 +13,8 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     steps: [
       "Sales today is the same figure as Daily close: every sale today before refunds. Under it you see how far ahead or behind you are compared with yesterday at the same time, and the refunds or the average sale.",
       "Profit today and Stock value need 'View financial reports'. Profit leaves out items with no cost price and says how many, and before the first sale it shows yesterday's profit. Stock value is at cost; tap it for Inventory valuation.",
-      "How customers paid splits today's sales by cash, transfer, card and credit. A split payment counts under each method, so the parts add up to Sales today.",
+      "How customers paid splits today's sales by cash, transfer, card and credit. A split payment counts under each method, so the parts add up to Sales today. Before the first sale it shows yesterday's split, marked Yesterday.",
+      "Finish setting up lists what is left to do, such as business info and batches with no expiry date. The ✕ hides it for 7 days. If your goods never expire, turn off Expiry warning in Settings > Stock alerts and the expiry row goes for good.",
       "Needs attention lists, most urgent first: expired stock, online orders to pack (only while online), items you sell often that are out of stock, stock expiring soon (naming the product that expires first and the date) and items you sell often that are running low. Each row opens the list already filtered to those items.",
       "Quick actions are Scan, Add stock, Daily close, Reorder, Add expense and Reports. You only see the ones your role allows.",
       "Branches today appears when you run more than one branch and can view reports. Each branch shows today's sales and total in its own currency and when it last synced; your own branch is live from this device. Other branches' figures come from the cloud, so offline you see the last ones with the time they were fetched.",

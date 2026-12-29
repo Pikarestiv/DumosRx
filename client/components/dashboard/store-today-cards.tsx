@@ -106,7 +106,7 @@ export function StoreTodayCards({ today, currency }: { today: DashboardToday; cu
       {profit && <StockValueCard currency={currency} />}
       <PaymentSplitCard
         payments={loaded ? today.payments : null}
-        total={today.sales.gross}
+        yesterday={today.yesterdayPayments}
         href={DAILY_CLOSE_TODAY}
         format={money}
         className="col-span-2 lg:flex-[2_1_22rem]"

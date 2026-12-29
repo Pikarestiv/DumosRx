@@ -2,7 +2,7 @@ import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { readUserEntry, writeUserEntry } from "@/lib/utils/per-user-storage";
 
 const DAY_MS = 86_400_000;
-export const SETUP_HIDE_DAYS = 30;
+export const SETUP_HIDE_DAYS = 7;
 export const TRIAL_WARNING_DAYS = 7;
 
 export type SetupRow =
@@ -31,6 +31,7 @@ export interface SetupInputs {
   cloudLinked: boolean;
   staffCount: number | undefined;
   widgetPrompt: boolean;
+  tracksExpiry: boolean;
 }
 
 function trialEnd(trial: SetupInputs["trial"]): number | null {
@@ -69,7 +70,7 @@ export function buildSetupRows(input: SetupInputs): SetupRow[] {
 
   if (input.canManageSettings && now >= hiddenUntil) {
     if (input.profilePercentage < 100) rows.push({ id: "business-info", percentage: input.profilePercentage });
-    if (input.missingExpiryCount > 0) rows.push({ id: "expiry-dates", missing: input.missingExpiryCount });
+    if (input.tracksExpiry && input.missingExpiryCount > 0) rows.push({ id: "expiry-dates", missing: input.missingExpiryCount });
     if (!input.installed) rows.push({ id: "install" });
   }
 

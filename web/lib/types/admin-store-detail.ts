@@ -2,6 +2,17 @@ import type { AdminBillingTransaction } from "./admin";
 
 /** Payload of GET /admin/stores/{id}, the Store Details page's single-store
  * view. Kept out of admin.ts purely for that file's size budget. */
+export interface AdminStorefrontEntitlements {
+  allowed_presets: string[];
+  custom_accent_colour: boolean;
+  checkout_whatsapp: boolean;
+  checkout_transfer_mobile_money: boolean;
+  services_on_storefront: boolean;
+  visitor_language_switch: boolean;
+  owner_self_edit_look: boolean;
+  max_online_products: number | null;
+}
+
 export interface AdminStoreDetailOwner {
   id: string;
   name: string;
@@ -206,6 +217,13 @@ export interface AdminStoreDetail {
     branch_slug?: string | null;
     opening_hours?: Record<string, { open: string; close: string } | null> | null;
     logo_url?: string | null;
+    plan?: string;
+    entitlements?: AdminStorefrontEntitlements;
+    last_published_at?: string | null;
+    transfer_bank_name?: string | null;
+    transfer_account_number?: string | null;
+    transfer_account_name?: string | null;
+    transfer_note?: string | null;
   };
   payments: {
     paystack_connected: boolean;

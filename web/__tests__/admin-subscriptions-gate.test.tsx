@@ -46,8 +46,6 @@ vi.mock("@/lib/api/admin-hooks-subscriptions", () => ({
 
 // This test pins the gate, not the mutation plumbing.
 vi.mock("@/lib/api/admin-hooks-users", () => ({
-  useGrantUserTrialMutation: () => ({ mutate: vi.fn(), isPending: false }),
-  useActivateUserPlanMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useNotifyUserMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 

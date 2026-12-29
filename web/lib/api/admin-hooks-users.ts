@@ -1,6 +1,5 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "./client";
-import type { ActivatePlanInput } from "./admin-hooks-plan-schedule";
 import { useScopedKey } from "./query-scope";
 import type {
   AdminAccountType,
@@ -125,38 +124,6 @@ export const useUpdateReferralCodeMutation = () => {
       }),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["admin-my-referrals", variables.userId] });
-    },
-  });
-};
-
-export const useGrantUserTrialMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, plan, duration, endDate }: { id: string; plan: string; duration?: string; endDate?: string }) =>
-      webApiClient.request<unknown>(`admin/users/${id}/grant-trial`, {
-        method: "POST",
-        body: { plan, duration, end_date: endDate }
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
-    },
-  });
-};
-
-export const useActivateUserPlanMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, plan, billingCycle, amount, reference, rebateAmount, rebateReason, awardReferralReward, start }: { id: string } & ActivatePlanInput) =>
-      webApiClient.request<unknown>(`admin/users/${id}/activate-plan`, {
-        method: "POST",
-        body: { plan, billing_cycle: billingCycle, amount, reference, rebate_amount: rebateAmount, rebate_reason: rebateReason, award_referral_reward: awardReferralReward, start }
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-plan-schedule"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-revenue"] });
     },
   });
 };

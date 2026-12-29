@@ -236,4 +236,64 @@ describe("Change plan", () => {
     const second = await openChangePlan(user);
     expect(within(second).queryByRole("checkbox", { name: "Award referrer's reward" })).not.toBeInTheDocument();
   });
+  it("tells the admin the owner sees the rebate reason and blocks a rebate the server would refuse", async () => {
+    const user = userEvent.setup();
+    renderStores();
+    const dialog = await openChangePlan(user);
+    const rebate = within(dialog).getByLabelText("Rebate (₦, optional)");
+    const reason = within(dialog).getByLabelText("Rebate reason");
+
+    expect(reason).toHaveAccessibleDescription("The store owner sees this reason in their Billing history.");
+    expect(reason).toHaveAttribute("maxLength", "120");
+    await user.type(reason, "Referral discount");
+    expect(within(dialog).getByText("Enter the rebate amount, or clear the reason.")).toBeInTheDocument();
+    expect(confirmButton(dialog)).toBeDisabled();
+
+    await user.type(rebate, "10000000000");
+    expect(confirmButton(dialog)).toBeDisabled();
+    await user.clear(rebate);
+    await user.type(rebate, "0.001");
+    expect(confirmButton(dialog)).toBeDisabled();
+    expect(posted).toHaveLength(0);
+  });
+
+  it("leaves a zero rebate off the request", async () => {
+    const user = userEvent.setup();
+    renderStores();
+    const dialog = await openChangePlan(user);
+
+    await user.type(within(dialog).getByLabelText("Rebate (₦, optional)"), "0");
+    await user.click(confirmButton(dialog));
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    const body = (posted[0][1] as { body: Record<string, unknown> }).body;
+    expect(body.rebate_amount).toBeUndefined();
+    expect(body.rebate_reason).toBeUndefined();
+  });
+
+  it("names the referrer's reward, sends it only when ticked, and says why an account can't earn one", async () => {
+    const user = userEvent.setup();
+    renderStores();
+    const dialog = await openChangePlan(user);
+
+    expect(await within(dialog).findByText(/Ada Obi gets 10% of the amount paid/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("checkbox", { name: "Award referrer's reward" }));
+    await user.click(confirmButton(dialog));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0][1]).toMatchObject({ body: { award_referral_reward: true } });
+  });
+
+  it("disables the referrer's reward with the server's reason when the account has none", async () => {
+    const user = userEvent.setup();
+    const base = request.getMockImplementation();
+    request.mockImplementation(((url: string, options?: unknown) =>
+      url.endsWith("/referral-reward-preview")
+        ? Promise.resolve({ eligible: false, reason: "This account has no referrer.", referrer_name: null, reward_percentage: 10 })
+        : base?.(url, options as never)) as never);
+    renderStores();
+    const dialog = await openChangePlan(user);
+
+    expect(await within(dialog).findByText("This account has no referrer.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("checkbox", { name: "Award referrer's reward" })).toBeDisabled();
+  });
 });

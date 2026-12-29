@@ -26,6 +26,8 @@ export const CATALOG_STATUS_FILTERS = [
   "expired",
   "low_stock",
   "out_of_stock",
+  "sold_out_of_stock",
+  "sold_low_stock",
   "stock_owed",
   "missing_expiry",
   "possible_duplicates",

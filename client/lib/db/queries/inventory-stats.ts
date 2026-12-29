@@ -2,6 +2,8 @@ import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import type { FastMoverRow } from "@/lib/types/fast-mover";
+import { DEFAULT_EXPIRY_WARNING_DAYS } from "@/lib/utils/expiry-warning-days";
+import { dispensableQuantitySql, expiredBatchSql, expiringBatchSql, missingExpiryBatchSql } from "@/lib/db/queries/stock-attention-sql";
 
 export interface StockBatchStatsRow {
   total_products: number;
@@ -16,9 +18,8 @@ export interface StockBatchStatsRow {
   active_categories: number;
 }
 
-// Default 90, matching `expiry_warning_days INTEGER DEFAULT 90` in the schema and every UI caption/fallback.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-inventory-ts-L430
-export async function getStockBatchStats(expiryDays: number = 90) {
+export async function getStockBatchStats(expiryDays: number = DEFAULT_EXPIRY_WARNING_DAYS) {
   const storeId = getActiveStoreId();
   const result = await query<StockBatchStatsRow>(
     `SELECT
@@ -34,34 +35,19 @@ export async function getStockBatchStats(expiryDays: number = 90) {
       COUNT(DISTINCT p.category_id) as active_categories
     FROM products p
     LEFT JOIN (
-      SELECT product_id,
-        -- Only active, non-expired stock counts toward "on hand" for the
-        -- low/critical stock counts below — the sale path can't dispense an
-        -- expired or deactivated batch, so it shouldn't count as available
-        -- stock here either (see getBatchesForProduct).
-        SUM(CASE WHEN (is_active = 1 OR is_active IS NULL) AND (expiry_date IS NULL OR expiry_date = '' OR date(expiry_date) > date('now')) THEN quantity ELSE 0 END) as total_qty,
-        SUM(CASE WHEN expiry_date IS NOT NULL AND date(expiry_date) > date('now') AND date(expiry_date) <= date('now', '+' || ? || ' days') THEN 1 ELSE 0 END) as expiring_soon,
-        SUM(CASE WHEN expiry_date IS NOT NULL AND date(expiry_date) <= date('now') THEN 1 ELSE 0 END) as expired,
-        SUM(CASE WHEN (expiry_date IS NULL OR expiry_date = '') AND quantity > 0 THEN 1 ELSE 0 END) as missing_expiry,
-        SUM(quantity * cost_price) as total_value,
-        SUM(quantity) as total_quantity
-      FROM stock_batches
-      -- Scoped to the active store, not just to products of the active store:
-      -- filtering only products.store_id on the join let a batch attributed to
-      -- another store (or to a store_id-less legacy row) that hangs off one of
-      -- this store's products be summed into this store's valuation, on-hand
-      -- quantity, and expiry counts. fetchStockBatchReportData and
-      -- getBIMetrics's stock_batchValueData both scope stock_batches.store_id
-      -- directly (strict equality, no NULL fallback), so the three could
-      -- report different inventory values for the same store. The
-      -- _deleted predicate needs its own parentheses here, otherwise SQL
-      -- precedence turns this into
-      -- "_deleted = 0 OR (_deleted IS NULL AND store_id = ?)".
-      WHERE (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}
-      GROUP BY product_id
+      SELECT b.product_id,
+        SUM(${dispensableQuantitySql("b")}) as total_qty,
+        SUM(CASE WHEN ${expiringBatchSql("b", expiryDays)} THEN 1 ELSE 0 END) as expiring_soon,
+        SUM(CASE WHEN ${expiredBatchSql("b")} THEN 1 ELSE 0 END) as expired,
+        SUM(CASE WHEN ${missingExpiryBatchSql("b")} THEN 1 ELSE 0 END) as missing_expiry,
+        SUM(b.quantity * b.cost_price) as total_value,
+        SUM(b.quantity) as total_quantity
+      FROM stock_batches b
+      WHERE (b._deleted = 0 OR b._deleted IS NULL)${storeId ? " AND b.store_id = ?" : ""}
+      GROUP BY b.product_id
     ) sb ON p.id = sb.product_id
     WHERE (p._deleted = 0 OR p._deleted IS NULL)${storeId ? " AND p.store_id = ?" : ""}`,
-    storeId ? [expiryDays.toString(), storeId, storeId] : [expiryDays.toString()],
+    storeId ? [storeId, storeId] : [],
   );
   return result[0];
 }

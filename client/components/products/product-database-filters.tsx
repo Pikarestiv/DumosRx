@@ -1,6 +1,6 @@
 import { SearchInput } from "@/components/ui/search-input";
 import { FilterPill } from "@/components/ui/filter-pill";
-import { catalogStatusLabel } from "./catalog-status";
+import { catalogStatusLabel, type CatalogStatusCounts } from "./catalog-status";
 import { ProductActionsMenu } from "./product-actions-menu";
 import { useCategoryFilterOptions } from "./use-category-filter-options";
 import type { Product } from "./types";
@@ -14,9 +14,7 @@ interface ProductDatabaseFiltersProps {
   setStatusFilter: (val: string) => void;
   categories: string[];
   statuses: string[];
-  owedCount?: number;
-  duplicateCount?: number;
-  missingExpiryCount?: number;
+  statusCounts: CatalogStatusCounts;
   onManageCategories: () => void;
   onProductsChanged: () => void;
   // Currently-filtered product ids, so Export defaults to what's on screen — undef…
@@ -34,9 +32,7 @@ export function ProductDatabaseFilters({
   setStatusFilter,
   categories,
   statuses,
-  owedCount = 0,
-  duplicateCount = 0,
-  missingExpiryCount = 0,
+  statusCounts,
   onManageCategories,
   onProductsChanged,
   filteredProductIds,
@@ -74,7 +70,7 @@ export function ProductDatabaseFilters({
           onValueChange={setStatusFilter}
           options={statuses.map((s) => ({
             value: s,
-            label: catalogStatusLabel(s, { owed: owedCount, duplicates: duplicateCount, missingExpiry: missingExpiryCount }),
+            label: catalogStatusLabel(s, statusCounts),
           }))}
         />
       </div>

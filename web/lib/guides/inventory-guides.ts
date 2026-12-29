@@ -92,6 +92,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "Enter batch numbers and expiry dates whenever receiving supplier deliveries or adding stock.",
       "At checkout, the system automatically pulls from the earliest expiring batch on hand.",
       "Check the Expiry Watchlist under Inventory > Expiry to view products expiring within 30, 60, or 90 days.",
+      "In the Catalog, the Inventory filter's 'Expired' and 'Expiring Soon' list the products that still have stock in a batch past its date, or due within your expiry warning period (90 days unless you change it). Empty and deactivated batches are left out, and the counts beside each option match the list.",
       "Print or export near-expiry lists to run clearance promotions before stock reaches its expiration date.",
     ],
     proTip:

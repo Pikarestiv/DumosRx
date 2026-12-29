@@ -12,7 +12,7 @@ export interface MetricCardProps {
   icon?: React.ReactNode;
   /** Background and text color classes for the icon container, e.g. "bg-blue-50 text-blue-700" */
   iconBgClass?: string;
-  /** Extra classes for the value text (e.g. "text-amber-700 font-serif") */
+  /** Extra classes for the value text (e.g. "text-amber-700") */
   valueClassName?: string;
   /** Extra classes for the description text (e.g. "text-amber-700/70") */
   descriptionClassName?: string;

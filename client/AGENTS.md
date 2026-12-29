@@ -6478,6 +6478,15 @@ same tab session still gets its own fresh one-time retry.
 
 ## UI conventions worth knowing before changing shared components
 
+- **Headings and numbers are Inter; money uses tabular numerals** (2026-12-29,
+  dashboard and settings redesign briefs: "no screen shows a serif font").
+  `app/globals.css` maps `--font-serif` to the Inter stack in `@theme inline`,
+  so the ~70 legacy `font-serif` headings and figures render Inter without
+  touching each call site, and `body` carries `tabular-nums` so every amount
+  lines up in columns. Montserrat (`--font-heading`) was loaded but never used
+  and is gone. New code drops `font-serif` instead of adding it; `web/` keeps
+  its own typography (see `.agents/AGENTS.md` §6).
+
 - **Scroll areas that hold fields leave room for the focus ring; fields never
   get `mx-`/`px-` nudges for it** (2026-12-10). `overflow-y-auto` forces
   `overflow-x` to `auto`, so a scroll box clips anything past its padding

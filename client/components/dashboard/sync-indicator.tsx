@@ -25,7 +25,7 @@ export function SyncIndicator({
     setShowAuthModal,
     isImpersonating,
     handleManualSync,
-  } = useSyncIndicatorState({ runDaemon: variant !== "badge" });
+  } = useSyncIndicatorState();
 
   const sessionEnded = !!errorMessage && /unauthenticated|re-link/i.test(errorMessage);
   const summary = useSyncSummary({

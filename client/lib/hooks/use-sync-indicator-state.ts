@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { create } from "zustand";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getSyncQueueCount } from "@/lib/db/queries/setup";
@@ -29,11 +30,25 @@ const SYNC_OVERDUE_MS = 30 * 60 * 1000;
 
 export type SyncConnectionStatus = "online" | "offline" | "syncing" | "error";
 
+interface SyncRunState {
+  status: SyncConnectionStatus | null;
+  lastSync: string | null;
+  isSyncInProgress: boolean;
+  errorMessage: string | null;
+}
+
+export const INITIAL_SYNC_RUN_STATE: SyncRunState = { status: null, lastSync: null, isSyncInProgress: false, errorMessage: null };
+export const useSyncRunStore = create<SyncRunState>(() => INITIAL_SYNC_RUN_STATE);
+
+const setStatus = (status: SyncConnectionStatus) => useSyncRunStore.setState({ status });
+const setLastSync = (lastSync: string) => useSyncRunStore.setState({ lastSync });
+const setIsSyncInProgress = (isSyncInProgress: boolean) => useSyncRunStore.setState({ isSyncInProgress });
+const setErrorMessage = (errorMessage: string | null) => useSyncRunStore.setState({ errorMessage });
+
 export function useSyncQueueCount() {
   const { data, refetch } = useQuery({
     ...queryKeys.sync.queueCount(),
     queryFn: () => getSyncQueueCount(),
-    // Safety net only; the count is event-driven (listener below).
     refetchInterval: 30000,
   });
 
@@ -46,17 +61,13 @@ export function useSyncQueueCount() {
   return data || 0;
 }
 
-export function useSyncIndicatorState({ runDaemon = true }: { runDaemon?: boolean } = {}) {
+export function useSyncIndicatorState({ runDaemon = false }: { runDaemon?: boolean } = {}) {
   const hydrated = useHydrated();
-  const [observedStatus, setStatus] = useState<SyncConnectionStatus | null>(null);
-  const [observedLastSync, setLastSync] = useState<string | null>(null);
-  const [isSyncInProgress, setIsSyncInProgress] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { status: observedStatus, lastSync: observedLastSync, isSyncInProgress, errorMessage } = useSyncRunStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [observedIsLinked, setIsLinked] = useState<boolean | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const { storeProfile } = useStore();
-  // sync() enforces the same rule; this only makes the refusal visible.
   const { isImpersonating } = useAuth();
   const { isReadOnlyTab } = useDatabase();
   const pendingCount = useSyncQueueCount();
@@ -97,8 +108,6 @@ export function useSyncIndicatorState({ runDaemon = true }: { runDaemon?: boolea
     };
   }, []);
 
-  // `isUserInitiated` must stay false for every background caller — see
-  // client/AGENTS.md, "The sync indicator", and docs/FIXED_BUGS.md A-5.
   const runSync = useCallback(async (isUserInitiated: boolean) => {
     if (isImpersonating) {
       if (isUserInitiated) toast.info("Sync is disabled during an impersonated session.");
@@ -123,7 +132,6 @@ export function useSyncIndicatorState({ runDaemon = true }: { runDaemon?: boolea
         if (isUserInitiated) toast.success("Sync completed successfully");
       } else {
         const errorMsg = typeof result.error === 'string' ? result.error : "Sync failed";
-        // Another caller holds the mutex and reports its own outcome.
         if (errorMsg === SYNC_IN_PROGRESS_ERROR) return;
         if (!isUserInitiated && isExpectedPlanRestriction(errorMsg)) {
           setStatus("online");
@@ -157,8 +165,6 @@ export function useSyncIndicatorState({ runDaemon = true }: { runDaemon?: boolea
 
   const handleManualSync = useCallback(() => runSync(true), [runSync]);
 
-  // Background auto-sync daemon: instant mode when auto_sync_interval is 0,
-  // otherwise an N-minute poll (client/AGENTS.md, "The sync indicator").
   useEffect(() => {
     let autoSyncIntervalTimer: NodeJS.Timeout | null = null;
     let debounceTimer: NodeJS.Timeout | null = null;
@@ -181,13 +187,9 @@ export function useSyncIndicatorState({ runDaemon = true }: { runDaemon?: boolea
         };
 
         unsubscribe = addSyncQueueChangeListener((tables) => {
-          // audit_logs-only churn is telemetry; it rides the next real sync.
-          // See client/AGENTS.md "The sync indicator" for the full rationale.
           const triggerWorthy = tables.filter((t) => t !== "audit_logs");
           if (triggerWorthy.length === 0) return;
 
-          // A crash-report-only batch also rides the next real sync rather than triggering its own; user-submitted feedback still tr…
-          // Rationale: docs/CLIENT_COMMENTS.md#line-components-dashboard-sync-indicator-tsx-L212
           if (triggerWorthy.every((t) => t === CRASH_REPORT_TABLE)) {
             void hasPendingNonCrashFeedback().then((userSubmitted) => {
               if (userSubmitted) scheduleInstantSync();

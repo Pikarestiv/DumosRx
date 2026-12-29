@@ -79,7 +79,9 @@ describe("SyncIndicator during an impersonated session", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const { useSyncRunStore, INITIAL_SYNC_RUN_STATE } = await import("@/lib/hooks/use-sync-indicator-state");
+    useSyncRunStore.setState(INITIAL_SYNC_RUN_STATE);
     vi.useFakeTimers();
     mockSync.mockClear();
     toastInfo.mockClear();
@@ -102,9 +104,10 @@ describe("SyncIndicator during an impersonated session", () => {
     const { SyncIndicator } = await import(
       "@/components/dashboard/sync-indicator"
     );
+    const { AutoSyncDaemon } = await import("@/components/dashboard/auto-sync-daemon");
     root = createRoot(container);
     await act(() => {
-      root.render(React.createElement(SyncIndicator, { collapsed: false }));
+      root.render([React.createElement(AutoSyncDaemon, { key: "daemon" }), React.createElement(SyncIndicator, { key: "indicator", collapsed: false })]);
     });
   }
 

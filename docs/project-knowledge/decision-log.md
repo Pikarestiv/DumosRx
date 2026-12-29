@@ -285,3 +285,9 @@ Significant product, business, operational, and architectural decisions. Link to
 - **Status:** Implemented on `feat/owner-pin-reset`, not yet merged
 - **Decision:** "Forgot PIN?" on a `store_owner`'s lock screen asks for their DumosRx email and password and a new PIN, saves it through `POST /profile/set-pin` using a throwaway sign-in that is logged out at once, then updates that user's local hash and signs them in. The device's token, cloud link, branch and data are never touched, and the signed-in account must be the selected profile. It needs internet; normal unlock stays offline. Other roles still ask an admin (Settings > Staff), including admin-role staff with a password: they have an owner who can do it. Wrong passwords have their own counter.
 - **Canonical Docs:** `client/AGENTS.md` ("Owner PIN reset from the lock screen"), `laravel-server/AGENTS.md` ("`POST /profile/set-pin`: the owner's forgotten-PIN reset").
+
+### DEC-038 — The auto-sync daemon lives in the dashboard layout, and the sidebar pill stays until that has been live
+- **Date:** 2026-12-29
+- **Status:** Implemented on `refactor/auto-sync-daemon-in-layout`, not yet merged
+- **Decision:** step 1 of the dashboard redesign's sync work (brief section 2). Exactly one auto-sync daemon runs, from `<AutoSyncDaemon />` mounted once in `DashboardLayout`; every sync indicator only displays and runs Sync now, and their run state is one shared store. Nothing visible changes, except that settings pages now auto-sync too (they mounted no indicator before) and a phone runs one daemon instead of up to three. Step 2 (the header sync button on every page) and step 3 (removing the sidebar pill) are separate changes, and step 3 must wait until this has been live without problems.
+- **Canonical Docs:** `client/AGENTS.md` ("The sync indicator").

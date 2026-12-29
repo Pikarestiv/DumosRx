@@ -87,7 +87,9 @@ describe("SyncIndicator instant sync (auto_sync_interval === 0)", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const { useSyncRunStore, INITIAL_SYNC_RUN_STATE } = await import("@/lib/hooks/use-sync-indicator-state");
+    useSyncRunStore.setState(INITIAL_SYNC_RUN_STATE);
     vi.useFakeTimers();
     mockSync.mockClear();
     hasPendingNonCrashFeedbackMock.mockClear();
@@ -113,9 +115,10 @@ describe("SyncIndicator instant sync (auto_sync_interval === 0)", () => {
     const { SyncIndicator } = await import(
       "@/components/dashboard/sync-indicator"
     );
+    const { AutoSyncDaemon } = await import("@/components/dashboard/auto-sync-daemon");
     root = createRoot(container);
     await act(() => {
-      root.render(React.createElement(SyncIndicator, { collapsed: false }));
+      root.render([React.createElement(AutoSyncDaemon, { key: "daemon" }), React.createElement(SyncIndicator, { key: "indicator", collapsed: false })]);
     });
   }
 
@@ -241,9 +244,10 @@ describe("SyncIndicator instant sync (auto_sync_interval === 0)", () => {
     const { SyncIndicator } = await import(
       "@/components/dashboard/sync-indicator"
     );
+    const { AutoSyncDaemon } = await import("@/components/dashboard/auto-sync-daemon");
     mockStoreProfile = { auto_sync_enabled: 1, auto_sync_interval: 10 };
     await act(() => {
-      root.render(React.createElement(SyncIndicator, { collapsed: false }));
+      root.render([React.createElement(AutoSyncDaemon, { key: "daemon" }), React.createElement(SyncIndicator, { key: "indicator", collapsed: false })]);
     });
 
     // Old instant-mode listener torn down when switching modes.

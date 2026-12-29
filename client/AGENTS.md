@@ -2080,6 +2080,35 @@ The state, `runSync` and the auto-sync daemon live in
 table is `components/dashboard/sync-indicator-status-config.tsx`. The
 component itself only renders.
 
+- **One daemon, owned by the layout (2026-12-29, DEC-038).** Only
+  `<AutoSyncDaemon />` (`components/dashboard/auto-sync-daemon.tsx`) calls
+  `useSyncIndicatorState({ runDaemon: true })`, and `DashboardLayout` mounts it
+  once, outside the lock-screen unmount of the page, so auto-sync runs on every
+  dashboard route (settings and POS included), with the sidebar open, collapsed
+  or hidden, on phones, and behind the lock screen. `runDaemon` defaults to
+  `false`, so every `SyncIndicator` (sidebar pill, phone header badge, More
+  drawer pill, POS badge) only displays and runs Sync now. Before this the
+  daemon ran in every non-badge indicator: the sidebar pill (also mounted,
+  CSS-hidden, on phones), the phone header badge and the open More drawer, so a
+  phone ran up to three, and settings pages ran none. The login page is outside
+  the layout and runs none, as before. The daemon renders the `AuthModal` a
+  background sync opens on a 401. Separate from it, `use-store-background-sync.ts`
+  still syncs once on store-context mount and on `online`; the engine's mutex
+  (`SYNC_IN_PROGRESS_ERROR`) keeps any overlap single-flight.
+- **Run state is shared.** `status`, `lastSync`, `isSyncInProgress` and
+  `errorMessage` live in the `useSyncRunStore` zustand store in the same file,
+  so a background sync's failure, which now runs in the daemon rather than in
+  the pill, still turns every indicator to "Can't reach cloud", and a manual
+  sync from one surface shows on the others. `showAuthModal` stays per
+  instance so one 401 opens one dialog. Tests that mount indicators reset it
+  with `useSyncRunStore.setState(INITIAL_SYNC_RUN_STATE)`.
+- `isImpersonating` is read only to make `sync()`'s own refusal visible (a
+  toast on a click, "Sync off" on the indicators).
+- A change batch that is **only crash reports** (`CRASH_REPORT_TABLE`) rides
+  the next real sync; user-submitted feedback in the same table still triggers
+  one (`hasPendingNonCrashFeedback`, rationale in
+  `docs/CLIENT_COMMENTS.md#line-components-dashboard-sync-indicator-tsx-L212`).
+
 
 - `isUserInitiated` is the one thing that makes a sync "manual", and it
   travels all the way to `getPendingSyncItems()` and the server. The

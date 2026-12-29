@@ -18,6 +18,9 @@
   RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}.html -f
   RewriteRule ^(.*)$ /$1.html [L]
 
+  # Static export cannot prerender arbitrary slugs; /start reads the slug from the path.
+  RewriteRule ^start/[a-z0-9-]+$ /start.html [L]
+
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteCond %{REQUEST_FILENAME} !-l

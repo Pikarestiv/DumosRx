@@ -84,6 +84,32 @@ no real business data, so the link is reusable and never expires.
 - **The key never reaches clients through sync.** It is in `Store::$hidden`
   (sync pull serialises with `toArray()`) and in
   `PushPayloadNormalizer::STORE_SYNC_FORBIDDEN_FIELDS`.
+- **Memorable slug links (non-production only, 2026-12-29).** A demo store
+  can also carry `stores.demo_slug`, so `{app}/start/demo-pharmacy` signs in
+  like the key link. Store Fleet row menu, "Set Memorable Demo Link"
+  (hidden while the panel talks to the production API), posts `{ slug }` to
+  the same `POST /admin/stores/{id}/demo-link`; an empty slug clears it.
+  Slugs are 3-40 lowercase letters, digits and single inner hyphens, unique
+  across stores. Each change writes an `ADMIN_DEMO_SLUG_CHANGED` row.
+  Regenerating the key leaves the slug alone; unticking demo clears both.
+  `POST /auth/demo-link/consume` and `/peek` take `{ slug }` in place of
+  `{ key }`. The server honours a slug only when it is not running in
+  production, the store is `is_demo` and it has an owner. Every other case,
+  and every slug on production, gets the key path's uniform 404. Setting a
+  slug on production is refused with a 422. Requests that carry a slug are
+  limited to 10 a minute per IP (`demo-slug` limiter) to slow guessing. Why
+  dev-only: a slug is guessable, so it has none of the key's secrecy, which
+  is acceptable only where the data is fake (decision DEC-035 in
+  `docs/project-knowledge/decision-log.md`). Hidden from sync and
+  push-forbidden exactly like the key. The client has no
+  `app/start/[slug]` page because the static export cannot prerender
+  arbitrary slugs: `client/public/.htaccess` serves `/start.html` for
+  `/start/<slug>` and the page reads the slug from the path (see
+  `client/AGENTS.md`, "Sign-in links").
+- **Which stores qualify.** Only stores someone flagged `is_demo` (super
+  admin "Mark as Demo", or the demo checkbox when an admin registers a
+  store). `is_demo` defaults to false and no seeder or registration path
+  sets it, so ordinary dev accounts are not demo stores until flagged.
 - **Why `/start` does not reuse the `/auth/callback` path.** The handoff
   callback calls `loginFromHandoff()`, which marks the session as an
   impersonation, and an impersonated session never syncs. On a fresh browser

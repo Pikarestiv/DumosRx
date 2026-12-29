@@ -81,7 +81,7 @@ class Store extends Model
         'paystack_account_number_last4',
     ];
 
-    protected $hidden = ['demo_access_key'];
+    protected $hidden = ['demo_access_key', 'demo_slug'];
 
     protected $casts = [
         'enabled_payment_methods' => JsonList::class,

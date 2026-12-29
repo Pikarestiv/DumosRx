@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, type SignInLinkCredential } from "@/lib/api/client";
 import { useAuth } from "@/lib/context/auth-context";
 import { setActiveStoreId } from "@/lib/db/core";
 import { getLocalStores } from "@/lib/db/queries/setup";
@@ -18,16 +18,21 @@ export const SIGN_IN_LINK_LOAD_FAILED =
   "We could not load the store. Check your internet connection and ask for a new link if this one no longer works.";
 
 export interface PendingStoreSwitch {
-  key: string;
+  credential: SignInLinkCredential;
   currentStoreName: string;
   targetStoreName: string;
 }
 
-function readLinkKey(): string | null {
-  return new URLSearchParams(window.location.hash.replace(/^#/, "")).get("key");
+const DEMO_SLUG_PATH = /^\/start\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
+
+function readLinkCredential(): SignInLinkCredential | null {
+  const slug = DEMO_SLUG_PATH.exec(window.location.pathname)?.[1];
+  if (slug) return { slug };
+  const key = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("key");
+  return key ? { key } : null;
 }
 
-/** Signs a browser into a store from a demo or one-time sign-in link by running the cloud-restore onboarding path with the link's owner token. See docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links. */
+/** Signs a browser into a store from a demo link (`#key=` or a dev-only `/start/<slug>`) or a one-time sign-in link by running the cloud-restore onboarding path with the link's owner token. See docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links. */
 export function useSignInLink() {
   const router = useRouter();
   const { login, linkWithToken } = useAuth();
@@ -47,8 +52,8 @@ export function useSignInLink() {
     onNoLocalAccounts: () => {},
   });
 
-  const signIn = async (key: string) => {
-    const session = await apiClient.consumeDemoLink(key).catch(() => null);
+  const signIn = async (credential: SignInLinkCredential) => {
+    const session = await apiClient.consumeDemoLink(credential).catch(() => null);
     if (!session) return setError(SIGN_IN_LINK_INVALID);
 
     linkWithToken(session.token);
@@ -62,23 +67,23 @@ export function useSignInLink() {
     hasRun.current = true;
 
     const inApp = isInAppBrowser(navigator.userAgent);
-    const key = inApp ? null : readLinkKey();
+    const credential = inApp ? null : readLinkCredential();
     if (!inApp) window.history.replaceState({}, "", window.location.pathname);
 
     void (async () => {
       if (inApp) return setInAppBrowser(true);
-      if (!key) return setError(SIGN_IN_LINK_INVALID);
+      if (!credential) return setError(SIGN_IN_LINK_INVALID);
 
-      const target = await apiClient.peekDemoLink(key).catch(() => null);
+      const target = await apiClient.peekDemoLink(credential).catch(() => null);
       if (!target) return setError(SIGN_IN_LINK_INVALID);
 
       const localStores = await getLocalStores();
       const otherStore = localStores.find((store) => store.id !== target.store_id);
       if (otherStore) {
-        return setPendingSwitch({ key, currentStoreName: otherStore.name, targetStoreName: target.store_name });
+        return setPendingSwitch({ credential, currentStoreName: otherStore.name, targetStoreName: target.store_name });
       }
 
-      await signIn(key);
+      await signIn(credential);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -86,7 +91,7 @@ export function useSignInLink() {
   const confirmSwitch = async () => {
     if (!pendingSwitch) return;
     switchConfirmed.current = true;
-    const { key } = pendingSwitch;
+    const { credential } = pendingSwitch;
     setPendingSwitch(null);
     try {
       await clearPreviousStoreFromDevice();
@@ -94,7 +99,7 @@ export function useSignInLink() {
       console.error("Clearing the previous store failed", err);
       return setError(SIGN_IN_LINK_LOAD_FAILED);
     }
-    await signIn(key);
+    await signIn(credential);
   };
 
   const cancelSwitch = () => {

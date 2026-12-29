@@ -1171,6 +1171,13 @@ is the only place that mapping belongs.
   both hooks; for a demo link it downgrades the success toast to a warning
   rather than blocking. Both handlers are optional on `StoreRowActionHandlers`,
   like `handleOpenRelinkCode`. Full design: `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
+  "Set Memorable Demo Link" (`handleSetDemoSlug`, also optional) opens
+  `components/admin/stores/demo-slug-dialog.tsx`, prefilled from the row's
+  `demo_slug`; saving posts `{ regenerate: false, slug }` (empty clears it),
+  invalidates `admin-stores` and copies `getAppURL() + "/start/" + slug`.
+  `useStoreDemoLink().requestSlug` is `undefined` when `isProductionApi()`
+  (`lib/app-url-environment.ts`), so the item is hidden against production;
+  the server refuses there anyway.
 - **One-time onboarding links (2026-12-04)**: for non-demo stores the same
   menu offers "Generate One-Time Sign-in Link (30 min)"
   (`handleCopyOnboardingLink` → `useStoreDemoLink().copyOnboardingLink` →

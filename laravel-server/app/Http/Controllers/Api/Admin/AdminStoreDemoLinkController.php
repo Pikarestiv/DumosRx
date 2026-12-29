@@ -5,41 +5,59 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Models\Store;
 use App\Services\DemoLinkService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
 
 class AdminStoreDemoLinkController extends AdminBaseController
 {
     #[OA\Post(
         path: '/admin/stores/{id}/demo-link',
-        summary: 'Get (or rotate) the permanent demo login link key for a demo store',
-        description: "Lazily creates the store's demo_access_key and returns it; repeat calls return the same key unless regenerate is true. The admin panel builds {app}/demo#key=... from it, and anyone opening that link is signed in as the store owner via /auth/demo-link/consume. Only stores flagged is_demo qualify.",
+        summary: 'Get (or rotate) the permanent demo login link key for a demo store, and optionally set its memorable slug',
+        description: "Lazily creates the store's demo_access_key and returns it with the store's demo_slug; repeat calls return the same key unless regenerate is true, and regenerating never changes the slug. Passing slug sets it (null or empty clears it); a slug is refused with a 422 on production servers. The admin panel builds {app}/start#key=... or {app}/start/{slug} from it, and anyone opening that link is signed in as the store owner via /auth/demo-link/consume. Only stores flagged is_demo qualify.",
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', description: 'Store ID', required: true, schema: new OA\Schema(type: 'string'))],
         requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(
-            properties: [new OA\Property(property: 'regenerate', type: 'boolean', description: 'Rotate the key; the previous link stops working')],
+            properties: [
+                new OA\Property(property: 'regenerate', type: 'boolean', description: 'Rotate the key; the previous link stops working'),
+                new OA\Property(property: 'slug', type: 'string', nullable: true, description: 'Memorable slug: 3-40 lowercase letters, digits and single hyphens, unique; null clears it. Non-production only'),
+            ],
         )),
         responses: [
             new OA\Response(response: 200, description: 'Key returned', content: new OA\JsonContent(
-                properties: [new OA\Property(property: 'key', type: 'string')]
+                properties: [
+                    new OA\Property(property: 'key', type: 'string'),
+                    new OA\Property(property: 'slug', type: 'string', nullable: true),
+                ]
             )),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the impersonate_store permission'),
             new OA\Response(response: 404, description: 'Store not found'),
-            new OA\Response(response: 422, description: 'Store is not a demo store'),
+            new OA\Response(response: 422, description: 'Store is not a demo store, invalid or taken slug, or slug sent to a production server'),
         ],
     )]
     public function generate(Request $request, string $id, DemoLinkService $demoLinks)
     {
-        $validated = $request->validate(['regenerate' => 'sometimes|boolean']);
+        if ($request->exists('slug') && app()->isProduction()) {
+            return response()->json(['message' => 'Memorable demo links are only available on non-production servers.'], 422);
+        }
+
+        $validated = $request->validate([
+            'regenerate' => 'sometimes|boolean',
+            'slug' => ['sometimes', 'nullable', 'string', 'min:3', 'max:40', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::unique('stores', 'demo_slug')->ignore($id)],
+        ]);
         $store = Store::findOrFail($id);
 
         if (! $store->is_demo) {
             return response()->json(['message' => 'Demo links are only available for demo stores.'], 422);
         }
 
+        if (array_key_exists('slug', $validated)) {
+            $demoLinks->setSlug($store, $request->user(), $validated['slug']);
+        }
+
         $key = $demoLinks->issueKey($store, $request->user(), (bool) ($validated['regenerate'] ?? false));
 
-        return response()->json(['key' => $key]);
+        return response()->json(['key' => $key, 'slug' => $store->demo_slug]);
     }
 
     #[OA\Post(

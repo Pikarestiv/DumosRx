@@ -11,6 +11,7 @@ import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-pla
 import { EndTrialDialog } from "@/components/admin/end-trial-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StoreRelinkCodeDialog } from "@/components/admin/stores/store-relink-code-dialog";
+import { DemoSlugDialog } from "@/components/admin/stores/demo-slug-dialog";
 import type { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
 import type { useStoreImpersonation } from "@/hooks/use-store-impersonation";
 import type { useStoreDemoLink } from "@/hooks/use-store-demo-link";
@@ -152,6 +153,15 @@ export function StoreDialogHost({
         confirmLabel="Regenerate"
         variant="destructive"
         onConfirm={demoLink.confirmRegenerate}
+      />
+
+      <DemoSlugDialog
+        store={demoLink.slugTarget}
+        isPending={demoLink.slugPending}
+        onOpenChange={(open) => {
+          if (!open) demoLink.clearSlugTarget();
+        }}
+        onSave={demoLink.saveSlug}
       />
     </>
   );

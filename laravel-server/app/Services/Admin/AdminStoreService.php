@@ -189,6 +189,7 @@ class AdminStoreService
                     'stores' => 1,
                     'date' => $store->created_at->format('M d, Y'),
                     'is_demo' => (bool) $store->is_demo,
+                    'demo_slug' => $store->demo_slug,
                     'device_id' => $store->device_id,
                     'device_label' => $this->storeRowLabel($deviceLabels, $store),
                     'is_archived' => $store->deleted_at !== null,
@@ -394,6 +395,7 @@ class AdminStoreService
             $store->is_demo = $isDemo;
             if (! $isDemo) {
                 $store->demo_access_key = null;
+                $store->demo_slug = null;
             }
             $store->save();
 

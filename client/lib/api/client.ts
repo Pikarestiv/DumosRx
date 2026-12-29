@@ -5,6 +5,8 @@ import type { SyncChange } from "@/lib/types/sync";
 import type { CurrentUser, Session } from "@/lib/types/user";
 import { getDeviceId } from "@/lib/utils/device-id";
 
+export type SignInLinkCredential = { key: string } | { slug: string };
+
 class ApiClient extends CatalogApiClient {
   // Auth endpoints
   async login(email: string, password: string) {
@@ -134,7 +136,7 @@ class ApiClient extends CatalogApiClient {
     });
   }
 
-  async consumeDemoLink(key: string) {
+  async consumeDemoLink(credential: SignInLinkCredential) {
     return this.request<{
       token: string;
       store_id: string;
@@ -142,14 +144,14 @@ class ApiClient extends CatalogApiClient {
     }>("/auth/demo-link/consume", {
       method: "POST",
       headers: syncHeaders(),
-      body: JSON.stringify({ key }),
+      body: JSON.stringify(credential),
     });
   }
 
-  async peekDemoLink(key: string) {
+  async peekDemoLink(credential: SignInLinkCredential) {
     return this.request<{ store_id: string; store_name: string }>("/auth/demo-link/peek", {
       method: "POST",
-      body: JSON.stringify({ key }),
+      body: JSON.stringify(credential),
     });
   }
 

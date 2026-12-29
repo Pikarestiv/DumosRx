@@ -60,6 +60,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by($request->ip());
         });
 
+        RateLimiter::for('demo-slug', function (Request $request) {
+            return $request->has('slug') ? Limit::perMinute(10)->by($request->ip()) : Limit::none();
+        });
+
         // On-till admin inspection login. The IP-bound keys are the real
         // limit, because device_id is attacker-controlled and rotating it
         // would otherwise defeat one entirely. The email key is deliberately

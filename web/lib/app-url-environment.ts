@@ -2,7 +2,9 @@ import { getBaseURL } from "@/lib/api/base-client";
 import { getAppURL, PRODUCTION_APP_URL } from "@/lib/constants";
 import { getCurrentEnvironmentName } from "@/components/ui/server-selector";
 
-const canonical = (url: string) => url.trim().replace(/\/+$/, "");
+export const isProductionApi = () => getCurrentEnvironmentName(getBaseURL()) === "Production Server";
+
+const canonical =(url: string) => url.trim().replace(/\/+$/, "");
 
 /** A non-production API session whose app links resolve to the production app. See docs/ADMIN_IMPERSONATION.md. */
 export function appUrlEnvironmentMismatch(): { apiEnv: string; appUrl: string } | null {

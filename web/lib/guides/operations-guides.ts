@@ -16,6 +16,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "How customers paid splits today's sales by cash, transfer, card and credit. A split payment counts under each method, so the parts add up to Sales today.",
       "Needs attention lists, most urgent first: expired stock, online orders to pack (only while online), items you sell often that are out of stock, stock expiring soon and items you sell often that are running low. Each row opens the list already filtered to those items.",
       "Quick actions are Scan, Add stock, Daily close, Reorder, Add expense and Reports. You only see the ones your role allows.",
+      "Branches today appears when you run more than one branch and can view reports. Each branch shows today's sales and total in its own currency and when it last synced; your own branch is live from this device. Other branches' figures come from the cloud, so offline you see the last ones with the time they were fetched.",
       "Sales staff see only their own sales, the cash they took and what they paid out, a To do list with online orders and the shop's parked sales, and a Daily close card that opens their own day.",
     ],
     proTip:

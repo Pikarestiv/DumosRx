@@ -58,3 +58,17 @@ export interface WidgetSnapshotResponse {
   };
   stores: WidgetSnapshotStoreEntry[];
 }
+
+export interface BranchTodayEntry {
+  store_id: string;
+  name: string;
+  currency: string;
+  sales_count: number;
+  gross_sales: number;
+  last_sync_at: string | null;
+}
+
+export interface BranchesTodayResponse {
+  branches: BranchTodayEntry[];
+  total_branches: number;
+}

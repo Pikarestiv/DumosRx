@@ -32,6 +32,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { getOnlineOrders: state.getOnli
 vi.mock("@/components/dashboard/did-you-know-card", () => ({ DidYouKnowCard: () => <aside>Tip slot</aside> }));
 vi.mock("@/components/dashboard/dashboard-recent-activity-slot", () => ({ DashboardRecentActivitySlot: () => <aside>Activity slot</aside> }));
 vi.mock("@/components/dashboard/dashboard-setup-card", () => ({ DashboardSetupCard: () => <aside>Setup slot</aside> }));
+vi.mock("@/components/dashboard/dashboard-branches-today", () => ({ DashboardBranchesToday: () => <aside>Branches slot</aside> }));
 vi.mock("@/components/dashboard/dashboard-action-center-slot", () => ({ DashboardActionCenterSlot: () => <aside>Alerts slot</aside> }));
 
 const STORE = "store-a";
@@ -321,7 +322,10 @@ describe("dashboard redesign", () => {
 
     expect(within(slot("finish-setup")).getByText("Setup slot")).toBeTruthy();
     expect(slot("finish-setup").parentElement).toBe(rightColumn);
-    expect(slot("tip").nextElementSibling).toBe(slot("finish-setup"));
+    expect(slot("tip").nextElementSibling).toBe(slot("branches-today"));
+    expect(slot("branches-today").nextElementSibling).toBe(slot("finish-setup"));
+    expect(order("tip")).toBeLessThan(order("branches-today"));
+    expect(order("branches-today")).toBeLessThan(order("recent-activity"));
     expect(order("tip")).toBeLessThan(order("finish-setup"));
     expect(order("finish-setup")).toBeLessThan(order("recent-activity"));
   });

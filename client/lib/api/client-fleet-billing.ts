@@ -1,5 +1,12 @@
 import { OnlineOrdersApiClient } from "./client-online-orders";
-import type { StoreOption, FleetStore, FleetStorePayload, FleetStats, WidgetSnapshotResponse } from "@/lib/types/store";
+import type {
+  StoreOption,
+  FleetStore,
+  FleetStorePayload,
+  FleetStats,
+  WidgetSnapshotResponse,
+  BranchesTodayResponse,
+} from "@/lib/types/store";
 import type {
   SubscriptionStatus,
   PaymentPayload,
@@ -74,6 +81,10 @@ export class FleetBillingApiClient extends OnlineOrdersApiClient {
 
   async getWidgetSnapshot() {
     return this.request<WidgetSnapshotResponse>("/dashboard/widget-snapshot");
+  }
+
+  async getBranchesToday() {
+    return this.request<BranchesTodayResponse>("/dashboard/branches-today");
   }
 
   async getAccountManager() {

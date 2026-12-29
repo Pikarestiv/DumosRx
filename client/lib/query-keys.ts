@@ -265,6 +265,7 @@ export const queryKeys = {
     // Remote API data, not a local table.
     stats: () => resource(["fleetStats"] as const, []),
     widgetSnapshot: () => resource(["widgetSnapshot"] as const, []),
+    branchesToday: (userId: string) => resource(["branchesToday", userId] as const, []),
   },
   storefrontSettings: {
     // Remote API data, not a local table.

@@ -1125,6 +1125,21 @@ match (the store's staff or its owner) only for rows synced before that
 column existed, which `Store::sales()` alone would miss for every
 owner-rung sale.
 
+## `GET /dashboard/branches-today` (2026-12-29, DEC-068)
+
+The till dashboard's "Branches today" card. `BranchesTodayController` (thin) refuses with 403 unless `OnlineOrderActor::holds($user, 'view_reports')` (owner and admin roles pass; otherwise the permission group decides, the same way the client's `hasPermission` does), then `BranchesTodayService::forUser()` answers:
+
+```json
+{ "branches": [{ "store_id": "…", "name": "Lagos", "currency": "NGN", "sales_count": 34, "gross_sales": 86450.0, "last_sync_at": "2026-12-29T13:41:07Z" }], "total_branches": 2 }
+```
+
+- **Which branches.** `SyncOwnershipResolver::resolveOwnershipIdentity()`, the sync pull's scope and so the till's store switcher: an owner gets every store they own (soft-deleted ones drop out), anyone else the one `store_id` they work at. Another account's stores can never appear. At most `MAX_BRANCHES` (50) rows, ordered by name; `total_branches` is the real count.
+- **Which sales.** Daily close's gross: `Sale` through Eloquent (voided rows excluded by `SoftDeletes`), `transaction_date` inside each store's own local day (`Store::localDayRangeUtc()`, from `stores.timezone`, never MySQL `NOW()`), `COUNT(*)` and `SUM(total_amount)`, with **no** `payment_status` filter, so refunded and pending credit sales count as on Daily close. All branches are read in one grouped query (an `OR` of per-store day ranges, `GROUP BY store_id`); `sales (store_id, transaction_date)` is indexed for it (`2026_12_29_000002`).
+- **Currency.** The store's ISO code (`stores.currency`, `NGN` when blank); no symbol is formatted server-side, and no combined total is returned.
+- **`last_sync_at`.** `stores.last_sync_at`, stamped by `SyncActivityRecorder::touchStoreLastSyncAt()` when a push for that store commits; ISO-8601 UTC with `Z`, `null` before the first push.
+
+Pinned by `tests/Feature/DashboardBranchesTodayTest.php`. Don't reuse `/dashboard/stats` for this: its per-store `sales` is all-time, a string with `₦` baked in, and has no count.
+
 ## Admin auth architecture (redesigned 2026-08-26)
 
 `web/`'s platform admin panel keeps its access token in JS memory only

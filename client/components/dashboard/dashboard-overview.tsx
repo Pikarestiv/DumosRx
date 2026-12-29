@@ -5,6 +5,7 @@ import { STOCK_ATTENTION_PERMISSIONS } from "@/lib/hooks/use-dashboard-attention
 import { useDashboardToday } from "@/lib/hooks/use-dashboard-today";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { DashboardActionCenterSlot } from "./dashboard-action-center-slot";
+import { DashboardBranchesToday } from "./dashboard-branches-today";
 import { DashboardNeedsAttention } from "./dashboard-needs-attention";
 import { DashboardQuickActions } from "./dashboard-quick-actions";
 import { DashboardRecentActivitySlot } from "./dashboard-recent-activity-slot";
@@ -30,6 +31,9 @@ function StoreDashboard() {
         <DashboardQuickActions className="order-2 lg:order-none" />
         <div data-slot="tip" className="order-3 min-w-0 lg:order-none">
           <DidYouKnowCard />
+        </div>
+        <div data-slot="branches-today" className="order-4 min-w-0 empty:hidden lg:order-none">
+          <DashboardBranchesToday />
         </div>
         <div data-slot="finish-setup" className="order-4 min-w-0 empty:hidden lg:order-none">
           <DashboardSetupCard />

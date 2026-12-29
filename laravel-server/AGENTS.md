@@ -739,6 +739,21 @@ them:
   Only a super_admin reaches the endpoint at all (`role:super_admin` on the
   route).
 
+Deactivation (`POST /admin/users/{id}/deactivate`, `manage_account_status`)
+has its own service guard, `Concerns\GuardsDeactivation`, run by
+`AdminUserService::deactivateUser()` before the write: when the target holds
+`super_admin` (column or `userRole`), another active super admin must remain
+(422 "There must always be at least one super admin.") and the caller must be
+a super admin (`AuthorizationException`, which the controller turns into a 403;
+a `platform_admin` can still turn off owners, staff and other platform admins).
+The self-deactivation 422 stays on the controller. `CheckAccountStatus` checks
+`is_active` before its super-admin early return (A-572), so a turned-off super
+admin's existing tokens stop working at once. `User::$attributes` defaults
+`is_active` to `true` (the column's own default) so a freshly created model in
+memory reads active, as it does once reloaded. Effects on an owner's tills:
+`docs/ADMIN_STORE_LIFECYCLE.md` "Turning off a user's sign-in". Covered by
+`AdminDeactivationGuardsTest` and `DeactivatedOwnerTillTest`.
+
 All three throw `ValidationException`, which is why
 `AdminBaseController::withErrorResponse()` now re-throws that one exception
 type instead of folding it into its generic 500: a guard rejection has to

@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Admin\Concerns\ForcesPasswordResets;
+use App\Services\Admin\Concerns\GuardsDeactivation;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
@@ -35,6 +36,7 @@ use Illuminate\Support\Str;
 class AdminUserService
 {
     use ForcesPasswordResets;
+    use GuardsDeactivation;
     use ResolvesTrialDuration;
     use UpdatesUserProfiles;
 
@@ -306,6 +308,8 @@ class AdminUserService
     public function deactivateUser($id)
     {
         $user = User::findOrFail($id);
+        $actor = Auth::user();
+        $this->assertDeactivationAllowed($user, $actor instanceof User ? $actor : null);
         $user->is_active = false;
         $user->save();
         SyncRowStamp::bump($user);

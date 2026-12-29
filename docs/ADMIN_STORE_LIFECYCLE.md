@@ -90,6 +90,36 @@ describing these actions must match the code:
   multi-store owner is signed out of all their stores (they can sign back in
   to the others).
 
+## Turning off a user's sign-in (`POST /admin/users/{id}/deactivate`)
+
+It sets `users.is_active = false` and nothing else: no token is revoked and no
+store status changes. `CheckAccountStatus` checks `is_active` first, for every
+role, so from the next request every token that user holds gets 403
+`ACCOUNT_SUSPENDED` (reason "Your user account has been deactivated…"). What
+that means for an owner, pinned by `DeactivatedOwnerTillTest`:
+
+- A till is linked by the owner (`TillRelinkController` refuses anyone else)
+  and syncs on the owner's token, so every till set up with the owner's
+  account is refused on its next server call. The client
+  (`client/lib/api/base-client.ts`) then writes `status = 'Suspended'` to every
+  local `stores` row and reloads into the suspended screen, so staff using PINs
+  on that till are locked out too. Sales rung up offline before that call stay
+  queued.
+- A staff member who signs in with their own account keeps working (200 on
+  the same store).
+- Turning the owner back on restores the same token, no relink: the store row
+  still says `Active` on the server, and the client's privileged stores pull
+  (`syncSubscriptionStatus`, on app load, on reconnect and every 30 minutes)
+  overwrites the local `Suspended`. "Refresh Account Status" on the locked
+  screen runs a full sync, which may not re-send the unchanged store row, so a
+  reload is the reliable way back.
+
+Guards on the service (`Concerns\GuardsDeactivation`): turning off a super
+admin needs a super admin caller (403) and another active super admin (422
+"There must always be at least one super admin."); self-deactivation is still
+422 on the controller. Before A-572 a super admin skipped the `is_active`
+check, so a turned-off super admin's unexpired token kept working.
+
 ## Unsuspend undoes only what the suspension did (A-503)
 
 `StoreSuspensionService` sets `stores.status` and also deactivates the owner,

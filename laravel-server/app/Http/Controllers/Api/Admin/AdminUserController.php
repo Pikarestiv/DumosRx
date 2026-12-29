@@ -9,6 +9,7 @@ use App\Services\Admin\AdminUserService;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\ManualPlanActivation;
 use App\Services\Admin\Users\UserListQuery;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
@@ -391,13 +392,14 @@ class AdminUserController extends AdminBaseController
     #[OA\Post(
         path: '/admin/users/{id}/deactivate',
         summary: 'Deactivate a user account',
+        description: 'Turning off a super admin needs a super admin caller (403 otherwise) and another active super admin (422 "There must always be at least one super admin."); both checks sit on the service (Concerns\\GuardsDeactivation). A deactivated account\'s existing tokens are refused at once by CheckAccountStatus, a super admin\'s included (A-572); they are not revoked, so turning the account back on restores them.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [
             new OA\Response(response: 200, description: 'Deactivated', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
-            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission'),
-            new OA\Response(response: 422, description: 'Self-deactivation', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission, or the target is a super admin and the caller is not'),
+            new OA\Response(response: 422, description: 'Self-deactivation, or the target is the last active super admin', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
@@ -410,7 +412,11 @@ class AdminUserController extends AdminBaseController
         }
 
         return $this->withErrorResponse('Deactivate User', 'Failed to deactivate user', function () use ($id) {
-            $this->adminUserService->deactivateUser($id);
+            try {
+                $this->adminUserService->deactivateUser($id);
+            } catch (AuthorizationException $e) {
+                return response()->json(['message' => $e->getMessage()], 403);
+            }
 
             return response()->json(['message' => 'User deactivated successfully']);
         });

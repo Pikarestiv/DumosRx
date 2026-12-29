@@ -104,6 +104,11 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
     /**
      * The attributes that should be cast.
      *

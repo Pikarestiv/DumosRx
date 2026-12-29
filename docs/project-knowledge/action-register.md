@@ -4,6 +4,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-053 — Check Production Super Admins Before Shipping the A-572 Fix
+- **Source:** Phase 10 S4 (2026-12-29)
+- **Owner:** Owner (rule §12: agents never touch production)
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Before the deploy that ships the `CheckAccountStatus` change, run a read-only `SELECT id, email, role, is_active FROM users WHERE role = 'super_admin' AND deleted_at IS NULL` (plus any user whose `role_id` points at the `super_admin` role) on production. Until A-572, a super admin with `is_active = 0` kept working on an unexpired token; after the deploy they get 403 `ACCOUNT_SUSPENDED` at once. If someone who still needs access is inactive, reactivate them first (with explicit clearance), and make sure at least one active super admin can sign in.
+
 ### ACT-039 — Clear the Landing Page Redesign for Launch
 - **Source:** Landing page redesign brief (`refs/DumosRx-landing-page/brief.md`, 2026-12-25); page built on `feat/landing-page-revamp`
 - **Owner:** Founder

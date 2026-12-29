@@ -84,6 +84,14 @@ export function formatMetricCurrency(amount: number, currencyCode?: string) {
   }
 }
 
+export function formatCompactCurrency(amount: number, currencyCode?: string) {
+  const size = Math.abs(amount);
+  if (size < 1_000_000) return formatMetricCurrency(amount, currencyCode);
+  const [divisor, unit] = size >= 999_950_000 ? [1_000_000_000, "bn"] : [1_000_000, "m"];
+  const short = `${(amount / divisor).toFixed(1).replace(/\.0$/, "")}${unit}`;
+  return isCfaSuffixCurrency(currencyCode) ? `${short} F` : `${getCurrencySymbol(currencyCode)}${short}`;
+}
+
 // Just the currency symbol/prefix (e.g.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#utils-ts-L101
 export function getCurrencySymbol(currencyCode?: string) {

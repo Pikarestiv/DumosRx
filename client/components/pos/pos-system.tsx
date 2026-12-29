@@ -144,9 +144,11 @@ export function POSSystem() {
   };
   const searchParams = useSearchParams();
   const [handledScanParams, setHandledScanParams] = useState<typeof searchParams | null>(null);
-  if (searchParams?.get("action") === "scan" && handledScanParams !== searchParams) {
+  const linkedAction = searchParams?.get("action");
+  if ((linkedAction === "scan" || linkedAction === "held") && handledScanParams !== searchParams) {
     setHandledScanParams(searchParams);
-    setIsMobileScannerOpen(true);
+    if (linkedAction === "scan") setIsMobileScannerOpen(true);
+    else setShowHeldDialog(true);
   }
 
   const posDialogProps = {

@@ -1,130 +1,59 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ShoppingCart,
-  ClipboardCheck,
-  BarChart3,
-  Barcode,
-  PackagePlus,
-  AlertTriangle,
-  LucideIcon,
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAuth } from "@/lib/context/auth-context";
+import { BarChart3, ClipboardCheck, PackagePlus, ScanBarcode, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
-import { HorizontalScrollFade } from "@/components/ui/scroll-fade";
+import { cn } from "@/lib/utils";
+import { CARD_LINK, DASHBOARD_CARD } from "./today-stat-card";
 
 interface QuickAction {
   label: string;
-  mobileLabel?: string;
   icon: LucideIcon;
-  href?: string;
-  onClick?: () => void;
-  /** Only shown to roles with stock-management access (admin/manager/specialist/store_owner). */
-  adminOnly?: boolean;
+  href: string;
 }
 
-const quickActionsConfig: QuickAction[] = [
-  {
-    label: "New Sale",
-    icon: ShoppingCart,
-    href: "/pos",
-  },
-  {
-    label: "Add Stock",
-    icon: PackagePlus,
-    href: "/procurement/new",
-    adminOnly: true,
-  },
-  {
-    label: "End of Day",
-    icon: ClipboardCheck,
-    href: "/reports?tab=daily_close",
-  },
-  {
-    label: "Scan Barcode",
-    mobileLabel: "Scan",
-    icon: Barcode,
-    href: "/pos?action=scan",
-  },
-  {
-    label: "View Reports",
-    mobileLabel: "Reports",
-    icon: BarChart3,
-    href: "/reports",
-    adminOnly: true,
-  },
-  {
-    label: "Reorder Stock",
-    mobileLabel: "Reorder",
-    icon: AlertTriangle,
-    href: "/inventory/catalog?status=low_stock",
-    adminOnly: true,
-  },
-];
+export function useQuickActions(): QuickAction[] {
+  const canSell = useHasPermission("process_sales");
+  const canOrder = useHasPermission(["manage_purchase_orders", "receive_purchase_orders"]);
+  const canReorder = useHasPermission("manage_purchase_orders");
+  const canSeeStoreDay = useHasPermission("view_reports");
+  const canSeeOwnDay = useHasPermission(["process_sales", "run_daily_close"]);
+  const canRecordExpense = useHasPermission("record_expenses");
 
-function QuickActionCard({ action }: { action: QuickAction }) {
-  const content = (
-    <>
-      <div className="p-3 rounded-2xl sm:rounded-xl w-16 h-16 sm:w-auto sm:h-auto border border-primary/20 sm:border-none bg-background sm:bg-primary/10 shadow-sm sm:shadow-none text-primary group-hover:bg-primary/15 transition-transform flex items-center justify-center">
-        <action.icon className="h-5 w-5 sm:h-4 sm:w-4" />
-      </div>
-
-      <span className="text-xs sm:text-sm font-medium sm:font-semibold text-foreground mt-1">
-        {action.mobileLabel ? (
-          <>
-            <span className="sm:hidden">{action.mobileLabel}</span>
-            <span className="hidden sm:inline">{action.label}</span>
-          </>
-        ) : (
-          action.label
-        )}
-      </span>
-    </>
-  );
-
-  const className =
-    "shrink-0 snap-start w-[64px] sm:w-auto p-0 sm:p-4 bg-transparent sm:bg-card border-none sm:border-solid sm:border sm:border-border rounded-xl transition-all flex flex-col items-center sm:items-start cursor-pointer group outline-none text-center sm:text-left hover:bg-primary/5 sm:hover:border-primary/50";
-
-  if (action.href) {
-    return (
-      <Link href={action.href} className={className}>
-        {content}
-      </Link>
-    );
-  }
-
-  return (
-    <button onClick={action.onClick} className={className}>
-      {content}
-    </button>
-  );
+  const dailyCloseHref = canSeeStoreDay ? "/reports?tab=daily_close" : canSeeOwnDay ? "/my-day" : null;
+  const actions: (QuickAction | false)[] = [
+    canSell && { label: "Scan", icon: ScanBarcode, href: "/pos?action=scan" },
+    canOrder && { label: "Add stock", icon: PackagePlus, href: "/procurement/new" },
+    !!dailyCloseHref && { label: "Daily close", icon: ClipboardCheck, href: dailyCloseHref },
+    canReorder && { label: "Reorder", icon: Truck, href: "/inventory/catalog?status=low_stock" },
+    canRecordExpense && { label: "Add expense", icon: Wallet, href: "/expenses?action=add" },
+    canSeeStoreDay && { label: "Reports", icon: BarChart3, href: "/reports" },
+  ];
+  return actions.filter((action): action is QuickAction => !!action);
 }
 
-export function DashboardQuickActions() {
-  const { isAdmin, canManageStockBatch } = useAuth();
-  const canViewReports = useHasPermission("view_reports");
-
-  const visibleActions = quickActionsConfig
-    .filter((action) => !action.adminOnly || isAdmin || canManageStockBatch)
-    .map((action) => (action.label === "End of Day" && !canViewReports ? { ...action, href: "/my-day" } : action));
+export function DashboardQuickActions({ className }: { className?: string }) {
+  const actions = useQuickActions();
+  if (actions.length === 0) return null;
 
   return (
-    <Card className="overflow-hidden h-full p-0 sm:p-5 gap-1 sm:gap-5 flex flex-col border-none shadow-none bg-transparent sm:border-solid sm:border-border sm:shadow-sm sm:bg-card">
-      <CardHeader className="p-0">
-        <CardTitle className="p-0 font-serif font-semibold">
-          Quick Actions
-        </CardTitle>
-      </CardHeader>
-
-      <CardContent className="p-0">
-        <HorizontalScrollFade className="flex overflow-x-auto sm:grid sm:grid-cols-2 gap-4 pb-0 touch-hide-scrollbar snap-x snap-mandatory -mx-0 sm:mx-0 px-0">
-          {visibleActions.map((action) => (
-            <QuickActionCard key={action.label} action={action} />
-          ))}
-        </HorizontalScrollFade>
-      </CardContent>
-    </Card>
+    <nav aria-label="Quick actions" className={cn("grid grid-cols-3 gap-3", className)}>
+      {actions.map((action) => (
+        <Link
+          key={action.label}
+          href={action.href}
+          className={cn(
+            DASHBOARD_CARD,
+            CARD_LINK,
+            "flex min-h-24 min-w-0 flex-col items-center justify-center gap-2.5 px-1 py-3.5 text-center text-sm font-semibold text-foreground",
+          )}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <action.icon aria-hidden="true" className="h-5 w-5" />
+          </span>
+          {action.label}
+        </Link>
+      ))}
+    </nav>
   );
 }

@@ -81,13 +81,13 @@ describe('dashboard action center routes', () => {
       'utf-8',
     );
     const overviewSource = fs.readFileSync(
-      path.join(__dirname, '../components/dashboard/dashboard-overview.tsx'),
+      path.join(__dirname, '../components/dashboard/dashboard-setup-slot.tsx'),
       'utf-8',
     );
 
     // Prop threaded through the component, same shape as lowStockCount.
     expect(actionCenterSource).toMatch(/oversoldCount:\s*number/);
-    expect(overviewSource).toMatch(/oversoldCount=\{stats\.oversoldCount\}/);
+    expect(overviewSource).toMatch(/oversoldCount=\{oversold\?\.length \?\? 0\}/);
 
     // Card only shown when there's something to show, same conditional
     // pattern as `if (lowStockCount > 0) { ... }`.

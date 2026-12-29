@@ -4,11 +4,9 @@ test.describe('Dashboard Module', () => {
   test('should log in and render dashboard stat cards', async ({ page }) => {
     await login(page);
 
-    // Check for dashboard stats (components/dashboard/dashboard-overview.tsx)
-    await expect(page.getByText(/Today's Sales/i)).toBeVisible();
-    await expect(page.getByText(/Active Products/i)).toBeVisible();
-    await expect(page.getByText(/Inventory Value/i)).toBeVisible();
-    await expect(page.getByText(/Orders Today/i)).toBeVisible();
+    await expect(page.getByText("Sales today", { exact: true })).toBeVisible();
+    await expect(page.getByText("Stock value", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Needs attention" })).toBeVisible();
   });
 
   test('New Sale button navigates to the POS terminal', async ({ page }) => {

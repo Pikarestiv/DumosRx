@@ -1,7 +1,6 @@
 import { query } from "@/lib/db";
 import { getActiveStoreId } from "@/lib/db/core";
 import { PRICE_ADJUSTMENT_COLUMNS_SQL } from "@/lib/db/queries/price-adjustment-sql";
-import { getLocalTodayDate } from "@/lib/utils";
 import type { DashboardActivity } from "@/lib/types/dashboard-activity";
 import type { SaleWithDetails } from "@/lib/types/sale";
 import type { StockMovementHistoryRow } from "@/lib/types/stock-movement";
@@ -13,18 +12,11 @@ import type { PrescriptionRow } from "@/lib/types/prescription";
 // @param viewerId - when provided, restricts the recent-activity feed (sales, stock movements, purchase orders, expenses, prescriptions) to en…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-reports-ts-L117
 export async function getDashboardOverviewData(viewerId?: string) {
-  const today = getLocalTodayDate();
   const storeId = getActiveStoreId();
-
-  const dateYesterday = new Date();
-  dateYesterday.setDate(dateYesterday.getDate() - 1);
-  const yesterday = `${dateYesterday.getFullYear()}-${String(dateYesterday.getMonth() + 1).padStart(2, '0')}-${String(dateYesterday.getDate()).padStart(2, '0')}`;
 
   // None of the reads below depend on each other's results, so they go out together rather than one await at a time - the same shape as getCurre…
   // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L125
   const [
-    salesToday,
-    refundsToday,
     recentSales,
     recentMovements,
     recentReturns,
@@ -32,45 +24,7 @@ export async function getDashboardOverviewData(viewerId?: string) {
     recentExpenses,
     recentPrescriptions,
     recentProducts,
-    salesYesterday,
-    refundsYesterday,
-    activeCategories,
   ] = await Promise.all([
-    query<{
-      total: number;
-      count: number;
-      cash: number;
-      card: number;
-      debt: number;
-    }>(
-      `SELECT
-        SUM(total_amount) as total,
-        COUNT(*) as count,
-        SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END) as cash,
-        SUM(CASE WHEN payment_method = 'card' THEN total_amount ELSE 0 END) as card,
-        SUM(CASE WHEN payment_method = 'credit' THEN total_amount ELSE 0 END) as debt
-       FROM sales
-       WHERE date(transaction_date, 'localtime') = ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}`,
-      storeId ? [today, storeId] : [today],
-    ),
-
-    query<{
-      total: number;
-      cash: number;
-      card: number;
-      debt: number;
-    }>(
-      `SELECT
-        SUM(r.total_refunded) as total,
-        SUM(CASE WHEN s.payment_method = 'cash' OR s.payment_method = 'mixed' THEN r.total_refunded ELSE 0 END) as cash,
-        SUM(CASE WHEN s.payment_method = 'card' THEN r.total_refunded ELSE 0 END) as card,
-        SUM(CASE WHEN s.payment_method = 'credit' THEN r.total_refunded ELSE 0 END) as debt
-       FROM returns r
-       JOIN sales s ON r.sale_id = s.id
-       WHERE date(r.created_at, 'localtime') = ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}`,
-      storeId ? [today, storeId] : [today],
-    ),
-
     query<SaleWithDetails>(
       `SELECT s.*, TRIM(u.first_name || ' ' || u.last_name) as cashier_name, ${PRICE_ADJUSTMENT_COLUMNS_SQL}
        FROM sales s
@@ -160,25 +114,6 @@ export async function getDashboardOverviewData(viewerId?: string) {
            ORDER BY created_at DESC LIMIT 5`,
           storeId ? [storeId] : [],
         ),
-
-    query<{ total?: number }>(
-      `SELECT SUM(total_amount) as total FROM sales WHERE date(transaction_date, 'localtime') = ? AND (_deleted = 0 OR _deleted IS NULL)${storeId ? " AND store_id = ?" : ""}`,
-      storeId ? [yesterday, storeId] : [yesterday],
-    ),
-
-    // Yesterday's refunds, so the dashboard's "x% vs yesterday" comparison divides a net-of-refunds today by a net-of-refunds yesterday.
-    // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L279
-    query<{ total?: number }>(
-      `SELECT SUM(r.total_refunded) as total
-       FROM returns r
-       WHERE date(r.created_at, 'localtime') = ? AND (r._deleted = 0 OR r._deleted IS NULL)${storeId ? " AND r.store_id = ?" : ""}`,
-      storeId ? [yesterday, storeId] : [yesterday],
-    ),
-
-    query<{ count?: number }>(
-      `SELECT COUNT(DISTINCT category_id) as count FROM products WHERE _deleted = 0${storeId ? " AND store_id = ?" : ""}`,
-      storeId ? [storeId] : [],
-    ),
   ]);
 
   const allActivities: DashboardActivity[] = [
@@ -196,11 +131,6 @@ export async function getDashboardOverviewData(viewerId?: string) {
   }).slice(0, 10);
 
   return {
-    salesToday: salesToday[0] || { total: 0, count: 0, cash: 0, card: 0, debt: 0 },
-    refundsToday: refundsToday[0] || { total: 0, cash: 0, card: 0, debt: 0 },
-    salesYesterday: salesYesterday[0] || { total: 0 },
-    refundsYesterday: refundsYesterday[0] || { total: 0 },
-    activeCategories: activeCategories[0]?.count || 0,
     recentSales: recentSales || [],
     recentActivities: allActivities || []
   };

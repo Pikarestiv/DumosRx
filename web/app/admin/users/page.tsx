@@ -9,6 +9,8 @@ import { BulkNotifyDialog } from "@/components/admin/users/bulk-notify-dialog";
 import { OwnerListCards } from "@/components/admin/users/owner-list-cards";
 import { OwnerListTable } from "@/components/admin/users/owner-list-table";
 import { OwnerListToolbar } from "@/components/admin/users/owner-list-toolbar";
+import { TeamListCards } from "@/components/admin/users/team-list-cards";
+import { TeamListTable } from "@/components/admin/users/team-list-table";
 import { UserDialogHost, type UserDialogTarget } from "@/components/admin/users/user-dialog-host";
 import { UserPagination } from "@/components/admin/users/user-pagination";
 import { UserPanel } from "@/components/admin/users/user-panel";
@@ -90,10 +92,10 @@ function UsersDirectory() {
           ) : (
             <>
               <div className="md:hidden">
-                <OwnerListCards users={users} onOpen={openUser} />
+                {owners ? <OwnerListCards users={users} onOpen={openUser} /> : <TeamListCards users={users} onOpen={openUser} />}
               </div>
               <div className="hidden md:block">
-                <OwnerListTable users={users} onOpen={openUser} onDialog={openDialog} />
+                {owners ? <OwnerListTable users={users} onOpen={openUser} onDialog={openDialog} /> : <TeamListTable users={users} onOpen={openUser} onDialog={openDialog} />}
               </div>
             </>
           )}

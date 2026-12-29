@@ -135,7 +135,7 @@ describe("Activity page actor-role filter", () => {
 
     await user.click(screen.getByRole("button", { name: /all roles/i }));
 
-    expect(screen.getAllByText("Super Admin")).toHaveLength(1);
+    expect(screen.getAllByText("Super admin")).toHaveLength(1);
   });
 
   it("clears the role filter along with the other filters", async () => {

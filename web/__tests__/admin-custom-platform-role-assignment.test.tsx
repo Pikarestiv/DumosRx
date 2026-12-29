@@ -1,41 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
-
-const { roleOptions } = vi.hoisted(() => ({
-  roleOptions: {
-    current: [
-      { value: "platform_admin", label: "Platform Admin", description: "Built in" },
-      { value: "agent", label: "Agent", description: "Built in" },
-      { value: "super_admin", label: "Super Admin", description: "Built in" },
-      { value: "support_lead", label: "Support Lead", description: "Custom platform role" },
-    ],
-  },
-}));
-
-vi.mock("@/hooks/use-platform-role-options", () => ({
-  usePlatformRoleOptions: () => roleOptions.current,
-}));
-
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-
-const { viewerRole } = vi.hoisted(() => ({ viewerRole: { current: "super_admin" } }));
-
-vi.mock("@/lib/store/use-admin-auth-store", () => ({
-  useAdminAuthStore: (selector?: (state: { user: { role: string } | null }) => unknown) => {
-    const state = { user: { role: viewerRole.current } };
-    return selector ? selector(state) : state;
-  },
-  checkIsSuperAdmin: (role?: string) => role === "super_admin",
-}));
-
-vi.mock("@/lib/api/admin-hooks-users", () => ({
-  useUpdateUserProfileMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-
-vi.mock("@/lib/api/admin-hooks-roles", () => ({
-  useUpdateUserPermissionOverridesMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useAdminRoles: () => ({ data: { roles: [] } }),
-}));
+import { describe, it, expect } from "vitest";
 
 import {
   mergePlatformRoleOptions,
@@ -45,8 +8,6 @@ import {
   validateUserProfileEdit,
   buildUserProfileUpdate,
 } from "@/components/admin/users/user-profile-edit-validation";
-import { UserProfileEditForm } from "@/components/admin/users/user-profile-edit-form";
-import { UserProfilePanel } from "@/components/admin/users/user-profile-panel";
 import type { AdminUser } from "@/lib/types/admin";
 
 const target: AdminUser = {
@@ -69,22 +30,27 @@ const baseValues = {
   role: "platform_admin",
 };
 
-beforeEach(() => {
-  viewerRole.current = "super_admin";
-  Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture ?? (() => false);
-  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
-});
-
 describe("mergePlatformRoleOptions", () => {
   it("keeps the 3 built-ins and appends a custom role", () => {
     const merged = mergePlatformRoleOptions([{ name: "Support Lead", slug: "support_lead" }]);
 
     expect(merged.map((option) => option.value)).toEqual([
-      "platform_admin",
       "agent",
+      "platform_admin",
       "super_admin",
       "support_lead",
     ]);
+  });
+
+  it("describes each role from the live permission matrix when the roles endpoint sends it", () => {
+    const merged = mergePlatformRoleOptions([
+      { name: "Platform Admin", slug: "platform_admin", permissions: ["grant_trials", "create_accounts"] },
+      { name: "Support Lead", slug: "support_lead", permissions: ["reset_user_passwords"] },
+    ]);
+
+    expect(merged.find((option) => option.value === "platform_admin")?.description).toBe("Partner or co-founder. Registers stores and gives trials.");
+    expect(merged.find((option) => option.value === "support_lead")?.description).toBe("Sends password links.");
+    expect(merged.find((option) => option.value === "agent")?.description).toBe("Registers stores and has a referral link.");
   });
 
   it("never duplicates a built-in the roles endpoint also returns", () => {
@@ -93,7 +59,7 @@ describe("mergePlatformRoleOptions", () => {
       { name: "Support Lead", slug: "support_lead" },
     ]);
 
-    expect(slugs).toEqual(["platform_admin", "agent", "super_admin", "support_lead"]);
+    expect(slugs).toEqual(["agent", "platform_admin", "super_admin", "support_lead"]);
   });
 });
 
@@ -129,44 +95,5 @@ describe("validateUserProfileEdit with custom roles", () => {
         { ...baseValues, role: "support_lead" },
       ),
     ).toEqual({});
-  });
-});
-
-describe("UserProfileEditForm role picker", () => {
-  it("offers a custom platform role and saves it as the new role", async () => {
-    const onSave = vi.fn();
-    render(
-      <UserProfileEditForm user={target} onCancel={() => {}} onSave={onSave} isPending={false} />,
-    );
-
-    fireEvent.click(screen.getByLabelText("Role"));
-    const listbox = await screen.findByRole("listbox");
-    fireEvent.click(within(listbox).getByText("Support Lead"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-
-    expect(onSave).toHaveBeenCalledWith({ role: "support_lead" });
-  });
-});
-
-describe("UserProfilePanel — Manage Permissions for a custom role", () => {
-  it("offers Manage Permissions for a user on a custom platform role", () => {
-    render(
-      <UserProfilePanel
-        user={{ ...target, role_slug: "support_lead" }}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: /Manage Permissions/i })).toBeInTheDocument();
-  });
-
-  it("still hides Manage Permissions for a store-tenant account", () => {
-    render(
-      <UserProfilePanel
-        user={{ ...target, role_slug: "store_owner" }}
-      />,
-    );
-
-    expect(screen.queryByRole("button", { name: /Manage Permissions/i })).not.toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { isTeamMember, type OpenUserDialog } from "@/hooks/use-user-menu-items";
 import { useAdminUser } from "@/lib/api/admin-hooks-users";
 import { OwnerPanelBody } from "./owner-panel-body";
+import { TeamMemberPanel } from "./team-member-panel";
 
 interface UserPanelProps {
   userId: string | null;
@@ -60,7 +61,7 @@ export function UserPanel({ userId, onClose, onDialog }: UserPanelProps) {
         ) : !user ? (
           <PanelMessage title="No one was found." />
         ) : isTeamMember(user) ? (
-          <OwnerPanelBody user={user} onDialog={onDialog} />
+          <TeamMemberPanel key={user.id} user={user} onDialog={onDialog} />
         ) : (
           <OwnerPanelBody user={user} onDialog={onDialog} />
         )}

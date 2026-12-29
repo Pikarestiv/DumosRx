@@ -1,129 +1,149 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
 import { StoreStorefrontCard } from "@/components/admin/stores/details/store-storefront-card";
+import { STOREFRONT_BASE_URL } from "@/lib/constants";
+import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 
-const { toggleMutate } = vi.hoisted(() => ({ toggleMutate: vi.fn() }));
+const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 
-vi.mock("@/lib/api/admin-hooks", () => ({
-  useSetStoreStorefrontMutation: () => ({ mutate: toggleMutate, isPending: false }),
-  useSetStoreStorefrontThemeMutation: () => ({ mutate: vi.fn(), isPending: false }),
-}));
+vi.mock("@/lib/api/client", () => ({ webApiClient: { request } }));
 
-const { authState } = vi.hoisted(() => ({
-  authState: { permissions: ["manage_account_status"] as string[] },
-}));
-
-vi.mock("@/lib/store/use-admin-auth-store", () => ({
-  useAdminAuthStore: () => ({ user: { role: "platform_admin" } }),
-  checkIsSuperAdmin: (role?: string) => role === "super_admin",
-  checkHasPermission: (_user: unknown, permission: string) =>
-    authState.permissions.includes(permission),
-}));
-
-const storeWith = (enabled: boolean, slug: string | null = "corner-pharmacy") =>
+const storeWith = (storefront: Partial<AdminStoreDetail["storefront"]> = {}) =>
   ({
     id: "store-1",
-    storefront: {
-      online_store_enabled: enabled,
-      store_slug: slug,
-      pending_rebuild: false,
-      dirty_since: null,
-    },
+    name: "Zobia Pharmacy",
+    storefront: { online_store_enabled: true, store_slug: "zobia-pharmacy", pending_rebuild: false, dirty_since: null, ...storefront },
   }) as unknown as AdminStoreDetail;
 
-describe("StoreStorefrontCard toggle", () => {
+const signInAs = (role: string, permissions: string[] = ["manage_account_status"]) =>
+  useAdminAuthStore.setState({ user: { id: "u1", email: "a@dumosrx.com", first_name: "A", last_name: "B", role, effective_permissions: permissions } as never });
+
+function renderCard(store: AdminStoreDetail) {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false, gcTime: 0 } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <StoreStorefrontCard store={store} />
+    </QueryClientProvider>,
+  );
+}
+
+const toggleCalls = () => request.mock.calls.filter(([url]) => url === "admin/stores/store-1/storefront");
+
+describe("Online store card", () => {
   beforeEach(() => {
-    authState.permissions = ["manage_account_status"];
-    toggleMutate.mockClear();
+    request.mockReset();
+    request.mockResolvedValue({ message: "ok" });
+    signInAs("platform_admin");
   });
 
-  it("publishes a disabled storefront from the detail page", async () => {
-    render(<StoreStorefrontCard store={storeWith(false)} />);
+  it("turns a store on at once", async () => {
+    renderCard(storeWith({ online_store_enabled: false }));
 
-    await userEvent.click(screen.getByRole("switch", { name: /publish storefront/i }));
+    await userEvent.click(screen.getByRole("switch", { name: "Online store on" }));
 
-    expect(toggleMutate.mock.calls[0][0]).toEqual({ id: "store-1", enabled: true });
+    await waitFor(() => expect(toggleCalls()).toHaveLength(1));
+    expect(toggleCalls()[0][1]).toMatchObject({ method: "PUT", body: { enabled: true } });
   });
 
-  it("unpublishes a published storefront", async () => {
-    render(<StoreStorefrontCard store={storeWith(true)} />);
+  it("asks before turning a store off, and leaves it on when the admin cancels", async () => {
+    renderCard(storeWith());
 
-    await userEvent.click(screen.getByRole("switch", { name: /unpublish storefront/i }));
+    await userEvent.click(screen.getByRole("switch", { name: "Online store on" }));
+    const dialog = screen.getByRole("dialog", { name: "Turn off Zobia Pharmacy's online store?" });
+    expect(dialog).toHaveClass("max-sm:bottom-0");
+    expect(within(dialog).getByText("Customers can't see it or order until it's back on. Open orders stay.")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(request).not.toHaveBeenCalled();
 
-    expect(toggleMutate.mock.calls[0][0]).toEqual({ id: "store-1", enabled: false });
+    await userEvent.click(screen.getByRole("switch", { name: "Online store on" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Turn it off" }));
+
+    await waitFor(() => expect(toggleCalls()).toHaveLength(1));
+    expect(toggleCalls()[0][1]).toMatchObject({ body: { enabled: false } });
   });
 
-  it("hides the switch entirely, rather than disabling it, without manage_account_status", () => {
-    authState.permissions = [];
-
-    render(<StoreStorefrontCard store={storeWith(true)} />);
+  it("shows the state but no switch or address control without manage_account_status", () => {
+    signInAs("platform_admin", []);
+    renderCard(storeWith());
 
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-    expect(screen.getByText("Published")).toBeInTheDocument();
-  });
-});
-
-/**
- * The toggle refuses (422) to publish a store with no slug, which left the
- * admin with nothing to do about it — the slug was read-only on this page.
- */
-describe("StoreStorefrontCard slug editing", () => {
-  beforeEach(() => {
-    authState.permissions = ["manage_account_status"];
-    toggleMutate.mockClear();
+    expect(screen.getByText("On")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /change address/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", `https://${STOREFRONT_BASE_URL}/zobia-pharmacy`);
   });
 
-  it("sets the slug on a store that has none, in the same call as publishing", async () => {
-    render(<StoreStorefrontCard store={storeWith(false, null)} />);
+  it("copies the full storefront link", async () => {
+    const user = userEvent.setup();
+    renderCard(storeWith());
+
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+
+    expect(await navigator.clipboard.readText()).toBe(`https://${STOREFRONT_BASE_URL}/zobia-pharmacy`);
+  });
+
+  it.each([
+    ["off", { online_store_enabled: false, pending_rebuild: true }, "Off. Customers can't see this store online."],
+    ["waiting for a rebuild", { pending_rebuild: true, dirty_since: "2 hours ago" }, "Saved changes go live at the next rebuild (changed 2 hours ago)."],
+    ["live with no publish time from the server", { last_published_at: null }, "Live and up to date."],
+  ])("says when the store is %s", (_label, storefront, line) => {
+    renderCard(storeWith(storefront));
+
+    expect(screen.getByText(line)).toBeInTheDocument();
+  });
+
+  it("says when the live store was last published", () => {
+    renderCard(storeWith({ last_published_at: "2026-12-24T07:40:00Z" }));
+
+    expect(screen.getByText(/^Live and up to date\. Last updated \d{2}\/12\/2026 \d{2}:40/)).toBeInTheDocument();
+  });
+
+  it("sets the address on a store that has none without asking", async () => {
+    renderCard(storeWith({ online_store_enabled: false, store_slug: null }));
 
     await userEvent.click(screen.getByRole("button", { name: /set address/i }));
-    await userEvent.type(screen.getByLabelText(/storefront address/i), "corner-pharmacy-ikeja");
+    await userEvent.type(screen.getByLabelText(/storefront address/i), "zobia-owerri");
     await userEvent.click(screen.getByRole("button", { name: /^save address$/i }));
 
-    expect(toggleMutate.mock.calls[0][0]).toEqual({
-      id: "store-1",
-      enabled: false,
-      storeSlug: "corner-pharmacy-ikeja",
-    });
+    await waitFor(() => expect(toggleCalls()).toHaveLength(1));
+    expect(toggleCalls()[0][1]).toMatchObject({ body: { enabled: false, store_slug: "zobia-owerri" } });
   });
 
-  it("does not submit an empty slug", async () => {
-    render(<StoreStorefrontCard store={storeWith(false, null)} />);
+  it("does not submit an empty address", async () => {
+    renderCard(storeWith({ online_store_enabled: false, store_slug: null }));
 
     await userEvent.click(screen.getByRole("button", { name: /set address/i }));
     await userEvent.click(screen.getByRole("button", { name: /^save address$/i }));
 
-    expect(toggleMutate).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
   });
 
-  it("confirms before replacing a slug that is already live, naming the URL that breaks", async () => {
-    render(<StoreStorefrontCard store={storeWith(true, "corner-pharmacy")} />);
+  it("confirms before replacing a live address, naming the link that breaks", async () => {
+    renderCard(storeWith());
 
     await userEvent.click(screen.getByRole("button", { name: /change address/i }));
     await userEvent.clear(screen.getByLabelText(/storefront address/i));
     await userEvent.type(screen.getByLabelText(/storefront address/i), "new-address");
     await userEvent.click(screen.getByRole("button", { name: /^save address$/i }));
 
-    expect(toggleMutate).not.toHaveBeenCalled();
-    expect(screen.getByText(/corner-pharmacy/)).toBeInTheDocument();
-    expect(screen.getByText(/stop working|no longer|break/i)).toBeInTheDocument();
-
+    expect(request).not.toHaveBeenCalled();
+    expect(screen.getByText(/\/s\/zobia-pharmacy.*stop working/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /change the address/i }));
 
-    expect(toggleMutate.mock.calls[0][0]).toEqual({
-      id: "store-1",
-      enabled: true,
-      storeSlug: "new-address",
-    });
+    await waitFor(() => expect(toggleCalls()).toHaveLength(1));
+    expect(toggleCalls()[0][1]).toMatchObject({ body: { enabled: true, store_slug: "new-address" } });
   });
 
-  it("hides the slug control entirely, not disabled, without manage_account_status", () => {
-    authState.permissions = [];
+  it("offers Rebuild now only to a super admin", () => {
+    const { unmount } = renderCard(storeWith());
+    expect(screen.queryByRole("button", { name: /rebuild storefronts now/i })).not.toBeInTheDocument();
+    unmount();
 
-    render(<StoreStorefrontCard store={storeWith(false, null)} />);
-
-    expect(screen.queryByRole("button", { name: /set address|change address/i })).not.toBeInTheDocument();
+    signInAs("super_admin");
+    renderCard(storeWith());
+    expect(screen.getByRole("button", { name: /rebuild storefronts now/i })).toBeInTheDocument();
   });
 });

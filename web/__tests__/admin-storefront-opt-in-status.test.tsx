@@ -8,6 +8,7 @@ const { toggleMutate } = vi.hoisted(() => ({ toggleMutate: vi.fn() }));
 
 vi.mock("@/lib/api/admin-hooks", () => ({
   useSetStoreStorefrontMutation: () => ({ mutate: toggleMutate, isPending: false }),
+  useRebuildStorefrontsMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/lib/store/use-admin-auth-store", () => ({
   useAdminAuthStore: () => ({ user: { role: "super_admin" } }),

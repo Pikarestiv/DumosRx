@@ -1,20 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "./client";
 
-export const useSetStoreStorefrontThemeMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, theme }: { id: string; theme: string }) =>
-      webApiClient.request<{ message: string; theme: string }>(`admin/stores/${id}/storefront/theme`, {
-        method: "PUT",
-        body: { theme },
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-store-detail"] });
-    },
-  });
-};
-
 export interface StorefrontSettingsInput {
   accent?: string | null;
   tagline?: string | null;
@@ -29,6 +15,11 @@ export interface StorefrontSettingsInput {
   owner_style_enabled?: boolean;
   locale?: string | null;
   enabled_locales?: string[] | null;
+  theme?: string;
+  transfer_bank_name?: string | null;
+  transfer_account_number?: string | null;
+  transfer_account_name?: string | null;
+  transfer_note?: string | null;
 }
 
 export const useUpdateStoreStorefrontSettingsMutation = () => {

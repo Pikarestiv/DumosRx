@@ -2,25 +2,10 @@
 
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { WEEK as DAYS } from "@/lib/admin/storefront-draft";
 import type { OpeningHours, Weekday } from "@/lib/storefront-hours";
 
-const DAYS: { key: Weekday; label: string }[] = [
-  { key: "mon", label: "Monday" },
-  { key: "tue", label: "Tuesday" },
-  { key: "wed", label: "Wednesday" },
-  { key: "thu", label: "Thursday" },
-  { key: "fri", label: "Friday" },
-  { key: "sat", label: "Saturday" },
-  { key: "sun", label: "Sunday" },
-];
-
 export const DEFAULT_DAY_HOURS = { open: "08:00", close: "18:00" };
-
-export const hoursAreValid = (hours: OpeningHours): boolean =>
-  DAYS.every(({ key }) => {
-    const day = hours[key];
-    return !day || day.open < day.close;
-  });
 
 interface StorefrontHoursEditorProps {
   hours: OpeningHours;

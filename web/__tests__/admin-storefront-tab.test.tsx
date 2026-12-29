@@ -4,28 +4,58 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { StoreStorefrontTab } from "@/components/admin/stores/details/store-storefront-tab";
-import { WEB_APP_URL } from "@/lib/constants";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
-import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
+import type { AdminStoreDetail, AdminStorefrontEntitlements } from "@/lib/types/admin-store-detail";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 
 vi.mock("@/lib/api/client", () => ({ webApiClient: { request } }));
 
 const ALL_THEMES = ["emerald", "forest", "navy", "rose", "amber", "slate", "violet", "workshop", "clinic", "studio", "market", "boutique", "grove"];
+const PRESETS = ["workshop", "clinic", "studio", "market", "boutique", "grove"];
+
+const ENTERPRISE: AdminStorefrontEntitlements = {
+  allowed_presets: PRESETS,
+  custom_accent_colour: true,
+  checkout_whatsapp: true,
+  checkout_transfer_mobile_money: true,
+  services_on_storefront: true,
+  visitor_language_switch: true,
+  owner_self_edit_look: true,
+  max_online_products: null,
+};
+
+const STARTER: AdminStorefrontEntitlements = {
+  ...ENTERPRISE,
+  allowed_presets: ["clinic"],
+  custom_accent_colour: false,
+  checkout_transfer_mobile_money: false,
+  visitor_language_switch: false,
+  max_online_products: 50,
+};
+
+const WEEKDAY = { open: "08:00", close: "20:00" };
 
 const storeWith = (storefront: Partial<AdminStoreDetail["storefront"]> = {}) =>
   ({
     id: "store-1",
-    name: "Corner Hardware",
-    store_type: "retail",
+    name: "Zobia Pharmacy",
+    store_type: "pharmacy",
+    currency: "NGN",
     storefront: {
       online_store_enabled: true,
-      store_slug: "corner",
+      store_slug: "zobia",
       pending_rebuild: false,
       dirty_since: null,
-      theme: "emerald",
+      theme: "clinic",
       available_themes: ALL_THEMES,
+      plan: "enterprise",
+      entitlements: ENTERPRISE,
+      last_published_at: null,
+      transfer_bank_name: null,
+      transfer_account_number: null,
+      transfer_account_name: null,
+      transfer_note: null,
       ...storefront,
     },
   }) as unknown as AdminStoreDetail;
@@ -35,16 +65,24 @@ const signInAs = (role: string) =>
 
 function renderTab(store: AdminStoreDetail) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false, gcTime: 0 } } });
-  return render(
+  const ui = (value: AdminStoreDetail) => (
     <QueryClientProvider client={client}>
-      <StoreStorefrontTab store={store} />
-    </QueryClientProvider>,
+      <StoreStorefrontTab store={value} />
+    </QueryClientProvider>
   );
+  const view = render(ui(store));
+  return { ...view, rerenderWith: (value: AdminStoreDetail) => view.rerender(ui(value)) };
 }
 
-const settingsCall = () => request.mock.calls.find(([url]) => String(url).endsWith("/storefront/settings"));
+const settingsCalls = () => request.mock.calls.filter(([url]) => String(url).endsWith("/storefront/settings"));
+const saveBar = () => screen.queryByRole("region", { name: "Unsaved storefront changes" });
+const save = () => userEvent.click(within(saveBar() as HTMLElement).getByRole("button", { name: "Save changes" }));
+const sentBody = async () => {
+  await waitFor(() => expect(settingsCalls()).toHaveLength(1));
+  return settingsCalls()[0][1].body;
+};
 
-describe("StoreStorefrontTab", () => {
+describe("Storefront tab settings", () => {
   beforeEach(() => {
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
     request.mockReset();
@@ -52,227 +90,231 @@ describe("StoreStorefrontTab", () => {
     signInAs("super_admin");
   });
 
-  it("holds the storefront card with its publish switch and slug", () => {
+  it("saves nothing until Save, then sends one request with only what changed", async () => {
     renderTab(storeWith());
+    expect(saveBar()).toBeNull();
 
-    expect(screen.getByRole("heading", { name: "Online Storefront" })).toBeTruthy();
-    expect(screen.getByRole("switch", { name: /unpublish storefront/i })).toBeTruthy();
-    expect(screen.getByText("corner")).toBeTruthy();
-  });
-
-  it("lets a super admin pick a style preset, with a preview of each using the store's name", async () => {
-    renderTab(storeWith());
-
-    expect(screen.getAllByText("Corner Hardware").length).toBeGreaterThanOrEqual(3);
     await userEvent.click(screen.getByRole("button", { name: "Studio style" }));
-
-    await waitFor(() =>
-      expect(request).toHaveBeenCalledWith("admin/stores/store-1/storefront/theme", { method: "PUT", body: { theme: "studio" } }),
-    );
-  });
-
-  it("explains which preset a classic accent theme renders on, until a preset is chosen", () => {
-    renderTab(storeWith({ theme: "navy" }));
-
-    expect(screen.getByText(/still uses the classic Navy accent theme/i).textContent).toContain("Workshop");
-    expect(screen.queryByText("Selected")).toBeNull();
-  });
-
-  it("marks the chosen preset as selected and does not resend it", async () => {
-    renderTab(storeWith({ theme: "clinic" }));
-
-    const clinic = screen.getByRole("button", { name: "Clinic style" });
-    expect(clinic.getAttribute("aria-pressed")).toBe("true");
-    await userEvent.click(clinic);
+    await userEvent.click(screen.getByRole("button", { name: "Use colour #0F6B58" }));
+    await userEvent.type(screen.getByLabelText("Tagline"), "Open late");
 
     expect(request).not.toHaveBeenCalled();
+    expect(saveBar()).toHaveTextContent("3 changes not saved: style, colour and tagline");
+    expect(saveBar()).toHaveTextContent("Changes go live at the next rebuild.");
+
+    await save();
+
+    expect(await sentBody()).toEqual({ theme: "studio", accent: "#0F6B58", tagline: "Open late" });
+    expect(request).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(saveBar()).toBeNull());
   });
 
-  it("shows a platform admin the styles but gives them no way to change or rebuild", () => {
-    signInAs("platform_admin");
-    renderTab(storeWith({ theme: "clinic" }));
-
-    expect((screen.getByRole("button", { name: "Studio style" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "Save storefront settings" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /rebuild storefronts now/i })).toBeNull();
-    expect((screen.getByLabelText("Tagline") as HTMLInputElement).disabled).toBe(true);
-  });
-
-  it("saves the accent, tagline, WhatsApp, pickup time and opening hours in one request", async () => {
-    renderTab(storeWith());
-
-    await userEvent.click(screen.getByRole("button", { name: "Use accent #0F6B58" }));
-    await userEvent.type(screen.getByLabelText("Tagline"), "Wiring and lighting, ready at the counter.");
-    await userEvent.type(screen.getByLabelText("WhatsApp number"), "+237 6 00 00 00 00");
-    await userEvent.type(screen.getByLabelText("Pickup time (minutes)"), "20");
-    await userEvent.click(screen.getByRole("switch", { name: "Monday open" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save storefront settings" }));
-
-    await waitFor(() => expect(settingsCall()).toBeTruthy());
-    expect(settingsCall()).toEqual([
-      "admin/stores/store-1/storefront/settings",
-      {
-        method: "PUT",
-        body: {
-          accent: "#0F6B58",
-          tagline: "Wiring and lighting, ready at the counter.",
-          whatsapp: "+237 6 00 00 00 00",
-          pickup_minutes: 20,
-          opening_hours: { mon: { open: "08:00", close: "18:00" } },
-          locale: "en",
-          owner_style_enabled: false,
-          payment_instructions: null,
-          delivery_available: false,
-          delivery_note: null,
-          pay_on_delivery: false,
-          show_services: false,
-          enabled_locales: ["en"],
-        },
-      },
-    ]);
-  });
-
-  it("sends nulls for fields the owner has cleared, so the defaults return", async () => {
-    renderTab(storeWith({ accent: "#F2B705", tagline: "Old", whatsapp: "+237600000000", pickup_minutes: 30 }));
+  it("puts every field back when the admin discards", async () => {
+    renderTab(storeWith({ tagline: "Always open" }));
 
     await userEvent.clear(screen.getByLabelText("Tagline"));
-    await userEvent.clear(screen.getByLabelText("WhatsApp number"));
-    await userEvent.clear(screen.getByLabelText("Pickup time (minutes)"));
-    await userEvent.click(screen.getByRole("button", { name: /use the preset's colour/i }));
-    await userEvent.click(screen.getByRole("button", { name: "Save storefront settings" }));
+    await userEvent.click(within(saveBar() as HTMLElement).getByRole("button", { name: "Discard" }));
 
-    await waitFor(() => expect(settingsCall()).toBeTruthy());
-    expect(settingsCall()?.[1].body).toEqual({
-      accent: null, tagline: null, whatsapp: null, pickup_minutes: null, opening_hours: null, locale: "en", owner_style_enabled: false, payment_instructions: null, delivery_available: false, delivery_note: null, pay_on_delivery: false, show_services: false, enabled_locales: ["en"],
-    });
+    expect(screen.getByLabelText("Tagline")).toHaveValue("Always open");
+    expect(saveBar()).toBeNull();
   });
 
-  it("warns when neither white nor dark text is readable on the accent, but not for a readable one", async () => {
+  it("keeps unsaved edits when the page refetches the store", async () => {
+    const view = renderTab(storeWith());
+
+    await userEvent.type(screen.getByLabelText("Tagline"), "Draft");
+    view.rerenderWith(storeWith({ pending_rebuild: true, dirty_since: "1 minute ago" }));
+
+    expect(screen.getByLabelText("Tagline")).toHaveValue("Draft");
+    expect(saveBar()).toHaveTextContent("1 change not saved: tagline");
+  });
+
+  it("warns before the page is left with unsaved edits, and not otherwise", async () => {
     renderTab(storeWith());
-    const accent = screen.getByLabelText("Accent colour");
+    const leave = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
-    await userEvent.type(accent, "#7d7d7d");
-    expect(screen.getByRole("alert").textContent).toMatch(/hard to read/i);
-
-    await userEvent.clear(accent);
-    await userEvent.type(accent, "#F2B705");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(leave()).toBe(true);
+    await userEvent.type(screen.getByLabelText("Tagline"), "x");
+    expect(leave()).toBe(false);
   });
 
-  it.each([
-    ["Accent colour", "red", /six-digit hex/i],
-    ["WhatsApp number", "call me", /start with \+/i],
-    ["WhatsApp number", "0803 123 4567", /start with \+/i],
-    ["Pickup time (minutes)", "0", /whole number/i],
-  ])("refuses to save a bad %s", async (label, value, message) => {
+  it("shows another admin everything read-only, with no save bar or rebuild", () => {
+    signInAs("platform_admin");
     renderTab(storeWith());
 
-    await userEvent.type(screen.getByLabelText(label), value);
-
-    expect(screen.getByText(message)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Save storefront settings" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Studio style" })).toBeDisabled();
+    expect(screen.getByLabelText("Tagline")).toBeDisabled();
+    expect(screen.getByLabelText("Bank")).toBeDisabled();
+    expect(screen.getByLabelText("Show services")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /rebuild storefronts now/i })).toBeNull();
   });
 
-  it("refuses hours that close before they open", async () => {
-    renderTab(storeWith({ opening_hours: { mon: { open: "08:00", close: "18:00" } } }));
+  it("on Starter offers the classic colours on the default style and marks other styles as not on the plan", async () => {
+    renderTab(storeWith({ plan: "starter", entitlements: STARTER }));
 
-    const closes = screen.getByLabelText("Monday closes at");
-    await userEvent.clear(closes);
-    await userEvent.type(closes, "07:00");
+    expect(screen.getByRole("button", { name: "Studio style" })).toBeDisabled();
+    expect(screen.getAllByText("Not on Starter")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: "Use colour #0F6B58" })).toBeNull();
+    expect(screen.getByText("Starter doesn't show transfers at checkout.")).toBeInTheDocument();
 
-    expect(screen.getByText(/closing must be after opening/i)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Save storefront settings" }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Navy colour" }));
+    expect(screen.getByRole("button", { name: "Clinic style" })).toHaveAttribute("aria-pressed", "true");
+    await save();
+
+    expect(await sentBody()).toEqual({ theme: "navy" });
   });
 
-  it("rebuilds every storefront only after the admin confirms", async () => {
-    renderTab(storeWith({ pending_rebuild: true }));
+  it("on Starter keeps an out-of-plan style already set, and says it uses its own colour", () => {
+    renderTab(storeWith({ theme: "studio", plan: "starter", entitlements: STARTER }));
 
-    await userEvent.click(screen.getByRole("button", { name: /rebuild storefronts now/i }));
-    expect(request).not.toHaveBeenCalled();
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Rebuild now" }));
-
-    await waitFor(() => expect(request).toHaveBeenCalledWith("admin/storefront/rebuild", { method: "POST" }));
+    expect(screen.getByRole("button", { name: "Studio style" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/this style uses its own colour/i)).toBeInTheDocument();
   });
 
-  it("says when changes are saved but not yet live, and when the page is up to date", () => {
-    const pending = renderTab(storeWith({ pending_rebuild: true }));
-    expect(screen.getByText(/saved but not live/i)).toBeTruthy();
-    pending.unmount();
+  it("enables every style and any colour against an older server that sends no plan", () => {
+    renderTab(storeWith({ plan: undefined, entitlements: undefined }));
 
-    renderTab(storeWith({ pending_rebuild: false }));
-    expect(screen.getByText(/up to date/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Grove style" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Use colour #0F6B58" })).toBeInTheDocument();
+    expect(screen.queryByText(/^Not on/)).toBeNull();
   });
 
-  it("links to the live storefront only while it is published", () => {
-    const published = renderTab(storeWith());
-    expect(screen.getByRole("link", { name: /preview storefront/i }).getAttribute("href")).toBe(`${WEB_APP_URL}/s/corner`);
-    published.unmount();
-
-    renderTab(storeWith({ online_store_enabled: false }));
-    expect(screen.queryByRole("link", { name: /preview storefront/i })).toBeNull();
-  });
-
-  it("saves a French store whose visitors may switch to English", async () => {
+  it("refuses to save a bad colour code or WhatsApp number", async () => {
     renderTab(storeWith());
 
-    await userEvent.selectOptions(screen.getByLabelText("Default language"), "fr");
-    await userEvent.click(screen.getByLabelText("Let visitors switch language"));
-    await userEvent.click(screen.getByRole("button", { name: "Save storefront settings" }));
+    await userEvent.type(screen.getByLabelText("WhatsApp for orders"), "0803 123 4567");
 
-    await waitFor(() => expect(settingsCall()).toBeTruthy());
-    expect(settingsCall()?.[1].body).toMatchObject({ locale: "fr", enabled_locales: ["fr", "en"] });
+    expect(screen.getByText(/start with \+/i)).toBeInTheDocument();
+    expect(within(saveBar() as HTMLElement).getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Colour code"), "#7d7d7d");
+    expect(screen.getByRole("alert")).toHaveTextContent(/hard to read/i);
+  });
+});
+
+describe("Storefront tab pickup and hours", () => {
+  beforeEach(() => {
+    request.mockReset();
+    request.mockResolvedValue({ message: "ok" });
+    signInAs("super_admin");
   });
 
-  it("shows a store's saved languages", () => {
-    renderTab(storeWith({ locale: "fr", enabled_locales: ["fr", "en"] }));
+  const hours = { mon: WEEKDAY, tue: WEEKDAY, wed: WEEKDAY, thu: WEEKDAY, fri: WEEKDAY, sat: { open: "08:00", close: "18:00" } };
 
-    expect((screen.getByLabelText("Default language") as HTMLSelectElement).value).toBe("fr");
-    expect((screen.getByLabelText("Let visitors switch language") as HTMLInputElement).checked).toBe(true);
+  it("edits a group of days in one row and sends every day in it", async () => {
+    renderTab(storeWith({ opening_hours: hours }));
+
+    expect(screen.getByText("Monday to Friday")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Monday to Friday closes at"), { target: { value: "21:00" } });
+    expect(screen.getByText("Monday to Friday")).toBeInTheDocument();
+    await save();
+
+    const sent = await sentBody();
+    expect(Object.keys(sent)).toEqual(["opening_hours"]);
+    expect(sent.opening_hours.fri).toEqual({ open: "08:00", close: "21:00" });
+    expect(sent.opening_hours.sat).toEqual({ open: "08:00", close: "18:00" });
   });
 
-  it("lets a super admin allow the owner to style their own storefront, off by default", async () => {
-    renderTab(storeWith());
-    const allow = screen.getByLabelText(/let the store owner change the look/i) as HTMLInputElement;
-    expect(allow.checked).toBe(false);
+  it("names the one day that changed, and opens all seven days on Set each day", async () => {
+    renderTab(storeWith({ opening_hours: hours }));
 
-    await userEvent.click(allow);
-    await userEvent.click(screen.getByRole("button", { name: "Save storefront settings" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Sunday open" }));
+    expect(saveBar()).toHaveTextContent("1 change not saved: Sunday hours");
 
-    await waitFor(() => expect(settingsCall()).toBeTruthy());
-    expect(settingsCall()?.[1].body).toMatchObject({ owner_style_enabled: true });
+    await userEvent.click(screen.getByRole("button", { name: "Set each day" }));
+    expect(screen.getByRole("switch", { name: "Wednesday open" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Sunday open" })).toBeChecked();
   });
 
-  it("shows when the owner has already been given access", () => {
-    renderTab(storeWith({ owner_style_enabled: true }));
+  it("keeps an unusual saved pickup time as a choice, and can hide it", async () => {
+    renderTab(storeWith({ pickup_minutes: 25 }));
 
-    expect((screen.getByLabelText(/let the store owner change the look/i) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByLabelText("Ready for pickup in")).toHaveValue("25");
+    await userEvent.selectOptions(screen.getByLabelText("Ready for pickup in"), "Don't show");
+    await save();
+
+    expect(await sentBody()).toEqual({ pickup_minutes: null });
   });
 
-  it("saves how to pay and whether the store delivers, and hides the delivery note until delivery is on", async () => {
+  it("shows the delivery note only once the store delivers, and sends the delivery set together", async () => {
     renderTab(storeWith());
     expect(screen.queryByLabelText("Delivery note")).toBeNull();
 
-    fireEvent.change(screen.getByLabelText(/how to pay by transfer/i), { target: { value: "MTN MoMo 677 000 000" } });
-    await userEvent.click(screen.getByLabelText("This store delivers"));
-    fireEvent.change(screen.getByLabelText("Delivery note"), { target: { value: "Douala only" } });
-    await userEvent.click(screen.getByLabelText(/customers can pay when the order is delivered/i));
-    await userEvent.click(screen.getByRole("button", { name: "Save storefront settings" }));
+    await userEvent.click(screen.getByLabelText(/this store delivers/i));
+    await userEvent.type(screen.getByLabelText("Delivery note"), "Owerri only");
+    await save();
 
-    await waitFor(() => expect(settingsCall()).toBeTruthy());
-    expect(settingsCall()?.[1].body).toMatchObject({
-      payment_instructions: "MTN MoMo 677 000 000",
-      delivery_available: true,
-      delivery_note: "Douala only",
-      pay_on_delivery: true,
+    expect(await sentBody()).toEqual({ delivery_available: true, delivery_note: "Owerri only", pay_on_delivery: false });
+  });
+
+  it("saves the opening language and the visitor switch together", async () => {
+    renderTab(storeWith());
+
+    await userEvent.selectOptions(screen.getByLabelText("The store opens in"), "fr");
+    await userEvent.click(screen.getByLabelText("Let visitors switch language"));
+    await save();
+
+    expect(await sentBody()).toEqual({ locale: "fr", enabled_locales: ["fr", "en"] });
+  });
+});
+
+describe("Storefront tab bank details", () => {
+  beforeEach(() => {
+    request.mockReset();
+    request.mockResolvedValue({ message: "ok" });
+    signInAs("super_admin");
+  });
+
+  it("splits a clearly labelled old note into the fields for the admin to check and save", async () => {
+    renderTab(storeWith({ payment_instructions: "Bank: GTBank\nAccount number: 0123456789\nAccount name: Zobia Pharmacy" }));
+
+    expect(screen.getByLabelText("Bank")).toHaveValue("GTBank");
+    expect(screen.getByText(/we split the old note/i)).toBeInTheDocument();
+    expect(saveBar()).toHaveTextContent("1 change not saved: bank details");
+    await save();
+
+    expect(await sentBody()).toEqual({
+      transfer_bank_name: "GTBank",
+      transfer_account_number: "0123456789",
+      transfer_account_name: "Zobia Pharmacy",
+      transfer_note: null,
     });
   });
 
-  it("clears the delivery note when delivery is switched off, so a stale fee is not shown", async () => {
-    renderTab(storeWith({ delivery_available: true, delivery_note: "Douala only", pay_on_delivery: true }));
-    await userEvent.click(screen.getByLabelText("This store delivers"));
-    await userEvent.click(screen.getByRole("button", { name: "Save storefront settings" }));
+  it("keeps a note it cannot split, and moves it to Other ways to pay once the admin fills a field", async () => {
+    renderTab(storeWith({ payment_instructions: "MTN MoMo 677 000 000" }));
 
-    await waitFor(() => expect(settingsCall()).toBeTruthy());
-    expect(settingsCall()?.[1].body).toMatchObject({ delivery_available: false, delivery_note: null, pay_on_delivery: false });
+    expect(screen.getByText("Customers see this note today:")).toBeInTheDocument();
+    expect(screen.getAllByText("MTN MoMo 677 000 000")).toHaveLength(1);
+    expect(saveBar()).toBeNull();
+
+    await userEvent.type(screen.getByLabelText("Bank"), "UBA");
+    expect(screen.getByLabelText("Other ways to pay (mobile money, notes)")).toHaveValue("MTN MoMo 677 000 000");
+    await save();
+
+    expect(await sentBody()).toEqual({
+      transfer_bank_name: "UBA",
+      transfer_account_number: null,
+      transfer_account_name: null,
+      transfer_note: "MTN MoMo 677 000 000",
+    });
+  });
+
+  it("refuses an account number with characters a bank would not print", async () => {
+    renderTab(storeWith());
+
+    await userEvent.type(screen.getByLabelText("Account number"), "0123/456");
+
+    expect(screen.getByText(/4 to 34 letters/i)).toBeInTheDocument();
+    expect(within(saveBar() as HTMLElement).getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  it("falls back to the one text box against an older server without the fields", async () => {
+    renderTab(storeWith({ transfer_bank_name: undefined, payment_instructions: "Old note" }));
+
+    expect(screen.queryByLabelText("Bank")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/how to pay by transfer/i), { target: { value: "MoMo 677" } });
+    await save();
+
+    expect(await sentBody()).toEqual({ payment_instructions: "MoMo 677" });
   });
 });

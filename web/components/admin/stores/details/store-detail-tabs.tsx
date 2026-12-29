@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { AdminStoreDetail, AdminStoreSyncState, AdminStoreSyncTone } from "@/lib/types/admin";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
@@ -77,6 +77,8 @@ export function StoreDetailTabs({ store, actions }: { store: AdminStoreDetail; a
   const canViewSync = checkHasPermission(user as never, "view_platform_health");
   const activeTab = resolveTab(searchParams?.get("tab"), canViewSync);
   const activeTriggerRef = useRef<HTMLButtonElement>(null);
+  const [storefrontSeen, setStorefrontSeen] = useState(activeTab === "storefront");
+  if (activeTab === "storefront" && !storefrontSeen) setStorefrontSeen(true);
 
   const syncState = canViewSync ? store.operational_metrics?.sync_state : undefined;
 
@@ -114,8 +116,12 @@ export function StoreDetailTabs({ store, actions }: { store: AdminStoreDetail; a
         <StoreOverviewTab store={store} actions={actions} />
       </TabsContent>
 
-      <TabsContent value="storefront" className="focus-visible:outline-none">
-        <StoreStorefrontTab store={store} />
+      <TabsContent
+        value="storefront"
+        forceMount={storefrontSeen || undefined}
+        className="focus-visible:outline-none data-[state=inactive]:hidden"
+      >
+        {storefrontSeen ? <StoreStorefrontTab key={store.id} store={store} /> : null}
       </TabsContent>
 
       {canViewSync && (

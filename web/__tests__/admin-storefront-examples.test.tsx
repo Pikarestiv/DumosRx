@@ -48,7 +48,7 @@ describe("storefront settings examples follow the store's own country", () => {
   it("shows a Nigerian number, transfer example and delivery note for a naira store", () => {
     renderTab(storeIn("NGN"));
 
-    expect(placeholderOf("WhatsApp number")).toMatch(/^\+234 /);
+    expect(placeholderOf("WhatsApp for orders")).toMatch(/^\+234 /);
     expect(placeholderOf("How to pay by transfer or mobile money")).not.toMatch(/MoMo|Orange|677/);
     expect(placeholderOf("Delivery note")).toMatch(/₦/);
     expect(placeholderOf("Delivery note")).not.toMatch(/Douala|FCFA/);
@@ -57,7 +57,7 @@ describe("storefront settings examples follow the store's own country", () => {
   it("shows a Cameroonian number, mobile money example and FCFA delivery note for an XAF store", () => {
     renderTab(storeIn("XAF"));
 
-    expect(placeholderOf("WhatsApp number")).toMatch(/^\+237 /);
+    expect(placeholderOf("WhatsApp for orders")).toMatch(/^\+237 /);
     expect(placeholderOf("How to pay by transfer or mobile money")).toMatch(/MTN MoMo/);
     expect(placeholderOf("Delivery note")).toMatch(/FCFA/);
   });
@@ -73,7 +73,7 @@ describe("storefront settings examples follow the store's own country", () => {
   it("falls back to a neutral country-code hint, not a Cameroon number, for a currency without an example", () => {
     renderTab(storeIn("EUR"));
 
-    expect(placeholderOf("WhatsApp number")).not.toMatch(/\+237/);
+    expect(placeholderOf("WhatsApp for orders")).not.toMatch(/\+237/);
     expect(placeholderOf("Delivery note")).not.toMatch(/Douala|FCFA/);
   });
 });

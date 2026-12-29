@@ -24,7 +24,7 @@ interface BulkNotifyDialogProps {
   /** Same role/search filters currently applied to the list, forwarded to
    * AdminService::bulkNotify so the send only reaches the filtered set
    * rather than silently notifying every user on the platform. */
-  filters: { role?: string; search?: string; account_type?: AdminAccountType };
+  filters: { role?: string; search?: string; account_type?: AdminAccountType; signed_in?: string };
   bulkNotifyMutation: ReturnType<typeof useBulkNotifyUsersMutation>;
 }
 
@@ -46,6 +46,7 @@ export function BulkNotifyDialog({
     filters.account_type ? `account type = ${filters.account_type}` : null,
     filters.role ? `role = ${filters.role}` : null,
     filters.search ? `search = "${filters.search}"` : null,
+    filters.signed_in ? `signed in = ${filters.signed_in}` : null,
   ].filter(Boolean);
 
   const handleClose = (open: boolean) => {

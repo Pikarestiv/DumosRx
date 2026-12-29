@@ -5,6 +5,7 @@ namespace App\Services\Storefront;
 use App\Models\ActivityLog;
 use App\Models\Product;
 use App\Models\Storefront;
+use App\Support\StorefrontTransferDetails;
 use Illuminate\Support\Facades\Auth;
 
 /** Applies storefront look and details changes; rationale in laravel-server/AGENTS.md. */
@@ -15,7 +16,7 @@ class StorefrontStyleService
      */
     public function apply(Storefront $storefront, array $settings, string $storeLabel, bool $queueAutomaticRebuild): Storefront
     {
-        $storefront->fill($settings);
+        $storefront->fill(StorefrontTransferDetails::resolve($storefront, $settings));
 
         if (! $storefront->isDirty()) {
             return $storefront;

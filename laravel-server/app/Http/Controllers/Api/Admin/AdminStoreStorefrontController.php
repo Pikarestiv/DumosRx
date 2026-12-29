@@ -8,6 +8,7 @@ use App\Services\Admin\AdminStoreStorefrontService;
 use App\Services\Storefront\StorefrontRebuildDispatcher;
 use App\Support\StorefrontSettingsRules;
 use App\Support\StorefrontThemes;
+use App\Support\StorefrontTransferDetails;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -131,8 +132,8 @@ class AdminStoreStorefrontController extends AdminBaseController
 
     #[OA\Put(
         path: '/admin/stores/{id}/storefront/settings',
-        summary: "Set the accent colour and store details shown on the owner's public storefront (super admin only)",
-        description: "Writes any subset of storefronts.accent, tagline, whatsapp, pickup_minutes and opening_hours for the store's owner (null clears one). Opening hours are keyed mon..sun, each null (closed) or {open, close} as HH:MM with open before close. A change stamps storefronts.style_dirty_at, so the store shows Pending rebuild until the next rebuild ships, but it does not queue an automatic rebuild.",
+        summary: "Set the style, accent colour and store details shown on the owner's public storefront (super admin only)",
+        description: "Writes any subset of storefronts.accent, tagline, whatsapp, pickup_minutes and opening_hours for the store's owner (null clears one). Opening hours are keyed mon..sun, each null (closed) or {open, close} as HH:MM with open before close. A change stamps storefronts.style_dirty_at, so the store shows Pending rebuild until the next rebuild ships, but it does not queue an automatic rebuild. `theme` (optional, any App\\Support\\StorefrontThemes::IDS) is applied first in the same transaction and logs STOREFRONT_THEME_CHANGED as PUT .../storefront/theme does. Sending any transfer_* field stores it and rewrites payment_instructions as labelled lines (Bank, Account number, Account name, in the storefront's locale) then the note, or null when all are empty; sending payment_instructions without them clears the four transfer_* fields.",
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
@@ -144,6 +145,12 @@ class AdminStoreStorefrontController extends AdminBaseController
             new OA\Property(property: 'opening_hours', type: 'object', nullable: true),
             new OA\Property(property: 'locale', type: 'string', nullable: true, enum: ['en', 'fr']),
             new OA\Property(property: 'enabled_locales', type: 'array', nullable: true, items: new OA\Items(type: 'string')),
+            new OA\Property(property: 'theme', type: 'string', enum: StorefrontThemes::IDS),
+            new OA\Property(property: 'payment_instructions', type: 'string', nullable: true, maxLength: 1000),
+            new OA\Property(property: 'transfer_bank_name', type: 'string', nullable: true, maxLength: 100),
+            new OA\Property(property: 'transfer_account_number', type: 'string', nullable: true, pattern: '^[0-9A-Za-z \\-]{4,34}$'),
+            new OA\Property(property: 'transfer_account_name', type: 'string', nullable: true, maxLength: 120),
+            new OA\Property(property: 'transfer_note', type: 'string', nullable: true, maxLength: 600, description: 'Mobile money or other ways to pay, shown after the bank lines.'),
             new OA\Property(property: 'owner_style_enabled', type: 'boolean', description: 'Let the store owner change the look themselves from the till. Off by default; an owner change queues a full automatic rebuild.'),
         ])),
         responses: [
@@ -157,6 +164,8 @@ class AdminStoreStorefrontController extends AdminBaseController
     {
         $validated = StorefrontSettingsRules::normalise($request->validate([
             ...StorefrontSettingsRules::rules(),
+            ...StorefrontTransferDetails::rules(),
+            'theme' => ['sometimes', 'string', Rule::in(StorefrontThemes::IDS)],
             'owner_style_enabled' => ['sometimes', 'boolean'],
         ]));
 

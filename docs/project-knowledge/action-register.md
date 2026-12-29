@@ -67,6 +67,13 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   - `not_comparable` reads "Old report" for both a stale report and a device with no local copy of the store; the old panels told those apart ("No local copy"). Decide whether `sync-devices` should say which.
   - Also gone with the old panels, each defensible under O3/O9 but for the owner to confirm: the 30-day daily history (the tab shows 7 days); the flat list of every refusal (now reached only through a reason seen in the last 7 days, so `cross_store_reference`, `sync_throttled` and older reasons have no way in); a stopped device's stuck items (only its waiting count shows, and Remove forgets them); deleting one stale stock report of a live device (the old per-report DELETE routes still exist server-side). The See dialog pages through all of a reason's recorded history and says so; decide whether `?reason=` should take a 7-day window instead.
 
+### ACT-049 — Apply the Storefront Transfer Details Migration Locally and in Production
+- **Source:** Phase 9 S2 (2026-12-29)
+- **Owner:** Owner (rule §12: agents never migrate a real database)
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Run `2026_12_29_000002_add_transfer_details_to_storefronts` (four nullable columns on `storefronts`, no data change) on the local MySQL before the Phase 9 browser check (V1), and in production with the deploy that ships the web Storefront tab redesign. Until it runs, an admin save of the bank fields still composes `payment_instructions` (`Storefront::hasTransferColumns()`), but the fields themselves are not kept, so the form reloads them empty.
+
 ### ACT-047 — Apply the `activity_logs` (store_id, created_at) Index Migration Locally and in Production
 - **Source:** Phase 8 S2 (2026-12-25)
 - **Owner:** Owner (rule §12: agents never migrate a real database)

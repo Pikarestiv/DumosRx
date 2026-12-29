@@ -2579,6 +2579,21 @@ on the server; the till and web only lock, hide and explain.
   marks them dirty and writes `STOREFRONT_PRO_PRESETS_CHANGED` with
   `properties.old/new/stores_affected`. A newly added preset is Enterprise-only
   until an admin ticks it.
+- **The admin store detail carries the plan (2026-12-29).** `GET /admin/stores/{id}`
+  `storefront` is built by `AdminStoreStorefrontPayload` and adds `plan` (effective
+  plan id, `free` when lapsed or ownerless), `entitlements` (only `allowed_presets`,
+  `custom_accent_colour`, `checkout_whatsapp`, `checkout_transfer_mobile_money`,
+  `services_on_storefront`, `visitor_language_switch`, `owner_self_edit_look`,
+  `max_online_products`, from `forStore()`), `last_published_at` and the four
+  `transfer_*` fields. `last_published_at` is SystemConfig
+  `storefront.last_published_at` (`RebuildStorefrontIfDirty::LAST_PUBLISHED_AT_KEY`),
+  an ISO instant written by every authenticated `rebuild-complete` callback: global,
+  not per store, `null` until the first rebuild after deploy. The admin
+  `PUT …/storefront/settings` also takes an optional `theme` (any
+  `StorefrontThemes::IDS`), applied through `setTheme()` in the same transaction
+  (its own `STOREFRONT_THEME_CHANGED` row, then one `STOREFRONT_SETTINGS_CHANGED`
+  for the rest), so the web saves look and details in one request;
+  `PUT …/storefront/theme` stays for old tabs.
 - **The client reads the same table** from a computed, never-stored
   `storefront_entitlements` map that `GET /system-configs/subscription_plans`
   adds (and the PUT strips), keyed by plan, with `storefront_enabled` ANDed
@@ -5526,6 +5541,33 @@ Public endpoints:
   (`?category=`), branch scoping (`?branch=`), page numbers (`?page=`), and facet counts
   (`categories`). Throttled under `storefront-read`. Every product carries `variant_group`
   (additive, 2026-12-26). See "Storefront size-group cards" for `?group=sizes`.
+
+### Transfer details as fields (2026-12-29)
+
+- `storefronts` gains nullable `transfer_bank_name` (100), `transfer_account_number`
+  (34, IBAN length), `transfer_account_name` (120) and `transfer_note` (text,
+  mobile money or other ways to pay), migration
+  `2026_12_29_000002_add_transfer_details_to_storefronts`. No backfill: the web form
+  suggests a split of the old text and the row changes only when a super admin saves.
+- **`payment_instructions` stays the one text every reader uses** (public `show`
+  payload, checkout, `checkoutWarning()`, the order lookup, old storefront builds).
+  `StorefrontTransferDetails::resolve()`, called from `StorefrontStyleService::apply()`
+  so the admin and owner paths agree: any `transfer_*` in the request (merged over
+  the saved fields) rewrites it as "Bank: …", "Account number: …", "Account name: …"
+  (each only if filled), a blank line, then the note; labels follow the storefront's
+  `locale` (`en`/`fr`, French uses "Banque :"), and a `locale`-only change recomposes
+  when fields are saved. All empty → `null` (transfer hidden, as before). Sending
+  `payment_instructions` without any `transfer_*` (an old admin tab, or the owner's
+  `PUT /app/storefront-settings`, which never validates the fields) wins and nulls
+  the four fields so the two never disagree.
+- Only the admin `PUT …/storefront/settings` accepts the fields
+  (`StorefrontTransferDetails::rules()`: account number `^[0-9A-Za-z \-]{4,34}$`,
+  note ≤600). The composed text cannot pass 1000 characters at those maxima, so
+  there is no separate composed-length check.
+- **Before the migration runs** (deploys do not migrate), `Storefront::hasTransferColumns()`
+  (memoised `Schema::hasColumn`) makes `resolve()` drop the fields but still compose
+  `payment_instructions`, so a save succeeds and the admin payload returns `null`
+  fields. Not synced: `storefronts` is server only.
 
 ### Storefront size-group cards (2026-12-26)
 

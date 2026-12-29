@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -17,6 +18,10 @@ use Illuminate\Support\Str;
  * @property string|null $applied_plan
  * @property \Illuminate\Support\Carbon|null $owner_opted_in_at
  * @property string|null $opted_in_by owner, admin or plan_change
+ * @property string|null $transfer_bank_name
+ * @property string|null $transfer_account_number
+ * @property string|null $transfer_account_name
+ * @property string|null $transfer_note
  */
 class Storefront extends Model
 {
@@ -42,6 +47,10 @@ class Storefront extends Model
         'whatsapp',
         'pickup_minutes',
         'payment_instructions',
+        'transfer_bank_name',
+        'transfer_account_number',
+        'transfer_account_name',
+        'transfer_note',
         'delivery_available',
         'delivery_note',
         'pay_on_delivery',
@@ -88,6 +97,11 @@ class Storefront extends Model
                 $model->slug = Str::slug($model->slug);
             }
         });
+    }
+
+    public static function hasTransferColumns(): bool
+    {
+        return once(fn () => Schema::hasColumn((new self)->getTable(), 'transfer_bank_name'));
     }
 
     /**

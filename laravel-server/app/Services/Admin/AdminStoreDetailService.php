@@ -16,11 +16,8 @@ use App\Services\Admin\StoreList\SupportLogins;
 use App\Services\Admin\StoreOverview\StoreSalesOverview;
 use App\Services\Admin\StoreStatus\StoreOperatingStatus;
 use App\Services\Admin\StoreStatus\StoreSyncState;
-use App\Services\Storefront\StorefrontEntitlements;
 use App\Services\SubscriptionService;
 use App\Support\CurrencyTotals;
-use App\Support\StorefrontLocales;
-use App\Support\StorefrontThemes;
 
 class AdminStoreDetailService
 {
@@ -34,10 +31,10 @@ class AdminStoreDetailService
         private AdminStoreService $adminStoreService,
         private AdminStoreMetricsService $metricsService,
         private AdminStoreOperationalMetricsService $operationalMetricsService,
-        private StorefrontEntitlements $entitlements,
         private StoreSyncState $syncState,
         private StoreOperatingStatus $operatingStatus,
         private StoreSalesOverview $salesOverview,
+        private AdminStoreStorefrontPayload $storefrontPayload,
     ) {}
 
     public function getStoreDetail(string $storeId, bool $includeRevenue = false, bool $includeSyncState = false, bool $includeBilling = false): ?array
@@ -105,31 +102,7 @@ class AdminStoreDetailService
                 'last_sync_at' => $lastSyncAt?->toIso8601String(),
                 'last_sync_human' => $lastSyncAt ? $lastSyncAt->diffForHumans() : 'Never',
             ],
-            'storefront' => [
-                'online_store_enabled' => (bool) $store->online_store_enabled,
-                ...$this->optInState($store, $storefront),
-                'store_slug' => $store->store_slug,
-                'brand_slug' => $storefront?->slug,
-                'branch_slug' => app(\App\Services\Storefront\StorefrontBranchSlugs::class)->existing($store),
-                'pending_rebuild' => $store->storefront_dirty_at !== null || $storefront?->style_dirty_at !== null,
-                'dirty_since' => ($store->storefront_dirty_at ?? $storefront?->style_dirty_at)?->diffForHumans(),
-                'theme' => $storefront->theme ?? StorefrontThemes::DEFAULT,
-                'available_themes' => StorefrontThemes::IDS,
-                'owner_style_enabled' => (bool) $storefront?->owner_style_enabled,
-                'locale' => $storefront->locale ?? StorefrontLocales::DEFAULT,
-                'enabled_locales' => $storefront->enabled_locales ?? [$storefront->locale ?? StorefrontLocales::DEFAULT],
-                'accent' => $storefront?->accent,
-                'tagline' => $storefront?->tagline,
-                'whatsapp' => $storefront?->whatsapp,
-                'pickup_minutes' => $storefront?->pickup_minutes,
-                'payment_instructions' => $storefront?->payment_instructions,
-                'delivery_available' => (bool) $storefront?->delivery_available,
-                'delivery_note' => $storefront?->delivery_note,
-                'pay_on_delivery' => (bool) $storefront?->pay_on_delivery,
-                'show_services' => (bool) $storefront?->show_services,
-                'opening_hours' => $storefront?->opening_hours,
-                'logo_url' => $storefront->logo_url ?? $store->logo_url,
-            ],
+            'storefront' => $this->storefrontPayload->forStore($store, $storefront),
             'payments' => [
                 'paystack_connected' => ! empty($store->paystack_subaccount_code),
                 'subaccount_code' => $store->paystack_subaccount_code,
@@ -278,20 +251,5 @@ class AdminStoreDetailService
                 'actor' => $log->user ? trim("{$log->user->first_name} {$log->user->last_name}") : null,
                 'at' => $log->created_at?->diffForHumans(),
             ]);
-    }
-
-    /**
-     * @return array{opt_in_required: bool, opted_in_at: string|null, opted_in_by: string|null, storefront_live: bool}
-     */
-    private function optInState(Store $store, ?Storefront $storefront): array
-    {
-        $owner = User::find($store->user_id);
-
-        return [
-            'opt_in_required' => $owner !== null && $this->entitlements->requiresOwnerOptIn($this->entitlements->effectivePlan($owner)),
-            'opted_in_at' => $storefront?->owner_opted_in_at?->toIso8601String(),
-            'opted_in_by' => $storefront?->opted_in_by,
-            'storefront_live' => (bool) $store->online_store_enabled && $this->entitlements->forStore($store)['storefront_enabled'],
-        ];
     }
 }

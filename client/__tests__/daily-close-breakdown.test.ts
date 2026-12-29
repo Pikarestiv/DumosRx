@@ -22,25 +22,39 @@ const sumOfLines = (breakdown: FigureBreakdown) =>
   breakdown.lines.reduce((sum, line) => sum + line.amount, 0);
 
 describe("daily close figure breakdowns", () => {
-  it("nets cash refunds and cash expenses off cash sales", () => {
+  it("nets change, cash refunds and cash expenses off the cash received", () => {
     const breakdown = buildNetCashBreakdown({
-      cashSales: 1000.1,
+      cashReceived: 1100.1,
+      changeGiven: 100,
       cashRefunds: 200.2,
       cashExpenses: 50.05,
       reportDate: "2026-10-23",
     });
-    expect(breakdown.lines.map((l) => l.amount)).toEqual([1000.1, -200.2, -50.05]);
+    expect(breakdown.lines.map((l) => l.label)).toEqual([
+      "Cash received from customers",
+      "Change given back in cash",
+      "Cash refunded on returns",
+      "Cash expenses paid out",
+    ]);
+    expect(breakdown.lines.map((l) => l.amount)).toEqual([1100.1, -100, -200.2, -50.05]);
     expect(breakdown.total).toBe(sumOfLines(breakdown));
+  });
+
+  it("shows a zero deduction as plain 0, never -0", () => {
+    const breakdown = buildNetCashBreakdown({ cashReceived: 500, changeGiven: 0, cashRefunds: 0, cashExpenses: 0, reportDate: "2026-10-23" });
+    expect(breakdown.lines.slice(1).every((l) => Object.is(l.amount, 0))).toBe(true);
+    expect(breakdown.total).toBe(500);
   });
 
   it("links the expenses line to the report day", () => {
     const breakdown = buildNetCashBreakdown({
-      cashSales: 0,
+      cashReceived: 0,
+      changeGiven: 0,
       cashRefunds: 0,
       cashExpenses: 10,
       reportDate: "2026-10-23",
     });
-    expect(breakdown.lines[2].href).toBe("/expenses?from=2026-10-23&to=2026-10-23");
+    expect(breakdown.lines.find((l) => l.label === "Cash expenses paid out")?.href).toBe("/expenses?from=2026-10-23&to=2026-10-23");
   });
 
   it("derives profit from sales, refunds, tax, cost of goods and reseller payouts", () => {
@@ -127,7 +141,7 @@ describe("useDailyCloseData breakdowns", () => {
     await waitFor(() => expect(result.current.salesToday.length).toBe(3));
 
     const { netCashBreakdown, profitBreakdown, totalProfit } = result.current;
-    expect(netCashBreakdown.lines.map((l) => l.amount)).toEqual([600, -100, -40]);
+    expect(netCashBreakdown.lines.map((l) => l.amount)).toEqual([600, 0, -100, -40]);
     expect(netCashBreakdown.total).toBe(460);
     expect(netCashBreakdown.total).toBe(sumOfLines(netCashBreakdown));
 

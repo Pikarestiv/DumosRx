@@ -22,21 +22,21 @@ export const FINANCE_GUIDES: GuideItem[] = [
   },
   {
     id: "daily-close",
-    title: "Daily Close & Shift Reconciliation: Calculate Exact Net Cash Expected",
+    title: "Daily close & Shift Reconciliation: Know the Cash Expected in Your Tills",
     category: "Reports & Finance",
     badge: "Financial Control",
     readTime: "3 min read",
     videoDuration: "2:20",
     summary:
-      "Close the register at the end of each shift or business day. The system subtracts cash expenses from gross cash sales, showing the exact physical cash you should find in the drawer.",
+      "Close the register at the end of each shift or business day. Daily close works out the cash that should be in the drawer from the day's trading: cash received from customers, minus change given back, minus cash refunds, minus cash paid out.",
     steps: [
-      "At shift end, owners open Reports > Daily Close: it opens on today's close. Use the arrows for yesterday, or All days to scan every day in a period (quiet days show as No sales). Sales staff open Daily close from the menu to see My day: only their own sales and the cash from them to hand in.",
-      "Review the financial summary: Total Sales (before refunds), Cash Collected, Card/Transfers, Refunds, Sales after refunds, and Cash Expenses.",
-      "Inspect 'Net Cash Expected' to see the exact cash that should remain physically in the till drawer.",
-      "Count the drawer and compare it with Net Cash Expected, then Print or Export the day (PDF or CSV) to keep a record of the close. The export's cash, card, transfer and credit lines are the same figures as the cards on screen (before refunds, a split payment counted under each method), so they add up to Total Sales. The list of days has its own Print / Export menu too.",
+      "At shift end, owners open Reports > Daily close: it opens on today's close. Use the arrows for yesterday, or All days to scan every day in a period (quiet days show as No sales). Sales staff open Daily close from the menu to see My day: only their own sales and the cash from them to hand in.",
+      "Review the day: Total sales (before refunds), how customers paid (cash, transfer, POS / card, on credit), Refunds and Sales after refunds. The payment method totals are before refunds; refunds are listed separately.",
+      "Open 'Cash expected in tills' to see how it adds up: cash received from customers (the notes handed over, including the cash part of split payments), minus change given back in cash (even when the customer overpaid by transfer), minus cash refunded on returns, minus cash expenses paid out.",
+      "Opening floats are not recorded, so add yours, then count the drawer and compare. Print or Export the day (PDF or CSV) to keep a record: the export lists the same lines in the same order as the screen, so the cash lines subtract to the same Cash expected. The list of days has its own Print / Export menu too.",
     ],
     proTip:
-      "Every number on a day is tappable: Cash opens the cash sales (split sales included), Cash expected in tills and both profit figures open the calculation line by line. Staff can send their day to the owner on WhatsApp.",
+      "Every number on a day is tappable: Cash opens the cash sales (split sales included), Cash expected in tills and both profit figures open the calculation line by line. Cash expected can be below zero on a day when more change went out than cash came in. Staff can send their day to the owner on WhatsApp.",
     videoPlaceholderText: "Video Walkthrough: Running daily close, reconciling drawer cash, and generating Z-reports",
   },
   {

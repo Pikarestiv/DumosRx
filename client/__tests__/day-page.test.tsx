@@ -19,7 +19,7 @@ const sales = [
   { id: "s2", transaction_number: "TXN-BBBB2222", user_id: "u1", payment_method: "mixed", total_amount: 1000, transaction_date: "2026-12-15T10:00:00.000Z", payment_details: JSON.stringify({ splits: [{ method: "cash", amount: 800 }, { method: "transfer", amount: 300 }] }), change_given: 100 },
   { id: "s3", transaction_number: "TXN-CCCC3333", user_id: "u1", payment_method: "credit", total_amount: 400, transaction_date: "2026-12-15T11:00:00.000Z", payment_details: null, change_given: 0 },
 ];
-const breakdown = (total: number) => ({ lines: [{ label: "Cash taken in sales", amount: total }], total });
+const breakdown = (total: number) => ({ lines: [{ label: "Cash received from customers", amount: total }], total });
 
 vi.mock("@/lib/hooks/use-daily-close-data", () => ({
   useDailyCloseData: () => ({
@@ -97,7 +97,7 @@ describe("DayPage", () => {
   it("opens the cash expected calculation line by line", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /^Cash expected in tills/ }));
-    expect(screen.getByText("Cash taken in sales")).toBeTruthy();
+    expect(screen.getByText("Cash received from customers")).toBeTruthy();
     expect(screen.getByText(/opening floats are not recorded/)).toBeTruthy();
   });
 });

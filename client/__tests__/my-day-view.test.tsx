@@ -21,6 +21,7 @@ vi.mock("@/lib/hooks/use-daily-close-data", () => ({
       aggregatedTotals: { refunds: 0 },
       cashExpenses: 100,
       netCashExpected: 1400,
+      netCashBreakdown: { lines: [{ label: "Cash received from customers", amount: 1500 }, { label: "Cash expenses paid out", amount: -100 }], total: 1400 },
     };
   },
 }));

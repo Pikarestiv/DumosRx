@@ -242,6 +242,31 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Idea:** A super-admin / server-controlled **Maintenance / No-Sync Mode** that disables server syncs and server-only actions while keeping POS tills running in **pseudo-offline mode**—local sales, stock updates, and edits continue writing to local SQLite and queuing in `_sync_queue` until the new server is live.
 - **Open questions:** Pre-shutdown cutover signalling (e.g. structured `503` maintenance response or edge/DNS flag) so tills pause without burning `_sync_queue` retry counts, calm maintenance UI banner, guarding `web/` admin & cloud-only mutations without blocking offline POS or `LicenseGuard`, and clean sync resumption after cutover.
 
+### Global products catalog: phase 2+ *(Idea, raised 2026-12-24)*
+
+Phase 1 (internal, Super Admin only, read-only against stores) is built on `feat/global-products-catalog`; see `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md`. Nothing below is built.
+
+- **Review queue for low-confidence matches** *(Idea)*: the Possible matches tab is a read-only start (Same/Different only); a queue with ordering, bulk actions and keyboard shortcuts would replace it.
+- **Decision history and undo list** *(Idea)*: the revert API exists but there is no list endpoint, so undo is only the toast and the Unarchive/Undo merge banners.
+- **Sources and connectors** *(To Investigate)*: Open Food Facts, UPCitemdb, GS1. Needs the licence of each source checked first.
+- **Publishing to clients** *(Deferred until ACT-015 and ACT-016)*: extend the versioned `nafdac_catalog` download; keep the bundled `client/lib/constants/suggestions.ts` fallback; add columns, never repurpose.
+- **Paid access, API or external export** *(Deferred until ACT-015 and ACT-016)*: only after data-use rights for store-derived and NAFDAC data are confirmed; the internal Super Admin export shipped (DEC-057).
+- **Server-sourced category and form options** *(Idea)*: the edit dialog lists are hard-coded (A-488).
+- **Rebuild without a half-matched catalog** *(Idea)*: clear only matches of removed observations and observations on a `different` decision side, overwrite the rest in place, so a rebuild never leaves the whole catalog half-matched (needs the existing equivalence guards; A-489).
+- **Looser retail matching rule** *(Idea)*: group retail items after dropping pack sizes and size codes from names; the exact-name rule would group 0 on today's local data (DEC-053, ACT-026).
+- **Catalog enrichment (coverage)** *(Idea)*: raise the share of families with category, barcode and NAFDAC number from sources checked for licence first.
+- **Local log redaction** *(Idea)*: Sentry is redacted globally; redact SQL bindings in local log files for catalog exceptions outside catch sites (A-492, ACT-028).
+- **Import undo from the UI** *(Idea)*: `catalog:import undo` is CLI only.
+- **Run history page** *(Idea)*: the panel shows only the last run per action.
+- **Refuse a panel start during a CLI or scheduled run** *(To Investigate)*: today the skip is one-way (the commands skip while a panel run is active, not the reverse).
+- **Parse pack sizes into variants from names** *(Idea)*: name hints read pack sizes but variants are still created from stored pack size only.
+- **Unit-equivalence reconciliation** *(Idea)*: treat `0.5g` and `500mg` (and `ug`/`mcg`) as equal in matching; today admins merge.
+- **Cost, stock and supplier aggregates** *(Idea)*: only if ever wanted; needs a new decision, DEC-050 excludes them.
+- **Price history and trend** *(Idea)*: only the current selling price is stored per observation.
+- **Masking policy for publishing and paid access** *(Idea)*: the Super Admin export chooses its masking per export (DEC-057); any future publish, API or paid artifact must still choose its own (ACT-025, ACT-031).
+- **First-pass auto families as candidates in the same pass** *(Idea)*: observations matched earlier in a pass never see families created later in it (KNOWN_BUGS A-490).
+- **Indexed `owner_id` on `catalog_decisions`** *(Idea)*: override/undo lookups scan JSON paths today.
+
 ## 🔴 Large (1+ week)
 
 ### Register configurations: real cash-session management (Deferred 2026-08-14)

@@ -56,7 +56,7 @@ describe("StuckItemActions", () => {
   it("says a command is already queued for this exact row instead of offering it again", () => {
     commands.rows = [pendingCommand()];
 
-    render(<StuckItemActions storeId="s1" deviceId="D1" item={item("feedback")} />);
+    render(<StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("feedback")} />);
 
     expect(screen.getByText(/retry queued/i)).toBeDefined();
     expect(screen.queryByRole("button", { name: /^retry$/i })).toBeNull();
@@ -65,7 +65,7 @@ describe("StuckItemActions", () => {
   it("still offers Retry when the pending command belongs to a different row", () => {
     commands.rows = [pendingCommand({ record_id: "someone-else" })];
 
-    render(<StuckItemActions storeId="s1" deviceId="D1" item={item("feedback")} />);
+    render(<StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("feedback")} />);
 
     expect(screen.getByRole("button", { name: /^retry$/i })).toBeDefined();
   });
@@ -73,7 +73,7 @@ describe("StuckItemActions", () => {
   it("still offers Retry when the pending command belongs to a different device", () => {
     commands.rows = [pendingCommand({ device_id: "D2" })];
 
-    render(<StuckItemActions storeId="s1" deviceId="D1" item={item("feedback")} />);
+    render(<StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("feedback")} />);
 
     expect(screen.getByRole("button", { name: /^retry$/i })).toBeDefined();
   });
@@ -82,7 +82,7 @@ describe("StuckItemActions", () => {
   it("offers Retry again once the device has acted on the previous command", () => {
     commands.rows = [pendingCommand({ status: "applied", acted_at: "2026-10-07T11:00:00Z" })];
 
-    render(<StuckItemActions storeId="s1" deviceId="D1" item={item("feedback")} />);
+    render(<StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("feedback")} />);
 
     expect(screen.getByRole("button", { name: /^retry$/i })).toBeDefined();
   });
@@ -90,7 +90,7 @@ describe("StuckItemActions", () => {
   it("hides Abandon too while a command for that row is still queued", () => {
     commands.rows = [pendingCommand({ action: "abandon" })];
 
-    render(<StuckItemActions storeId="s1" deviceId="D1" item={item("feedback")} />);
+    render(<StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("feedback")} />);
 
     expect(screen.getByText(/abandon queued/i)).toBeDefined();
     expect(screen.queryByRole("button", { name: /abandon/i })).toBeNull();
@@ -105,13 +105,13 @@ describe("StuckItemActions", () => {
     authState.user = { role: "platform_admin" };
 
     const { container } = render(
-      <StuckItemActions storeId="s1" deviceId="D1" item={item("feedback")} />,
+      <StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("feedback")} />,
     );
 
     expect(container).toBeEmptyDOMElement();
   });
   it("offers retry for any stuck row", () => {
-    render(<StuckItemActions storeId="s1" deviceId="D1" item={item("sales")} />);
+    render(<StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("sales")} />);
 
     expect(screen.getByRole("button", { name: /retry/i })).toBeDefined();
   });
@@ -121,13 +121,13 @@ describe("StuckItemActions", () => {
    * device, so discarding it would permanently lose revenue data.
    */
   it("does not offer abandon for a business record", () => {
-    render(<StuckItemActions storeId="s1" deviceId="D1" item={item("stock_movements")} />);
+    render(<StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("stock_movements")} />);
 
     expect(screen.queryByRole("button", { name: /abandon/i })).toBeNull();
   });
 
   it("offers abandon for a diagnostic record", () => {
-    render(<StuckItemActions storeId="s1" deviceId="D1" item={item("feedback")} />);
+    render(<StuckItemActions storeId="s1" deviceId="D1" deviceLabel="Main till" item={item("feedback")} />);
 
     expect(screen.getByRole("button", { name: /abandon/i })).toBeDefined();
   });

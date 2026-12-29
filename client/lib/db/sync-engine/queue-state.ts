@@ -4,8 +4,6 @@ import { canonicaliseReason, STUCK_AFTER_ATTEMPTS } from "./sync-reasons";
 
 export { canonicaliseReason, STUCK_AFTER_ATTEMPTS };
 
-/** Bounds the request. The true count is sent separately, so the cap never
- *  understates the problem. */
 const MAX_REPORTED_ITEMS = 50;
 
 export interface QueueStateReport {
@@ -15,6 +13,7 @@ export interface QueueStateReport {
   oldest_queued_seconds: number | null;
   /** Ages of the edits delivered since the last report, or null if none. */
   delivered_ages: DeliveredAges | null;
+  stuck_count: number;
   stuck: Array<{
     table_name: string;
     record_id: string;
@@ -41,6 +40,11 @@ export async function buildQueueStateReport(storeId: string | null): Promise<Que
       "SELECT COUNT(*) AS count, MIN(created_at) AS oldest FROM _sync_queue",
     );
 
+    const stuckCount = await query<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM _sync_queue WHERE retry_count >= ?",
+      [STUCK_AFTER_ATTEMPTS],
+    );
+
     const stuck = await query<{
       table_name: string;
       record_id: string;
@@ -59,6 +63,7 @@ export async function buildQueueStateReport(storeId: string | null): Promise<Que
       queue_depth: Number(depth[0]?.count ?? 0),
       oldest_queued_seconds: queuedSeconds(depth[0]?.oldest ?? null),
       delivered_ages: drainDeliveredAges(),
+      stuck_count: Number(stuckCount[0]?.count ?? 0),
       stuck: stuck.map((item) => ({
         table_name: item.table_name,
         record_id: item.record_id,

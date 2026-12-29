@@ -17,7 +17,8 @@ class AdminFleetMetricsService
         $query = DB::table('stock_batches')
             ->join('products', 'products.id', '=', 'stock_batches.product_id')
             ->join('stores', 'stores.id', '=', 'products.store_id')
-            ->whereNull('stock_batches.deleted_at');
+            ->whereNull('stock_batches.deleted_at')
+            ->where('stores.is_demo', false);
 
         if (Schema::hasColumn('products', 'deleted_at')) {
             $query->whereNull('products.deleted_at');

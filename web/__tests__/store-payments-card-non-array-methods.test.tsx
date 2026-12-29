@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { StorePaymentsCard } from "@/components/admin/stores/details/store-detail-sections";
+import { HowCustomersPaySection } from "@/components/admin/stores/details/store-profile-section";
 import type { AdminStoreDetail } from "@/lib/types/admin";
 
 const storeWithPaymentMethods = (methods: unknown): AdminStoreDetail =>
@@ -16,26 +16,27 @@ const storeWithPaymentMethods = (methods: unknown): AdminStoreDetail =>
     },
   }) as unknown as AdminStoreDetail;
 
-describe("StorePaymentsCard enabled_payment_methods", () => {
+describe("How customers pay with odd enabled_payment_methods", () => {
   it("renders the methods when the server sends a real array", () => {
-    render(<StorePaymentsCard store={storeWithPaymentMethods(["cash", "card"])} />);
+    render(<HowCustomersPaySection store={storeWithPaymentMethods(["cash", "card"])} />);
 
-    expect(screen.getByText("cash, card")).toBeInTheDocument();
+    expect(screen.getByText("Cash or card")).toBeInTheDocument();
   });
 
   it("does not crash when a double-encoded column makes the server send a JSON string", () => {
     expect(() =>
-      render(<StorePaymentsCard store={storeWithPaymentMethods('["cash","card"]')} />),
+      render(<HowCustomersPaySection store={storeWithPaymentMethods('["cash","card"]')} />),
     ).not.toThrow();
 
-    expect(screen.getByText("Enabled Methods")).toBeInTheDocument();
+    expect(screen.getByText("Cash or card")).toBeInTheDocument();
   });
 
   it("does not crash when the value is neither an array nor a string", () => {
     expect(() =>
-      render(<StorePaymentsCard store={storeWithPaymentMethods({ cash: true })} />),
+      render(<HowCustomersPaySection store={storeWithPaymentMethods({ cash: true })} />),
     ).not.toThrow();
 
-    expect(() => render(<StorePaymentsCard store={storeWithPaymentMethods(null)} />)).not.toThrow();
+    expect(() => render(<HowCustomersPaySection store={storeWithPaymentMethods(null)} />)).not.toThrow();
+    expect(screen.getAllByText("Cash, card, transfer, credit, or a mix")).toHaveLength(2);
   });
 });

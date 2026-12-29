@@ -21,6 +21,247 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   - Confirm the Enterprise backup wording ("15 minutes or less"; the code's interval is 0, meaning on every change) and the live Pro interval (seed says 30 minutes, the admin defaults and till fallback say 15).
   - Brief's "Fix elsewhere": FAQ payment methods and "end-to-end encryption" claims, support hours vs Enterprise "24/7 support", label the support number vs the WhatsApp sales number, and the word "Till" in the FAQ and guides. The Billing plan cards (`web/lib/constants/subscription-plans.ts`) still say Starter syncs every 30 minutes and Enterprise is "real-time", which the seeded config does not match.
 
+### ACT-041 — Retire the Plain-String Onboarding Link Cache Value
+- **Source:** Phase 6 S4 (2026-12-25)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** `DemoLinkService` now caches an onboarding key as `{store_id, admin_id}` and `storeById()` still accepts the old plain store-id string, because keys issued before the deploy live up to `onboarding_link_ttl_minutes` (30). One release after Phase 6 S4 reaches production, drop the string branch in `storeById()` and the `a_key_issued_before_the_cache_held_the_admin_still_redeems_and_logs_no_issuer` test, and update `docs/ADMIN_IMPERSONATION.md` "One-time onboarding links".
+
+### ACT-042 — Gate the Legacy Store Detail Stock Value for Non-Super Admins
+- **Source:** Phase 6 S1 (2026-12-25), owner decision O1 default
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** `GET /admin/stores/{id}` still sends `counts.stock_value` and `operational_metrics.stock_value`/`stock_value_raw` to every `view_platform_data` caller, although the list and the new `overview.stock_at_cost` hide stock at cost from non-super admins. One release after the Phase 6 store page (which reads `overview`) reaches production, send those keys to super_admin only and update `laravel-server/AGENTS.md` ("Admin: owner vs. staff accounts, and the store detail endpoint").
+
+### ACT-043 — Apply the `sync_failures` Device Columns Migration Locally and in Production
+- **Source:** Phase 7 S2 (2026-12-25)
+- **Owner:** Owner (rule §12: agents never migrate a real database)
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Run `2026_12_25_000001_add_device_columns_to_sync_failures_table` (nullable `device_id`, `app_version`, index `(store_id, reason, created_at)`) on the local MySQL before the Phase 7 browser check, and in production as part of the deploy that ships Phase 7. Until it runs, refusal rows save without the device and app version and the Sync tab names no device (`SyncFailure::hasDeviceColumns()` guard). Once it has run everywhere, remove that guard and its pre-migration test (`SyncFailureDeviceColumnsMissingTest`).
+
+### ACT-044 — Investigate Why iOS Devices Stop Sending Table Reports
+- **Source:** Phase 7 plan §6 (2026-12-25)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** `sync-devices` merges a device's three reports by their newest `reported_at`, so an iOS device with a fresh stock report and a weeks-old table report shows as live with Records "Old report". Find out why the table fingerprint stops arriving from iOS (payload size, a skipped code path, a thrown error swallowed by the reporter) and fix it separately.
+
+### ACT-045 — Look Into the "3 More Units, ₦0 Difference" Stock Drift and the Slow Cloud API Badge
+- **Source:** Phase 7 plan §6 (2026-12-25), seen in the Sync tab design handoff
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** two hints outside the Sync tab: devices showing extra units with no value difference (units without a cost price) and a "Cloud API 2361 ms" latency badge. Confirm whether either reflects a live problem and log a bug or close this.
+
+### ACT-046 — Browser-Check the Store Sync Tab and Bring Back Two Lost Notes
+- **Source:** Phase 7 W1–W6 (2026-12-25), rule §9
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:**
+  - After the owner applies ACT-043's migration locally, check the Sync tab on `localhost:3001` as a super admin and as a `platform_admin` holding `view_platform_health`, never against production: designs `05`/`06` at 1440 and 1024 and phone `05` at 390, light and dark; keyboard through ⌄, ⋮, The error, See, the stopped group and Remove, with focus returning to the trigger; run `accesslint:accessibility-scan`.
+  - The old Device Table Agreement panel showed "N products name a category that no longer exists" (`unresolvable_category_products` from `table-agreement`); `sync-devices` doesn't carry it, so the Sync tab no longer shows it. Decide whether to add it to `sync-devices.summary` or drop it.
+  - `not_comparable` reads "Old report" for both a stale report and a device with no local copy of the store; the old panels told those apart ("No local copy"). Decide whether `sync-devices` should say which.
+  - Also gone with the old panels, each defensible under O3/O9 but for the owner to confirm: the 30-day daily history (the tab shows 7 days); the flat list of every refusal (now reached only through a reason seen in the last 7 days, so `cross_store_reference`, `sync_throttled` and older reasons have no way in); a stopped device's stuck items (only its waiting count shows, and Remove forgets them); deleting one stale stock report of a live device (the old per-report DELETE routes still exist server-side). The See dialog pages through all of a reason's recorded history and says so; decide whether `?reason=` should take a 7-day window instead.
+
+### ACT-047 — Apply the `activity_logs` (store_id, created_at) Index Migration Locally and in Production
+- **Source:** Phase 8 S2 (2026-12-25)
+- **Owner:** Owner (rule §12: agents never migrate a real database)
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Run `2026_12_25_000002_add_store_created_index_to_activity_logs` on the local MySQL before the Phase 8 browser check, and in production as part of the deploy that ships Phase 8, in a quiet hour on shared hosting (`ADD INDEX` on the biggest per-store table). Apply it before the web Activity tab ships. Until it runs, the tab still works but reads a smaller budget per page (2,000 rows, `truncated: true` with a cursor to continue) because each read filesorts the store's history. Also still owed: time a page on a copy of a large store (plan §6), as super admin and as a `platform_admin` (the `visibleToCurrentOperator` `NOT EXISTS`), with and without the index; if slow, lower `StoreActivityFeed::READ_BUDGET` or cache super-admin user ids.
+
+### ACT-040 — Browser-Check the Admin Stores List, Its Row Menu and Its Dialogs
+- **Source:** Phase 5 W1–W7 (2026-12-25), rule §9; numbered ACT-038 on the feature branch until dev took that ID for the Year-in-Review email
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** On the local stack (`localhost:3001`, local migrations and `stores:refresh-status` already run), in a real logged-in browser, never against production:
+  - Compare `/admin/stores` with designs `01` at 1440 and 1024 and phone `01` at 390, in light and dark mode.
+  - Open "Help them sign in" from a row menu and from a store page's Actions menu, and compare with desktop `10` and phone `09`. Below 640px it must be a bottom sheet, the close button must be a 44px target, and Done must be full width.
+  - As a super admin, the dialog offers Sign-in link (Demo link on a test store), Till re-link code and New password. Picking an option must send no request (check the network tab); only the button does.
+  - As an admin holding only `reset_user_passwords`, the dialog offers only New password.
+  - As an admin holding only `impersonate_store`, it offers the link and the code but not New password.
+  - As an admin holding neither, the menu has no "Help them sign in" item.
+  - A store with no owner shows "This store has no owner account, so there is no one to help sign in."
+  - Press Make sign-in link and close at once on a throttled connection, then open another store: no link may appear.
+  - Row menu (desktop `02`, phone `02`): seven items in three groups for a super admin; at 1024 and 1440 it opens below its kebab and flips above near the bottom without covering the header; at 390 the card's kebab opens a bottom sheet titled with the store, and each item closes it and opens its dialog. WhatsApp owner opens `wa.me` in a new tab. The store page's Actions menu adds Billing history, Activity log, Archive and Delete. Suspend on a store whose owner has two stores names the other store.
+  - Delete (desktop `11`, phone `10`) from a store page's Actions menu: the counts match the store, the amber line names the device, "Delete for good" stays off until the name is typed, "Archive instead" opens Archive. Do not press Delete for good on a store you need.
+  - Change plan (desktop `09`, phone `08`): prices from the plan settings, the end date and button text change with plan and duration, a non-naira store must type the amount, a bottom sheet below 640px, keyboard only and dark mode.
+
+  Only jsdom tests have run.
+
+### ACT-048 — Retire the Legacy `DumosRx` Purge Confirmation
+- **Source:** Phase 5 S4 (2026-12-25), owner ruling O5
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** `DELETE /admin/stores/{id}/purge` accepts the store name (trimmed, any case) and, for one release only, the old literal `DumosRx` so shipped admin bundles keep working. One release after the web Delete dialog that types the store name reaches production, check the `STORE_PURGED` rows' `properties.confirmation`: once no recent row says `legacy_phrase`, remove `AdminStoreDeletionController::LEGACY_PURGE_CONFIRMATION` and its test case, and update `docs/ADMIN_STORE_LIFECYCLE.md` "Permanent delete (purge)".
+
+### ACT-037 — Browser-Check the Store Sync Badge for Both Admin Kinds
+- **Source:** Phase 4 T8, rule §9 (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** On a local or dev build with the snapshot migration applied, open a store with a stuck or disagreeing device as a super_admin and check the Sync tab shows the server badge ("N stuck" red, "N differ" amber) and "Sync Health" shows the same level, not "Healthy". Then as a platform admin holding `view_platform_data` but not `view_platform_health`, check there is no Sync tab, no badge, and no `table-agreement`/`stock-divergence` request. Only jsdom tests have run.
+
+### ACT-036 — Migrate and Backfill `store_status_snapshots` on Production
+- **Source:** Phase 4 store status cache (2026-12-24, owner decision O6)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** The deploy does not run migrations (the host has no SSH; `deploy-backend.yml` only checks the schema and fails the release when it is behind), so in the same sitting as the deploy run the pending migrations `2026_12_24_000010_create_store_status_snapshots_table` and `2026_12_24_000011_add_list_columns_to_store_status_snapshots_table` (the list's sales, product, stock and plan columns) from Admin > Maintenance > Pending migrations. Until then every push, refused push, store creation, suspension, test-store toggle and subscription change logs a "Store status refresh … skipped" warning (the writes themselves still succeed), and the hourly `stores:refresh-status` fails on its first query and exits non-zero (one scheduler error an hour). If only `000010` has run, refreshes still work, the list figures stay null, the Trial tab is empty and the plan filter uses its old query. After `000011` has run and before the first refresh, every snapshot's plan columns are null, so the Plan filter (in old admin bundles too) and the Trial tab return nothing and the list figures are blank; the plan filter also changes meaning for old bundles (it now includes owners in grace and matches a lapsed owner's last plan). So run `php artisan stores:refresh-status` (after a `--dry-run`) right after migrating rather than waiting for the hourly run; this stays an owner step with clearance. In the same sitting, check read-only that `stores`, `users`, `user_devices` and `store_status_snapshots` share one collation (`SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('stores','users','user_devices','store_status_snapshots');`): the stores list joins and compares their uuid columns, and a hand-made table on another collation would raise "Illegal mix of collations". Maintenance can only run `migrate`, so the backfill is the next hourly scheduler run; if a same-day backfill is wanted, run `php artisan stores:refresh-status --dry-run` then `php artisan stores:refresh-status` wherever artisan can be reached. It writes only the new server-only `store_status_snapshots` table, which is not synced and holds no customer data, but it is still a production write and needs clearance (rule §12). Until the migration runs the store list and export keep working (`StoreStatusListFields` checks the table once per request): rows have `operating_status: null`, `status_counts` are all `unknown`, and `needs_you` falls back to id order. After the migration and before the backfill, every store without a snapshot sorts last (rank 5) with a sale count of 0, so `needs_you` is effectively id order; the hourly scheduler run backfills it within the hour. The command has not been run against any real database, local or production.
+
+### ACT-035 — Count Production Stores Still on UTC, Then Decide on a Time Zone Backfill
+- **Source:** A-502 fix (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** New stores now get a time zone from their currency at creation, but every existing store is still `UTC`, so "today" in end-of-day mails, storefront checkout hours and admin metrics starts an hour late for WAT stores. Run read-only on production: `SELECT currency, COUNT(*) FROM stores WHERE timezone = 'UTC' OR timezone IS NULL GROUP BY currency;`. Local DB: 3 of 3 stores UTC, all NGN. Then decide whether to backfill (NGN → `Africa/Lagos`, XAF → `Africa/Douala`, the map in `App\Support\StoreTimezones`). No backfill code was written; a backfill is a production write and needs explicit clearance. `stores.timezone` is server-only, so it has no sync impact.
+
+### ACT-034 — Clear Stored Plaintext Temporary Passwords From Production
+- **Source:** A-495 and A-497 fixes (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Before the fix, every forced password reset wrote the temporary password into `notifications.message` and the `ADMIN_NOTIFICATION` row of `activity_logs.description`. The local DB holds 0 such rows; production was not checked. Count first with `SET time_zone = '+00:00'; SELECT COUNT(*) FROM notifications WHERE message LIKE '%temporary password is:%'; SELECT COUNT(*) FROM activity_logs WHERE action = 'ADMIN_NOTIFICATION' AND description LIKE '%temporary password is:%'; SELECT COUNT(*) FROM jobs WHERE payload LIKE '%temporary password is%';`, then, after a backup, `UPDATE notifications SET message = 'Your password has been reset by an administrator. Your temporary password was sent to your email address. Please change it immediately after signing in.' WHERE message LIKE '%temporary password is:%'; UPDATE activity_logs SET description = REGEXP_REPLACE(description, 'Your temporary password is: [^ ]+\\.', 'Your temporary password was sent to your email address.') WHERE action = 'ADMIN_NOTIFICATION' AND description LIKE '%temporary password is:%';`. Any affected user whose temporary password is still their current one should get a fresh reset. Since A-497 no new password is generated, so also check `failed_jobs` (`SELECT COUNT(*) FROM failed_jobs WHERE payload LIKE '%temporary password is%';`) and, after a backup, delete those rows and any matching `jobs` rows once the A-497 deploy is live; they hold the plaintext of every forced reset whose email failed.
+
+### ACT-033 — Check Production for Store Owners or Staff Holding a Platform Role
+- **Source:** A-494 fix (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Run read-only on production: `SELECT u.id, u.email, u.role FROM users u JOIN stores s ON s.user_id = u.id WHERE u.role IN ('super_admin','platform_admin','agent') OR u.role IN (SELECT slug FROM roles WHERE is_system = 0);`, `SELECT id, email, role FROM users WHERE store_id IS NOT NULL AND (role IN ('super_admin','platform_admin','agent') OR role IN (SELECT slug FROM roles WHERE is_system = 0));` and `SELECT created_at, description, properties FROM activity_logs WHERE action = 'USER_PROFILE_UPDATED' AND properties LIKE '%"role"%';`. Local DB: 0 owners with a platform role. Any hit is an owner or staff member who was given platform access and needs a decision.
+
+### ACT-032 — Run the Catalog Export Queries Against Real MySQL
+- **Source:** Catalog export build (2026-12-24, DEC-057)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Run a CSV and an XLSX export with both switches on against a local MySQL copy with realistic volume: check the keyset paging (`id > ?` over the filtered family subquery), the distinct store-name query, browser CSV and XLSX opening in Excel with ₦ and accents, browser memory on the largest real export, the streamed `format=csv` through Apache/LiteSpeed (no buffering, BOM intact) including a forced mid-stream failure (confirm the file ends with the `EXPORT FAILED` row and the audit row says `completed: false`), and the `catalog-export` throttle. Also recheck `npm audit` for `exceljs@4.4.0`'s `unzipper` (Zip Slip, high) and `uuid` (moderate) advisories when exceljs releases a fix; neither is reachable from the browser's write-only workbook build. Only SQLite tests have run (extends ACT-018).
+
+### ACT-031 — Decide Who May Receive a Catalog Export and on What Terms
+- **Source:** Catalog export build (2026-12-24, DEC-057)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Before any export file leaves DumosRx, decide who may receive one and on what terms. Client agreements on their product data apply to every export, and doubly to exports with prices or store names (clients' commercial data). Until decided, exports stay internal (the dialog warns about this).
+
+### ACT-030 — Record That the Catalog Migrations and Runs Touched Only the Local Database
+- **Source:** Catalog work on `feat/global-products-catalog` (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open (record, no action unless this is wrong)
+- **Priority:** Low
+- **Outcome needed:** Migration `2026_12_24_000005`, the reconcile, refresh, rebuild and imports were applied ONLY to the local MySQL database `dumosrx` (APP_ENV=local). Production was not touched; the production migration and first reconcile follow ACT-023.
+
+### ACT-029 — Browser-Verify Catalog Bulk Actions and Missing-Field Display
+- **Source:** Catalog bulk actions and missing-vs-different display (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** As Super Admin, select rows on Possible matches, run confirm, keep as separate and ignore, check the skip text and the single Undo, and check the sticky selection bar and that blank fields show on their own muted line, not as "Different". As a lower role (needs a non-Super Admin session) confirm the checkboxes and bulk endpoints are unavailable. Extends ACT-019 and ACT-024; only jsdom and backend tests have run.
+
+### ACT-028 — Sanitise Catalog Exceptions That Escape Outside Catalog Catch Sites
+- **Source:** Safe exception reporting (2026-12-24, DEC-055, A-492)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** Sentry events are now redacted globally (`SentryRedactor::beforeSend`); decide whether to also add a reportable for `QueryException` messages that mention `catalog_` tables so Laravel's own log files stop holding the raw SQL, or close this as accepted.
+
+### ACT-027 — Decide the DEC-048 Audit Option
+- **Source:** DEC-048 (2026-12-24)
+- **Owner:** Business
+- **Status:** Closed 2026-12-24 (owner chose B)
+- **Priority:** Medium
+- **Outcome needed:** Done: catalog audit moved to the server-only `catalog_audit_logs` table. Remaining local step for the owner: after migrating `2026_12_24_000006` on the local database, run `php artisan catalog:audit-migrate-legacy` (dry run) and then `--apply` to move the `CATALOG_` test rows out of `activity_logs`. Production has no such rows until the branch ships.
+
+### ACT-026 — Decide Whether to Loosen the Catalog Retail Rule, and Whether to Build a Super Admin CSV Export
+- **Source:** Retail dry run (DEC-053) and export discussion (2026-12-24)
+- **Owner:** Business
+- **Status:** Open for (1) only; (2) decided 2026-12-24 and built (DEC-057)
+- **Priority:** Low
+- **Outcome needed:** (1) Whether to drop pack sizes and size codes from names in the retail rule, given the dry run would group 0 today. (2) Whether to build a Super Admin CSV export; design questions: identity-only columns by default, explicit opt-in switches for price statistics and store names, streamed response, audited, never published (extends ACT-025).
+
+### ACT-025 — Decide What Exports Mask When Exports Are Built
+- **Source:** Catalog prices and store names decision (2026-12-24, DEC-050)
+- **Owner:** Business
+- **Status:** Closed for exports 2026-12-24 (DEC-057: identity only by default, prices and store names opt-in per export); still open for any future publish or paid access
+- **Priority:** Low
+- **Outcome needed:** Before any catalog export, publish or paid access exists, decide per artifact whether store names and selling prices are masked or excluded.
+
+### ACT-024 — Re-Verify Catalog Prices, Store Names, Page Size and Name Hints in a Browser
+- **Source:** Catalog prices, names and name hints build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** As `super_admin`, confirm the Avg price column, the panel price card and store names, the Possible matches tab, the "Rows per page" selector (10/25/50, URL state) and that name-hint matches group as expected; as a lower admin role confirm the page and `/admin/catalog` calls are refused. Only jsdom and backend tests have run (extends ACT-019).
+
+### ACT-023 — Run a Reconcile After Migrating `2026_12_24_000005` So Existing Observations Get Prices
+- **Source:** Catalog prices and store names build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** After running migration `2026_12_24_000005` (adds `catalog_observations.selling_price`) on any database that already holds observations, run Reconcile once (panel or `catalog:refresh --reconcile`, needs `CATALOG_REFRESH_ENABLED`) so existing observations pick up their prices; incremental refresh only updates rows the watermark touches.
+
+### ACT-022 — MySQL Strict-Mode Test of `catalog:import nafdac` Before First Production Use
+- **Source:** Catalog data panel (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** On local MySQL with strict mode, run `catalog:import nafdac` with a real long `active_ingredients` value and a 255-character strength and pack size; SQLite tests cannot catch over-length values.
+
+### ACT-021 — Re-Run the Empty Catalog Migrations on Local and Dev Databases
+- **Source:** Catalog data panel (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** `2026_12_24_000001` was edited in place before release (columns widened, `generic_name` text; `split_from_id` in 000003, `catalog_runs` in 000004). Any local or dev database that ran an earlier version must roll back the empty catalog migrations and re-run them: `php artisan migrate:rollback --path=database/migrations/<file>` for 000002 then 000001, then `php artisan migrate`, because `migrate` alone will not apply in-place edits. No production database has run them.
+
+### ACT-020 — Confirm `cache_locks` Exists in Production MySQL Before Enabling the Catalog Panel
+- **Source:** Catalog data panel (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Run `SHOW TABLES LIKE 'cache_locks'` on production MySQL (read-only). The per-run step lock uses `Cache::lock` and production runs `CACHE_STORE=database`; the repo has no cache or `cache_locks` migration. If the table is missing, the first step (inside `POST /admin/catalog/runs`) returns a 500 limited to that route (not site-wide) and leaves a `running` run holding `active_action`; for up to 15 minutes (until it goes stale) every Start returns that run, its steps fail again, and `catalog:refresh` / `catalog:rebuild` skip, so verify `cache_locks` BEFORE using the panel in production.
+
+### ACT-019 — Verify the Admin Global Products Page in a Browser as Super Admin and a Lower Role
+- **Source:** Global products catalog build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Log in as `super_admin` and confirm the list, panel, edit, archive, merge, undo toasts and banners and Possible matches tab work; log in as a lower admin role and confirm the page and `/admin/catalog` calls are refused. Only jsdom and backend tests have run so far.
+
+### ACT-018 — Run the Catalog Migrations and JSON-Path Queries on MySQL
+- **Source:** Global products catalog build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Run migrations `2026_12_24_00000{1,2,3}` and the `catalog_decisions` JSON-path and `whereJsonContains` queries on a local MySQL copy; they were only tested on SQLite. Check timings of the `none`-confidence possible-match query and the first fleet-wide refresh.
+
+### ACT-017 — Dry-Run the Catalog Import and First Refresh on a Local Copy
+- **Source:** Global products catalog build (2026-12-24)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Against a local copy of production data with `CATALOG_REFRESH_ENABLED=true`, run `catalog:import suggestions`, `catalog:import nafdac` and the first `catalog:refresh`, then review counts and possible matches before anything runs in production. Do not run against `dumosrx.com`/`api.dumosrx.com`.
+
+### ACT-016 — Confirm NAFDAC Greenbook Reuse Rights Before Any Redistribution
+- **Source:** Global products catalog design (2026-12-23)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** Establish what reuse the NAFDAC Greenbook data permits before any catalog data derived from it is published, exported or sold. Internal Super Admin use is unaffected.
+
+### ACT-015 — Confirm Client Agreements Permit Internal Extraction of Product Identity Data, Selling Prices and Store Names
+- **Source:** Global products catalog design (2026-12-23)
+- **Owner:** Business
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Confirm the client terms permit reading product names, barcodes and other identity fields, selling prices and store names into the internal catalog (DEC-050 widened this from identity fields only). Until confirmed, keep `CATALOG_REFRESH_ENABLED` off in production (DEC-045). Cost, stock and supplier data are never extracted.
+
 ### ACT-038 — Send the 2026 Year-in-Review Email
 - **Source:** `wrapped:send` command (2026-12-24)
 - **Owner:** Founder

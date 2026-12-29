@@ -7,10 +7,14 @@ use App\Mail\AdminNotification;
 use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Admin\Concerns\ForcesPasswordResets;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
+use App\Services\Admin\StoreList\SupportLogins;
 use App\Services\Admin\Support\ListSortResolver;
+use App\Services\Auth\PasswordResetLinkSender;
+use App\Support\CurrencyTotals;
 use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,10 +33,14 @@ use Illuminate\Support\Str;
  */
 class AdminUserService
 {
+    use ForcesPasswordResets;
     use ResolvesTrialDuration;
     use UpdatesUserProfiles;
 
-    public function __construct(private AdminUserDeviceService $deviceService) {}
+    public function __construct(
+        private AdminUserDeviceService $deviceService,
+        private PasswordResetLinkSender $resetLinkSender,
+    ) {}
 
     /** Accounts a platform user (super_admin/platform_admin/agent) either
      * registered directly (AdminStoreController::registerStore) or that
@@ -192,7 +200,7 @@ class AdminUserService
         $sortColumns = ListSortResolver::userColumns($filters->sort);
 
         if ($sortColumns === []) {
-            $query->latest();
+            $query->latest()->orderBy('users.id');
         } else {
             $direction = ListSortResolver::direction($filters->direction);
             foreach ($sortColumns as $column) {
@@ -203,7 +211,7 @@ class AdminUserService
 
         $paginator = $query->with(['store', 'employerStore', 'userRole'])
             ->withExists(['subscriptions as on_trial' => fn ($q) => $q->activeTrial()])
-            ->paginate(10, ['*'], 'page', $filters->page);
+            ->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
         $latestDeviceByUser = $this->deviceService->latestDevicePerUser(
             collect($paginator->items())->pluck('id'),
@@ -224,20 +232,18 @@ class AdminUserService
                     'phone' => $user->phone,
                     'email' => $user->email,
                     'role' => ucwords(str_replace('_', ' ', $user->role)),
-                    // Raw slug alongside the humanized label above. The
-                    // frontend was comparing against display-text literals
-                    // like 'Store Admin' that ucwords() never actually
-                    // produces for the 'admin' role slug (it produces
-                    // 'Admin'), silently breaking role-gated UI for every
-                    // admin-role user. Logic should key off this, not text.
                     'role_slug' => $user->role,
                     'store' => $user->displayStore ? $user->displayStore->name : 'Platform Admin',
                     'store_id' => $user->displayStore?->id,
                     'is_store_owner' => $user->store !== null,
                     'on_trial' => (bool) $user->getAttribute('on_trial'),
+                    'is_support_login' => SupportLogins::is($user, $platformRoleSlugs),
+                    'currency' => $user->displayStore?->currency,
                     'lastActive' => $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never',
                     'status' => $user->is_active ? 'Active' : 'Inactive',
                     'joinedAt' => $user->created_at->format('M d, Y'),
+                    'last_login_at' => $user->last_login_at?->toIso8601String(),
+                    'created_at' => $user->created_at?->toIso8601String(),
                     'deletionRequested' => $user->deletion_requested_at ? true : false,
                     'deletionReason' => $user->deletion_reason,
                     'lastSyncedAt' => $device ? $device->last_synced_at?->diffForHumans() : null,
@@ -311,23 +317,19 @@ class AdminUserService
         });
     }
 
-    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, string $start = AdminPlanScheduleService::START_NOW, array $rebate = AdminPlanScheduleService::NO_REBATE)
+    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, ?string $paymentMethod = null, string $start = AdminPlanScheduleService::START_NOW, array $rebate = AdminPlanScheduleService::NO_REBATE)
     {
-        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, $rebate) {
+        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $paymentMethod, $start, $rebate) {
             $user = User::findOrFail($userId);
 
-            $schedule = app(AdminPlanScheduleService::class);
-            $subscription = $schedule->activatePaidPlan($user, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, ['user_id' => $user->id], 'User', $rebate);
-
-            ActivityLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'ACTIVATE_PAID_PLAN',
-                'description' => "Activated {$plan} plan ({$billingCycle}) for user {$user->email} ({$user->id}) via bank transfer".($reference ? ", ref {$reference}" : '').$schedule->activationLogSuffix($subscription, $rebate),
-            ]);
+            $subscription = app(ManualPlanActivation::class)->activate(
+                $user, $plan, $billingCycle, $amount, $user->store?->currency ?: CurrencyTotals::FALLBACK_CURRENCY,
+                $reference, $paymentMethod, $awardReferralReward, ['user_id' => $user->id], "user {$user->email} ({$user->id})", $start, $rebate,
+            );
 
             $this->notifyUser(
                 $user->id,
-                $schedule->activationMessage($subscription),
+                app(AdminPlanScheduleService::class)->activationMessage($subscription),
                 $subscription->status === \App\Models\Subscription::SCHEDULED ? 'Subscription Scheduled' : 'Subscription Activated'
             );
 
@@ -374,6 +376,7 @@ class AdminUserService
             'user_id' => Auth::id(),
             'action' => 'USER_DEACTIVATION',
             'description' => "Deactivated user account: {$user->email} ({$user->id})",
+            'properties' => ['target_user_id' => $user->id],
         ]);
 
         return true;
@@ -463,36 +466,6 @@ class AdminUserService
         }
 
         return true;
-    }
-
-    public function forcePasswordReset($id)
-    {
-        $user = User::findOrFail($id);
-
-        // Generate a random temporary password
-        $tempPassword = Str::random(12);
-        $user->password = Hash::make($tempPassword);
-        $user->save();
-
-        // Send via email
-        try {
-            Mail::to($user->email)->send(new AdminNotification(
-                "Your password has been reset by an administrator. Your temporary password is: <b>{$tempPassword}</b>. Please change it immediately.",
-                'DumosRx: Password Reset'
-            ));
-        } catch (\Exception $e) {
-            Log::error('Email Sending Failed for password reset: '.$e->getMessage());
-        }
-
-        $this->notifyUser($id, "Your password has been reset by an administrator. Your temporary password is: {$tempPassword}. Please change it immediately.", 'Security Alert');
-
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'action' => 'PASSWORD_RESET_FORCE',
-            'description' => "Forced password reset for user: {$user->email} ({$user->id})",
-        ]);
-
-        return ['temp_password' => $tempPassword];
     }
 
     public function notifyUser($id, $message, $title = 'Administrative Message')

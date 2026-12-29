@@ -50,6 +50,14 @@ jobs:
           cd client
           npx vitest run
 
+      - name: Catalog suggestions seed is deterministic and committed
+        run: |
+          cd client
+          npx tsx scripts/export-suggestions-seed.ts "$RUNNER_TEMP/seed-1.json"
+          npx tsx scripts/export-suggestions-seed.ts "$RUNNER_TEMP/seed-2.json"
+          diff "$RUNNER_TEMP/seed-1.json" "$RUNNER_TEMP/seed-2.json"
+          diff "$RUNNER_TEMP/seed-1.json" ../laravel-server/database/seeders/data/suggestions.json
+
   web:
     name: Web — tsc + vitest
     if: github.event_name != 'pull_request' || github.head_ref != 'dev'

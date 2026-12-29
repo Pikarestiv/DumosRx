@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -26,6 +27,16 @@ class Subscription extends Model
     ];
 
     public const SCHEDULED = 'scheduled';
+
+    protected static function booted(): void
+    {
+        $refreshOwner = fn (Subscription $subscription) => StoreStatusSnapshotWriter::afterCommit(
+            fn (StoreStatusSnapshotWriter $writer) => $subscription->user && $writer->refreshForOwner($subscription->user),
+        );
+
+        static::saved($refreshOwner);
+        static::deleted($refreshOwner);
+    }
 
     /** @param Builder<Subscription> $query */
     public function scopeInEffect(Builder $query): void

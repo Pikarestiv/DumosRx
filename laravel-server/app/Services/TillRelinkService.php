@@ -135,7 +135,7 @@ class TillRelinkService
             'user_id' => $admin->id,
             'store_id' => $store->id,
             'action' => 'TILL_RELINK_CODE_ISSUED_BY_ADMIN',
-            'description' => "Till re-link code issued by admin {$admin->email} for {$store->name}",
+            'description' => "Till re-link code issued by an admin for {$store->name}",
             'ip_address' => $device['ip'] ?? null,
             'user_agent' => $device['user_agent'] ?? null,
             'properties' => [

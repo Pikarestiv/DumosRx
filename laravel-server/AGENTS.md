@@ -37,8 +37,8 @@ without updating that.
   590 lines (past §4's 350-line limit) and was split in Phase 1 of the admin
   panel work (`docs/superpowers/specs/2026-10-06-admin-panel-phase-1-design.md`):
   `AdminSummaryService` (the Overview payload), `AdminHealthService`
-  (health probes + the Sentry issue feed), `AdminCatalogService` (global
-  product list, catalog metrics, standardization) and `AdminActivityService`
+  (health probes + the Sentry issue feed), `AdminCatalogService` (removed; the
+  global catalog now lives under "Global products catalog" below) and `AdminActivityService`
   (platform-wide activity log + global search). `AdminPlatformController`
   is a thin delegator over the four. Add a new admin aggregation as its own
   service rather than growing one of these — Phases 2-6 (sync health,
@@ -507,6 +507,24 @@ and in a store owner's profile dialog. An unrecognized `account_type` is a
 422, never a silently-ignored filter. Each row now also carries `store_id`
 (the resolved owned-or-employer store) and `is_store_owner`.
 
+**What a store sees of admin activity (DEC-058).** `GET /dashboard/summary`
+`recent_activities`, the store Activity log (`GET /logs`), the non-super-admin
+branch of `GET /alerts` and the device `audit_logs` pull drop
+`ActivityLog::ADMIN_ONLY_ACTIONS` (`withoutAdminOnlyActions()`), which since
+Phase 6 also lists the admin-issued sign-in rows (onboarding and demo link
+issued/used, `TILL_RELINK_CODE_ISSUED_BY_ADMIN`) and since Phase 7
+`ADMIN_SYNC_DEVICE_FORGOTTEN`. The dashboard
+also applies `visibleToCurrentOperator()` and returns rows through
+`ActivityLog::toStoreActivityRow()`: actor first/last name only, never the
+user's email, phone or role.
+
+Each row's `role` is a display label (`ucwords` of the slug, so `admin` reads
+"Admin", never "Store Admin"); `role_slug` is the raw slug and the only thing
+UI logic may key off. `lastActive` (relative `last_login_at`) and `joinedAt`
+(`created_at`, `M d, Y`) are legacy display strings kept for older bundles;
+`last_login_at` (null when the user never signed in) and `created_at` are the
+ISO instants the web renders as "Last signed in" and "Joined" (A-499).
+
 `filters.account_type` is accepted by `POST /admin/users/bulk-notify` too, and
 the web panel always sends it: the dialog quotes the filtered list's own total
 as the recipient count, so without it "Notify All Filtered" would mail a wider
@@ -529,7 +547,7 @@ store's owner has no explicit `account_manager_id`, changing the referrer can
 also change that store's *resolved* account manager — the two endpoints are
 independent writes, but not independent reads.
 
-`GET /admin/stores/{id}` (`AdminStoreDetailService`, super_admin only, 404 for
+`GET /admin/stores/{id}` (`AdminStoreDetailService`, `view_platform_data`, 404 for
 an unknown id) is the single-store payload behind the admin panel's Store
 Details page: store profile, owner, current subscription, account manager,
 sync health, storefront publish state, Paystack subaccount/payment config,
@@ -541,7 +559,88 @@ the fleet list so the two can't drift apart.
 
 Its `business_metrics`/`operational_metrics` blocks come from
 `AdminStoreMetricsService`, a separate class for the file-size rule; every
-sales figure in it reuses the same store scoping as `revenueSubquery()`.
+sales figure in it reuses the same store scoping as `revenueSubquery()`
+(`salesQuery()`: `sales.store_id` when set, else the owner's or staff's
+`cashier_id` for rows synced before that column existed, soft-deleted rows
+excluded). `counts.products`/`counts.customers` read off
+`operational_metrics.inventory` rather than re-querying, so the two can never
+quote different numbers for one store (A-144).
+
+Access is `permission:view_platform_data`, not super_admin only: money
+(`revenue`, `business_metrics`, `recent_transactions`, `overview` amounts and
+`overview.stock_at_cost`) goes to super_admin only, and `sync_state` only to
+callers with `view_platform_health`. `counts.stock_value` and
+`operational_metrics.stock_value` still go to every caller; they are kept for
+one release for older admin bundles, then gated (O1, Phase 6; ACT-042).
+
+**`overview` (Phase 6, `StoreOverview\StoreSalesOverview`).** The Overview
+tab's numbers and chart: `timezone`, `as_of` (= `operating_status.contact_at`),
+`today {count, amount?}`, `last_30 {count, amount?, average?}`,
+`all_time {count, amount?, first_sale_at}`, `stock_at_cost?`, `daily`
+(30 store-local days, zero-filled, today last), `monthly` (6 months, current
+last) and `count_change_pct` (sale counts vs the 30 days before; null when
+that period had none). Amount keys are present only for super_admin and are
+raw numbers in the store currency. Sales come from
+`StoreOperatingStatus::salesQuery()`, so legacy null-store sales count only
+for the owner's oldest store, the same rule as the list's `sales_30d_count`;
+`last_30` is the same rolling `store_status.sales_count_days` window, so the
+two agree except for the snapshot's up-to-an-hour lag. The daily bars are
+calendar days and `last_30` is a rolling 30×24h, so the bars don't sum
+exactly to it; that is intended, not a second definition to reconcile. Days
+use `StoreOperatingStatus::timezone()` (the currency's zone while the store
+is still UTC, O13). It runs four queries: one with conditional sums for the
+windows, one all-time, one `GROUP BY` day and one `GROUP BY` month.
+`App\Support\LocalDaySql::date()` is `DATE()` over a zone's **current** UTC
+offset for every row (no driver converts per-row portably), so it only
+disagrees for rows on the other side of a DST switch; `activeDays()` uses it
+too. `registered_at` is the ISO `created_at`, beside the legacy `M d, Y`
+string. `operational_metrics.stock_activity.adjustments` /
+`adjustments_last_window` count only `movement_type = 'adjustment'`;
+`movements` still counts every type. Covered by
+`tests/Feature/Admin/AdminStoreOverviewTest.php`.
+
+**Support logins (O2, `StoreList\SupportLogins`).** A user whose `store_id`
+is this store but whose `role` is a platform role
+(`AdminUserService::platformRoleSlugs()`: the three built-ins plus custom
+non-system roles) is a support login, not staff. `counts.staff`,
+`operational_metrics.staff_count` and the active-session count leave them
+out (a correction: they used to be counted). The detail carries
+`support_access {count, includes_viewer}`, where `includes_viewer` is true
+when the calling admin is one of them, and every `GET /admin/users` row
+carries `is_support_login` so the web filters on a server flag instead of a
+role list. No email-domain guessing. `SupportLogins` matches custom roles
+through a `roles` subquery, so the detail request runs no separate roles
+lookup. Covered by
+`tests/Feature/Admin/AdminStoreSupportLoginsTest.php`.
+
+**Plan card data (`StoreList\StoreBillingSummary`).** `billing_summary
+{paid_by_currency: {CODE: amount}, payments_count}` sums the owner's
+`payment_transactions` with `status = 'success'`, selected like
+`getBillingHistoryForStore()` (the owner's subscription ids, or
+`metadata->user_id`), per currency through `CurrencyTotals::fromPairs`, never
+across currencies. It is present only for callers with
+`view_platform_revenue`, the Billing history route's gate; an owner who never
+paid gets `{paid_by_currency: {}, payments_count: 0}` (always a JSON object).
+`plan_summary.billing_cycle` is `monthly|yearly|null` from the newest
+successful payment's `metadata.billing_cycle` (manual activations) or
+`metadata.interval` (online checkout); a payment carrying neither gives null,
+not the checkout's `monthly` default. Both are owner-wide:
+subscriptions belong to the owner, so a multi-store owner's stores all show
+the same figures. This is what the store page shows as "Paid DumosRx"; the
+old `revenue` key is the store's own sales (A-515). Covered by
+`tests/Feature/Admin/AdminStoreBillingSummaryTest.php`.
+
+**Billing history rows (`BillingHistoryRows::from`).** Each row of
+`/admin/stores/{id}/billing-history` and of `recent_transactions` also
+carries `billing_cycle` (`metadata.billing_cycle`, else `metadata.interval`),
+`payment_method` (`metadata.payment_method` from a manual activation, else
+Paystack's `verification_data.channel`) and `period_end` (`Y-m-d` of the
+paid-for subscription's `end_date`, one `subscriptions` lookup per list),
+each null when nothing records it. It starts from
+`PaymentTransaction::toBillingHistoryRow()` (so `created_at`, `rebate` and
+`rebate_reason` are there too) and only swaps `amount` for the payment's own
+currency. Added fields only; the old keys keep their
+shape. Covered by `tests/Feature/Admin/AdminStoreBillingHistoryFieldsTest.php`.
 
 `operational_metrics.last_active_at`/`last_active_human` name a timestamp;
 `last_active_by` (`AdminStoreOperationalMetricsService::lastActive()`) names
@@ -549,7 +648,9 @@ the person behind it. The three candidate signals (`stores.last_sync_at`,
 the latest sale's `cashier_id`, the latest `activity_logs.user_id`) already
 disagree on who acted, so the method takes the most recent of the three and
 resolves *that one's* actor — a sync has no actor, so it reports "Device
-sync" instead of a name.
+sync" instead of a name. `active_sessions` counts live tokens only: an
+expired token is not a session, and the admin's own `Impersonation Token`
+and rotated till tokens are platform activity, not the store's.
 
 `operationalMetrics()`/`businessMetrics()` are split across two services
 (`AdminStoreOperationalMetricsService`/`AdminStoreMetricsService`) purely
@@ -568,8 +669,11 @@ for the deeper, still-open quantity-accuracy issue this doesn't fix.
 only stamps `deleted_at`, so the global scope drops it from the fleet list,
 sync and every other Store query until `POST /admin/stores/{id}/restore`.
 The irreversible `DELETE /admin/stores/{id}/purge` lives in
-`AdminStoreDeletionController`/`AdminStoreDeletionService`; it requires the
-literal `confirmation` string `DumosRx` **server-side**, and it clears every
+`AdminStoreDeletionController`/`AdminStoreDeletionService`; it requires
+`confirmation` to be the store name (trimmed, any case; the legacy literal
+`DumosRx` is accepted for one release, ACT-048) **server-side**, and
+`GET /admin/stores/{id}/purge-preview` (`StorePurgePreview`, read-only) gives
+the Delete dialog its counts. The purge clears every
 table carrying a `store_id` by schema introspection because almost none of
 those columns has a real foreign key. On a whole-tenant purge, `PurgedUserRowSweeper`
 also sweeps storeless rows via `user_id` and user-alias columns
@@ -579,7 +683,9 @@ See `docs/ADMIN_STORE_LIFECYCLE.md`.
 
 Two things restore and purge now guarantee, both from A-40/A-41 and both
 detailed in that file: every archive/restore/purge `ActivityLog` row is
-written **inside** the action's own transaction and carries `store_id`, and a
+written **inside** the action's own transaction (archive and restore rows
+carry `store_id`; `STORE_PURGED` does not, because the store is gone, and keeps
+the name and id in `description`), and a
 restore reports `was_suspended`/`suspension_reason`/`warning` because
 archiving never cleared `stores.status`. And a standing note for whoever
 changes the schema: `stores.store_slug`/`stores.device_id` are unique across
@@ -601,7 +707,7 @@ vanish from `$validated`. `bulkNotify` silently notified every account for one
 commit because of it. Read that kind of bag off `$request->input('filters')`
 after validating, not out of `$validated`.
 
-## Editing a platform user: the two guards that must stay on the service
+## Editing a platform user: the guards that must stay on the service
 
 `PUT /admin/users/{id}` (`AdminUserController::updateUser` →
 `AdminUserService::updateUserProfile()`, implemented in the
@@ -623,8 +729,17 @@ them:
   super_admins do not count, so demoting the last usable one is refused
   even when dormant rows exist. Nothing enforced this before 2026-10-01 —
   the platform could be left with no reachable super_admin.
+- **`assertNotStoreTenant()`** — a role change is refused unless the target
+  currently holds a platform role slug *and* owns no store, so a store owner
+  or store staff member can never be turned into a platform account (or have
+  a stale platform role on an owner row changed) from this endpoint. Contact
+  fields on those accounts stay editable. `users.store_id` is deliberately
+  not the test, since owners created before 2026-09-22 carry a stale value
+  (A-127); staff are caught by their non-platform role. Added 2026-12-24.
+  Only a super_admin reaches the endpoint at all (`role:super_admin` on the
+  route).
 
-Both throw `ValidationException`, which is why
+All three throw `ValidationException`, which is why
 `AdminBaseController::withErrorResponse()` now re-throws that one exception
 type instead of folding it into its generic 500: a guard rejection has to
 surface as its own 422 with its message intact.
@@ -646,6 +761,61 @@ writes no log at all. Note `A-131` in `docs/KNOWN_BUGS.md`: the
 passes is not a real column and is silently dropped, so never assert on it.
 
 Covered by `tests/Feature/Admin/AdminUserProfileUpdateTest.php`.
+
+## Admin "New password": a reset link, never a password (A-497)
+
+`POST /admin/users/{id}/reset-password` (`AdminUserService::forcePasswordReset`, from the `ForcesPasswordResets` concern)
+does not create a password. It calls `App\Services\Auth\PasswordResetLinkSender`,
+the same sender `POST /forgot-password` uses: a 64-char token hashed into
+`password_reset_tokens`, a `PasswordResetEmail` with
+`config('app.frontend_url')/reset-password?token=…&email=…`, consumed by
+`POST /reset-password` (60-minute expiry, single use). The user's current
+password keeps working until they use the link.
+
+- A user with no email gets a 422 ("This user has no email address, so a reset
+  link cannot be sent."); there is no password fallback.
+- The route carries `throttle:admin-password-reset` (5/min per signed-in admin,
+  `AppServiceProvider`). It must not use `throttle:auth`: that is one per-IP
+  bucket shared with login, register, forgot-password and reset-password, so
+  an admin's resets would lock their whole office or carrier-NAT IP out of
+  signing in, and the target out of using their link.
+- One `DB::transaction` writes the `PASSWORD_RESET_FORCE` row, then the
+  notification, then issues the link, last. If any step throws, the token row
+  and (on the `database` queue) the queued mails roll back with the audit row,
+  so a link never goes out unaudited and an audit row never claims a link that
+  failed.
+  That rollback holds only for `QUEUE_CONNECTION=database`. On redis, sqs or
+  any other queue, `notifyUser()`'s mail is dispatched immediately and survives
+  a rollback: before changing the driver, set `after_commit => true` on the
+  queue connection (or `afterCommit()` on these mailables). DEC-059.
+- Response: `message`, `email`, and `temp_password: null`. The null field stays
+  for older admin bundles, which read it and show nothing; it can be removed
+  once no cached bundle predates A-497.
+- The `PASSWORD_RESET_FORCE` row records the actor (`user_id`), the target's
+  email and id, and `store_id`: the optional request field `store_id` when
+  given (the admin Stores "Help them sign in" dialog sends the store being
+  viewed, so a multi-store owner's reset lands on that branch), else the
+  target's oldest owned store, else their employer `store_id`. A `store_id`
+  that is neither one of the target's owned stores (archived ones count, since
+  an archived store's page still offers the dialog) nor their employer store,
+  or is not a string, is a 422 on `store_id` and nothing is sent or logged.
+  The method lives in `Services/Admin/Concerns/ForcesPasswordResets.php`
+  (used by `AdminUserService`). The token never reaches a log, notification or
+  response; the queued `PasswordResetEmail` payload holds the link, exactly as
+  forgot-password's does.
+
+Covered by `tests/Feature/Admin/AdminForcePasswordResetAuditTest.php` and
+`tests/Feature/ForgotPasswordLinkTest.php`.
+
+## A new store's time zone comes from its currency (A-502)
+
+`Store`'s `creating` hook fills a blank `timezone` from
+`StoreTimezones::forCurrency($store->currency)` (NGN `Africa/Lagos`, XAF
+`Africa/Douala`, GHS/KES/ZAR their own zones, anything else `UTC`), so every
+creation path is covered without each one remembering to set it. An explicit
+value wins. A later currency change does not move the time zone; a super admin
+sets it on the store profile. Existing `UTC` stores were not backfilled
+(ACT-035).
 
 ## Editing a store's profile (`PUT /admin/stores/{id}`, super_admin only)
 
@@ -732,7 +902,13 @@ allow-list — no request value ever reaches `orderBy()` directly, so there is
 no SQL-injection surface here regardless of what `sort` contains. An
 unrecognized value returns `[]`, and the service falls back to `latest()`.
 
-- Stores: `name`, `created_at`, `status`, `total_revenue`.
+- Stores: `name`, `created_at`, `status`, `total_revenue`, and `needs_you`.
+  `needs_you` is not a `ListSortResolver` column: `StoreStatusListFields::
+  orderByNeedsYou()` applies fixed directions (`direction` is ignored), read
+  through correlated subqueries on `store_status_snapshots`:
+  `COALESCE(needs_rank, 5) ASC` (a store with no snapshot yet sorts after every
+  rank-4 store), `COALESCE(sales_30d_count, 0) DESC` (a count, so currencies
+  are never compared), then `stores.id`. The raw SQL holds no request value.
 - Users: `name` (sorts by `first_name` then `last_name`), `email`,
   `created_at`, `last_login_at`, `role`.
 - **Deliberately excluded:** `plan` and `owner` (stores), `last_sync`
@@ -749,8 +925,9 @@ unrecognized value returns `[]`, and the service falls back to `latest()`.
   anything else, including `ASC` or `Ascending`, defaults to `desc`. The
   frontend must send lowercase.
 - Both services append a deterministic id tiebreaker (`stores.id` /
-  `users.id`) after the allow-listed columns, but **only** on the
-  explicit-sort branch — the `latest()` fallback is untouched. `status`
+  `users.id`) after the allow-listed columns, and after the `latest()`
+  fallback too, since the 50-row export pages walk that default order and
+  `created_at` ties are common (bulk registrations, one sync push). `status`
   (stores) and `role` (users) are low-cardinality; without the tiebreaker,
   two independent LIMIT/OFFSET pages over a tie-heavy sort could return the
   same row twice and skip another entirely.
@@ -761,7 +938,150 @@ unrecognized value returns `[]`, and the service falls back to `latest()`.
   with the tiebreaker lines removed (verified). Keep the tiebreaker regardless
   — MySQL gives no such guarantee. See the entry in `docs/KNOWN_BUGS.md`.
 
-**`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`) exist
+**Row fields worth knowing.** `account_manager_is_explicit` says whether
+`account_manager` came from an explicit reassignment or fell back to
+`registered_by_id`/the platform default, so the admin UI can show "(default)".
+`currency` (stores, and users via the owned-or-employer store) is the store's
+own code. `revenue` and the admin billing-history `amount` strings go through
+`CurrencyTotals::format()` (`₦` for NGN, otherwise `"XAF 125,000"`), never a
+hard-coded `₦`; billing history formats each row in the currency it was recorded
+in. Manual plan activations (`activate-plan` on a store or a user) record the
+store's currency, or NGN for an owner with no store (A-500). Rows recorded as
+NGN before that are left as they are.
+
+**Row fields for the redesigned list (phase 5, additive).** `getStores()`
+composes `app/Services/Admin/StoreList/`: `StoreListQuery` (filters, search,
+sort), `StoreListRow` (the payload) and `PhoneSearch` (pure). Beside the old
+fields, which stay for export and old admin bundles (`plan` is still the
+latest subscription's name string, `stores` is still 1), each row has
+`location`, `owner_id`, `owner_phone` (the owner's phone, else the store's,
+O9), `owner_whatsapp` (international digits from that phone and the store
+currency's calling code, null when there is no phone or no known code),
+`owner_has_email`, `owner_store_count` (the owner's unarchived stores;
+`GET /admin/stores/{id}` carries the same `owner_whatsapp` top-level, from the
+same phone fallback, for the store page's Help them sign in dialog),
+`products_count` and `sales_30d_count`, plus `subscription: {name, state,
+is_trial, ends_at, overdue_days}` built from the snapshot's `plan_*` columns
+(so the cell, the Trial tab and the plan filter always agree, and a page costs
+no per-row subscription queries; `AdminStoreListRowFieldsTest` pins the
+export page's query count as independent of its row count). Only a store with
+no snapshot or no `plan_state` yet is resolved live by
+`SubscriptionService::effectiveSubscriptionWithState()`. A lapsed owner shows
+their latest subscription's name and end; `overdue_days` is whole days past
+`ends_at` for `in_grace`/`lapsed` only, computed at read time. Like the
+status, the plan state can be up to about two hours behind a change that only
+time makes (a trial ending), and is refreshed at once by any subscription
+write. The plan's suggested
+`plan: {…}` object was renamed `subscription` because `plan` already carries
+a string old bundles read. Super_admin only: `revenue` (all time),
+`sales_30d_amount` and `stock_at_cost`, formatted in the store's currency.
+`products_count`, `sales_30d_*` and `stock_at_cost` come from the snapshot
+(null until its first refresh after the `000011` migration), so they are as
+late as the status (see "How late the list can be"); sales use the status's
+own sales rule (voided out, legacy null-`store_id` rows by staff, and by the
+owner only for their oldest store), stock is `SUM(quantity × cost_price)` over
+live batches of live products, the same definition as the fleet stock value.
+`operating_status` also carries `contact_at`, `last_sale_at` and
+`stuck_changes`.
+
+**Search** matches the store name, id, `stores.device_id`, `location`,
+`address`, any `user_devices.device_id` registered to the store (a second
+till), and the owner's first name, last name and email. A term made only of
+digits and `+ - ( ) .` spaces is also a phone search when at least 7 digits remain after the prefix below is stripped (so `+234 000` or `0000000` never becomes a broad match):
+`PhoneSearch::digits()` strips a `+`/`00` calling code (NGN 234, XAF 237, GHS
+233, KES 254, ZAR 27), or a leading trunk `0`, or an unprefixed calling code
+when the term has 11+ digits, and the rest is matched with `LIKE` against the
+digits of the owner's and the store's phone (a portable `REPLACE` chain, so
+MySQL and SQLite agree). A term with letters (a store or device id) is never a
+phone search.
+
+**Store status on list rows.** Each store row has `operating_status:
+{key, label, display_label, needs_rank, computed_at} | null`, read only from
+the eager-loaded `statusSnapshot` (null until the store's first refresh); the
+list never computes a status live. `display_label` is `Suspended` for a
+suspended store and the status label otherwise (owner ruling O3); `key` is
+still the computed status. `meta.status_counts` is `{sync_failing, offline,
+setting_up, quiet, selling, unknown, need_you, suspended}` over the
+**filtered** set (search, status, plan, manager, tab; never the
+`operating_status` filter itself, so the dropdown's own counts stay whole) but
+always without test (`is_demo`) and archived stores, whatever the
+`demo`/`archived`/`tab` filters say, so `demo=only`, `archived=only`,
+`tab=test` or `tab=archived` gives all zeros. A suspended store counts only
+under `suspended` (added in phase 5, matching the Suspended chip), never under
+its computed key; `unknown` counts filtered, unsuspended stores with no
+snapshot; `need_you` counts ranks 1–3. Until the migration has run,
+`StoreStatusListFields::available()` (one memoised `Schema::hasTable`) skips
+the eager load, returns zero counts with `unknown` equal to the filtered
+count, and sorts `needs_you` by id, so the list never 500s between an FTP
+deploy and the manual migration. `stock_value_by_currency` (super_admin)
+leaves out test stores as well as archived ones and stays one entry per
+currency. It is fleet-wide: it ignores every list filter (search, status, plan,
+demo, archived), so never label it as the total of the rows shown. It is
+**deprecated** in favour of `meta.totals`; retire it one release after the
+web stops reading it (the `FleetStockValueCard`).
+
+**Tabs, filters, counts and totals (phase 5).** All additive; with no `tab`
+the old `archived`/`demo` behaviour is unchanged.
+- `tab=all|need_you|trial|test|archived` (an unknown value is ignored). `all`
+  = not archived and not a test store; `need_you` = `all`, not suspended,
+  with snapshot `needs_rank` ≤ 3 (the suspended guard keeps it equal to
+  `status_counts.need_you` even while a snapshot predates the suspension); `trial` = `all` with snapshot `plan_state = trialing`;
+  `test` = `is_demo`, not archived; `archived` = trashed, test or not. A
+  `tab` overrides `archived`/`demo`.
+- `operating_status=<status key>|suspended`, from the snapshot. A key never
+  matches a suspended store; `suspended` reads `stores.status`
+  case-insensitively. Unknown values are ignored.
+- `manager=<user id>|none`, in SQL, the same order as
+  `AccountManagerController::resolveFor()`: the explicit manager, else the
+  `registered_by_id` referrer, else the `default_account_manager_id` config
+  user, skipping soft-deleted users at each step (`StoreListManager`).
+- `plan` now reads the snapshot `plan_name` (the resolver's effective plan,
+  in grace included; a lapsed owner keeps their last plan's name; no
+  subscription is `free`), the same columns the row's `subscription` is
+  built from, so filter and cell agree. Before migration `000011` it falls back to the old
+  "active, unexpired subscription with that name" query. After it runs and
+  before the first refresh every `plan_name`/`plan_state` is null, so the plan
+  filter (old bundles included) and the Trial tab return nothing until
+  `stores:refresh-status` runs; the owner should run it right after migrating
+  (ACT-036) instead of waiting for the hourly run.
+- `meta.tab_counts {all, need_you, trial, test, archived}` follow search and
+  every dropdown but ignore the tab (and `archived`/`demo`).
+  `meta.owner_count` is the distinct owners in the filtered set, tab applied.
+- `meta.totals {store_count, sales_30d_by_currency, stock_at_cost_by_currency}`
+  (super_admin only, the key is absent otherwise) covers the whole filtered
+  set with the tab applied, never only the page, and always leaves out test
+  and archived stores, so `tab=test`/`tab=archived` gives `store_count: 0`
+  and empty maps (the web hides the row there, O8). The sums are one entry
+  per currency via `CurrencyTotals::fromPairs` (a null currency folds into
+  NGN) and are never added across currencies. `store_count` includes stores
+  with no snapshot yet, which add nothing to the sums.
+- Sort stays `needs_you`, `created_at`, `name` for the new web (O7: no money
+  sort); the old `status`/`total_revenue` sorts still work for old bundles.
+  Every path ends on the `stores.id` tiebreak.
+- Every list read of status, plan and figures goes through
+  `store_status_snapshots`, except the row `subscription` of a store not yet
+  in it (resolved live, as above). Until the table exists the snapshot-backed
+  filters (`need_you`, `trial`, `operating_status=<key>`) match nothing,
+  `tab_counts` count only the stores-table tabs and `totals` have empty sums,
+  but the list still answers 200 (`AdminStoreListTabsTest`).
+
+**Exports (A-505).** `GET /admin/stores/export` and `GET /admin/users/export`
+(`AdminListExportController`, `role:super_admin`) take the same query params as
+the lists and return one 50-row page (`{rows, meta}`) by calling
+`getStores()`/`getGlobalUsers()` with `perPage: 50`, so list and export can never
+filter differently. The store export passes `withListMeta: false`, so its
+`meta` is pagination only (no tab, status or owner counts and no totals, which
+would otherwise be recomputed on every 50-row page). The web walks every page and builds the CSV, neutralising
+formula cells with `escapeCsvCell`. Page 1 writes one `ADMIN_LIST_EXPORT`
+activity row (actor, list, total, and an allow-list of filter values with the
+search text reduced to `search_used: true|false`); later pages are not logged.
+Both routes use the per-admin `throttle:admin-list-export` limiter (40 a
+minute) inside the authenticated group's `throttle:60,1`, so one export tops
+out near 2,000 rows a minute before a 429. The two list endpoints keep
+`perPage` 10.
+
+**`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`; `tab`,
+`operating_status` and `manager` were added in phase 5) exist
 because `getStores()`/`getGlobalUsers()` were already at the limit of a
 readable positional-argument list. Each is a `fromRequest()`-constructed
 readonly DTO; every `?string`-typed property is built via
@@ -795,6 +1115,15 @@ other soft-deleting table) must add that filter explicitly**; prefer Eloquent
 unless a correlated subquery forces the builder. The third revenue site,
 `AdminPlatformService::summary()`, uses Eloquent `Sale::sum()` and already
 agrees. Pinned by `tests/Feature/Admin/AdminStoreSearchAndMetricsTest.php`.
+
+`revenueSubquery()` is a correlated subquery rather than `withSum('sales')`
+for two reasons. It applies no `payment_status` filter, like every other
+revenue figure (the platform total and the owner's dashboard); filtering to
+`completed` silently dropped pending and part-paid credit sales. And it
+matches `sales.store_id` when present, falling back to the legacy cashier
+match (the store's staff or its owner) only for rows synced before that
+column existed, which `Store::sales()` alone would miss for every
+owner-rung sale.
 
 ## Admin auth architecture (redesigned 2026-08-26)
 
@@ -2507,6 +2836,28 @@ reads that assembled array **once**, after the outer `DB::commit()`, beside
   second push of the day violates the unique constraint.
 - **Phase 2 is observation only.** It must not change what the server accepts,
   refuses or returns. `SyncPushFailureRecordingTest` pins the response shape.
+- **Each row names the device and bundle that pushed it** (2026-12-25):
+  nullable `device_id` (`X-Device-Id`, ≤255) and `app_version`
+  (`X-App-Version`, cut to 32), passed from `SyncController` and
+  `SyncActivityRecorder::recordRejectedPush()`. Rows written before then, and
+  header-less callers, leave both null; the admin says "Not recorded".
+  The deploy does not migrate, so `SyncFailure::hasDeviceColumns()` (a
+  memoised `Schema::hasColumn`) lets the recorder leave both keys out and
+  `reasons` skip its device query until
+  `2026_12_25_000001_add_device_columns_to_sync_failures_table` has run.
+  Retire the guard once every environment has run it (ACT-043). The same
+  migration adds `(store_id, record_id)` for the stuck-item first-refusal
+  lookup.
+- **`GET admin/sync/stores/{id}` adds `reasons`** (≤20 groups over the same
+  7-day `windowStart(7)`: `reason`, `count`, the top 3 `tables`, `last_at`,
+  the device with the most rows of that reason and its label), leaving out
+  `cross_store_reference` (accepted) and `sync_throttled` (deferred). It takes
+  `?reason=`, applied only when it is one of `SyncFailureRecorder::KNOWN_REASONS`
+  (anything else is ignored), and failure rows gain `device_id`,
+  `device_label`, `app_version`. Group counts are failure rows and will not
+  equal `sync_health_daily`: a rejected push is one row but counts every change
+  in the tally, and a throttled push is a row that tallies zero. Do not
+  reconcile them.
 
 ## A refused push still counts (PG-18)
 
@@ -3303,6 +3654,219 @@ equal count and version, any field value), why a portable hash was not an
 option on SQLite + MySQL, and why the bucketed Merkle shape was costed and
 deferred rather than rejected.
 
+## Store status and sync state (one function)
+
+`app/Services/Admin/StoreStatus/` is the only place that decides a store's sync
+state and its five-word status. The Sync tab badge, the "Sync Health" field, the
+Overview and the stores list must all read it; never re-derive either in a
+controller, another service or the web. Every threshold lives in
+`config/store_status.php`.
+
+**Sync state.** `DeviceSyncRows::merge()` joins the three `forStore()` outputs
+(queue, stock, table) by `device_id`; `last_report_at` is the newest of the
+three `reported_at` instants. `SyncStateResolver` (pure, no DB) classifies each
+device and picks the level, first match wins:
+
+`stuck` (red, badge "{n} stuck") → `stock_differs_red` (red, "{n} differ") →
+`differs` (amber, "{n} differ") → `offline` (contact null or older than 24h) →
+`catching_up` → `stopped_reporting` → `no_local_copy` → `not_measured` →
+`agrees` (green, no badge).
+
+- A device whose newest report is older than `stopped_after_days` (14) is
+  *stopped*: it is left out of every count and the badge, except
+  `stopped_devices` and `unsent_on_stopped` (the sum of its last
+  `queue_depth`). The 48h `stale` flag from the two report services is kept as
+  is: it means "not comparable", the 14-day rule means "out of the badge".
+- A device with `stuck_count > 0` shows its stock and records as
+  `after_it_sends`; it is never also counted as differing.
+- Stock is judged only when the existing `diverged` flag is true: red when
+  `|value_delta| > stock_value_red_ratio (0.01) × max(|server_value_sum|,
+  |device_value_sum|)` with a known delta and that base above 0, otherwise
+  amber. The larger side is the base so an emptied or oversold cloud (server
+  value 0 or below) still reads red when the device holds the stock. A `diverged` table
+  report is amber, never red. `syncing`/`behind` tables are catching up.
+- `stale_disagreeing` counts 48h–14d devices whose last reading disagreed. It
+  is recomputed from the raw deltas and table verdicts, because the report
+  services' `diverged` flag is always false once a report is stale.
+- `table_check_blind_spot: true` rides in the payload: the table digest is
+  `COUNT(*)` and `SUM(_version)`, so a quantity-only `stock_batches` change
+  reads as agreement there. The stock check is the one that sees it.
+
+`StoreSyncState` is the loader: it calls the three report services'
+`forStore()` (so stale/diverged keep one definition each) and computes
+`contact_at` = the newer of `stores.last_sync_at` and the store's newest
+`user_devices.last_synced_at`, clamped with `clampToNow()`. Pull and counts
+touch `user_devices` too, so a store whose pushes are refused still counts as
+having reached us. `inputs()` is public so the status function can reuse one
+load instead of repeating it.
+
+**Per device: `GET admin/stores/{id}/sync-devices`** (`view_platform_health`,
+`StoreSyncDevices`). One `inputs()` load, `classify()` per merged row, and
+`summary` = the same `StoreSyncState::forStore()` the store detail returns as
+`sync_state`, so a row and the badge cannot disagree. `devices` (live, ≤50:
+stuck first by count, then red, amber, catching up, then newest report) and
+`stopped` (≤50, newest first) are separate lists. Each row carries the label,
+nickname, `user_name` (from the `user_id` of the newest of its three reports;
+one `users` query), current `app_version`/`build_sha`, `waiting` (the queue
+report or null), `records` (verdict plus the `sales`, `sale_items`,
+`stock_movements` rows and any table that does not agree) and `stock`
+(verdict, units and batches). `device_value_sum`, `server_value_sum` and
+`value_delta` go to `super_admin` only; everyone else still gets the server's
+red/amber verdict. The queue and table loaders break ties on `reported_at` so
+the 50 they keep are the newest. The three report services' `forStore()` rows
+now include `user_id` (additive).
+
+**Forget a device: `DELETE admin/stores/{id}/sync-devices/{deviceId}`**
+(`role:super_admin`, `SyncDeviceForgetter`). In one transaction it deletes the
+device's queue, stock and table reports for this store only, writes
+`ADMIN_SYNC_DEVICE_FORGOTTEN` (admin `user_id`, `store_id`, properties
+`device_id`, `queue_depth_at_last_report` (null without a queue report),
+`last_report_at`) and calls `StoreStatusSnapshotWriter::refreshLater()`. It
+returns `{deleted: {queue, stock, table}}`, 404 when the store held no
+report from that device, or 422 with a plain message when its newest report is
+within `stopped_after_days` (the same `SyncStateResolver::stopped()` the
+classifier uses), so only a stopped device can be removed. It never touches the device, its sign-in or its
+queue: changes still on the device send when it next syncs, and its next
+report puts it back on the list. So no confirm may claim changes "will be
+lost". The old per-report DELETE routes stay.
+
+**Store status.** `StoreOperatingStatus::forStore()` returns
+`{key, label, contact_at, last_sale_at, stuck_changes, computed_at}`, first
+match wins:
+
+- `sync_failing` — contact within 24h AND (a queue report with
+  `stuck_count > 0` and `reported_at` within 24h, OR a whole-push rejection in
+  `sync_failures` with `record_id IS NULL` and `table_name = 'unknown'` (how
+  `recordRejectedPush()` writes it, so a row failure that lost its id does not
+  match), reason `server_error` or
+  `store_limit_exceeded`, newer than `stores.last_sync_at` and within 24h).
+  There is no attempt log, so this is the whole definition. Row refusals do not
+  count, nor do `sync_disabled` (it shows as an overdue plan) or
+  `sync_throttled` (deferred, not refused). A stuck report older than 24h still
+  makes the sync state `stuck` but not the status `sync_failing`. A
+  `store_limit_exceeded` store is refused on pull too, so only
+  `/app/sync/counts` keeps its contact fresh; if that stops it reads `offline`.
+- `offline` — contact null or older than 24h, unless the store was created in
+  the last 24h.
+- `setting_up` — no sale ever and created at most 14 days ago.
+- `quiet` — it has made contact and has missed at least 3 selling days since
+  its last sale (or has never sold past setting up).
+- `selling` — otherwise.
+
+Sales come from `AdminStoreMetricsService::salesQuery()` (voided rows out) by
+`sales.created_at`, with rows dated after now left out so a device clock set
+ahead cannot pin a store on Selling. Legacy null-`store_id` sales by this
+store's staff count; those by the owner count only for the owner's oldest store
+(`salesQuery($store, false)` elsewhere, A-512). A store that has never made
+contact reads Setting up for its first 14 days even if such a sale matches.
+Days are bucketed in `stores.timezone`, or `StoreTimezones::forCurrency()`
+while it is still `UTC`. The Sales/Today cards (`AdminStoreMetricsService`,
+`Store::localDayRangeUtc()`) still use the raw `UTC`, so until the ACT-035
+backfill runs their day boundary can differ from the status's by an hour.
+`SellingDays` (pure): a selling weekday is one with a sale in at least 2 of
+the last 4 weeks (the 28 local days before today); if none qualifies, all 7
+count. Today is never a missed day. Admin state (`stores.status`, archive) is
+deliberately not folded in; the status is still computed for a suspended
+store, and the list phase shows Suspended in its place (owner ruling O3).
+
+**Store detail (`GET /admin/stores/{id}`).** `operating_status`
+(`{key, label, contact_at, last_sale_at, stuck_changes, computed_at}`) is
+computed live for every caller with `view_platform_data`.
+`operational_metrics.sync_state` (`level, tone, label, badge, counts,
+contact_at, last_sync_at, table_check_blind_spot`) is added only when the
+caller has `view_platform_health`, the Sync tab's own gate. Both come from one
+`StoreSyncState::inputs()` load, resolved once. `operational_metrics.sync_health`
+(the old recency string: Healthy/Stale/Dormant/Never synced) is
+**deprecated** but unchanged for admin bundles still open on the old web
+build. The web reads `sync_state` from 2026-12-24 and uses `sync_health` only
+as a fallback when `sync_state` is absent. An admin with a per-user denial of
+`view_platform_health` gets that fallback, so their "Sync Health" can read
+"Healthy" for a store whose `operating_status` is `sync_failing`; every seeded
+admin role holds the permission, so only such a denial reaches it. Retire the
+field one release after the web falls back to `operating_status.label`
+instead (A-511, DEC-061).
+**The Overview redesign must call `StoreOperatingStatus` and
+`StoreSyncState`, never re-derive either (plan risk R7).**
+
+**Cache (`store_status_snapshots`).** A server-only table, one row per store
+(`store_id` primary key, cascade on delete), never synced and kept off
+`stores` so a refresh never moves `stores.updated_at`/`_version`. It holds what
+the list reads: `operating_status`, `sync_level`, `needs_rank`,
+`stuck_changes`, `attention_devices` (stuck + red + amber devices),
+`sales_30d_count` and `sales_30d_amount` (the status's own sales rule),
+`products_count`, `stock_at_cost`, `plan_name`/`plan_state`/`plan_ends_at`
+(a `DATETIME`, not `TIMESTAMP`, so a trial typed as ending in 2206 cannot
+break the refresh on MySQL)/`plan_is_trial` (from the `effectiveSubscriptionWithState()` call `needs_rank` already makes,
+through `StoreList\PlanSummary`, the same rule as the row's `subscription`),
+`contact_at`, `last_sale_at`, `computed_at`, all written from PHP `now()` in
+UTC. The list figures and plan columns arrive in migration
+`2026_12_24_000011`; until it runs
+`StoreStatusListFields::hasListColumns()` (a memoised `hasColumn`) keeps the
+writer from writing them, so refreshes keep working. The list and its counts must
+read only this table, never the live functions per row (about 20 queries a
+store). `StoreStatusSnapshotWriter` writes it: `refresh()`, `refreshForOwner()`
+(every store of the owner, archived included), `refreshIfDue()` (no row, or
+older than `refresh_throttle_minutes` (5)). There is deliberately no "stuck
+flipped" bypass: one device's incoming queue state compared with the
+store-wide count refreshed on every push from a healthy till beside a stuck
+one. **How late the list can be:** a change carried by a push or refusal
+shows on the next push after the 5-minute window, and a change nothing writes
+(a till going dark, Offline crossing 48h, a stuck report or refusal ageing past
+24h, a trial ending, a quiet day rolling over) shows at the next hourly run, so
+at most about an hour plus 55 minutes late. The detail page is always live.
+
+`needs_rank`, smallest first (DEC-060): a test (`is_demo`) or Suspended store
+is always 4. Otherwise 1 = Sync failing; 2 = Quiet, the owner `in_grace`, the
+owner `lapsed` (`SubscriptionService::effectiveSubscriptionWithState`) but only
+if they ever held a non-trial subscription or their last subscription ended
+under `needs_you_max_age_days` (30) ago, or Offline with the last contact
+(registration time when never in contact) over 48h and under 30 days ago
+(exactly 48h and exactly 30 days both rank 4); 3 = a
+trial ending within 3 days, or Setting up for more than 3 days (O2); 4 = the
+rest, including dormant stores silent for over 30 days and never-paid trials
+that lapsed over 30 days ago.
+
+`stores:refresh-status {--store=} {--dry-run} {--stale-minutes=}` walks `Store::withTrashed()` in
+`refresh_chunk` (100) chunks; a store that throws is logged and skipped, and
+the command then exits non-zero. `--stale-minutes` skips stores whose snapshot
+is newer than that. Scheduled hourly as `--stale-minutes=55` without
+overlapping, with the lock expiring after 50 minutes so a run killed by the
+host blocks at most the next hour, not the default 24 (one entry: the hourly
+run also covers day rollovers). Production migration and backfill are ACT-036:
+deploys do not run migrations, so until the migration is run from Admin >
+Maintenance every trigger logs a skipped-refresh warning (writes still
+succeed), the hourly run fails on its first query and exits non-zero (one
+scheduler error an hour), and the list shows no statuses.
+
+Refresh triggers, each deferred with `DB::afterCommit` through
+`StoreStatusSnapshotWriter::afterCommit()`/`refreshLater()` and wrapped so a
+failing refresh is logged and never fails the write that caused it (a rolled
+back transaction refreshes nothing):
+
+- After a push: `SyncActivityRecorder::refreshStoreStatus()` is called after
+  the fingerprints and dispatches `refreshIfDue()` with
+  `dispatch(fn () => …)->afterResponse()` (the same pattern as the storefront
+  order notifier), so the till gets its response first and no queue worker is
+  needed. Its own try/catch keeps the push
+  response unchanged if the writer throws (the push's outer catch would
+  otherwise turn it into a 500).
+- After a refused push: `recordRejectedPush()` (gate refusals and the push's
+  500 path) calls the same throttled, after-response refresh, so a store whose
+  pushes all fail with `server_error` or `store_limit_exceeded` reaches
+  "Sync failing" in the list on a later push or at the next hourly run.
+- After `DELETE …/{stock-divergence,table-agreement}/{deviceId}`.
+- `Subscription` `saved`/`deleted`: `refreshForOwner()`. Every write path goes
+  through a model event: admin grant-trial and activate-plan (their bulk
+  `->update(['status' => 'expired'])` never fires events, but each is followed
+  by `Subscription::create`), Paystack verify and webhook (`create`),
+  registration trials, and `subscriptions:expire` (per-model `update`). A plan
+  moving into grace or lapsing purely because time passed writes nothing, so
+  only the hourly scheduled run sees it.
+- `Store` `created` and `restored`, and `updated` when `status` or `is_demo`
+  changed (suspend/unsuspend, mark/unmark as a test store, or a push that
+  changes either), because both force rank 4. Archiving changes no snapshot;
+  the list filters trashed stores itself.
+
 ## Unresolved references (`UnresolvedReferenceService`)
 
 Production declares zero foreign keys (A-292), so a child row naming a parent
@@ -3313,7 +3877,8 @@ even a soft-deleted one (A-296). `UnresolvedReferenceService` counts both:
 `unresolvableCategoryCount($storeId)` is store-scoped (a trashed category
 still resolves — only a genuinely absent one counts), wired into
 `TableAgreementService::forStore()`'s `unresolvable_category_products` and
-rendered on the Device Table Agreement panel. `orphanedPurchaseOrderItemsCount()`
+rendered on the Device Table Agreement panel until the Sync tab redesign
+(2026-12-25), which doesn't show it yet (ACT-046). `orphanedPurchaseOrderItemsCount()`
 is deliberately **not** store-scoped: an orphan this complete carries no
 resolvable store of its own, since its only parent is the thing that would
 have named one. It is wired into `AdminSyncHealthService::platformSummary()`'s
@@ -3606,10 +4171,22 @@ their own queue on each push: depth, and the rows past the retry ceiling.
   The client sends it un-canonicalised because it has no reason catalogue;
   the storage boundary is where that is enforced.
 - **The list is capped at 50 per device, but `stuck_count` carries the true
-  total** and the UI says "showing the first N of M". A cap must never be able
-  to understate the problem.
+  total** (A-517): bundles since 2026-12-25 send `stuck_count` from a
+  `COUNT(*)` over the whole queue and the server stores
+  `max(count(items), stuck_count)`, so `truncated` means "showing 50 of M".
+  Older bundles send no count and stay capped at 50; the admin shows "50 or
+  more" at exactly 50. The reported count is clamped to 0..1,000,000 so a
+  bad value cannot fail the upsert. A cap must never be able to understate the
+  problem.
 - **Recording can never fail a sync** — wrapped and logged, like the stock
   fingerprint.
+- **Stuck items on `sync-devices` carry `first_refused_at` and `operation`**
+  from one query over this store's `sync_failures` grouped by
+  `table_name, record_id, operation` (index `(store_id, record_id)`); the
+  earliest group wins, ties broken by operation name, so `operation` is the
+  operation of the first recorded refusal. Both are null when the
+  change never drew a recorded refusal (a network failure, or refusals older
+  than the `sync_failures` prune window).
 - **Silence is not health.** `forStore()` returns `measured: false` for a
   store no device has reported for, and the panel says nothing can be
   concluded rather than "nothing is stuck".
@@ -3811,6 +4388,95 @@ The filter **fails closed** for an unauthenticated or direct service call, so
 a test that exercises the `role` parameter has to `actingAs()` a super admin
 or it will silently assert against a filtered set.
 
+`getActivityLogs(?store_id=X)` (the store page's Raw log) matches the row's
+own `activity_logs.store_id`; a row with no `store_id` (written before rows
+carried one) falls back to the actor's store or owned stores. Matching only by
+the actor hid admin rows on the store and mixed an owner's branches (A-518).
+
+## Store Activity tab: one event per sale
+
+`GET /admin/stores/{id}/activity?kind=all|sales|stock|people&cursor=`
+(`permission:view_platform_data`, `AdminStoreActivityController` →
+`App\Services\Admin\StoreActivity\StoreActivityFeed`, wording in
+`StoreActivityEvents`, name/total/supplier lookups in `StoreActivityLookups`).
+Admin-only: it reads `visibleToCurrentOperator()` but **not**
+`withoutAdminOnlyActions`, so DEC-058 rows show here with plain titles and stay
+off every store-facing read. Covered by `AdminStoreActivityTest`,
+`AdminStoreActivityWordingTest` and `AdminStoreActivityBudgetTest`.
+
+- **Rows as the push stores them.** `PushPayloadNormalizer` moves a till
+  row's `table_name`/`record_id`/`details` into `properties`, so every filter
+  reads `properties->table_name`; `details` is a JSON string from the client
+  (an array is accepted too). Never select the whole `properties` for
+  candidate rows: a sale row carries the full sale JSON. `details` is loaded
+  by id only for delivery and product-edit groups.
+- **Candidates (SQL).** Hidden: `CLIENT_API_ERROR`, `LOGOUT`. A named action
+  is always kept. A generic `INSERT/UPDATE/DELETE/HARD_DELETE` is dropped when
+  its table is in `StoreActivityEvents::CHILD_TABLES` (sale_items,
+  sale_item_batches, sale_services, stock_movements, stock_batches,
+  loyalty_transactions, purchase_order_items, return_items, return_services),
+  or when it has a
+  `correlation_id` and is not an `INSERT` on `sales` or `stock_audits`. Add a
+  table to the child list deliberately: its uncorrelated rows (a manual batch
+  insert) vanish from this view and stay only in the Raw log.
+- **Anchors.** One sale = one `INSERT` on `sales` (exact for pre-2026-09-23
+  clients without a correlation id too). A stock count = its `stock_audits`
+  rows (only changed products are written, so the title says "N products
+  changed"), grouped by correlation id or, without one, by actor. A delivery
+  = `RECEIVE_PO` with `details.total_items` and the supplier through
+  `purchase_orders.supplier_id`. `UPDATE products` runs read "N prices
+  changed" when every row's details has `selling_price`. A stock count's
+  uncorrelated `UPDATE products` (counted selling price) is not absorbed and
+  shows as its own line. A return writes no correlation id: its `SALE_RETURN`
+  row is the anchor, and the generic `UPDATE` rows on `sales`, `customers`,
+  `prescriptions` and `prescription_items` beside it by the same actor fold
+  into the return (`RETURN_FOLLOW_UPS`); a group of those with no
+  `SALE_RETURN` is settled to "N other changes" when it closes, and leaves a
+  Sales filter. A staff group holding `PIN_CHANGED` plus only the actor's own
+  `UPDATE users` row (`updateUserPin`) reads "PIN changed", counting the
+  `PIN_CHANGED` rows.
+- **Fold.** Newest first by `(created_at, id)`; a row joins the open group
+  when it has the same key on the same **store-local** day (`stores.timezone`
+  through Carbon, never SQL date functions). Sales merge across cashiers (O1,
+  per-cashier counts, top 3 then "+N more"); anything between two sales
+  starts a new line. The kind filter runs before folding, so under Sales a
+  sign-in no longer splits a run.
+- **Pages.** Each step reads a window of 1,000 raw rows of the store in
+  `(store_id, created_at)` index order (`id`, `created_at` only), then the
+  candidate filters, visibility and the JSON reads run on those ids alone, so
+  the rows examined per page are bounded, not just the candidates. The page
+  stops once a 51st group starts (`next_cursor` = the oldest row of group
+  50, so a group never spans two pages, `truncated: false`), at the end
+  (`next_cursor: null`), or when the read budget runs out: 10,000 raw rows,
+  or 2,000 while the index migration has not run (each window then
+  filesorts). A budget stop returns `truncated: true` and `next_cursor` = the
+  last row read; a run longer than the budget continues as a second line,
+  and a filtered page can then hold no events at all. Only then is `days`
+  empty with a cursor: the web should offer Show older (or fetch on) rather
+  than "Nothing recorded yet". An unreadable cursor reads the first page. A
+  day can span two pages; the web merges by `date`.
+- **Money.** `total`/`total_raw` (sum of the group's non-deleted sales,
+  `CurrencyTotals::format($store->currency)`) only for super_admin; the keys
+  are absent otherwise. A voided sale is counted and named ("1 voided").
+- **Times.** `start_time`/`end_time` are store-local 24-hour `HH:mm`
+  (server-formatted times), `first_at`/`last_at` ISO instants. `created_at` is
+  device time: a till with a wrong clock files rows on the wrong day, and rows
+  synced late appear only on refresh. A store still on `UTC` groups days at
+  UTC midnight.
+- **Index.** Migration `2026_12_25_000002` adds `(store_id, created_at)` to
+  `activity_logs` (InnoDB appends the PK, so the keyset is covered). The feed
+  checks for it once per request (`Schema::hasIndex`) only to pick the
+  smaller read budget; nothing else depends on it. Deploys don't run
+  migrations, so apply it before the web tab ships (ACT-047). Still owed: a
+  timing on a copy of a large store (plan §6), for the window reads and the
+  `visibleToCurrentOperator` `NOT EXISTS` that non-super callers pay per
+  candidate.
+- **Retirement.** `recent_activity` stays on `GET /admin/stores/{id}` for one
+  release so old admin bundles still render; drop it once the web Activity
+  tab reads this endpoint everywhere. It orders by `created_at, id` desc:
+  with the new index, rows sharing a second otherwise came back oldest
+  first.
+
 ## Trends: what the schema can and cannot support (Phase 4)
 
 `AdminTrendsService` + `AdminChurnTrendService` + `App\Support\TimeSeries`.
@@ -3903,6 +4569,52 @@ about who is subscribed. `SyncGate::validateSync()` also uses `resolveEffectiveS
   see `web/AGENTS.md` for the four-layer gate and, in particular, why a surface
   gated more narrowly than `admin/layout.tsx` needs its own page guard.
 
+## Manual plan activation keeps the paid days (A-513, DEC-062)
+
+O2 to O4 below are the plan's defaults, not owner rulings: DEC-062 is pending
+the owner's confirmation, in particular whether an upgrade should carry the
+remaining days over unchanged (today) or prorate them.
+
+`POST /admin/{stores|users}/{id}/activate-plan` goes through one class,
+`App\Services\Admin\ManualPlanActivation`, inside the caller's transaction.
+The new subscription starts now and ends at the later of now and the owner's
+paid-to date (the latest `end_date` of their active, non-trial, unexpired
+rows), plus one month or one year (`addMonthNoOverflow`, so 31 Jan + 1 month
+is 28 Feb). Every previous active row is expired. So paid days carry over,
+also to a different plan (O2), and an early renewal is never refused. A trial
+is not paid time: paying during a trial runs from now and ends the trial.
+Plans are per owner, so this applies to all of the owner's stores. With
+`start=now` (the default) no row is future-dated (O3). `start=after_current`
+(DEC-032, next section) is the one exception: the same class writes a
+`scheduled` row from the current row's `end_date` (trial included) and expires
+nothing. The old "would shorten their remaining paid time" refusal is gone,
+because `now` never shortens paid time any more.
+The owner's `users` row is locked (`AdminPlanScheduleService::assertNothingScheduled()`,
+`lockForUpdate()`) before the paid-to date is read, so two payments recorded at once chain: the second waits and extends
+from the first one's end. SQLite (the test DB) ignores the lock, so the tests
+prove only the sequential chaining, not the MySQL wait.
+
+- **`payment_method`** (optional, `transfer|cash|card_pos|mobile_money|other`,
+  O4) is stored in `payment_transactions.metadata.payment_method`; `provider`
+  stays `bank_transfer`. Older admin bundles omit it and the audit text then
+  reads "via bank transfer" as before.
+- **Audit:** `ACTIVATE_PAID_PLAN` names the plan, cycle, target, method and
+  the new end date (`until DD/MM/YYYY`), then `activationLogSuffix()` (the
+  rebate and, for a queued plan, `scheduled to start YYYY-MM-DD`).
+- **Amount and currency:** the admin sends the amount, which must be more
+  than 0 and fit `decimal(12,2)` (422 otherwise; a zero "payment" would count as
+  revenue); it is recorded in the store's currency (A-500). The referral reward still treats it as naira
+  (A-501, owner decision pending).
+- **Grant trial is unchanged:** it still refuses when an active paid row runs
+  past the trial's end, and otherwise starts the trial now.
+- Online checkout (`activateSubscriptionFromTransaction`) still starts now:
+  A-514.
+- **For the Change plan dialog,** `GET /admin/stores/{id}` also returns
+  `plan_summary` (`{name, state, is_trial, ends_at}`, the list row's
+  `subscription` shape from `PlanSummary`, ISO `ends_at`, plus `paid_to`, the
+  exact date `ManualPlanActivation::paidTo()` would extend from) and
+  `owner_store_count` (the owner's unarchived stores), additive.
+
 ## `subscriptions.status` is not self-maintaining — always pair it with `end_date`
 
 Until 2026-10-06 **nothing transitioned a subscription out of `active` when its
@@ -3933,9 +4645,10 @@ reported 7 for a single account.
 ## Scheduled plans and ending a trial from admin
 
 DEC-032. `POST admin/{stores|users}/{id}/activate-plan` takes `start`: `now`
-(default, what every old caller gets) or `after_current`.
-`AdminPlanScheduleService` holds the shared logic; the store and user
-services only add their own activity log and notification.
+(default, what every old caller gets) or `after_current`. Both go through
+`ManualPlanActivation::activate()` (previous section); `AdminPlanScheduleService`
+holds the queue check, current-row lookup, rebate rules, messages and
+`endTrial()`. The store and user services only add their notification.
 
 - **`status = 'scheduled'`** marks a queued row (enum widened by
   `2026_12_25_000001`, a plain string on SQLite because SQLite enforces an
@@ -3969,8 +4682,7 @@ services only add their own activity log and notification.
   because an owner with none has nothing to lock. SQLite drops `FOR UPDATE`,
   so the test swaps in a grammar that renders it as a comment and asserts the
   lock runs before the check.
-  `after_current` with no current unexpired row is a 422 too. The shorten
-  guard compares against the new row's real `end_date`.
+  `after_current` with no current unexpired row is a 422 too.
 - **`POST admin/{stores|users}/{id}/end-trial`** (`grant_trials`) sets the
   active trial to `expired` with `end_date = now`, logs `END_FREE_TRIAL` and
   notifies the owner. Paid rows are untouched; no active trial is a 422 on
@@ -4313,7 +5025,7 @@ The rules that follow from that, all of which matter:
 `App\Services\Referral\ReferralRewardService` is the only place a referral
 reward is computed and paid. Checkout activation
 (`SubscriptionController::activateSubscriptionFromTransaction()`) and admin
-manual activation (`AdminUserService` / `AdminStoreService::activatePaidPlan()`)
+manual activation (`ManualPlanActivation`, behind both `activatePaidPlan()`s)
 both call `award($user, $subscription, $paidAmount, $planName)`; never copy the
 rules into a third caller.
 
@@ -4712,11 +5424,17 @@ storefront ones do (see the next section):
   same 404. `POST /auth/demo-link/peek` (same throttle group) resolves either
   kind of key to `{ store_id, store_name }` without spending it (`Cache::get`)
   so `/start` can ask before replacing another store; same 404 rules. Covered by `tests/Feature/Admin/AdminStoreOnboardingLinkTest.php`;
-  design in `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
+  design in `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`. A
+  successful consume writes `ADMIN_DEMO_LINK_USED` / `ADMIN_ONBOARDING_LINK_USED`
+  (owner, store, IP, user agent, `properties {issued_by, device_id}`); the
+  onboarding cache value is `{store_id, admin_id}` and a pre-Phase-6 plain
+  store-id string is still accepted (ACT-041). Covered by
+  `tests/Feature/Admin/AdminSignInLinkRedemptionAuditTest.php`.
   Both endpoints also take `{ slug }` instead of `{ key }`: a demo store's
   memorable `stores.demo_slug` (`DemoLinkService::consumeSlug`/`peekSlug`).
   A slug resolves only when `! app()->isProduction()`, the store is `is_demo`
-  and has an owner; anything else, including every slug in production, gets
+  and has an owner (its consume logs `ADMIN_DEMO_LINK_USED` like the key);
+  anything else, including every slug in production, gets
   the key path's 404. Requests carrying `slug` also pass the `demo-slug`
   limiter (10/min per IP; `Limit::none()` for key requests, so the key path
   keeps only `throttle:handoff`). The slug is set or cleared through the same
@@ -5329,6 +6047,14 @@ one `[concurrency]` line (outcomes, retried transactions, InnoDB deadlocks,
 lock-wait timeouts) and fails on any deadlock, even one a retry hid. Run it
 after changing lock order or transaction scope in sync push, allocate,
 complete or claim. A-478 to A-481 were found this way.
+
+**A test that commits past its own transaction cleans up with
+`deleteCommittedStore($storeId)`** (`tests/TestCase.php`). A few tests commit
+on purpose to insert orphans with SQLite foreign keys off, so
+`RefreshDatabase` cannot roll back their setUp data. The helper deletes the
+store's rows from every table with a `store_id` (the purge sweep's rule, so a
+new server-only per-store table such as `store_status_snapshots` is covered
+without editing each test), then the store; users stay the caller's job.
 
 **Setting an env var inside a test means writing all three channels.**
 `env()` resolves through phpdotenv's default adapter chain, and the order is
@@ -6281,6 +7007,31 @@ Whole-database disaster recovery, separate from the per-store manual backups
   instead of deleted. Every change bumps `nafdac_catalog_version`.
 - **Deploy:** run the migrations, then the import, on production. An empty
   catalog gives every till nothing to search.
+
+## Global products catalog (`catalog_*` tables, 2026-12-24)
+
+Spec: `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md`. Internal, Super Admin only; no publishing, API or paid access (DEC-044 to DEC-052); the only egress is the audited Super Admin export (DEC-057). Code: `app/Services/Catalog/`, `app/Models/Catalog/`, `AdminCatalog{,Base,Decision,Run,Export}Controller`, `config/catalog.php`, migrations `2026_12_24_00000{1,2,3,4,5}`. No guide or "Did you know?" tip: the page is Super Admin only, so there is no store-facing feature to teach (deliberate).
+
+- **Prices and store names (owner decision 2026-12-24, Super Admin page only; retires the earlier "no prices, no store names" rule, design `docs/superpowers/specs/2026-12-24-catalog-prices-names-parsing-design.md`):** `catalog_observations.selling_price` (decimal 14,2, nullable, migration 000005) is copied from `products.selling_price`; it is NOT in `CatalogFingerprint`. Incremental refresh updates it for rows the watermark picks up; `--reconcile` also compares the stored price to the live one and updates it when they differ even if the identity fingerprint is unchanged (a price-only change counts as `upserted` but never calls matching). Store names, currency and `is_demo` are read at query time from `stores` (`id, name, currency, is_demo, deleted_at` only, SELECT, never copied, so renames show without a refresh). `CatalogPriceStats` computes `price` = list of `{currency, min, avg, max, stores}` (strings, 2 decimals) with one grouped SQL query per page/detail over non-removed, non-demo observations with a price above 0 matched to a variant of the family; currencies are never mixed and an unpriced family gives `[]`. List rows, the detail family and each detail variant carry `price`; detail `store_differences` rows and possible-match rows add `store_name`, `currency`, `selling_price` (store_differences also `is_demo`; demo stores stay counted in `store_count` but are excluded from price stats). Prices of 0.00 mean the store never priced the product (`products.selling_price` is NOT NULL default 0), so stats ignore them (per-store rows still show the stored value); soft-deleted stores are ignored too; an empty store currency is reported as NGN; the average is rounded half-up in integer cents (SQL sums of integer cents, `intdiv` in PHP, no bcmath; `CatalogPriceStats`). Deploy: existing observations have NULL `selling_price` until a reconcile runs, so after migrating run `catalog:refresh --reconcile` (or the Reconcile stores button) once. Still excluded everywhere: cost, stock quantities, supplier and customer data. Anything published, exported or shared must mask names and prices itself.
+- **Tables (server-only, outside the sync manifest, no link columns on `products`):** permanent = `catalog_products` (families), `catalog_variants`, `catalog_decisions`, `catalog_field_values`, `catalog_imports`, `catalog_import_rows`. Refreshable/rebuildable = `catalog_observations` (identity-field copy of store products), `catalog_matches`, `catalog_refresh_state` (per-store watermark). `catalog_products`/`catalog_variants` carry cached resolved columns plus `name_key`/`strength_key` (candidate lookup, migration 000002); variants carry `split_from_id` (migration 000003).
+- **Read-only rule:** store `products` are read with SELECT only: identity columns plus `selling_price`, never cost (`default_cost_price`), stock, supplier or customer data. Tests use `tests/Concerns/AssertsStoreTablesUntouched`, which snapshots every table in `SyncController::PULL_TABLES` (plus `product_addons`, `stores`) before and after and asserts no change, `activity_logs` included with no exception.
+- **Identity:** a family = same medicine (brand/generic, strength, form); a variant = a sellable pack (pack size, barcode, NAFDAC number). Different packs are variants, never collapsed. `CatalogIdentityKey::family()/variant()` (sha256 of `CatalogNormalizer` output) is the only place keys are computed; `variant()` takes an optional `split` (the `split_from_id`) so a `different` decision yields a distinct deterministic variant.
+- **Matcher (`CatalogMatcher`, `CatalogMatchService`):** `matchFamily` then `matchVariant`. Barcodes count only if a valid GTIN (lengths 8/12/13/14, check digit, not restricted/in-house prefixes; under 8 digits ignored). A shared barcode alone is not `high`: it needs name overlap >= 0.5 and no differing DS/TS/Forte/Extra/Plus/Night-type suffix. Name number tokens matter ("Mixtard 30" vs "Mixtard 50" is not high; `x N` pack tokens and numbers equal to the observation's own strength/pack size are dropped; a bare-number-only difference is `possible` with `name_number`). A conflict outranks `high`. Family level: conflict only when NAFDAC disagrees while the barcode matches. Variant level: matching NAFDAC number with a different pack size gives `new_variant` (so a NAFDAC number admits new pack barcodes); same pack + matching NAFDAC + differing barcode is a conflict. Entries ending `_missing` in `differences` are informational only: the stored `catalog_matches.differences` keeps them (matching reads it), but API rows (possible matches, `store_differences`) expose only real differences in `differing_fields` and list the missing ones without the suffix in `missing_fields` (e.g. `strength`), so a row that only misses fields is not listed in `store_differences`. Unmatched observations create a family + variant with Store provenance; uncertain ones become possible matches, never grouped.
+- **Name hints (`CatalogNameHints`, design `docs/superpowers/specs/2026-12-24-catalog-prices-names-parsing-design.md`):** `from(name)` returns `strength`, `dosage_form`, `pack_size` (normalised) and `remainder` (the name without them), parsing only number+unit strengths (`500mg`, `500 mg`, `250mcg`, `100iu`, `10%`, ratios `5mg/5ml`, `100iu/ml`, combos `80/480mg` kept as written) and one form word as a whole token (`CatalogNormalizer::FORMS` plus `EXTRA_FORMS`: syr, oint, gel, lotion, spray, suppository). It refuses (null) when the name holds two different strengths, two different form words or two different pack sizes. Bare numbers are never strengths ("Vitamin B 12", "Mixtard 30", "Augmentin 625", "24 Hours Perfume"). Grams are a strength only next to a tablet/capsule/caplet/injection/suppository word ("Ceftriaxone 0.5g injection"); otherwise grams, ml, cl, l, kg and `NxM` are a pack size ("golden mourn 950g", "lucozade boast 250ml s/s", "Funbact A cream 30g"). `derived(observation)` gives `derived_strength`/`derived_form` for blank stored fields only; stored observation fields are never changed and a stored value always wins over the name. Use: (a) `CatalogCandidateFinder` filters `strength_key` by the derived strength when the stored one is blank; (b) `matchFamily` returns `high` with hints only when the hint-filled strength AND form both equal the family's non-blank strength and form, the name tokens of both `remainder`s (observation explained by its strength only, never its pack) are identical (so suffix and number rules hold), and generic is not partly different; `matchFamilies` downgrades every hint-`high` family to `possible` when more than one qualifies (duplicate NAFDAC/suggestion families stay in review until merged); (c) a derived value that conflicts with the family's value makes the family `none` with `derived_strength`/`derived_form` in its differences (`possible` when a barcode/NAFDAC number is shared), never `conflict`; (d) derived pack size is informational and never used, variant matching is untouched. Matches store the values as top-level `derived_strength`/`derived_form` in `catalog_matches.differences`; possible-match and store-difference rows expose them (null when absent). Decisions still win. "atenolol 50mg" (no form word) stays `possible`; "atenolol 50mg tabs" groups. When the name parses a strength or form that differs from a STORED value ("Panadol 1000mg tabs" with stored 500mg, "Panadol 500mg caps" with stored form Tablet), `derived()` returns nothing and the stored-only result stands. Measurement caveat: the 21/39 possible-to-grouped figure in `tests/fixtures/catalog/name-hint-store-names.json` starts from an empty catalog; on real data, existing exact-key auto families win ties over a hint-`high` NAFDAC/suggestion family, so real gains may be lower.
+- **Retail matching pathway (`CatalogRetailMatcher`, dry run only, owner direction 2026-12-24):** a separate pathway for ordinary retail goods whose names carry neither strength nor form ("coke plastic", "nasco cornflakes 45g"); it never changes `CatalogMatcher`'s pharmaceutical rules and is NOT wired into `CatalogMatchService`. `match()` returns `disabled` unless `config('catalog.retail_matching_enabled')` (`CATALOG_RETAIL_MATCHING_ENABLED`, default false); `evaluate()` is ungated and used by the dry run. An observation is eligible only when its stored strength and dosage form are blank, `CatalogNameHints::from(name)` yields neither, and the name has no unit strength (`500mg`, `5%`) or `CatalogNormalizer::FORMS` word (catches names where hints refuse two strengths or forms). It would group with a candidate family only when exactly one candidate has a `CatalogNormalizer::name`-equal name (brand, else generic) AND blank strength and form; that family must have no barcode/NAFDAC conflict (`CatalogMatcher::identifiers()`: valid GTINs and NAFDAC numbers only; both present and different rejects, absent is fine), no conflicting normalised manufacturer when both are present, and no ignore or `different` decision against one of its variants (`CatalogDecisionApplier::outcome`). Pack size is not compared: once grouped, `matchVariant` places the observation (same barcode or NAFDAC number, or same pack, joins that variant; otherwise a new variant in the family). Outcomes: `would_group` or one of `observation_has_strength_or_form`, `name_differs`, `candidate_has_strength_or_form`, `ambiguous_candidates`, `identifier_conflict`, `manufacturer_conflict`, `decision`; generic name is not compared. Exact equal names with the same generic already share a family identity key and group as `high`, so would-group cases are mostly items whose generic differs or whose family came from an import or override. `catalog:retail-dry-run {--limit=25} {--json}` (service `CatalogRetailDryRun::run(limit, chunk)` for a later web screen) reads `possible` matches of non-removed observations with `chunkById` (500), finds candidates with `CatalogCandidateFinder` and prints total possible, eligible, would-group, would-stay-possible, the reason counts and up to `--limit` samples per outcome (observation id, store name, observation name, candidate family name). It issues SELECT statements only (no writes, cache or ActivityLog; `CatalogRetailDryRunTest` pins this with `DB::listen`, `AssertsStoreTablesUntouched` and catalog table snapshots) and is not gated by `CATALOG_REFRESH_ENABLED`.
+- **Refresh (`CatalogObservationRefresher`, `catalog:refresh [--reconcile]`):** incremental per store from the `catalog_refresh_state` watermark (`updated_at >=`, capped at now); nightly `--reconcile` compares id, `updated_at` and `CatalogFingerprint` of the identity fields; deleted products/stores become tombstones (row kept so decisions resolve). Each chunk upserts and matches changed observations in one transaction; a failed store keeps its partial work and the watermark does not advance. `config('catalog.refresh_enabled')` (`CATALOG_REFRESH_ENABLED`, default OFF) gates `catalog:refresh`, `catalog:rebuild` and both `routes/console.php` schedule entries (every 15 min, daily 02:30); `catalog:import` refuses in production while it is off. Keep it OFF in production until client agreements are confirmed (ACT-015). Imports: `catalog:import suggestions|nafdac|undo --import=<id>` (idempotent, undoable, import rows hold before/after field-value ids; NAFDAC provenance is recorded as field values, never overwriting You).
+- **Runs (Catalog data panel, `CatalogRunService`, `catalog_runs`, migration 000004, DEC-049):** the five actions `import_suggestions|import_nafdac|refresh|reconcile|rebuild` run as client-driven bounded batches (no queue worker on shared hosting). `POST /runs {action}` creates a run and executes its first batch; `POST /runs/{id}/step` executes the next; each batch works until `config('catalog.run_budget_seconds')` (default 15, measured from the batch start including the strength-warning replay) elapses, checked after each chunk (always at least one chunk), then stores the cursor. `step` takes `Cache::lock('catalog-run:{id}')` (non-blocking, budget + 60 s; needs a lock-capable cache store, and the `database` store needs a `cache_locks` table, ACT-020); a step that cannot get it, or finds the run no longer running after re-reading it, returns the run without running a batch. Batch entry points (`BatchResult`: cumulative `processed`, `total`, `nextCursor`, `done`, per-batch `summary` counts that the run sums): `CatalogImportService::importSuggestionsBatch` (cursor `{import_id, offset}`) / `importNafdacBatch` (`{import_id, after: greenbook_product_id}`), all batches of one import share one `catalog_imports` row (completed on the final batch, failed on a throwing batch, so `catalog:import undo` still covers it; `CatalogStrengthSanity` is replayed over the rows before the cursor so warnings match a full run); `CatalogObservationRefresher::refreshBatch` (`{after_store, store, after, since, max_seen}`: a store's watermark is written only when that store finishes and is capped at `since`, the store's start time; the batch continues past a failing store, which counts in `failed_stores`; the run then ends `failed` with `stores_failed`, see below); `CatalogMatchService::rebuildBatch` (`{phase: observations|decisions, after, after_decision}`: the decision phase pages active decisions by id so a decision reverted between batches cannot skip a key; the first batch clears `catalog_matches`, orphan archiving and `CatalogMissingCounts::refresh()` happen on the final batch only, so matches are partial while a rebuild is running. Overwriting matches in place was tried and rejected: for a `different` decision the side that gets split depends on the previous match rows, so the end state would differ from a clear-then-match rebuild). The commands call the same batches in a loop with an infinite budget, so their behaviour is unchanged. One active run per action through the unique nullable `catalog_runs.active_action` (cleared when a run finishes); a second start returns the active run; a run whose `heartbeat_at` is older than 15 minutes is marked `abandoned` (its still-running `catalog_imports` row becomes `failed`, still undoable) and a new one starts. An import run whose cursor names an import that is missing, reverted or no longer `running` (undone mid-run) fails with `import_failed`. A finished refresh/reconcile refreshes `CatalogMissingCounts`; if any store failed the run ends `failed` with `stores_failed` (summary kept). `catalog:refresh` and `catalog:rebuild` (CLI and schedule) print a message and exit successfully without work while a non-stale panel run of the same family (`refresh`/`reconcile`, or `rebuild`) is active. The gate matches the commands: `refresh`/`reconcile`/`rebuild` need `catalog.refresh_enabled` (422 `refresh_disabled`), imports are refused in production while it is off (422 `imports_disabled`); `step` re-checks the gate and fails the run with that code. A throwing batch is reported through `CatalogSafeReport` (see below) and the run fails with a fixed `error_code` (`import_failed`, `refresh_failed`, `rebuild_failed`, plus `stores_failed`), never the exception text. `catalog_runs` (with `requested_by`) is the audit trail; no ActivityLog rows.
+- **Safe exception reporting (`CatalogSafeReport`):** every catalog catch/report site (refresher per-store failures, run batches, the `rescue()`d `CatalogMissingCounts::refresh()` calls, and `AdminCatalogBaseController::catalogResponse`'s 500 log line) reports `CatalogSafeReport::sanitize($e)` instead of the original, because a failing statement's `QueryException` message embeds the SQL with its bound values (store product names, selling prices) and Sentry also reads frame arguments. The copy keeps the class, code, file, line and the trace frames without `args`; a `PDOException`/`QueryException` gets `Catalog operation failed (SQLSTATE x, driver code y).` with empty SQL and bindings and `errorInfo` without the driver message; any other exception gets `Catalog operation failed.` (only `CatalogRunRefused`'s fixed messages are kept); the `previous` chain is sanitised the same way. Exceptions that escape uncaught (outside these sites) still reach Laravel's own log files with the raw message locally, but `config/sentry.php` sets `before_send` to `App\Support\SentryRedactor::beforeSend` (a static callable, so the config stays cacheable), which rewrites any Sentry exception value of a `QueryException`/`PDOException` type, containing ` (Connection:` or starting with `SQLSTATE` to `SQLSTATE[x]: SQL statement omitted` (SQL and bindings gone) and leaves every other event untouched (`SentryRedactorTest`).
+- **Decisions (`CatalogDecisionService`, `catalog_decisions.target` JSON):** `same` `{observation:{store_id,store_product_id}, variant_id}`; `different` `{a:{observation}, b:{observation}|{variant_id}}`; `ignore` `{observation}`; `override` `{owner_type:product|variant, owner_id, field, value, previous_value, previous_column}`; **archive is an `override` of the pseudo-field `status`** (value `archived`; consumers must treat `field = status` as archive, not a data field); `merge` `{kind:families|variants, absorbed_id, survivor_id, previous_status, moved[], collapsed[], merged_into_moved[]}` (`merged_into_moved` records already-merged variants pointing at moved variants so undo can detect a later merge). Undo (`DELETE /decisions/{id}`, `revert`): newest first; a merge whose survivor/targets were later merged away, or an override superseded later, is refused ("revert the later merge first"); You overrides are upserted (never duplicated); every change goes through model saves so `name_key`/`strength_key` refresh. Ids are string UUIDs; unknown ids give 422 (family detail 404).
+- **Field resolution (`CatalogFieldResolver`):** You > NAFDAC > Suggestions > Store. Category is the exception: You > NAFDAC only, else "Uncategorised" (store `category_id` is per-store). Conflicting store-only values stay `unresolved` with every competing value and provenance; a field with no value is `missing`. NAFDAC is resolved through `greenbook_product_id` and never copied (identity fields cached on the family are refreshed on import).
+- **Bulk review actions (`CatalogBulkDecisionService`, `CatalogBatchRevertService`, `CatalogCreatedEntries`, `AdminCatalogBulkDecisionController`):** `POST /decisions/bulk {action: confirm|keep_separate|ignore|new_product, items: [{store_id, store_product_id}] (1..50, unique), variant_id? (confirm only, overrides the auto choice for every item)}` returns `{batch_id, applied, skipped: [{store_id, store_product_id, reason}]}` (`batch_id` null when nothing applied). No blanket "ignore all": every observation is named. Store and product ids are lower-cased before the duplicate check, so the same observation in a different UUID casing is `duplicate_items`. Items must be existing non-removed observations (422 codes `duplicate_items`, `unknown_observation`, `unknown_variant`, `invalid_item_count`; shape errors are standard Laravel 422). Skip reasons: `already_grouped` (match `high`), `already_ignored`, `already_separate` (keep_separate/new_product on a row whose match is `none` with `decision: different`), `not_possible` (confirm needs `possible`), `no_candidate` (also: the chosen or only candidate variant is archived or sits in an archived family, or keep_separate/new_product would land in a family or variant archived by decision), `ambiguous_candidates` (confirm needs exactly one surviving candidate variant in `catalog_matches.differences.candidate_variant_ids`). Applicable items are written in ONE transaction, each as an ordinary decision (`confirm` = `same`, `ignore` = `ignore`) with `target.batch_id`, then re-matched via `CatalogMatchService::rematch`; missing counts refresh once, `rescue()`d through `CatalogSafeReport` (also on undo) so a cache failure after commit still returns the batch id. `keep_separate` and `new_product` are the same operation (two labels): `CatalogEntryBuilder` creates (or reuses) the observation's own auto family and variant from its identity fields and a `same` decision pins the observation there (target also carries `created: {family_id?, variant_id?}`, only entries this call created), so rebuilds keep it separate and identical observations from other stores join the same family through the exact identity key; no schema change, the matcher is untouched. `DELETE /decisions/batches/{batchId}` reverts every still-active decision of the batch in ONE transaction (`{batch_id, reverted, already_reverted}`; unknown batch 404, fully reverted batch 422 `batch_already_reverted`), then `CatalogCreatedEntries::release` HARD-DELETES the auto family/variant (and their field values) that the batch created when no match or active decision still uses them, the entry is still `origin = 'auto'` and a variant has no `greenbook_product_id` (later NAFDAC enrichment or an import keeps it), so the prior state is restored exactly (batch undo takes the union of `created` and the observations over ALL decisions of the batch, including ones already reverted individually, so no order of partial reverts orphans entries; single `DELETE /decisions/{id}` of such a decision releases them too; entries that already existed are never deleted and a re-activated archived family is left active until the next rebuild archives orphans). Decisions of a batch are independent, so undo order within a batch does not matter.
+- **Audit seam and table (DEC-048 option B, DEC-056):** every catalog decision audit write goes through `CatalogAudit::record($action, $decision, $actorId, ?$batchId)` (exports use `CatalogAudit::export()`/`updateExport()`, action `CATALOG_EXPORT`, `subject_type` null, see Export; the legacy migration command copies rows through `CatalogAudit::copyLegacy()`), which writes only to the server-only `catalog_audit_logs` table (migration `2026_12_24_000006`, model `App\Models\Catalog\CatalogAuditLog`; columns `id` uuid, `actor_id`, `action`, `subject_type` (`catalog_decision`), `subject_id` (decision id), `batch_id`, `properties` (`{type}`), `created_at`; no `store_id`; not in the sync manifest). Actions: `CATALOG_SAME/DIFFERENT/IGNORE/NEW_PRODUCT/OVERRIDE/ARCHIVE/MERGE_FAMILIES/MERGE_VARIANTS/REVERT/EXPORT`; bulk actions and batch reverts log one row per decision with `batch_id` set. Catalog code writes nothing to any synced table, `activity_logs` included, so the Activity Log screens show no catalog actions. `CatalogAuditSeamTest` fails if `ActivityLog`/`activity_logs` appears under `app/Services/Catalog` or the `AdminCatalog*` controllers. `catalog:audit-migrate-legacy {--apply}` (dry run by default) moves the legacy `activity_logs` rows with a `CATALOG_` prefix and NULL `store_id`, written before DEC-048 was resolved, into `catalog_audit_logs` and deletes them in one transaction; it never runs automatically.
+- **Recent decisions (`GET /decisions/recent`, `CatalogRecentDecisions`, `CatalogDecisionLabels`, `AdminCatalogDecisionController::recent`):** a durable, paginated history so an undo is no longer limited to the 10 second toast. Query `page` (int >= 1) and `per_page` (10, 25, 50, default 25, else 422). Entries are grouped in SQL by `COALESCE(target->batch_id, id)` (the group key is built with the query grammar's `wrap('target->batch_id')`, which is `json_unquote(json_extract(target, '$."batch_id"'))` on MySQL and `json_extract` on SQLite) so a bulk batch is ONE entry; order is `max(created_at)` desc then key desc; no retention cutoff. A constant number of queries per page regardless of size (group page, count, decisions of the page keys, observations+stores, variants, families, users). Entry: `{key, kind: batch|single, batch_id, decision_ids (max 50), action, count, created_at (latest, ISO), actor_name (users first/last name of the latest decision, null if missing), status: active|reverted|partly_reverted, reverted_at (latest or null), can_undo (false only when every decision is reverted; stacked-merge acceptance is NOT predicted, the revert endpoint stays the judge), summary: {items: [{label}] (max 3), more}}`, plus `meta {page, per_page, total, last_page}`. Actions: bulk `confirm|keep_separate|ignore` (`new_product` and `keep_separate` are indistinguishable in storage and both read `keep_separate`), single `same|different|ignore|override|merge|archive` (an override of `status` is `archive`). Labels never carry prices, cost, stock, supplier or raw JSON: observations are `name (store name)` (stores read through the existing left join, name only), overrides `<field> set to "<value limited to 40>" on <family or variant>`, archive the family or variant name, merges `<absorbed> into <survivor>`. Pinned by `CatalogRecentDecisionsTest` (key sets, grouping, statuses, ties, validation, constant query count, read-only guard) and the route matrix in `AdminCatalogControllerTest`. Known limit: a single revert 422 does not carry a machine code (already reverted and stacked rejections share a status), unlike the batch revert's `batch_already_reverted`.
+- **Export (`POST /export`, `AdminCatalogExportController`, `CatalogExportService`, `CatalogExportQuery`, `CatalogCell`, DEC-057, owner decision 2026-12-24):** body `{format: csv|json, include_price_stats?: bool, include_store_names?: bool, filters?: {search (max 100), missing, status (default active), source}, after?: uuid, export_id?: uuid, limit?: 100..1000 (json, default 500)}`; any invalid body is `422 {code: catalog_export_invalid}` (no field messages). One row per non-merged variant, ordered by variant id, columns `family_id, variant_id, brand, generic_name, strength, dosage_form, manufacturer, category, pack_size, barcode, nafdac_number, status, store_count`. Family fields are the cached resolved columns and `category` uses the list's You > NAFDAC > column > NAFDAC row > "Uncategorised" rule (`CatalogListQuery::categories`), not a per-row `CatalogFieldResolver` call (N+1). `status` is `archived` when the family or the variant is; the status filter works at row level (active = both active, archived = either archived). `store_count` uses the list's semantics (distinct non-removed observations, demo and soft-deleted stores included), while `priced_stores` and `stores` exclude demo and soft-deleted stores, so `store_count` can be higher than both. **Masking is per export, identity only by default:** `include_price_stats` adds `currency, price_min, price_avg, price_max, priced_stores` from `CatalogPriceStats::forVariants` (price > 0, non-demo, non-deleted stores, integer-cent half-up average, one row per variant x currency, never mixed; an unpriced variant keeps one row with those columns empty); `include_store_names` adds `stores` (non-demo, non-deleted store names via `stores.id/name` only, sorted, joined with `; `, first 20 then `+N more`). `format=csv` streams with `streamDownload` (UTF-8 BOM, `text/csv; charset=UTF-8`, `Content-Disposition: attachment; filename=dumosrx-catalog-YYYY-MM-DD-HHmm.csv` in UTC, `Cache-Control: no-store`, `X-Accel-Buffering: no`), reading keyset chunks of 500 (`$chunk` constructor default, overridable in tests via `$this->app->when(...)->needs('$chunk')`), about 7 queries per chunk, `fflush`+`flush` per chunk. `format=json` returns `{export_id, columns, rows, next_after, total_estimate}` on the first page (total = matching variants) and `{export_id, rows, next_after}` after; a continuation must send `after` with the `export_id`, which must be a `CATALOG_EXPORT` audit row of the same admin, `format json`, under 60 minutes old (else `422 {code: catalog_export_expired}`), and it reuses the switches and filters stored on that audit row, so a later page cannot widen what was audited. **Audit:** exactly one `catalog_audit_logs` row per export via `CatalogAudit::export()` (action `CATALOG_EXPORT`, `subject_type` null, properties `{format, include_price_stats, include_store_names, filters: {search, missing, status, source}, row_count}`; plus `completed`; CSV writes it before streaming with `row_count` null and updates `row_count` + `completed` when the stream ends or fails; JSON creates it on the first page with that page's row count and `completed: next_after === null`, and every continuation page adds its rows to `row_count` and sets `completed` when `next_after` is null, so `row_count` is rows served (a replayed page counts again); updates go through `CatalogAudit::updateExport()`). It holds the admin's own validated filter values (the search text included) and never exported data. A live `export_id` can be replayed by the same admin for its 60 minute window without a new audit row (same data, same actor, options cannot be widened); accepted. **Injection:** every string cell whose first character after any leading whitespace, line feed or BOM is `=`, `+`, `-`, `@`, tab or CR gets a leading `'` (`CatalogCell::safe`, regex `/^[\s\x{FEFF}]*[=+\-@\t\r]/u`, invalid UTF-8 is quoted too, idempotent); numeric columns (`store_count`, prices, `priced_stores`) are written as numbers and not touched; JSON rows are raw and the browser applies the same rule (`web/lib/utils.ts` `neutralizeCell`). **Throttle:** named limiter `catalog-export` (`AppServiceProvider`): 6 starts per minute per admin (CSV or a JSON first page), continuation pages (with `export_id`) 120 per minute in their own bucket. The web UI never uses `format=csv`: it builds CSV and XLSX in the browser from the audited JSON feed, so completeness is proven by reaching `next_after: null`. `format=csv` is the scripted/API path and signals failure in-band: if anything throws after streaming started, `stream()` reports it via `CatalogSafeReport`, writes a final row `EXPORT FAILED: this file is incomplete. Do not use it.` (`CatalogExportService::FAILURE_MARKER`), flushes, and records `completed: false` with the rows written on the audit row; the HTTP response itself still ends normally (headers are already sent). Scripts must treat a file whose last row is the marker as failed (or check the audit row). The connection is deliberately not aborted: rethrowing would make Laravel's global handler append an error page to the CSV body, and killing the worker from application code (an earlier `posix_kill` design, removed) skips shutdown handlers and the Sentry/log flush, differs per SAPI and would kill `artisan serve` and test runners. Failures before streaming use `catalogResponse` (fixed 500). XLSX is built in the browser because the server has no spreadsheet library and no declared `ext-zip` (no composer dependency, no `ZipArchive`). Tests: `tests/Feature/Catalog/CatalogExport{Csv,Json,StreamFailure}Test.php`, `tests/Unit/Catalog/CatalogCellTest.php`, helper `tests/Concerns/BuildsCatalogExports.php`. The export queries are verified on SQLite only (real-MySQL check ACT-032); who may receive an export is open (ACT-031).
+- **Store purge:** `AdminStoreDeletionService` hard purge erases that store's `catalog_observations`, their `catalog_matches` and its `catalog_refresh_state` (privacy erasure). DumosRx-owned tables (families, variants, decisions, field values) remain; decisions may reference purged observations and the resolver tolerates dangling observation keys.
+- **API (`/api/v1/admin/catalog`, all `role:super_admin` + `can:manage,CatalogProduct` via `CatalogPolicy`):** `GET /` (filters; optional `per_page` of 10, 25 or 50, default 50, anything else 422; PAGE_SIZE 50 is the hard maximum), `GET /missing-counts` (cached `catalog:missing-counts`, refreshed by `CatalogMissingCounts::refresh()` after an import, a rebuild, a decision and a finished refresh/reconcile panel run; the `catalog:refresh` command does not refresh it), `GET /possible-matches` (same `per_page` rule; rows carry `candidates`), `GET /families/{id}` (stores carrying it with name, currency, price and demo flag, per-store differences capped at 50, `merged_variants`, `archive_decision_id`, `merge_decision_id`; possible-match rows carry store name, currency and price; no cost, stock, supplier), `PATCH /families/{id}` (brand, generic_name, strength, dosage_form, category, manufacturer), `PATCH /variants/{id}` (pack_size, barcode, nafdac_number), `POST /families|variants/{id}/archive`, `POST /families|variants/merge`, `POST /decisions` (same|different|ignore), `DELETE /decisions/{id}`, `GET /decisions/recent`, `POST /decisions/bulk`, `DELETE /decisions/batches/{batchId}`, `GET /data` (`counts` {families, variants, observations, possible, conflict, unmatched}, `last_runs` per action {status, processed, total, error_code, started_at, finished_at, summary} or null, `active_run` (only the newest active run, even if runs of other actions are active), `refresh_enabled`, `imports_enabled`), `POST /runs` and `POST /runs/{id}/step` (run: id, action, status `running|succeeded|failed|abandoned`, processed, total, error_code, started_at, finished_at, summary).
+- **Column widths and ids:** `generic_name` on families is TEXT (NAFDAC `active_ingredients` is TEXT, kept to 2000 chars; the override cap stays 255), `strength`, `dosage_form`, `pack_size`, `barcode`, `nafdac_number` are varchar(255) on families, variants and observations (store `products` columns are 255, NAFDAC `pack_size` 160, `strength` 255); SQLite tests cannot catch over-length values, so override values are capped per field (category 100, others 255) with a 422 and `CatalogSchemaTest` pins the widths. Route `{id}`s use `whereUuid` and body ids use the `uuid` rule.
+- **Known limits:** candidate lookup is by first word of the name (`name_key`), so recall is limited and capped at 50; overriding a matching field (barcode/NAFDAC/pack) rematches and can move grouped observations to conflict; undoing a family merge then a variant merge in reverse order can leave an orphan auto variant until `catalog:rebuild` (KNOWN_BUGS A-570); `catalog_decisions` is queried with JSON-path scans (no indexed `owner_id`); the `none`-confidence possible-match query scans with JSON extract; `whereJsonContains`/JSON-path queries are verified on SQLite only (run on MySQL, ACT-018); store products with NULL `store_id` are never observed; "500mg" vs "0.5g" and "12"/"12s"/"1x12" are not reconciled (admins merge); forms such as "Film coated tablets" are unmapped, so form equality is never relied on alone; alphanumeric barcodes normalise to null; name hints never reconcile units (`ug` vs `mcg`, `0.5g` vs `500mg`), and because the derived strength narrows candidates and a differing one makes a family `none`, spelling-only differences (`250mg` vs `250mg/5ml`, `625mg` vs `500mg/125mg`, `100iu` vs `100iu/ml`, `0.5g` vs `500mg`, `80/480mg` vs `80mg/480mg`) drop the real family and create a near-duplicate auto family that admins should look for and merge and a name with a form word but no unit strength ("Augmentin 625 tabs") stays `possible`; the first full match pass can list fewer possible candidates than the next one (A-490); pack-size/`x N` numbers dropped from names can hide a distinguishing number when the family brand has no number (e.g. 'Mixtard 30' with pack 30 vs family 'Mixtard' matches high).
 
 ## Stock batches: non-unique (`product_id`, `batch_number`)
 

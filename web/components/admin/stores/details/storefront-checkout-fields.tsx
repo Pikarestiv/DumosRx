@@ -1,12 +1,14 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import type { StorefrontExamples } from "@/lib/admin/storefront-examples";
 
 interface StorefrontCheckoutFieldsProps {
   paymentInstructions: string;
   deliveryAvailable: boolean;
   deliveryNote: string;
   payOnDelivery: boolean;
+  examples: StorefrontExamples;
   disabled: boolean;
   onPaymentInstructions: (value: string) => void;
   onDeliveryAvailable: (value: boolean) => void;
@@ -19,6 +21,7 @@ export function StorefrontCheckoutFields({
   deliveryAvailable,
   deliveryNote,
   payOnDelivery,
+  examples,
   disabled,
   onPaymentInstructions,
   onDeliveryAvailable,
@@ -39,7 +42,7 @@ export function StorefrontCheckoutFields({
           maxLength={1000}
           rows={4}
           disabled={disabled}
-          placeholder={"MTN MoMo 677 000 000 (Divamax)\nOrange Money 699 000 000"}
+          placeholder={examples.payment}
           onChange={(event) => onPaymentInstructions(event.target.value)}
           className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
@@ -62,7 +65,7 @@ export function StorefrontCheckoutFields({
             value={deliveryNote}
             maxLength={255}
             disabled={disabled}
-            placeholder="Delivery within Douala, 1,000 FCFA"
+            placeholder={examples.delivery}
             onChange={(event) => onDeliveryNote(event.target.value)}
           />
         </div>

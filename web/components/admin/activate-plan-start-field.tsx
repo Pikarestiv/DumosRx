@@ -34,7 +34,9 @@ export function ActivatePlanStartField({
         ? "Checking the current plan..."
         : "No current plan, so this plan starts now."
       : value === "now"
-        ? `Replaces the current ${planLabel(current.plan, current.is_trial)} straight away; its time left until ${when(current.end_date)} is not kept.`
+        ? current.is_trial
+          ? `Replaces the current ${planLabel(current.plan, true)} straight away; its time left until ${when(current.end_date)} is not kept.`
+          : `Starts now; the paid time left on the current ${planLabel(current.plan)} until ${when(current.end_date)} carries over onto it.`
         : `The current ${planLabel(current.plan, current.is_trial)} keeps running until ${when(current.end_date)}, then this plan takes over.`;
 
   return (

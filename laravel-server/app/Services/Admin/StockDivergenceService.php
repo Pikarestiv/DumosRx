@@ -18,7 +18,7 @@ class StockDivergenceService
     use ResolvesDeviceLabels;
 
     /** A device and the server agreeing to within this is not a divergence. */
-    private const EPSILON = 0.0005;
+    public const EPSILON = 0.0005;
 
     /**
      * Past this age a snapshot describes a device that has stopped reporting,
@@ -86,6 +86,7 @@ class StockDivergenceService
 
             return [
                 'device_id' => $report->device_id,
+                'user_id' => $report->user_id,
                 'device_label' => $labels[$report->device_id] ?? null,
                 'device_nickname' => $nicknames[$report->device_id] ?? null,
                 'app_version' => $appVersions[$report->device_id] ?? null,

@@ -9,21 +9,19 @@ use App\Models\Storefront;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
+use App\Services\Admin\StoreList\PhoneSearch;
+use App\Services\Admin\StoreList\PlanSummary;
+use App\Services\Admin\StoreList\StoreBillingSummary;
+use App\Services\Admin\StoreList\SupportLogins;
+use App\Services\Admin\StoreOverview\StoreSalesOverview;
+use App\Services\Admin\StoreStatus\StoreOperatingStatus;
+use App\Services\Admin\StoreStatus\StoreSyncState;
 use App\Services\Storefront\StorefrontEntitlements;
 use App\Services\SubscriptionService;
+use App\Support\CurrencyTotals;
 use App\Support\StorefrontLocales;
 use App\Support\StorefrontThemes;
 
-/**
- * The single-store payload behind the admin panel's Store Details page.
- * Deliberately separate from AdminStoreService (which owns the fleet list
- * and the write actions) so neither file grows past the repo's file-size
- * rule, and so the detail payload can evolve without touching the list.
- *
- * It does not embed the store's staff list: that comes from
- * GET /admin/users?account_type=staff&store_id=..., the same endpoint the
- * owner's profile dialog uses, so one filter serves both surfaces.
- */
 class AdminStoreDetailService
 {
     use ResolvesDeviceLabels;
@@ -37,9 +35,12 @@ class AdminStoreDetailService
         private AdminStoreMetricsService $metricsService,
         private AdminStoreOperationalMetricsService $operationalMetricsService,
         private StorefrontEntitlements $entitlements,
+        private StoreSyncState $syncState,
+        private StoreOperatingStatus $operatingStatus,
+        private StoreSalesOverview $salesOverview,
     ) {}
 
-    public function getStoreDetail(string $storeId, bool $includeRevenue = false): ?array
+    public function getStoreDetail(string $storeId, bool $includeRevenue = false, bool $includeSyncState = false, bool $includeBilling = false): ?array
     {
         $store = Store::withTrashed()
             ->with(['user'])
@@ -55,6 +56,14 @@ class AdminStoreDetailService
         $manager = AccountManagerController::resolveFor($owner);
         $lastSyncAt = $this->operationalMetricsService->clampToNow($store->last_sync_at);
         $operationalMetrics = $this->operationalMetricsService->operationalMetrics($store);
+        $syncInputs = $this->syncState->inputs($store);
+        $syncState = $this->syncState->forStore($store, $syncInputs);
+
+        $operatingStatus = $this->operatingStatus->forStore($store, $syncInputs, $syncState);
+
+        if ($includeSyncState) {
+            $operationalMetrics['sync_state'] = $syncState;
+        }
 
         $payload = [
             'id' => $store->id,
@@ -74,9 +83,14 @@ class AdminStoreDetailService
             'suspension_reason' => $store->suspension_reason,
             'is_demo' => (bool) $store->is_demo,
             'created_at' => $store->created_at?->format('M d, Y'),
+            'registered_at' => $store->created_at?->toIso8601String(),
             'owner' => $this->ownerPayload($owner),
+            'owner_whatsapp' => PhoneSearch::international(filled($owner?->phone) ? $owner->phone : $store->phone, $store->currency ?: CurrencyTotals::FALLBACK_CURRENCY),
             'subscription' => $this->subscriptionPayload($owner),
             'on_trial' => $owner !== null && $owner->subscriptions()->activeTrial()->exists(),
+            'plan_summary' => $this->planSummary($owner),
+            'support_access' => SupportLogins::access($store, auth()->id()),
+            'owner_store_count' => $owner ? Store::where('user_id', $owner->id)->count() : 0,
             'account_manager' => $manager ? [
                 'id' => $manager->id,
                 'name' => trim("{$manager->first_name} {$manager->last_name}"),
@@ -131,15 +145,21 @@ class AdminStoreDetailService
             'deletion_reason' => $store->deletion_reason,
             'counts' => $this->countsPayload($store, $operationalMetrics),
             'operational_metrics' => $operationalMetrics,
+            'operating_status' => $operatingStatus,
+            'overview' => $this->salesOverview->forStore($store, $operatingStatus['contact_at'], $includeRevenue, (float) $operationalMetrics['stock_value_raw']),
             'recent_activity' => $this->recentActivity($store->id),
         ];
 
         if ($includeRevenue) {
-            $payload['revenue'] = '₦'.number_format($store->total_revenue ?? 0);
+            $payload['revenue'] = CurrencyTotals::format($store->currency, (float) ($store->total_revenue ?? 0));
             $payload['business_metrics'] = $this->metricsService->businessMetrics($store);
             $payload['recent_transactions'] = collect(
                 $this->adminStoreService->getBillingHistoryForStore($storeId)['transactions'] ?? []
             )->take(self::RECENT_TRANSACTION_LIMIT)->values();
+        }
+
+        if ($includeBilling) {
+            $payload['billing_summary'] = StoreBillingSummary::forOwner($owner);
         }
 
         return $payload;
@@ -203,6 +223,22 @@ class AdminStoreDetailService
         ] : null;
     }
 
+    /** @return array{name: string, state: string, is_trial: bool, ends_at: ?string, paid_to: ?string, billing_cycle: ?string} */
+    private function planSummary(?User $owner): array
+    {
+        $plan = PlanSummary::from(
+            $owner ? app(SubscriptionService::class)->effectiveSubscriptionWithState($owner) : ['subscription' => null, 'state' => 'none'],
+            $owner,
+        );
+
+        return [
+            ...$plan,
+            'ends_at' => $plan['ends_at']?->toIso8601String(),
+            'paid_to' => $owner ? ManualPlanActivation::paidTo($owner)?->toIso8601String() : null,
+            'billing_cycle' => StoreBillingSummary::billingCycle($owner),
+        ];
+    }
+
     private function lifecycleStatus(User $owner, Subscription $subscription): string
     {
         $governs = app(SubscriptionService::class)->resolveEffectiveSubscription($owner)?->id === $subscription->id;
@@ -214,18 +250,10 @@ class AdminStoreDetailService
         return $subscription->status === 'active' && $subscription->end_date->isPast() && ! $governs ? 'expired' : $subscription->status;
     }
 
-    /**
-     * A-144: 'products'/'customers' here used to read DB::table()->where()
-     * directly, with no deleted_at filter — disagreeing by exactly the
-     * soft-deleted row count with operational_metrics.inventory, which does
-     * filter it. Reads straight off the already-computed $operationalMetrics
-     * instead of re-querying, so the two can never again quote two
-     * different counts for the same store.
-     */
     private function countsPayload(Store $store, array $operationalMetrics): array
     {
         return [
-            'staff' => User::where('store_id', $store->id)->where('id', '!=', $store->user_id)->count(),
+            'staff' => SupportLogins::staffOf($store)->count(),
             'products' => $operationalMetrics['inventory']['products'],
             'customers' => $operationalMetrics['inventory']['customers'],
             'sales' => $this->metricsService->salesQuery($store)->count(),
@@ -239,6 +267,7 @@ class AdminStoreDetailService
             ->visibleToCurrentOperator()
             ->with('user:id,first_name,last_name')
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->limit(self::RECENT_ACTIVITY_LIMIT)
             ->get()
             ->map(fn (ActivityLog $log) => [

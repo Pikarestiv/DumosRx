@@ -951,14 +951,18 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   `useAdminSubscriptionLifecycle` call and passes the payload down to both the
   figures and the tabs — one query, not two. While it is loading, labels render
   bare: a count of zero is a fact, an absent payload is not.
-- **Start choice and End trial (DEC-032).** `SharedActivatePlanDialog` takes a
+- **Start choice and End trial (DEC-032).** `SharedActivatePlanDialog` (Users
+  page and the subscription worklist; the store menu uses Change plan, which
+  offers the same queue as a checkbox) takes a
   `target` (`{kind, id}`) and calls `onConfirm` with one `ActivatePlanInput`
   object. It loads `usePlanSchedule(target)` (`lib/api/admin-hooks-plan-schedule.ts`)
   for the Start select ("Now" / "After the current plan ends (DD/MM/YYYY HH:mm)"),
   disables the queue option with no current plan, and disables confirming while
   the schedule is loading or a plan is already queued (the server refuses it).
   The whole form resets each time it opens or its target changes, so a choice
-  made for one account never carries into the next. `EndTrialDialog` is a
+  made for one account never carries into the next. The "Now" hint says a
+  trial's time left is not kept, and that a paid plan's time left carries over
+  (DEC-062). `EndTrialDialog` is a
   `ConfirmDialog` with `closeOnConfirm={false}`: it stays open and disabled
   while the request runs, closes on success and stays open on a failure (the
   toast explains). It reads `trial` and `covered_after_trial_until` from the
@@ -966,8 +970,8 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   other covering plan ends, or that the other plan keeps running, rather than
   promising Free. It is offered from the store menu, the store detail page and
   the user menu only when `on_trial` is true, and from the trials worklist,
-  all behind `grant_trials`. The store detail card shows
-  `subscription.scheduled` as "Scheduled Next".
+  all behind `grant_trials`. The store page Plan card shows
+  `subscription.scheduled` as "Next: {plan} from … to …, already paid".
 - **Rebate (DEC-034).** `ActivatePlanRebateFields`
   (`components/admin/activate-plan-rebate-fields.tsx`) adds "Rebate (₦,
   optional)" and "Rebate reason" (max 120) under Amount Paid. `checkRebate()`
@@ -985,8 +989,8 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   Amount Paid stays the cash received. Billing history rows carry `rebate`
   (server-formatted: whole naira like `amount`, or with kobo, `₦12,500.50`) and `rebate_reason`, both optional/null on
   rows without one; `BillingRebateNote` renders "Paid ₦50,000 · Rebate ₦30,000
-  (reason)" in the store Billing History dialog and the store detail Recent
-  Transactions card, and nothing for legacy rows.
+  (reason)" in the store Billing History dialog and the store page Payments to
+  DumosRx card, and nothing for legacy rows.
 - **Store Billing History dialog** (`BillingHistoryDialog` in
   `components/admin/stores/store-dialogs.tsx`) reads the admin-scoped
   `GET admin/stores/{id}/billing-history`; the owner's own
@@ -1005,6 +1009,8 @@ Spec: `docs/superpowers/specs/2026-10-07-admin-panel-phase-3-subscription-lifecy
   that pairs a page cursor with a filter control.
 
 ### Stuck data and divergence visibility (2026-10-07)
+
+> Superseded 2026-12-25 by "Store Sync tab: one row per device". The files named here are deleted; the rules that still apply moved there.
 
 Spec: `docs/superpowers/specs/2026-10-07-stuck-data-and-divergence-visibility-design.md`.
 
@@ -1069,6 +1075,8 @@ command for a different row, a different device, or one already `applied`,
 must leave the buttons alone.
 
 ### Requesting a device report (2026-10-09)
+
+> Superseded 2026-12-25 by "Store Sync tab: one row per device". The files named here are deleted; the rules that still apply moved there.
 
 `send_device_report` shipped end to end on 2026-10-08 — `SyncCommandService`,
 the client handler in `sync-commands.ts`, server tests — with **nothing in
@@ -1136,57 +1144,223 @@ only ever sign in on the shop's own terminal.
 
 `hooks/use-store-actions.ts` owns every store-level action: the mutations,
 the dialog open state, the selected store, and the handler bodies. It returns
-`{ handlers, pendingStoreId, dialogHost }`, which spread straight into
-`StoreRowActions` and `StoreDialogHost`.
+`{ handlers, pendingStoreId, dialogHost }`, which spread straight into the
+menus and `StoreDialogHost`. The handler shape (`StoreRowActionHandlers`) lives
+in `hooks/use-store-menu-items.ts`.
 
-Both the fleet list (`app/admin/stores/page.tsx`, which went from 320 lines to
-174) and the store detail page use it, so the two surfaces cannot drift apart —
-previously the detail page offered no actions at all and an operator had to go
-back to the list and find the row's kebab menu. `StoreDetailActions` adds the
-`AdminStoreDetail` → `AdminStoreSummary` mapping and the labelled trigger; it
-is the only place that mapping belongs.
+**Which items a menu shows (Phase 5 W6, 2026-12-25)** is decided once, by
+`useStoreMenuItems(store, surface, handlers, pendingStoreId, router)` in
+`hooks/use-store-menu-items.ts`, which reads the real admin auth store
+(`useStoreRowPermissions`) and returns permission-filtered groups. Three
+renderers consume it, so they cannot drift:
+- `StoreRowActions` (`store-row-actions.tsx`): the desktop list row's kebab
+  (`surface="list"`, named "Actions for {store}") and the store page's
+  labelled "More" button (`surface="detail"`, rendered by `StorePageHeader`
+  from `sm` up). The menu keeps `ADMIN_ROW_MENU_PLACEMENT` (opens
+  below the trigger, flips above, never over the header, A-506) and uses the
+  house dialog surface.
+- `StoreRowSheet` (`store-row-sheet.tsx`): the phone card's 44px trigger
+  opens a `Dialog` styled by `MOBILE_SHEET_DIALOG` (a bottom sheet below `sm`,
+  matching phone `02`), titled with the store name, with a 44px Close and
+  56px rows. The trigger is a `DialogTrigger`, so Close and Escape return
+  focus to it. Choosing an item closes the sheet, then opens its dialog. It
+  takes `surface` too: the store page renders it below `sm` with
+  `surface="detail"` (an outlined 44px ⋮ beside WhatsApp and Use as store).
+- **List items (desktop `02`), in three groups:** Open store; WhatsApp owner
+  (a `wa.me` link from `owner_whatsapp`, hidden when null); Use as this store
+  (`impersonate_store`) | Help them sign in (`impersonate_store` or
+  `reset_user_passwords`); Change plan (`grant_trials`) | Mark as test store /
+  Not a test store (super admin, the route is `role:super_admin`); Suspend /
+  Unsuspend (`manage_account_status`). Kept from the plan-scheduling and
+  demo-slug work: End trial (`grant_trials`, only when the row's `on_trial` is
+  true; `handleOpenEndTrial` opens `EndTrialDialog` from `StoreDialogHost`)
+  sits after Change plan, and Memorable demo link (`impersonate_store`, test
+  stores, off production) after Help them sign in. Hidden, never disabled; a toggle with
+  its mutation in flight shows a spinner and is disabled.
+- **Archived rows:** Open store and Bring back (super admin) only (O8).
+- **Store page More (Phase 6 W1, 2026-12-25):** the row items without the
+  first group (Open store, WhatsApp owner, Use as this store: the last two are
+  header buttons), so Help them sign in, Change plan, the test toggle and
+  Suspend, then Billing history (super admin) and Activity log; an archived
+  store gets Billing history, Activity log and Bring back. **Archive and
+  Delete are in no menu**: they live only in the Details tab's Status card.
+- **Use as this store is hidden on a suspended store** in every menu and the
+  header (O7, A-516): suspending deactivates the owner, so the impersonation
+  token would be refused.
+- **One actions instance per page.** `app/admin/stores/details/page.tsx`
+  calls `useStoreActions` once and passes it to `StorePageHeader`,
+  `StoreDetailTabs({ store, actions })` and one `StoreDialogHost`, so a
+  dialog opened from a tab (Change plan, See payments, Archive, Delete) uses
+  the same host and focus returns correctly. `toSummary()` (the
+  `AdminStoreDetail` → `AdminStoreSummary` mapping, now carrying
+  `operating_status` and `location`) and `storeSubtitle()` live in
+  `lib/admin/store-detail-summary.ts`.
+- **Suspend dialog** (`store-dialogs.tsx`): "Suspend {store}?", "Locks the
+  app for everyone at this store the next time each device connects. Their
+  data stays, and you can undo this." Suspending also deactivates the owner
+  (`StoreSuspensionService`), so when `owner_store_count > 1` it adds
+  "{owner} can't sign in to their other store(s) either." The reason is
+  required because the owner sees it as the explanation for the lock-out.
+- **Use as this store** asks first ("Use the app as {store}?") and then runs
+  the unchanged impersonation flow; see `docs/ADMIN_IMPERSONATION.md` for the
+  audit row and DEC-058.
+- **Billing history** reads the admin-scoped
+  `GET admin/stores/{id}/billing-history`, because the owner's
+  `subscription/billing-history` serves only the signed-in user.
+- `pendingStoreId` is the store with an unsuspend or test-store mutation in
+  flight, read from TanStack's own `variables`; the handlers also return
+  early while one runs, against a double fire.
+- **Delete (Phase 5 W7, desktop `11`, phone `10`)**:
+  `components/admin/stores/delete-store-dialog.tsx`, opened from the store
+  page's Delete (super admin). It fetches `GET admin/stores/{id}/purge-preview`
+  (`useStorePurgePreview`, only while open) and lists "This removes, for
+  good:" with the real counts, "{owner}'s account and plan, because this is
+  their only store" when `owner_deleted_too` (else "{owner} keeps their
+  account and plan for their other store(s)." from the preview's
+  `owner_other_stores_count`, which counts archived stores as the purge
+  does; the detail page's `owner_store_count` does not), and
+  one amber line per device with unsent changes, named by `device_label`
+  ("Unnamed device" otherwise) and "as of its last report (dd/MM/yyyy HH:mm)".
+  A failed preview says so and still allows the delete. A preview with
+  `blocked_reason` (the purge would refuse: the admin's own store, or a
+  platform-owned one) shows it in rose and keeps "Delete for good" off. "Delete for good"
+  stays off until the typed text matches the store name trimmed and in any
+  case (`storeNameMatches`, the server's rule, O5); the typed text is sent as
+  `confirmation`. A second press while the purge is in flight is ignored
+  (a ref in `use-store-deletion-actions.ts`, released on settle), so a double
+  click cannot send a second DELETE that 404s after the first succeeded.
+  After a purge from the store page it goes back to `/admin/stores`
+  (`useStoreActions(onChanged, onPurged)`) instead of refetching a store that
+  no longer exists. On an archived store the phone footer is one full-width
+  button, because there is no "Archive instead". The UI no longer accepts `DumosRx`, which the server takes
+  for one release only (ACT-048). "Archive instead" closes it and opens the
+  Archive dialog, whose wording is now "Hides the store and signs everyone
+  out. It can't sync until you bring it back. Their plan isn't changed."
+  Both are bottom sheets below `sm`. Tests:
+  `__tests__/admin-store-delete-dialog.test.tsx`.
+- **Tests:** `__tests__/admin-store-row-menu.test.tsx` (the seven items in
+  order, the per-permission matrix, WhatsApp, the archived row, the phone
+  sheet, the suspend wording, the store page extras), with the trigger
+  helpers `tableMenuTrigger`/`cardMenuTrigger` in
+  `__tests__/helpers/admin-stores.tsx`.
 
-`StoreRowActions` takes `trigger`: `"icon"` (default, the fleet row's kebab) or
-`"labelled"` (the detail page's visible "Actions" button). Both carry the same
-`aria-label`, so a test or a screen reader addresses them identically.
+- **Change plan (Phase 5 W5, 2026-12-25)** replaces the store menu's "Grant
+  Trial" and "Activate Paid Plan" (list row, phone card, detail Actions), shown
+  with `grant_trials` (hidden otherwise). It opens
+  `components/admin/stores/change-plan-dialog.tsx` (plan and duration radios in
+  `change-plan-options.tsx`, state and submit in `hooks/use-change-plan.ts`,
+  the date, summary and button maths in pure `lib/admin/change-plan.ts`),
+  matching desktop `09` and phone `08`, a bottom sheet below `sm`.
+  - **Plans** come from `GET /system-configs/subscription_plans`
+    (`useSystemConfig`): monthly and yearly prices from `tiers`, never the
+    bundled defaults; the blurb from `storefront_entitlements` ("{n} products
+    online" only when that plan's storefront is on, "Every storefront style and
+    card checkout" for the plan with the widest presets and card checkout);
+    "What they have now" marks the live plan.
+  - **Duration:** One month, One year (`activate-plan`), Free trial
+    (`grant-trial` with the `TRIAL_DURATIONS` presets; no custom date here).
+  - **Starts** is read-only and shows today, the `start_date` the server
+    writes. While a plan or free trial is running (`liveEnd`), a "Start when
+    the current plan ends" checkbox sends `start: "after_current"`: Starts
+    shows that end, the plan runs a month or year from it, the summary says
+    "Their current plan keeps running to …, then Pro runs to …" and the button
+    "Record ₦9,000 and schedule Pro" (the server queues one plan at a time and
+    422s a second). Otherwise `start: "now"`. The end date mirrors the server (A-513,
+    DEC-062, pending owner confirmation): the later of now and the paid-to date,
+    plus one or twelve months added in UTC with the month-end clamp of
+    `addMonthNoOverflow` (date-fns would add in the browser's zone and lose a
+    day for a late-evening end in Lagos). The paid-to date is
+    `plan_summary.paid_to` from `GET /admin/stores/{id}` (fetched when the
+    dialog opens, cached on the store page), the same query the server extends
+    from; the row's `subscription` is only the fallback for an older server.
+    The button stays off while that request runs. Summary lines: "Pro will run
+    to … The time they already paid for is kept." / "Enterprise starts today
+    and runs to … The days left on Pro carry over." / "… Their free trial ends
+    today." The button always names what is recorded: "Record ₦9,000 and
+    extend", "Record ₦150,000 and start Enterprise", "Start 14-day trial". A
+    trial that would end before the paid-to date, or before a running free
+    trial, is blocked with the reason, because the server refuses both.
+  - **Money:** NGN stores pay the configured price; any other currency gets a
+    required "Amount paid (FCFA)" field (more than 0, as the server requires),
+    recorded in the store's currency. The
+    referral box (super admin only) then warns that the reward is still worked
+    out as naira (A-501).
+  - **How they paid** (Transfer, Cash, Card (POS), Mobile money, Other) is sent
+    as `payment_method`; the reference is optional. The shared
+    `ActivatePlanRebateFields` add an optional rebate and reason
+    (`rebate_amount` / `rebate_reason`, checked by `checkRebate`), which block
+    the button until valid.
+  - **Owner-wide:** with `owner_store_count > 1` the dialog says the plan
+    applies to all of the owner's stores. The detail page maps `plan_summary`,
+    `currency` and `owner_store_count` from `GET /admin/stores/{id}`.
+  - The close button is the 44px square from Help them sign in. A ref guard
+    makes a double click record once. Tests:
+    `admin-change-plan-dialog.test.tsx`, `admin-change-plan.test.ts`.
 
-- **Till Re-link Code CRM Fallback (2026-11-11)**: When staff at an unlinked till
-  cannot reach the store owner to log in with master credentials or PIN,
-  support/super admins with `impersonate_store` permission can trigger "Generate
-  Till Re-link Code" from the store's action menu. This calls
-  `useGenerateStoreRelinkCodeMutation` (`POST /admin/stores/{id}/relink-code`)
-  and displays `StoreRelinkCodeDialog`. The dialog renders the 8-character
-  single-use code, a 15-minute countdown timer, a quick-copy button, and clear
-  step-by-step instructions for the cashier on the till screen.
-  `handleOpenRelinkCode` is optional on `StoreRowActionHandlers` so legacy test
-  harnesses mocking `StoreRowActions` or `StoreTable` retain backward compatibility.
-- **Demo login links (2026-12-04)**: for `is_demo` stores, holders of
-  `impersonate_store` see "Copy Demo Link" and "Regenerate Demo Link".
-  `hooks/use-store-demo-link.ts` calls `useStoreDemoLinkMutation`
-  (`POST /admin/stores/{id}/demo-link`, `{ regenerate }`), builds
-  `getAppURL() + "/start#key=" + encodeURIComponent(key)`, copies it, and falls
-  back to showing the link in a toast if the clipboard refuses. Regenerate goes
-  through a `ConfirmDialog` in `StoreDialogHost`. The impersonation
-  environment-mismatch check lives in `lib/app-url-environment.ts`, shared by
-  both hooks; for a demo link it downgrades the success toast to a warning
-  rather than blocking. Both handlers are optional on `StoreRowActionHandlers`,
-  like `handleOpenRelinkCode`. Full design: `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
-  "Set Memorable Demo Link" (`handleSetDemoSlug`, also optional) opens
-  `components/admin/stores/demo-slug-dialog.tsx`, prefilled from the row's
-  `demo_slug`; saving posts `{ regenerate: false, slug }` (empty clears it),
-  invalidates `admin-stores` and copies `getAppURL() + "/start/" + slug`.
-  `useStoreDemoLink().requestSlug` is `undefined` when `isProductionApi()`
-  (`lib/app-url-environment.ts`), so the item is hidden against production;
-  the server refuses there anyway.
-- **One-time onboarding links (2026-12-04)**: for non-demo stores the same
-  menu offers "Generate One-Time Sign-in Link (30 min)"
-  (`handleCopyOnboardingLink` → `useStoreDemoLink().copyOnboardingLink` →
-  `useStoreOnboardingLinkMutation`, `POST /admin/stores/{id}/onboarding-link`).
-  Every click mints a fresh key, so there is no confirm. The toast states the
-  lifetime from `expires_in` and that it works once.
-  `appUrlEnvironmentMismatch()` flags only a non-production API whose resolved
-  app URL equals `PRODUCTION_APP_URL` (A-448). Design:
-  `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
+- **Help them sign in (Phase 5 W4, 2026-12-25)** replaces the separate "Generate
+  Till Re-link Code", "Copy Demo Link", "Regenerate Demo Link" and "Generate
+  One-Time Sign-in Link" menu items. The store menu (list row, phone card and
+  the detail page's Actions) has one "Help them sign in" item, shown when the
+  admin holds `impersonate_store` or `reset_user_passwords` (hidden otherwise).
+  It opens `components/admin/stores/help-sign-in-dialog.tsx` (result panel in
+  `help-sign-in-result.tsx`, logic in `hooks/use-help-sign-in.ts`), matching
+  `refs/UI-UX-focused-redesigns/DumosRx-stores-and-users/` desktop `10` and
+  phone `09`; below `sm` it is a bottom sheet through the CSS-only
+  `lib/admin/mobile-sheet-dialog.ts` class string.
+  - **Options** (a `RadioGroup`, each gated like its endpoint):
+    "Sign-in link" (`impersonate_store`, `POST /admin/stores/{id}/onboarding-link`)
+    or, on a test store, "Demo link" (`POST …/demo-link`); "Till re-link code"
+    (`impersonate_store`, `POST …/relink-code`); "New password"
+    (`reset_user_passwords`, `POST /admin/users/{owner_id}/reset-password` with
+    `store_id` = the store being viewed, so the audit row lands on that branch;
+    hidden when the row has no `owner_id`). Without an email it stays visible
+    with "No email on file" and no send button, because that is a data state.
+  - **Owner ruling O6:** picking an option never calls the server. Only the
+    explicit button ("Make sign-in link", "Show demo link", "Make code", "Send
+    reset link") mints, because each is a live credential and an audit row.
+    "Make a new demo link" goes through a `ConfirmDialog` first. The credential
+    is shown once in the dialog (never in a toast or log) with Copy and, when
+    the row has `owner_whatsapp`, "Send on WhatsApp" (`whatsappLink`); closing
+    the dialog or switching option forgets it. A response that arrives after
+    the dialog closed, the option changed or the store changed is dropped: the
+    hook bumps a session counter on pick, clear and unmount, and only shows a
+    result tagged with the current store and option. A ref blocks a second mint
+    while one is in flight (double click). Once `expires_at` (code) or
+    `expires_in` (link) has passed, checked every 15 s, the panel says "This
+    link has expired." / "This code has expired." with "Make a new one", and
+    Copy and WhatsApp are withdrawn. A store with `owner_id: null` gets no
+    options and "This store has no owner account, so there is no one to help
+    sign in."; the close button is a 44px target.
+  - **Wording** is true to the code (investigation §3, DEC-059): the link's
+    minutes come from `expires_in`; the code "only works on a till that already
+    has this store on it, not a new or wiped browser" (consume checks
+    `X-Store-Id`); New password "sends the owner a link … their current password
+    keeps working until they use it". Times are `dd/MM/yyyy HH:mm`. The footer
+    "Anyone with this link can get in, so send it only to {owner_phone}. Your
+    name goes in the activity log." is true: onboarding, demo (every fetch,
+    including a copy of the existing key), relink and reset each write an
+    activity row with the admin and the store.
+  - The link is `getAppURL() + "/start#key=" + encodeURIComponent(key)`;
+    `appUrlEnvironmentMismatch()` (A-448) adds an amber warning in the result
+    panel when a non-production API would hand out a production app link.
+  - The store detail page fills `owner_id`, `owner_has_email`, `owner_phone`
+    and `owner_whatsapp` (from the detail payload, same international form as
+    the list row) in `toSummary` (`lib/admin/store-detail-summary.ts`).
+  - `useResetUserPasswordMutation` now takes `{ id, storeId? }` (the Users
+    page sends no `storeId`). Design: `docs/ADMIN_IMPERSONATION.md`. Tests:
+    `__tests__/admin-help-sign-in-dialog.test.tsx` and
+    `admin-help-sign-in-races.test.tsx` (shared setup in
+    `__tests__/helpers/help-sign-in.tsx`). Browser check: ACT-040.
+- **Memorable demo link (2026-12-29, kept through the Help them sign in merge)**:
+  on a test store, holders of `impersonate_store` also get "Memorable demo
+  link" in the store menu (`use-store-menu-items.ts`, `handleSetDemoSlug`,
+  optional). It opens `components/admin/stores/demo-slug-dialog.tsx`
+  (rendered by `StoreDialogHost`), prefilled from the row's `demo_slug`;
+  saving posts `{ regenerate: false, slug }` (empty clears it) through
+  `hooks/use-demo-slug.ts`, invalidates `admin-stores` and copies
+  `getAppURL() + "/start/" + slug`. `useDemoSlug().requestSlug` is `undefined`
+  when `isProductionApi()`, so the item is hidden against production; the
+  server refuses there anyway. Tests: `__tests__/admin-store-demo-slug.test.tsx`.
 
 ### Guides & Video Tutorials Hub (`/guides` & `/guides/[slug]`, 2026-11-11)
 
@@ -1452,13 +1626,21 @@ Spec: `docs/superpowers/specs/2026-10-06-admin-panel-phase-2-sync-health-design.
 takes an `emptyLabel` for its no-data state. Stores span NGN/GHS/KES/CFA, so a
 single summed total is not an honest number and there is deliberately no FX
 table — see `laravel-server/AGENTS.md` for the server-side half
-(`App\Support\CurrencyTotals`). The Overview "Subscription Revenue" stat and the
-Stores page "Total Stock Value" card both go through it.
+(`App\Support\CurrencyTotals`). The Overview "Subscription Revenue" stat goes
+through it. The Stores list totals row (`store-list-totals.tsx`, `CurrencyLines`)
+follows the same rule: one line per currency from `meta.totals`, formatted with
+`formatStoreMoney` (`lib/admin/store-row-format.ts`), which mirrors the server's
+`CurrencyTotals::format` (`₦` for NGN, otherwise the code and a space, whole units
+rounded half up) so a totals line matches the server-formatted row amounts above it.
+Changing the server's notation (for example "FCFA" for XAF, as the design shows)
+means changing both together.
 
-Note that `stock_value_by_currency` is **absent, not empty**, for a
-non-super_admin, because the server withholds platform money figures from
-`platform_admin`/`agent`. Render the card only when the key is present;
-defaulting to `{}` would tell those roles "no stock recorded", which is false.
+Money is **absent, not empty**, for a non-super_admin, because the server
+withholds platform money figures from `platform_admin`/`agent`. The Stores list
+hides its money columns and totals row for them instead of defaulting to `{}`,
+which would say "no sales", which is false. The old "Total Stock Value" card
+(`stock_value_by_currency`) was removed from the Stores page on 2026-12-24 and
+the web no longer reads that key; the server can retire it one release later.
 
 ## Delegated admin action buttons: hide via `checkHasPermission`, never disable
 
@@ -1483,8 +1665,8 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   checkHasPermission(user, "slug")`) right where it's rendered — see
   `user-table.tsx`, `broadcasts-tab.tsx`, `app/admin/users/page.tsx`. A
   component whose parent already computes role-derived booleans for other
-  reasons (`store-table.tsx` already computed `isSuperAdmin`/`canGrantTrials`
-  before this convention existed) prop-drills the new booleans alongside the
+  reasons (`store-list-table.tsx` computes `isSuperAdmin`/`canGrantTrials`
+  once in `useStoreRowPermissions`) prop-drills the new booleans alongside the
   existing ones instead of introducing a second, inconsistent computation
   style in the same file (`canImpersonate`/`canManageAccountStatus` on
   `StoreRowActions`).
@@ -1526,6 +1708,19 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   `deactivate-user-dialog.tsx`, `send-notification-dialog.tsx`,
   `store-dialogs.tsx`'s `SuspendStoreDialog`, etc. have no independent entry
   point, so gating lives entirely at the trigger that opens them.
+- **`reset-password-dialog.tsx` sends a reset link; it never shows a password
+  (A-497).** On success it toasts "Reset link sent to <email>" from the
+  response's `email` and closes. The response's `temp_password` is always
+  `null` now; do not bring back a copy-the-password screen. The recipient wording
+  follows the target: `is_store_owner` "the owner", else a `store_id` "this
+  staff member", else "them". Because the old password stays valid until the
+  link is used, the copy points to Deactivate Account for a compromised login. The toast falls
+  back to the selected user's email, then to plain "Reset link sent", and a
+  pending request ignores further clicks so a double-click sends one link
+  (a second link would silently replace the first token). A 422 (user has no
+  email) surfaces the server message in the error toast. Server side:
+  `laravel-server/AGENTS.md` "Admin "New password": a reset link, never a
+  password".
 - **A sidebar item that only exposes one delegated capability needs a
   matching `permissions: ["<slug>"]` entry**, same as `view_platform_data`
   already does for Stores/Users/Activity Log — e.g. `communications` needs
@@ -1550,7 +1745,7 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   or "Never expires" for legacy rows.
 
 Covered by `__tests__/admin-action-permission-gating.test.tsx` (per-action
-hidden/shown/super_admin-bypass cases across `StoreRowActions`, `StoreTable`'s
+hidden/shown/super_admin-bypass cases across `StoreRowActions`, `StoreListTable`'s
 real slug mapping, `UserTable`, and `BroadcastsTab` including its per-row
 menu) and `__tests__/admin-users-page-notify-all-gating.test.tsx`.
 
@@ -1567,6 +1762,36 @@ empty list now. Switching tabs resets the role filter and the page number, and
 the tab is forwarded to `BulkNotifyDialog` as `filters.account_type` so
 "Notify All" reaches exactly the set whose count it quotes.
 
+**"Export" on Stores and "Export all matching (N)" on Platform Users (A-505)** is
+super admin only (hidden otherwise) and exports every row matching the current
+filters, not the visible page: `exportAllStores`/`exportAllUsers`
+(`lib/admin-store-export.ts`, `lib/admin-user-export.ts`) walk
+`GET admin/{stores,users}/export` 50 rows at a time through
+`fetchAllListRows` (`lib/admin-list-export.ts`), building the query with the
+same `storeListApiQuery`/`buildUsersQuery` the list hooks use (so the Stores
+export carries the tab, search, status, plan, manager and sort), then write the CSV
+with `escapeCsvCell`. N is the list's `meta.total`. The stores CSV pairs
+`Device ID` with `Device name` (`device_label`, else "Unnamed device"). A 429
+toasts "wait a minute" (`listExportError`). **Platform admins and agents lost
+the export:** before A-505 they could download their visible page; the button
+is now hidden for them because the export endpoints are super admin only.
+
+**Row menus clear the admin header (A-506).** The Store Fleet row menu
+(`store-row-actions.tsx`) and the users table menu spread
+`ADMIN_ROW_MENU_PLACEMENT` (`lib/admin/row-menu-placement.ts`): `side="bottom"`
+plus `collisionPadding` of 88px at the top (the 80px `AdminHeader` and a gap).
+Radix keeps the menu on its trigger, flips it above only when it does not fit
+below, and the existing `max-h` of the available height makes a tall menu
+scroll instead of sliding over the header. Update the padding if the header
+height changes.
+
+**Sign-in and join dates are two labelled values (A-499).** The users table
+column is "Last signed in" (`lastActive`, relative) with "Joined <dd/MM/yyyy
+HH:mm>" under it; the profile panel shows "Joined" and "Last signed in" as full
+timestamps from the ISO `created_at`/`last_login_at` fields, falling back to the
+legacy `joinedAt`/`lastActive` strings when an older server omits them. The
+owner card on Store Details uses the same two labels.
+
 **Editing a user's profile** lives inside `UserProfileDialog`
 (`components/admin/users/user-profile-dialog.tsx`) as a mode toggle, not a
 separate dialog: the "Edit Profile" button is rendered only when
@@ -1579,10 +1804,17 @@ tripping the server's uniqueness rule. The role control is a constrained
 `Select` over `lib/constants/platform-roles.ts`'s `PLATFORM_ROLE_OPTIONS`,
 shared with the create-platform-admin page so the two can't drift; never let
 it become free text, and never add password/status/plan fields to this form —
-the server `prohibited`s them and they each have their own row action. See
-`laravel-server/AGENTS.md` for the self-demotion and last-active-super_admin
-guards behind the endpoint. Covered by
-`__tests__/admin-user-profile-edit.test.tsx`.
+the server `prohibited`s them and they each have their own row action.
+`UserProfilePanel` passes `showRoleField={isPlatformAccount}`: the role
+control is shown only when the target owns no store, has no `store_id` and
+holds a platform role slug, so a store owner or staff member is edited for
+contact fields only. `toEditValues()` keeps the user's own `role_slug`; it
+used to fall back to `platform_admin` for any non-platform slug, which made a
+store owner's form look pre-filled with "Platform Admin" (2026-12-24). See
+`laravel-server/AGENTS.md` for the self-demotion, last-active-super_admin and
+store-tenant guards behind the endpoint. Covered by
+`__tests__/admin-user-profile-edit.test.tsx` and
+`__tests__/user-profile-panel-permissions-gate.test.tsx`.
 
 **The user directory's filter menu has roles only, no billing plan.**
 `AdminUserService::getGlobalUsers()` filters by search/role alone (there is
@@ -1708,13 +1940,13 @@ blanket rule:
   identical `version_conflict` entries and the page became unusable. Capped
   (`max-h-96`). "Recent days" is **30** one-line rows, capped at
   `max-h-64`.
-- *Recent Activity* (8, `RECENT_ACTIVITY_LIMIT`) and *Recent Transactions*
-  (5, `RECENT_TRANSACTION_LIMIT`) are short by construction and are
-  deliberately **not** capped — a scroll region around five rows is worse
-  than the rows. If either server-side limit is raised, cap them then.
+- *Payments to DumosRx* (5, `RECENT_TRANSACTION_LIMIT`) is short by
+  construction and deliberately **not** capped — a scroll region around five
+  rows is worse than the rows. If the server-side limit is raised, cap it
+  then. The store Activity feed pages 50 events with Show older instead.
 
 **The storefront is switchable from the detail page** (`store-storefront-card.tsx`,
-split out of `store-detail-sections.tsx` once it gained behaviour) via
+split out of the since-removed `store-detail-sections.tsx` once it gained behaviour) via
 `useSetStoreStorefrontMutation` → `PUT /admin/stores/{id}/storefront`, gated on
 `manage_account_status` — the same permission that governs suspending a store,
 which also takes the storefront offline. The `Switch` is **hidden** without that
@@ -1791,7 +2023,8 @@ which are not separators — leave those alone.
   ledger description the server will store
   (`adjustmentLedgerDescription`, including `(ref: …)`).
 - **Activate paid plan** (`components/admin/shared-activate-plan-dialog.tsx`,
-  shared by the stores table/detail, users page and subscription worklist):
+  used by the users page and subscription worklist; the store menu uses Change
+  plan, which renders the same `ActivatePlanReferralReward` box):
   pass `referralTarget` (`{ kind: "users" | "stores", id }`) to show the
   "Award referrer's reward" checkbox. It reads
   `admin/{kind}/{id}/referral-reward-preview`, shows the referrer and
@@ -2085,6 +2318,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## A queued command must show its outcome, not just its queueing
 
+> Superseded 2026-12-25 by "Store Sync tab: one row per device". The files named here are deleted; the rules that still apply moved there.
+
 `sync_commands` rows move `pending` → `sent` (the device claimed it) →
 `applied` / `refused` / `failed` (what the device did). A surface that renders
 only `pending` goes blank the moment the device picks the command up, which
@@ -2131,144 +2366,282 @@ rather than wrapped in a provider — that test is about nav role filtering, and
 the real app always has `QueryClientProvider` above the header from
 `app/layout.tsx`.
 
-## Device Table Agreement panel
+## Store Sync tab: one row per device (Phase 7, 2026-12-25)
 
-`store-table-agreement-section.tsx`, mounted on the store-details page below
-Device Stock Agreement. It lists only the tables that do **not** agree: a
-26-row table per device is unreadable and the useful signal is the exception.
-It inherits the stock panel's hard-won rules rather than re-earning them — "No
-local copy of this store" instead of a huge delta (A-274), "Stopped reporting"
-for a snapshot past 48h (A-252), and never "every table agrees" for a store
-nobody has reported for.
+Designs `05`/`06` and phone `05`. `store-sync-tab.tsx` is one column:
+**Needs you** (or the all-good card), **Devices** with the **stopped
+reporting** group inside it, then **Last 7 days** and **Why changes were
+refused** side by side from `xl`, stacked below. The four older panels
+(Device Table Agreement, Device Stock Agreement, Stuck On Devices, Sync
+Activity), `device-row-actions.tsx`, `device-report-action.tsx`,
+`reported-at.tsx` and the Sync Settings card (`StoreSyncCard`, O9) are gone;
+their behaviour lives in the pieces below.
 
-Three non-diverged verdicts are distinct on purpose, and none of them is an
-alarm: **"Still syncing"** (the drift fits this table's queued-edit count) and
-**"Catching up"** (`behind` — the device has not pulled another till's write
-yet, and only a second consecutive reading promotes it). A genuinely diverged
-table with the same row count but a different version sum renders as "same rows,
-other edits" with the signed version delta beneath. Collapsing that into
-"agrees" was the whole bug class this panel exists to catch.
+**Data.** `useStoreSyncDevices` reads `GET admin/stores/{id}/sync-devices`
+(`{summary, devices[≤50], stopped[≤50]}`, laravel AGENTS "Store status and
+sync state (one function)"). The server decides every verdict with the same
+`classify()` the tab badge uses, so a row and the badge cannot disagree; the
+web only words them. `useAdminStoreSyncHealth` feeds Last 7 days and the
+refusal groups (`reasons`), and `useStoreSyncFailures(storeId, reason, page)`
+the See dialog (`?reason=`, 50 a page). Types: `lib/types/admin-sync-devices.ts`.
+An older server answers 404 for `sync-devices` and sends no `reasons`; the
+Devices card then says the server needs updating and the refusals card says
+it can't group refusals yet, never "no devices" or "None".
 
-**Never print "Every table agrees" above a row that is catching up.** The
-device badge reads `Catching up on N` and the headline reads "No device
-disagrees with the cloud; N devices still catching up" whenever a comparable
-device has unsettled tables. An operator who spots that contradiction stops
-trusting the panel, which costs more than the reassurance is worth.
+**Wording is pure and tested** (`__tests__/admin-sync-device-cells.test.ts`):
+- `lib/admin/sync-device-cells.ts`: `waitingCell` ("{n} stuck" red, "50 or
+  more stuck" at exactly 50 with `truncated` false because old clients cap
+  the count at 50 (A-517, O10), "{n} waiting" since the server only knows what
+  was queued at report time (O5), "Nothing", "Not reported"); `recordsCell`
+  ("Match", "After it sends", "Old report" for `not_comparable`, "Not
+  reported", "{n} sale(s) behind/ahead" from the one off table, else "{n}
+  tables behind/differ"); `stockCell` ("{n} units more/fewer", "{n} batches
+  more/fewer" when units match, amber or red from the server verdict);
+  `appCell` ("Older build" in amber from the build hash only, O4; semver is not
+  maintained). `reportRequestNote` words the latest `send_device_report`
+  command under Last report (super admins only; the command routes are
+  super_admin).
+- `lib/admin/sync-reasons.ts`: a short name for every server and device reason
+  slug (`Map`, raw slug for an unknown one). `syncReasonLabel` is still
+  re-exported from `admin-hooks-sync.ts` for the Operations card. The raw slug
+  stays visible in The error, the See dialog and Copy error.
+- `lib/admin/sync-copy-error.ts`: Copy error lines `Reason`, `Table`,
+  `Record ID`, `Device ID (label)`, `App version`, `Time`. A stuck item uses the
+  first refusal time, else its queue report's time, and the device's current
+  app version; a refusal row uses its own `created_at` and recorded version.
+  Anything missing reads "Not recorded" (refusals from before the server kept
+  device and version).
+- `lib/admin/store-sync-needs-you.ts`: one stuck line per device ("Main till:
+  120 changes stuck since 09:12", since only when the server matched a
+  refusal; the body says how many other changes were waiting at the last
+  report and that nothing is lost, never that the stuck row blocks the queue);
+  live amber/red stock devices grouped by their unit difference, with "no cost
+  price" only when the money keys are present and value and batch deltas are
+  zero, and "Ask for a new report first" when one is catching up; the
+  all-good card only at `summary.level === 'agrees'`, worded from the oldest
+  live report (hour, N hours, day). A device whose records are `amber` while
+  its stock agrees gets its own line ("Back office laptop: 2 records behind
+  the cloud", Ask it to report), so Needs you never stays empty under a
+  "differs" badge.
+- `lib/admin/sync-history.ts`: the last 7 **UTC** days (`sync_health_daily`
+  is stored by UTC date, O8) zero-filled, "Today" then "EEE d"; group lines
+  "Stock batches, last on Tue 22 at 19:32"; "None in the last 7 days." and
+  "{n} in the last 7 days. Nothing is stuck now." (the server cannot know a
+  refusal later went through). Group totals and daily totals differ on
+  purpose: a rejected push is one failure row but counts every change in the
+  daily tally. "Today" in a group line means the same UTC day, as Last 7
+  days does. The See dialog pages through **all** of a reason's recorded
+  refusals (the server's `?reason=` has no window) and says so, while the
+  count beside the reason is the last 7 days.
 
-**"N still catching up" named no unit** — at N > 1 it read as three of
-nothing, in the badge announcement *and* in this panel's headline, which had
-copied it. Both now call `catchingUpPhrase(n)` from `lib/admin/sync-verdict.ts`
-("1 device still catching up" / "N devices still catching up"), the one place
-either sentence can be changed. The headline also used to read "3 **is** still
-catching up". Any third reader of that phrase imports the helper rather than
-re-spelling it.
+**Devices card** (`store-sync-devices-card.tsx`, `aria-label="Devices"`
+table from `md`, a card list below). The ⌄ opens `sync-device-compare.tsx`:
+the server's compared tables (`sales`, `sale_items` as **"Sale lines"**, never
+"Items sold", since it is a row count, `stock_movements`, plus any table that
+does not agree), Units in stock, Batches and Stock at cost (super admin only;
+the server sends no money keys to anyone else, O2). When the records and stock
+reports are more than an hour apart the panel states both times (A-274). A
+value-only difference under agreeing units reads "Cost prices differ" (O1).
+Stuck changes list there with `StuckItemActions` (retry, abandon for
+`feedback`/`audit_logs` only, since a business record lives only on the device
+that made it). The ⋮ menu (`sync-device-menu.tsx`, super admin only, like
+every action here) has Ask to report, Name this device (pre-fills the
+nickname, never the sniffed label, so a no-op save can't freeze "Chrome on
+macOS") and Copy device ID. Ask all to report sends one command per live
+device, never a stopped one, then one toast (`hooks/use-ask-devices-to-report.ts`;
+move to a bulk route if a store passes 20 devices). Renaming invalidates
+`sync-devices`, the store detail and the store list. The name shown is
+`device_label` (nickname first, then the sniffed label) with `user_name` and
+the id beneath; a bare `DRX-` id never shows alone.
 
-A-284 — `sale_items`, `return_items` and `sale_item_batches` reading
-device-behind on any store with a voided sale — is **fixed** (2026-10-19,
-`docs/FIXED_BUGS.md`), so those three no longer light up by default; expect a
-transient delta on them during the one round where each device re-pulls those
-rows. A small positive row delta on some tables persists until A-288's backfill
-lands. `docs/DEVICE_TABLE_AGREEMENT.md` has both.
+**Stopped reporting** (`store-sync-stopped-group.tsx`): devices with no report
+for 14 days, closed by default while any device is live. Each row shows the
+last report as dd/MM/yyyy (time in the tooltip, O6) and "{n} change(s) waiting
+at its last report", never "never sent". Remove (super admin) calls
+`DELETE sync-devices/{id}`, which forgets the three reports and nothing else
+(O3); the confirm says what was waiting and that the changes stay on the
+device (O7). It invalidates `sync-devices`, the store detail and the store
+list, and moves focus to the group heading once the row goes. Rename, Remove
+and See open as bottom sheets on a phone (`MOBILE_SHEET_DIALOG`;
+`ConfirmDialog` takes a `className` for it), and Enter in the rename box is
+ignored while a save is in flight.
 
-The panel's own copy states the digest's limit — row count and version sum,
-blind to two offsetting edits inside one table. Keep it there; a panel that
-implies proof it does not have is worse than no panel.
+**Tables, not sentences.** Every comparison is a real `<table>` with
+`scope="col"`/`scope="row"` and an `sr-only` caption, numbers `tabular-nums`
+and right-aligned. Every colour has its word; rose and amber only emphasise a
+label. The last-7-days bars are CSS widths inside the table.
 
-## The agreement rows are tables, not sentences (2026-10-19)
+**Not carried over yet (ACT-046):** the "products name a category that no
+longer exists" note from `table-agreement`, and telling a stale report from a
+device with no local copy (both read "Old report" now).
 
-Both agreement panels used to render a comparison as prose —
-`device 1,204 rows · cloud 1,207 rows · 2 queued` — which makes the reader
-*parse* a difference instead of *seeing* it. Both are now real `<table>`s.
+Tests: `admin-sync-device-cells`, `admin-store-sync-needs-you`,
+`admin-store-sync-devices-card`, `admin-store-sync-stopped-group`,
+`admin-store-sync-history`, `admin-store-sync-tab`, plus the gating and badge
+files.
 
-**Direction taken:** Minimalism / Swiss — grid-based, high contrast, essential
-— on a **dense dashboard spacing scale (8–32px)** rather than the roomy 16–64px
-these cards had. Rows are `py-1.5`, roughly half their old height, so a store
-with three devices and several unsettled tables fits without scrolling. The
-palette and typography are **§6's, unchanged**: the house card, `text-rose-600
-dark:text-rose-400` for alarm, `text-muted-foreground` otherwise, and no new
-font. A design pass proposed a dark slate palette with Fira Code/Fira Sans;
-§6 wins, and only the *structure* was taken. Do not re-litigate this.
+## Store details is five tabs, and the Sync tab carries the server's sync badge (2026-10-19; Storefront tab added 2026-11-14; badge from the server 2026-12-24; header and Details tab 2026-12-25)
 
-- **`store-table-agreement-section.tsx`** — one table per device:
-  `Table | Device | Cloud | Diff | Status`, `table-fixed` with fixed numeric
-  column widths so the figures align across rows. One scanning axis: **down the
-  Diff column**, because a device has N unsettled tables and the question is
-  always "which of them, and by how much", so the table name has to be the row.
-- **`store-stock-divergence-section.tsx`** — one table per device,
-  **transposed**: measures are the columns (`Units | Batches | Value`) and the
-  sides are the rows (`Device`, `Cloud`, `Diff`). Stock has three fixed
-  measures and two sides, so transposing puts Device directly *above* Cloud and
-  the comparison is digit-for-digit vertical. It also fits 360px without
-  degrading, which the 5-column shape does not.
-- **Numbers are `tabular-nums`** (`FIGURE_CELL` in
-  `store-detail-primitives.tsx`) and right-aligned, so `1,204` and `1,207` line
-  up column-for-column. This is the single largest readability win here; a
-  proportional font undoes it silently.
-- **A real `<table>` with `scope="col"`/`scope="row"` and an `sr-only`
-  `<caption>`**, not a CSS grid of `<span>`s. The grid version looked identical
-  and read to a screen reader as an unlabelled run of numbers; the table
-  announces "Device, Units, 49,680" for free, and `table-fixed` does the column
-  alignment that the grid needed two duplicated `grid-cols-[…]` templates for.
-  If you add a column, add its `<th scope="col">`.
-- **Never colour alone.** Every verdict has its word in the Status column —
-  `Still syncing`, `Catching up`, `Disagrees`, `Same rows, other edits` (with
-  the signed version sum beneath), plus `N queued` where a queue explains the
-  drift. Rose is emphasis on top of a label, never the label itself.
-- **A `Diff` row/column only exists for a device we can currently compare.** A
-  stale or copy-less device keeps its frozen Device and Cloud figures — it
-  always showed them — but nothing subtracts them, because A-249/A-252 is
-  precisely the mistake of printing `-45,727` for a till that honestly holds no
-  copy. The tests assert the *absence of the Diff row*, not the absence of a
-  digit string, which is what they were accidentally pinning before.
-- **An unsettled table now shows its own signed delta**, where the old prose
-  showed both counts and left the subtraction to you. Nothing new is disclosed;
-  the verdict word beside it is what distinguishes lag from loss.
-- **The device-level stock badge reads `Disagrees`, not the quantity**, since
-  the Diff row carries the number and a pill repeating it was the same fact
-  twice.
-- `COLUMN_LABEL` moved from `text-slate-400` to
-  `text-slate-500 dark:text-slate-400`: at 10px, slate-400 on white is ~2.9:1
-  and fails 4.5:1. It is shared by `Field` and `StatTile`, which now match
-  `DetailCard`'s own title.
-- The stock panel's device heading reads `device_nickname ?? device_label`,
-  matching the table panel. It previously used the label alone, so naming a
-  till from the pencil in that very row left the heading unchanged.
+`app/admin/stores/details/page.tsx` renders `StorePageHeader`
+(`store-page-header.tsx`, designs `03`/`08`, phone `03`/`07`) on every tab:
+a "‹ Stores" link, the serif name with `StoreStatusChip` (the list's
+`storeChip`: Suspended wins, "Not checked yet" without `operating_status`)
+and "Test store" / "Archived dd/MM/yyyy" chips, then
+"{location} · {owner name}, {owner phone} · With us since dd/MM/yyyy" from
+`registered_at` (falling back to the legacy `created_at` string; missing parts
+are left out, never "—"). Actions: WhatsApp owner (only with
+`owner_whatsapp`), Use as this store (`impersonate_store`, hidden on an
+archived or suspended store, O7) and More. The six stat tiles are gone. The
+body is five underline tabs (Overview, Storefront, Sync, Activity, Details),
+one grid each, in `components/admin/stores/details/`. The Sync badge is a
+light tone chip (rose for stuck, amber for differ).
 
-The Stuck On Devices panel gained a delivery-timing block from the same work:
-the oldest unsynced edit's age and the delivered-age histogram. Both fields are
-**optional** in `DeviceQueueReport`, so a bundle served against a server
-without the migration still renders, and absent reads as nothing rather than as
-"delivered instantly".
+**Phone and desktop layout (Phase 6 W5).** Below `lg` the header stacks
+(title block, then the action row); below `sm` the action row is WhatsApp,
+Use as store and an outlined 44px ⋮ that opens `StoreRowSheet` as a bottom
+sheet (`MOBILE_SHEET_DIALOG`), from `sm` up it is WhatsApp owner, Use as this
+store and the More dropdown. The tab strip scrolls sideways and scrolls the
+active trigger into view whenever the tab changes. The four numbers are a
+2×2 grid below `lg`. Overview and Details are two columns from `xl` (the
+sidebar leaves about 700px at 1024) and one column below, in the phone order
+of designs `03`/`07`. Every control is at least 44px tall (the Test store
+switch is 28px, inside a full-width row). Covered by
+`__tests__/admin-store-page-phone.test.tsx`; layout itself needs the browser
+check (V1):
 
-## Store details is four tabs, and the Sync tab carries a verdict badge (2026-10-19; Storefront tab added 2026-11-14)
-
-`app/admin/stores/details/page.tsx` keeps the header, the status badges and the
-stat tiles — fixed chrome — and renders `StoreDetailTabs`. The body is four
-tabs (Overview, Storefront, Sync, Activity), one grid each, in `components/admin/stores/details/`:
-
-- **`overview`** (`store-overview-tab.tsx`) — business and operational metrics,
-  profile (`StoreProfileCard` + `StoreProfileEditDialog` for `super_admin` via `PUT /admin/stores/{id}`),
-  the owner/subscription stack (`StoreOwnerCard` + `StoreOwnerEditDialog` reusing `UserProfileEditForm` with `showRoleField={false}` via `PUT /admin/users/{id}`), staff, account manager, storefront,
-  payments.
-- **`sync`** (`store-sync-tab.tsx`) — Device Table Agreement **first**, because
-  it is why the tab exists and where the badge lands you, then Device Stock
-  Agreement, Stuck On Devices, Sync Activity (`StoreSyncHealthPanel`, the
-  heaviest call on the page and the least urgent, so it is near the end) and
-  Sync Settings (`StoreSyncCard`).
-- **`activity`** (`store-activity-tab.tsx`) — recent transactions, recent
-  activity, and an **Open Activity Log button in the tab's header row**. The
-  old "Full Activity Log" `DetailCard` is gone: a card whose only content is a
-  link should be a button.
-
-`StoreSyncCard` is titled **"Sync Settings"**, not "Sync Health" — it shows
-device, interval and last sync, while `StoreSyncHealthPanel` is "Sync
-Activity". The two titles used to read swapped. `DetailCard` now carries §6's
-`border-slate-200 dark:border-slate-800` instead of `border-none`, so it
-matches `StoreSyncHealthPanel` sitting beside it; every `DetailCard` caller is
-on this page, which is why that was a safe one-line change.
+- **`overview`** (`store-overview-tab.tsx`) — opens with **Needs you**
+  (`store-needs-you-card.tsx` over the pure `storeNeedsYou(store, now)` in
+  `lib/admin/store-needs-you.ts`: Suspended, "{n} changes stuck" (no "since",
+  the server does not know when the oldest change got stuck), offline over
+  24h, payment overdue (`in_grace`/`lapsed`), trial ending within 3 days,
+  quiet; a lapsed trial reads "Trial ended dd/MM/yyyy", never "Payment
+  overdue"; the card renders nothing when the list is empty; "See the errors"
+  only with `view_platform_health`, Change plan with `grant_trials`, Unsuspend
+  with `manage_account_status`) and the **four numbers**
+  (`store-overview-numbers.tsx`, a 2×2 grid on phones, 4 across from `lg`) from
+  the server's `overview` block: Sales today (count; amount "as of HH:mm"),
+  Last 30 days, Stock at cost (products), All sales so far. "as of HH:mm" is
+  told in `overview.timezone`, the zone "today" uses. Amounts show only
+  when the server sent them (super_admin, O1), always through
+  `formatStoreMoney` in the store's own currency; without them the tiles show
+  counts and Stock at cost becomes Products. An older server without
+  `overview` gets All sales so far and Products from the legacy `counts`.
+  Below them, from `xl` two columns (chart and In the store left, Plan and
+  People right; one grid with `row-[1/span_2]` so People starts right under
+  Plan), one column below in the phone order chart, Plan, People, In the store:
+  - **Sales chart** (`store-sales-chart.tsx`): recharts bars of sale
+    **counts** (O4), 30 store-local days or, with the `aria-pressed` toggle, 6
+    months; the last bar (today or this month) is drawn dashed through the
+    data's `current` flag. Growth line from `count_change_pct` ("2% less than
+    the 30 days before.", nothing when null). An sr-only table carries every
+    bucket (tests read it; jsdom draws no bars). The 30 bars are calendar days
+    and the Last 30 days number is a rolling 30×24h, so they need not sum.
+  - **Plan** (`store-plan-card.tsx`): plan name, the config list price "₦8,000
+    a month" only for an NGN store with a known `billing_cycle` (O8), "Paid to
+    dd/MM/yyyy, N days from now." / trial "Ends …" / "Ended …"; with
+    `billing_summary` only, "Paid DumosRx … so far, in N payments." (one line
+    per currency, "across their N stores" for multi-store owners;
+    `paid_by_currency` may be `[]` or `{}` when empty) and See payments (the
+    existing Billing history dialog). Change plan (`grant_trials`) opens the
+    existing dialog through the page's one actions instance.
+  - **People** (`store-people-card.tsx`, `useStoreStaff`): owner ("Signed in
+    …", or "Never signed in" when the server sends `Never`; Open owner → `adminUserDetailPath`), first 5 staff with "On {device
+    label or Unnamed device}, {when}", then "and N more". Rows with
+    `is_support_login` are left out and not counted; "You also have support
+    access…" shows only when `support_access.includes_viewer`.
+  - **In the store** (`store-in-the-store-card.tsx`): products in categories,
+    customers, suppliers, stock counts and adjustments (last 30 days / in all;
+    Adjustments only when the server sends it).
+  `SectionCard`/`InfoRow` (`store-page-primitives.tsx`) are the house
+  `rounded-3xl` surface with a serif title, on every tab including Sync.
+  The old business/operational metrics cards, the Subscription card
+  ("Lifetime Revenue", A-515) and the staff list left the page;
+  `StoreStaffList` lives on in the user profile panel.
+- **`sync`** (`store-sync-tab.tsx`) — see "Store Sync tab: one row per device"
+  above.
+- **`storefront`** (`store-storefront-tab.tsx`) — the example placeholders in
+  `StorefrontSettingsForm` (WhatsApp, payment details, delivery note) come from
+  `storefrontExamplesFor(store.currency)` in `lib/admin/storefront-examples.ts`
+  (NGN: +234/Lagos/₦, XAF: +237/Douala/FCFA, anything else a neutral hint).
+  Never put a real customer's name or one country's number in a placeholder (A-498).
+- **`activity`** (`store-activity-tab.tsx`, design `07`, phone `06`) —
+  **Activity** left, **Payments to DumosRx** right from `xl` (the sidebar
+  leaves about 700px at 1024, so `lg` would squeeze the feed), stacked below
+  with Payments second.
+  - **Activity** (`store-activity-card.tsx`) reads
+    `GET admin/stores/{id}/activity` through `useStoreActivity(storeId, kind)`
+    (`lib/api/admin-hooks-store-activity.ts`, `useInfiniteQuery` on
+    `next_cursor`, one cache slot per kind so a filter change starts at page
+    one). The All / Sales / Stock / People control is the `aria-pressed`
+    group from `store-sales-chart.tsx`; the kind is filtered on the server.
+    Days come grouped by the server in the store's zone; `dayLabel(date,
+    store_today)` (`lib/admin/store-activity-format.ts`) says Today,
+    Yesterday or "Monday 21 December" (year added outside the store's
+    current year) and `mergeDays` joins a day that spans two pages. Each row
+    is the server's `title` (plus ", {total}" only when the server sent
+    `total`, i.e. super admins), `detail`, and `start_time`/"start to end"
+    (store-local 24-hour, server-formatted) in a column from `md`, under the
+    detail below it; the time's `title` tooltip is
+    `formatDateSafe(first_at/last_at, "dd/MM/yyyy HH:mm")`. Icons come from a
+    `Map` on the server's `icon`. The web never words an event: wording,
+    grouping, money gating and DEC-058 rows are the server's (laravel AGENTS,
+    "Store Activity tab: one event per sale"). Show older appears only with a
+    `next_cursor`; Raw log links `adminStoreActivityPath` (it replaced the
+    Open Activity Log button). States: skeleton, "Nothing recorded yet.",
+    "Couldn't load activity." with Retry, and on a 404 (an older server
+    without the endpoint) a "needs the latest server update" line that
+    points at the Raw log. The design's "See sales/count/prices/delivery"
+    links, device lines and sync events are left out (DEC-064 O2, O3, O5).
+  - **Payments to DumosRx** (`store-payments-card.tsx`) renders only when the
+    payload carries `recent_transactions` (super admin). Each row is
+    "{plan}, one month|year" and "dd/MM/yyyy, by {method}. To dd/MM/yyyy."
+    from the billing row's `billing_cycle`, `payment_method` and
+    `period_end` (date-only, parsed with `parseISO` so it never shifts a
+    day); each part is left out when null or absent (an older server sends
+    none), and `other` reads as no method. Failed or pending rows keep their
+    status word. Footer: `paidLines(store)` (needs `billing_summary`) and
+    `planStatusLine`. The rows are the owner's payments, which can cover
+    several branches; `paidLines` says so.
+  - `recent_activity` on the detail payload is no longer read; the old
+    Recent Activity / Recent Transactions cards and
+    `store-detail-sections.tsx` are gone.
+- **`details`** (`store-details-tab.tsx`, design `08`, phone `07`) — left:
+  **Store details** (`store-profile-section.tsx`): Name, Type
+  (`STORE_TYPES` label), Address (address plus town unless it already names
+  it), Phone, Email, Money ("Naira (₦)"), Time zone ("Lagos (UTC+1)" via
+  `Intl`), VAT, PCN licence (pharmacy stores, or when one is recorded, O10)
+  and CAC number ("Not added" in amber when empty), Store ID in mono; Edit
+  (super_admin) opens the unchanged `StoreProfileEditDialog`
+  (`PUT /admin/stores/{id}`, changed fields only). **How customers pay**: the
+  till's methods as one sentence ("Cash, card, transfer, credit, or a mix";
+  a missing, empty or malformed list reads as the till's defaults, as
+  `client/lib/payment-methods.ts` does) and Card online ("Paystack (not)
+  connected", the subaccount code in mono for super_admin only, O9). The
+  formatting is pure, in `lib/admin/store-details-format.ts`. Right:
+  **Owner** (Name, Phone, Email, Open owner → the user page, which edits;
+  there is no owner Edit on the store page, O6), **Looked after by**
+  (`account-manager-card.tsx`: super_admin gets the Team member select and
+  Save; anyone else sees the name only and never calls
+  `GET admin/account-managers`, which is super_admin-only and 403s), and
+  **Status** (`store-status-card.tsx`): Test store switch (super_admin, takes
+  effect at once with a toast, O12; "Keeps it out of every total."), Suspend
+  / Unsuspend (`manage_account_status`; "Locks the app for everyone at this
+  store the next time each device connects. You can undo this."; a suspended
+  store reads "The app is locked for everyone at this store once each device
+  connects, until you unsuspend it.", because offline tills keep selling until
+  they connect), Archive
+  ("Hides the store and signs everyone out. Their plan isn't changed. You can
+  bring it back.") and Delete for good (super_admin). An archived store shows
+  Bring back and Delete only; the card renders nothing when no row is
+  allowed. Every row calls the page's one `actions.handlers`, so Suspend,
+  Archive and Delete open the existing dialogs. The Archive dialog adds
+  "{owner} is signed out of their other stores too, and can sign back in."
+  when `owner_store_count > 1`. The design's "…and all billing", "stops its
+  plan" and "Nobody at the store can sign in" lines were wrong and are not
+  used (see `docs/ADMIN_STORE_LIFECYCLE.md`).
 
 **The tab lives in `?tab=`, read with `useSearchParams()` and resolved with a
-`switch`** over `"sync" | "activity"` — anything else is `overview`. §8 forbids
+`switch`** over `"storefront" | "sync" | "activity" | "details"` — anything else is `overview`. §8 forbids
 a bracket lookup on a URL value, and the `switch` also makes a hand-edited
 `?tab=whatever` render the default rather than an empty page. `overview` is
 canonical **with no param**, matching the settings page's `DEFAULT_TAB`
@@ -2282,21 +2655,18 @@ disagree.
 
 ### The Sync tab is gated on `view_platform_health` (A-290)
 
-Every one of its five panels is server-gated on that permission
+Every request it makes is server-gated on that permission
 (`routes/api.php`), so `StoreDetailTabs` hides the **trigger**, the
-**content**, and the badge's two queries behind
+**content** and the badge behind
 `checkHasPermission(user, "view_platform_health")`, and `resolveTab()` takes
 the same flag so a shared `?tab=sync` link lands an unpermitted operator on
 `overview` instead of an empty tab. Hide, never disable — the same rule as
-`device-row-actions.tsx`, `stuck-item-actions.tsx` and
-`device-report-action.tsx` beside it.
+`sync-device-menu.tsx`, `stuck-item-actions.tsx` and the Remove button beside it.
 
-**The badge is suppressed, not degraded.** `syncVerdict()` would return
-`Unavailable` from the two 403s, which is honest but useless: a pill on a tab
-you cannot open is an alarm nobody can act on, and the two calls would be
-403s on every store page view. So the hooks are passed `enabled: canViewSync`
-and the verdict is `null`, which the existing "no pill, empty live region"
-path already handles.
+**The badge is suppressed, not degraded.** The server omits
+`operational_metrics.sync_state` for a caller without the permission, and the
+tab strip also ignores it unless `canViewSync`, so an unpermitted operator sees
+no badge and the live region stays empty.
 
 `StoreSyncTab` repeats the check and returns `null` for an unpermitted caller.
 That is A-135's lesson — a tab whose only protection is its parent's choice to
@@ -2305,87 +2675,62 @@ render it gets re-exposed by the next refactor or default-tab change.
 Covered by `__tests__/admin-store-sync-tab-gating.test.tsx`. **A reviewer
 confirming this in a browser** needs a `platform_admin` or `agent` *without*
 `view_platform_health`, then: open any store's details and check the tab strip
-reads Overview / Activity only; paste `…/admin/stores/details/?id=<id>&tab=sync`
+reads Overview / Storefront / Activity / Details; paste `…/admin/stores/details/?id=<id>&tab=sync`
 and check it opens Overview with no Sync trigger; and confirm the network tab
-shows no request to `table-agreement` or `stock-divergence`. Then grant the
-permission and check all five panels load.
+shows no request to `sync-devices` or `sync/stores` (the tab strip makes
+none; only the Sync tab does). Then grant the permission and check every card
+loads.
 
 ### The badge
 
-`syncVerdict(table, stock)` in `lib/admin/sync-verdict.ts` is a pure function
-returning `{ label, tone, announcement }` or `null`, covered row by row in
-`__tests__/admin-store-sync-verdict.test.ts`. It reads
-`useStoreTableAgreement` and `useStoreStockDivergence`, both hoisted to
-`StoreDetailTabs` — TanStack dedupes by key, so the panels' own hooks are cache
-hits and there is **no new endpoint**. Stock is included because a Sync tab
-reading "Agrees" while stock diverges is the exact lie the panel already
-learned not to tell. Stuck items are deliberately **excluded**: that is a
-push-refusal instrument, not agreement.
+The badge and the "Sync Health" field render the server's verdict; the web
+holds no sync logic. `GET /admin/stores/{id}` returns
+`operational_metrics.sync_state` (`StoreStatus/SyncStateResolver`, see
+laravel-server/AGENTS.md "Store status and sync state (one function)"), and
+`StoreDetailTabs` shows `sync_state.badge` in a pill coloured by
+`sync_state.tone` (red `bg-rose-500 text-white`, amber `bg-amber-500
+text-white`, green `bg-emerald-500/15 text-emerald-700 dark:text-emerald-400`,
+neutral `bg-background/80 text-muted-foreground`). Only the levels that need a
+human carry a badge (`"214 stuck"`, `"4 differ"`); `agrees`, `offline`,
+`catching_up`, `stopped_reporting`, `no_local_copy` and `not_measured` show
+none. The live region announces `Sync: {label}` plus the badge. A server
+without `sync_state` (older than phase 4) shows no badge and announces
+nothing. `StoreOperationalMetricsCard` shows `sync_state.label` as "Sync
+Health" and falls back to the deprecated `sync_health` recency string only
+when `sync_state` is absent. That keeps the A-511 contradiction ("Healthy"
+beside "4 devices disagree") off the Sync tab, but it does not make the field
+right for everyone: an admin with a per-user denial of `view_platform_health`
+gets no `sync_state` and no Sync tab, so "Sync Health" can still read "Healthy"
+for a stuck store (every seeded admin role holds the permission, so only that
+denial reaches it). Before `sync_health` is retired, fall back to
+`operating_status.label` instead. A brand-new store that has never synced
+reads sync level **Offline** while its status reads Setting up; that is
+expected, the two answer different questions.
 
-Definitions must match the panel exactly: `comparable` is
-`has_local_copy !== false && !stale` (`!== false`, because stock's field is
-optional and absent must not read as "no copy"); `disagreeing` is a **set of
-`device_id`** over comparable devices with `diverged === true` from **both**
-instruments, so the count is devices, not tables — one number, one unit;
-`measured` is `table.measured || stock.measured`; `catchingUp` counts
-comparable table devices with no diverged tables but some row whose `verdict`
-is not `agrees` (`syncing` and `behind` both count).
-
-Worst wins, evaluated top-down:
-
-| # | Condition | Pill | Tone |
-|---|---|---|---|
-| 0 | either query loading with no data | *no pill* | — |
-| 1 | either query errored | `Unavailable` | neutral |
-| 2 | `!measured` | `Not measured` | neutral |
-| 3 | `disagreeing.size > 0` | `1 device disagrees` / `N devices disagree` | rose |
-| 4 | `silentlyDisagreeing.size > 0` | `Stopped reporting while disagreeing` | amber |
-| 5 | no comparable device, any stale | `Stopped reporting` | amber |
-| 6 | no comparable device, all `has_local_copy === false` | `No local copy` | neutral |
-| 7 | `catchingUp > 0` | `Catching up` | neutral |
-| 8 | otherwise | `Agrees` | emerald subtle |
-
-**State 4 exists because the badge used to get *calmer* as the store got less
-observable.** Rose is reachable only by a *comparable* device, so a store whose
-only diverged till went quiet fell through to amber "Stopped reporting" — the
-pill improved as the evidence disappeared. `silentlyDisagreeing` is the set of
-`device_id` over devices with `stale && diverged === true`, from both
-instruments, read off the stored snapshot's own last verdicts. It sits **below
-3** because a divergence we can still measure outranks one we only remember,
-and **above 5** because 5's condition ("no comparable device at all") is the
-narrower one and would otherwise swallow this case whenever the silent till is
-the store's only device. It stays **amber, not rose**: the announcement names
-both facts — it stopped reporting *and* its last reading disagreed — rather
-than asserting a disagreement nothing is currently measuring, which is the
-distinction this whole panel exists to preserve.
-
-Only rose and amber get strong colour, because only they need a human. Amber
-for "stopped reporting" is deliberate — a silent till is the one worth looking
-at. "No local copy" and "Catching up" stay neutral, because scoring either as
-a disagreement is the lie the panel already fixed. "Agrees" is *subtle*
-emerald rather than nothing, because no-pill means "loading" and a positive
-confirmation has to look different from nothing-yet. Tones use existing classes
-only (§6): rose `bg-rose-500 text-white`, amber `bg-amber-500 text-white`,
-emerald `bg-emerald-500/15 text-emerald-700 dark:text-emerald-400`, neutral
-`bg-background/80 text-muted-foreground`.
+Removing a stopped device (`useForgetSyncDeviceMutation`) also
+invalidates `["admin-store-detail", storeId]`, so the badge reflects the
+server's new state. `syncVerdict()` and its two test files were deleted; their
+cases live server-side in `tests/Unit/StoreStatus/SyncStateResolverTest.php`.
+Its old "Stopped reporting while disagreeing" state could never fire on real
+data (the report services force `diverged` false once stale); the server now
+counts that as `counts.stale_disagreeing`. Covered by
+`__tests__/admin-store-sync-badge.test.tsx`.
 
 **Do not special-case a known bug by table name.** The verdict is computed
-server-side; the badge holds no verdict logic beyond worst-of, or "diverged"
-acquires two definitions. Suppressing `sale_items` and friends would have
-blinded the panel in exactly the tables October's bugs lived in — A-284 was
-fixed at source instead (`docs/FIXED_BUGS.md`), which is why that part shipped
-first.
+server-side, or "diverged" acquires two definitions. Suppressing `sale_items`
+and friends would have blinded the panel in exactly the tables October's bugs
+lived in; A-284 was fixed at source instead (`docs/FIXED_BUGS.md`).
 
 ### Why the live region is a sibling of `TabsList`, not inside a trigger
 
 `role="tab"` has **presentational children**, so a `role="status"` span placed
 inside a `TabsTrigger` is flattened by the browser and announces nothing. The
-pill's visible text instead becomes part of the tab's accessible name — "Sync,
-1 device disagrees" — which is what you want. The live region is a **single
+pill's visible text instead becomes part of the tab's accessible name — "Sync
+214 stuck" — which is what you want. The live region is a **single
 sibling of `TabsList`**:
 
 ```tsx
-<p role="status" aria-atomic="true" className="sr-only">{verdict?.announcement ?? ""}</p>
+<p role="status" aria-atomic="true" className="sr-only">{syncAnnouncement(syncState)}</p>
 ```
 
 One region on the page, atomic, a whole sentence. Never a bare number, never
@@ -2394,8 +2739,8 @@ one per badge.
 **The trigger needs a literal space before the pill:** `{"Sync "}`, not `Sync`
 on its own line. JSX strips the newline, the accessible-name computation
 concatenates text nodes with no separator, and the tab announces as
-"Sync1 device disagrees". `admin-store-detail-tabs.test.tsx` pins the name with
-the space in it.
+"Sync214 stuck". `admin-store-sync-badge.test.tsx` pins the name with the
+space in it.
 
 ### Deferral is Radix unmounting, not `enabled` flags
 
@@ -2403,9 +2748,8 @@ Radix `TabsContent` unmounts inactive content, so `useAdminStoreSyncHealth`,
 `useStoreQueueState` and `useStoreSyncCommands` simply do not run until the
 Sync tab is opened. **Do not add `enabled` flags and do not add `forceMount` to
 any tab** — `forceMount` appears nowhere in `web/`, which is what makes this
-free. Switching back remounts into the existing 60s cache. The two badge hooks
-are the deliberate exception: they are hoisted and always run, because the
-badge has to be right on the Overview tab too.
+free. Switching back remounts into the existing 60s cache. The badge needs no
+hook of its own: it comes with the store detail payload.
 
 The strip follows `app/admin/activity/page.tsx`'s shape
 (`mb-4 bg-muted w-full flex overflow-x-auto whitespace-nowrap justify-start p-1 h-12 gap-1`;
@@ -2446,6 +2790,9 @@ the fonts now ship inside the build. Nothing requests `fonts.googleapis.com` or
 `fonts.gstatic.com`, at build time or in the browser (`web/out` and `client/out`
 contain neither host). To change a font, drop a new woff2 into `app/fonts/` and
 update the `localFont` call; do not reintroduce `next/font/google`.
+`--font-mono` in `app/globals.css` is a plain system stack ending in the
+generic `monospace` (no webfont); never point it back at `var(--font-mono)`,
+which is a cycle and dropped `font-mono` text to Times (A-496).
 
 ## Storefront plans in web (Pro/Enterprise split, 2026-11-24)
 
@@ -2602,6 +2949,53 @@ Tailwind v4 and lose to `sm:`, which is why these are named tokens.
 - Outstanding before launch: the brief's "Before it goes live" list (owner
   approvals of the Cynthia/Favour copy, photos, the live product count for
   Cutis, the original white logo file, analytics events).
+
+## Admin Global Products catalog page (2026-12-24)
+
+Replaces the old per-store rollup at `/admin/products`. Reads the server catalog (`laravel-server/AGENTS.md` "Global products catalog"); it never touches store data. No guide or "Did you know?" tip (Super Admin only, deliberate).
+
+- **Files:** `web/app/admin/products/` (`page.tsx` shell and tabs; `catalog-tab`, `catalog-table`, `catalog-filters`, `catalog-pagination`, `catalog-states`, `missing-cards`; panel: `product-panel`, `panel-banner`, `panel-fields`, `panel-variants`, `panel-stores`, `panel-actions`, `variant-row-actions`, `merged-variant-row`, `provenance-chip`; dialogs: `edit-dialog`, `merge-dialog`, `merge-into-picker`, `decision-actions`, `selection-bar`; `possible-matches`, `bulk-selection-bar`, `difference-notes`, `use-catalog-bulk`, `candidate-options`; hooks `use-catalog-filters`, `use-catalog-actions`; data panel: `catalog-data-panel`, `catalog-data-counts`, `catalog-run-actions`, `catalog-run-status`). Shared: `web/lib/hooks/use-admin-catalog.ts` (TanStack Query), `web/lib/hooks/use-catalog-runner.ts`, `web/lib/catalog-run-messages.ts`, `web/lib/types/admin-catalog.ts`, `web/lib/catalog-filters.ts`, `web/lib/catalog-decisions.ts`, `web/lib/catalog-edit.ts`.
+- **URL state:** `search` (trimmed, max 100), `missing` (category|barcode|nafdac|details), `status` (active default|archived|all), `source` (You|NAFDAC|Suggestions|Store), `page`, `per_page` (10|25|50; anything else falls back to 50, and 50 is omitted from the URL; changing it resets `page` to 1; shared by both tabs via the "Rows per page" Select in `catalog-pagination`), `tab=matches`, `family=<id>` (opens the side panel). Unknown values fall back to defaults. Server-paginated, 50 rows by default.
+- **Gating:** `page.tsx` renders nothing unless `checkIsSuperAdmin(user?.role)`; the server enforces `role:super_admin` as well.
+- **Privacy (amended 2026-12-24):** the page is Super Admin only, so store names and selling prices are shown (decision in `docs/superpowers/specs/2026-12-24-catalog-prices-names-parsing-design.md`); cost, stock and supplier data never reach it, and each export chooses its own masking (see Export). Prices are per currency, never mixed, formatted with `formatMoney` (`web/lib/utils/currency.ts`, helpers in `lib/catalog-price.ts`). List: "Avg price" column and mobile line (`price-cells.tsx`: one currency = average plus muted "min - max", several = first plus "+N more currencies" with a 1000 ms Radix tooltip and aria-label, none = "-" labelled "No prices yet", "N stores priced" when it differs from the stores count). Detail: `panel-prices.tsx` card above Stores; store rows show the store name, price (0 or null = "No price") and a "Demo" badge (demo stores are excluded from the stats). Possible matches rows show store name and price, labelled identity values (Strength/Form/Pack/Barcode), a 3-candidate list with an in-place "+N more" (`candidate-list.tsx`), pager noun "products", and the page in the URL as `mpage` (`parseMatchesPage`: digits, safe integer 1..100000, page 1 omitted; changing filters, tab or page size resets it). List rows with one shared provenance source show a single "All from X" chip. Tests: `admin-catalog-prices.test.tsx`, `admin-catalog-tidy.test.tsx`.
+- **Actions:** every edit/archive/merge/decision is its own request with an Undo toast (server `DELETE /decisions/{id}`). Archive and merge stay reversible after the toast closes: the family detail returns `archive_decision_id` / `merge_decision_id`, shown as the Unarchive / Undo merge banners, and `merged_variants` rows offer Undo merge. Confirmations use the Dialog-based `ConfirmDialog` (never `window.confirm`). A global one-mutation-at-a-time guard (`useIsMutating`) disables actions and toasts "busy" if a second is attempted. Errors map to fixed safe messages (403/422/other); raw server text is never shown.
+- **Catalog data panel (2026-12-24):** collapsible "Catalog data" card above the tabs (`catalog-data-panel`, `catalog-data-counts`, `catalog-run-actions`, `catalog-run-status`), Super Admin only (the page already renders nothing otherwise, so lower roles never request `GET admin/catalog/data`). Shows counts and each action's last run (dd/MM/yyyy HH:mm, Succeeded/Failed/Abandoned badge, fixed message, "N stores could not be read" for `stores_failed`). A `ConfirmDialog` names what each action does before any run. `useCatalogRunner` (`web/lib/hooks/use-catalog-runner.ts`) owns the loop: `POST admin/catalog/runs {action}` (or resume the `active_run` that `data()` reports, once on load), then `POST runs/{id}/step` one at a time until `succeeded|failed|abandoned`, stops on unmount, one run per browser (a busy ref drops a second `start`), and invalidates `["admin-catalog"]` when the run finishes. `data()` polls every 3 s only while the runner is running. When a step returns the same status, processed and summary as before (the server's per-run lock was taken by another window or an earlier step), the loop waits 2500 ms (cancelled on unmount) before the next step and pauses after 5 consecutive unchanged responses with "Another window is running this. Press Continue to check again.". A 404 on step shows "This run no longer exists. Start it again." and Continue starts fresh; 403 and 422 without an `error_code` are terminal with a fixed message and no Continue. The rebuild warning also shows when the last rebuild failed. A request error keeps the run resumable: no response shows "Connection lost. Press Continue to resume.", any other error shows a generic fixed sentence; Continue steps the same run id (or re-posts start if no run was created). A 422 gate refusal (`refresh_disabled`, `imports_disabled`) shows its fixed message. Every message comes from `web/lib/catalog-run-messages.ts` keyed by `error_code` (unknown code gives a generic fixed sentence); server text is never rendered. `refresh_enabled` false hides Refresh/Reconcile/Rebuild and `imports_enabled` false hides both imports, each with one fixed sentence. While a rebuild runs, or the last rebuild was abandoned, the warning "Matches are being rebuilt. Counts below may be incomplete." shows. The empty list with no filters and `counts.families === 0` shows the empty-catalog card whose button opens the panel. Tests: `web/__tests__/admin-catalog-data-panel.test.tsx`.
+- **Differences vs blanks (2026-12-24):** rows carry `differing_fields` (real conflicts only) and `missing_fields` (blank on one side). `difference-notes.tsx` shows "Different: <fields>" only for real conflicts and a muted "No strength, form recorded" line for blanks, on Possible matches rows and detail store rows; a store row is never labelled "differs in" for blanks. Test: `admin-catalog-differences.test.tsx`.
+- **Bulk review decisions (2026-12-24):** Possible matches rows have a labelled checkbox plus a "Select page" header checkbox (Super Admin only; hidden for lower roles). Selection is keyed to `page:perPage` so it clears on page or size change, unmounts with the tab, and clears after a successful apply; it is limited to the loaded page (max 50), with no "ignore all" or cross-page control. `bulk-selection-bar.tsx` (sticky, `role=region` "Bulk actions", `aria-live=polite` count) offers "Confirm selected matches", "Keep as separate product" (sends `keep_separate`; `new_product` is the same server operation), "Ignore selected" and "Clear selection", each behind a `ConfirmDialog` that states the count. `use-catalog-bulk.ts` posts `POST admin/catalog/decisions/bulk {action, items}` (no `variant_id`), shows "Applied N" ("Nothing was applied" when 0) with a description "N skipped (reasons in plain words)" and an Undo action (`DELETE admin/catalog/decisions/batches/{batch_id}`) only when `batch_id` is non-null; same one-mutation-at-a-time guard and busy refusal as the other Undo toasts, plus a ref so a double click posts once. Every error code (`duplicate_items`, `unknown_observation`, `unknown_variant`, `invalid_item_count`, `batch_already_reverted`, 404) and skip reason (`already_grouped`, `already_ignored`, `already_separate`, `not_possible`, `no_candidate`, `ambiguous_candidates`) maps to fixed text in `web/lib/catalog-bulk-messages.ts`; server `message` is never rendered. Test: `admin-catalog-bulk.test.tsx`.
+- **Shared UI change:** `web/components/ui/confirm-dialog.tsx` was restyled to the house dialog style for this page, which changes every confirm dialog in `web/`.
+- **Recent decisions tab (2026-12-24):** third tab `?tab=decisions` (`recent-decisions.tsx`, `decision-entry.tsx`, `use-decision-undo.ts`, copy in `lib/catalog-decision-copy.ts`, `useAdminCatalogRecentDecisions` reading `GET /decisions/recent`). Paging uses `dpage` (sanitised by `parseDecisionsPage` like `mpage`, dropped for tab changes) and the shared `per_page` selector (the request always sends `page` and `per_page`). Rows show a plain-words action phrase ("Ignored 2 store products", "Kept 3 store products as separate products", "Confirmed 5 matches"), up to 3 server labels plus "+N more", actor and `dd/MM/yyyy HH:mm` via `formatDateSafe`, and an Active / Undone / Partly undone badge; reverted entries are greyed with no Undo. Undo (Super Admin only, hidden otherwise) opens `ConfirmDialog`, then calls `DELETE decisions/batches/{batch_id}` for batches and `DELETE decisions/{id}` for singles through a ref-guarded one-at-a-time mutation that also refuses while any catalog mutation is in flight; success toasts "Undone" and invalidates every `admin-catalog` query. Errors are fixed text, never server text: 404 "This change no longer exists.", 422 `batch_already_reverted` "Already undone.", any other 422 "This change can't be undone yet. Undo the newer related change first.", else the generic retry message. Empty state "No decisions yet."; load failure uses `CatalogError`. Possible-matches toasts are unchanged. No guide or tip (Super Admin only).
+- **Export (2026-12-24, DEC-057):** an "Export" button at the end of the Catalog tab filter bar (`export-dialog.tsx` `CatalogExportButton`, hidden unless `checkIsSuperAdmin`) opens a house-style dialog: Format radio (CSV default, XLSX), "Include price statistics" and "Include store names" checkboxes, both unchecked every time it opens (nothing is remembered, no localStorage), the warning "Prices and store names are your clients' commercial data. Don't share this file outside DumosRx." while either is ticked, "Exports the products matching your current filters: <summary>" (`describeCatalogFilters`) and "About N products, one row per pack size" from the list total. Logic lives in `use-catalog-export.ts` (one export at a time via an `AbortController` ref; Cancel or closing the dialog aborts), `lib/catalog-export.ts` (body, file name, fixed error text, CSV download, JSON paging) and `lib/catalog-xlsx.ts`. Both formats are assembled in the browser from the audited paged feed (the server's streamed `format=csv` is only the scripted/API path): `fetchCatalogExportRows` pages `format=json` 500 at a time through `webApiClient.request` (the token stays in the Authorization header, never a URL), one request in flight, sending only `{format, limit, after, export_id}` after the first page, and shows "Fetched N of about M rows" with a progress bar; any failed page aborts the export with the fixed message and saves nothing, and only reaching `next_after: null` produces a file, so a truncated export can never look successful. The dialog says "CSV is built in your browser like XLSX; keep the tab open until it finishes." CSV is written by `lib/catalog-csv.ts` (UTF-8 BOM, RFC 4180: text fields quoted with doubled quotes, CRLF line ends, numeric columns as bare numbers with prices to 2 decimals). XLSX builds the workbook with `exceljs` (`^4.4.0`, same as `client/`, loaded with `await import("exceljs")` only when an XLSX export runs): one sheet "Catalog", bold frozen header, autofilter, set widths, price columns as numbers with `0.00`, counts as numbers, text through `neutralizeCell` (both writers share `catalogExportCell` in `lib/catalog-export.ts`). Files are saved with `saveBlob` (`lib/admin-metrics-export.ts`). **Memory ceiling:** both formats hold all rows in browser memory. Measured in Node with 19 columns: CSV 10k rows 3.3 MB in 40 ms, 50k rows 16.5 MB (~40 MB heap) in 0.2 s; XLSX 10k rows ~110 MB heap in 0.9 s, 50k rows ~870 MB heap (1.3 GB RSS) in 3 s. So CSV is comfortable well past 50k rows, while XLSX should stay around 20k rows; when XLSX is chosen and the list total is above 20,000 products (`XLSX_COMFORT_ROWS`) the dialog says "More than 20,000 products match, so the file has at least that many rows..." and suggests CSV (the total counts families, a lower bound on rows, and the dialog words it that way). `saveBlob` revokes the object URL in a `setTimeout(..., 0)` after the click so the download is not cut off. File names are `dumosrx-catalog-YYYY-MM-DD-HHmm.{csv,xlsx}` in UTC (`catalogExportFileName`, same stamp as the server). Errors map by status only (403, 422, 429, other) to fixed text; server text never renders. Success shows the toast "Export ready". `neutralizeCell` in `lib/utils.ts` is the one injection rule (a cell whose first character after any whitespace, line feed or BOM is `=`, `+`, `-`, `@`, tab or CR gets a leading `'`), and `escapeCsvCell` now uses it, so every web CSV export also neutralises tab and CR. Tests: `admin-catalog-export.test.tsx` (dialog, CSV and XLSX from pages, failed page saves nothing, XLSX read back with exceljs, cancel, errors, gating), `admin-catalog-export-csv.test.ts` (writer round-trip with hostile, quoted, multi-line and ₦ values, BOM, 2,500 rows over five pages), `admin-catalog-export-lib.test.ts`.
+- **Known gaps:** a single-decision revert 422 carries no machine code, so an already-undone single entry from a stale list shows the stacked-merge message until the list refetches (the list is invalidated on every undo failure); category and form option lists in the edit dialog are hard-coded (`web/lib/catalog-edit.ts`, KNOWN_BUGS A-488); the Select path of the edit dialog is untested; browser verification pending (ACT-019).
+
+## Admin Stores list (Phase 5, 2026-12-24)
+
+`/admin/stores` follows the redesign in `refs/UI-UX-focused-redesigns/DumosRx-stores-and-users/` (desktop and phone `01`). Server half: `laravel-server/AGENTS.md` "Server-side sort and filter".
+
+- **URL state** (`lib/admin/store-list-filters.ts`, pure; `hooks/use-store-list-filters.ts`, same shape as the catalog's `use-catalog-filters`): `tab` (all default|need_you|trial|test|archived), `search` (trimmed, max 100; the header's `?search=` deep link still lands here), `status` (sync_failing|offline|setting_up|quiet|selling|suspended, sent to the server as `operating_status`), `plan` (starter|pro|enterprise), `manager` (a user id or `none`), `sort` (needs_you default|created_at|name; name is sent with `direction=asc`, Newest with `desc`), `page`. Unknown values fall back to defaults and defaults are left out of the URL. Every filter, tab or sort change resets the page, and a `page` past `meta.last_page` is moved back to the last page once the real response arrives. Search is debounced 300 ms.
+- **Data:** `useAdminStores(filters)` (`lib/api/admin-hooks-stores.ts`) builds its query with `storeListApiQuery`. The tab and sort are only sent when given, so the Activity store picker (`useAdminStores({ search })`) keeps the server's old no-tab behaviour (test stores included).
+- **Header and tabs** (`components/admin/stores/list/`): `store-list-header.tsx` ("Stores", "N stores with M owners. Test stores are left out of every total." on the All tab, from `meta.tab_counts.all` (else `meta.total`) and `meta.owner_count`; on the other tabs, and from an older server without `owner_count`, it reads "N stores. …" with N still the All count, because `owner_count` covers the current tab only), Export (super admin) and Register store (`create_accounts`), hidden, never disabled. `store-list-tabs.tsx` is Radix Tabs with counts from `meta.tab_counts`; each trigger's accessible name carries the count ("Need you, 3"); without `tab_counts` the tabs show no count. The list surface is the children of the active tab's `TabsContent`; every tab has a force-mounted panel (empty and `hidden` unless active) so each trigger's `aria-controls` resolves, and `activationMode="manual"` means arrow keys move focus and Enter or Space switches (each switch is a navigation and a fetch).
+- **Toolbar** (`store-list-toolbar.tsx`, selects in `store-list-selects.tsx`): search ("Store, town, owner, phone or device ID"), Status (counts from `meta.status_counts`, including `suspended`), Plan, Looked after by (super admin only, because `GET admin/account-managers` is `role:super_admin`; options Anyone, Nobody, then the candidates), and Sort (Needs you first, Newest, Name; no money sort, since amounts in different currencies cannot be compared). A polite live region announces "N stores found".
+- **Table** (`store-list-table.tsx`, cells in `store-list-cells.tsx`, `store-status-chip.tsx`, pure line helpers in `lib/admin/store-row-format.ts`): Store (name link plus town), Owner (name plus `owner_phone`, which the server fills from the owner's phone, else the store's), Status chip, Sales, 30 days (amount plus sales count), Stock at cost (amount plus products), Last sync, Plan, and the row menu (see "Store actions live in one hook"). The id, device id and email left the row; the search still matches them. The store name is a real link: a plain click navigates in-app, while a Cmd, Ctrl, Shift or Alt click is left to the browser (new tab or window). Between `md` and `xl` the Owner and Last sync columns fold under Store and Status (CSS only, `hidden xl:table-cell` plus `xl:hidden` copies).
+  - **Chips:** Sync failing (rose, AlertTriangle), Quiet (amber, Clock), Selling (emerald, Check), Offline (slate, CloudOff), Setting up (indigo, Plus), Suspended (rose, Ban; from `stores.status`, so it wins over the computed key), and "Not checked yet" (slate) when `operating_status` is null. Icons are `aria-hidden`; the words carry the meaning.
+  - **Last sync:** "Just now", "N min ago" within the hour, then "HH:mm today", "Yesterday HH:mm", then `dd/MM/yyyy HH:mm` (all through `formatDateSafe`; `web/` has no 12-hour preference, so times are 24-hour like the rest of the admin); "Never" without a contact. The time carries a 1000 ms Radix tooltip "Last in touch dd/MM/yyyy HH:mm" (`SyncTime`, focusable, so keyboard users get it too); the phone card reads "Synced 09:12 today". The reason line: "N changes stuck" (rose) on Sync failing, "No sales since {weekday}" within 6 days (else the date, or "No sales yet") on Quiet, "Offline for N hours" (N days from 48 hours) on Offline.
+  - **Plan:** the `subscription` name ("Pro", "Pro trial"), then "N days overdue" or "Due today" (rose) from `overdue_days`, "Ends dd/MM/yyyy" for a trial (amber within 3 days), else "Paid to dd/MM/yyyy". Past its end date the line reads "Ended dd/MM/yyyy" (rose), worked out in the browser from `ends_at`, because the plan columns come from the status snapshot and can be about 2h stale; a trial is never "overdue" (nothing was owed), so a lapsed trial also reads "Ended …", and the phone card prefixes trial lines with "Trial" ("Trial ends …", "Trial ended …") (owner ruling O1: DD/MM/YYYY, not "17 Jan"; no "Renews" line, O10). An older server without `subscription` shows the `plan` string alone.
+  - **Money** renders only for super_admin; the columns are hidden otherwise. "None yet" when the 30-day sales count is 0, "Not known yet" when the snapshot has no figure. The figures are server-formatted in each store's own currency.
+  - **Totals row:** a `<tfoot>` row headed "Total for N stores" (`meta.totals.store_count`) with one line per currency through `formatStoreMoney`, never added together. Hidden on the Test stores and Archived tabs (O8), when the server sends no `totals`, when the list is empty, and while the rows on screen are the previous request's placeholder (`isPlaceholderData`), so leaving the Test tab never flashes its zero totals. The money and totals guards are also enforced client-side for non-super admins, tested with a server that sends them anyway.
+- **Phone (below `md`, CSS-switched, no JS media query):** the header buttons become 44px icon-only buttons labelled "Export" and "Register store" and the subtitle hides below `sm`; the tabs scroll sideways. The desktop selects and Sort hide and a "Filters" button (`store-list-filter-sheet.tsx`, accessible name "Filters, N on" when filters are set) opens a bottom `Sheet` "Filter stores" with the same selects plus Sort, held as a draft and applied by "Show stores", which closes the sheet. A totals block (`StoreListPhoneTotals`, a region named "Total for N stores", same hiding rules as the table footer) sits above the cards. `store-list-cards.tsx` renders a `ul` "Stores" of cards: name link with the actions sheet (`StoreRowSheet`, 44px trigger), "town · owner", the status chip with "Synced {when}" (same tooltip), then "{amount} in 30 days" (super_admin only; "No sales yet" for none) and the plan line ("Trial ends dd/MM/yyyy" for trials), from the same `store-row-format` helpers as the table. The empty state (`StoreListEmpty`) is shared by both layouts.
+- **Export CSV** gained Store status, Town, Phone, Sales, 30 days and Stock at cost after the old columns, blank when the server sent none.
+- **Errors:** a failed load shows the fixed "The stores could not be loaded." with Retry; server text is never rendered. No match shows "No stores match these filters".
+- **Tests:** `admin-store-list-filters.test.ts`, `admin-stores-list-toolbar.test.tsx`, `admin-store-row-format.test.ts`, `admin-stores-list-table.test.tsx`, `admin-stores-list-phone.test.tsx`, plus the updated `admin-store-table-revenue-gating`, `admin-store-fleet-navigation`, `admin-action-permission-gating` and `admin-list-export` (helpers in `__tests__/helpers/admin-stores.tsx`: real auth store and QueryClient, network mocked at `webApiClient.request`).
+- **Not yet:** the store page's Details tab, which will take Archive and Delete. Browser check owed (ACT-040; ACT-037 is the Sync badge check and does not cover this page).
+
+### Admin store hooks (`lib/api/admin-hooks-stores.ts`)
+
+Moved here from inline comments on 2026-12-25.
+
+- `useAdminSummary` is timed: the admin header's "Cloud API: Nms" badge needs a real round trip, and this is the one request every admin page makes (it refetches as it goes stale, `staleTime` 5 minutes), so it doubles as the ping instead of a dedicated health poll (`useAdminStore.setLatency`).
+- `useMyRegisteredStores` is the scoped list `platform_admin`/`agent` get on "My Stores": the stores whose owner they registered (`GET admin/stores/registered-by-me`).
+- `useAdminStoreDetail` backs the Store Details page and carries far more than a list row; the staff list is a separate call (`useStoreStaff`) so the owner profile dialog can reuse it.
+- `useAdminStoreBillingHistory` is the admin-scoped twin of the owner's `subscription/billing-history`, which only serves the signed-in user (`AdminController::billingHistory`, `AdminService::getBillingHistoryForStore`).
+- `useAdminHealth` polls every 30 s; `useAdminErrors` every minute, because Sentry issue counts don't need 30 s freshness.
 
 ## Storefront tile icons (2026-11-16)
 

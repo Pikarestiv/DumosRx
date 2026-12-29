@@ -74,11 +74,9 @@ class TenantScopingArchitectureTest extends TestCase
         // throughout). A different tenant boundary than "the caller's own
         // tenant" - the request has no caller identity to scope by.
         'StorefrontController',
-        // ActivityLog::create() here logs the super_admin's OWN action
-        // (user_id => $admin->id) ending an impersonation session - a
-        // write of one platform-level audit row, not a query filtered by
-        // (and therefore needing scoping to) any tenant.
-        'AdminStoreController',
+        // ActivityLog::create() records the super_admin's own list export
+        // (route-gated role:super_admin): one platform-level audit row.
+        'AdminListExportController',
         // products()'s `categories` list is deliberately platform-wide
         // (super_admin only, route-gated) - "across all stores" per its own
         // OA summary. Intentional cross-tenant access, not a gap.

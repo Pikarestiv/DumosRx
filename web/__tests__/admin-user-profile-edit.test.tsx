@@ -6,6 +6,7 @@ vi.mock("@/lib/api/admin-hooks-roles", () => ({
 import { render, screen, fireEvent } from "@testing-library/react";
 import {
   buildUserProfileUpdate,
+  toEditValues,
   validateUserProfileEdit,
 } from "@/components/admin/users/user-profile-edit-validation";
 import { UserProfileEditForm } from "@/components/admin/users/user-profile-edit-form";
@@ -60,6 +61,12 @@ describe("validateUserProfileEdit", () => {
     for (const role of PLATFORM_ROLE_SLUGS) {
       expect(validateUserProfileEdit({ ...baseValues, role }).role).toBeUndefined();
     }
+  });
+});
+
+describe("toEditValues", () => {
+  it("keeps a store-tenant role as it is instead of falling back to Platform Admin", () => {
+    expect(toEditValues({ ...target, role_slug: "store_owner" }).role).toBe("store_owner");
   });
 });
 

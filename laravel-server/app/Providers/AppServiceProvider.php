@@ -33,9 +33,19 @@ class AppServiceProvider extends ServiceProvider
             fn (Request $request) => $request->is('api/v1/admin/stores/*/purge')
         );
 
+        RateLimiter::for('catalog-export', fn (Request $request) => $request->filled('export_id')
+            ? Limit::perMinute(120)->by('catalog-export-page:'.$request->user()?->id)
+            : Limit::perMinute(6)->by('catalog-export:'.$request->user()?->id));
+
+        RateLimiter::for('admin-list-export', fn (Request $request) => Limit::perMinute(40)->by('admin-list-export:'.$request->user()?->id));
+
         RateLimiter::for('auth', function (Request $request) {
             return Limit::perMinute(5)->by($request->ip());
         });
+
+        RateLimiter::for('admin-password-reset', fn (Request $request) => Limit::perMinute(5)->by('admin-password-reset:'.$request->user()?->id));
+
+        RateLimiter::for('admin-demo-link', fn (Request $request) => Limit::perMinute(10)->by('admin-demo-link:'.$request->user()?->id));
 
         // Session-refresh isn't a login attempt - it's a background check
         // the admin login page and layout fire on every mount to see if a
@@ -169,6 +179,8 @@ class AppServiceProvider extends ServiceProvider
 
             return \in_array($role, ['super_admin', 'manager', 'admin'], true);
         });
+
+        Gate::policy(\App\Models\Catalog\CatalogProduct::class, \App\Policies\CatalogPolicy::class);
 
         Gate::define('manage-platform', function (User $user) {
             return $user->getAttribute('role') === 'super_admin';

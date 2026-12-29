@@ -1,23 +1,23 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
+import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-plan-dialog";
 import { BillingHistoryDialog } from "@/components/admin/stores/store-dialogs";
-import { StoreRecentTransactionsCard } from "@/components/admin/stores/details/store-detail-sections";
+import { StorePaymentsCard } from "@/components/admin/stores/details/store-payments-card";
+import { detailStore } from "./helpers/admin-store-detail";
 import { checkRebate } from "@/components/admin/activate-plan-rebate-fields";
 import { WorklistPanel } from "@/components/admin/subscriptions/worklist-panel";
-import { useStoreActions } from "@/hooks/use-store-actions";
+import { useActivatePlanMutation } from "@/lib/api/admin-hooks-store-lifecycle";
 import { toast } from "sonner";
 import type { AdminPlanSchedule } from "@/lib/api/admin-hooks-plan-schedule";
 import type { AdminBillingTransaction, AdminStoreSummary } from "@/lib/types/admin";
-import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 
 const { mockRequest } = vi.hoisted(() => ({ mockRequest: vi.fn() }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/api/client", () => ({ webApiClient: { request: mockRequest } }));
+vi.mock("@/lib/api/client", () => ({ webApiClient: { request: mockRequest, getSystemConfig: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 beforeAll(() => {
@@ -57,13 +57,17 @@ const legacyRow: AdminBillingTransaction = {
 };
 
 function StoreActivatePlan() {
-  const actions = useStoreActions(() => {});
-  const { setSelectedStore, setIsActivatePlanDialogOpen } = actions.handlers;
-  useEffect(() => {
-    setSelectedStore(store);
-    setIsActivatePlanDialogOpen(true);
-  }, [setSelectedStore, setIsActivatePlanDialogOpen]);
-  return <StoreDialogHost {...actions.dialogHost} />;
+  const activate = useActivatePlanMutation();
+  return (
+    <SharedActivatePlanDialog
+      open
+      onOpenChange={() => {}}
+      targetName={store.name}
+      target={{ kind: "stores", id: store.id }}
+      onConfirm={(input) => activate.mutate({ id: store.id, ...input })}
+      isPending={activate.isPending}
+    />
+  );
 }
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -233,8 +237,8 @@ describe("billing history rebate display", () => {
     expect(screen.getAllByText(/Rebate/)).toHaveLength(1);
   });
 
-  it("shows the rebate on the store details recent transactions card", () => {
-    render(<StoreRecentTransactionsCard store={{ recent_transactions: [rebateRow, { ...legacyRow, rebate: null, rebate_reason: null }] } as unknown as AdminStoreDetail} />);
+  it("shows the rebate on the store page payments card", () => {
+    render(<StorePaymentsCard store={detailStore({ recent_transactions: [rebateRow, { ...legacyRow, rebate: null, rebate_reason: null }] })} />);
 
     expect(screen.getByText("Paid ₦50,000 · Rebate ₦30,000 (Referral rebate)")).toBeInTheDocument();
     expect(screen.getAllByText(/Rebate/)).toHaveLength(1);

@@ -268,6 +268,7 @@ class AdminSubscriptionLifecycleService
             'email' => $owner->email,
             'store_id' => $store?->id,
             'store_name' => $store?->name,
+            'store_currency' => $store?->currency,
             'plan' => $subscription?->plan_name ? ucfirst($subscription->plan_name) : null,
             'is_trial' => (bool) $subscription?->is_trial,
             'end_date' => $subscription?->end_date?->toDateString(),

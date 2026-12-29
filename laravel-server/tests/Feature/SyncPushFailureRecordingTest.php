@@ -143,6 +143,26 @@ class SyncPushFailureRecordingTest extends TestCase
         ]);
     }
 
+    public function test_a_refusal_records_the_device_and_app_version_from_the_headers_and_null_without_them(): void
+    {
+        $foreign = $this->foreignStore();
+
+        $this->actingAs($this->staff)
+            ->withHeaders(['X-Device-Id' => 'DRX-TILL-1', 'X-App-Version' => str_repeat('9', 40)])
+            ->postJson('/api/v1/app/sync/push', [
+                'setup' => true,
+                'changes' => [[
+                    'table_name' => 'customer_payments', 'operation' => 'INSERT', 'record_id' => 'payment-with-headers',
+                    'payload' => $this->paymentPayload('payment-with-headers', $foreign->id),
+                ]],
+            ])->assertStatus(200);
+        $this->flushHeaders();
+        $this->push($this->staff, 'customer_payments', 'payment-no-headers', $this->paymentPayload('payment-no-headers', $foreign->id))->assertStatus(200);
+
+        $this->assertDatabaseHas('sync_failures', ['record_id' => 'payment-with-headers', 'device_id' => 'DRX-TILL-1', 'app_version' => str_repeat('9', 32)]);
+        $this->assertDatabaseHas('sync_failures', ['record_id' => 'payment-no-headers', 'device_id' => null, 'app_version' => null]);
+    }
+
     public function test_a_forbidden_refusal_is_recorded(): void
     {
         $recordId = 'payment-owners-other-store';
@@ -199,7 +219,7 @@ class SyncPushFailureRecordingTest extends TestCase
     {
         $this->app->instance(SyncFailureRecorder::class, new class extends SyncFailureRecorder
         {
-            public function recordPushOutcome(array $failed, array $changes, ?string $storeId, ?string $userId, int $accepted, array $remapped = []): void
+            public function recordPushOutcome(array $failed, array $changes, ?string $storeId, ?string $userId, int $accepted, array $remapped = [], ?string $deviceId = null, ?string $appVersion = null): void
             {
                 throw new \RuntimeException('telemetry is down');
             }

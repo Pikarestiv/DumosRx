@@ -5,10 +5,10 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { EndTrialDialog } from "@/components/admin/end-trial-dialog";
 import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
-import { StoreDetailActions } from "@/components/admin/stores/details/store-detail-actions";
+import { toSummary } from "@/lib/admin/store-detail-summary";
+import { detailStore } from "./helpers/admin-store-detail";
 import { toast } from "sonner";
 import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
-import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 import type { AdminPlanSchedule } from "@/lib/api/admin-hooks-plan-schedule";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -16,7 +16,7 @@ import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.
 const { mockRequest } = vi.hoisted(() => ({ mockRequest: vi.fn() }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/api/client", () => ({ webApiClient: { request: mockRequest } }));
+vi.mock("@/lib/api/client", () => ({ webApiClient: { request: mockRequest, getSystemConfig: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const trial = { plan: "pro", is_trial: true, start_date: "2027-01-03T14:30:00+00:00", end_date: "2027-01-10T14:30:00+00:00" };
@@ -118,27 +118,24 @@ describe("ending a free trial from admin", () => {
   });
 });
 
-describe("End Trial store menu entry", () => {
+describe("End trial store menu entry", () => {
   const store = { id: "s1", name: "Kemi Pharmacy", owner: "Kemi", email: "k@x.com", plan: "pro", status: "Active", date: "Jan 02, 2026" } as AdminStoreSummary;
   const noop = () => undefined;
 
-  const renderMenu = (canGrantTrials: boolean, setIsEndTrialDialogOpen = vi.fn(), onTrial = true) => {
+  const renderMenu = (store: AdminStoreSummary, permissions: string[], surface: "list" | "detail" = "list", handleOpenEndTrial = vi.fn()) => {
+    useAdminAuthStore.setState({ user: { id: "u1", email: "a@b.c", role: "admin", effective_permissions: permissions } as never });
     render(
       <StoreRowActions
-        store={{ ...store, on_trial: onTrial }}
-        isSuperAdmin={false}
-        canGrantTrials={canGrantTrials}
-        canImpersonate={false}
-        canManageAccountStatus={false}
+        store={store}
+        surface={surface}
         pendingStoreId={null}
         router={{ push: vi.fn() } as unknown as AppRouterInstance}
         handleImpersonate={noop}
         handleViewBilling={noop}
-        setSelectedStore={noop}
-        setIsSuspendDialogOpen={noop}
-        setIsTrialDialogOpen={noop}
-        setIsActivatePlanDialogOpen={noop}
-        setIsEndTrialDialogOpen={setIsEndTrialDialogOpen}
+        handleOpenHelpSignIn={noop}
+        handleOpenSuspend={noop}
+        handleOpenChangePlan={noop}
+        handleOpenEndTrial={handleOpenEndTrial}
         handleUnsuspend={noop}
         handleToggleDemo={noop}
         handleArchive={noop}
@@ -146,72 +143,49 @@ describe("End Trial store menu entry", () => {
         handlePurge={noop}
       />,
     );
-    return setIsEndTrialDialogOpen;
+    return handleOpenEndTrial;
   };
 
   const openMenu = async () => {
-    await userEvent.click(screen.getByRole("button", { name: /actions for/i }));
-    await screen.findByText("View Store Details");
+    await userEvent.click(screen.getByRole("button", { name: /^More$|actions for/i }));
+    await screen.findByRole("menuitem", { name: "Change plan" });
   };
 
-  it("is offered to a grant_trials holder and opens the confirmation", async () => {
-    const open = renderMenu(true);
+  it("is offered to a grant_trials holder and opens the confirmation for that store", async () => {
+    const onTrial = { ...store, on_trial: true };
+    const open = renderMenu(onTrial, ["grant_trials"]);
     await openMenu();
 
-    await userEvent.click(screen.getByText("End Trial"));
-    expect(open).toHaveBeenCalledWith(true);
+    await userEvent.click(screen.getByRole("menuitem", { name: "End trial" }));
+    expect(open).toHaveBeenCalledWith(onTrial);
   });
 
   it("is hidden for a store that is not on an active trial", async () => {
-    renderMenu(true, vi.fn(), false);
+    renderMenu({ ...store, on_trial: false }, ["grant_trials"]);
     await openMenu();
 
-    expect(screen.getByText("Activate Paid Plan")).toBeInTheDocument();
-    expect(screen.queryByText("End Trial")).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "End trial" })).not.toBeInTheDocument();
   });
 
   it("is hidden without grant_trials", async () => {
-    renderMenu(false);
+    renderMenu({ ...store, on_trial: true }, ["impersonate_store"]);
+    await userEvent.click(screen.getByRole("button", { name: /^More$|actions for/i }));
+    await screen.findByRole("menuitem", { name: "Help them sign in" });
+
+    expect(screen.queryByRole("menuitem", { name: "End trial" })).not.toBeInTheDocument();
+  });
+
+  it("is offered on the store page when the detail says the store is on an active trial", async () => {
+    renderMenu(toSummary(detailStore({ on_trial: true })), ["grant_trials"], "detail");
     await openMenu();
 
-    expect(screen.queryByText("End Trial")).not.toBeInTheDocument();
-  });
-});
-
-describe("End Trial on the store detail page", () => {
-  const detail = (onTrial: boolean) =>
-    ({
-      id: "s1",
-      name: "Kemi Pharmacy",
-      status: "Active",
-      is_demo: false,
-      is_archived: false,
-      archived_at: null,
-      owner: { name: "Kemi", email: "k@x.com" },
-      subscription: { plan: "pro", is_trial: onTrial },
-      on_trial: onTrial,
-      account_manager: null,
-      account_manager_is_explicit: false,
-      sync: { device_id: null },
-    }) as unknown as AdminStoreDetail;
-
-  const renderDetail = (onTrial: boolean) => {
-    useAdminAuthStore.setState({ user: { role: "super_admin", effective_permissions: [] } as never });
-    render(<StoreDetailActions store={detail(onTrial)} onChanged={() => {}} />, { wrapper });
-  };
-
-  it("is offered when the store is on an active trial", async () => {
-    renderDetail(true);
-    await userEvent.click(screen.getByRole("button", { name: "Actions for Kemi Pharmacy" }));
-
-    expect(await screen.findByText("End Trial")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "End trial" })).toBeInTheDocument();
   });
 
-  it("is not offered when it is not", async () => {
-    renderDetail(false);
-    await userEvent.click(screen.getByRole("button", { name: "Actions for Kemi Pharmacy" }));
+  it("is not offered on the store page when it is not", async () => {
+    renderMenu(toSummary(detailStore({ on_trial: false })), ["grant_trials"], "detail");
+    await openMenu();
 
-    expect(await screen.findByText("Activate Paid Plan")).toBeInTheDocument();
-    expect(screen.queryByText("End Trial")).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "End trial" })).not.toBeInTheDocument();
   });
 });

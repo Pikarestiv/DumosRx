@@ -114,7 +114,7 @@ class AdminStoreDeletionService
      * @return array<string, int>|null Rows removed per table, or null if no
      *                                 such store exists.
      */
-    public function purgeStore(string $storeId, User $actor): ?array
+    public function purgeStore(string $storeId, User $actor, ?string $confirmedWith = null): ?array
     {
         $store = Store::withTrashed()->find($storeId);
 
@@ -128,15 +128,15 @@ class AdminStoreDeletionService
         $removed = [];
 
         // SQLite ignores `PRAGMA foreign_keys` inside an open transaction, so this wraps it.
-        Schema::withoutForeignKeyConstraints(function () use ($store, $storeId, $storeName, $actor, &$removed) {
-            DB::transaction(function () use ($store, $storeId, $storeName, $actor, &$removed) {
+        Schema::withoutForeignKeyConstraints(function () use ($store, $storeId, $storeName, $actor, $confirmedWith, &$removed) {
+            DB::transaction(function () use ($store, $storeId, $storeName, $actor, $confirmedWith, &$removed) {
                 $this->purgeRows($store, $removed);
 
                 ActivityLog::create([
                     'user_id' => $actor->id,
                     'action' => 'STORE_PURGED',
                     'description' => mb_substr("Permanently deleted store: {$storeName} ({$storeId})", 0, 255),
-                    'properties' => ['rows_removed' => $removed],
+                    'properties' => ['rows_removed' => $removed, 'confirmation' => $confirmedWith],
                 ]);
             });
         });
@@ -158,6 +158,10 @@ class AdminStoreDeletionService
         $storeScopedTables = $this->storeScopedTables();
         $deviceKeys = $this->devices->keysOf($store->id);
         $deviceRows = $this->devices->purge($store->id);
+
+        DB::table('catalog_matches')
+            ->whereIn('observation_id', DB::table('catalog_observations')->select('id')->where('store_id', $store->id))
+            ->delete();
 
         foreach ($storeScopedTables as $table) {
             $count = DB::table($table)->where('store_id', $store->id)->delete();
@@ -224,23 +228,30 @@ class AdminStoreDeletionService
 
     private function assertPurgeAllowed(Store $store, User $actor): void
     {
+        $reason = $this->purgeBlockReason($store, $actor);
+
+        if ($reason !== null) {
+            throw new StoreActionBlockedException($reason);
+        }
+    }
+
+    public function purgeBlockReason(Store $store, User $actor): ?string
+    {
         $owner = $store->user_id ? User::withTrashed()->find($store->user_id) : null;
 
         if (! $owner) {
-            return;
+            return null;
         }
 
         if ($owner->id === $actor->id) {
-            throw new StoreActionBlockedException(
-                'You cannot permanently delete a store owned by your own account.'
-            );
+            return 'You cannot permanently delete a store owned by your own account.';
         }
 
         if (in_array($owner->role, User::PLATFORM_ROLES, true)) {
-            throw new StoreActionBlockedException(
-                "This store is owned by a platform account ({$owner->role}). Reassign the store to a shop owner before deleting it."
-            );
+            return "This store is owned by a platform account ({$owner->role}). Reassign the store to a shop owner before deleting it.";
         }
+
+        return null;
     }
 
     /**

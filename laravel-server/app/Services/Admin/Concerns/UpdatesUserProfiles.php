@@ -37,6 +37,7 @@ trait UpdatesUserProfiles
 
             if (array_key_exists('role', $changes)) {
                 $this->assertNotSelfRoleChange($user, $actorId);
+                $this->assertNotStoreTenant($user);
                 $this->assertNotLastActiveSuperAdmin($user);
             }
 
@@ -80,6 +81,17 @@ trait UpdatesUserProfiles
                 'role' => 'You cannot change your own role.',
             ]);
         }
+    }
+
+    private function assertNotStoreTenant(User $user): void
+    {
+        if (in_array($user->role, self::platformRoleSlugs(), true) && ! $user->stores()->exists()) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'role' => 'Store owners and store staff cannot be given a platform role.',
+        ]);
     }
 
     private function assertNotLastActiveSuperAdmin(User $user): void

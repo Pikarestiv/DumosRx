@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Headset, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,12 +15,33 @@ import {
   useAccountManagerCandidates,
   useUpdateAccountManagerMutation,
 } from "@/lib/api/admin-hooks-stores";
-import { DetailCard } from "./store-detail-primitives";
+import { Label } from "@/components/ui/label";
+import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
+import { SectionCard } from "./store-page-primitives";
 import type { AdminStoreDetail } from "@/lib/types/admin";
 
 const UNASSIGNED = "__unassigned__";
 
+const DESCRIPTION = "The person on your team who handles this store.";
+
+function currentManagerLine(store: AdminStoreDetail): string {
+  if (!store.account_manager) return "Nobody yet.";
+  return store.account_manager_is_explicit ? store.account_manager.name : `${store.account_manager.name}, through their referral or the default`;
+}
+
 export function AccountManagerCard({ store }: { store: AdminStoreDetail }) {
+  const isSuperAdmin = checkIsSuperAdmin(useAdminAuthStore((state) => state.user?.role));
+  if (!isSuperAdmin) {
+    return (
+      <SectionCard title="Looked after by" description={DESCRIPTION}>
+        <p className="px-5 py-4 font-medium text-slate-900 sm:px-6 dark:text-slate-100">{currentManagerLine(store)}</p>
+      </SectionCard>
+    );
+  }
+  return <AccountManagerPicker store={store} />;
+}
+
+function AccountManagerPicker({ store }: { store: AdminStoreDetail }) {
   const { data: candidatesData } = useAccountManagerCandidates();
   const updateAccountManager = useUpdateAccountManagerMutation();
 
@@ -57,25 +78,22 @@ export function AccountManagerCard({ store }: { store: AdminStoreDetail }) {
   };
 
   return (
-    <DetailCard title="Account Manager" icon={<Headset className="h-4 w-4" />}>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        {store.account_manager_is_explicit
-          ? "Explicitly assigned."
-          : store.account_manager
-            ? `Currently "${store.account_manager.name}" via referral/default, not explicitly assigned.`
-            : "No account manager resolved."}
-      </p>
-      <div className="min-w-0 space-y-3">
+    <SectionCard title="Looked after by" description={DESCRIPTION}>
+      <div className="min-w-0 space-y-3 px-5 py-5 sm:px-6">
+        <p className="text-sm text-slate-500 dark:text-slate-400">Now: {currentManagerLine(store)}</p>
+        <Label htmlFor={`account-manager-${store.id}`} className="font-semibold">
+          Team member
+        </Label>
         <Select value={managerId} onValueChange={setManagerId}>
-          <SelectTrigger className="rounded-xl w-full">
-            <SelectValue placeholder="Use referral/default">
+          <SelectTrigger id={`account-manager-${store.id}`} className="h-11 w-full rounded-xl">
+            <SelectValue placeholder="Use their referral or the default">
               {managerId === UNASSIGNED
-                ? "Use referral/default"
-                : (candidates.find((c) => c.id === managerId)?.name ?? "Use referral/default")}
+                ? "Use their referral or the default"
+                : (candidates.find((c) => c.id === managerId)?.name ?? "Use their referral or the default")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={UNASSIGNED}>Use referral/default</SelectItem>
+            <SelectItem value={UNASSIGNED}>Use their referral or the default</SelectItem>
             {candidates.map((c) => (
               <SelectItem key={c.id} value={c.id}>
                 {c.name} ({c.role}) - {c.email}
@@ -84,19 +102,11 @@ export function AccountManagerCard({ store }: { store: AdminStoreDetail }) {
             ))}
           </SelectContent>
         </Select>
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-xl font-bold"
-          onClick={handleSave}
-          disabled={updateAccountManager.isPending}
-        >
-          {updateAccountManager.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-          ) : null}
-          Save Assignment
+        <Button variant="outline" className="h-11 rounded-xl font-semibold dark:border-slate-800" onClick={handleSave} disabled={updateAccountManager.isPending}>
+          {updateAccountManager.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          Save
         </Button>
       </div>
-    </DetailCard>
+    </SectionCard>
   );
 }

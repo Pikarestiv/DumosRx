@@ -61,6 +61,7 @@ export interface AdminStoreSummary {
   date: string;
   stores?: number;
   revenue?: string;
+  currency?: string;
   is_demo?: boolean;
   demo_slug?: string | null;
   /** The terminal this store syncs from (stores.device_id). Rendered in the
@@ -73,6 +74,55 @@ export interface AdminStoreSummary {
   archived_at?: string | null;
   account_manager?: { id: string; name: string } | null;
   account_manager_is_explicit?: boolean;
+  location?: string | null;
+  owner_id?: string | null;
+  owner_phone?: string | null;
+  owner_whatsapp?: string | null;
+  owner_has_email?: boolean;
+  owner_store_count?: number;
+  subscription?: AdminStoreRowSubscription;
+  operating_status?: AdminStoreRowOperatingStatus | null;
+  products_count?: number | null;
+  sales_30d_count?: number | null;
+  sales_30d_amount?: string | null;
+  stock_at_cost?: string | null;
+}
+
+export interface AdminStoreRowSubscription {
+  name: string;
+  state: "trialing" | "active" | "in_grace" | "lapsed" | "none" | string;
+  is_trial: boolean;
+  ends_at: string | null;
+  overdue_days: number | null;
+  paid_to?: string | null;
+}
+
+export interface AdminStoreRowOperatingStatus {
+  key: "sync_failing" | "offline" | "setting_up" | "quiet" | "selling" | string;
+  label: string;
+  display_label: string;
+  needs_rank: number;
+  contact_at?: string | null;
+  last_sale_at?: string | null;
+  stuck_changes?: number | null;
+  computed_at: string;
+}
+
+export interface AdminStoreListTotals {
+  store_count: number;
+  sales_30d_by_currency: Record<string, number>;
+  stock_at_cost_by_currency: Record<string, number>;
+}
+
+export interface AdminStoreListMeta {
+  current_page: number;
+  last_page: number;
+  total: number;
+  per_page?: number;
+  status_counts?: Record<string, number>;
+  tab_counts?: Record<string, number>;
+  owner_count?: number;
+  totals?: AdminStoreListTotals;
 }
 
 export interface AdminBillingTransaction {
@@ -86,6 +136,9 @@ export interface AdminBillingTransaction {
   status: string;
   reference: string | null;
   receipt_url: string | null;
+  billing_cycle?: string | null;
+  payment_method?: string | null;
+  period_end?: string | null;
 }
 
 export interface AdminStoreBillingHistory {
@@ -165,29 +218,11 @@ export type {
   AdminStoreDetailActivity,
   AdminStoreDetailOwner,
   AdminStoreDetailSubscription,
+  AdminStoreOperatingStatus,
   AdminStoreProfileUpdate,
+  AdminStoreSyncState,
+  AdminStoreSyncTone,
 } from "./admin-store-detail";
-
-export interface GlobalProductSummary {
-  id: string;
-  name: string;
-  category?: string;
-  instances?: number;
-  avgPrice?: string;
-  stockLevel?: "High" | "Critical" | string;
-  status?: string;
-}
-
-export interface GlobalProductMetrics {
-  mostStockedCategory?: { name: string; growth?: string };
-  stockAlerts?: { rate?: string; count?: number };
-  compliance?: { rate?: string; status?: "Verified" | "Action Required" | string };
-}
-
-export interface AdminProductsResponse extends PaginatedResponse<GlobalProductSummary> {
-  metrics?: GlobalProductMetrics;
-  categories?: string[];
-}
 
 export interface EmailTemplateSummary {
   id: number;

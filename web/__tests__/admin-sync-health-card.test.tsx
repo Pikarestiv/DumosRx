@@ -36,7 +36,7 @@ describe("SyncHealthCard", () => {
       />,
     );
 
-    expect(screen.getByText(/no access to that store/i)).toBeDefined();
+    expect(screen.getByText(/can't reach this store/i)).toBeDefined();
     expect(screen.getByText(/permission_denied/)).toBeDefined();
   });
 

@@ -15,16 +15,16 @@ export function calculateDiscountPercent(monthlyPrice: number, yearlyPrice: numb
 }
 
 /**
- * Quotes one CSV cell the way `app/admin/products/page.tsx` already does
- * (wrap in double quotes, double any inner quote) so a value containing a
- * comma, quote or newline can't shift the following columns, and neutralises
- * spreadsheet formula injection: Excel/Sheets execute a cell starting with
- * `=`, `+`, `-` or `@`, so those get a leading apostrophe.
+ * Neutralises spreadsheet formula injection: a cell whose first non-blank
+ * character (after any whitespace, line break or BOM) is `=`, `+`, `-`, `@`,
+ * tab or CR gets a leading apostrophe. Shared by every admin CSV/XLSX export.
  */
+export const neutralizeCell = (text: string): string => (/^[\s\uFEFF]*[=+\-@\t\r]/.test(text) ? `'${text}` : text);
+
+/** Quotes one CSV cell (double quotes, inner quotes doubled) after neutralising it. */
 export function escapeCsvCell(value: unknown): string {
   const text = value === null || value === undefined ? "" : String(value);
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return `"${neutralizeCell(text).replace(/"/g, '""')}"`;
 }
 
 export function capitalizeFirstLetter(str: string | undefined | null): string {

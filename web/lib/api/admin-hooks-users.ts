@@ -11,7 +11,7 @@ import type {
   PlatformReferrals,
 } from "@/lib/types/admin";
 
-const buildUsersQuery = (
+export const buildUsersQuery = (
   page: number,
   search: string,
   role: string,
@@ -189,7 +189,11 @@ export const useUpdateUserProfileMutation = () => {
 
 export const useResetUserPasswordMutation = () => {
   return useMutation({
-    mutationFn: (id: string) => webApiClient.request<{ temp_password: string }>(`admin/users/${id}/reset-password`, { method: "POST" }),
+    mutationFn: ({ id, storeId }: { id: string; storeId?: string }) =>
+      webApiClient.request<{ message: string; email?: string; temp_password?: null }>(
+        `admin/users/${id}/reset-password`,
+        storeId ? { method: "POST", body: { store_id: storeId } } : { method: "POST" },
+      ),
   });
 };
 

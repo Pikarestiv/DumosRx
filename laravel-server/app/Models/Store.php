@@ -4,10 +4,13 @@ namespace App\Models;
 
 use App\Casts\JsonList;
 use App\Support\ReservedStoreSlugs;
+use App\Services\Admin\StoreStatus\StoreStatusSnapshotWriter;
+use App\Support\StoreTimezones;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -131,6 +134,16 @@ class Store extends Model
             if (empty($model->id)) {
                 $model->id = (string) Str::uuid();
             }
+            if (blank($model->timezone)) {
+                $model->timezone = StoreTimezones::forCurrency($model->currency);
+            }
+        });
+        static::created(fn (Store $store) => StoreStatusSnapshotWriter::refreshLater($store->id));
+        static::restored(fn (Store $store) => StoreStatusSnapshotWriter::refreshLater($store->id));
+        static::updated(function (Store $store) {
+            if ($store->wasChanged(['status', 'is_demo'])) {
+                StoreStatusSnapshotWriter::refreshLater($store->id);
+            }
         });
 
         // Slug-change cooldown: once every 6 months, otherwise contact
@@ -244,6 +257,12 @@ class Store extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return HasOne<StoreStatusSnapshot, $this> */
+    public function statusSnapshot(): HasOne
+    {
+        return $this->hasOne(StoreStatusSnapshot::class);
     }
 
     /** Scoped by sales.store_id (populated by the client's sync engine on

@@ -1,274 +1,65 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Search,
-  ChevronRight,
-  Loader2,
-  Download,
-  Plus,
-  Filter,
-  ChevronLeft,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { toast } from "sonner";
-import {
-  buildGlobalProductMetricsCsv,
-  downloadCsv,
-} from "@/lib/admin-metrics-export";
-import {
-  useAdminProducts,
-  useStandardizeProductsMutation,
-} from "@/lib/api/admin-hooks";
-import { useDebounce } from "@/hooks/use-debounce";
-import { AdminSkeleton } from "@/components/admin/admin-skeleton";
-import { GlobalProductsMetrics } from "./global-products-metrics";
-import { GlobalProductsTable } from "./global-products-table";
+import { Suspense, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { checkIsSuperAdmin, useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
+import { useAdminCatalogPossibleMatches } from "@/lib/hooks/use-admin-catalog";
+import { CatalogDataPanel } from "./catalog-data-panel";
+import { CatalogSkeleton } from "./catalog-states";
+import { CatalogTab } from "./catalog-tab";
+import { PossibleMatches } from "./possible-matches";
+import { ProductPanel } from "./product-panel";
+import { RecentDecisions } from "./recent-decisions";
+import { useCatalogFilters, type CatalogTab as TabId } from "./use-catalog-filters";
 
-
-
-export default function GlobalProductsManagement() {
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const [isStandardizeConfirmOpen, setIsStandardizeConfirmOpen] = useState(false);
-  const debouncedSearch = useDebounce(search, 500);
-
-  const {
-    data: response,
-    isLoading,
-    error,
-    refetch,
-  } = useAdminProducts(
-    page,
-    debouncedSearch,
-    category === "all" ? "" : category,
-  );
-  const standardizeMutation = useStandardizeProductsMutation();
-
-  const handlePageChange = (newPage: number) => {
-    if (
-      newPage >= 1 &&
-      (response?.meta?.last_page ? newPage <= response.meta.last_page : true)
-    ) {
-      setPage(newPage);
-    }
-  };
-
-  const handleExportMetrics = () => {
-    const metrics = response?.metrics;
-    if (!metrics) {
-      toast.error("Nothing to export yet", {
-        description: "Metrics haven't loaded.",
-      });
-      return;
-    }
-
-    const csv = buildGlobalProductMetricsCsv({
-      totalSkus: productMeta?.total ?? 0,
-      mostStockedCategoryName: metrics.mostStockedCategory?.name ?? "N/A",
-      mostStockedCategoryGrowth: metrics.mostStockedCategory?.growth ?? "0%",
-      stockAlertRate: metrics.stockAlerts?.rate ?? "0%",
-      stockAlertCount: metrics.stockAlerts?.count ?? 0,
-      complianceRate: metrics.compliance?.rate ?? "0%",
-      complianceStatus: metrics.compliance?.status ?? "Unknown",
-    });
-
-    downloadCsv(
-      csv,
-      `global-product-metrics-${new Date().toISOString().slice(0, 10)}.csv`,
-    );
-
-    toast.success("Metrics exported", {
-      description: "Downloaded as CSV.",
-    });
-  };
-
-  const runStandardize = () => {
-    toast.info("Standardization Started", {
-      description: "Scanning catalog for inconsistencies...",
-    });
-    standardizeMutation.mutate(undefined, {
-      onSuccess: (res) => {
-        toast.success("Standardization Complete", {
-          description: res.message,
-        });
-      },
-      onError: (err) => {
-        toast.error("Standardization Failed", {
-          description: err.message,
-        });
-      },
-    });
-  };
-
-  const productList = response?.data || [];
-  const productMeta = response?.meta;
-  const productMetrics = response?.metrics;
-  const productCategories = response?.categories || [];
-
-  if (isLoading && !response) {
-    return <AdminSkeleton />;
-  }
+function CatalogView() {
+  const { filters, family, tab, matchesPage, setMatchesPage, decisionsPage, setDecisionsPage, setTab, searchInput, setSearchInput, setFilters, openFamily } = useCatalogFilters();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const matches = useAdminCatalogPossibleMatches(1, filters.perPage);
+  const counts = matches.data?.counts;
+  const reviewCount = counts ? counts.possible + counts.conflict + counts.unmatched : 0;
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-            Global Products
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1 font-medium">
-            Monitor product catalog and inventory trends platform-wide
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto mt-4 md:mt-0">
-          <Button
-            variant="outline"
-            className="border-2 font-bold dark:bg-slate-900 dark:border-slate-800 w-full sm:w-auto"
-            onClick={handleExportMetrics}
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export Metrics
-          </Button>
-          <Button
-            className="bg-indigo-600 hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-600/20 w-full sm:w-auto"
-            onClick={() => setIsStandardizeConfirmOpen(true)}
-            disabled={standardizeMutation.isPending}
-          >
-            {standardizeMutation.isPending ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Plus className="h-4 w-4 mr-2" />
-            )}
-            Standardize Catalog
-          </Button>
-        </div>
+      <div>
+        <h1 className="text-4xl font-extrabold tracking-tight font-serif text-slate-900 dark:text-white">Global Products</h1>
+        <p className="mt-1 font-medium text-slate-500 dark:text-slate-400">The platform catalog of product families and their variants</p>
       </div>
 
-      <GlobalProductsMetrics productMetrics={productMetrics} />
+      <CatalogDataPanel open={panelOpen} onOpenChange={setPanelOpen} />
 
-      <Card className="border-none shadow-sm overflow-hidden bg-white dark:bg-slate-900">
-        <CardContent className="p-0">
-          <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="relative w-full max-sm max-w-sm group">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-indigo-500 transition-colors" />
-              <Input
-                placeholder="Search global catalog..."
-                className="pl-10 bg-slate-50 dark:bg-slate-800 border-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <div className="flex items-center gap-3">
-              {isLoading && (
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-500 mr-2" />
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="font-bold border-2 capitalize"
-                  >
-                    <Filter className="h-4 w-4 mr-2" />
-                    {category === "all" ? "All Categories" : category}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-56 rounded-2xl p-2 shadow-2xl border-none"
-                >
-                  <DropdownMenuLabel className="font-black text-xs uppercase tracking-widest p-3">
-                    Filter by Category
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-muted/50" />
-                  <DropdownMenuItem
-                    className="rounded-xl font-bold cursor-pointer"
-                    onClick={() => setCategory("all")}
-                  >
-                    All Categories
-                  </DropdownMenuItem>
-                  {productCategories?.map((cat: string) => (
-                    <DropdownMenuItem
-                      key={cat}
-                      className="rounded-xl font-bold cursor-pointer capitalize"
-                      onClick={() => setCategory(cat)}
-                    >
-                      {cat}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <div className="h-8 w-px bg-slate-200 dark:bg-slate-800 mx-1 hidden md:block" />
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-                Global Catalog: {productMeta?.total || 0} SKUs
-              </p>
-            </div>
-          </div>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as TabId)}>
+        <TabsList>
+          <TabsTrigger value="catalog">Catalog</TabsTrigger>
+          <TabsTrigger value="matches">
+            Possible matches
+            {reviewCount > 0 && <Badge className="ml-2">{reviewCount}</Badge>}
+          </TabsTrigger>
+          <TabsTrigger value="decisions">Recent decisions</TabsTrigger>
+        </TabsList>
+        <TabsContent value="catalog">
+          <CatalogTab filters={filters} searchInput={searchInput} onSearchChange={setSearchInput} onFilters={setFilters} onOpen={openFamily} onOpenPanel={() => setPanelOpen(true)} />
+        </TabsContent>
+        <TabsContent value="matches">
+          <PossibleMatches page={matchesPage} onPage={setMatchesPage} perPage={filters.perPage} onPerPage={(perPage) => setFilters({ perPage })} />
+        </TabsContent>
+        <TabsContent value="decisions">
+          <RecentDecisions page={decisionsPage} onPage={setDecisionsPage} perPage={filters.perPage} onPerPage={(perPage) => setFilters({ perPage })} />
+        </TabsContent>
+      </Tabs>
 
-          <div className="overflow-x-auto min-h-[400px]">
-            <GlobalProductsTable
-              productList={productList}
-              isLoading={isLoading}
-              error={error}
-              refetch={() => void refetch()}
-            />
-          </div>
-
-          {productMeta && productMeta.last_page > 1 && (
-            <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/30">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-                Page {productMeta.current_page} of {productMeta.last_page}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={productMeta.current_page === 1}
-                  onClick={() => handlePageChange(productMeta.current_page - 1)}
-                  className="h-8 border-2 font-black text-xs uppercase tracking-tighter"
-                >
-                  <ChevronLeft className="h-4 w-4 mr-1" />
-                  Prev
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={productMeta.current_page === productMeta.last_page}
-                  onClick={() => handlePageChange(productMeta.current_page + 1)}
-                  className="h-8 border-2 font-black text-xs uppercase tracking-tighter"
-                >
-                  Next
-                  <ChevronRight className="h-4 w-4 ml-1" />
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <ConfirmDialog
-        open={isStandardizeConfirmOpen}
-        onOpenChange={setIsStandardizeConfirmOpen}
-        title="Standardize the entire platform catalog?"
-        description={`This rewrites product records across every store on the platform${
-          productMeta?.total ? ` (${productMeta.total} catalog entries)` : ""
-        }, not just the ones shown here. It runs immediately and cannot be undone.`}
-        confirmLabel="Standardize catalog"
-        onConfirm={runStandardize}
-      />
+      {family && <ProductPanel familyId={family} onClose={() => openFamily(null)} onOpenFamily={openFamily} />}
     </div>
+  );
+}
+
+export default function GlobalProductsCatalogPage() {
+  const user = useAdminAuthStore((state) => state.user);
+  if (!checkIsSuperAdmin(user?.role)) return null;
+  return (
+    <Suspense fallback={<CatalogSkeleton />}>
+      <CatalogView />
+    </Suspense>
   );
 }

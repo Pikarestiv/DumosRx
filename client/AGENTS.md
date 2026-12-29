@@ -1274,7 +1274,9 @@ times.
   count and version, or any field value at all.**
 - **`queue_state`** (`sync-engine/queue-state.ts`): queue depth plus, for each
   stuck row, the table, record id, attempt count and a canonicalised reason.
-  The cap is `LIMIT ?` **in the SQL**, not a `.slice()` after the fact. It also
+  The cap is `LIMIT ?` **in the SQL**, not a `.slice()` after the fact, and
+  `stuck_count` is a separate `COUNT(*)` over every row past the retry ceiling
+  so the server can show the true total past 50 (A-517). It also
   carries `oldest_queued_seconds` (from the `MIN(created_at)` the depth query
   was already free to compute) and `delivered_ages`, the histogram
   `markSynced()` fills from each accepted row's age. `drainDeliveredAges()`

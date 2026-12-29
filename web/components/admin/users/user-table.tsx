@@ -34,6 +34,8 @@ import {
 import type { AdminUser } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { adminUserDetailPath } from "@/lib/admin-routes";
+import { ADMIN_ROW_MENU_PLACEMENT } from "@/lib/admin/row-menu-placement";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { useAdminAuthStore, checkHasPermission, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
 
 interface UserTableProps {
@@ -94,7 +96,7 @@ export function UserTable({
           <TableHead className="font-bold text-[10px] uppercase text-slate-400 pl-6 h-12">User Profile</TableHead>
           <TableHead className="font-bold text-[10px] uppercase text-slate-400 h-12">System Role</TableHead>
           <TableHead className="font-bold text-[10px] uppercase text-slate-400 h-12">Parent Store</TableHead>
-          <TableHead className="font-bold text-[10px] uppercase text-slate-400 text-center h-12">Last Active</TableHead>
+          <TableHead className="font-bold text-[10px] uppercase text-slate-400 text-center h-12">Last signed in</TableHead>
           <TableHead className="font-bold text-[10px] uppercase text-slate-400 text-center h-12">Status</TableHead>
           <TableHead className="w-[80px] h-12"></TableHead>
         </TableRow>
@@ -154,8 +156,8 @@ export function UserTable({
             </TableCell>
             <TableCell className="text-center">
                 <div className="flex flex-col items-center">
-                    <span className={`text-xs font-black ${user.lastActive === 'Active Now' ? 'text-green-500' : 'text-slate-500'}`}>{user.lastActive}</span>
-                    <span className="text-[9px] text-slate-400 uppercase tracking-widest font-medium">{user.joinedAt}</span>
+                    <span className="text-xs font-black text-slate-500">{user.lastActive}</span>
+                    <span className="text-[9px] text-slate-400 font-medium">Joined {formatDateSafe(user.created_at, "dd/MM/yyyy HH:mm", user.joinedAt ?? "N/A")}</span>
                 </div>
             </TableCell>
             <TableCell className="text-center">
@@ -178,7 +180,7 @@ export function UserTable({
                     <MoreVertical className="h-4 w-4 text-slate-400" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60 p-2 rounded-2xl shadow-xl border-slate-200 dark:border-slate-800">
+                <DropdownMenuContent align="end" {...ADMIN_ROW_MENU_PLACEMENT} className="w-60 p-2 rounded-2xl shadow-xl border-slate-200 dark:border-slate-800">
                   <DropdownMenuLabel className="text-[10px] uppercase tracking-widest text-slate-400 px-3 py-2">User Actions</DropdownMenuLabel>
                   <DropdownMenuItem 
                     className="rounded-xl px-3 py-2.5 cursor-pointer gap-3 font-bold"

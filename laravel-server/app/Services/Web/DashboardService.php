@@ -180,21 +180,17 @@ class DashboardService
                     ];
                 });
 
-            // Recent Activities. Unlike products/sales, activity_logs.store_id
-            // is never actually written by any of the ~20 ActivityLog::create()
-            // call sites (only a one-time historical backfill populated it),
-            // so scoping by store_id alone would leave this permanently
-            // empty. Staff activity is scoped reliably via storeStaffIds
-            // instead (user_id is always set); store_id is included too so a
-            // future write that does set it still gets picked up.
             $recentActivities = ActivityLog::where(function ($q) use ($storeId, $storeStaffIds) {
                 $q->where('store_id', $storeId)->orWhereIn('user_id', $storeStaffIds);
             })
                 ->where('action', '!=', 'CLIENT_API_ERROR')
-                ->with('user')
+                ->withoutAdminOnlyActions()
+                ->visibleToCurrentOperator()
+                ->with('user:id,first_name,last_name')
                 ->orderBy('created_at', 'desc')
                 ->limit(20)
-                ->get();
+                ->get()
+                ->map->toStoreActivityRow();
 
             return [
                 'id' => $store->id,

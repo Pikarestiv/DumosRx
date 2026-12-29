@@ -15,6 +15,7 @@ export interface ActivatePlanInput {
   rebateReason?: string;
   awardReferralReward: boolean;
   start: PlanStart;
+  paymentMethod?: string;
 }
 
 export interface PlanScheduleEntry {

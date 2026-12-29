@@ -104,25 +104,43 @@ divergence.
 
 ## What the operator sees
 
-Both agreement panels render one `<table>` per device, dense, with
-`tabular-nums` so the two sides line up digit-for-digit. The table panel's
-columns are `Table | Device | Cloud | Diff | Status`; the stock panel is
-transposed — `Units | Batches | Value` across, `Device / Cloud / Diff` down —
-so the device's figure sits directly above the cloud's. Design rationale and
-the layout rules live in `web/AGENTS.md`, "The agreement rows are tables, not
-sentences".
+Since 2026-12-25 the store page Sync tab shows **one row per device** in its
+Devices card, built from `GET admin/stores/{id}/sync-devices`, which merges the
+queue, stock and table reports and classifies each device with the same
+function as the tab badge. The Records column words the table verdict ("Match",
+"1 sale behind", "2 tables differ", "Old report" for a stale or copy-less
+report, "After it sends" while the device has stuck changes); the ⌄ panel shows
+`sales`, `sale_items` (labelled "Sale lines": a row count, not quantity sold)
+and `stock_movements` side by side with the stock figures, plus any table that
+doesn't agree. Layout and wording rules live in `web/AGENTS.md`, "Store Sync
+tab: one row per device".
 
-Two properties matter for reading one correctly:
+Three properties matter for reading one correctly:
 
-- **The `Diff` row or column is only drawn for a device we can currently
-  compare.** A stale snapshot or a device with no local copy still shows its
-  frozen Device and Cloud figures, with a badge saying which it is, but nothing
-  subtracts them — a difference computed against a till that holds no copy of
-  the store is the A-249/A-252 false alarm.
-- **Every device header says how old its reading is** ("Reported 3 h ago · 17/11/2026 14:12", the exact time beside it per the timestamps rule). From six hours the age turns amber, and a device that disagrees on an old reading carries a line saying it has probably caught up since. The snapshot itself is still frozen until the device next reports; the age is what tells a reader whether to trust it. The same header is used by the stock agreement and queue-state panels.
-- **Every state carries a word, not just a colour**: `Still syncing`,
-  `Catching up`, `Disagrees`, `Same rows, other edits` (with the signed version
-  sum beneath), and `N queued` where the queue is what explains the drift.
+- **Nothing is subtracted for a device we can't compare.** A stale snapshot or
+  a device with no local copy reads "Old report" in Records and Stock; a
+  difference computed against a till that holds no copy of the store is the
+  A-249/A-252 false alarm.
+- **The records and stock reports are frozen at different moments.** When they
+  are more than an hour apart the compare panel states both times, so nobody
+  subtracts figures taken at different times (A-274). Last report shows the
+  newest of the three reports, with the exact time in the tooltip.
+- **Every state carries a word, not just a colour.**
+
+**The store-level verdict comes from the server (2026-12-24).** The Sync tab
+badge and the Store Details "Sync Health" field both render
+`operational_metrics.sync_state` from `StoreStatus/SyncStateResolver`, which
+merges each device's queue, stock and table reports. A stuck device (any
+`stuck_count`) is red and its records and stock read "after it sends" instead
+of being compared. Stock is red only when the value is off by more than 1% of
+the larger of the cloud and device values; any other stock difference, and any
+`diverged` table, is amber. A device silent for 14 days drops out of the badge
+(its unsent queue is still counted). The payload carries
+`table_check_blind_spot: true` because this digest cannot see a quantity-only
+`stock_batches` change: "records agree" beside a stock difference is expected,
+and the stock check is the one that sees it. Thresholds live in
+`laravel-server/config/store_status.php`; the rules in laravel-server/AGENTS.md,
+"Store status and sync state (one function)".
 
 ## The four verdicts, and why a naive version delta was wrong
 

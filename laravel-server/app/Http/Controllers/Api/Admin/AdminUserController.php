@@ -7,6 +7,7 @@ use App\Services\Admin\AdminPlanScheduleService;
 use App\Services\Admin\AdminUserDeviceService;
 use App\Services\Admin\AdminUserService;
 use App\Services\Admin\Filters\UserListFilters;
+use App\Services\Admin\ManualPlanActivation;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
@@ -239,7 +240,7 @@ class AdminUserController extends AdminBaseController
     #[OA\Post(
         path: '/admin/users/{id}/activate-plan',
         summary: 'Manually activate a paid subscription for a user (e.g. after a bank transfer)',
-        description: 'For payments settled outside the automated checkout flow. Creates a non-trial active Subscription and a matching PaymentTransaction (provider=bank_transfer) so it appears in billing history and platform revenue reporting.',
+        description: 'For payments settled outside the automated checkout flow. Creates a non-trial active Subscription running from now to the later of now and the current paid-to date plus the cycle (paid days carry over, also when the plan changes), expires the previous active rows, and records a PaymentTransaction (provider=bank_transfer) so it appears in billing history and platform revenue reporting.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', description: 'User ID', required: true, schema: new OA\Schema(type: 'string'))],
@@ -248,12 +249,13 @@ class AdminUserController extends AdminBaseController
             properties: [
                 new OA\Property(property: 'plan', type: 'string', enum: ['starter', 'pro', 'enterprise']),
                 new OA\Property(property: 'billing_cycle', type: 'string', enum: ['monthly', 'yearly']),
-                new OA\Property(property: 'amount', type: 'number', description: 'Amount paid, in naira'),
+                new OA\Property(property: 'amount', type: 'number', description: "Amount paid, more than 0, recorded in the store's currency"),
                 new OA\Property(property: 'reference', type: 'string', nullable: true, description: 'Bank reference/note for the transfer'),
                 new OA\Property(property: 'award_referral_reward', type: 'boolean', nullable: true, description: "super_admin only. Award the owner's referrer the standard referral reward on `amount` (see ReferralRewardService). Defaults to false."),
                 new OA\Property(property: 'start', type: 'string', enum: ['now', 'after_current'], nullable: true, description: '`now` (default) replaces the current subscription immediately. `after_current` queues the plan to start when the current subscription (trial or paid) ends, keeping its remaining time. 422 when there is no current subscription, or a plan is already queued.'),
                 new OA\Property(property: 'rebate_amount', type: 'number', nullable: true, description: 'Rebate/discount given on top of the cash in `amount`, in naira. Stored on the payment only: revenue and the referral reward stay on `amount`. 0 or omitted means no rebate.'),
                 new OA\Property(property: 'rebate_reason', type: 'string', maxLength: 120, nullable: true, description: 'Required when rebate_amount > 0; 422 when sent without a positive rebate_amount.'),
+                new OA\Property(property: 'payment_method', type: 'string', nullable: true, enum: ['transfer', 'cash', 'card_pos', 'mobile_money', 'other'], description: 'How they paid, stored in the payment metadata. Omitted by older admin bundles.'),
             ],
         )),
         responses: [
@@ -272,11 +274,12 @@ class AdminUserController extends AdminBaseController
         $validated = $request->validate([
             'plan' => 'required|string|in:starter,pro,enterprise',
             'billing_cycle' => 'required|string|in:monthly,yearly',
-            'amount' => 'required|numeric|min:0',
+            'amount' => 'required|numeric|gt:0|max:9999999999.99',
             'reference' => 'nullable|string|max:255',
             'award_referral_reward' => 'sometimes|boolean',
             'start' => 'sometimes|nullable|string|in:now,after_current',
             ...AdminPlanScheduleService::REBATE_RULES,
+            'payment_method' => 'nullable|string|in:'.implode(',', array_keys(ManualPlanActivation::PAYMENT_METHODS)),
         ]);
         $rebate = app(AdminPlanScheduleService::class)->normalizeRebate($validated);
 
@@ -286,7 +289,7 @@ class AdminUserController extends AdminBaseController
         }
 
         return $this->withErrorResponse('Activate User Plan', 'Failed to activate plan', function () use ($id, $validated, $awardReferralReward, $rebate) {
-            $this->adminUserService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['start'] ?? 'now', $rebate);
+            $this->adminUserService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['payment_method'] ?? null, $validated['start'] ?? 'now', $rebate);
 
             return response()->json(['message' => 'Plan activated successfully']);
         }, withReason: true);
@@ -463,28 +466,33 @@ class AdminUserController extends AdminBaseController
 
     #[OA\Post(
         path: '/admin/users/{id}/reset-password',
-        summary: "Force-reset a user's password to a temporary one",
-        description: 'Returns the temp password in the response; surface it to the admin so they can relay it out-of-band.',
+        summary: 'Email a user a link to choose a new password',
+        description: 'Reuses the forgot-password reset token (60 minutes). The current password keeps working until the link is used. temp_password is always null and kept only for older admin bundles. store_id (optional, one of the target\'s stores) is the store the audit row lands on; without it, the oldest owned store.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(properties: [new OA\Property(property: 'store_id', type: 'string', nullable: true)])),
         responses: [
             new OA\Response(response: 200, description: 'Reset', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'message', type: 'string'),
-                new OA\Property(property: 'temp_password', type: 'string'),
+                new OA\Property(property: 'email', type: 'string', format: 'email'),
+                new OA\Property(property: 'temp_password', type: 'string', nullable: true),
             ])),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the reset_user_passwords permission'),
+            new OA\Response(response: 422, description: 'The user has no email address, or store_id is not one of their stores', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
+            new OA\Response(response: 429, description: 'Rate limited: 5 per minute per admin (throttle:admin-password-reset)'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
     public function forcePasswordReset(Request $request, $id)
     {
-        return $this->withErrorResponse('Force Reset', 'Failed to force password reset', function () use ($id) {
-            $result = $this->adminUserService->forcePasswordReset($id);
+        return $this->withErrorResponse('Force Reset', 'Failed to force password reset', function () use ($request, $id) {
+            $result = $this->adminUserService->forcePasswordReset($id, $request->validate(['store_id' => ['nullable', 'string']])['store_id'] ?? null);
 
             return response()->json([
-                'message' => 'Password reset forced successfully',
-                'temp_password' => $result['temp_password'],
+                'message' => "Reset link sent to {$result['email']}",
+                'email' => $result['email'],
+                'temp_password' => null,
             ]);
         });
     }

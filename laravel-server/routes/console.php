@@ -26,8 +26,11 @@ Schedule::command('inventory-units:settle')->everyFiveMinutes()->withoutOverlapp
 Schedule::command('inventory-units:sold-twice-summary')->dailyAt('21:30')->timezone('Africa/Lagos')->withoutOverlapping();
 Schedule::command('subscriptions:activate-scheduled')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('subscriptions:expire')->dailyAt('02:00');
+Schedule::command('stores:refresh-status --stale-minutes=55')->hourly()->withoutOverlapping(50);
 Schedule::command('subscriptions:remind')->dailyAt('10:00')->timezone('Africa/Lagos')->withoutOverlapping();
 Schedule::command('sync:prune-failures')->dailyAt('03:30');
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('04:00');
 Schedule::command('product-images:prune-orphans')->dailyAt('04:30');
 Schedule::command('backups:database')->dailyAt('23:00')->timezone('Africa/Lagos')->withoutOverlapping();
+Schedule::command('catalog:refresh')->everyFifteenMinutes()->withoutOverlapping()->when(fn () => config('catalog.refresh_enabled'));
+Schedule::command('catalog:refresh --reconcile')->dailyAt('02:30')->withoutOverlapping()->when(fn () => config('catalog.refresh_enabled'));

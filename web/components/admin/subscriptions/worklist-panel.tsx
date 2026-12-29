@@ -97,6 +97,7 @@ export function WorklistPanel({ bucket, days, canGrantTrials, canNotify }: Workl
         onOpenChange={(open) => !open && setPlanTarget(null)}
         targetName={planTarget?.owner_name}
         target={planTarget ? { kind: "users", id: planTarget.user_id } : null}
+        currency={planTarget?.store_currency}
         isPending={activatePlan.isPending}
         onConfirm={(input) => {
           if (!planTarget) return;

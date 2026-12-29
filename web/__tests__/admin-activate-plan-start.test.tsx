@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
 import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-plan-dialog";
-import { useStoreActions } from "@/hooks/use-store-actions";
+import { useActivatePlanMutation } from "@/lib/api/admin-hooks-store-lifecycle";
 import type { AdminPlanSchedule } from "@/lib/api/admin-hooks-plan-schedule";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
@@ -27,13 +26,17 @@ const store = { id: "s1", name: "Kemi Pharmacy" } as AdminStoreSummary;
 const trialEndingIso = "2027-01-10T14:30:00+00:00";
 
 function StoreActivatePlan() {
-  const actions = useStoreActions(() => {});
-  const { setSelectedStore, setIsActivatePlanDialogOpen } = actions.handlers;
-  useEffect(() => {
-    setSelectedStore(store);
-    setIsActivatePlanDialogOpen(true);
-  }, [setSelectedStore, setIsActivatePlanDialogOpen]);
-  return <StoreDialogHost {...actions.dialogHost} />;
+  const activate = useActivatePlanMutation();
+  return (
+    <SharedActivatePlanDialog
+      open
+      onOpenChange={() => {}}
+      targetName={store.name}
+      target={{ kind: "stores", id: store.id }}
+      onConfirm={(input) => activate.mutate({ id: store.id, ...input })}
+      isPending={activate.isPending}
+    />
+  );
 }
 
 function renderDialog(schedule: AdminPlanSchedule) {

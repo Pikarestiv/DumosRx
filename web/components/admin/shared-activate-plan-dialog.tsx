@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { currencySymbol } from "@/lib/utils/currency";
 import { ActivatePlanReferralReward } from "@/components/admin/activate-plan-referral-reward";
 import { ActivatePlanStartField } from "@/components/admin/activate-plan-start-field";
 import { ActivatePlanRebateFields, checkRebate } from "@/components/admin/activate-plan-rebate-fields";
@@ -33,6 +34,7 @@ interface SharedActivatePlanDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   targetName?: string;
+  currency?: string | null;
   target?: PlanTarget | null;
   onConfirm: (input: ActivatePlanInput) => void;
   isPending: boolean;
@@ -42,6 +44,7 @@ export function SharedActivatePlanDialog({
   open,
   onOpenChange,
   targetName,
+  currency,
   target = null,
   onConfirm,
   isPending,
@@ -74,7 +77,7 @@ export function SharedActivatePlanDialog({
   const isAlreadyScheduled = !!schedule.data?.scheduled;
 
   const amountValue = Number(amount);
-  const isAmountValid = amount.trim() !== "" && !Number.isNaN(amountValue) && amountValue >= 0;
+  const isAmountValid = amount.trim() !== "" && !Number.isNaN(amountValue) && amountValue > 0;
   const rebateCheck = checkRebate(rebate, rebateReason);
   const canConfirm = isAmountValid && rebateCheck.valid && !isAlreadyScheduled && !schedule.isLoading;
 
@@ -141,7 +144,7 @@ export function SharedActivatePlanDialog({
             />
           )}
           <div className="grid gap-3">
-            <Label>Amount Paid (₦)</Label>
+            <Label>Amount Paid ({currencySymbol(currency)})</Label>
             <Input
               type="number"
               step="any"

@@ -83,12 +83,55 @@ export interface AdminStoreOperationalMetrics {
     movements_last_window: number;
     audits: number;
     audits_last_window: number;
+    adjustments?: number;
+    adjustments_last_window?: number;
   };
   last_active_at: string | null;
   last_active_human: string;
   last_active_by: string | null;
   activity_last_window: number;
+  /** @deprecated */
   sync_health: string;
+  sync_state?: AdminStoreSyncState;
+}
+
+export type AdminStoreSyncTone = "red" | "amber" | "neutral" | "green";
+
+export interface AdminStoreSyncState {
+  level: string;
+  tone: AdminStoreSyncTone;
+  label: string;
+  badge: string | null;
+  counts: Record<string, number>;
+  contact_at: string | null;
+  last_sync_at: string | null;
+  table_check_blind_spot: boolean;
+}
+
+export interface AdminStoreOperatingStatus {
+  key: "sync_failing" | "offline" | "setting_up" | "quiet" | "selling";
+  label: string;
+  contact_at: string | null;
+  last_sale_at: string | null;
+  stuck_changes: number;
+  computed_at: string;
+}
+
+export interface AdminStoreOverviewFigure {
+  count: number;
+  amount?: number;
+}
+
+export interface AdminStoreOverview {
+  timezone: string;
+  as_of: string | null;
+  today: AdminStoreOverviewFigure;
+  last_30: AdminStoreOverviewFigure & { average?: number | null };
+  all_time: AdminStoreOverviewFigure & { first_sale_at: string | null };
+  stock_at_cost?: number;
+  daily: Array<{ date: string; count: number }>;
+  monthly: Array<{ month: string; count: number }>;
+  count_change_pct: number | null;
 }
 
 export interface AdminStoreDetail {
@@ -111,8 +154,21 @@ export interface AdminStoreDetail {
   created_at: string | null;
   revenue?: string;
   owner: AdminStoreDetailOwner | null;
+  owner_whatsapp?: string | null;
   subscription: AdminStoreDetailSubscription | null;
   on_trial?: boolean;
+  plan_summary?: {
+    name: string;
+    state: string;
+    is_trial: boolean;
+    ends_at: string | null;
+    paid_to?: string | null;
+    billing_cycle?: "monthly" | "yearly" | null;
+  };
+  support_access?: { count: number; includes_viewer: boolean };
+  billing_summary?: { paid_by_currency: Record<string, number> | []; payments_count: number };
+  registered_at?: string | null;
+  owner_store_count?: number;
   account_manager: { id: string; name: string; email: string } | null;
   account_manager_is_explicit: boolean;
   sync: {
@@ -173,6 +229,8 @@ export interface AdminStoreDetail {
    * figures, which only super_admin may see. */
   business_metrics?: AdminStoreBusinessMetrics;
   operational_metrics: AdminStoreOperationalMetrics;
+  operating_status?: AdminStoreOperatingStatus;
+  overview?: AdminStoreOverview;
   recent_transactions?: AdminBillingTransaction[];
   recent_activity: AdminStoreDetailActivity[];
 }

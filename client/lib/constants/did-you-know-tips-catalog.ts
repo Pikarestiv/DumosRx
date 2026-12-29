@@ -217,7 +217,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "instant-till-relink",
     title: "Link a device in seconds with a single-use code",
     description:
-      "The owner taps Link a new device in Settings > Security for a one-time code. No passwords shared.",
+      "The owner taps Link a new device in Settings > Security for a one-time code that signs an already-set-up till back in.",
     permission: "manage_staff",
     href: "/settings/security",
     actionLabel: "Open Security",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   useArchiveStoreMutation,
@@ -7,17 +7,14 @@ import {
 } from "@/lib/api/admin-hooks-stores";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
-/** Wiring for the super-admin-only archive / restore / permanent-delete
- * actions on the Store Fleet page: which store each dialog is aimed at, the
- * mutations behind them, and the toasts. Kept out of the page component,
- * which already owns suspend, demo, trial, plan and impersonation state. */
-export function useStoreDeletionActions(onChanged: () => void) {
+export function useStoreDeletionActions(onChanged: () => void, onPurged: () => void = onChanged) {
   const [archiveTarget, setArchiveTarget] = useState<AdminStoreSummary | null>(null);
   const [purgeTarget, setPurgeTarget] = useState<AdminStoreSummary | null>(null);
 
   const archiveMutation = useArchiveStoreMutation();
   const restoreMutation = useRestoreStoreMutation();
   const purgeMutation = usePurgeStoreMutation();
+  const purgeInFlight = useRef(false);
 
   const fail = (message: string) => (err: Error) =>
     toast.error("Action Failed", { description: err.message || message });
@@ -41,7 +38,8 @@ export function useStoreDeletionActions(onChanged: () => void) {
   };
 
   const confirmPurge = (confirmation: string) => {
-    if (!purgeTarget) return;
+    if (!purgeTarget || purgeInFlight.current) return;
+    purgeInFlight.current = true;
 
     purgeMutation.mutate(
       { id: purgeTarget.id, confirmation },
@@ -51,9 +49,12 @@ export function useStoreDeletionActions(onChanged: () => void) {
             description: `${purgeTarget.name} and all of its records were permanently removed.`,
           });
           setPurgeTarget(null);
-          onChanged();
+          onPurged();
         },
         onError: fail("Failed to permanently delete store."),
+        onSettled: () => {
+          purgeInFlight.current = false;
+        },
       },
     );
   };

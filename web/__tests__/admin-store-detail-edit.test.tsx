@@ -28,7 +28,7 @@ vi.mock("sonner", () => ({
 }));
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StoreOwnerCard, StoreProfileCard } from "@/components/admin/stores/details/store-detail-sections";
+import { StoreProfileSection } from "@/components/admin/stores/details/store-profile-section";
 import type { AdminStoreDetail } from "@/lib/types/admin";
 
 function makeStore(overrides: Partial<AdminStoreDetail> = {}): AdminStoreDetail {
@@ -135,31 +135,29 @@ function renderCards(store = makeStore()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <StoreProfileCard store={store} />
-      <StoreOwnerCard store={store} />
+      <StoreProfileSection store={store} />
     </QueryClientProvider>,
   );
 }
 
-describe("Admin Store Details Profile & Owner Editing", () => {
+describe("Store details section editing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     viewerRole.value = "super_admin";
     requestMock.mockResolvedValue({});
   });
 
-  it("hides Edit Profile and Edit Owner controls for non-super-admin viewers", () => {
+  it("hides Edit from non-super-admin viewers", () => {
     viewerRole.value = "platform_admin";
     renderCards();
 
-    expect(screen.queryByRole("button", { name: /edit profile/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /edit owner/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /edit/i })).toBeNull();
   });
 
   it("lets a super_admin edit Store Profile sending only changed fields via PUT admin/stores/{id}", async () => {
     renderCards();
 
-    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText(/store name/i), { target: { value: "Bistro Central" } });
     fireEvent.change(screen.getByLabelText(/^location$/i), { target: { value: "Douala" } });
     fireEvent.change(screen.getByLabelText(/vat/i), { target: { value: "19.25" } });
@@ -177,31 +175,10 @@ describe("Admin Store Details Profile & Owner Editing", () => {
     );
   });
 
-  it("lets a super_admin edit Owner Account without exposing or sending role via PUT admin/users/{id}", async () => {
-    renderCards();
-
-    fireEvent.click(screen.getByRole("button", { name: /edit owner/i }));
-    expect(screen.queryByLabelText(/^role$/i)).toBeNull();
-
-    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "Adaobi" } });
-    fireEvent.change(screen.getByLabelText(/^phone$/i), { target: { value: "08077776666" } });
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    await waitFor(() =>
-      expect(requestMock).toHaveBeenCalledWith("admin/users/owner-1", {
-        method: "PUT",
-        body: {
-          first_name: "Adaobi",
-          phone: "08077776666",
-        },
-      }),
-    );
-  });
-
   it("allows editing other profile fields when legacy store_type is retail", async () => {
     renderCards(makeStore({ store_type: "retail" }));
 
-    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText(/store name/i), { target: { value: "Updated Retail Store" } });
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
 

@@ -1,8 +1,47 @@
 # Admin impersonation handoff
 
-The Store Fleet row action that signs a super admin into the app as a store
-owner. Implemented by `web/hooks/use-store-impersonation.ts`; the server
+The store menu's "Use as this store" item (list row, phone sheet and the store
+page's Actions menu; formerly "Impersonate (Admin)") that signs an admin
+holding `impersonate_store` into the app as a store owner. It asks first
+("Use the app as {store}?", which says the admin's name goes in the activity
+log). Implemented by `web/hooks/use-store-impersonation.ts`; the server
 side is `POST /admin/stores/{id}/impersonate` plus `AuthHandoffController`.
+
+## Audit rows (A-504)
+
+`POST /admin/stores/{id}/impersonate` writes `ADMIN_IMPERSONATION` with the
+admin in `user_id`, the store in `store_id` and `properties.owner_id`, so it
+shows in that store's activity (Store Details and the store-filtered Activity
+Log) with the admin as actor. `POST /admin/restore-session` writes
+`ADMIN_IMPERSONATION_END` against the store of that admin's latest
+`ADMIN_IMPERSONATION` row (null if none). These rows, and
+`ACCOUNT_SUSPENSION`/`ACCOUNT_UNSUSPENSION`, are listed in
+`ActivityLog::ADMIN_ONLY_ACTIONS` and kept away from the store: the device
+`audit_logs` pull, `/dashboard/summary`, the store Activity log (`GET /logs`)
+and the non-super-admin `GET /alerts` all apply
+`withoutAdminOnlyActions()` (DEC-058, owner decision pending). The admin store
+activity still shows them. The dashboard also applies
+`visibleToCurrentOperator()` and serialises each actor as names only
+(`ActivityLog::toStoreActivityRow()`), never the user record.
+
+Since Phase 6 (O11) the admin-issued sign-in rows are admin-only too:
+`ADMIN_ONBOARDING_LINK_ISSUED`, `ADMIN_ONBOARDING_LINK_USED`,
+`ADMIN_DEMO_LINK_ISSUED`, `ADMIN_DEMO_LINK_USED` and
+`TILL_RELINK_CODE_ISSUED_BY_ADMIN` (whose description carries the admin's
+email, which the store's dashboard used to show). The store's own
+`TILL_RELINK_CODE_ISSUED` and `TILL_RELINKED` stay visible.
+
+**Redemption is logged.** `DemoLinkService::consume` writes
+`ADMIN_DEMO_LINK_USED` or `ADMIN_ONBOARDING_LINK_USED` after minting the
+token: `user_id` = the owner signed in, `store_id`, `ip_address`,
+`user_agent` and `properties {issued_by, device_id}` (the token's device id,
+generated when the browser sent none). `issued_by` is the admin id cached
+with the onboarding key, or for a demo link the latest
+`ADMIN_DEMO_LINK_ISSUED` row's admin (a demo key is reusable, so this is who
+last handed it out, not necessarily who sent this copy). It is null for an
+onboarding key cached before the change. Expired, spent and unknown keys
+write nothing, and no row ever holds the key. Every demo-link click adds a
+row, like the token it mints.
 
 ## Environment mismatch challenge
 
@@ -56,15 +95,19 @@ shared.) Anyone who opens it lands in the app as
 the demo store's owner. Security is deliberately relaxed here: demo stores hold
 no real business data, so the link is reusable and never expires.
 
-- **Admin side.** Store Fleet row menu, "Copy Demo Link" / "Regenerate Demo
-  Link" (`web/hooks/use-store-demo-link.ts`), visible for demo stores to
-  holders of `impersonate_store`. `POST /admin/stores/{id}/demo-link` creates
+- **Admin side.** The store menu's "Help them sign in" dialog offers "Demo
+  link" on a test store ("Show demo link", and "Make a new demo link" behind a
+  confirm; `web/hooks/use-help-sign-in.ts`), to holders of
+  `impersonate_store`. The route carries `throttle:admin-demo-link` (10 a
+  minute per signed-in admin, `AppServiceProvider`), because every call writes
+  an audit row. `POST /admin/stores/{id}/demo-link` creates
   `stores.demo_access_key` (48 random characters) on first call and returns
   the same key afterwards; `{ regenerate: true }` rotates it. A non-demo store
-  gets a 422. Every issue or rotation writes an `ADMIN_DEMO_LINK_ISSUED`
-  activity log row. The impersonation environment-mismatch check is shared
-  (`web/lib/app-url-environment.ts`); for a demo link it only turns the toast
-  into a warning, because a mismatched link fails harmlessly (the key does not
+  gets a 422. Every call (first issue, a copy of the existing key, or a
+  rotation) writes an `ADMIN_DEMO_LINK_ISSUED` activity log row with the admin
+  and the store; the description says issued, copied or regenerated and never
+  holds the key. The impersonation environment-mismatch check is shared
+  (`web/lib/app-url-environment.ts`); it only adds a warning to the dialog, because a mismatched link fails harmlessly (the key does not
   exist on the other server).
 - **Permanent key vs the 60 s handoff code.** The handoff code wraps an
   existing token and is single-use. The demo key is a standing credential in
@@ -76,7 +119,7 @@ no real business data, so the link is reusable and never expires.
 - **The key lives in the fragment** for the same reason as the handoff codes:
   it is never sent to the app's server, its access logs, or a `Referer`
   header. `/start` strips it from the address bar before the network call.
-- **Revocation** is either "Regenerate Demo Link" (old links 404 at once) or
+- **Revocation** is either "Make a new demo link" (old links 404 at once) or
   unticking demo on the store (the key is deleted, so every link 404s and
   stays dead if the flag is turned back on; copy a fresh link). Unknown
   key, non-demo store and ownerless store all answer the same 404 so the
@@ -86,7 +129,7 @@ no real business data, so the link is reusable and never expires.
   `PushPayloadNormalizer::STORE_SYNC_FORBIDDEN_FIELDS`.
 - **Memorable slug links (non-production only, 2026-12-29).** A demo store
   can also carry `stores.demo_slug`, so `{app}/start/demo-pharmacy` signs in
-  like the key link. Store Fleet row menu, "Set Memorable Demo Link"
+  like the key link. The store menu's "Memorable demo link"
   (hidden while the panel talks to the production API), posts `{ slug }` to
   the same `POST /admin/stores/{id}/demo-link`; an empty slug clears it.
   Slugs are 3-40 lowercase letters, digits and single inner hyphens, unique
@@ -135,20 +178,24 @@ password and PIN), then an admin sends a link that signs the client straight
 into their store. Because it is a real account the link is short-lived and
 single-use.
 
-- **Admin side.** Store Fleet row menu, "Generate One-Time Sign-in Link
-  (30 min)", for non-demo stores, to holders of `impersonate_store`
-  (`useStoreDemoLink().copyOnboardingLink` in `web/hooks/use-store-demo-link.ts`).
-  `POST /admin/stores/{id}/onboarding-link` returns `{ key, expires_in }` and
-  the panel copies `{app}/start#key=...`. Every click mints a new key (no
-  Regenerate step); earlier keys stay valid until used or expired. A demo store
+- **Admin side.** The store menu's "Help them sign in" dialog, option
+  "Sign-in link", for non-demo stores, to holders of `impersonate_store`
+  (`web/hooks/use-help-sign-in.ts`). Nothing is minted until the admin presses
+  "Make sign-in link". `POST /admin/stores/{id}/onboarding-link` returns
+  `{ key, expires_in }` and the dialog shows `{app}/start#key=...` once, with
+  Copy and Send on WhatsApp. Every press mints a new key (no Regenerate step); earlier keys stay valid until used or expired. A demo store
   gets a 422 pointing at its permanent demo link; a store whose owner is gone
   gets a 422. Each issue writes an `ADMIN_ONBOARDING_LINK_ISSUED` activity log
   row naming the store, never the key. The environment-mismatch helper above
-  turns the toast into a warning on a mismatched link.
+  adds a warning to the dialog's result panel on a mismatched link.
 - **Lifetime.** `config('dumos.onboarding_link_ttl_minutes')`
   (`ONBOARDING_LINK_TTL_MINUTES`, default 30).
 - **Cache, not DB.** The key is held only in the cache as
-  `onboarding_link:{key}` → store id (`DemoLinkService::issueOnboardingKey`).
+  `onboarding_link:{key}` → `{store_id, admin_id}`
+  (`DemoLinkService::issueOnboardingKey`). Keys issued before Phase 6 hold
+  the plain store id string; `storeById()` accepts both forms. Those keys
+  live at most `onboarding_link_ttl_minutes`, so the plain-string branch can
+  be removed one release after this ships (ACT-041).
   Nothing about it is stored durably, so a cache flush or restart only kills
   links still outstanding; the admin generates a new one. No migration, no
   sync surface, nothing to prune.

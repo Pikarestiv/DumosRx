@@ -405,7 +405,7 @@ class TableAgreementServiceTest extends TestCase
             // row above, so it needs cleaning up here rather than relying on
             // RefreshDatabase's rollback (see UnresolvedReferenceServiceTest).
             DB::table('products')->where('id', $productId)->delete();
-            DB::table('stores')->where('id', $this->store->id)->delete();
+            $this->deleteCommittedStore($this->store->id);
             DB::table('users')->where('id', $ownerId)->delete();
             DB::statement('PRAGMA foreign_keys = ON');
             $connection->beginTransaction();

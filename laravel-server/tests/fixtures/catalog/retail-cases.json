@@ -1,0 +1,987 @@
+{
+  "cases": [
+    {
+      "description": "exact normalised name with blank strength and form groups",
+      "observation": {
+        "name": "coke  plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "COKE PLASTIC",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "pack size difference is not a reason to reject",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": "50cl",
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "a shared valid GTIN is fine",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": "6150123456780",
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [
+            "6150123456797",
+            "06150123456780"
+          ],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "an equal NAFDAC number is fine",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": "a4 1234",
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [
+            "A4-1234"
+          ],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "identifiers absent on the family are fine",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": "6150123456780",
+        "nafdac_number": "A4-1234",
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "invalid in-house barcodes are ignored",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": "12345",
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [
+            "67890"
+          ],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "generic name is the family name when the brand is blank",
+      "observation": {
+        "name": "Nasco Cornflakes",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "",
+          "generic_name": "nasco cornflakes",
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "equal normalised manufacturers are fine",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": "Nigerian Bottling Co."
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": "NIGERIAN BOTTLING CO",
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "a manufacturer absent on one side is fine",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": "Nigerian Bottling"
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "only one of the equal-name families is retail eligible",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": "Syrup",
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        },
+        {
+          "id": "f2",
+          "brand": "coke plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f2-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "would_group",
+      "family_id": "f2"
+    },
+    {
+      "description": "a different decision against another variant does not block",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": [
+          "other-v1"
+        ]
+      },
+      "outcome": "would_group",
+      "family_id": "f1"
+    },
+    {
+      "description": "a stored strength is not retail shaped",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": "500mg",
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "observation_has_strength_or_form",
+      "family_id": null
+    },
+    {
+      "description": "a stored dosage form is not retail shaped",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": "Tablet",
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "observation_has_strength_or_form",
+      "family_id": null
+    },
+    {
+      "description": "a strength in the name is not retail shaped",
+      "observation": {
+        "name": "Nasco Vitamin C 100mg",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Nasco Vitamin C 100mg",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "observation_has_strength_or_form",
+      "family_id": null
+    },
+    {
+      "description": "a form word in the name is not retail shaped",
+      "observation": {
+        "name": "Biogenic Tea Tabs",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Biogenic Tea Tabs",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "observation_has_strength_or_form",
+      "family_id": null
+    },
+    {
+      "description": "two strengths in the name are not retail shaped",
+      "observation": {
+        "name": "Panadol 500mg 1000mg",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Panadol 500mg 1000mg",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "observation_has_strength_or_form",
+      "family_id": null
+    },
+    {
+      "description": "two form words in the name are not retail shaped",
+      "observation": {
+        "name": "Panadol tab caps",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Panadol tab caps",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "observation_has_strength_or_form",
+      "family_id": null
+    },
+    {
+      "description": "token overlap is not an exact name",
+      "observation": {
+        "name": "Coke Plastic Big",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "name_differs",
+      "family_id": "f1"
+    },
+    {
+      "description": "no candidates means the name differs",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "name_differs",
+      "family_id": null
+    },
+    {
+      "description": "a candidate with a strength is rejected",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": "35cl",
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "candidate_has_strength_or_form",
+      "family_id": "f1"
+    },
+    {
+      "description": "a candidate with a dosage form is rejected",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": "Syrup",
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "candidate_has_strength_or_form",
+      "family_id": "f1"
+    },
+    {
+      "description": "two retail eligible families with the name are ambiguous",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        },
+        {
+          "id": "f2",
+          "brand": "COKE PLASTIC",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f2-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "ambiguous_candidates",
+      "family_id": "f1"
+    },
+    {
+      "description": "different valid barcodes conflict",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": "6150123456780",
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [
+            "6150123456797"
+          ],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "identifier_conflict",
+      "family_id": "f1"
+    },
+    {
+      "description": "different NAFDAC numbers conflict",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": "A4-1234",
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [
+            "B1-5678"
+          ],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "identifier_conflict",
+      "family_id": "f1"
+    },
+    {
+      "description": "a shared barcode with a different NAFDAC number conflicts",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": "6150123456780",
+        "nafdac_number": "A4-1234",
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [
+            "6150123456780"
+          ],
+          "nafdac_numbers": [
+            "B1-5678"
+          ],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "identifier_conflict",
+      "family_id": "f1"
+    },
+    {
+      "description": "different manufacturers conflict",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": "Nigerian Bottling"
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": "Seven-Up Bottling",
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": []
+      },
+      "outcome": "manufacturer_conflict",
+      "family_id": "f1"
+    },
+    {
+      "description": "an ignore decision blocks",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": true,
+        "forbidden": []
+      },
+      "outcome": "decision",
+      "family_id": "f1"
+    },
+    {
+      "description": "a different decision against the family variant blocks",
+      "observation": {
+        "name": "Coke Plastic",
+        "generic_name": null,
+        "strength": null,
+        "dosage_form": null,
+        "pack_size": null,
+        "barcode": null,
+        "nafdac_number": null,
+        "manufacturer": null
+      },
+      "families": [
+        {
+          "id": "f1",
+          "brand": "Coke Plastic",
+          "generic_name": null,
+          "strength": null,
+          "dosage_form": null,
+          "manufacturer": null,
+          "barcodes": [],
+          "nafdac_numbers": [],
+          "variant_ids": [
+            "f1-v1"
+          ]
+        }
+      ],
+      "decision": {
+        "ignored": false,
+        "forbidden": [
+          "f1-v1"
+        ]
+      },
+      "outcome": "decision",
+      "family_id": "f1"
+    }
+  ]
+}

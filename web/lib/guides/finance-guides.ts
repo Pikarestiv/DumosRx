@@ -88,8 +88,8 @@ export const FINANCE_GUIDES: GuideItem[] = [
       "Set a due date on a purchase order and DumosRx warns you on the dashboard and in the notification bell before the supplier payment is late, then flags the order Overdue.",
     steps: [
       "When creating or editing a purchase order, set the payment status to Unpaid or Partial and pick a Due Date.",
-      "Three days before the due date the dashboard and the notification bell show a 'Supplier Payments Due Soon' alert with the amount outstanding.",
-      "Once the date passes, the alert turns red and the order shows an Overdue badge in the Orders list.",
+      "Three days before the due date, Needs attention on the dashboard shows 'N supplier payments due within 3 days' and the notification bell a 'Supplier Payments Due Soon' alert, both with the amount outstanding.",
+      "Once the date passes, the dashboard row and the alert turn red ('N supplier payments overdue') and the order shows an Overdue badge in the Orders list. The dashboard row counts exactly the orders the Overdue or Due soon filter shows you.",
       "Record the payment on the order. When it is fully paid the alert and badge disappear.",
     ],
     proTip:

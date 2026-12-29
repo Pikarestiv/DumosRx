@@ -260,6 +260,7 @@ describe("POS Spot Sourcing (in-cart external sourcing)", () => {
     expect(breakdown.lines).toContainEqual({
       label: "Spot-sourced stock purchased",
       amount: -4500,
+      paidOut: true,
     });
 
     const expenseCount = Number(

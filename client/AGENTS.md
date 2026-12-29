@@ -4898,6 +4898,9 @@ than on history.
   days, through `idx_sales_store_id_created_at` and `idx_sale_items_sale_id`,
   pinned by an `EXPLAIN QUERY PLAN` test), tracked, with `reorder_level >
   0`; out is on hand `<= 0`, low is `0 < on hand <= reorder_level`.
+  `lowStock.unsoldCount` is the number of tracked, `reorder_level > 0`
+  products that are low by that same rule but not in `recentlySoldSql()`
+  (the row's columns are `tracked` and `sold`; DEC-084).
   `stockAttentionIds()` turns the result into sets that `matchesCatalogStatus`
   reads for `expired`, `expiring_soon`, `sold_out_of_stock` and
   `sold_low_stock` (deep-link with `/inventory/catalog?status=<status>`), so
@@ -6315,7 +6318,13 @@ change) is −₦100 for the drawer; before DEC-072 it counted ₦0. The POS wri
 only stores change on cash and mixed sales, but any `change_given` on another
 method is taken off too. The Daily close page, My day (and its WhatsApp note),
 `useDashboardToday().cash.expected`, the CSV and the PDF all read this one
-breakdown. The CSV and the PDF are built from `dailyCloseReportSections()`
+breakdown. The two paid-out lines carry `paidOut: true`, and
+`cashPaidOut(breakdown)` (`lib/utils/daily-close-breakdown.ts`) sums them, so
+`useDashboardToday().cash.paidOut` (the staff Cash taken card's "₦X paid out")
+is exactly what Cash expected deducts as paid out: cash expenses plus
+spot-sourced stock paid from the drawer (DEC-084). My day's own "Paid out" tile
+still shows `cashExpenses` only (`components/reports/my-day/my-day-view.tsx`);
+switching it to `cashPaidOut(netCashBreakdown)` is the open follow-up. The CSV and the PDF are built from `dailyCloseReportSections()`
 (`lib/utils/daily-close-report-sections.ts`): Sales (Total sales before
 refunds, Refunds, Sales after refunds), How customers paid (before refunds,
 the screen's labels and order, with `METHOD_TOTALS_NOTE`), Cash expected in
@@ -6347,7 +6356,8 @@ transaction_date)` index behind these reads is pinned in
 with permission checks, not two dashboards. `useDashboardToday().scope` picks
 the shape: `store` (has `view_reports`) renders `StoreTodayCards`, Needs
 attention, Quick actions and the three slots below; `own` renders
-`OwnTodayCards` (Your sales today, Cash taken with what was paid out), the
+`OwnTodayCards` (Your sales today, Cash taken with what was paid out, i.e.
+`cashPaidOut` of the Cash expected breakdown), the
 `DailyCloseCard` to `/my-day` (only with `process_sales` or `run_daily_close`),
 a "To do" list and `OwnSalesToday` (reads the same `dailyClose.data(today,
 user, false)` key as the hook, so no extra query; phones show four, then "See
@@ -6387,9 +6397,11 @@ staff mockup.
   most urgent first and only when the count is above 0: an expired paid plan,
   oversold (`getOversoldAlerts`, "sold out" or "oversold" by
   `allow_sale_without_stock`, to `?status=out_of_stock`), expired
-  stock, online orders to pack (`usePendingOnlineOrdersQuery`, so the same
+  stock, supplier payments overdue (red, to `/procurement?status=overdue`),
+  online orders to pack (`usePendingOnlineOrdersQuery`, so the same
   `process_sales` + `online_store_enabled` + auth-token gate, and hidden
-  offline), out of stock and running low among items sold in the last 30 days,
+  offline), out of stock among items sold in the last 30 days, supplier
+  payments due within 3 days (amber, to `/procurement?status=due-soon`),
   a paid plan ending within 7 days (or a trial in its last 3 days when
   Finish setting up is not showing it: no `manage_billing`, or the card was
   hidden in the trial's last week; `buildTrialSetupRow` decides, rules in
@@ -6398,7 +6410,19 @@ staff mockup.
   within the shop's warning period, then running low. Plan, oversold and owed
   rows need `manage_staff` and the store scope; their queries do not run
   otherwise. Renew goes to Billing with `manage_billing`, else to the account
-  manager. Stock counts are product
+  manager. Supplier payment rows (DEC-084) read `usePayablesDue(viewerId,
+  enabled)` (`getPayablesDueSummary`, local SQLite only) with "₦X outstanding
+  past its due date." / "₦X outstanding." via `formatCurrency`. They need
+  `PROCUREMENT_PAGE_PERMISSIONS` (`manage_staff` or `manage_products`, the
+  same rule `RequireRole` applies to `/procurement`) and the plan's
+  `canUseProcurement`; otherwise the query does not run. `viewerId` comes from
+  `usePurchaseOrderViewerId()` (`lib/hooks/use-purchase-orders.ts`), the hook
+  the Orders list uses, so someone without `view_activity_log`,
+  `manage_purchase_orders` or `receive_purchase_orders` is counted only their
+  own orders, as the list shows them; both sides classify orders with
+  `getPayableDueState`, and the list's tab filter is the exported
+  `matchesPurchaseOrderTab`. The notification bell still calls
+  `usePayablesDue()` store-wide through `buildPayableAlerts`. Stock counts are product
   counts from `useStockAttention()`, so they equal the catalog lists each row
   opens (`?status=expired|sold_out_of_stock|expiring_soon|sold_low_stock`).
   Stock rows need one of `STOCK_ATTENTION_PERMISSIONS`; the expired cost figure
@@ -6406,6 +6430,15 @@ staff mockup.
   <product> on DD/MM/YYYY." from `getStockAttention().expiring.nearestProduct`
   (the first product by name when several share the nearest date) and
   `nearestExpiry`, built by `expiringFirstLine` (`lib/utils/needs-attention-text.ts`).
+  The running low row's second line adds "Plus N more below reorder level not
+  sold in 30 days." when `getStockAttention().lowStock.unsoldCount` is above
+  0: tracked products with `reorder_level > 0` whose dispensable on-hand is
+  above 0 and at or under it but that were not sold in 30 days (the same CTE
+  and on-hand rule, no second query). The row still shows only when its own
+  sold count is above 0, and still has one action: a nested "See all low
+  stock" link would put a link inside the row link, and catalog
+  `?status=low_stock` also lists out of stock and untracked-reorder items, so
+  it is not a list of those N.
   In `own` scope the card is "To do": online orders
   and the store's parked sales (`hold_sales`; `/pos?action=held` opens the held
   sales dialog), hidden when empty. Each row is one link or button: an outline
@@ -6425,8 +6458,9 @@ staff mockup.
   Finish setting up (last on phones, `order-6`, DEC-071).
   Slots that can render nothing carry `empty:hidden` so no gap is left.
 - **No Action Center** (deleted, DEC-065). Its items live in Needs attention
-  (plan, oversold, owed) and Finish setting up (store profile, cloud account,
-  staff, widget); supplier payments are in the notification bell, unsent
+  (plan, oversold, owed, supplier payments) and Finish setting up (store
+  profile, cloud account, staff, widget); supplier payments are also in the
+  notification bell, unsent
   changes on the sync button. `AlertItem` (`lib/hooks/alert-item.ts`) is
   still the shape `buildGetTheAppAlert` and `buildPayableAlerts` return.
 - `getDashboardOverviewData` no longer reads today's or yesterday's totals or
@@ -6437,7 +6471,11 @@ which queries a cashier never runs, row order and offline hiding, payment
 split sum, empty shop and its ₦0 chips, yesterday's split before the first
 sale, phone order, no spinner, no Action Center slot);
 the plan, oversold and owed rows by
-`__tests__/dashboard-needs-attention-account-rows.test.tsx`.
+`__tests__/dashboard-needs-attention-account-rows.test.tsx`; supplier payments
+(counts and totals equal `getPurchaseOrders(viewerId)` filtered by
+`matchesPurchaseOrderTab`, order, own-orders scope, no read for sales staff or
+without the plan feature) and the low stock footnote by
+`__tests__/dashboard-needs-attention-payables.test.tsx`.
 
 ### Dashboard Branches today (2026-12-29, DEC-070)
 

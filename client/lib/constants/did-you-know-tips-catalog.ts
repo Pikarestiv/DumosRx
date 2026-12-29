@@ -279,7 +279,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   {
     id: "dashboard-needs-attention",
     title: "Needs attention opens the exact list",
-    description: "Each row on the dashboard opens Inventory already filtered to those items, so the count always matches the list.",
+    description: "Each Needs attention row opens its list already filtered, stock or supplier payments due, so the count matches the list.",
     permission: "manage_products",
     href: "/inventory/catalog?status=expired",
     actionLabel: "See expired stock",

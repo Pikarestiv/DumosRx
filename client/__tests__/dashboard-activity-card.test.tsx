@@ -175,6 +175,12 @@ describe("DashboardActivityCard on the local database", () => {
     expect(document.body.textContent).not.toMatch(/TXN-|PO-1\b|s-ada|po1/);
   });
 
+  it("sends View all to the Activity Log, where the same feed is listed in full", async () => {
+    renderCard();
+    await screen.findByRole("group", { name: "TODAY" });
+    expect(screen.getByRole("link", { name: "View all" }).getAttribute("href")).toBe("/activity-log");
+  });
+
   it("shows a sales staff member only their own rows and no store-wide product additions", async () => {
     auth.current = { user: { id: "u-ada", role: "sales_staff" }, permissionGroup: { userId: "u-ada", permissions: ["process_sales"] } };
     renderCard();

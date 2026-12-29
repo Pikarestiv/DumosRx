@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\Store;
 use App\Models\SystemConfig;
 use App\Models\User;
+use App\Support\TokenLifetime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
@@ -40,7 +41,7 @@ class DeactivatedOwnerTillTest extends TestCase
         $this->store = Store::create(['user_id' => $this->owner->id, 'name' => 'Ifeanyi Pharmacy', 'device_id' => 'DRX-OWNER-TILL', 'status' => 'Active']);
         $this->staff = $this->makeUser('sales_staff', 'staff@dumosrx.com', $this->store->id);
 
-        $this->ownerTillToken = $this->owner->createToken('web')->plainTextToken;
+        $this->ownerTillToken = $this->owner->createToken('Client App', ['*'], TokenLifetime::till())->plainTextToken;
         $this->staffToken = $this->staff->createToken('web')->plainTextToken;
 
         $this->withoutMiddleware([
@@ -51,13 +52,10 @@ class DeactivatedOwnerTillTest extends TestCase
 
     private function makeUser(string $role, string $email, ?string $storeId = null): User
     {
-        $user = User::create([
+        return User::create([
             'first_name' => ucfirst(explode('@', $email)[0]), 'last_name' => 'Test', 'email' => $email,
             'password' => bcrypt('password'), 'role' => $role, 'store_id' => $storeId, 'email_verified_at' => now(),
         ]);
-        $user->forceFill(['is_active' => true])->save();
-
-        return $user;
     }
 
     private function pullWith(string $token): TestResponse

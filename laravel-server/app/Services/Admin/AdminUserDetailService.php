@@ -81,6 +81,7 @@ class AdminUserDetailService
         }
 
         return User::whereIn('users.store_id', $storeIds)
+            ->where('users.is_active', true)
             ->whereNotIn('users.role', $platformRoleSlugs)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('stores')->whereColumn('stores.id', 'users.store_id')->whereColumn('stores.user_id', 'users.id'))
             ->groupBy('users.store_id')
@@ -95,7 +96,7 @@ class AdminUserDetailService
         return DB::table('personal_access_tokens')
             ->where('tokenable_type', User::class)
             ->where('tokenable_id', $user->id)
-            ->whereNotIn('name', ['Impersonation Token', TillTokenRotator::ROTATED_NAME])
+            ->whereNotIn('name', ['Impersonation Token', 'admin-refresh', TillTokenRotator::ROTATED_NAME])
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->count();
     }

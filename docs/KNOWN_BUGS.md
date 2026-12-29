@@ -868,6 +868,7 @@ Logged per the 2026-10-25 rule: each file a fix edits that was already over the 
 - `laravel-server/app/Services/Web/DashboardService.php`: 707 lines, already over (the recent-transaction line query moved out to `RecentTransactionLines`, so it shrank).
 - `client/lib/db/local-database.ts`: 500 lines, already over (`forceSyncAllData()` gained the three services tables on one line).
 - `client/lib/db/core.ts`: 1294 lines, already over (A-375 added `stock_audit_drafts` to `LOCAL_WIPE_TABLES`; A-379 made `persistDatabaseExport()` report failure; A-384 added the reader-tab save guard, the per-call persist result and the pre-handoff flush hook).
+- Platform users phase 10 (2026-12-29), already over: `laravel-server/app/Http/Controllers/Api/Admin/AdminUserController.php` (597, OpenAPI text for the new filters, invite and guards; split create/invite and deactivate/reactivate into their own controllers next time it is touched) and `laravel-server/app/Services/Admin/AdminUserService.php` (481, down from 547: the list query and row moved to `Services/Admin/Users/`).
 - Admin activation rebate (DEC-034, 2026-12-27), all already over: `laravel-server/app/Http/Controllers/Api/Admin/AdminStoreController.php` (546), `AdminUserController.php` (570), `laravel-server/app/Services/Admin/AdminStoreService.php` (539), `AdminUserService.php` (574), `laravel-server/app/Http/Controllers/Api/Web/SubscriptionController.php` (796; the billing-history row moved to `PaymentTransaction::toBillingHistoryRow()`, so it and `AdminStoreService` shrank).
 
 ### Architecture

@@ -18,7 +18,7 @@ class AdminListExportController extends Controller
 
     private const AUDITED_FILTERS = [
         'stores' => ['archived', 'demo', 'plan', 'status', 'sort', 'direction', 'tab', 'operating_status', 'manager'],
-        'users' => ['account_type', 'role', 'store_id', 'sort', 'direction'],
+        'users' => ['account_type', 'role', 'store_id', 'signed_in', 'sort', 'direction'],
     ];
 
     public function __construct(
@@ -56,11 +56,7 @@ class AdminListExportController extends Controller
     )]
     public function users(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'account_type' => ['nullable', 'string', 'in:'.implode(',', AdminUserService::ACCOUNT_TYPES)],
-            'store_id' => ['nullable', 'string'],
-        ]);
-        $payload = $this->users->getGlobalUsers(UserListFilters::fromRequest($request, $validated, self::PER_PAGE));
+        $payload = $this->users->getGlobalUsers(UserListFilters::fromRequest($request, $request->validate(UserListFilters::rules()), self::PER_PAGE));
 
         return $this->respond($request, 'users', $payload);
     }

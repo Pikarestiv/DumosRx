@@ -1078,7 +1078,24 @@ search text reduced to `search_used: true|false`); later pages are not logged.
 Both routes use the per-admin `throttle:admin-list-export` limiter (40 a
 minute) inside the authenticated group's `throttle:60,1`, so one export tops
 out near 2,000 rows a minute before a 429. The two list endpoints keep
-`perPage` 10.
+`perPage` 10 by default; `GET /admin/users` also takes `per_page` (capped at 50,
+never a 422 above it), which the redesigned web sends as 50.
+
+**Users list filters (phase 10).** `app/Services/Admin/Users/UserListQuery` is
+the one filter for `GET /admin/users`, its export and `POST
+/admin/users/bulk-notify` (whose `filters` array maps through
+`UserListFilters::fromArray()`), so the count bulk notify sends always equals
+the list's total for the same filters. Search matches first name, last name,
+email, id, the name of a store the user owns (archived stores never match), and
+the user's phone digits by the same `PhoneSearch::digits()` rule as the stores
+list (with or without `+234`/`234`/a leading 0). `signed_in=never` is a null
+`last_login_at`; `signed_in=stale_30d` is `last_login_at` more than 30 days ago
+(exactly 30 days is not stale; never-signed-in rows are not included).
+`account_type=platform` is no store affiliation **and** a platform role slug
+(`platformRoleSlugs()`, on `users.role` or `userRole`), so an owner whose only
+store is archived is in neither the owners nor the platform tab (A-571); they
+stay findable with no `account_type`. `role=all` means no role filter in both
+callers. Covered by `AdminUserListQueryTest`.
 
 **`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`; `tab`,
 `operating_status` and `manager` were added in phase 5) exist

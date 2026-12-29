@@ -8,6 +8,7 @@ use App\Services\Admin\AdminUserDeviceService;
 use App\Services\Admin\AdminUserService;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\ManualPlanActivation;
+use App\Services\Admin\Users\UserListQuery;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
@@ -30,9 +31,11 @@ class AdminUserController extends AdminBaseController
         security: [['sanctum' => []]],
         parameters: [
             new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', default: 1)),
-            new OA\Parameter(name: 'search', in: 'query', schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'search', in: 'query', description: 'First or last name, email, id, store name (owned, unarchived), or phone digits with or without the country code or leading 0 (7+ digits)', schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'per_page', in: 'query', description: 'Rows per page, default 10 (older admin bundles), capped at 50', schema: new OA\Schema(type: 'integer', default: 10, maximum: 50)),
+            new OA\Parameter(name: 'signed_in', in: 'query', description: 'never = no last_login_at; stale_30d = last signed in more than 30 days ago (never-signed-in rows excluded)', schema: new OA\Schema(type: 'string', enum: ['never', 'stale_30d'])),
             new OA\Parameter(name: 'role', in: 'query', description: 'Filter by exact role slug (e.g. super_admin, store_owner, specialist, sales_staff)', schema: new OA\Schema(type: 'string')),
-            new OA\Parameter(name: 'account_type', in: 'query', description: 'owners = accounts owning a store (stores.user_id), staff = accounts working at one (users.store_id), platform = neither. Omit for every account.', schema: new OA\Schema(type: 'string', enum: ['owners', 'staff', 'platform'])),
+            new OA\Parameter(name: 'account_type', in: 'query', description: 'owners = accounts owning an unarchived store (stores.user_id), staff = accounts working at one (users.store_id), platform = neither and holding a platform role (an owner whose only store is archived is in neither, A-571). Omit for every account.', schema: new OA\Schema(type: 'string', enum: ['owners', 'staff', 'platform'])),
             new OA\Parameter(name: 'store_id', in: 'query', description: "Restrict to accounts affiliated with this store, as its owner or its staff. Combine with account_type=staff for a store's team.", schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'sort', in: 'query', description: 'name, email, created_at, last_login_at or role. Anything else keeps the default newest-first ordering.', schema: new OA\Schema(type: 'string', enum: ['name', 'email', 'created_at', 'last_login_at', 'role'])),
             new OA\Parameter(name: 'direction', in: 'query', description: 'asc or desc (default)', schema: new OA\Schema(type: 'string', enum: ['asc', 'desc'])),
@@ -46,10 +49,7 @@ class AdminUserController extends AdminBaseController
     )]
     public function users(Request $request)
     {
-        $validated = $request->validate([
-            'account_type' => ['nullable', 'string', 'in:'.implode(',', AdminUserService::ACCOUNT_TYPES)],
-            'store_id' => ['nullable', 'string'],
-        ]);
+        $validated = $request->validate(UserListFilters::rules());
 
         return $this->withErrorResponse('Users', 'Failed to fetch users', function () use ($request, $validated) {
             return response()->json($this->adminUserService->getGlobalUsers(
@@ -541,7 +541,7 @@ class AdminUserController extends AdminBaseController
             properties: [
                 new OA\Property(property: 'title', type: 'string', minLength: 3, maxLength: 100),
                 new OA\Property(property: 'message', type: 'string', minLength: 5),
-                new OA\Property(property: 'filters', type: 'object', nullable: true, description: 'Recipient filter criteria (plan, status, etc.); see AdminUserService::bulkNotify'),
+                new OA\Property(property: 'filters', type: 'object', nullable: true, description: 'search, role, account_type, store_id and signed_in, matched exactly as GET /admin/users matches them (UserListQuery), so the count sent equals that list\'s total'),
             ],
         )),
         responses: [
@@ -561,6 +561,7 @@ class AdminUserController extends AdminBaseController
             'message' => 'required|string|min:5',
             'filters' => 'nullable|array',
             'filters.account_type' => ['nullable', 'string', 'in:'.implode(',', AdminUserService::ACCOUNT_TYPES)],
+            'filters.signed_in' => ['nullable', 'string', 'in:'.implode(',', UserListQuery::SIGNED_IN)],
         ]);
 
         // Read filters off the request, not $validated: adding the nested

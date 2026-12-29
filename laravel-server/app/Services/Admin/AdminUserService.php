@@ -13,6 +13,7 @@ use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\StoreList\SupportLogins;
 use App\Services\Admin\Support\ListSortResolver;
+use App\Services\Admin\Users\UserListQuery;
 use App\Services\Auth\PasswordResetLinkSender;
 use App\Support\CurrencyTotals;
 use App\Support\SyncRowStamp;
@@ -145,20 +146,6 @@ class AdminUserService
         self::ACCOUNT_TYPE_PLATFORM,
     ];
 
-    private function constrainToAccountType($query, $accountType)
-    {
-        switch ($accountType) {
-            case self::ACCOUNT_TYPE_OWNERS:
-                return $query->whereHas('stores');
-            case self::ACCOUNT_TYPE_STAFF:
-                return $query->whereNotNull('store_id')->whereDoesntHave('stores');
-            case self::ACCOUNT_TYPE_PLATFORM:
-                return $query->whereNull('store_id')->whereDoesntHave('stores');
-            default:
-                return $query;
-        }
-    }
-
     /**
      * A single user's effective_permissions, for the per-admin
      * permission-override form — deliberately not folded into
@@ -172,30 +159,7 @@ class AdminUserService
 
     public function getGlobalUsers(UserListFilters $filters)
     {
-        $query = User::query();
-
-        $this->constrainToAccountType($query, $filters->accountType);
-
-        if ($filters->storeId) {
-            $query->where(function ($q) use ($filters) {
-                $q->where('users.store_id', $filters->storeId)
-                    ->orWhereHas('stores', fn ($sq) => $sq->where('stores.id', $filters->storeId));
-            });
-        }
-
-        if ($filters->search) {
-            $query->where(function ($q) use ($filters) {
-                $search = $filters->search;
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('id', 'like', "%{$search}%");
-            });
-        }
-
-        if ($filters->role) {
-            $query->where('role', $filters->role);
-        }
+        $query = UserListQuery::filtered($filters);
 
         $sortColumns = ListSortResolver::userColumns($filters->sort);
 
@@ -499,26 +463,7 @@ class AdminUserService
 
     public function bulkNotify($filters, $message, $title)
     {
-        $query = User::query();
-
-        if (! empty($filters['account_type'])) {
-            $this->constrainToAccountType($query, $filters['account_type']);
-        }
-
-        if (! empty($filters['role']) && $filters['role'] !== 'all') {
-            $query->where('role', $filters['role']);
-        }
-
-        if (! empty($filters['search'])) {
-            $search = $filters['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
-
-        $users = $query->get();
+        $users = UserListQuery::filtered(UserListFilters::fromArray(is_array($filters) ? $filters : []))->get();
         $count = $users->count();
 
         \App\Models\Notification::bulkCreateFor($users->pluck('id'), [

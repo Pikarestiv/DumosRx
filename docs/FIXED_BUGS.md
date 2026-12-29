@@ -1,3 +1,9 @@
+### A-571 — an owner whose only store was archived was listed under Platform Team and got its bulk notifications
+- **Fixed:** 2026-12-29, server (`App\Services\Admin\Users\UserListQuery`), found planning the Platform users redesign (phase 10).
+- **Was:** `account_type=platform` on `GET /admin/users` and `POST /admin/users/bulk-notify` was "no `users.store_id` and no owned store", with no role check. An owner created after 2026-09-22 (null `store_id`) whose only store was archived matched, so they showed in the Platform Team tab and a "message the team" bulk notify reached them.
+- **Now:** the platform type also requires a platform role slug (`platformRoleSlugs()`, built-ins plus custom roles, on `users.role` or the resolved `userRole`). Such an owner is in neither tab and is still found with no `account_type`.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminUserListQueryTest.php` (`an_owner_whose_only_store_is_archived_is_not_listed_under_the_platform_team`).
+
 ### A-449 — confirming the setup tab's store switch also ran its cancel handler, which logged out
 - **Fixed:** 2026-12-29, client (`components/auth/store-switch-confirm-dialog.tsx`, `app/setup/use-onboarding.ts`), with DEC-036.
 - **Was:** `ConfirmDialog.handleConfirm` called `onOpenChange(false)` after `onConfirm` resolved, and the setup tab mapped any close to `cancelCloudRestoreSwitch()`, which called `logout()` right after "Wipe & Sync New Store" started the sync.

@@ -10,6 +10,7 @@ import { useDailyCloseData } from "@/lib/hooks/use-daily-close-data";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { queryKeys } from "@/lib/query-keys";
 import { getLocalTodayDate } from "@/lib/utils";
+import { cashPaidOut } from "@/lib/utils/daily-close-breakdown";
 import { daySalesTotals, type PaymentBucket } from "@/lib/utils/sale-payment-parts";
 
 export interface DashboardToday {
@@ -94,6 +95,6 @@ export function useDashboardToday(): DashboardToday {
           yesterday: yesterdayClose.salesToday.length > 0 ? yesterdayClose.totalProfit : null,
         }
       : null,
-    cash: { expected: day.netCashExpected, paidOut: day.cashExpenses },
+    cash: { expected: day.netCashExpected, paidOut: cashPaidOut(day.netCashBreakdown) },
   };
 }

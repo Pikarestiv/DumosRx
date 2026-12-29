@@ -9,6 +9,7 @@ export interface BreakdownLine {
   amount: number;
   /** Where the user can inspect this component. */
   href?: string;
+  paidOut?: boolean;
 }
 
 /** A headline figure and the lines it is the sum of. `total` is computed from
@@ -51,13 +52,16 @@ export function buildNetCashBreakdown({
     { label: "Cash received from customers", amount: roundMoney(cashReceived) },
     { label: "Change given back in cash", amount: out(changeGiven) },
     { label: "Cash refunded on returns", amount: out(cashRefunds) },
-    { label: "Cash expenses paid out", amount: out(cashExpenses), href: expensesForDayHref(reportDate) },
+    { label: "Cash expenses paid out", amount: out(cashExpenses), href: expensesForDayHref(reportDate), paidOut: true },
   ];
   if (spotSourcingPayouts > 0) {
-    lines.push({ label: "Spot-sourced stock purchased", amount: out(spotSourcingPayouts) });
+    lines.push({ label: "Spot-sourced stock purchased", amount: out(spotSourcingPayouts), paidOut: true });
   }
   return fromLines(lines);
 }
+
+export const cashPaidOut = (breakdown: FigureBreakdown) =>
+  roundMoney(breakdown.lines.reduce((sum, line) => (line.paidOut ? sum - line.amount : sum), 0));
 
 export function buildProfitBreakdown({
   grossSales,

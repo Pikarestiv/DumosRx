@@ -148,6 +148,27 @@ describe("useDashboardToday", () => {
     expect(salesReads.some((key) => key[3] === "items")).toBe(false);
   });
 
+  it("counts spot-sourced stock bought from the drawer as paid out, the same deductions Cash expected makes", async () => {
+    sale("c1", "u1", "cash", 3000, local(2026, 12, 29, 9), { spot_sourcing: [{ payment_source: "cash_drawer", unit_cost: 400, quantity: 2 }] }, 500);
+    sale("c2", "u1", "cash", 1000, local(2026, 12, 29, 10), { spot_sourcing: [{ payment_source: "own_pocket", unit_cost: 900, quantity: 1 }] });
+    db.run(`INSERT INTO expenses (id, user_id, category, amount, date, payment_method, store_id, _deleted) VALUES ('e3', 'u1', 'Fuel', 300, '2026-12-29', 'cash', 'store-a', 0)`);
+    const { result } = render();
+    await waitFor(() => expect(result.current.today.cash.paidOut).toBe(1100));
+    await waitFor(() => expect(result.current.close?.netCashBreakdown.lines).toHaveLength(5));
+    const { today, close } = result.current;
+    if (!close) throw new Error("Daily close hook did not render");
+    const lines = new Map(close.netCashBreakdown.lines.map((l) => [l.label, l.amount]));
+    const line = (label: string) => lines.get(label) ?? NaN;
+
+    expect(today.cash.paidOut).toBe(0 - (line("Cash expenses paid out") + line("Spot-sourced stock purchased")));
+    const received = line("Cash received from customers");
+    const change = 0 - line("Change given back in cash");
+    const refunds = 0 - line("Cash refunded on returns");
+    expect([received, change, refunds]).toEqual([4500, 500, 0]);
+    expect(today.cash.expected).toBe(received - change - refunds - today.cash.paidOut);
+    expect(today.cash.expected).toBe(close.netCashExpected);
+  });
+
   function seedYesterdayOnly() {
     sale("y1", "u2", "cash", 4000, local(2026, 12, 28, 10));
     item("i-y1", "y1", "p1", 2, 2000, 1500);

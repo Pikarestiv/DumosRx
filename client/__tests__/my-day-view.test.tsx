@@ -20,8 +20,8 @@ vi.mock("@/lib/hooks/use-daily-close-data", () => ({
       returnsToday: [],
       aggregatedTotals: { refunds: 0 },
       cashExpenses: 100,
-      netCashExpected: 1400,
-      netCashBreakdown: { lines: [{ label: "Cash received from customers", amount: 1500 }, { label: "Cash expenses paid out", amount: -100 }], total: 1400 },
+      netCashExpected: 1350,
+      netCashBreakdown: { lines: [{ label: "Cash received from customers", amount: 1500 }, { label: "Cash expenses paid out", amount: -100, paidOut: true }, { label: "Spot-sourced stock purchased", amount: -50, paidOut: true }], total: 1350 },
     };
   },
 }));
@@ -43,6 +43,13 @@ describe("My day (staff Daily Close)", () => {
     expect(screen.queryByText(/Profit/)).toBeNull();
   });
 
+  it("shows Paid out as the same expenses plus drawer-paid stock that Cash expected deducts", () => {
+    render(<MyDayPage />);
+    const tile = screen.getByText("Paid out").parentElement as HTMLElement;
+    expect(tile.textContent).toContain("₦150");
+    expect(tile.textContent).toContain("expenses and stock paid from the drawer");
+  });
+
   it("says the float isn't recorded rather than inventing one", () => {
     render(<MyDayPage />);
     expect(screen.getByText(/doesn't record\s+floats yet/)).toBeTruthy();
@@ -52,7 +59,7 @@ describe("My day (staff Daily Close)", () => {
     render(<MyDayPage />);
     const link = screen.getByRole("link", { name: /Send to owner on WhatsApp/ }) as HTMLAnchorElement;
     expect(link.href.startsWith("https://wa.me/?text=")).toBe(true);
-    expect(decodeURIComponent(link.href)).toContain("Cash from my sales to hand in: ₦1,400");
+    expect(decodeURIComponent(link.href)).toContain("Cash from my sales to hand in: ₦1,350");
   });
 
   it("opens for default sales staff, who sell but don't hold Run Daily close", () => {

@@ -50,15 +50,17 @@ if (!globalThis.ResizeObserver) {
   } as unknown as typeof ResizeObserver;
 }
 
-function serveCloud(accountStores: { id: string; name: string }[], userStoreId: string | null = null) {
+function serveCloud(accountStores: { id: string; name: string }[], userStoreId: string | null = null, codeStoreId = "new-shop") {
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string) => {
       const body = String(url).endsWith("/login")
         ? { token: "new-account-token", user: { id: "u-new", email: "owner@new.example", name: "New", role: "store_owner", store_id: userStoreId } }
-        : String(url).endsWith("/stores")
-          ? accountStores
-          : {};
+        : String(url).endsWith("/relink-code/consume")
+          ? { token: "relink-token", store_id: codeStoreId, user: { id: "u-new", email: "owner@new.example", name: "New", role: "store_owner" } }
+          : String(url).endsWith("/stores")
+            ? accountStores
+            : {};
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }));
     }),
   );
@@ -91,6 +93,15 @@ describe("Settings' cloud link never saves another account's token over unsent s
     fireEvent.change(screen.getByLabelText("Cloud Password"), { target: { value: "secret" } });
     fireEvent.click(screen.getByRole("button", { name: "Link account" }));
     return { onOpenChange, onSuccess };
+  }
+
+  function linkWithCode() {
+    const onSuccess = vi.fn();
+    render(<CloudLinkDialog open onOpenChange={vi.fn()} onSuccess={onSuccess} />);
+    fireEvent.click(screen.getByRole("button", { name: "Have a re-link code?" }));
+    fireEvent.change(screen.getByLabelText("Re-link Code"), { target: { value: "ABCD2345" } });
+    fireEvent.click(screen.getByRole("button", { name: "Link this device" }));
+    return { onSuccess };
   }
 
   beforeAll(async () => {
@@ -181,5 +192,31 @@ describe("Settings' cloud link never saves another account's token over unsent s
     expect(count("SELECT COUNT(*) FROM stores")).toBe(0);
     expect(getAuthToken()).toBeNull();
     expect(logoutMock).toHaveBeenCalled();
+  });
+
+  it("links a re-link code for the device's own store straight away", async () => {
+    seedUnsentSale();
+    serveCloud([], null, "old-shop");
+
+    const { onSuccess } = linkWithCode();
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(getAuthToken()).toBe("relink-token");
+  });
+
+  it("keeps the old token and shows the unsent sale when a re-link code is for another store", async () => {
+    seedUnsentSale();
+    serveCloud([{ id: "new-shop", name: "New Shop" }]);
+
+    const { onSuccess } = linkWithCode();
+
+    expect(await screen.findByRole("heading", { name: "1 sale hasn't synced" })).toBeTruthy();
+    expect(getAuthToken()).toBe("old-account-token");
+    expect(onSuccess).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "1 sale hasn't synced" })).toBeNull());
+    expect(getAuthToken()).toBe("old-account-token");
+    expect(count("SELECT COUNT(*) FROM sales")).toBe(1);
   });
 });

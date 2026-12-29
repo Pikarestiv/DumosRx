@@ -1,5 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import initSqlJs from "sql.js";
+import { SCHEMA_SQL } from "@/lib/db/schema";
+import { runSchemaMigrations, makeSqlJsAdapter } from "@/lib/db/schema-migrations";
+import { __setDatabaseForTesting } from "@/lib/db/core";
 
 const { consumeRelinkCode, setToken, clearImpersonatedSession, setStoredUser } = vi.hoisted(() => ({
   consumeRelinkCode: vi.fn(),
@@ -34,7 +38,15 @@ function setup() {
   return { deps, result };
 }
 
-describe("useCloudLink().linkWithRelinkCode", () => {
+describe("useCloudLink().linkWithRelinkCode on a device with no local stores", () => {
+  beforeAll(async () => {
+    const SQL = await initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") });
+    const db = new SQL.Database();
+    db.run(SCHEMA_SQL);
+    await runSchemaMigrations(makeSqlJsAdapter(db));
+    __setDatabaseForTesting(db);
+  });
+
   beforeEach(() => vi.clearAllMocks());
 
   it("adopts the token and marks the till linked without rewriting the local user's email", async () => {

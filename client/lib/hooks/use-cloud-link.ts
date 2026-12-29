@@ -19,6 +19,16 @@ interface CloudLinkState {
   setIsImpersonating: (impersonating: boolean) => void;
 }
 
+async function refuseOtherStoresData(token: string, accountStoreId?: string | null): Promise<CloudLinkResult | null> {
+  const outside = await localStoresOutsideAccount(token, accountStoreId);
+  if (outside.length === 0) return null;
+  return {
+    success: false,
+    message: "This account doesn't own the store on this device.",
+    storesToReplace: outside.map((store) => store.name).join(", "),
+  };
+}
+
 const failureMessage = (e: unknown) => (e instanceof Error ? e.message : "Failed to connect to cloud");
 
 export function useCloudLink({ user, setUser, setIsCloudLinked, setIsImpersonating }: CloudLinkState) {
@@ -48,14 +58,8 @@ export function useCloudLink({ user, setUser, setIsCloudLinked, setIsImpersonati
         if (!response.token) {
           return { success: false, message: "Invalid credentials" };
         }
-        const outside = await localStoresOutsideAccount(response.token, response.user?.store_id);
-        if (outside.length > 0) {
-          return {
-            success: false,
-            message: "This account doesn't own the store on this device.",
-            storesToReplace: outside.map((store) => store.name).join(", "),
-          };
-        }
+        const refusal = await refuseOtherStoresData(response.token, response.user?.store_id);
+        if (refusal) return refusal;
 
         adoptCloudToken(response.token);
         if (user) {
@@ -78,6 +82,8 @@ export function useCloudLink({ user, setUser, setIsCloudLinked, setIsImpersonati
         if (!response.token) {
           return { success: false, message: "Invalid or expired code." };
         }
+        const refusal = await refuseOtherStoresData(response.token, response.store_id);
+        if (refusal) return refusal;
 
         adoptCloudToken(response.token);
         return { success: true, message: "Till re-linked to DumosRx Cloud!" };

@@ -71,6 +71,7 @@ class ApiClient extends CatalogApiClient {
   async consumeRelinkCode(code: string) {
     return this.request<{
       token: string;
+      store_id?: string;
       user: { id: string; email: string; name: string; role: string };
       message: string;
     }>("/app/relink-code/consume", {

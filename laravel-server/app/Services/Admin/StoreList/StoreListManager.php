@@ -30,6 +30,25 @@ final class StoreListManager
         $query->whereRaw(self::EFFECTIVE_MANAGER.' = ?', [$default, $manager]);
     }
 
+    /**
+     * @param  list<string>  $managerIds
+     * @return array<string, int>
+     */
+    public static function storeCounts(array $managerIds): array
+    {
+        $default = self::defaultManagerId();
+        $placeholders = implode(', ', array_fill(0, count($managerIds), '?'));
+
+        return Store::query()
+            ->where('stores.is_demo', false)
+            ->whereRaw(self::EFFECTIVE_MANAGER." IN ({$placeholders})", [$default, ...$managerIds])
+            ->selectRaw(self::EFFECTIVE_MANAGER.' AS manager_id, COUNT(*) AS stores', [$default])
+            ->groupBy('manager_id')
+            ->pluck('stores', 'manager_id')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+    }
+
     private static function defaultManagerId(): ?string
     {
         $defaultId = SystemConfig::getVal('default_account_manager_id');

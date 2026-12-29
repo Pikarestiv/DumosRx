@@ -1097,6 +1097,24 @@ store is archived is in neither the owners nor the platform tab (A-571); they
 stay findable with no `account_type`. `role=all` means no role filter in both
 callers. Covered by `AdminUserListQueryTest`.
 
+**Users list row fields (phase 10, additive).** `getGlobalUsers()` maps each
+row through `Users\UserListRow`; every old key stays. New: `owner_whatsapp`
+(`PhoneSearch::international()` of the user's phone with the oldest owned
+store's currency, else the display store's), `stores` (up to 3 owned unarchived
+stores, oldest first, each `{id, name, location, status}` where `status` is
+`StoreStatusListFields::row()`, null without a snapshot), `store_count` (all
+owned unarchived stores), `looks_after` (for platform-role rows: unarchived,
+non-demo stores whose **effective** manager is this user, by the same
+`StoreListManager` rule as the stores list's `manager` filter, i.e.
+`account_manager_id`, else `registered_by_id`, else the default manager; one
+grouped query per page; 0 for everyone else) and `is_self`. `meta.counts` is
+`{owners, platform, everyone, never, stale_30d}` over the current search,
+`store_id` and `role` (never the `signed_in` filter): `owners`/`platform` are
+the two tab totals, `everyone`/`never`/`stale_30d` are within the current
+`account_type`; `platform` is null unless the caller is a super admin. The
+export passes `withCounts: false`. `AdminUserListRowFieldsTest` pins the page's
+query count as independent of its row count.
+
 **`StoreListFilters`/`UserListFilters`** (`app/Services/Admin/Filters/`; `tab`,
 `operating_status` and `manager` were added in phase 5) exist
 because `getStores()`/`getGlobalUsers()` were already at the limit of a

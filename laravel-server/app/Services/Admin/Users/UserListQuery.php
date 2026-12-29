@@ -28,6 +28,21 @@ final class UserListQuery
         return $query;
     }
 
+    /** @return array{owners: int, platform: ?int, everyone: int, never: int, stale_30d: int} */
+    public static function counts(UserListFilters $filters, bool $withPlatform): array
+    {
+        $searched = self::searched($filters);
+        $tab = self::accountType(clone $searched, $filters->accountType);
+
+        return [
+            'owners' => self::accountType(clone $searched, AdminUserService::ACCOUNT_TYPE_OWNERS)->count(),
+            'platform' => $withPlatform ? self::accountType(clone $searched, AdminUserService::ACCOUNT_TYPE_PLATFORM)->count() : null,
+            'everyone' => (clone $tab)->count(),
+            'never' => self::signedIn(clone $tab, self::SIGNED_IN_NEVER)->count(),
+            'stale_30d' => self::signedIn(clone $tab, self::SIGNED_IN_STALE)->count(),
+        ];
+    }
+
     /** @return Builder<User> */
     public static function searched(UserListFilters $filters): Builder
     {

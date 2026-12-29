@@ -11,9 +11,9 @@ use App\Services\Admin\Concerns\ForcesPasswordResets;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
-use App\Services\Admin\StoreList\SupportLogins;
 use App\Services\Admin\Support\ListSortResolver;
 use App\Services\Admin\Users\UserListQuery;
+use App\Services\Admin\Users\UserListRow;
 use App\Services\Auth\PasswordResetLinkSender;
 use App\Support\CurrencyTotals;
 use App\Support\SyncRowStamp;
@@ -157,7 +157,7 @@ class AdminUserService
         return User::findOrFail($id)->effective_permissions;
     }
 
-    public function getGlobalUsers(UserListFilters $filters)
+    public function getGlobalUsers(UserListFilters $filters, bool $withCounts = true)
     {
         $query = UserListQuery::filtered($filters);
 
@@ -173,58 +173,32 @@ class AdminUserService
             $query->orderBy('users.id');
         }
 
-        $paginator = $query->with(['store', 'employerStore', 'userRole'])
+        $paginator = $query->with(UserListRow::eagerLoads())
             ->withExists(['subscriptions as on_trial' => fn ($q) => $q->activeTrial()])
             ->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
-        $latestDeviceByUser = $this->deviceService->latestDevicePerUser(
-            collect($paginator->items())->pluck('id'),
-        );
-
+        $users = collect($paginator->items());
+        $latestDeviceByUser = $this->deviceService->latestDevicePerUser($users->pluck('id'));
         $actorId = Auth::id();
         $platformRoleSlugs = self::platformRoleSlugs();
+        $looksAfter = UserListRow::looksAfter($users, $platformRoleSlugs);
+
+        $meta = [
+            'current_page' => $paginator->currentPage(),
+            'last_page' => $paginator->lastPage(),
+            'total' => $paginator->total(),
+            'per_page' => $paginator->perPage(),
+        ];
 
         return [
-            'data' => collect($paginator->items())->map(function ($user) use ($latestDeviceByUser, $actorId, $platformRoleSlugs) {
-                $device = $latestDeviceByUser->get($user->id);
-
-                return [
-                    'id' => $user->id,
-                    'name' => $user->first_name.' '.$user->last_name,
-                    'first_name' => $user->first_name,
-                    'last_name' => $user->last_name,
-                    'phone' => $user->phone,
-                    'email' => $user->email,
-                    'role' => ucwords(str_replace('_', ' ', $user->role)),
-                    'role_slug' => $user->role,
-                    'store' => $user->displayStore ? $user->displayStore->name : 'Platform Admin',
-                    'store_id' => $user->displayStore?->id,
-                    'is_store_owner' => $user->store !== null,
-                    'on_trial' => (bool) $user->getAttribute('on_trial'),
-                    'is_support_login' => SupportLogins::is($user, $platformRoleSlugs),
-                    'currency' => $user->displayStore?->currency,
-                    'lastActive' => $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never',
-                    'status' => $user->is_active ? 'Active' : 'Inactive',
-                    'joinedAt' => $user->created_at->format('M d, Y'),
-                    'last_login_at' => $user->last_login_at?->toIso8601String(),
-                    'created_at' => $user->created_at?->toIso8601String(),
-                    'deletionRequested' => $user->deletion_requested_at ? true : false,
-                    'deletionReason' => $user->deletion_reason,
-                    'lastSyncedAt' => $device ? $device->last_synced_at?->diffForHumans() : null,
-                    'lastSyncDevice' => $device ? ($device->device_label ?: $device->device_id) : null,
-                    'lastSyncDeviceId' => $device?->device_id,
-                    'lastSyncDeviceLabel' => $device?->device_label,
-                    'lastSyncAppVersion' => $device?->app_version,
-                    'lastSyncBuildSha' => $device?->build_sha,
-                    'can_delete' => $this->canDeleteUser($user, $actorId, $platformRoleSlugs),
-                ];
-            }),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'last_page' => $paginator->lastPage(),
-                'total' => $paginator->total(),
-                'per_page' => $paginator->perPage(),
-            ],
+            'data' => $users->map(fn (User $user) => UserListRow::toArray($user, [
+                'device' => $latestDeviceByUser->get($user->id),
+                'actor_id' => $actorId,
+                'platform_role_slugs' => $platformRoleSlugs,
+                'can_delete' => $this->canDeleteUser($user, $actorId, $platformRoleSlugs),
+                'looks_after' => $looksAfter[$user->id] ?? 0,
+            ])),
+            'meta' => $withCounts ? $meta + ['counts' => UserListQuery::counts($filters, (bool) Auth::user()?->hasRole('super_admin'))] : $meta,
         ];
     }
 

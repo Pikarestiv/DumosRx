@@ -56,7 +56,7 @@ class AdminListExportController extends Controller
     )]
     public function users(Request $request): JsonResponse
     {
-        $payload = $this->users->getGlobalUsers(UserListFilters::fromRequest($request, $request->validate(UserListFilters::rules()), self::PER_PAGE));
+        $payload = $this->users->getGlobalUsers(UserListFilters::fromRequest($request, $request->validate(UserListFilters::rules()), self::PER_PAGE), withCounts: false);
 
         return $this->respond($request, 'users', $payload);
     }

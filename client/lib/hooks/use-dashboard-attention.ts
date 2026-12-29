@@ -7,17 +7,21 @@ import { getHeldTransactions } from "@/lib/db/queries/held-transactions";
 import { getOversoldAlerts } from "@/lib/db/queries/inventory-alerts";
 import { checkLicenseStatus } from "@/lib/licensing/licensing-manager";
 import { useOutstandingBackorders } from "@/lib/hooks/use-outstanding-backorders";
-import type { AttentionProduct } from "@/lib/db/queries/stock-attention";
+import { RECENT_SALES_DAYS, type AttentionProduct } from "@/lib/db/queries/stock-attention";
 import { formatPendingBadge, usePendingOnlineOrdersQuery } from "@/lib/hooks/use-online-orders";
+import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
+import { usePayablesDue } from "@/lib/hooks/use-payables-due";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
+import { usePurchaseOrderViewerId } from "@/lib/hooks/use-purchase-orders";
 import { useStockAttention } from "@/lib/hooks/use-stock-attention";
 import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { queryKeys } from "@/lib/query-keys";
-import { formatMetricCurrency } from "@/lib/utils";
-import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
+import { formatCurrency, formatMetricCurrency } from "@/lib/utils";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import { buildPlanAttention } from "@/lib/utils/dashboard-plan-attention";
 import { buildTrialSetupRow, readSetupHiddenAt } from "@/lib/utils/dashboard-setup";
 import { expiringFirstLine } from "@/lib/utils/needs-attention-text";
+import { PAYABLE_DUE_SOON_DAYS } from "@/lib/utils/payables";
 
 export type AttentionKind =
   | "planExpired"
@@ -25,6 +29,8 @@ export type AttentionKind =
   | "oversold"
   | "owed"
   | "expired"
+  | "payablesOverdue"
+  | "payablesDueSoon"
   | "online"
   | "outOfStock"
   | "expiring"
@@ -41,6 +47,7 @@ export interface AttentionRow {
 }
 
 export const STOCK_ATTENTION_PERMISSIONS = ["view_reports", "manage_products", "adjust_stock_counts", "manage_purchase_orders"];
+export const PROCUREMENT_PAGE_PERMISSIONS = ["manage_staff", "manage_products"];
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
@@ -63,6 +70,10 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
   const canSeeCost = useHasPermission("view_cost_fields");
   const canPark = useHasPermission("hold_sales");
   const showParked = scope === "own" && canPark;
+  const canOpenProcurement = useHasPermission(PROCUREMENT_PAGE_PERMISSIONS);
+  const { canUseProcurement } = useFeatureGate();
+  const showPayables = canOpenProcurement && canUseProcurement;
+  const payables = usePayablesDue(usePurchaseOrderViewerId(), showPayables);
   const { attention, expiryDays, loading } = useStockAttention();
   const online = usePendingOnlineOrdersQuery();
   const { data: parked = [] } = useQuery({
@@ -121,6 +132,18 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
     });
   }
 
+  if (showPayables && payables) {
+    const n = payables.overdueCount;
+    rows.push({
+      kind: "payablesOverdue",
+      count: n,
+      title: `${n} supplier ${plural(n, "payment", "payments")} overdue`,
+      detail: `${formatCurrency(payables.overdueTotal, storeProfile?.currency)} outstanding past its due date.`,
+      action: "View orders",
+      href: "/procurement?status=overdue",
+    });
+  }
+
   if (online.allowed && online.isOnline && online.pendingCount > 0) {
     const oldest = earliest(online.pending.map((o) => o.created_at));
     rows.push({
@@ -157,6 +180,18 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
     });
   }
 
+  if (showPayables && payables) {
+    const n = payables.dueSoonCount;
+    rows.push({
+      kind: "payablesDueSoon",
+      count: n,
+      title: `${n} supplier ${plural(n, "payment", "payments")} due within ${PAYABLE_DUE_SOON_DAYS} days`,
+      detail: `${formatCurrency(payables.dueSoonTotal, storeProfile?.currency)} outstanding.`,
+      action: "View orders",
+      href: "/procurement?status=due-soon",
+    });
+  }
+
   if (plan?.kind === "planEnding") rows.push({ ...plan, count: 1 });
 
   if (showAccount && owed.length > 0) {
@@ -184,11 +219,12 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
       href: "/inventory/catalog?status=expiring_soon",
     });
     const low = attention.lowStock.products;
+    const unsold = attention.lowStock.unsoldCount;
     rows.push({
       kind: "lowStock",
       count: low.length,
       title: `${low.length} ${plural(low.length, "item you sell often is", "items you sell often are")} running low`,
-      detail: namesLine(low, displayName),
+      detail: `${namesLine(low, displayName)}${unsold > 0 ? ` Plus ${unsold} more below reorder level not sold in ${RECENT_SALES_DAYS} days.` : ""}`,
       action: "See list",
       href: "/inventory/catalog?status=sold_low_stock",
     });

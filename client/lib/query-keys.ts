@@ -115,7 +115,7 @@ export const queryKeys = {
       resource(["purchase_order_dropped_receipt", id] as const, ["purchase_order_items"]),
   },
   payables: {
-    dueSummary: () => resource(["payables_due_summary"] as const, ["purchase_orders"]),
+    dueSummary: (viewerId?: string) => resource(["payables_due_summary", viewerId] as const, ["purchase_orders"]),
   },
   requestedProducts: {
     all: () => resource(["requested_products"] as const, ["requested_products"]),

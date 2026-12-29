@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   AlertOctagon,
+  AlertTriangle,
   CalendarClock,
   CalendarX,
   ChevronRight,
@@ -15,6 +16,7 @@ import {
   ShoppingBag,
   Timer,
   TrendingDown,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -36,6 +38,8 @@ const LOOKS = new Map<AttentionKind, { icon: LucideIcon; tone: string }>([
   ["oversold", { icon: AlertOctagon, tone: RED }],
   ["owed", { icon: PackageCheck, tone: AMBER }],
   ["expired", { icon: CalendarX, tone: RED }],
+  ["payablesOverdue", { icon: AlertTriangle, tone: RED }],
+  ["payablesDueSoon", { icon: Wallet, tone: AMBER }],
   ["online", { icon: ShoppingBag, tone: BLUE }],
   ["parked", { icon: CirclePause, tone: AMBER }],
   ["outOfStock", { icon: PackageX, tone: AMBER }],

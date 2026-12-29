@@ -18,14 +18,14 @@ interface PayableRow {
   due_date: string;
 }
 
-export async function getPayablesDueSummary(): Promise<PayablesDueSummary> {
+export async function getPayablesDueSummary(viewerId?: string): Promise<PayablesDueSummary> {
   const storeId = getActiveStoreId();
   const rows = await query<PayableRow>(
     `SELECT status, total_amount, amount_paid, payment_status, due_date
      FROM purchase_orders
      WHERE _deleted = 0 AND due_date IS NOT NULL AND due_date != ''
-       AND COALESCE(payment_status, 'unpaid') != 'paid'${storeId ? " AND store_id = ?" : ""}`,
-    storeId ? [storeId] : [],
+       AND COALESCE(payment_status, 'unpaid') != 'paid'${viewerId ? " AND ordered_by = ?" : ""}${storeId ? " AND store_id = ?" : ""}`,
+    [...(viewerId ? [viewerId] : []), ...(storeId ? [storeId] : [])],
   );
   const today = getLocalTodayDate();
   const summary: PayablesDueSummary = { overdueCount: 0, overdueTotal: 0, dueSoonCount: 0, dueSoonTotal: 0 };

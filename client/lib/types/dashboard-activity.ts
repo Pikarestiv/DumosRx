@@ -17,6 +17,17 @@ export interface DashboardActivity {
   price_cut_total?: number;
   stock_originally_owed?: number;
   stock_settled?: number;
+  payment_method?: string | null;
+  first_item_name?: string | null;
+  first_item_quantity?: number | null;
+  item_count?: number;
+  // return
+  sale_payment_method?: string | null;
+  // purchase_order
+  status?: string | null;
+  supplier_name?: string | null;
+  // stock_movement
+  product_name?: string | null;
   // stock_movement
   movement_type?: string;
   reference_type?: string | null;

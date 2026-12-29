@@ -18,7 +18,8 @@ import {
 } from "@/lib/hooks/use-dashboard-overview";
 import { useMyTodaySales } from "@/lib/hooks/use-my-today-sales";
 import { DashboardStats } from "./dashboard-stats";
-import { DashboardRecentActivity } from "./dashboard-recent-activity";
+import { DashboardActivityCard } from "./dashboard-activity-card";
+import { DashboardSetupCard } from "./dashboard-setup-card";
 import { DashboardQuickActions } from "./dashboard-quick-actions";
 import { DashboardActionCenter } from "./dashboard-action-center";
 import { DidYouKnowCard } from "./did-you-know-card";
@@ -72,8 +73,6 @@ export function DashboardOverview() {
     activeCategories,
     salesToday,
     salesComparison,
-    activities,
-    getActivityColor,
     isLoading,
   } = useDashboardOverview();
 
@@ -207,17 +206,15 @@ export function DashboardOverview() {
 
       <div className="flex flex-col lg:grid lg:grid-cols-[1.4fr_1fr] gap-y-6 gap-x-5 pb-1 mb-4">
         <div className="order-2 lg:order-1 h-full">
-          <DashboardRecentActivity
-            activities={activities}
-            getActivityColor={getActivityColor}
-            onActivityClick={handleActivityClick}
-          />
+          <DashboardActivityCard onActivityClick={handleActivityClick} />
         </div>
 
         <div className="order-1 lg:order-2 h-full">
           <DashboardQuickActions />
         </div>
       </div>
+
+      <DashboardSetupCard />
 
       <TransactionDetailsDialog
         sale={

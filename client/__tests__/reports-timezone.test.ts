@@ -36,7 +36,10 @@ describe("getDashboardOverviewData timezone handling", () => {
         created_at TEXT, _deleted INTEGER DEFAULT 0
       );
       CREATE TABLE users (id TEXT PRIMARY KEY, first_name TEXT, last_name TEXT);
-      CREATE TABLE sale_items (id TEXT, sale_id TEXT, quantity REAL, unit_price REAL, list_price REAL, _deleted INTEGER DEFAULT 0);
+      CREATE TABLE sale_items (id TEXT, sale_id TEXT, product_id TEXT, product_name TEXT, parent_line_id TEXT, quantity REAL, unit_price REAL, list_price REAL, _deleted INTEGER DEFAULT 0);
+      CREATE TABLE sale_services (id TEXT, sale_id TEXT, service_name TEXT, quantity INTEGER, _deleted INTEGER DEFAULT 0);
+      CREATE TABLE return_items (id TEXT, return_id TEXT, sale_item_id TEXT, product_id TEXT, quantity INTEGER, _deleted INTEGER DEFAULT 0);
+      CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT);
       CREATE TABLE stock_movements (
         id TEXT PRIMARY KEY, product_id TEXT, movement_type TEXT, quantity INTEGER,
         reference_type TEXT, performed_by TEXT, created_at TEXT, _deleted INTEGER DEFAULT 0
@@ -46,7 +49,7 @@ describe("getDashboardOverviewData timezone handling", () => {
         _deleted INTEGER DEFAULT 0
       );
       CREATE TABLE purchase_orders (
-        id TEXT PRIMARY KEY, status TEXT, created_at TEXT, ordered_by TEXT, _deleted INTEGER DEFAULT 0
+        id TEXT PRIMARY KEY, status TEXT, supplier_id TEXT, created_at TEXT, ordered_by TEXT, _deleted INTEGER DEFAULT 0
       );
       CREATE TABLE expenses (
         id TEXT PRIMARY KEY, description TEXT, created_at TEXT, user_id TEXT, _deleted INTEGER DEFAULT 0

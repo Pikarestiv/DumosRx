@@ -10,7 +10,7 @@ const { consumeRelinkCode, setToken, clearImpersonatedSession, setStoredUser } =
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { consumeRelinkCode, setToken, login: vi.fn() } }));
 vi.mock("@/lib/utils/impersonation", () => ({ clearImpersonatedSession }));
-vi.mock("@/lib/storage-keys", () => ({ setStoredUser }));
+vi.mock("@/lib/storage-keys", async (importOriginal) => ({ ...(await importOriginal<object>()), setStoredUser }));
 
 import { useCloudLink } from "@/lib/hooks/use-cloud-link";
 

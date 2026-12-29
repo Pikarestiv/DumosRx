@@ -67,9 +67,10 @@ stateDiagram-v2
    - Server creates a single-use 8-character code, stores it with a 900-second TTL, bound to that `store_id`.
    - The device enters it under Settings > Data & sync > "Have a re-link code?". `consume` refuses unless the device's `X-Store-Id` matches the code's store, so it works for a device that already works as that branch, not a blank one. Server mints a device-scoped Sanctum token.
    - Settings > Security > Devices lists each token with the branch from `user_devices.store_id`; the owner can rename it (`PUT /sessions/{id}/name`, `device_nicknames`) or sign it out.
-2. **`Store switch on a device that already holds data`** (setup cloud sign-in, a new registration, `/start` links):
-   - Same account (any local store is one of the account's stores): nothing is deleted; the active store changes and a sync runs.
-   - Otherwise `StoreSwitchConfirmDialog` opens while the new token is held in memory only. Unsynced sales or changes (counted locally) offer **Sync them first** with the old token, then **Delete and continue** with an owner or admin PIN only after that sync left something unsent. The new token is saved only after the wipe. See `client/AGENTS.md` ("Store switch guard") and DEC-036.
+2. **`Store switch on a device that already holds data`** (setup cloud sign-in, a new registration, `/start` links, Settings' cloud link):
+   - Same account (any local store is one of the account's stores): nothing is deleted; the active store changes and a sync runs. Settings and the "Someone else" email sign-in also count the login user's own `store_id` (staff) and a local store whose first push is still queued.
+   - Otherwise `StoreSwitchConfirmDialog` opens while the new token is held in memory only. Unsynced sales or changes (counted locally) offer **Sync them first** with the old token, then **Delete and continue** with an owner or admin PIN only after that sync left something unsent. The new token is saved only after the wipe. From Settings, the wipe ends on Setup's sign-in (`/login?tab=setup&step=cloud`) with no token saved. The "Someone else" email sign-in refuses instead of switching. See `client/AGENTS.md` ("Store switch guard"), DEC-036 and DEC-069.
+   - A sale already pushed under the wrong account is refused `permission_denied` and stays parked in `_sync_queue` (A-520), so it still counts as unsent here.
 3. **`InspectionActive Initiation`**:
    - Super Admin physically arrives at a store till during an audit.
    - Types their assigned 6-digit admin code. Server validates against `admin_till_codes.code_hash`.

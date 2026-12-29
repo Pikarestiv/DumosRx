@@ -3,6 +3,7 @@ import { canonicaliseReason, STUCK_AFTER_ATTEMPTS } from "@/lib/db/sync-engine/s
 export type FailureCause =
   | "conflict"
   | "forbidden"
+  | "other_account"
   | "unsupported"
   | "app_update"
   | "plan_limit"
@@ -21,6 +22,7 @@ export interface FailureVerdict {
 
 const STUCK_CAUSES = new Map<string, FailureCause>([
   ["forbidden", "forbidden"],
+  ["permission_denied", "other_account"],
   ["unsupported_operation", "unsupported"],
   ["schema_mismatch", "app_update"],
   ["store_limit_exceeded", "plan_limit"],
@@ -59,7 +61,7 @@ export function classifyFailure(raw: string | null, attempts: number): FailureVe
 
 export function isPermanentRefusal(raw: string | null): boolean {
   const verdict = classifyFailure(raw, 0);
-  return !!verdict?.stuck && (verdict.cause === "conflict" || verdict.cause === "unsupported");
+  return !!verdict?.stuck && ["conflict", "unsupported", "other_account"].includes(verdict.cause);
 }
 
 export const RETRY_COPY = new Map<FailureCause, string>([

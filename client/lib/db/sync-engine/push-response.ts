@@ -34,6 +34,8 @@ const REASONS_NEEDING_REPULL = new Set(["version_conflict", "stale_timestamp", "
 // A refused batch edit (A-421) leaves this device showing a cost, expiry or lot the server never accepted, and the row is dropped from the queue, so a pull has to put the server's value back.
 const TABLES_REPULLED_ON_PERMISSION_DENIED = new Set(["stock_batches"]);
 
+const SALE_TABLES_KEPT_ON_PERMISSION_DENIED = new Set(["sales", "sale_items", "sale_item_batches", "sale_services", "stock_movements"]);
+
 const needsRepull = (f: { reason: string; table_name: string }) =>
   REASONS_NEEDING_REPULL.has(f.reason) ||
   (f.reason === "permission_denied" && TABLES_REPULLED_ON_PERMISSION_DENIED.has(f.table_name));
@@ -52,7 +54,11 @@ export async function settleFailedChanges(
     if (f.id == null) continue;
     const underlyingIds = idsFor(f.id);
 
-    if (NON_RETRYABLE_CONFLICT_REASONS.has(f.reason)) {
+    if (f.reason === "permission_denied" && SALE_TABLES_KEPT_ON_PERMISSION_DENIED.has(f.table_name)) {
+      for (const id of underlyingIds) {
+        await recordSyncFailure(id, f.reason);
+      }
+    } else if (NON_RETRYABLE_CONFLICT_REASONS.has(f.reason)) {
       // Terminal: drop every merged queue row rather than retrying.
       // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-sync-engine-push-ts-L491
       const placeholders = underlyingIds.map(() => "?").join(", ");

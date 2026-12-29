@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useStoreDemoLink } from "@/hooks/use-store-demo-link";
 import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
+import { DemoSlugDialog } from "@/components/admin/stores/demo-slug-dialog";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
@@ -126,6 +127,7 @@ describe("useStoreDemoLink", () => {
         handleViewBilling={noop}
         handleCopyDemoLink={noop}
         handleRegenerateDemoLink={noop}
+        handleSetDemoSlug={noop}
         handleCopyOnboardingLink={noop}
         setSelectedStore={noop}
         setIsSuspendDialogOpen={noop}
@@ -143,6 +145,7 @@ describe("useStoreDemoLink", () => {
 
     expect(screen.queryByRole("menuitem", { name: /copy demo link/i }) !== null).toBe(shown);
     expect(screen.queryByRole("menuitem", { name: /regenerate demo link/i }) !== null).toBe(shown);
+    expect(screen.queryByRole("menuitem", { name: /set memorable demo link/i }) !== null).toBe(shown);
     expect(screen.queryByRole("menuitem", { name: /one-time sign-in link/i }) !== null).toBe(
       !isDemo && canImpersonate,
     );
@@ -189,5 +192,83 @@ describe("useStoreDemoLink", () => {
       }),
     );
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  describe("memorable demo slug", () => {
+    beforeEach(() => {
+      environment.name = "Staging / Dev Server";
+      environment.appUrl = "https://app.dev.dumosrx.com";
+    });
+
+    it("is not offered against the production API", () => {
+      environment.name = "Production Server";
+      const { result } = renderHook(() => useStoreDemoLink(), { wrapper });
+
+      expect(result.current.requestSlug).toBeUndefined();
+    });
+
+    it("saves the slug and copies the /start/<slug> link", async () => {
+      mockRequest.mockResolvedValue({ key: "k", slug: "demo-pharmacy" });
+      const { result } = renderHook(() => useStoreDemoLink(), { wrapper });
+
+      act(() => result.current.requestSlug?.(demoStore));
+      act(() => result.current.saveSlug("demo-pharmacy"));
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://app.dev.dumosrx.com/start/demo-pharmacy"));
+      expect(mockRequest).toHaveBeenCalledWith("admin/stores/store-demo/demo-link", {
+        method: "POST",
+        body: { regenerate: false, slug: "demo-pharmacy" },
+      });
+      expect(result.current.slugTarget).toBeNull();
+    });
+
+    it("clears the slug when saved empty and copies nothing", async () => {
+      mockRequest.mockResolvedValue({ key: "k", slug: null });
+      const { result } = renderHook(() => useStoreDemoLink(), { wrapper });
+
+      act(() => result.current.requestSlug?.({ ...demoStore, demo_slug: "old-slug" }));
+      act(() => result.current.saveSlug(""));
+
+      await waitFor(() => expect(mockToast.success).toHaveBeenCalledWith("Memorable link removed", expect.anything()));
+      expect(mockRequest).toHaveBeenCalledWith("admin/stores/store-demo/demo-link", {
+        method: "POST",
+        body: { regenerate: false, slug: null },
+      });
+      expect(writeText).not.toHaveBeenCalled();
+    });
+
+    it("keeps the dialog open and shows the server's reason when the slug is refused", async () => {
+      mockRequest.mockRejectedValue(new Error("The slug has already been taken."));
+      const { result } = renderHook(() => useStoreDemoLink(), { wrapper });
+
+      act(() => result.current.requestSlug?.(demoStore));
+      act(() => result.current.saveSlug("taken-slug"));
+
+      await waitFor(() =>
+        expect(mockToast.error).toHaveBeenCalledWith(expect.any(String), { description: "The slug has already been taken." }),
+      );
+      expect(result.current.slugTarget).toEqual(demoStore);
+      expect(writeText).not.toHaveBeenCalled();
+    });
+
+    it("dialog prefills the current slug, lowercases input and blocks an invalid slug", async () => {
+      const user = userEvent.setup();
+      const onSave = vi.fn();
+      render(
+        <DemoSlugDialog store={{ ...demoStore, demo_slug: "old-slug" }} isPending={false} onOpenChange={vi.fn()} onSave={onSave} />,
+      );
+
+      const input = screen.getByLabelText("Slug");
+      expect((input as HTMLInputElement).value).toBe("old-slug");
+
+      await user.clear(input);
+      await user.type(input, "Bad--Slug");
+      expect(screen.getByRole("button", { name: /save & copy link/i }).hasAttribute("disabled")).toBe(true);
+
+      await user.clear(input);
+      await user.type(input, "Demo-Pharmacy");
+      await user.click(screen.getByRole("button", { name: /save & copy link/i }));
+      expect(onSave).toHaveBeenCalledWith("demo-pharmacy");
+    });
   });
 });

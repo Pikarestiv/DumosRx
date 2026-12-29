@@ -200,11 +200,19 @@ export const useImpersonateStoreMutation = () => {
   });
 };
 
-export const useStoreDemoLinkMutation = () =>
-  useMutation({
-    mutationFn: ({ id, regenerate }: { id: string; regenerate: boolean }) =>
-      webApiClient.request<{ key: string }>(`admin/stores/${id}/demo-link`, { method: "POST", body: { regenerate } }),
+export const useStoreDemoLinkMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, regenerate = false, slug }: { id: string; regenerate?: boolean; slug?: string | null }) =>
+      webApiClient.request<{ key: string; slug: string | null }>(`admin/stores/${id}/demo-link`, {
+        method: "POST",
+        body: slug === undefined ? { regenerate } : { regenerate, slug },
+      }),
+    onSuccess: (_data, variables) => {
+      if (variables.slug !== undefined) void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
+    },
   });
+};
 
 export const useStoreOnboardingLinkMutation = () =>
   useMutation({

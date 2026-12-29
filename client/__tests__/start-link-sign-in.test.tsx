@@ -58,8 +58,8 @@ vi.mock("@/lib/db/sync-engine", () => ({
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
-    consumeDemoLink: (key: string) => consumeDemoLinkMock(key),
-    peekDemoLink: (key: string) => peekDemoLinkMock(key),
+    consumeDemoLink: (credential: unknown) => consumeDemoLinkMock(credential),
+    peekDemoLink: (credential: unknown) => peekDemoLinkMock(credential),
   },
 }));
 
@@ -90,8 +90,8 @@ async function settle() {
   });
 }
 
-async function openLink(hash: string) {
-  window.history.replaceState({}, "", `/start${hash}`);
+async function openLink(hash: string, path = "/start") {
+  window.history.replaceState({}, "", `${path}${hash}`);
   render(<StartPage />);
   await settle();
 }
@@ -120,7 +120,7 @@ describe("/start sign-in link (demo and one-time)", () => {
   it("restores the demo store on a fresh browser and lands the owner on the dashboard", async () => {
     await openLink("#key=abc%2Bkey");
 
-    expect(consumeDemoLinkMock).toHaveBeenCalledWith("abc+key");
+    expect(consumeDemoLinkMock).toHaveBeenCalledWith({ key: "abc+key" });
     expect(window.location.hash).toBe("");
     expect(linkWithTokenMock).toHaveBeenCalledWith("1|owner-token");
     expect(getStoredActiveStoreId()).toBe("store-demo");
@@ -143,8 +143,8 @@ describe("/start sign-in link (demo and one-time)", () => {
     await openLink("#key=abc");
 
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(peekDemoLinkMock).toHaveBeenCalledWith("abc");
-    expect(consumeDemoLinkMock).toHaveBeenCalledWith("abc");
+    expect(peekDemoLinkMock).toHaveBeenCalledWith({ key: "abc" });
+    expect(consumeDemoLinkMock).toHaveBeenCalledWith({ key: "abc" });
   });
 
   it("shows a friendly error for a link the server no longer accepts", async () => {
@@ -183,7 +183,7 @@ describe("/start sign-in link (demo and one-time)", () => {
     await openLink("#key=one-time");
 
     fireEvent.click(screen.getByRole("button", { name: /wipe & sync new store/i }));
-    await vi.waitFor(() => expect(consumeDemoLinkMock).toHaveBeenCalledWith("one-time"));
+    await vi.waitFor(() => expect(consumeDemoLinkMock).toHaveBeenCalledWith({ key: "one-time" }));
     await settle();
 
     expect(clearDatabaseMock).toHaveBeenCalledTimes(1);
@@ -245,5 +245,49 @@ describe("/start sign-in link (demo and one-time)", () => {
 
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/start#key=one-time`);
     expect(screen.getByRole("button", { name: /link copied/i })).toBeTruthy();
+  });
+
+  describe("memorable demo slug (/start/<slug>)", () => {
+    it("signs a fresh browser into the slug's store using the slug, not a key", async () => {
+      await openLink("", "/start/demo-pharmacy");
+
+      expect(peekDemoLinkMock).toHaveBeenCalledWith({ slug: "demo-pharmacy" });
+      expect(consumeDemoLinkMock).toHaveBeenCalledWith({ slug: "demo-pharmacy" });
+      expect(linkWithTokenMock).toHaveBeenCalledWith("1|owner-token");
+      expect(getStoredActiveStoreId()).toBe("store-demo");
+      expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard");
+    });
+
+    it("asks before replacing another store and signs in with the slug once confirmed", async () => {
+      getLocalStoresMock.mockResolvedValue([{ id: "old-store", name: "Old Pharmacy" }]);
+      await openLink("", "/start/demo-pharmacy");
+
+      expect(screen.getByRole("dialog").textContent).toContain("Old Pharmacy");
+      expect(consumeDemoLinkMock).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: /wipe & sync new store/i }));
+      await vi.waitFor(() => expect(consumeDemoLinkMock).toHaveBeenCalledWith({ slug: "demo-pharmacy" }));
+      await settle();
+
+      expect(clearDatabaseMock).toHaveBeenCalledTimes(1);
+      expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard");
+    });
+
+    it("shows the invalid-link error when the server does not honour the slug", async () => {
+      peekDemoLinkMock.mockRejectedValue(new Error("This link is no longer valid or has already been used."));
+
+      await openLink("", "/start/unknown-slug");
+
+      expect(screen.getByText(/no longer valid or has already been used\. Ask for a new one\./)).toBeTruthy();
+      expect(consumeDemoLinkMock).not.toHaveBeenCalled();
+      expect(linkWithTokenMock).not.toHaveBeenCalled();
+    });
+
+    it("ignores a path segment that is not a valid slug", async () => {
+      await openLink("", "/start/Not%20A%20Slug");
+
+      expect(peekDemoLinkMock).not.toHaveBeenCalled();
+      expect(screen.getByText(/no longer valid or has already been used/)).toBeTruthy();
+    });
   });
 });

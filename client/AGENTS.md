@@ -3273,6 +3273,13 @@ The first-run cloud account creation/link flow (`app/setup/use-onboarding.ts`'s 
 - **Not safe to generalize blindly:** a call with side effects beyond "create this exact resource once" (payment capture, anything without a unique-constraint backstop) still needs its own idempotency key before wrapping it in retries — `withNetworkRetry()` only changes *when* a request is retried, not whether retrying it twice is safe.
 - **Known stacking edge case, not fixed:** the register→login self-heal means a worst case of 3 register attempts + 3 login attempts = 6 requests against the shared `throttle:auth` bucket (5/min), on a device that's already failing every attempt with a genuine network error. The 6th request 429s (a real status, so it isn't itself retried) rather than looping, but the user sees a rate-limit error instead of the underlying network message. Accepted: narrowing retry counts to dodge this rare compounding case would weaken the common case it exists for.
 
+## Sign-in links: `/start#key=…` and `/start/<slug>` (`app/start/use-sign-in-link.ts`)
+
+`/start` signs a browser into a store from a demo key, a one-time onboarding key (both in the `#key=` fragment) or, on non-production servers only, a demo store's memorable slug in the path (`/start/demo-pharmacy`). `readLinkCredential()` turns the URL into a `SignInLinkCredential` (`{ key }` or `{ slug }`, exported from `lib/api/client.ts`) that `peekDemoLink`/`consumeDemoLink` post as-is, so both forms share the peek, "another store already on the browser" confirmation and cloud-restore path. The slug is not secret, so it stays in the address bar; the key is stripped before the network call.
+
+- **No `app/start/[slug]` folder.** `output: "export"` cannot prerender arbitrary slugs (a dynamic segment needs every value in `generateStaticParams()`), so `public/.htaccess` rewrites `^start/[a-z0-9-]+$` to `/start.html` and the hook reads the slug from `window.location.pathname`. The app router hydrates the `/start` tree and keeps the browser URL. `next dev` has no such rewrite, so `/start/<slug>` 404s locally; test it against an Apache-served build (dev server).
+- Covered by `__tests__/start-link-sign-in.test.tsx`. Server rules and why slugs are dev-only: `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
+
 ## Cross-module events and `localStorage`: `lib/events.ts` and `lib/storage-keys.ts`
 
 Required, not optional — this is the fix for A-23 (`docs/FIXED_BUGS.md`), and

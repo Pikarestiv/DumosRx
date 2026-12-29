@@ -1356,8 +1356,8 @@ migration here **and** the corresponding update on the `client/` side
   `STORE_SYNC_FORBIDDEN_FIELDS` for `stores` (every `paystack_*` column —
   settlement destination and the fee-dirty flag — plus the account-state
   columns `status`/`suspension_reason`/`is_demo`, which only
-  `AdminStoreService` may write, `demo_access_key` (only `DemoLinkService`
-  writes it), and the `*_seeded_at` server-seeding
+  `AdminStoreService` may write, `demo_access_key` and `demo_slug` (only
+  `DemoLinkService` writes them), and the `*_seeded_at` server-seeding
   watermarks), and `stock_batches.quantity`
   inline in `push()`. `authorizeChangeTarget()` admits **any** caller whose
   allowed stores include the row — staff, not just the owner — so a money-
@@ -4690,6 +4690,19 @@ storefront ones do (see the next section):
   kind of key to `{ store_id, store_name }` without spending it (`Cache::get`)
   so `/start` can ask before replacing another store; same 404 rules. Covered by `tests/Feature/Admin/AdminStoreOnboardingLinkTest.php`;
   design in `docs/ADMIN_IMPERSONATION.md#one-time-onboarding-links`.
+  Both endpoints also take `{ slug }` instead of `{ key }`: a demo store's
+  memorable `stores.demo_slug` (`DemoLinkService::consumeSlug`/`peekSlug`).
+  A slug resolves only when `! app()->isProduction()`, the store is `is_demo`
+  and has an owner; anything else, including every slug in production, gets
+  the key path's 404. Requests carrying `slug` also pass the `demo-slug`
+  limiter (10/min per IP; `Limit::none()` for key requests, so the key path
+  keeps only `throttle:handoff`). The slug is set or cleared through the same
+  `POST /admin/stores/{id}/demo-link` with `{ slug }` (3-40 chars,
+  `^[a-z0-9]+(-[a-z0-9]+)*$`, unique; empty or null clears; 422 in production
+  before validation), logs `ADMIN_DEMO_SLUG_CHANGED`, survives `regenerate`,
+  is cleared with the key by unmark-demo, and is returned in the response and
+  the Store Fleet row as `demo_slug`. Hidden and push-forbidden like the key.
+  Covered by `tests/Feature/Admin/AdminStoreDemoSlugTest.php`.
 
 `tests/Feature/PublicSurfaceHardeningTest.php` covers all of this (the
 downloads manifest in `tests/Feature/PublicDownloadsManifestTest.php`) and, like

@@ -179,6 +179,7 @@ export function useStoreActions(onChanged: () => void): StoreActions {
       handleOpenRelinkCode,
       handleCopyDemoLink: demoLink.copyDemoLink,
       handleRegenerateDemoLink: demoLink.requestRegenerate,
+      handleSetDemoSlug: demoLink.requestSlug,
       handleCopyOnboardingLink: demoLink.copyOnboardingLink,
       setSelectedStore,
       setIsSuspendDialogOpen,

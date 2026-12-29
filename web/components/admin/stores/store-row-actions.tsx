@@ -38,6 +38,7 @@ export interface StoreRowActionHandlers {
   handleOpenRelinkCode?: (store: AdminStoreSummary) => void;
   handleCopyDemoLink?: (store: AdminStoreSummary) => void;
   handleRegenerateDemoLink?: (store: AdminStoreSummary) => void;
+  handleSetDemoSlug?: (store: AdminStoreSummary) => void;
   handleCopyOnboardingLink?: (store: AdminStoreSummary) => void;
   setSelectedStore: (store: AdminStoreSummary) => void;
   setIsSuspendDialogOpen: (open: boolean) => void;
@@ -84,6 +85,7 @@ export function StoreRowActions({
   handleOpenRelinkCode,
   handleCopyDemoLink,
   handleRegenerateDemoLink,
+  handleSetDemoSlug,
   handleCopyOnboardingLink,
   setSelectedStore,
   setIsSuspendDialogOpen,
@@ -159,6 +161,12 @@ export function StoreRowActions({
           <DropdownMenuItem className={ITEM_CLASS} onClick={() => handleRegenerateDemoLink(store)}>
             <RefreshCw className="h-4 w-4 text-purple-500" />
             Regenerate Demo Link
+          </DropdownMenuItem>
+        )}
+        {canImpersonate && store.is_demo && handleSetDemoSlug && (
+          <DropdownMenuItem className={ITEM_CLASS} onClick={() => handleSetDemoSlug(store)}>
+            <Link2 className="h-4 w-4 text-purple-500" />
+            Set Memorable Demo Link
           </DropdownMenuItem>
         )}
         {canImpersonate && !store.is_demo && handleCopyOnboardingLink && (

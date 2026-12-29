@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useStoreDemoLinkMutation, useStoreOnboardingLinkMutation } from "@/lib/api/admin-hooks-stores";
 import { getAppURL } from "@/lib/constants";
-import { appUrlEnvironmentMismatch } from "@/lib/app-url-environment";
+import { appUrlEnvironmentMismatch, isProductionApi } from "@/lib/app-url-environment";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 interface LinkCopy {
@@ -11,13 +11,13 @@ interface LinkCopy {
   copiedDescription: (expiresIn?: number) => string;
 }
 
-async function issueAndCopy(fetchKey: () => Promise<{ key: string; expires_in?: number }>, copy: LinkCopy) {
+const keyLink = (key: string) => `${getAppURL()}/start#key=${encodeURIComponent(key)}`;
+
+async function issueAndCopy(fetchLink: () => Promise<{ url: string; expiresIn?: number }>, copy: LinkCopy) {
   let url: string;
   let expiresIn: number | undefined;
   try {
-    const { key, expires_in } = await fetchKey();
-    expiresIn = expires_in;
-    url = `${getAppURL()}/start#key=${encodeURIComponent(key)}`;
+    ({ url, expiresIn } = await fetchLink());
   } catch (err) {
     toast.error(copy.failedTitle, {
       description: (err instanceof Error && err.message) || "Could not get the link.",
@@ -35,7 +35,7 @@ async function issueAndCopy(fetchKey: () => Promise<{ key: string; expires_in?: 
   const mismatch = appUrlEnvironmentMismatch();
   if (mismatch) {
     toast.warning("Link copied, but it points at production", {
-      description: `You're on ${mismatch.apiEnv}, yet the link opens ${mismatch.appUrl}, where this key does not exist. Set the App URL under "Server Config" first.`,
+      description: `You're on ${mismatch.apiEnv}, yet the link opens ${mismatch.appUrl}, where this link does not work. Set the App URL under "Server Config" first.`,
     });
     return;
   }
@@ -45,11 +45,12 @@ async function issueAndCopy(fetchKey: () => Promise<{ key: string; expires_in?: 
 /** Store Fleet actions for sign-in links: a demo store's permanent link and a real store's one-time link. See docs/ADMIN_IMPERSONATION.md#demo-login-links. */
 export function useStoreDemoLink() {
   const [regenerateTarget, setRegenerateTarget] = useState<AdminStoreSummary | null>(null);
+  const [slugTarget, setSlugTarget] = useState<AdminStoreSummary | null>(null);
   const demoLinkMutation = useStoreDemoLinkMutation();
   const onboardingLinkMutation = useStoreOnboardingLinkMutation();
 
   const copyDemoLink = (store: AdminStoreSummary, regenerate: boolean) =>
-    void issueAndCopy(() => demoLinkMutation.mutateAsync({ id: store.id, regenerate }), {
+    void issueAndCopy(async () => ({ url: keyLink((await demoLinkMutation.mutateAsync({ id: store.id, regenerate })).key) }), {
       failedTitle: "Demo Link Failed",
       copiedTitle: regenerate ? "New demo link copied" : "Demo link copied",
       copiedDescription: () =>
@@ -59,15 +60,45 @@ export function useStoreDemoLink() {
     });
 
   const copyOnboardingLink = (store: AdminStoreSummary) =>
-    void issueAndCopy(() => onboardingLinkMutation.mutateAsync(store.id), {
+    void issueAndCopy(async () => {
+      const { key, expires_in } = await onboardingLinkMutation.mutateAsync(store.id);
+      return { url: keyLink(key), expiresIn: expires_in };
+    }, {
       failedTitle: "Sign-in Link Failed",
       copiedTitle: "One-time sign-in link copied",
       copiedDescription: (expiresIn = 1800) =>
         `It signs in as the owner of ${store.name}, expires in ${Math.round(expiresIn / 60)} minutes and works once.`,
     });
 
+  const saveSlug = async (slug: string) => {
+    const store = slugTarget;
+    if (!store) return;
+    let saved: string | null;
+    try {
+      saved = (await demoLinkMutation.mutateAsync({ id: store.id, slug: slug || null })).slug;
+    } catch (err) {
+      toast.error("Memorable Link Failed", { description: (err instanceof Error && err.message) || "Could not save the link." });
+      return;
+    }
+    setSlugTarget(null);
+    if (!saved) {
+      toast.success("Memorable link removed", { description: `${store.name} is reachable by its demo link only.` });
+      return;
+    }
+    await issueAndCopy(() => Promise.resolve({ url: `${getAppURL()}/start/${saved}` }), {
+      failedTitle: "Memorable Link Failed",
+      copiedTitle: "Memorable demo link copied",
+      copiedDescription: () => `Anyone opening it is signed in as the owner of ${store.name}. It works off production only.`,
+    });
+  };
+
   return {
     copyDemoLink: (store: AdminStoreSummary) => copyDemoLink(store, false),
+    slugTarget,
+    slugPending: demoLinkMutation.isPending,
+    requestSlug: isProductionApi() ? undefined : setSlugTarget,
+    clearSlugTarget: () => setSlugTarget(null),
+    saveSlug: (slug: string) => void saveSlug(slug),
     copyOnboardingLink,
     regenerateTarget,
     requestRegenerate: setRegenerateTarget,

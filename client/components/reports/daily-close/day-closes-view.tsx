@@ -9,6 +9,7 @@ import { useStore } from "@/lib/context/store-context";
 import { useDayCloses } from "@/lib/hooks/use-day-closes";
 import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 import { getLocalTodayDate } from "@/lib/utils";
+import { METHOD_TOTALS_NOTE } from "@/lib/utils/daily-close-breakdown";
 import { ReportFreshnessNote } from "../report-freshness-note";
 import { ReportSummaryStrip } from "../report-summary-strip";
 import { DayCloseRows, dayTotals } from "./day-close-rows";
@@ -39,7 +40,7 @@ export function DayClosesView() {
           <div>
             <h2 id="day-closes-title" className="font-serif text-xl font-bold leading-tight">Daily close</h2>
             <p className="text-[13px] text-muted-foreground mt-0.5">
-              What each day took in, by payment method. Open a day for its full summary.
+              What each day took in, by payment method. {METHOD_TOTALS_NOTE} Open a day for its full summary.
             </p>
           </div>
           {anyActivity && (

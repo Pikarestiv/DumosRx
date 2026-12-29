@@ -41,7 +41,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
 
   const paymentAccounts = useMemo(() => paymentAccountsData || [], [paymentAccountsData]);
 
-  const { aggregatedTotals, profitBreakdown, uncostedRevenue, uncostedProductCount, profitKnown, cashSales, cashRefunds, topSellingMeds } = useMemo(() => {
+  const { aggregatedTotals, profitBreakdown, uncostedRevenue, uncostedProductCount, profitKnown, drawer, topSellingMeds } = useMemo(() => {
     const { byMethod, total: grossSales } = daySalesTotals(salesToday);
     const refunds = returnsToday.reduce((sum, ret) => sum + ret.total_refunded, 0);
     const totals = {
@@ -141,8 +141,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
       uncostedRevenue: uncostedSales,
       uncostedProductCount: uncostedProducts.size,
       profitKnown: profitIsKnown(grossSales - totals.refunds - totalTaxToday, uncostedSales),
-      cashSales: drawer.cashSales,
-      cashRefunds: drawer.cashRefunds,
+      drawer,
       topSellingMeds: topMeds,
     };
   }, [salesToday, itemsToday, returnsToday, returnItemsToday, paymentAccounts]);
@@ -175,13 +174,12 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
   const netCashBreakdown = useMemo(
     () =>
       buildNetCashBreakdown({
-        cashSales,
-        cashRefunds,
+        ...drawer,
         cashExpenses,
         spotSourcingPayouts: spotSourcingCashPayouts,
         reportDate,
       }),
-    [cashSales, cashRefunds, cashExpenses, spotSourcingCashPayouts, reportDate],
+    [drawer, cashExpenses, spotSourcingCashPayouts, reportDate],
   );
   const profitAfterExpensesBreakdown = useDailyCloseProfitAfterExpenses(reportDate, profitBreakdown, showProfit);
   const totalProfit = profitKnown ? profitBreakdown.total : null;
@@ -190,10 +188,9 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
 
   const exportToCSV = () => {
     exportDailyCloseToCSV({
+      reportDate,
       aggregatedTotals,
-      cashExpenses,
-      cashBeforeExpenses: cashSales - cashRefunds,
-      netCashExpected,
+      netCashBreakdown,
       showProfit,
       totalProfit,
       profitAfterExpenses,

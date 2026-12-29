@@ -81,7 +81,7 @@ describe("Daily close's export totals, its on-screen payment cards and the dashb
       exported: pick(close.aggregatedTotals),
       onScreen: pick(daySalesTotals(close.salesToday).byMethod),
       dashboard: pick(dashboard.payments),
-      csv: { cash: csvRow("Cash"), card: csvRow("Card / POS"), transfer: csvRow("Transfer / Mobile"), credit: csvRow("Credit Sales") },
+      csv: { cash: csvRow("Cash"), card: csvRow("POS / Card"), transfer: csvRow("Transfer"), credit: csvRow("On credit") },
       csvRow,
       csvText: csv,
     };
@@ -101,13 +101,26 @@ describe("Daily close's export totals, its on-screen payment cards and the dashb
     expect(views.close.netCashExpected).toBe(500);
   });
 
-  it("A-568: agree when the change is more than the cash part of a split, and keep the drawer's cash at zero for it", async () => {
+  it("A-568/DEC-072: agree when the change is more than the cash part of a split, and take the whole change out of the drawer", async () => {
     mixedSale("s1", [{ method: "cash", amount: 100 }, { method: "transfer", amount: 1100 }], 200);
     const views = await allViews();
     expect(views.onScreen).toEqual({ cash: 0, card: 0, transfer: 1000, credit: 0, other: 0 });
     expectAllAgree(views);
-    expect(views.close.netCashExpected).toBe(0);
-    expect(views.csvRow("Cash Expected (gross)")).toBe(0);
+    expect(views.close.netCashExpected).toBe(-100);
+    expect(views.csvRow("Cash received from customers")).toBe(100);
+    expect(views.csvRow("Change given back in cash")).toBe(-200);
+    expect(views.csvRow("Cash expected in tills")).toBe(-100);
+  });
+
+  it("DEC-072: take cash change for a transfer-only overpayment out of the drawer", async () => {
+    mixedSale("s1", [{ method: "transfer", amount: 1200 }], 200);
+    sale("s2", "transfer", 500, null, 50);
+    sale("s3", "cash", 300, null, 200);
+    const views = await allViews();
+    expect(views.onScreen).toEqual({ cash: 300, card: 0, transfer: 1500, credit: 0, other: 0 });
+    expectAllAgree(views);
+    expect(views.close.netCashBreakdown.lines.slice(0, 2).map((l) => l.amount)).toEqual([500, -450]);
+    expect(views.close.netCashExpected).toBe(300 - 200 - 50);
   });
 
   it("A-568: agree on a split recorded with the legacy mobile method and count it as transfer", async () => {
@@ -131,7 +144,10 @@ describe("Daily close's export totals, its on-screen payment cards and the dashb
     expect(views.close.aggregatedTotals.refunds).toBe(1500);
     expect(views.close.aggregatedTotals.total).toBe(1500);
     expect(views.close.netCashExpected).toBe(2600 - 300 - 1000);
-    expect(views.csvRow("Cash Expected (gross)")).toBe(1300);
+    expect(views.csvRow("Cash refunded on returns")).toBe(-1300);
+    expect(views.csvRow("Cash expected in tills")).toBe(1300);
+    expect(views.csvRow("Total sales (before refunds)") + views.csvRow("Refunds")).toBe(views.csvRow("Sales after refunds"));
+    expect(views.csvText).toContain("Method totals are before refunds; refunds are listed separately.");
   });
 
   it("scales a split's card and transfer account lines to the sale total, so they add up to their method", async () => {

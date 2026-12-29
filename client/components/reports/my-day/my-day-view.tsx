@@ -21,6 +21,8 @@ import { daySalesTotals, type PaymentBucket } from "@/lib/utils/sale-payment-par
 import type { Sale } from "@/lib/types/sale";
 import { DailyCloseSyncNote } from "../daily-close/daily-close-sync-note";
 import { DayBarCard, DayMetricGrid } from "../daily-close/day-metric-grid";
+import { FigureBreakdownModal } from "../daily-close/figure-breakdown-modal";
+import { CASH_EXPECTED_FLOAT_NOTE, CASH_EXPECTED_HOW, CASH_EXPECTED_SUB, METHOD_TOTALS_NOTE } from "@/lib/utils/daily-close-breakdown";
 import { dayLabel } from "../daily-close/day-close-rows";
 import { ReportFreshnessNote } from "../report-freshness-note";
 
@@ -39,6 +41,7 @@ export function MyDayView({ initialDay }: { initialDay: string }) {
   const today = getLocalTodayDate();
   const [day, setDay] = useState(initialDay);
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
+  const [cashOpen, setCashOpen] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
   const data = useDailyCloseData(day, false, user?.id, !!user?.id);
   const money = (n: number) => formatReportMoney(n, data.currencyCode);
@@ -56,8 +59,7 @@ export function MyDayView({ initialDay }: { initialDay: string }) {
       total,
       byMethod,
       refunds: data.aggregatedTotals.refunds,
-      paidOut: data.cashExpenses,
-      cashFromSales: data.netCashExpected,
+      cash: data.netCashBreakdown,
     },
     money,
   );
@@ -103,9 +105,10 @@ export function MyDayView({ initialDay }: { initialDay: string }) {
             })),
             { key: "refunds", label: "Refunds", value: money(data.aggregatedTotals.refunds), sub: "on your sales" },
             { key: "paidOut", label: "Paid out", value: money(data.cashExpenses), sub: "cash expenses you logged" },
-            { key: "drawer", label: "Cash from your sales", value: money(data.netCashExpected), sub: "cash − refunds − paid out" },
+            { key: "drawer", label: "Cash from your sales", value: money(data.netCashExpected), sub: CASH_EXPECTED_SUB, onOpen: () => setCashOpen(true) },
           ]}
         />
+        <p className="text-[12.5px] text-muted-foreground">{METHOD_TOTALS_NOTE}</p>
         <p className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 text-[12.5px] text-muted-foreground">
           What should be in your drawer is your opening float plus {money(data.netCashExpected)}. DumosRx doesn&apos;t record
           floats yet, so add yours when you count.
@@ -147,6 +150,16 @@ export function MyDayView({ initialDay }: { initialDay: string }) {
           </a>
         </Button>
       </div>
+      <FigureBreakdownModal
+        open={cashOpen}
+        onOpenChange={setCashOpen}
+        title="Cash from your sales"
+        description="The cash your sales on this day should have left in your drawer."
+        breakdown={data.netCashBreakdown}
+        totalLabel="Cash from your sales"
+        footnote={`${CASH_EXPECTED_FLOAT_NOTE} ${CASH_EXPECTED_HOW}`}
+        currencyCode={data.currencyCode}
+      />
       <TransactionDetailsDialog sale={selectedSale} open={!!selectedSale} onOpenChange={(open) => !open && setSelectedSale(null)} />
     </div>
   );

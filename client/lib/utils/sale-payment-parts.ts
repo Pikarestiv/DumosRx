@@ -37,7 +37,8 @@ function readDetails(details: string | null | undefined): ParsedDetails {
   }
 }
 
-const readSplits = (details: string | null | undefined) => readDetails(details).splits;
+export const readSplits = (details: string | null | undefined) => readDetails(details).splits;
+export const isCashMethod = (method: unknown) => bucketFor(method) === "cash";
 
 export interface AccountPart {
   method: "card" | "transfer";

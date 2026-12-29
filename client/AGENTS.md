@@ -2605,16 +2605,17 @@ screen. Pinned by `__tests__/daily-close-cash-expenses.test.ts`.
 
 ### A Daily Close headline is the sum of its breakdown (2026-10-23)
 
-"Net Cash Expected" and "Profit before expenses (Est.)" each open a
+"Cash expected in tills" (formerly "Net Cash Expected") and "Profit before
+expenses (Est.)" each open a
 `FigureBreakdownModal` listing the signed components of the figure. The
 headline is **read from** the breakdown, never computed beside it:
 `lib/utils/daily-close-breakdown.ts` builds `{ lines, total }` with `total`
 reduced from `lines`, and `useDailyCloseData()` exposes `totalProfit =
 profitBreakdown.total` and `netCashExpected = netCashBreakdown.total`. The
-card, the modal, the CSV export and the PDF all use those two values, so
-they cannot drift apart. Cash refunds are derived as the drop in the cash
-bucket across the returns loop, which keeps the prorated cash share of a
-mixed-payment refund in that line. "Profit before expenses" deliberately does **not** deduct
+card, the modal, the CSV export and the PDF all use those values, and the
+exports print the breakdown lines themselves, so they cannot drift apart.
+Cash refunds are a split sale refund's prorated cash share (see "Dashboard
+Today data and Daily close's Sales after refunds" for the drawer rule). "Profit before expenses" deliberately does **not** deduct
 operating expenses; its label (`DAILY_CLOSE_PROFIT_LABEL`) and the modal footnote say so, and "Net Profit" is reserved for the P&L's profit after expenses (A-255). If you add a component
 to any figure, add it as a line, not as an adjustment to the total.
 Pinned by `__tests__/daily-close-breakdown.test.ts`.
@@ -3567,7 +3568,7 @@ Covered by `__tests__/dashboard-activity-card.test.tsx`, `__tests__/dashboard-se
 
 ## Dashboard Recent Activity "View All" opens the Activity Log (2026-11-19)
 
-`dashboard-recent-activity.tsx` (superseded by `DashboardActivityCard`, which keeps the same link) links "View All" to `/activity-log`, not `/reports`. The two read the same scope: `use-dashboard-overview.ts` and `ActivityLogPage` both show everyone's entries with `view_activity_log` and only the viewer's own without it, and the page has no route guard, so the link is shown to everyone. Cashiers do not have Activity Log in their sidebar but land on their own entries, which is what their feed shows. The page takes no query parameters, so the link cannot preselect a filter. Covered by `__tests__/dashboard-recent-activity-view-all.test.tsx`.
+`DashboardActivityCard` (`components/dashboard/dashboard-activity-card.tsx`; the old `dashboard-recent-activity.tsx` was deleted 2026-12-29) links "View all" to `/activity-log`, not `/reports`. The two read the same scope: `use-dashboard-activity-feed.ts` and `ActivityLogPage` both show everyone's entries with `view_activity_log` and only the viewer's own without it, and the page has no route guard, so the link is shown to everyone. Cashiers do not have Activity Log in their sidebar but land on their own entries, which is what their feed shows. The page takes no query parameters, so the link cannot preselect a filter. Covered by `__tests__/dashboard-activity-card.test.tsx` ("sends View all to the Activity Log"). `use-dashboard-overview.ts` now only holds the opened activity row.
 
 ## A toast with its own duration uses `toastTiming()` (2026-11-13, A-360)
 
@@ -4903,7 +4904,10 @@ than on history.
   each count equals its list. The catalog's own `low_stock` and
   `out_of_stock` filters are unchanged and still show every product.
   `attentionBadgeCount()` (expired + out of stock) is the sidebar Inventory
-  badge, shown uncapped. Coverage: `__tests__/stock-attention.test.ts`.
+  badge, shown uncapped and only to users holding one of
+  `STOCK_ATTENTION_PERMISSIONS`, the same rule as the dashboard's stock rows,
+  so it never shows a number the user can't open (2026-12-29). Coverage:
+  `__tests__/stock-attention.test.ts`, `__tests__/dashboard-sidebar-inventory-badge.test.tsx`.
 
   **Three places compute "inventory/stock value", and they must agree.**
   `getStockBatchStats()` (dashboard "Inventory Value"), `fetchStockBatchReportData()`
@@ -6276,17 +6280,30 @@ Yesterday's full-day profit (`profit.yesterday`) is a second
 of it loads.
 
 "Cash expected in tills" is a different question, what should physically be
-in the drawer, and is worked out by `drawerCashForDay(sales, returns)`
-(`lib/utils/daily-close-drawer.ts`): cash taken is a cash sale's total, or a
-split sale's cash splits less the change, the change capped at the cash part;
-cash refunded is a cash refund in full, or a split sale refund's cash share of
-the splits net of change, prorated. Change larger than the cash part (cash 100
-+ transfer 1,100 on a ₦1,000 sale, ₦200 change) counts as ₦0 cash, not −₦100,
-and change on a single-method transfer or card overpayment is not taken off
-the drawer: this is the rule kept from before A-568 and pinned by
-`__tests__/daily-close-split-algorithms.test.ts`; whether the drawer should
-show the ₦100 going out is an open owner question (DEC-067). The CSV's "Cash
-Expected (gross)" row is cash taken less cash refunded, before expenses.
+in the drawer from the day's activity (DEC-072). `drawerCashForDay(sales,
+returns)` (`lib/utils/daily-close-drawer.ts`) returns three amounts:
+`cashReceived` (a cash sale's `total_amount + change_given`, i.e. the notes
+tendered; a split sale's cash splits as entered), `changeGiven` (every sale's
+`change_given`, whatever the method, since change is always handed back in
+cash) and `cashRefunds` (a cash sale's refund in full, a split sale's refund
+times `salePaymentParts(...).cash` share). `buildNetCashBreakdown()` turns them,
+with `getCashExpensesForDate()` and drawer-paid spot sourcing, into the lines
+"Cash received from customers", "Change given back in cash", "Cash refunded on
+returns", "Cash expenses paid out" and (when any) "Spot-sourced stock
+purchased"; `netCashExpected` is their sum, so it can be negative. Change
+larger than the cash part (cash 100 + transfer 1,100 on a ₦1,000 sale, ₦200
+change) is −₦100 for the drawer; before DEC-072 it counted ₦0. The POS writer
+only stores change on cash and mixed sales, but any `change_given` on another
+method is taken off too. The Daily close page, My day (and its WhatsApp note),
+`useDashboardToday().cash.expected`, the CSV and the PDF all read this one
+breakdown. The CSV and the PDF are built from `dailyCloseReportSections()`
+(`lib/utils/daily-close-report-sections.ts`): Sales (Total sales before
+refunds, Refunds, Sales after refunds), How customers paid (before refunds,
+the screen's labels and order, with `METHOD_TOTALS_NOTE`), Cash expected in
+tills (the breakdown lines then the total, with the opening-float note) and,
+with `view_financial_reports`, Profit. Every section's lines subtract to its
+total. Pinned by `__tests__/daily-close-cash-expected.test.tsx` (screen = CSV =
+PDF, My day = Daily close) and `__tests__/daily-close-split-algorithms.test.ts`.
 "Same time yesterday" is `getDailyCloseData(yesterday, …, { until })` with
 `until` one day before now, floored to the minute so the query key changes at
 most once a minute; the whole of yesterday is the same call without `until`.

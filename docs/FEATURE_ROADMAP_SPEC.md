@@ -85,6 +85,12 @@ The review concluded the sync engine should **not** be rewritten: every defect t
 
 ## 🟠 Medium (3–5 days)
 
+### Admin Overview and Trends redesign *(Designs ready, not started, raised 2026-12-29)*
+
+- **Design files:** `refs/UI-UX-focused-redesigns/dumosrx-overview-and-trends/` (`BUILD-NOTES.md`, Overview in four states, Trends for 30 days, 6 months, 12 months and first weeks, desktop and mobile).
+- **Scope:** store status rules, "Needs you", the four numbers, the stores table, the app panel and the Trends charts, per the build notes. The shared status layer from the Stores and Users work should drive it.
+- **Next step:** plan it (tracked in `action-register.md` as ACT-054).
+
 ### Service Images
 
 - **Current state:** product images shipped 2026-11-14 (`docs/PRODUCT_IMAGES_DESIGN.md`): one image per product in the catalog, POS tiles and storefront cards, stored in Cloudflare R2.

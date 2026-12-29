@@ -4,6 +4,14 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-054 — Pick Up the Admin Overview and Trends Redesign
+- **Source:** Owner request (2026-12-29); design handoff `refs/UI-UX-focused-redesigns/dumosrx-overview-and-trends/` (`BUILD-NOTES.md`, desktop and mobile PNGs and HTML)
+- **Owner:** Platform
+- **Status:** Open (designs delivered, nothing planned or built)
+- **Priority:** Medium
+- **Outcome needed:** Plan and build the redesigned admin Overview and Trends pages from the handoff, in the same order as the Stores and Users work: planner, backend, web, independent reviews, browser check. Reuse the shared store status layer (`StoreOperatingStatus`, `store_status_snapshots`, DEC-049) instead of a second status function, and check the notes' "Moved off Overview" list against the Stores and Users pages already rebuilt. Plan file goes in `.superpowers/sdd/` as `phase11-plan.md`; re-grep DEC, ACT and A ids on `dev`, `origin/dev` and unmerged `fix/*` branches before writing any.
+- **Notes:** The Stores and Users redesign (phases 1 to 10) is built and reviewed on `dev` but not browser-checked (ACT-037, 040, 051); finish those checks before or alongside this work.
+
 ### ACT-050 — Remove the Deprecated Delete User Endpoint
 - **Source:** Platform users phase 10, O5 (2026-12-29)
 - **Owner:** Platform

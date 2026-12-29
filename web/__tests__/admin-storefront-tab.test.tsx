@@ -96,7 +96,7 @@ describe("Storefront tab settings", () => {
     expect(saveBar()).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Studio style" }));
-    await userEvent.click(screen.getByRole("button", { name: "Use colour #0F6B58" }));
+    await userEvent.click(screen.getByRole("button", { name: "Colour 2 of 8, #0F6B58" }));
     await userEvent.type(screen.getByLabelText("Tagline"), "Open late");
 
     expect(request).not.toHaveBeenCalled();
@@ -139,10 +139,13 @@ describe("Storefront tab settings", () => {
     expect(leave()).toBe(false);
   });
 
-  it("shows another admin everything read-only, with no save bar or rebuild", () => {
+  it("shows another admin everything read-only, with no save bar, rebuild or suggested bank split", () => {
     signInAs("platform_admin");
-    renderTab(storeWith());
+    renderTab(storeWith({ payment_instructions: "Bank: GTBank\nAccount number: 0123456789\nAccount name: Zobia" }));
 
+    expect(screen.getByLabelText("Bank")).toHaveValue("");
+    expect(screen.queryByText(/we split the old note/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set each day" })).toBeNull();
     expect(screen.getByRole("button", { name: "Studio style" })).toBeDisabled();
     expect(screen.getByLabelText("Tagline")).toBeDisabled();
     expect(screen.getByLabelText("Bank")).toBeDisabled();
@@ -155,7 +158,7 @@ describe("Storefront tab settings", () => {
 
     expect(screen.getByRole("button", { name: "Studio style" })).toBeDisabled();
     expect(screen.getAllByText("Not on Starter")).toHaveLength(5);
-    expect(screen.queryByRole("button", { name: "Use colour #0F6B58" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Colour 2 of 8, #0F6B58" })).toBeNull();
     expect(screen.getByText("Starter doesn't show transfers at checkout.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Navy colour" }));
@@ -165,18 +168,34 @@ describe("Storefront tab settings", () => {
     expect(await sentBody()).toEqual({ theme: "navy" });
   });
 
-  it("on Starter keeps an out-of-plan style already set, and says it uses its own colour", () => {
+  it("on Starter shows the style customers see, not an out-of-plan saved one, and lets the admin make it the saved style", async () => {
     renderTab(storeWith({ theme: "studio", plan: "starter", entitlements: STARTER }));
 
+    expect(screen.getByRole("button", { name: "Clinic style" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Studio style" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Studio style" })).toBeDisabled();
+    expect(screen.getByText("Saved as Studio, which Starter doesn't include. Customers see Clinic.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Navy colour" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Clinic style" }));
+    expect(screen.queryByText(/which Starter doesn't include/)).toBeNull();
+    await save();
+
+    expect(await sentBody()).toEqual({ theme: "clinic" });
+  });
+
+  it("says a style below Enterprise keeps its own colour, naming the plan", () => {
+    renderTab(storeWith({ theme: "studio", plan: "pro", entitlements: { ...STARTER, allowed_presets: ["clinic", "studio"] } }));
+
     expect(screen.getByRole("button", { name: "Studio style" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText(/this style uses its own colour/i)).toBeInTheDocument();
+    expect(screen.getByText("This style uses its own colour. Pro doesn't include a colour of your own.")).toBeInTheDocument();
   });
 
   it("enables every style and any colour against an older server that sends no plan", () => {
     renderTab(storeWith({ plan: undefined, entitlements: undefined }));
 
     expect(screen.getByRole("button", { name: "Grove style" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Use colour #0F6B58" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Colour 2 of 8, #0F6B58" })).toBeInTheDocument();
     expect(screen.queryByText(/^Not on/)).toBeNull();
   });
 
@@ -283,15 +302,14 @@ describe("Storefront tab bank details", () => {
     });
   });
 
-  it("keeps a note it cannot split, and moves it to Other ways to pay once the admin fills a field", async () => {
+  it("keeps a note it cannot split under Other ways to pay, without making the form dirty, and saves it with the fields", async () => {
     renderTab(storeWith({ payment_instructions: "MTN MoMo 677 000 000" }));
 
     expect(screen.getByText("Customers see this note today:")).toBeInTheDocument();
-    expect(screen.getAllByText("MTN MoMo 677 000 000")).toHaveLength(1);
+    expect(screen.getByLabelText("Other ways to pay (mobile money, notes)")).toHaveValue("MTN MoMo 677 000 000");
     expect(saveBar()).toBeNull();
 
     await userEvent.type(screen.getByLabelText("Bank"), "UBA");
-    expect(screen.getByLabelText("Other ways to pay (mobile money, notes)")).toHaveValue("MTN MoMo 677 000 000");
     await save();
 
     expect(await sentBody()).toEqual({

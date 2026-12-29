@@ -23,7 +23,7 @@ const SLUG_INPUT_ID = "storefront-slug";
 const errorText = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
 export function storefrontStatusLine(storefront: AdminStoreDetail["storefront"]): string {
-  if (!storefront.online_store_enabled) return "Off. Customers can't see this store online.";
+  if (!storefront.online_store_enabled) return "Off. Customers can't order online. Its pages stay up until the next rebuild.";
   if (storefront.pending_rebuild) return `Saved changes go live at the next rebuild (changed ${storefront.dirty_since ?? "recently"}).`;
   const at = formatDateSafe(storefront.last_published_at, "dd/MM/yyyy HH:mm", "");
   return at ? `Live and up to date. Last updated ${at}.` : "Live and up to date.";
@@ -162,7 +162,7 @@ export function StoreStorefrontCard({ store }: { store: AdminStoreDetail }) {
         onOpenChange={setConfirmReplace}
         className={MOBILE_SHEET_DIALOG}
         title="Change the storefront address?"
-        description={`Customers reach this store at /s/${slug}. That link will stop working as soon as the address changes, including anywhere the owner has shared or printed it. A store's address can only be changed once every 6 months.`}
+        description={`Customers reach this store at ${address}. That link will stop working as soon as the address changes, including anywhere the owner has shared or printed it. A store's address can only be changed once every 6 months.`}
         confirmLabel="Change the address"
         onConfirm={() => submit(draft.trim())}
       />
@@ -171,7 +171,7 @@ export function StoreStorefrontCard({ store }: { store: AdminStoreDetail }) {
         onOpenChange={setConfirmOff}
         className={MOBILE_SHEET_DIALOG}
         title={`Turn off ${store.name}'s online store?`}
-        description="Customers can't see it or order until it's back on. Open orders stay."
+        description="Customers can't order from it until it's back on. Its pages stay up until the next rebuild. Open orders stay, and customers can still track them."
         confirmLabel="Turn it off"
         onConfirm={() => setEnabled(false)}
       />

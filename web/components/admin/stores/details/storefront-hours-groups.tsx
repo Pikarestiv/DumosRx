@@ -25,7 +25,7 @@ export function StorefrontHoursGroups({ hours, onChange, disabled }: StorefrontH
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Opening hours</p>
-        {eachDay ? null : (
+        {eachDay || disabled ? null : (
           <button
             type="button"
             onClick={() => setEachDay(true)}

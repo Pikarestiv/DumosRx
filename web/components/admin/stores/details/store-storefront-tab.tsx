@@ -16,7 +16,7 @@ import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 export function StoreStorefrontTab({ store }: { store: AdminStoreDetail }) {
   const { user } = useAdminAuthStore();
   const editable = checkIsSuperAdmin(user?.role);
-  const form = useStorefrontDraft(store);
+  const form = useStorefrontDraft(store, editable);
   const { draft, update } = form;
 
   return (

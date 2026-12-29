@@ -4,6 +4,7 @@ import {
   changesLine,
   colourMode,
   draftFrom,
+  effectiveTheme,
   groupHours,
   pickupOptions,
   storefrontChanges,
@@ -189,8 +190,26 @@ describe("colourMode", () => {
   it("offers the classic colours below Enterprise only on the store type's default style", () => {
     expect(colourMode(entitlements(), "clinic", "pharmacy")).toBe("classic");
     expect(colourMode(entitlements(), "navy", "pharmacy")).toBe("classic");
-    expect(colourMode(entitlements(), "workshop", "retail")).toBe("classic");
-    expect(colourMode(entitlements(), "studio", "pharmacy")).toBe("own");
+    expect(colourMode(entitlements({ allowed_presets: ["workshop"] }), "workshop", "retail")).toBe("classic");
+    expect(colourMode(entitlements({ allowed_presets: ["clinic", "studio"] }), "studio", "pharmacy")).toBe("own");
+  });
+
+  it("works from the style the plan shows, not an out-of-plan saved style", () => {
+    expect(colourMode(entitlements({ allowed_presets: ["studio"] }), "grove", "pharmacy")).toBe("own");
+    expect(colourMode(entitlements(), "grove", "pharmacy")).toBe("classic");
+  });
+});
+
+describe("effectiveTheme", () => {
+  it("falls back from a preset outside the plan to the plan's first style, as the public site does", () => {
+    expect(effectiveTheme("grove", entitlements())).toBe("clinic");
+    expect(effectiveTheme("grove", entitlements({ allowed_presets: [] }))).toBe("emerald");
+  });
+
+  it("keeps an allowed preset, a classic colour, and anything against an older server", () => {
+    expect(effectiveTheme("clinic", entitlements())).toBe("clinic");
+    expect(effectiveTheme("navy", entitlements())).toBe("navy");
+    expect(effectiveTheme("grove", undefined)).toBe("grove");
   });
 });
 

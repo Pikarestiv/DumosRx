@@ -1,6 +1,7 @@
 "use client";
 
 import { StorefrontPresetPreview } from "./storefront-preset-preview";
+import { effectiveTheme } from "@/lib/admin/storefront-draft";
 import { STOREFRONT_PRESETS, type StorefrontPresetId } from "@/lib/storefront-presets";
 import { resolveStorefrontPreset } from "@/lib/storefront-themes";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
@@ -18,7 +19,8 @@ interface StorefrontPresetPickerProps {
 
 export function StorefrontPresetPicker({ store, theme, accent, tagline, editable, planLabel, onChoose }: StorefrontPresetPickerProps) {
   const { storefront } = store;
-  const selectedId = resolveStorefrontPreset(theme, store.store_type).id;
+  const shown = effectiveTheme(theme, storefront.entitlements);
+  const selectedId = resolveStorefrontPreset(shown, store.store_type).id;
   const known = storefront.available_themes;
   const presets = known ? STOREFRONT_PRESETS.filter((preset) => known.includes(preset.id)) : STOREFRONT_PRESETS;
   const allowed = storefront.entitlements?.allowed_presets;
@@ -35,7 +37,7 @@ export function StorefrontPresetPicker({ store, theme, accent, tagline, editable
             aria-pressed={selected}
             aria-label={`${preset.label} style`}
             disabled={!editable || (outOfPlan && !selected)}
-            onClick={() => !selected && onChoose(preset.id)}
+            onClick={() => (!selected || theme !== shown) && onChoose(preset.id)}
             className={cn(
               "w-40 shrink-0 snap-start space-y-2 rounded-2xl p-1.5 text-left transition-colors disabled:cursor-default sm:w-44",
               selected ? "ring-2 ring-indigo-600 dark:ring-indigo-400" : editable && !outOfPlan && "hover:bg-slate-100 dark:hover:bg-slate-800",

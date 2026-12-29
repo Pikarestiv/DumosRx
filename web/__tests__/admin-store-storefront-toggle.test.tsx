@@ -55,7 +55,9 @@ describe("Online store card", () => {
     await userEvent.click(screen.getByRole("switch", { name: "Online store on" }));
     const dialog = screen.getByRole("dialog", { name: "Turn off Zobia Pharmacy's online store?" });
     expect(dialog).toHaveClass("max-sm:bottom-0");
-    expect(within(dialog).getByText("Customers can't see it or order until it's back on. Open orders stay.")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Customers can't order from it until it's back on. Its pages stay up until the next rebuild. Open orders stay, and customers can still track them."),
+    ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(request).not.toHaveBeenCalled();
 
@@ -86,7 +88,7 @@ describe("Online store card", () => {
   });
 
   it.each([
-    ["off", { online_store_enabled: false, pending_rebuild: true }, "Off. Customers can't see this store online."],
+    ["off", { online_store_enabled: false, pending_rebuild: true }, "Off. Customers can't order online. Its pages stay up until the next rebuild."],
     ["waiting for a rebuild", { pending_rebuild: true, dirty_since: "2 hours ago" }, "Saved changes go live at the next rebuild (changed 2 hours ago)."],
     ["live with no publish time from the server", { last_published_at: null }, "Live and up to date."],
   ])("says when the store is %s", (_label, storefront, line) => {
@@ -130,7 +132,7 @@ describe("Online store card", () => {
     await userEvent.click(screen.getByRole("button", { name: /^save address$/i }));
 
     expect(request).not.toHaveBeenCalled();
-    expect(screen.getByText(/\/s\/zobia-pharmacy.*stop working/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${STOREFRONT_BASE_URL}/zobia-pharmacy.*stop working`))).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /change the address/i }));
 
     await waitFor(() => expect(toggleCalls()).toHaveLength(1));

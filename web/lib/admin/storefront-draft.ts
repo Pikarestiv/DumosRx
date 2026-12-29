@@ -1,6 +1,7 @@
 import type { StorefrontSettingsInput } from "@/lib/api/admin-hooks-storefront";
 import { splitTransferNote, type TransferFields } from "@/lib/admin/transfer-note";
 import { isHexColour } from "@/lib/storefront-accent";
+import { getStorefrontPreset } from "@/lib/storefront-presets";
 import type { DayHours, OpeningHours, Weekday } from "@/lib/storefront-hours";
 import { STOREFRONT_LOCALES, resolveEnabledLocales, resolveLocale, type StorefrontLocale } from "@/lib/storefront-i18n";
 import { DEFAULT_STOREFRONT_THEME_ID, resolveStorefrontPreset } from "@/lib/storefront-themes";
@@ -168,9 +169,14 @@ export const changesLine = (labels: string[]) =>
 
 export type ColourMode = "accent" | "classic" | "own";
 
+export function effectiveTheme(theme: string, entitlements: AdminStorefrontEntitlements | undefined): string {
+  if (!entitlements || !getStorefrontPreset(theme) || entitlements.allowed_presets.includes(theme)) return theme;
+  return entitlements.allowed_presets[0] ?? DEFAULT_STOREFRONT_THEME_ID;
+}
+
 export function colourMode(entitlements: AdminStorefrontEntitlements | undefined, theme: string, storeType?: string | null): ColourMode {
   if (!entitlements || entitlements.custom_accent_colour) return "accent";
-  return resolveStorefrontPreset(theme, storeType).id === resolveStorefrontPreset(null, storeType).id ? "classic" : "own";
+  return resolveStorefrontPreset(effectiveTheme(theme, entitlements), storeType).id === resolveStorefrontPreset(null, storeType).id ? "classic" : "own";
 }
 
 export interface HoursGroup {

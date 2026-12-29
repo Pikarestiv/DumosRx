@@ -18,21 +18,19 @@ interface DraftState {
   saved: StorefrontDraft;
   draft: StorefrontDraft;
   suggestion: TransferSuggestion | null;
-  notePrefilled: boolean;
   version: number;
 }
 
-const FIELD_KEYS: (keyof StorefrontDraft)[] = ["bankName", "accountNumber", "accountName"];
-
-function initial(store: AdminStoreDetail, version: number): DraftState {
-  const saved = draftFrom(store.storefront);
-  const suggestion = transferSuggestion(store.storefront);
+function initial(store: AdminStoreDetail, editable: boolean, version: number): DraftState {
+  const suggestion = editable ? transferSuggestion(store.storefront) : null;
+  const loaded = draftFrom(store.storefront);
+  const saved = suggestion?.kind === "unsplit" ? { ...loaded, transferNote: suggestion.text } : loaded;
   const draft = suggestion?.kind === "split" ? { ...saved, ...suggestion.fields } : saved;
-  return { saved, draft, suggestion, notePrefilled: false, version };
+  return { saved, draft, suggestion, version };
 }
 
-export function useStorefrontDraft(store: AdminStoreDetail) {
-  const [state, setState] = useState(() => initial(store, 0));
+export function useStorefrontDraft(store: AdminStoreDetail, editable: boolean) {
+  const [state, setState] = useState(() => initial(store, editable, 0));
   const save = useUpdateStoreStorefrontSettingsMutation();
   const legacy = !hasTransferFields(store.storefront);
   const changes = storefrontChanges(state.saved, state.draft, store.store_type);
@@ -45,14 +43,9 @@ export function useStorefrontDraft(store: AdminStoreDetail) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const update = (patch: Partial<StorefrontDraft>) =>
-    setState((prev) => {
-      const prefill = prev.suggestion?.kind === "unsplit" && !prev.notePrefilled && FIELD_KEYS.some((key) => key in patch);
-      const note = prefill && prev.suggestion?.kind === "unsplit" && prev.draft.transferNote === "" ? { transferNote: prev.suggestion.text } : {};
-      return { ...prev, draft: { ...prev.draft, ...note, ...patch }, notePrefilled: prev.notePrefilled || prefill };
-    });
+  const update = (patch: Partial<StorefrontDraft>) => setState((prev) => ({ ...prev, draft: { ...prev.draft, ...patch } }));
 
-  const discard = () => setState((prev) => initial(store, prev.version + 1));
+  const discard = () => setState((prev) => initial(store, editable, prev.version + 1));
 
   const submit = () => {
     const sent = state.draft;

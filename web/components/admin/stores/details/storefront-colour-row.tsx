@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 interface StorefrontColourRowProps {
   mode: ColourMode;
+  planLabel: string;
   preset: StorefrontPreset;
   theme: string;
   accent: string;
@@ -21,9 +22,9 @@ interface StorefrontColourRowProps {
 const SWATCH = "h-11 w-11 rounded-full border border-slate-200 dark:border-slate-700";
 const PICKED = "ring-2 ring-slate-900 ring-offset-2 dark:ring-white dark:ring-offset-slate-900";
 
-export function StorefrontColourRow({ mode, preset, theme, accent, editable, onTheme, onAccent }: StorefrontColourRowProps) {
+export function StorefrontColourRow({ mode, planLabel, preset, theme, accent, editable, onTheme, onAccent }: StorefrontColourRowProps) {
   if (mode === "own") {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">This style uses its own colour. Your own colour needs Enterprise.</p>;
+    return <p className="text-sm text-slate-500 dark:text-slate-400">This style uses its own colour. {planLabel} doesn&apos;t include a colour of your own.</p>;
   }
 
   if (mode === "classic") {
@@ -56,12 +57,12 @@ export function StorefrontColourRow({ mode, preset, theme, accent, editable, onT
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        {ACCENT_SWATCHES.map((swatch) => (
+        {ACCENT_SWATCHES.map((swatch, index) => (
           <button
             key={swatch}
             type="button"
             disabled={!editable}
-            aria-label={`Use colour ${swatch}`}
+            aria-label={`Colour ${index + 1} of ${ACCENT_SWATCHES.length}, ${swatch}`}
             aria-pressed={upper === swatch}
             onClick={() => onAccent(swatch)}
             className={cn(SWATCH, upper === swatch && PICKED)}

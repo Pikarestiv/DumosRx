@@ -4,10 +4,10 @@ import { SectionCard } from "./store-page-primitives";
 import { StorefrontColourRow } from "./storefront-colour-row";
 import { StorefrontPresetPicker } from "./storefront-preset-picker";
 import { Input } from "@/components/ui/input";
-import { colourMode, planName, type StorefrontDraft } from "@/lib/admin/storefront-draft";
+import { colourMode, effectiveTheme, planName, type StorefrontDraft } from "@/lib/admin/storefront-draft";
 import { storefrontTaglineKey } from "@/lib/storefront-copy";
 import { translate } from "@/lib/storefront-i18n";
-import { resolveStorefrontPreset } from "@/lib/storefront-themes";
+import { resolveStorefrontPreset, resolveStorefrontTheme } from "@/lib/storefront-themes";
 import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 
 interface StorefrontLookCardProps {
@@ -21,7 +21,8 @@ const TAGLINE_MAX = 140;
 
 export function StorefrontLookCard({ store, draft, editable, update }: StorefrontLookCardProps) {
   const { entitlements, plan } = store.storefront;
-  const preset = resolveStorefrontPreset(draft.theme, store.store_type);
+  const shown = effectiveTheme(draft.theme, entitlements);
+  const preset = resolveStorefrontPreset(shown, store.store_type);
   const mode = colourMode(entitlements, draft.theme, store.store_type);
   const standardTagline = translate(draft.locale, storefrontTaglineKey(store));
 
@@ -37,11 +38,18 @@ export function StorefrontLookCard({ store, draft, editable, update }: Storefron
           planLabel={planName(plan)}
           onChoose={(theme) => update({ theme })}
         />
+        {shown !== draft.theme ? (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            Saved as {resolveStorefrontTheme(draft.theme).label}, which {planName(plan)} doesn&apos;t include. Customers see{" "}
+            {resolveStorefrontTheme(shown).label}.
+          </p>
+        ) : null}
 
         <div className="space-y-2">
           <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Colour</p>
           <StorefrontColourRow
             mode={mode}
+            planLabel={planName(plan)}
             preset={preset}
             theme={draft.theme}
             accent={draft.accent}

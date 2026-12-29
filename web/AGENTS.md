@@ -2558,10 +2558,15 @@ check (V1):
   - **Online store** (`store-storefront-card.tsx`): the On switch saves at once
     when turning on and asks first when turning off (`ConfirmDialog` as a bottom
     sheet on phones: "Turn off {name}'s online store? Customers can't see it or
-    order until it's back on. Open orders stay."); both and Change/Set address
+    order from it until it's back on. Its pages stay up until the next rebuild.
+    Open orders stay, and customers can still track them."): `setEnabled` queues no
+    rebuild, so the built `/s/{slug}` pages stay up while the public API (profile,
+    products, checkout, services, prescriptions) answers 404 at once; order tracking
+    keeps working. Both and Change/Set address
     need `manage_account_status`. The address is
     `${STOREFRONT_BASE_URL}/{slug}` (branch: `{brand}/{branch}`) with Open and
-    Copy link for everyone. The line under it is `storefrontStatusLine()`: off,
+    Copy link for everyone. The line under it is `storefrontStatusLine()`: off
+    ("Off. Customers can't order online. Its pages stay up until the next rebuild."),
     "Saved changes go live at the next rebuild (changed {dirty_since})." while
     pending, else "Live and up to date. Last updated dd/MM/yyyy HH:mm." with the
     time only when the server sends `last_published_at` (global, from
@@ -2581,14 +2586,22 @@ check (V1):
     background refetch never wipes edits; the tab stays mounted
     (`forceMount` once first opened) so switching tabs keeps it, and
     `beforeunload` warns while dirty. Only a super admin edits; everyone else
-    sees the same cards disabled with no save bar.
+    sees the same cards disabled with no save bar, no "Set each day" and no
+    suggested bank split. After a save the baseline is the draft that was sent,
+    not the refetched store: fine while the server's only normalisation is
+    composing `payment_instructions`; revisit if it starts normalising a field
+    the form diffs.
   - **Plan awareness** reads `storefront.plan`/`entitlements` from the payload:
-    styles outside `allowed_presets` are disabled "Not on {Plan}" (one already
-    set stays selected); `colourMode()` gives Enterprise (or an older server
+    styles outside `allowed_presets` are disabled "Not on {Plan}". The ring and
+    the colour row follow `effectiveTheme()` (the server's `effectiveTheme`: an
+    out-of-plan preset shows as `allowed_presets[0]`), and a saved out-of-plan
+    style is only a note ("Saved as Studio, which Starter doesn't include.
+    Customers see Clinic."); clicking the ringed tile saves it as the style.
+    `colourMode()` gives Enterprise (or an older server
     with no entitlements) the accent swatches + hex, other plans the style's own
     colour plus the seven classic ids only on the store type's default style
     (picking one sets `theme`), and on any other style the line "This style uses
-    its own colour. Your own colour needs Enterprise." Per-control notes ("Starter
+    its own colour. {Plan} doesn't include a colour of your own." Per-control notes ("Starter
     doesn't show transfers at checkout.") come from the entitlement flags, never
     a literal.
   - **Opening hours** show `groupHours()` rows (consecutive days with the same
@@ -2602,11 +2615,16 @@ check (V1):
     the fields; all four null clears the details). When only the old text
     exists, `splitTransferNote()` (`lib/admin/transfer-note.ts`) prefills the
     fields only for exactly three labelled lines (bank, account number with ≥6
-    digits, account name) and says so; otherwise an amber box shows the text
-    customers see today and the note is prefilled from it once the admin types
-    in a field. An older server without the fields gets the old single text box.
+    digits, account name) and says so, which makes the form dirty on load (save
+    bar and unload prompt before anyone types, on purpose: the split is a
+    suggestion to confirm); otherwise an amber box shows the text customers see
+    today and "Other ways to pay" starts with that text in both baseline and
+    draft, so the form stays clean until something changes. An older server
+    without the fields gets the old single text box.
   - **Preview** (`storefront-preview-frame.tsx`) frames the static route
-    `app/storefront-preview/page.tsx` (same origin, `inert`), which renders the
+    `app/storefront-preview/page.tsx` (`/storefront-preview/` with the trailing
+    slash `trailingSlash: true` wants; `noindex` from its layout; same origin,
+    `inert`), which renders the
     real `StorefrontHeader`, `StorefrontHero` and four `ProductCard`s with the
     storefront theme CSS only inside the frame. The admin posts
     `{slug, store, storefront: previewProfile(draft, store), products, sample}`
@@ -2615,8 +2633,11 @@ check (V1):
     drops what the plan drops (accent, WhatsApp, visitor languages, services)
     and maps an out-of-plan style to the first allowed one, as the server's
     `effectiveTheme` does. Products are the live store's first four (one public
-    `GET storefront/{slug}?group=sizes`, published stores only), else the demo
-    products labelled "Sample products".
+    `GET storefront/{slug}?group=sizes`, published stores with their own
+    `store_slug` only, so branch storefronts always show samples), else the demo
+    products labelled "Sample products". The frame's `StorefrontI18nProvider`
+    still honours a visitor language saved in the admin's own browser, so the
+    preview can open in French for an admin who once switched a storefront.
   - Placeholders (WhatsApp, old payment text, delivery note) come from
     `storefrontExamplesFor(store.currency)` in `lib/admin/storefront-examples.ts`
     (NGN: +234/Lagos/₦, XAF: +237/Douala/FCFA, anything else a neutral hint).

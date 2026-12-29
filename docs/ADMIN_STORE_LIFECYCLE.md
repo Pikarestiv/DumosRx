@@ -114,10 +114,11 @@ that means for an owner, pinned by `DeactivatedOwnerTillTest`:
   screen runs a full sync, which may not re-send the unchanged store row, so a
   reload is the reliable way back.
 
-Guards on the service (`Concerns\GuardsDeactivation`): turning off a super
-admin needs a super admin caller (403) and another active super admin (422
-"There must always be at least one super admin."); self-deactivation is still
-422 on the controller. Before A-572 a super admin skipped the `is_active`
+Guards on the service (`Concerns\GuardsDeactivation`): turning a super admin
+off or back on needs a super admin caller (403, checked first); turning one off
+also needs another active super admin (422 "There must always be at least one
+super admin."), counted under row locks in the write's transaction;
+self-deactivation is still 422 on the controller. Before A-572 a super admin skipped the `is_active`
 check, so a turned-off super admin's unexpired token kept working.
 
 ## Unsuspend undoes only what the suspension did (A-503)

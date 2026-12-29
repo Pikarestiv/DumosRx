@@ -4,8 +4,10 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Admin\AdminUserService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -87,15 +89,56 @@ class AdminDeactivationGuardsTest extends TestCase
     }
 
     #[Test]
-    public function the_last_active_super_admin_cannot_be_turned_off(): void
+    public function a_platform_admin_gets_the_same_403_whether_or_not_another_super_admin_is_active(): void
     {
         $this->secondSuperAdmin->forceFill(['is_active' => false])->save();
 
         $this->deactivate($this->platformAdmin, $this->superAdmin)
-            ->assertStatus(422)
-            ->assertJsonPath('errors.user.0', 'There must always be at least one super admin.');
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only a super admin can turn off another super admin.');
 
         $this->assertTrue($this->superAdmin->fresh()->is_active);
+    }
+
+    #[Test]
+    public function when_two_super_admins_turn_each_other_off_the_second_is_refused_so_one_stays_active(): void
+    {
+        $this->deactivate($this->superAdmin, $this->secondSuperAdmin)->assertOk();
+
+        $this->actingAs($this->secondSuperAdmin);
+        try {
+            app(AdminUserService::class)->deactivateUser($this->superAdmin->id);
+            $this->fail('The second deactivation should have been refused.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['There must always be at least one super admin.'], $e->errors()['user']);
+        }
+
+        $this->assertSame([true, false], [$this->superAdmin->fresh()->is_active, $this->secondSuperAdmin->fresh()->is_active]);
+    }
+
+    #[Test]
+    public function a_platform_admin_cannot_turn_a_super_admin_back_on(): void
+    {
+        $this->secondSuperAdmin->forceFill(['is_active' => false])->save();
+
+        $this->actingAs($this->platformAdmin)->postJson("/api/v1/admin/users/{$this->secondSuperAdmin->id}/reactivate")
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Only a super admin can turn a super admin back on.');
+
+        $this->assertFalse($this->secondSuperAdmin->fresh()->is_active);
+    }
+
+    #[Test]
+    public function a_super_admin_can_turn_a_super_admin_back_on_and_a_platform_admin_can_turn_an_owner_back_on(): void
+    {
+        $owner = $this->makeUser('store_owner');
+        $owner->forceFill(['is_active' => false])->save();
+        $this->secondSuperAdmin->forceFill(['is_active' => false])->save();
+
+        $this->actingAs($this->superAdmin)->postJson("/api/v1/admin/users/{$this->secondSuperAdmin->id}/reactivate")->assertOk();
+        $this->actingAs($this->platformAdmin)->postJson("/api/v1/admin/users/{$owner->id}/reactivate")->assertOk();
+
+        $this->assertSame([true, true], [$this->secondSuperAdmin->fresh()->is_active, $owner->fresh()->is_active]);
     }
 
     #[Test]

@@ -23,10 +23,11 @@ vi.mock("@/lib/db/tab-lock", () => ({
 
 vi.mock("@/lib/db/sync-engine", () => ({ sync: (...args: unknown[]) => syncMock(...args), isSyncing: () => false }));
 
-function serveCloud(accountStores: { id: string; name: string }[], userStoreId: string | null = null) {
+function serveCloud(accountStores: { id: string; name: string }[] | "offline", userStoreId: string | null = null) {
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string) => {
+      if (accountStores === "offline" && String(url).endsWith("/stores")) return Promise.reject(new TypeError("Failed to fetch"));
       const body = String(url).endsWith("/login")
         ? { token: "other-account-token", user: { id: "u-new", email: "someone@else.example", name: "Some One", role: "admin", store_id: userStoreId } }
         : String(url).endsWith("/stores")
@@ -82,5 +83,39 @@ describe("signing in as someone else with a cloud password", () => {
     await expect(performLogin("someone@else.example", "cloud-password", undefined, setters)).resolves.toBe(true);
 
     expect(getAuthToken()).toBe("other-account-token");
+  });
+
+  describe("when the account's stores can't be fetched", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      serveCloud("offline", null);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    async function settle<T>(promise: Promise<T>) {
+      await vi.advanceTimersByTimeAsync(10_000);
+      return promise;
+    }
+
+    it("still signs in staff of the device's store", async () => {
+      serveCloud("offline", "old-shop");
+
+      await expect(settle(performLogin("someone@else.example", "cloud-password", undefined, setters))).resolves.toBe(true);
+
+      expect(getAuthToken()).toBe("other-account-token");
+    });
+
+    it("refuses another account with a retry message and links nothing", async () => {
+      const attempt = performLogin("someone@else.example", "cloud-password", undefined, setters);
+      attempt.catch(() => {});
+
+      await expect(settle(attempt)).rejects.toThrow(
+        "Couldn't check this account against the data on this device. Connect to the internet and try again.",
+      );
+
+      expect(getAuthToken()).toBe("device-token");
+      expect(setters.setUser).not.toHaveBeenCalled();
+      expect(syncMock).not.toHaveBeenCalled();
+    });
   });
 });

@@ -157,6 +157,37 @@ describe("shared expired / expiring / out / low definition", () => {
     expect(ids(data.lowStock.products)).toEqual(["low-sold"]);
   });
 
+  it("counts the low stock not sold in 30 days apart from the low list, by the same on-hand rule", async () => {
+    product("low-sold", 5);
+    batch("b1", "low-sold", 2, null);
+    sold("s1", "low-sold");
+    product("low-unsold", 5);
+    batch("b2", "low-unsold", 3, null);
+    product("at-level-sold-long-ago", 5);
+    batch("b3", "at-level-sold-long-ago", 5, null);
+    sold("s2", "at-level-sold-long-ago", "2026-11-01T10:00:00.000Z");
+    product("out-unsold", 5);
+    batch("b4", "out-unsold", 0, null);
+    product("untracked", 5);
+    batch("b5", "untracked", 2, null);
+    db.run("UPDATE products SET track_stock = 0 WHERE id = 'untracked'");
+    product("inactive-batch", 5);
+    batch("b6", "inactive-batch", 2, null, { active: 0 });
+    product("expired-batch", 5);
+    batch("b7", "expired-batch", 2, "2026-12-01");
+    product("no-reorder-level", 0);
+    batch("b8", "no-reorder-level", 1, null);
+    product("healthy", 5);
+    batch("b9", "healthy", 50, null);
+    product("theirs", 5, OTHER);
+    batch("b10", "theirs", 2, null, { store: OTHER });
+
+    const data = await attention.getStockAttention(90);
+
+    expect(ids(data.lowStock.products)).toEqual(["low-sold"]);
+    expect(data.lowStock.unsoldCount).toBe(2);
+  });
+
   it("leaves out an untracked item and a deleted sale", async () => {
     product("menu", 5);
     db.run("UPDATE products SET track_stock = 0 WHERE id = 'menu'");

@@ -4682,6 +4682,42 @@ than on history.
   "deactivated" by having nothing to sell; the delete is what removes the
   row from the picker.
 
+  **Shared expiry and stock attention definition (A-520, DEC-036).**
+  `lib/db/queries/stock-attention-sql.ts` holds the only expiry predicates:
+  `expiredBatchSql(alias)` (active, `quantity > 0`, dated before today's
+  local date), `expiringBatchSql(alias, days)` (same, today through today
+  plus `days`), `missingExpiryBatchSql(alias)` (active, `quantity > 0`, no
+  date) and `dispensableQuantitySql(alias)` (the on-hand rule the sale path
+  uses: active and not past `date('now')`). "Today" is computed in JS with
+  `date-fns` and inlined as a `'YYYY-MM-DD'` literal, never SQLite's UTC
+  `date('now')`, so the boundary follows the device's timezone; the literal
+  is generated, never user input. `getStockBatchStats()` (batch counts for
+  Stock overview, the current Action Center and the assistant),
+  `getExpiringBatches()` (the inventory page's Needs attention list: expired
+  plus expiring batches, so its length equals `expired_count +
+  expiring_soon_count`), the catalog's `missing_expiry_batches` and
+  `getStockAttention()` all build on them. Both stats queries default the
+  window to `DEFAULT_EXPIRY_WARNING_DAYS` (90, the schema default), so an
+  omitted argument never narrows the window below what a caption promises.
+  `getStockAttention(expiryDays)` (`lib/db/queries/stock-attention.ts`,
+  hook `useStockAttention()`, key `queryKeys.stockBatches.attention`) is
+  what the dashboard's Needs attention and the sidebar read. It returns
+  **products** per row (`expired`, `expiring`, `outOfStock`, `lowStock`,
+  each `{ id, name }[]` sorted by name), plus `expired.batchCount` /
+  `expired.value` and `expiring.batchCount` / `expiring.nearestExpiry` for
+  the row text. Out and low only cover products in `recentlySoldSql()`
+  (distinct `sale_items.product_id` of non-deleted sales in the last 30
+  days, through `idx_sales_store_id_created_at` and `idx_sale_items_sale_id`,
+  pinned by an `EXPLAIN QUERY PLAN` test), tracked, with `reorder_level >
+  0`; out is on hand `<= 0`, low is `0 < on hand <= reorder_level`.
+  `stockAttentionIds()` turns the result into sets that `matchesCatalogStatus`
+  reads for `expired`, `expiring_soon`, `sold_out_of_stock` and
+  `sold_low_stock` (deep-link with `/inventory/catalog?status=<status>`), so
+  each count equals its list. The catalog's own `low_stock` and
+  `out_of_stock` filters are unchanged and still show every product.
+  `attentionBadgeCount()` (expired + out of stock) is the sidebar Inventory
+  badge, shown uncapped. Coverage: `__tests__/stock-attention.test.ts`.
+
   **Three places compute "inventory/stock value", and they must agree.**
   `getStockBatchStats()` (dashboard "Inventory Value"), `fetchStockBatchReportData()`
   (Stock Batch Report's per-product "Stock Value" column) and `getBIMetrics()`'s

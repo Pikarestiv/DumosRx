@@ -3,6 +3,8 @@ import { getActiveStoreId } from "@/lib/db/core";
 import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import { getBatchDeficits } from "@/lib/db/batch-quantity";
 import { movementLogIsComplete } from "@/lib/db/sync-engine/stock-auto-heal";
+import { DEFAULT_EXPIRY_WARNING_DAYS } from "@/lib/utils/expiry-warning-days";
+import { expiredBatchSql, expiringBatchSql } from "@/lib/db/queries/stock-attention-sql";
 
 export interface ExpiringItem {
   id: string;
@@ -14,23 +16,19 @@ export interface ExpiringItem {
   base_unit?: string;
 }
 
-// Same 90-day default as getStockBatchStats / the schema, so an omitted
-// argument can never narrow the window below what the UI caption promises.
-export async function getExpiringBatches(days: number = 90) {
+export async function getExpiringBatches(days: number = DEFAULT_EXPIRY_WARNING_DAYS) {
   const storeId = getActiveStoreId();
   return query<ExpiringItem>(
     `
     SELECT sb.id, sb.product_id, p.name, sb.batch_number, sb.expiry_date, sb.quantity as stock_quantity, p.base_unit
     FROM stock_batches sb
     JOIN products p ON sb.product_id = p.id
-    WHERE sb.expiry_date IS NOT NULL
-    AND sb.quantity > 0
+    WHERE (${expiredBatchSql("sb")} OR ${expiringBatchSql("sb", days)})
     AND sb._deleted = 0
-    AND p._deleted = 0
-    AND date(sb.expiry_date) <= date('now', '+' || ? || ' days')${storeId ? " AND p.store_id = ?" : ""}
+    AND p._deleted = 0${storeId ? " AND p.store_id = ?" : ""}
     ORDER BY sb.expiry_date ASC
   `,
-    storeId ? [days.toString(), storeId] : [days.toString()],
+    storeId ? [storeId] : [],
   );
 }
 

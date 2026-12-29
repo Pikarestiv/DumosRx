@@ -212,12 +212,12 @@ export function UserSelection({
       </div>
 
       {onSetUpNewDevice && (
-        <p className="text-center text-xs text-muted-foreground pb-2 sm:pb-0">
+        <p className="flex flex-wrap items-center justify-center gap-x-1 text-center text-xs text-muted-foreground pb-2 sm:pb-0">
           Not your store?{" "}
           <button
             type="button"
             onClick={onSetUpNewDevice}
-            className="text-primary hover:underline font-medium bg-transparent border-0 p-0 cursor-pointer"
+            className="inline-flex min-h-11 items-center px-1 text-primary hover:underline font-medium bg-transparent border-0 cursor-pointer"
           >
             Set up as new device
           </button>

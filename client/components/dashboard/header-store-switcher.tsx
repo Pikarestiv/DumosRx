@@ -143,7 +143,7 @@ export function HeaderStoreSwitcher({
       type="button"
       onClick={!isDesktop ? () => setMobileSheetOpen(true) : undefined}
       className={cn(
-        "flex items-center gap-1 font-medium text-foreground hover:text-primary transition-colors outline-none pointer-coarse:-my-3 pointer-coarse:py-3",
+        "flex items-center gap-1 font-medium text-foreground hover:text-primary transition-colors outline-none pointer-coarse:-my-3.5 pointer-coarse:py-3.5",
         triggerClassName,
       )}
     >

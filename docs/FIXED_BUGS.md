@@ -1,3 +1,9 @@
+### A-573 — the store-wide Daily close opened for anyone who typed its link
+- **Fixed:** 2026-12-29, client (`app/(dashboard)/reports/page.tsx`, `resolve-reports-tab.ts`, `reports-tab-nav.tsx`, `lib/constants/did-you-know-reports-tips.ts`), with DEC-085.
+- **Was:** the Reports page rendered the `daily_close` tab (`DayClosesView` → `DayPage`, every cashier's sales, refunds, cash expected and paid out) for every signed-in user; `resolveReportsTab()` always returned it and it was the default tab without `view_reports`. Only the plan overlay gated it.
+- **Now:** the Daily close tab, its day pages (`&day=`), the list of days (`&view=days`) and their Print / Export menus need `view_reports`, like All reports. Without it, a user with `process_sales` or `run_daily_close` is sent to `/my-day` with `router.replace` (keeping a valid `day`), a branch manager (`manage_store_settings`) lands on Analytics, and anyone else sees "You don't have access to reports" with no store query run. The Daily close tip now needs `view_reports`. This is a display gate on the device's own data, not a server boundary (see DEC-085).
+- **Coverage:** `client/__tests__/reports-daily-close-access.test.tsx`, `client/__tests__/reports-tab-permission.test.tsx`.
+
 ### A-572 — a turned-off super admin's token kept working, and a platform admin could turn off every super admin
 - **Fixed:** 2026-12-29, server (`CheckAccountStatus`, `Concerns\GuardsDeactivation`, `User::$attributes`), found planning the Platform users redesign (phase 10).
 - **Was:** `CheckAccountStatus` returned early for `super_admin` before its `is_active` check, so after `POST /admin/users/{id}/deactivate` the super admin's unexpired access token (30 days) kept every admin route; only sign-in and refresh were refused. The deactivate endpoint needs only `manage_account_status`, which `platform_admin` holds, and had no super-admin guard, so a platform admin could turn off every super admin, including the last one.

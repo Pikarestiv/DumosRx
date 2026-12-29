@@ -6258,6 +6258,25 @@ bookmarked link follows the calendar) and every move is a `router.push`, so
 browser back/forward retrace the visits. Pinned by
 `__tests__/daily-close-landing.test.ts`.
 
+### Store-wide Daily close needs View reports (2026-12-29, A-573, DEC-085)
+
+Every Reports tab needs a key: All reports and Daily close need
+`view_reports`, Analytics needs `view_reports` or `manage_store_settings`.
+`resolveReportsTab` returns `daily_close` only with `view_reports`, and
+`defaultReportsTab` gives `reports`, then `analytics` for a branch manager, then
+`null`. On the page, a user without `view_reports` who asked for `daily_close`
+(or has no tab at all) and holds `process_sales` or `run_daily_close` is sent
+to `/my-day` with `router.replace`, keeping `day=`; with no tab and neither key
+the page shows "You don't have access to reports" (`EmptyState` in the house
+card). `DayClosesView` is not mounted for them, so `getDayCloseSummaries`,
+`getDailyCloseData` and the cash expense queries never run; its `day=` and
+`view=days` links and Print / Export menus sit inside it. This is a display gate
+on the device's own local data, not a security boundary: a user can still read
+the local SQLite on their own device, and what data a device holds is decided
+by the server's sync scoping. My day is unchanged. Pinned by
+`__tests__/reports-daily-close-access.test.tsx` and
+`__tests__/reports-tab-permission.test.tsx`.
+
 ### Dashboard Today data and Daily close's Sales after refunds (2026-12-29)
 
 `useDashboardToday()` (`lib/hooks/use-dashboard-today.ts`) is the data for the

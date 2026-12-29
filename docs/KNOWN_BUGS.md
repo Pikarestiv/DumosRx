@@ -559,13 +559,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
-#### A-573. `client/` — the store-wide Daily close tab opens for anyone who types its link, without `run_daily_close` or `view_reports`
-
-- **Found:** 2026-12-29, checking Daily close's gating.
-- **What's wrong:** `app/(dashboard)/reports/page.tsx` renders the `daily_close` tab (`DayClosesView` → `DayPage` → `useDailyCloseData(day)` with no staff id) for every signed-in user; `resolveReportsTab()` always returns `daily_close` for `?tab=daily_close`, and it is even the page's default tab without `view_reports`. The only gate is the plan's `daily_close_report` overlay. The sidebar and dashboard send people without `view_reports` to `/my-day`, so this is reached only by typing or pasting `/reports?tab=daily_close`, but then a sales staff member sees every cashier's sales, refunds, cash expected and cash paid out for the store (profit stays behind `view_financial_reports`). `run_daily_close` gates only My day.
-- **Why not fixed now:** a custom role may hold `run_daily_close` (or another key) without `view_reports` and rely on this page today; the data is already on the device (offline-first), so this is display gating, not a leak across stores.
-- **To decide:** which permission opens the store-wide Daily close (`view_reports` only, `run_daily_close`, or either), and whether a user without it who opens the link is redirected to `/my-day` or shown a "not in your role" note.
-
 #### A-484. `client/` — the sync pill's tooltip says changes are pending "since" the last sync, not since they were queued
 
 - **Found:** 2026-12-23, alongside A-483: the tooltip read "5 local changes pending sync since 2 minutes ago" for changes queued a day earlier.

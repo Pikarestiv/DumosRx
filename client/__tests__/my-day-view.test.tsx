@@ -55,7 +55,7 @@ describe("My day (staff Daily Close)", () => {
     expect(decodeURIComponent(link.href)).toContain("Cash from my sales to hand in: ₦1,400");
   });
 
-  it("opens for default sales staff, who sell but don't hold Run Daily Close", () => {
+  it("opens for default sales staff, who sell but don't hold Run Daily close", () => {
     render(<MyDayPage />);
     expect(screen.getByRole("heading", { name: "Mon 14/12/2026" })).toBeTruthy();
     expect(screen.queryByText(/doesn't include selling/)).toBeNull();

@@ -2,6 +2,7 @@ import * as React from "react";
 
 export const nav = {
   url: "",
+  pushes: [] as string[],
   listeners: new Set<() => void>(),
   replace(next: string) {
     nav.url = next.includes("?") ? next.slice(next.indexOf("?") + 1) : "";
@@ -21,6 +22,9 @@ export const navigationMock = () => ({
     );
     return new URLSearchParams(s);
   },
-  useRouter: () => ({ replace: (u: string) => nav.replace(u), push: (u: string) => nav.replace(u) }),
+  useRouter: () => ({ replace: (u: string) => nav.replace(u), push: (u: string) => {
+      nav.pushes.push(u);
+      nav.replace(u);
+    } }),
   usePathname: () => "/admin/products",
 });

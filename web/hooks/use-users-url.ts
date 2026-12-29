@@ -59,7 +59,9 @@ export function useUsersUrl() {
       const next = { ...state, ...patch };
       const filtersChanged = ["tab", "search", "signedIn"].some((key) => key in patch);
       const qs = toParams(filtersChanged && !("page" in patch) ? { ...next, page: 1 } : next);
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      const url = qs ? `${pathname}?${qs}` : pathname;
+      if (!state.user && next.user) router.push(url, { scroll: false });
+      else router.replace(url, { scroll: false });
     },
     [state, router, pathname],
   );

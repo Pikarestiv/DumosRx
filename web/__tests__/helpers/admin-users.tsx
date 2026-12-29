@@ -123,6 +123,7 @@ export function resetUsers() {
   usersState.detail = null;
   usersState.detailStatus = 200;
   nav.url = "";
+  nav.pushes = [];
   asViewer("super_admin");
   wireUsers();
 }

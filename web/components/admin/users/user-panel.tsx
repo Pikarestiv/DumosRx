@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -25,7 +25,11 @@ function PanelMessage({ title, children }: { title: string; children?: ReactNode
 }
 
 export function UserPanel({ userId, onClose, onDialog }: UserPanelProps) {
-  const { data: user, isLoading, isError, refetch } = useAdminUser(userId);
+  const { data: loaded, isLoading, isError, refetch } = useAdminUser(userId);
+  const [lastShown, setLastShown] = useState(loaded ?? null);
+  if (loaded && loaded !== lastShown) setLastShown(loaded);
+  const closing = userId === null;
+  const user = closing ? lastShown : loaded;
   const returnFocus = useRef<HTMLElement | null>(null);
 
   return (
@@ -48,13 +52,15 @@ export function UserPanel({ userId, onClose, onDialog }: UserPanelProps) {
           <ChevronLeft className="h-5 w-5" aria-hidden />
           Platform users
         </button>
-        {isLoading ? (
+        {closing && !user ? (
+          <SheetTitle className="sr-only">Platform users</SheetTitle>
+        ) : isLoading ? (
           <div role="status" className="flex justify-center py-24">
             <SheetTitle className="sr-only">Loading</SheetTitle>
             <SheetDescription className="sr-only">Loading this person</SheetDescription>
             <Loader2 className="h-8 w-8 animate-spin text-indigo-500" aria-hidden />
           </div>
-        ) : isError ? (
+        ) : isError && !closing ? (
           <PanelMessage title="This person could not be loaded.">
             <Button variant="outline" className="h-11" onClick={() => void refetch()}>Retry</Button>
           </PanelMessage>

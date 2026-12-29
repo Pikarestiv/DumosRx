@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import UserDetailsRedirect from "@/app/admin/users/details/page";
 import { nav, ownerRow, preparePointer, renderUsers, request, resetUsers, usersState } from "./helpers/admin-users";
@@ -43,6 +43,39 @@ describe("A person opens in a panel over the list, kept in the URL", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(nav.url).toBe("");
     await waitFor(() => expect(within(screen.getByRole("table")).getByRole("link", { name: "Ifeanyi Zobia" })).toHaveFocus());
+  });
+
+  it("adds a history entry when a person opens, so Back closes the panel and keeps the filters, and closing replaces it", async () => {
+    nav.url = "signed_in=never&search=zob";
+    renderUsers();
+
+    await userEvent.click(within(await screen.findByRole("table")).getByRole("link", { name: "Ifeanyi Zobia" }));
+    expect(nav.pushes).toEqual(["/admin/products?search=zob&signed_in=never&user=u-zobia"]);
+    await (await panel()).findByRole("heading", { name: "Ifeanyi Zobia" });
+
+    await userEvent.click((await panel()).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(nav.url).toBe("search=zob&signed_in=never"));
+    expect(nav.pushes).toHaveLength(1);
+  });
+
+  it("keeps filter changes as replacements, not history entries", async () => {
+    renderUsers();
+
+    await userEvent.click(await screen.findByRole("radio", { name: "Never signed in 1" }));
+
+    await waitFor(() => expect(nav.url).toBe("signed_in=never"));
+    expect(nav.pushes).toEqual([]);
+  });
+
+  it("closes the panel when Back removes the person from the URL", async () => {
+    nav.url = "user=u-zobia";
+    renderUsers();
+    await (await panel()).findByRole("heading", { name: "Ifeanyi Zobia" });
+
+    act(() => nav.replace("/admin/users/"));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByText("No one was found.")).not.toBeInTheDocument();
   });
 
   it("says so when nobody has that id", async () => {

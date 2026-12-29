@@ -32,6 +32,7 @@ function getActivityIcon(row: AuditLogRow): { icon: LucideIcon; color: string } 
     action === "LOGOUT" ||
     action === "LOGIN_FAILED" ||
     action === "PIN_CHANGED" ||
+    action === "PIN_RESET" ||
     action === "TILL_RELINK_CODE_ISSUED"
   ) {
     return {

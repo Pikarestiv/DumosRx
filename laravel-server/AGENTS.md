@@ -391,8 +391,9 @@ without updating that.
 credentials for two separate surfaces, and **neither is ever derived from the
 other**. The PIN unlocks the POS and is verified entirely client-side against
 the hash the sync pull ships down — `/login` is never involved in staff POS
-auth (the client's only `/login` call is `linkCloudAccount()`, the store
-owner's cloud-account link). The password is only for `web/`'s dashboard.
+auth (the client calls `/login` only to link a cloud account, for an
+email + password sign-in on the lock screen, and for the owner's throwaway
+PIN-reset sign-in below). The password is only for `web/`'s dashboard.
 
 `users.password` is therefore **nullable**, and that is the default state of a
 staff account: `StaffController::store()` and the sync-push `users` INSERT both
@@ -417,6 +418,28 @@ PIN because no in-repo caller relies on the old default — `web/` has no
 staff-creation form any more and `client/` creates staff locally and syncs
 them — so there is nothing to disrupt and no one-time secret to hand back in a
 response body.
+
+## `POST /profile/set-pin`: the owner's forgotten-PIN reset (2026-12-29)
+
+The lock screen's "Forgot PIN?" for a `store_owner` (client/AGENTS.md, "Owner
+PIN reset from the lock screen") is the first caller of this route. It changes
+only `$request->user()`'s own PIN (a `user_id` in the body is ignored), takes
+exactly four digits (`digits:4`; `size:4` used to accept `abcd`), hashes with
+`User::hashPin()` and then calls `SyncRowStamp::bump()`. The bump matters:
+`save()` never moves `_version`, so without it a device holding an un-pushed
+edit to the owner's `users` row at the old version could push the old PIN hash
+back (the A-245 rule). Verification stays client-side, so only the hash leaves
+the server, through the sync pull. Rate limits: the protected group's
+`throttle:60,1` per user on this route, and `throttle:auth` (5 a minute per IP)
+on the `/login` that has to come first.
+
+The client signs in to get a token for this call and logs that token out at
+once. It sends **no `device_id`** on that `/login`: `logout()` runs
+`TillTokenRotator::endLineage()`, which deletes every `till-rotated` token of
+the token's device, so a throwaway token carrying the till's own device id
+would delete the till's grace token. Without one the server mints a random
+`DRX-` id and the logout touches only the throwaway token. Covered by
+`tests/Feature/ProfileSetPinTest.php`.
 
 ## No tenant-facing endpoint may create a lockout only a super_admin can undo
 

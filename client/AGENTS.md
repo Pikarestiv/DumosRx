@@ -3434,6 +3434,40 @@ by `DashboardLockOverlay`; check both when changing it.
   (Ctrl/⌘+L). The desktop dropdown shows the shortcut; the touch drawer and
   mobile More drawer do not.
 
+## Owner PIN reset from the lock screen (2026-12-29)
+
+"Forgot PIN?" in `components/auth/pin-entry.tsx` opens `PinResetDialog`
+(`components/auth/pin-reset-dialog.tsx`) when the selected profile's role is
+`store_owner` (`canResetOwnPin()`); every other role keeps the "ask an admin"
+help dialog. The button stays enabled during a PIN lockout. The logic lives in
+`lib/hooks/use-pin-reset.ts` and `lib/api/pin-reset.ts`, not in
+`auth-context.tsx` / `auth-login.ts`, which are near the 350-line limit.
+
+- **Only the PIN changes.** `resetPinWithPassword()` uses plain `fetch`, not
+  `apiClient`: `/login` for a throwaway token, `/profile/set-pin` with it, then
+  `/logout` with it in a `finally`. The device's stored token, cloud link,
+  active store and local data are never touched, and the password never
+  reaches `apiClient`'s request log or any storage. No `device_id` is sent; see
+  laravel-server/AGENTS.md, "`POST /profile/set-pin`".
+- **The account must be the profile.** If the signed-in id differs from the
+  profile's id, nothing is saved, the token is logged out and the dialog says
+  "That login isn't for [first name]".
+- **Server first, then this device.** After the server saves,
+  `mirrorServerResetPin()` writes the new hash for that one user with a raw
+  `UPDATE`, not `update()`: the server has bumped `_version`, so a queued push
+  at the old version would come back as a `version_conflict`. If the local
+  write fails, the next pull brings the server's hash down, and `login()`'s
+  PIN-mismatch recovery sync does that straight away on a cloud-linked device.
+- **Counters.** Wrong passwords use the login-lockout store under the key
+  `pin-reset:<user id>`, separate from the PIN counter (keyed by username). A
+  successful reset clears both, logs `PIN_RESET` (no PIN, no password) and
+  signs the owner in with the new PIN through the normal `login()`.
+- **Offline** (or the request cannot reach the server) the dialog says
+  "Connect to the internet to reset your PIN." Normal PIN unlock stays offline.
+
+Pinned by `__tests__/owner-pin-reset.test.tsx` (hook, real SQLite, fetch
+mocked) and `__tests__/owner-pin-reset-entry.test.tsx` (lock-screen entry).
+
 ## A clickable `MetricCard` is a button (2026-10-13)
 
 `MetricCard` renders a `Card` (a div), so an `onClick` alone left every

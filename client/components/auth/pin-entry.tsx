@@ -15,6 +15,8 @@ import { PinPad } from "@/components/ui/pin-pad";
 import { useIsTouchDevice } from "@/lib/hooks/use-is-touch-device";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { avatarAccentFor } from "@/lib/utils/recent-user-display";
+import { PinResetDialog } from "@/components/auth/pin-reset-dialog";
+import { canResetOwnPin } from "@/lib/hooks/use-pin-reset";
 
 interface PinEntryProps {
   selectedUser: RecentUser;
@@ -29,6 +31,7 @@ interface PinEntryProps {
   handleLogin: (e: React.FormEvent) => void;
   onAutoSubmit: (pinValue: string) => void;
   onBack: () => void;
+  onPinReset?: () => void;
 }
 
 export function PinEntry({
@@ -42,6 +45,7 @@ export function PinEntry({
   handleLogin,
   onAutoSubmit,
   onBack,
+  onPinReset,
 }: PinEntryProps) {
   const isLockedOut = !!lockoutRemainingMs && lockoutRemainingMs > 0;
   // Touch capability decides this, not viewport width or user-agent sniffing:
@@ -56,6 +60,7 @@ export function PinEntry({
     if (wasLockedOut.current && !isLockedOut) inputRef.current?.focus();
     wasLockedOut.current = isLockedOut;
   }, [isLockedOut]);
+  const [showPinReset, setShowPinReset] = React.useState(false);
 
   return (
     <motion.div
@@ -169,7 +174,9 @@ export function PinEntry({
             <button
               type="button"
               className="text-[12px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-              onClick={() => setShowForgotPin(true)}
+              onClick={() =>
+                canResetOwnPin(selectedUser) ? setShowPinReset(true) : setShowForgotPin(true)
+              }
             >
               Forgot PIN?
             </button>
@@ -217,6 +224,14 @@ export function PinEntry({
         }
         onConfirm={() => setShowForgotPin(false)}
       />
+
+      {showPinReset && (
+        <PinResetDialog
+          profile={selectedUser}
+          onClose={() => setShowPinReset(false)}
+          onSignedIn={onPinReset}
+        />
+      )}
     </motion.div>
   );
 }

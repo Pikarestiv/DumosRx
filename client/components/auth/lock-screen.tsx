@@ -164,6 +164,7 @@ export function LockScreen({
             lockoutRemainingMs={lockoutRemainingMs}
             handleLogin={handleLogin}
             onAutoSubmit={(p) => void attemptLogin(p)}
+            onPinReset={() => (onUnlockSuccess ? onUnlockSuccess() : router.push("/dashboard"))}
             onBack={() => {
               selectUser(null);
               setPin("");

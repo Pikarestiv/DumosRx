@@ -1,6 +1,6 @@
 export type ActivityKind = "sale" | "stock" | "settings" | "signin" | "other";
 
-const SIGN_IN_ACTIONS = ["LOGIN", "LOGOUT", "LOGIN_FAILED", "PIN_CHANGED", "TILL_RELINK_CODE_ISSUED"];
+const SIGN_IN_ACTIONS = ["LOGIN", "LOGOUT", "LOGIN_FAILED", "PIN_CHANGED", "PIN_RESET", "TILL_RELINK_CODE_ISSUED"];
 
 const KIND_TABLES: Record<Exclude<ActivityKind, "signin" | "other">, string[]> = {
   sale: [

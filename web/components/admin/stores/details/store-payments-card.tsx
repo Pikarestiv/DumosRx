@@ -1,6 +1,6 @@
 "use client";
 
-import { parseISO } from "date-fns";
+import { parse, parseISO } from "date-fns";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import { BillingRebateNote } from "@/components/admin/billing-rebate-note";
 import { paidLines, planStatusLine } from "@/lib/admin/store-overview-format";
@@ -36,7 +36,7 @@ function paymentTitle(txn: AdminBillingTransaction): string {
 function paymentDetail(txn: AdminBillingTransaction): string {
   const method = txn.payment_method ? (METHODS.get(txn.payment_method) ?? txn.payment_method.replace(/_/g, " ")) : "";
   const paidTo = txn.period_end ? formatDateSafe(parseISO(txn.period_end), "dd/MM/yyyy", "") : "";
-  const paid = txn.created_at ? formatDateSafe(txn.created_at, "dd/MM/yyyy HH:mm", txn.date) : formatDateSafe(txn.date, "dd/MM/yyyy", txn.date);
+  const paid = formatDateSafe(txn.created_at, "dd/MM/yyyy HH:mm", "") || formatDateSafe(parse(txn.date, "MMM d, yyyy", new Date()), "dd/MM/yyyy", txn.date);
   return `${paid}${method ? `, by ${method}` : ""}.${paidTo ? ` To ${paidTo}.` : ""}`;
 }
 

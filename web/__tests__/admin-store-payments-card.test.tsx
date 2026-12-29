@@ -10,6 +10,7 @@ import { renderWithClient } from "./helpers/admin-sync-devices";
 const txn = (over: Partial<AdminBillingTransaction> = {}): AdminBillingTransaction => ({
   id: "txn-1",
   date: "Dec 17, 2026",
+  created_at: "2026-12-17T09:30:00Z",
   desc: "Pro Plan",
   amount: "₦8,000",
   status: "Success",
@@ -42,27 +43,27 @@ describe("Payments to DumosRx card", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("words each payment as plan and cycle, the day paid, how, and the day it pays to", () => {
+  it("words each payment as plan and cycle, when it was paid, how, and the day it pays to", () => {
     render(<StorePaymentsCard store={paying([txn()])} />);
 
     expect(screen.getByRole("heading", { name: "Payments to DumosRx" })).toBeInTheDocument();
-    expect(within(row("Pro, one month")).getByText("17/12/2026, by transfer. To 17/01/2027.")).toBeInTheDocument();
+    expect(within(row("Pro, one month")).getByText("17/12/2026 09:30, by transfer. To 17/01/2027.")).toBeInTheDocument();
     expect(within(row("Pro, one month")).getByText("₦8,000")).toBeInTheDocument();
   });
 
-  it("leaves out each part the server does not know, as an older server sends none of them", () => {
+  it("leaves out each part an older server does not send, reading the paid day from its date string", () => {
     render(
       <StorePaymentsCard
         store={paying([
-          txn({ id: "a", billing_cycle: null, payment_method: null, period_end: null }),
-          txn({ id: "b", desc: "Starter Plan", billing_cycle: "yearly", payment_method: "card_pos", period_end: undefined }),
-          txn({ id: "c", desc: "Subscription Plan", billing_cycle: undefined, payment_method: "other", period_end: "2027-02-01", date: "garbage" }),
+          txn({ id: "a", created_at: undefined, billing_cycle: null, payment_method: null, period_end: null }),
+          txn({ id: "b", created_at: undefined, date: "Jan 5, 2027", desc: "Starter Plan", billing_cycle: "yearly", payment_method: "card_pos", period_end: undefined }),
+          txn({ id: "c", desc: "Subscription Plan", billing_cycle: undefined, payment_method: "other", period_end: "2027-02-01", created_at: "garbage", date: "garbage" }),
         ])}
       />,
     );
 
     expect(within(row("Pro")).getByText("17/12/2026.")).toBeInTheDocument();
-    expect(within(row("Starter, one year")).getByText("17/12/2026, by card (POS).")).toBeInTheDocument();
+    expect(within(row("Starter, one year")).getByText("05/01/2027, by card (POS).")).toBeInTheDocument();
     expect(within(row("Subscription")).getByText("garbage. To 01/02/2027.")).toBeInTheDocument();
   });
 

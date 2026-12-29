@@ -27,13 +27,6 @@ const inter = localFont({
   weight: "100 900",
 });
 
-const montserrat = localFont({
-  src: "./fonts/montserrat-latin-wght-normal.woff2",
-  variable: "--font-heading",
-  display: "swap",
-  weight: "100 900",
-});
-
 export const metadata: Metadata = {
   title: `${APP_NAME} - NextGen Retail & Store OS`,
   description:
@@ -79,7 +72,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${montserrat.variable} antialiased`}
+      className={`${inter.variable} antialiased`}
     >
       <body
         className="font-sans min-h-screen flex flex-col"

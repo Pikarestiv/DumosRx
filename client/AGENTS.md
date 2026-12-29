@@ -4876,7 +4876,9 @@ than on history.
   local date), `expiringBatchSql(alias, days)` (same, today through today
   plus `days`), `missingExpiryBatchSql(alias)` (active, `quantity > 0`, no
   date) and `dispensableQuantitySql(alias)` (the on-hand rule the sale path
-  uses: active and not past `date('now')`). "Today" is computed in JS with
+  uses: active and after the UTC `date('now')`, so a batch stops counting on
+  its expiry day while it only counts as expired the day after; left as is
+  so the dashboard agrees with what the POS sells, A-574). "Today" is computed in JS with
   `date-fns` and inlined as a `'YYYY-MM-DD'` literal, never SQLite's UTC
   `date('now')`, so the boundary follows the device's timezone; the literal
   is generated, never user input. `getStockBatchStats()` (batch counts for
@@ -4887,6 +4889,9 @@ than on history.
   `getStockAttention()` all build on them. Both stats queries default the
   window to `DEFAULT_EXPIRY_WARNING_DAYS` (90, the schema default), so an
   omitted argument never narrows the window below what a caption promises.
+  The attention key carries the local day from `useLocalDay()`
+  (`lib/hooks/use-local-day.ts`), so the counts move at local midnight with
+  no sale or sync.
   `getStockAttention(expiryDays)` (`lib/db/queries/stock-attention.ts`,
   hook `useStockAttention()`, key `queryKeys.stockBatches.attention`) is
   what the dashboard's Needs attention and the sidebar read. It returns
@@ -6309,7 +6314,8 @@ method. `aggregatedTotals.total` and `.refunds` stay after/of refunds.
 Yesterday's full-day profit (`profit.yesterday`) is a second
 `useDailyCloseData(yesterday, false, staffId, showProfit, true)`: its
 `totalProfit` is Daily close's own rule, and with `showProfit` false nothing
-of it loads.
+of it loads. With `showProfit` it is also the whole-day yesterday read (its
+sales read is the same query as `withItems: false`), so yesterday is read once.
 
 "Cash expected in tills" is a different question, what should physically be
 in the drawer from the day's activity (DEC-072). `drawerCashForDay(sales,
@@ -6344,7 +6350,8 @@ total. Pinned by `__tests__/daily-close-cash-expected.test.tsx` (screen = CSV =
 PDF, My day = Daily close) and `__tests__/daily-close-split-algorithms.test.ts`.
 "Same time yesterday" is `getDailyCloseData(yesterday, …, { until })` with
 `until` one day before now, floored to the minute so the query key changes at
-most once a minute; the whole of yesterday is the same call without `until`.
+most once a minute; the whole of yesterday is the same call without `until`
+(only without `showProfit`; with it the profit read above serves).
 Both pass `withItems: false`, which skips the two item reads (and the
 `dailyClose.data` key carries `items`/`sales` and the `until` so the variants
 never share a cache slot). Day bounds are the shop's local midnight, not UTC.
@@ -6380,6 +6387,18 @@ staff mockup.
   number arrives. Live updates come from the existing table invalidation (local
   writes and one predicate invalidation per sync pull); `LiveClock` keeps its
   own state in the header, so its tick does not re-render this page.
+  **Local midnight.** `useLocalDay()` (`lib/hooks/use-local-day.ts`) holds
+  today's local date and changes it from one `setTimeout` to the next local
+  midnight plus `visibilitychange`/`focus` (a device that slept through
+  midnight catches up when shown); it re-renders only when the date changes.
+  `useDashboardToday` takes `today` from it, so `DashboardOverview` and its
+  children (Own sales, Branches today, activity) re-render with the new day;
+  `useStockAttention` and `usePayablesDue` call it themselves and put the day
+  in their keys (`stockBatches.attention(days, day)`,
+  `payables.dueSummary(viewerId, day)`), so the sidebar badge and the bell
+  move too. Pinned by `__tests__/use-local-day.test.tsx` and the midnight
+  cases in `dashboard-today`, `dashboard-sidebar-inventory-badge` and
+  `dashboard-needs-attention-payables`.
 - **Today cards** (`store-today-cards.tsx`, `today-stat-card.tsx`,
   `payment-split-card.tsx`). Sales today is gross with "₦X ahead of/behind
   yesterday" (same time yesterday) and "N sales · ₦X refunded" or "· ₦X

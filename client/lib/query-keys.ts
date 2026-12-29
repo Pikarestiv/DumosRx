@@ -47,8 +47,8 @@ export const queryKeys = {
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-query-keys-ts-L41
     stats: (expiryDays: number) =>
       resource(["stockBatchStats", expiryDays] as const, ["stock_batches", "products"]),
-    attention: (expiryDays: number) =>
-      resource(["stockAttention", expiryDays] as const, ["stock_batches", "products", "sales", "sale_items"]),
+    attention: (expiryDays: number, day: string) =>
+      resource(["stockAttention", expiryDays, day] as const, ["stock_batches", "products", "sales", "sale_items"]),
     // getStockMoM reads stock_movements (30-day added/removed value) and
     // stock_batches (current valuation).
     mom: () => resource(["stockMoM"] as const, ["stock_movements", "stock_batches"]),
@@ -115,7 +115,7 @@ export const queryKeys = {
       resource(["purchase_order_dropped_receipt", id] as const, ["purchase_order_items"]),
   },
   payables: {
-    dueSummary: (viewerId?: string) => resource(["payables_due_summary", viewerId] as const, ["purchase_orders"]),
+    dueSummary: (viewerId: string | undefined, day: string) => resource(["payables_due_summary", viewerId, day] as const, ["purchase_orders"]),
   },
   requestedProducts: {
     all: () => resource(["requested_products"] as const, ["requested_products"]),

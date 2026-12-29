@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 
@@ -110,6 +110,19 @@ describe("useDashboardToday", () => {
     expect(today.profit?.amount).toBe(close.totalProfit);
   });
 
+  it("moves to the new day when the page comes back after local midnight, with no sale or sync in between", async () => {
+    vi.setSystemTime(new Date(2026, 11, 29, 23, 59, 0));
+    sale("late", "u1", "cash", 1000, local(2026, 12, 29, 9));
+    const { result } = render(false);
+    await waitFor(() => expect(result.current.today.sales.gross).toBe(1000));
+    vi.setSystemTime(new Date(2026, 11, 30, 0, 0, 30));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(result.current.today.sales.yesterdayTotal).toBe(1000));
+    expect(result.current.today.sales.gross).toBe(0);
+  });
+
   it("compares with yesterday up to this minute and keeps the whole of yesterday for the empty morning", async () => {
     seedBusyDay();
     const { result } = render();
@@ -189,6 +202,18 @@ describe("useDashboardToday", () => {
     expect(result.current.today.sales.count).toBe(0);
     expect(result.current.today.profit?.yesterday).toBe(7000 - 2000 - 3000 - 2000 + 1500);
     expect(result.current.today.profit?.yesterday).toBe(result.current.yesterday.totalProfit);
+  });
+
+  it("reads the whole of yesterday once for an owner, and its split and total match that one read", async () => {
+    seedYesterdayOnly();
+    const { result, queryClient } = render(false);
+    await waitFor(() => expect(result.current.today.yesterdayPayments).not.toBeNull());
+    await waitFor(() => expect(result.current.today.profit?.yesterday).not.toBeNull());
+    const wholeDayReads = queryClient.getQueryCache().findAll({ queryKey: ["dailyCloseData", "2026-12-28"] })
+      .filter((q) => q.state.dataUpdateCount > 0 && q.queryKey[4] === "day");
+    expect(wholeDayReads.map((q) => q.queryKey[3])).toEqual(["items"]);
+    expect(result.current.today.sales.yesterdayTotal).toBe(7000);
+    expect(result.current.today.yesterdayPayments).toEqual({ cash: 7000, card: 0, transfer: 0, credit: 0, other: 0 });
   });
 
   it("reads no items for yesterday without view_financial_reports", async () => {

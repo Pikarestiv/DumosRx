@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import React from "react";
-import { render, screen, waitFor, within, cleanup } from "@testing-library/react";
+import { act, render, screen, waitFor, within, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 
@@ -102,6 +102,18 @@ describe("Needs attention supplier payments and the low stock footnote", () => {
     const { data } = await getPurchaseOrders(viewerId);
     return data.filter((po) => matchesPurchaseOrderTab(po, tab, "2026-12-29"));
   }
+
+  it("moves a payment due today to overdue once local midnight passes, with no sync in between", async () => {
+    vi.setSystemTime(new Date(2026, 11, 29, 23, 59, 0));
+    order("today", "2026-12-29", 5000);
+    renderPanel();
+    await rowFor("1 supplier payment due within 3 days");
+    vi.setSystemTime(new Date(2026, 11, 30, 0, 0, 30));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(await rowFor("1 supplier payment overdue")).toBeTruthy();
+  });
 
   it("counts overdue and due-soon supplier payments exactly as the procurement lists they open", async () => {
     seedOrders();

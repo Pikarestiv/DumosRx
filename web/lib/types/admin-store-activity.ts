@@ -27,4 +27,5 @@ export interface StoreActivityPage {
   currency: string;
   days: StoreActivityDay[];
   next_cursor: string | null;
+  truncated?: boolean;
 }

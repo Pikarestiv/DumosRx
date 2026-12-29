@@ -24,13 +24,16 @@ const event = (id: string, over: Partial<StoreActivityEvent> = {}): StoreActivit
   ...over,
 });
 
-const page = (days: StoreActivityPage["days"], next_cursor: string | null = null): StoreActivityPage => ({
+const page = (days: StoreActivityPage["days"], next_cursor: string | null = null, truncated = false): StoreActivityPage => ({
   time_zone: "Africa/Lagos",
   store_today: "2026-12-24",
   currency: "NGN",
   days,
   next_cursor,
+  truncated,
 });
+
+const STRETCH = "Nothing turned up in the stretch we looked through. Show older looks further back.";
 
 const signIn = event("signed_in:7", {
   type: "signed_in",
@@ -133,6 +136,68 @@ describe("Store Activity card", () => {
     render();
 
     expect(await screen.findByText("Nothing recorded yet.")).toBeInTheDocument();
+  });
+
+  it("never says nothing is recorded when the server stopped looking early, and Show older carries on", async () => {
+    const user = userEvent.setup();
+    responses.set("admin/stores/st-1/activity", page([], "c1", true));
+    responses.set("admin/stores/st-1/activity?cursor=c1", page([{ date: "2026-12-20", events: [event("sales:3", { title: "47 sales" })] }]));
+    render();
+
+    expect(await screen.findByText(STRETCH)).toBeInTheDocument();
+    expect(screen.queryByText("Nothing recorded yet.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show older" }));
+
+    expect(await screen.findByText("47 sales")).toBeInTheDocument();
+    expect(screen.queryByText(STRETCH)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show older" })).not.toBeInTheDocument();
+  });
+
+  it("says so when Show older turns up nothing new, and the next Show older keeps going", async () => {
+    const user = userEvent.setup();
+    responses.set("admin/stores/st-1/activity", page([{ date: "2026-12-24", events: [event("sales:9")] }], "c1"));
+    responses.set("admin/stores/st-1/activity?cursor=c1", page([], "c2", true));
+    responses.set("admin/stores/st-1/activity?cursor=c2", page([{ date: "2026-12-10", events: [signIn] }]));
+    render();
+    await screen.findByText("18 sales");
+
+    await user.click(screen.getByRole("button", { name: "Show older" }));
+    expect(await screen.findByText(STRETCH)).toBeInTheDocument();
+    expect(screen.getByText("18 sales")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show older" }));
+    expect(await screen.findByText("Chinedu Okoro signed in")).toBeInTheDocument();
+    expect(screen.queryByText(STRETCH)).not.toBeInTheDocument();
+  });
+
+  it("says a failed Show older out loud and lets the same button try again", async () => {
+    const user = userEvent.setup();
+    responses.set("admin/stores/st-1/activity", page([{ date: "2026-12-24", events: [event("sales:9")] }], "c1"));
+    render();
+    await screen.findByText("18 sales");
+
+    request.mockImplementationOnce(() => Promise.reject({ response: { status: 500 }, message: "Server error" }));
+    await user.click(screen.getByRole("button", { name: "Show older" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Couldn't load older activity.");
+    expect(screen.getByText("18 sales")).toBeInTheDocument();
+    responses.set("admin/stores/st-1/activity?cursor=c1", page([{ date: "2026-12-10", events: [signIn] }]));
+    await user.click(screen.getByRole("button", { name: "Show older" }));
+
+    expect(await screen.findByText("Chinedu Okoro signed in")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load older activity.")).not.toBeInTheDocument();
+  });
+
+  it("names the chosen kind when a filter finds nothing", async () => {
+    const user = userEvent.setup();
+    responses.set("admin/stores/st-1/activity", page([{ date: "2026-12-24", events: [signIn] }]));
+    responses.set("admin/stores/st-1/activity?kind=sales", page([]));
+    render();
+    await screen.findByText("Chinedu Okoro signed in");
+
+    await user.click(screen.getByRole("button", { name: "Sales" }));
+
+    expect(await screen.findByText("No sales recorded yet.")).toBeInTheDocument();
   });
 
   it("offers a retry after a failed load and shows the events once it succeeds", async () => {

@@ -19,6 +19,15 @@ const FILTERS: Array<[StoreActivityKind, string]> = [
   ["people", "People"],
 ];
 
+const EMPTY = new Map<StoreActivityKind, string>([
+  ["all", "Nothing recorded yet."],
+  ["sales", "No sales recorded yet."],
+  ["stock", "No stock changes recorded yet."],
+  ["people", "No sign-ins or staff changes recorded yet."],
+]);
+
+const STRETCH = "Nothing turned up in the stretch we looked through. Show older looks further back.";
+
 const ICONS = new Map<string, LucideIcon>([
   ["sale", ShoppingCart],
   ["stock", Package],
@@ -63,11 +72,12 @@ export function StoreActivityCard({ storeId, storeName }: { storeId: string; sto
   const pages = query.data?.pages ?? [];
   const days = mergeDays(pages);
   const storeToday = pages[0]?.store_today ?? "";
+  const lookedThroughNothing = query.hasNextPage && (pages.at(-1)?.days.length ?? 0) === 0;
 
   let body;
   if (query.isPending) {
     body = (
-      <div className="space-y-3 px-5 py-5 sm:px-6" aria-label="Loading activity">
+      <div role="status" aria-label="Loading activity" className="space-y-3 px-5 py-5 sm:px-6">
         {[0, 1, 2].map((n) => <Skeleton key={n} className="h-12 w-full rounded-xl" />)}
       </div>
     );
@@ -81,7 +91,7 @@ export function StoreActivityCard({ storeId, storeName }: { storeId: string; sto
       </div>
     );
   } else if (days.length === 0) {
-    body = <p className={MESSAGE}>Nothing recorded yet.</p>;
+    body = query.hasNextPage ? null : <p className={MESSAGE}>{EMPTY.get(kind)}</p>;
   } else {
     body = days.map((day) => (
       <section key={day.date} aria-labelledby={`activity-day-${day.date}`}>
@@ -116,12 +126,18 @@ export function StoreActivityCard({ storeId, storeName }: { storeId: string; sto
       }
     >
       {body}
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-2 sm:px-6 dark:border-slate-800">
-        {query.hasNextPage ? (
-          <button type="button" className={LINK} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-            {query.isFetchingNextPage ? "Loading…" : "Show older"}
-          </button>
-        ) : <span />}
+      {lookedThroughNothing && !query.isFetchingNextPage && <p className={cn(MESSAGE, days.length > 0 && "border-t border-slate-200 dark:border-slate-800")}>{STRETCH}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-2 sm:px-6 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-3">
+          {query.hasNextPage && (
+            <button type="button" className={LINK} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+              {query.isFetchingNextPage ? "Loading…" : "Show older"}
+            </button>
+          )}
+          {query.isFetchNextPageError && !query.isFetchingNextPage && (
+            <p role="status" className="text-sm text-rose-700 dark:text-rose-400">Couldn&apos;t load older activity.</p>
+          )}
+        </div>
         <Link href={adminStoreActivityPath(storeId, storeName)} className={LINK}>Raw log</Link>
       </div>
     </SectionCard>

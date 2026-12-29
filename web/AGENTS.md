@@ -2587,10 +2587,19 @@ check (V1):
     grouping, money gating and DEC-058 rows are the server's (laravel AGENTS,
     "Store Activity tab: one event per sale"). Show older appears only with a
     `next_cursor`; Raw log links `adminStoreActivityPath` (it replaced the
-    Open Activity Log button). States: skeleton, "Nothing recorded yet.",
-    "Couldn't load activity." with Retry, and on a 404 (an older server
-    without the endpoint) a "needs the latest server update" line that
-    points at the Raw log. The design's "See sales/count/prices/delivery"
+    Open Activity Log button). States: a `role="status"` skeleton; the
+    empty line per filter ("Nothing recorded yet.", "No sales recorded
+    yet.", …) **only when there is no `next_cursor`**; "Couldn't load
+    activity." with Retry; and on a 404 (an older server without the
+    endpoint) a "needs the latest server update" line that points at the
+    Raw log. When the server's read budget runs out it returns `days: []`
+    with a cursor and `truncated: true` (optional in the type; older servers
+    never send an empty page with a cursor), so whenever the newest page is
+    empty and has a cursor the card says "Nothing turned up in the stretch
+    we looked through. Show older looks further back." and keeps Show
+    older, on the first page or after a Show older alike. A failed Show
+    older keeps the loaded rows and says "Couldn't load older activity."
+    (`role="status"`) beside the button, which is the retry. The design's "See sales/count/prices/delivery"
     links, device lines and sync events are left out (DEC-064 O2, O3, O5).
   - **Payments to DumosRx** (`store-payments-card.tsx`) renders only when the
     payload carries `recent_transactions` (super admin). Each row is

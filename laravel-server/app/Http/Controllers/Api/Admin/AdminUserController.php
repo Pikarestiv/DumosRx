@@ -8,6 +8,7 @@ use App\Services\Admin\AdminUserDeviceService;
 use App\Services\Admin\AdminUserService;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\ManualPlanActivation;
+use App\Services\Admin\Users\PlatformInviteSender;
 use App\Services\Admin\Users\UserListQuery;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
@@ -303,18 +304,22 @@ class AdminUserController extends AdminBaseController
         tags: ['Admin'],
         security: [['sanctum' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-            required: ['first_name', 'last_name', 'email', 'password'],
+            required: ['first_name', 'last_name', 'email'],
             properties: [
                 new OA\Property(property: 'first_name', type: 'string', minLength: 2),
                 new OA\Property(property: 'last_name', type: 'string', minLength: 2),
                 new OA\Property(property: 'email', type: 'string', format: 'email'),
                 new OA\Property(property: 'phone', type: 'string', nullable: true),
-                new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
+                new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8, nullable: true, description: 'Omit to invite: the account gets a random password and is emailed a 60-minute set-password link (reset link with next=admin). Older admin bundles still send one.'),
                 new OA\Property(property: 'role', type: 'string', enum: AdminUserService::PLATFORM_ROLES, default: 'platform_admin', description: 'Also accepts any custom platform role slug; OpenAPI enums are static so only the 3 built-ins are listed here.'),
             ],
         )),
         responses: [
-            new OA\Response(response: 201, description: 'Created', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 201, description: 'Created. `invited` is true when a set-password link was sent, false when a password was given or the email could not be sent (the account is kept; use reset-password to resend).', content: new OA\JsonContent(properties: [
+                new OA\Property(property: 'message', type: 'string'),
+                new OA\Property(property: 'user', type: 'object'),
+                new OA\Property(property: 'invited', type: 'boolean'),
+            ])),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Non-super_admin'),
             new OA\Response(response: 422, ref: '#/components/responses/ValidationError'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
@@ -327,7 +332,7 @@ class AdminUserController extends AdminBaseController
             'last_name' => 'required|string|min:2',
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string',
-            'password' => 'required|string|min:8',
+            'password' => 'nullable|string|min:8',
             'role' => ['nullable', 'string', Rule::in(AdminUserService::platformRoleSlugs())],
         ]);
 
@@ -337,6 +342,7 @@ class AdminUserController extends AdminBaseController
             return response()->json([
                 'message' => 'Platform account created successfully',
                 'user' => $user,
+                'invited' => isset($validated['password']) ? false : app(PlatformInviteSender::class)->send($user),
             ], 201);
         });
     }
@@ -446,7 +452,8 @@ class AdminUserController extends AdminBaseController
     #[OA\Delete(
         path: '/admin/users/{id}',
         summary: 'Archive a user account and the stores they own',
-        description: 'Soft-deletes the user and any stores they own; the email becomes reusable, there is no restore endpoint.',
+        description: 'Deprecated: the Platform users redesign (phase 10) drops the admin control that calls it; kept with its guards unchanged for older admin bundles until ACT-050. Soft-deletes the user and any stores they own; the email becomes reusable, there is no restore endpoint.',
+        deprecated: true,
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],

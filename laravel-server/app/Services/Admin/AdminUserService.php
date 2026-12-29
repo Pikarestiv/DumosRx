@@ -288,7 +288,7 @@ class AdminUserService
                 'last_name' => $data['last_name'],
                 'email' => $data['email'],
                 'phone' => $data['phone'] ?? null,
-                'password' => Hash::make($data['password']),
+                'password' => Hash::make($data['password'] ?? Str::random(64)),
                 'role' => $roleSlug,
                 'role_id' => $roleObj ? $roleObj->id : null,
                 'is_active' => true,

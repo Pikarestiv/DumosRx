@@ -822,6 +822,19 @@ password keeps working until they use the link.
 Covered by `tests/Feature/Admin/AdminForcePasswordResetAuditTest.php` and
 `tests/Feature/ForgotPasswordLinkTest.php`.
 
+**Add to team is an invite (phase 10).** `POST /admin/users` takes `password`
+as optional (`nullable|min:8`). Without one the account gets
+`Hash::make(Str::random(64))`, and after the create transaction has committed
+`Users\PlatformInviteSender` sends the same reset link with `&next=admin`
+appended (`PasswordResetLinkSender::send($user, next: 'admin')`; the web's
+reset page maps only that fixed value to `/admin/login`) and writes
+`PLATFORM_INVITE_SENT`. The link lasts the usual 60 minutes; Reset password
+sends a new one (DEC-073). The response adds `invited`: true when the link went
+out, false when a password was given (older bundles, unchanged behaviour) or
+the mail threw, in which case the account is kept, the error is logged and no
+invite row is written. The mail is the queued `PasswordResetEmail`, so its
+wording is the reset template's. Covered by `AdminPlatformInviteTest`.
+
 ## A new store's time zone comes from its currency (A-502)
 
 `Store`'s `creating` hook fills a blank `timezone` from
@@ -848,6 +861,11 @@ via `PUT /admin/users/{id}` without sending `role`. Covered by
 `tests/Feature/Admin/AdminStoreProfileUpdateTest.php`.
 
 ## Deleting a platform user: the guard sits on the service, not the dialog
+
+**Deprecated (phase 10, O5).** The Platform users redesign removes the Delete
+action (web W3); the endpoint and every guard below stay unchanged for older
+admin bundles and the OpenAPI marks it `deprecated`. Remove it one release
+after the redesign reaches production (ACT-050).
 
 `DELETE /admin/users/{id}` (`AdminUserController::deleteUser` →
 `AdminUserService::deleteUser()`) is a super_admin-only, destructive

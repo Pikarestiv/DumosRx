@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 class PasswordResetLinkSender
 {
-    public function send(User $user): void
+    public function send(User $user, ?string $next = null): void
     {
         $token = Str::random(64);
 
@@ -20,7 +20,7 @@ class PasswordResetLinkSender
             ['token' => Hash::make($token), 'created_at' => now()]
         );
 
-        $resetUrl = config('app.frontend_url')."/reset-password?token=$token&email=".urlencode($user->email);
+        $resetUrl = config('app.frontend_url')."/reset-password?token=$token&email=".urlencode($user->email).($next === null ? '' : '&next='.urlencode($next));
 
         Mail::to($user->email)->send(new PasswordResetEmail($user, $resetUrl));
     }

@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { HelpSignInDialog } from "@/components/admin/stores/help-sign-in-dialog";
+import { StoreLoadDialog } from "@/components/admin/stores/store-load-dialog";
 import { useStoreSummary } from "@/hooks/use-store-summary";
 import { firstName, isTeamMember, ownerStoreId, type UserDialog } from "@/hooks/use-user-menu-items";
 import { useDeactivateUserMutation, useNotifyUserMutation, useReactivateUserMutation, useResetUserPasswordMutation } from "@/lib/api/admin-hooks-users";
@@ -62,7 +63,8 @@ export function UserDialogHost({ target, onClose }: { target: UserDialogTarget |
     <>
       <SendNotificationDialog isOpen={dialog === "notify"} onOpenChange={closeWhenShut} selectedUser={user} setSelectedUser={() => onClose()} notifyMutation={notify} />
       <ResetPasswordDialog isOpen={dialog === "reset"} onOpenChange={closeWhenShut} selectedUser={user} setSelectedUser={() => onClose()} resetPasswordMutation={reset} />
-      <HelpSignInDialog store={store} isOpen={dialog === "sign-in"} onOpenChange={closeWhenShut} preset="link" />
+      <StoreLoadDialog open={dialog === "sign-in" && !store.summary} title="Help them sign in" isError={store.isError} onRetry={store.retry} onOpenChange={closeWhenShut} />
+      <HelpSignInDialog store={store.summary} isOpen={dialog === "sign-in" && store.summary !== null} onOpenChange={closeWhenShut} preset="link" />
       <ConfirmDialog
         open={copy !== null}
         onOpenChange={closeWhenShut}

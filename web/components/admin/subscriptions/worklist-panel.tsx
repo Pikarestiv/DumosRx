@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { StorePagination } from "@/components/admin/stores/store-pagination";
 import { ChangePlanDialog } from "@/components/admin/stores/change-plan-dialog";
+import { StoreLoadDialog } from "@/components/admin/stores/store-load-dialog";
 import { EndTrialDialog } from "@/components/admin/end-trial-dialog";
 import { SendNotificationDialog } from "@/components/admin/users/send-notification-dialog";
 import { useAdminSubscriptionBucket } from "@/lib/api/admin-hooks-subscriptions";
@@ -65,8 +66,15 @@ export function WorklistPanel({ bucket, days, canGrantTrials, canNotify }: Workl
         {meta && <StorePagination meta={meta} onPageChange={setPage} />}
       </CardContent>
 
+      <StoreLoadDialog
+        open={planTarget !== null && !planStore.summary}
+        title="Change plan"
+        isError={planStore.isError}
+        onRetry={planStore.retry}
+        onOpenChange={(open) => !open && setPlanTarget(null)}
+      />
       <ChangePlanDialog
-        store={planTarget ? planStore : null}
+        store={planTarget ? planStore.summary : null}
         isOpen={planTarget !== null}
         onOpenChange={(open) => !open && setPlanTarget(null)}
         onChanged={() => void refetch()}

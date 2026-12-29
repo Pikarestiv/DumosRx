@@ -29,10 +29,10 @@ const storeDetail = {
 
 const activateCalls = () => request.mock.calls.filter((call) => String(call[0]).endsWith("/activate-plan"));
 
-function wire(activate: () => Promise<unknown>) {
+function wire(activate: () => Promise<unknown>, store: () => Promise<unknown> = () => Promise.resolve(storeDetail)) {
   request.mockImplementation(((url: string) => {
     if (url.startsWith("admin/subscriptions/expiring")) return Promise.resolve({ data: [worklistRow], meta: { current_page: 1, last_page: 1, total: 1 } });
-    if (url === "admin/stores/s1") return Promise.resolve(storeDetail);
+    if (url === "admin/stores/s1") return store();
     if (url.endsWith("/referral-reward-preview")) return Promise.resolve({ eligible: false, reason: "This account has no referrer.", referrer_name: null, reward_percentage: 10 });
     if (url.endsWith("/activate-plan")) return activate();
     return Promise.resolve({});
@@ -87,5 +87,22 @@ describe("Subscription worklist uses the store's Change plan", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Action Failed", { description: "The rebate reason field is required." }));
     expect(screen.getByRole("dialog", { name: "Change plan" })).toBeInTheDocument();
+  });
+
+  it("says the store is loading, then offers a retry when it cannot be loaded", async () => {
+    let fail = true;
+    wire(
+      () => Promise.resolve({ message: "ok" }),
+      () => (fail ? Promise.reject({ response: { status: 500 } }) : Promise.resolve(storeDetail)),
+    );
+    renderPanel();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Change plan" }));
+    const loading = within(await screen.findByRole("dialog", { name: "Change plan" }));
+    expect(await loading.findByText("The store could not be loaded.")).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(loading.getByRole("button", { name: "Retry" }));
+
+    expect(await within(await screen.findByRole("dialog", { name: "Change plan" })).findByText("₦9,000")).toBeInTheDocument();
   });
 });

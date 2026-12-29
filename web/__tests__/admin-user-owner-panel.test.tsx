@@ -164,4 +164,17 @@ describe("Owner panel", () => {
     expect(card(panel, "Signing in").getByText("Never")).toBeInTheDocument();
     expect(card(panel, "Signing in").queryByText(/devices?$/)).not.toBeInTheDocument();
   });
+
+  it("shows the store loading for Get a sign-in link, and a retry if it fails, never an empty dialog", async () => {
+    const panel = await openPanel();
+    const base = request.getMockImplementation();
+    request.mockImplementation(((url: string, options?: unknown) =>
+      url === "admin/stores/st-1" ? Promise.reject({ response: { status: 500 } }) : base?.(url, options as never)) as never);
+
+    await userEvent.click(panel.getByRole("button", { name: "Get a sign-in link" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Help them sign in" }));
+    expect(await dialog.findByText("The store could not be loaded.")).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
 });

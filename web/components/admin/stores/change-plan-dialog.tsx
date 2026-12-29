@@ -123,14 +123,19 @@ function ChangePlanForm({ store, onDone, onCancel }: { store: AdminStoreSummary;
             </div>
           )}
           {form.canQueue && (
-            <Label htmlFor="change-plan-after-current" className="flex min-h-11 cursor-pointer items-center gap-3 font-normal sm:col-span-2">
-              <Checkbox
-                id="change-plan-after-current"
-                checked={form.start === "after_current"}
-                onCheckedChange={(checked) => form.setStart(checked === true ? "after_current" : "now")}
-              />
-              Start when the current plan ends
-            </Label>
+            <div className="grid gap-1 sm:col-span-2">
+              <Label htmlFor="change-plan-after-current" className="flex min-h-11 cursor-pointer items-center gap-3 font-normal">
+                <Checkbox
+                  id="change-plan-after-current"
+                  checked={form.start === "after_current"}
+                  disabled={form.queuedNote !== null}
+                  aria-describedby={form.queuedNote ? "change-plan-queued" : undefined}
+                  onCheckedChange={(checked) => form.setStart(checked === true ? "after_current" : "now")}
+                />
+                Start when the current plan ends
+              </Label>
+              {form.queuedNote && <p id="change-plan-queued" className="text-sm text-slate-600 dark:text-slate-400">{form.queuedNote}</p>}
+            </div>
           )}
           <div className="grid gap-2 sm:col-span-2">
             <Label htmlFor="change-plan-reference">Payment reference</Label>

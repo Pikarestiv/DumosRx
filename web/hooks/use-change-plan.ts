@@ -16,6 +16,8 @@ import {
   type PaymentMethod,
   type PlanDuration,
 } from "@/lib/admin/change-plan";
+import { titleCase } from "@/lib/admin/store-row-format";
+import { formatDateSafe } from "@/lib/utils/date-utils";
 import type { AdminStoreSummary, SubscriptionConfig } from "@/lib/types/admin";
 
 const isNaira = (currency: string | null | undefined) => (currency ?? "NGN").trim().toUpperCase() === "NGN";
@@ -55,7 +57,11 @@ export function useChangePlan(store: AdminStoreSummary, canAwardReferral: boolea
 
   const now = new Date();
   const canQueue = duration !== "trial" && liveEnd(subscription, now) !== null;
-  const effectiveStart = canQueue ? start : "now";
+  const queued = detail.data?.subscription?.scheduled ?? null;
+  const queuedNote = queued
+    ? `${titleCase(queued.plan)} is already queued from ${formatDateSafe(queued.start_date, "dd/MM/yyyy", "")}. Only one plan can wait at a time.`
+    : null;
+  const effectiveStart = canQueue && !queued ? start : "now";
   const rebateCheck = checkRebate(rebate, rebateReason);
   const outcome = planOutcome({ plan, duration, trialLength, amount, currency: store.currency, start: effectiveStart }, subscription, now);
   const isPending = activate.isPending || trial.isPending;
@@ -105,7 +111,7 @@ export function useChangePlan(store: AdminStoreSummary, canAwardReferral: boolea
     duration, setDuration,
     trialLength, setTrialLength,
     paymentMethod, setPaymentMethod,
-    canQueue, start: effectiveStart, setStart,
+    canQueue, queuedNote, start: effectiveStart, setStart,
     rebate, setRebate, rebateReason, setRebateReason,
     reference, setReference,
     askAmount, typedAmount, setTypedAmount, amount,

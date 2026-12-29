@@ -21,7 +21,7 @@ const plansConfig = {
 
 const getSystemConfig = vi.spyOn(webApiClient, "getSystemConfig");
 const posted: Array<[string, unknown]> = [];
-const detail = { paid_to: "2027-01-17T10:00:00+00:00" as string | null };
+const detail = { paid_to: "2027-01-17T10:00:00+00:00" as string | null, scheduled: null as { plan: string; start_date: string; end_date: string } | null };
 
 function wirePlanEndpoints() {
   const list = request.getMockImplementation();
@@ -32,7 +32,7 @@ function wirePlanEndpoints() {
     }
     if (url === "admin/stores/st-1") {
       const row = state.rows[0];
-      return Promise.resolve({ id: row.id, plan_summary: { ...row.subscription, paid_to: detail.paid_to } });
+      return Promise.resolve({ id: row.id, plan_summary: { ...row.subscription, paid_to: detail.paid_to }, subscription: detail.scheduled ? { scheduled: detail.scheduled } : null });
     }
     if (url.endsWith("/referral-reward-preview")) {
       return Promise.resolve({ eligible: true, reason: null, referrer_name: "Ada Obi", reward_percentage: 10 });
@@ -61,6 +61,7 @@ describe("Change plan", () => {
     Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || (() => {});
     posted.length = 0;
     detail.paid_to = "2027-01-17T10:00:00+00:00";
+    detail.scheduled = null;
     resetStores();
     state.rows = [storeRow({ owner_store_count: 2 })];
     getSystemConfig.mockReset();
@@ -295,5 +296,19 @@ describe("Change plan", () => {
 
     expect(await within(dialog).findByText("This account has no referrer.")).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "Award referrer's reward" })).toBeDisabled();
+  });
+
+  it("will not offer to queue behind a plan that is already queued, and says why", async () => {
+    const user = userEvent.setup();
+    detail.scheduled = { plan: "enterprise", start_date: "2027-01-17T10:00:00+00:00", end_date: "2027-02-17T10:00:00+00:00" };
+    renderStores();
+    const dialog = await openChangePlan(user);
+
+    const queue = await within(dialog).findByRole("checkbox", { name: "Start when the current plan ends" });
+    await waitFor(() => expect(queue).toBeDisabled());
+    expect(queue).toHaveAccessibleDescription("Enterprise is already queued from 17/01/2027. Only one plan can wait at a time.");
+    await user.click(confirmButton(dialog));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0][1]).toMatchObject({ body: { start: "now" } });
   });
 });

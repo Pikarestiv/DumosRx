@@ -18,12 +18,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 1 — cross-tenant writes, security, silent data loss
 
-#### A-520. `client/` — linking an unlinked device from Settings can push its store's rows under another account, which drops them silently
-
-- **Found:** 2026-12-29, fixing the setup store switch (DEC-036). Read from source only.
-- **What's wrong:** Settings' cloud link dialog calls `linkCloudAccount()`, which saves the new token straight away. Its only guard is the signed-in user's email; a user with no email on a device whose old token was cleared can link an account that owns none of the device's stores. The next push sends the old store's queued sales under that token, the server refuses them `permission_denied` (`SyncPushForeignStoreSaleRefusedTest`), and `push-response.ts` drops the queue rows and marks them synced, so they never reach either account.
-- **Fix:** before saving the token there, check `getStores(token)` against the local stores (`deviceDataBelongsToAccount()`) and refuse, or route through `StoreSwitchConfirmDialog`.
-
 #### A-326. `laravel-server/` — a store-less INSERT of a non-product row from a multi-store session still takes the active store
 
 - **Found:** 2026-10-23, closing A-248, whose part (c) stopped this guess for `products` only.

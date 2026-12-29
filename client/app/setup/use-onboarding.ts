@@ -15,7 +15,7 @@ import type { StoreOption } from "@/lib/types/store";
 import { setStoredActiveStoreId } from "@/lib/storage-keys";
 import { navigateWithFullReload } from "@/lib/utils/full-page-navigate";
 import { parseOnboardingStep, type OnboardingStep } from "./onboarding-step";
-import { deviceDataBelongsToAccount } from "./device-data-belongs-to-account";
+import { deviceDataBelongsToAccount } from "@/lib/device-data-owner";
 import type { PendingNewRegistration } from "./onboarding-local-writes";
 import { useOnboardingSync } from "./use-onboarding-sync";
 import { useOnboardingRegister } from "./use-onboarding-register";

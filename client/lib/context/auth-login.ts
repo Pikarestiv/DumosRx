@@ -35,10 +35,13 @@ import {
   setRecentUsers,
   setStoredActiveStoreId,
 } from "@/lib/storage-keys";
+import { localStoresOutsideAccount } from "@/lib/device-data-owner";
 import type { RecentUser } from "@/lib/types/user";
 import type { User } from "@/lib/context/auth-context";
 
 const MAX_RECENT_USERS = 5;
+const OTHER_ACCOUNT_MESSAGE =
+  "This account doesn't own the store on this device. To move the device to it, use Set up > Sign in, which checks for unsynced sales first.";
 
 export interface LoginSessionSetters {
   setUser: (user: User) => void;
@@ -158,6 +161,9 @@ export async function performLogin(
       if (navigator.onLine) {
         const cloudRes = await apiClient.login(cleanIdentifier, pin).catch(() => null);
         if (cloudRes?.token && cloudRes?.user) {
+          if ((await localStoresOutsideAccount(cloudRes.token, cloudRes.user.store_id)).length > 0) {
+            throw new Error(OTHER_ACCOUNT_MESSAGE);
+          }
           cloudAuthenticated = true;
           apiClient.setToken(cloudRes.token);
           void sync().catch(console.error);

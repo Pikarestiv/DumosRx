@@ -4,10 +4,12 @@ import { withNetworkRetry } from "@/lib/api/retry-on-network-error";
 import { clearImpersonatedSession } from "@/lib/utils/impersonation";
 import { setStoredUser } from "@/lib/storage-keys";
 import type { User } from "@/lib/context/auth-context";
+import { localStoresOutsideAccount } from "@/lib/device-data-owner";
 
 export interface CloudLinkResult {
   success: boolean;
   message: string;
+  storesToReplace?: string;
 }
 
 interface CloudLinkState {
@@ -45,6 +47,14 @@ export function useCloudLink({ user, setUser, setIsCloudLinked, setIsImpersonati
         const response = await withNetworkRetry(() => apiClient.login(email, password));
         if (!response.token) {
           return { success: false, message: "Invalid credentials" };
+        }
+        const outside = await localStoresOutsideAccount(response.token, response.user?.store_id);
+        if (outside.length > 0) {
+          return {
+            success: false,
+            message: "This account doesn't own the store on this device.",
+            storesToReplace: outside.map((store) => store.name).join(", "),
+          };
         }
 
         adoptCloudToken(response.token);

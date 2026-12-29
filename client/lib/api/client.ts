@@ -17,6 +17,7 @@ class ApiClient extends CatalogApiClient {
         email: string;
         name: string;
         role: string;
+        store_id?: string | null;
       };
       message: string;
     }>("/login", {

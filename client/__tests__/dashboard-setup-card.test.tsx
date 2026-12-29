@@ -52,6 +52,7 @@ const base: SetupInputs = {
   cloudLinked: true,
   staffCount: 2,
   widgetPrompt: false,
+  tracksExpiry: true,
 };
 const ids = (input: Partial<SetupInputs>) => buildSetupRows({ ...base, ...input }).map((row) => row.id);
 const trialEndingIn = (days: number) => ({ isTrial: true, expiryDate: new Date(NOW.getTime() + days * DAY).toISOString() });
@@ -80,13 +81,17 @@ describe("Finish setting up rows", () => {
     expect(ids({ trial: trialEndingIn(3), canManageBilling: false })).not.toContain("trial");
   });
 
-  it("stays hidden for 30 days after the cross, then returns if something is unfinished", () => {
+  it("stays hidden for 7 days after the cross, then returns if something is unfinished", () => {
     const hiddenAt = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * DAY).toISOString();
     expect(ids({ hiddenAt: hiddenAt(1) })).toEqual([]);
-    expect(ids({ hiddenAt: hiddenAt(29.9) })).toEqual([]);
-    expect(ids({ hiddenAt: hiddenAt(30) })).toEqual(["business-info", "expiry-dates", "install"]);
-    expect(ids({ hiddenAt: hiddenAt(31), profilePercentage: 100, missingExpiryCount: 0, installed: true })).toEqual([]);
+    expect(ids({ hiddenAt: hiddenAt(6.9) })).toEqual([]);
+    expect(ids({ hiddenAt: hiddenAt(7) })).toEqual(["business-info", "expiry-dates", "install"]);
+    expect(ids({ hiddenAt: hiddenAt(8), profilePercentage: 100, missingExpiryCount: 0, installed: true })).toEqual([]);
     expect(ids({ hiddenAt: "not a date" })).toEqual(["business-info", "expiry-dates", "install"]);
+  });
+
+  it("drops the expiry dates row for a shop that has turned expiry warnings off", () => {
+    expect(ids({ tracksExpiry: false })).toEqual(["business-info", "install"]);
   });
 
   it("lists the missing store profile, cloud account, staff and widget for an admin only, and hides them with the cross", () => {
@@ -100,8 +105,8 @@ describe("Finish setting up rows", () => {
   });
 
   it("brings the trial back when its last week starts after the card was hidden, but not when hidden during it", () => {
-    const tenDaysAgo = new Date(NOW.getTime() - 10 * DAY).toISOString();
-    expect(ids({ hiddenAt: tenDaysAgo, trial: trialEndingIn(3) })).toEqual(["trial"]);
+    const sixDaysAgo = new Date(NOW.getTime() - 6 * DAY).toISOString();
+    expect(ids({ hiddenAt: sixDaysAgo, trial: trialEndingIn(3) })).toEqual(["trial"]);
     const yesterday = new Date(NOW.getTime() - DAY).toISOString();
     expect(ids({ hiddenAt: yesterday, trial: trialEndingIn(3) })).toEqual([]);
   });
@@ -145,6 +150,21 @@ describe("DashboardSetupCard", () => {
     fireEvent.click(await screen.findByRole("button", { name: /2 batches have none/ }));
     expect(push).toHaveBeenCalledWith("/inventory/catalog?status=missing_expiry");
     expect(screen.getByRole("button", { name: /Business info.*86% done/ })).toBeTruthy();
+  });
+
+  it("offers shops whose goods never expire the setting that removes the expiry row for good", async () => {
+    db.run(`INSERT INTO products (id, name, selling_price) VALUES ('p1', 'nails', 100)`);
+    db.run(`INSERT INTO stock_batches (id, product_id, quantity, expiry_date) VALUES ('b1', 'p1', 5, NULL)`);
+    renderCard();
+    const optOut = await screen.findByRole("link", { name: "Goods don't expire? Turn off expiry warnings" });
+    expect(optOut.getAttribute("href")).toBe("/settings/stock-alerts");
+    cleanup();
+
+    store.profile = { ...store.profile, expiry_warning: 0 as unknown as string };
+    renderCard();
+    expect(await screen.findByRole("button", { name: /Business info/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Expiry dates/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Turn off expiry warnings/ })).toBeNull();
   });
 
   it("hides for this user only after the cross, and comes back for someone else on the device", async () => {

@@ -27,6 +27,7 @@ export interface DashboardToday {
     vsYesterday: number;
   };
   payments: Record<PaymentBucket, number>;
+  yesterdayPayments: Record<PaymentBucket, number> | null;
   profit: { amount: number | null; shareOfSales: number | null; uncostedProducts: number; yesterday: number | null } | null;
   cash: { expected: number; paidOut: number };
 }
@@ -66,7 +67,7 @@ export function useDashboardToday(): DashboardToday {
 
   const totals = useMemo(() => daySalesTotals(day.salesToday), [day.salesToday]);
   const yesterdaySoFar = useMemo(() => daySalesTotals(soFar?.salesToday ?? []).total, [soFar]);
-  const yesterdayTotal = useMemo(() => daySalesTotals(wholeDay?.salesToday ?? []).total, [wholeDay]);
+  const yesterdayTotals = useMemo(() => daySalesTotals(wholeDay?.salesToday ?? []), [wholeDay]);
 
   const refunds = day.aggregatedTotals.refunds;
   return {
@@ -80,10 +81,11 @@ export function useDashboardToday(): DashboardToday {
       count: totals.count,
       average: totals.count > 0 ? totals.total / totals.count : 0,
       yesterdaySoFar,
-      yesterdayTotal,
+      yesterdayTotal: yesterdayTotals.total,
       vsYesterday: totals.total - yesterdaySoFar,
     },
     payments: totals.byMethod,
+    yesterdayPayments: wholeDay ? yesterdayTotals.byMethod : null,
     profit: showProfit
       ? {
           amount: day.totalProfit,

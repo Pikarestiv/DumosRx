@@ -34,7 +34,7 @@ function StoreDashboard() {
         <div data-slot="branches-today" className="order-4 min-w-0 empty:hidden lg:order-none">
           <DashboardBranchesToday />
         </div>
-        <div data-slot="finish-setup" className="order-4 min-w-0 empty:hidden lg:order-none">
+        <div data-slot="finish-setup" className="order-6 min-w-0 empty:hidden lg:order-none">
           <DashboardSetupCard />
         </div>
       </div>

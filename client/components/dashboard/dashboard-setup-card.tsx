@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -110,6 +111,14 @@ export function DashboardSetupCard({ className }: { className?: string }) {
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>
+              {row.id === "expiry-dates" && (
+                <Link
+                  href="/settings/stock-alerts"
+                  className="-mt-2 flex min-h-11 items-center px-4 text-[13px] font-medium text-primary underline-offset-2 hover:underline sm:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                >
+                  Goods don&apos;t expire? Turn off expiry warnings
+                </Link>
+              )}
             </li>
           );
         })}

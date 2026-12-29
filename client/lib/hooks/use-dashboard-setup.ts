@@ -65,6 +65,7 @@ export function useDashboardSetup(): DashboardSetup {
     cloudLinked: !!isAuthenticated,
     staffCount,
     widgetPrompt: showWidgetPrompt,
+    tracksExpiry: storeProfile?.expiry_warning !== 0,
   });
 
   return {

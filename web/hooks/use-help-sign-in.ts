@@ -52,7 +52,7 @@ interface IssuedResult {
   value: SignInResult;
 }
 
-export function useHelpSignIn(store: AdminStoreSummary | null, permissions: SignInPermissions) {
+export function useHelpSignIn(store: AdminStoreSummary | null, permissions: SignInPermissions, preset?: SignInOption) {
   const options = store ? signInOptions(store, permissions) : [];
   const [picked, setPicked] = useState<SignInOption | null>(null);
   const [issued, setIssued] = useState<IssuedResult | null>(null);
@@ -68,7 +68,8 @@ export function useHelpSignIn(store: AdminStoreSummary | null, permissions: Sign
     session.current += 1;
   }, []);
 
-  const option = picked && options.includes(picked) ? picked : (options[0] ?? null);
+  const fallback = preset && options.includes(preset) ? preset : (options[0] ?? null);
+  const option = picked && options.includes(picked) ? picked : fallback;
   const result = issued && issued.storeId === store?.id && issued.option === option ? issued.value : null;
   const isPending = onboardingLink.isPending || demoLink.isPending || relinkCode.isPending || resetPassword.isPending;
 

@@ -50,7 +50,7 @@ export function ResetPasswordDialog({
           </span>{" "}
           and expires in 60 minutes. Their current password keeps working until
           they use the link. If the login may be compromised, also turn off their
-          sign-in with Deactivate Account.
+          sign-in.
         </>
       }
       confirmLabel="Send reset link"

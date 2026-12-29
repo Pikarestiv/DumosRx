@@ -146,7 +146,7 @@ describe("Store overview cards", () => {
     page();
     const people = within(await section("People"));
 
-    expect(people.getByRole("link", { name: "Open owner" })).toHaveAttribute("href", "/admin/users/details?id=owner-1");
+    expect(people.getByRole("link", { name: "Open owner" })).toHaveAttribute("href", "/admin/users?user=owner-1");
     expect(people.getByText("Signed in 2 weeks ago")).toBeInTheDocument();
     expect(await people.findByText("Staff 1")).toBeInTheDocument();
     expect(people.getAllByText("On Main till, 4 min ago").length).toBeGreaterThan(0);

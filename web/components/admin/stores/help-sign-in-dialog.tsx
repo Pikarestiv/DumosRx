@@ -45,14 +45,15 @@ export interface HelpSignInDialogProps {
   store: AdminStoreSummary | null;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
+  preset?: SignInOption;
 }
 
-export function HelpSignInDialog({ store, isOpen, onOpenChange }: HelpSignInDialogProps) {
+export function HelpSignInDialog({ store, isOpen, onOpenChange, preset }: HelpSignInDialogProps) {
   const { user } = useAdminAuthStore();
   const help = useHelpSignIn(store, {
     canImpersonate: checkHasPermission(user, "impersonate_store"),
     canResetPasswords: checkHasPermission(user, "reset_user_passwords"),
-  });
+  }, preset);
   const [confirmingNewDemo, setConfirmingNewDemo] = useState(false);
   const noEmail = store?.owner_has_email === false;
   const option = help.option;

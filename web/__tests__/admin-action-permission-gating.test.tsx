@@ -2,9 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StoreListTable } from "@/components/admin/stores/list/store-list-table";
-import { UserTable } from "@/components/admin/users/user-table";
 import { BroadcastsTab } from "@/components/admin/views/broadcasts-tab";
-import type { AdminBroadcast, AdminStoreSummary, AdminUser } from "@/lib/types/admin";
+import type { AdminBroadcast, AdminStoreSummary } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
 const { authState } = vi.hoisted(() => ({
@@ -145,140 +144,6 @@ describe("StoreListTable real permission-slug mapping", () => {
     expect(screen.getByText("Use as this store")).toBeInTheDocument();
     expect(screen.getByText("Suspend")).toBeInTheDocument();
     expect(screen.getByText("Mark as test store")).toBeInTheDocument();
-  });
-});
-
-const user: AdminUser = {
-  id: "user-1",
-  name: "Test User",
-  email: "test@dumosrx.com",
-  role: "Store Owner",
-  role_slug: "store_owner",
-  status: "Active",
-};
-
-const userTableHandlers = {
-  isLoading: false,
-  error: null,
-  refetch: noop,
-  setSelectedUser: noop,
-  router: { push: noop } as unknown as AppRouterInstance,
-  setIsNotifyDialogOpen: noop,
-  setIsResetDialogOpen: noop,
-  setIsDeactivateDialogOpen: noop,
-  setIsReactivateDialogOpen: noop,
-  setIsDeleteDialogOpen: noop,
-  setIsTrialDialogOpen: noop,
-  setIsActivatePlanDialogOpen: noop,
-};
-
-describe("UserTable permission gating", () => {
-  const openMenu = async () => {
-    await userEvent.click(screen.getByRole("button"));
-    await screen.findByText("View Detailed Profile");
-  };
-
-  it("hides notify, reset-password and deactivate for a platform_admin/agent with no grants", async () => {
-    authState.user = { role: "platform_admin", effective_permissions: [] };
-    render(<UserTable userList={[user]} {...userTableHandlers} />);
-    await openMenu();
-
-    expect(screen.queryByText("Send Notification")).not.toBeInTheDocument();
-    expect(screen.queryByText("Force Password Reset")).not.toBeInTheDocument();
-    expect(screen.queryByText("Deactivate Account")).not.toBeInTheDocument();
-  });
-
-  it("shows each action once its matching permission is granted", async () => {
-    authState.user = {
-      role: "agent",
-      effective_permissions: ["send_notifications", "reset_user_passwords", "manage_account_status"],
-    };
-    render(<UserTable userList={[user]} {...userTableHandlers} />);
-    await openMenu();
-
-    expect(screen.getByText("Send Notification")).toBeInTheDocument();
-    expect(screen.getByText("Force Password Reset")).toBeInTheDocument();
-    expect(screen.getByText("Deactivate Account")).toBeInTheDocument();
-  });
-
-  it("shows every gated action to a super_admin regardless of effective_permissions", async () => {
-    authState.user = { role: "super_admin", effective_permissions: [] };
-    render(<UserTable userList={[user]} {...userTableHandlers} />);
-    await openMenu();
-
-    expect(screen.getByText("Send Notification")).toBeInTheDocument();
-    expect(screen.getByText("Force Password Reset")).toBeInTheDocument();
-    expect(screen.getByText("Deactivate Account")).toBeInTheDocument();
-  });
-
-  it("hides Delete Account from a delegated admin holding every delegatable permission", async () => {
-    authState.user = {
-      role: "platform_admin",
-      effective_permissions: [
-        "view_platform_data",
-        "send_notifications",
-        "reset_user_passwords",
-        "manage_account_status",
-        "impersonate_store",
-        "grant_trials",
-      ],
-    };
-    render(<UserTable userList={[user]} {...userTableHandlers} />);
-    await openMenu();
-
-    expect(screen.queryByText("Delete Account")).not.toBeInTheDocument();
-  });
-
-  it("shows Delete Account to a super_admin", async () => {
-    authState.user = { role: "super_admin", effective_permissions: [] };
-    render(<UserTable userList={[user]} {...userTableHandlers} />);
-    await openMenu();
-
-    expect(screen.getByText("Delete Account")).toBeInTheDocument();
-  });
-
-  it("hides Grant Free Trial and Activate Paid Plan from a viewer without grant_trials", async () => {
-    authState.user = { role: "platform_admin", effective_permissions: [] };
-    render(<UserTable userList={[user]} {...userTableHandlers} />);
-    await openMenu();
-
-    expect(screen.queryByText("Grant Free Trial")).not.toBeInTheDocument();
-    expect(screen.queryByText("Activate Paid Plan")).not.toBeInTheDocument();
-  });
-
-  it("shows Grant Free Trial and Activate Paid Plan once the viewer holds grant_trials", async () => {
-    authState.user = { role: "agent", effective_permissions: ["grant_trials"] };
-    render(<UserTable userList={[user]} {...userTableHandlers} />);
-    await openMenu();
-
-    expect(screen.getByText("Grant Free Trial")).toBeInTheDocument();
-    expect(screen.getByText("Activate Paid Plan")).toBeInTheDocument();
-  });
-
-  it("offers End Free Trial only for an account on an active trial", async () => {
-    authState.user = { role: "agent", effective_permissions: ["grant_trials"] };
-    const { unmount } = render(<UserTable userList={[{ ...user, on_trial: false }]} {...userTableHandlers} setIsEndTrialDialogOpen={noop} />);
-    await openMenu();
-    expect(screen.getByText("Grant Free Trial")).toBeInTheDocument();
-    expect(screen.queryByText("End Free Trial")).not.toBeInTheDocument();
-    unmount();
-
-    render(<UserTable userList={[{ ...user, on_trial: true }]} {...userTableHandlers} setIsEndTrialDialogOpen={noop} />);
-    await openMenu();
-    expect(screen.getByText("End Free Trial")).toBeInTheDocument();
-  });
-
-  it("still hides the trial actions for a target account that cannot hold a plan", async () => {
-    authState.user = { role: "super_admin", effective_permissions: [] };
-    render(
-      <UserTable
-        userList={[{ ...user, role_slug: "cashier" }]}
-        {...userTableHandlers}
-      />,
-    );
-    await openMenu();
-
-    expect(screen.queryByText("Grant Free Trial")).not.toBeInTheDocument();
   });
 });
 

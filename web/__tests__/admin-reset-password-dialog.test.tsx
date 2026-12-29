@@ -64,7 +64,7 @@ describe("admin New password dialog", () => {
     expect(screen.getByText("ada@nestagidi.com")).toBeInTheDocument();
     expect(screen.queryByText(/temporary password/i)).not.toBeInTheDocument();
     expect(screen.getByText(/current password keeps working until they use the link/i)).toBeInTheDocument();
-    expect(screen.getByText(/turn off their sign-in with Deactivate Account/)).toBeInTheDocument();
+    expect(screen.getByText(/If the login may be compromised, also turn off their sign-in\./)).toBeInTheDocument();
   });
 
   it("names a staff member as such", () => {

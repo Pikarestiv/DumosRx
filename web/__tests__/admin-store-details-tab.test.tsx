@@ -60,7 +60,7 @@ describe("Store page Details tab", () => {
     await renderDetails();
     const card = await section("Owner");
 
-    expect(within(card).getByRole("link", { name: "Open owner" })).toHaveAttribute("href", "/admin/users/details?id=owner-1");
+    expect(within(card).getByRole("link", { name: "Open owner" })).toHaveAttribute("href", "/admin/users?user=owner-1");
     expect(within(card).queryByRole("button", { name: /edit/i })).not.toBeInTheDocument();
   });
 

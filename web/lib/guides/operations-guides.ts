@@ -15,13 +15,13 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Profit today and Stock value need 'View financial reports'. Profit leaves out items with no cost price and says how many, and before the first sale it shows yesterday's profit. Stock value is at cost; tap it for Inventory valuation.",
       "How customers paid splits today's sales by cash, transfer, card and credit. A split payment counts under each method, so the parts add up to Sales today. Before the first sale it shows yesterday's split, marked Yesterday.",
       "Finish setting up lists what is left to do, such as business info and batches with no expiry date. The ✕ hides it for 7 days. If your goods never expire, turn off Expiry warning in Settings > Stock alerts and the expiry row goes for good.",
-      "Needs attention lists, most urgent first: expired stock, online orders to pack (only while online), items you sell often that are out of stock, stock expiring soon (naming the product that expires first and the date) and items you sell often that are running low. Each row opens the list already filtered to those items.",
+      "Needs attention lists, most urgent first: expired stock, overdue supplier payments, online orders to pack (only while online), items you sell often that are out of stock, supplier payments due within 3 days, stock expiring soon (naming the product that expires first and the date) and items you sell often that are running low. Each row opens the list already filtered to those items. Supplier payments need access to Procurement and show the amount outstanding. The running low row only counts items sold in the last 30 days; when other items are also below their reorder level, it says how many more, and Inventory's Low Stock filter lists them all.",
       "Quick actions are Scan, Add stock, Daily close, Reorder, Add expense and Reports. You only see the ones your role allows.",
       "Branches today appears when you run more than one branch and can view reports. Each branch shows today's sales and total in its own currency and when it last synced; your own branch is live from this device. Other branches' figures come from the cloud, so offline you see the last ones with the time they were fetched.",
-      "Sales staff see only their own sales, the cash they took and what they paid out, a To do list with online orders and the shop's parked sales, and a Daily close card that opens their own day.",
+      "Sales staff see only their own sales, the cash they took and what they paid out from the drawer (cash expenses and spot-sourced stock bought with drawer cash, the same amounts Daily close takes off), a To do list with online orders and the shop's parked sales, and a Daily close card that opens their own day.",
     ],
     proTip:
-      "When Needs attention says 'Nothing needs you right now', expired stock, orders and items running out are all clear.",
+      "When Needs attention says 'Nothing needs you right now', expired stock, supplier payments, orders and items running out are all clear.",
     videoPlaceholderText: "Video Walkthrough: Reading the dashboard's Today cards and clearing Needs attention",
   },
   {

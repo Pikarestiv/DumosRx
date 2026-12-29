@@ -23,8 +23,8 @@ class WrappedYearMail extends Mailable
     {
         $stores = $this->summary['stores'];
         $subject = count($stores) === 1
-            ? "Your {$stores[0]['store_name']} {$this->year} with DumosRx"
-            : "Your {$this->year} with DumosRx";
+            ? "Happy New Year! Your {$stores[0]['store_name']} {$this->year} with DumosRx"
+            : "Happy New Year! Your {$this->year} with DumosRx";
 
         return new Envelope(subject: ($this->isTest ? '[TEST] ' : '').$subject);
     }

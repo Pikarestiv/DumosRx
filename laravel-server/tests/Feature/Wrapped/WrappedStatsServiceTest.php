@@ -140,4 +140,18 @@ class WrappedStatsServiceTest extends TestCase
         $this->assertSame(3, $summary['sales']);
         $this->assertEquals(['XAF' => 9000.0, 'NGN' => 5000.0], $summary['revenue']);
     }
+
+    public function test_a_demo_store_does_not_stop_the_one_real_store_being_credited_with_legacy_sales(): void
+    {
+        $owner = $this->makeOwner();
+        $real = $this->makeStore($owner, 'Real Branch');
+        $this->makeStore($owner, 'Demo Branch', ['is_demo' => true]);
+        $this->makeSale($real, '2026-02-01 10:00', 3000);
+        $this->makeSale($real, '2026-02-01 11:00', 7000, ['store_id' => null]);
+
+        $summary = $this->stats()->forOwner($owner, collect([$real]), 2026);
+
+        $this->assertSame(2, $summary['sales']);
+        $this->assertEquals(['NGN' => 10000.0], $summary['revenue']);
+    }
 }

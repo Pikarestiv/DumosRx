@@ -163,10 +163,18 @@ export const useStoreDemoLinkMutation = () => {
         body: slug === undefined ? { regenerate } : { regenerate, slug },
       }),
     onSuccess: (_data, variables) => {
-      if (variables.slug !== undefined) void queryClient.invalidateQueries({ queryKey: ["admin-stores"] });
+      if (variables.slug !== undefined) void queryClient.invalidateQueries({ queryKey: ["admin-store-demo-slug", variables.id] });
     },
   });
 };
+
+export const useStoreDemoSlug = (id: string | null) =>
+  useQuery({
+    queryKey: useScopedKey(["admin-store-demo-slug", id]),
+    queryFn: () => webApiClient.request<{ slug: string | null }>(`admin/stores/${id}/demo-link`),
+    enabled: id !== null,
+    staleTime: 0,
+  });
 
 export const useStoreOnboardingLinkMutation = () =>
   useMutation({

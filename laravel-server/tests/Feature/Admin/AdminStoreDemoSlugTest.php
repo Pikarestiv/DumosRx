@@ -157,6 +157,45 @@ class AdminStoreDemoSlugTest extends TestCase
     }
 
     #[Test]
+    public function the_store_list_never_carries_the_slug_even_to_a_super_admin(): void
+    {
+        $this->store->forceFill(['demo_slug' => 'demo-pharmacy'])->save();
+
+        foreach (['agent', 'super_admin'] as $role) {
+            $rows = $this->actingAs($this->userWithRole($role))->getJson('/api/v1/admin/stores')->assertOk()->json('data');
+            $row = collect($rows)->firstWhere('id', $this->store->id);
+            $this->assertNotNull($row, "{$role} sees the store");
+            $this->assertArrayNotHasKey('demo_slug', $row);
+            $this->assertStringNotContainsString('demo-pharmacy', json_encode($rows));
+        }
+    }
+
+    #[Test]
+    public function reading_the_slug_needs_impersonate_store_and_issues_no_key(): void
+    {
+        $this->store->forceFill(['demo_slug' => 'demo-pharmacy'])->save();
+
+        $this->actingAs($this->userWithRole('agent'))->getJson($this->linkUrl())->assertForbidden()->assertJsonMissingPath('slug');
+        $this->actingAs($this->userWithRole('platform_admin'))->getJson($this->linkUrl())
+            ->assertOk()
+            ->assertExactJson(['slug' => 'demo-pharmacy']);
+
+        $this->assertNull($this->store->fresh()->demo_access_key);
+        $this->assertDatabaseMissing('activity_logs', ['store_id' => $this->store->id, 'action' => 'ADMIN_DEMO_LINK_ISSUED']);
+    }
+
+    #[Test]
+    public function reading_the_slug_of_a_store_without_one_or_a_non_demo_store(): void
+    {
+        $admin = $this->userWithRole('super_admin');
+        $this->actingAs($admin)->getJson($this->linkUrl())->assertOk()->assertExactJson(['slug' => null]);
+
+        $this->store->update(['is_demo' => false]);
+        $this->actingAs($admin)->getJson($this->linkUrl())->assertStatus(422);
+        $this->actingAs($admin)->getJson('/api/v1/admin/stores/00000000-0000-0000-0000-000000000000/demo-link')->assertNotFound();
+    }
+
+    #[Test]
     public function unticking_demo_clears_the_slug(): void
     {
         $admin = $this->userWithRole('super_admin');

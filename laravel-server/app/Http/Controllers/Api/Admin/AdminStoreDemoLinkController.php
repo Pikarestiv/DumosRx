@@ -10,6 +10,33 @@ use OpenApi\Attributes as OA;
 
 class AdminStoreDemoLinkController extends AdminBaseController
 {
+    #[OA\Get(
+        path: '/admin/stores/{id}/demo-link',
+        summary: "Read a demo store's memorable slug without issuing a key",
+        description: 'The slug is a working owner sign-in off production, so it is served only here and from the POST, both gated on impersonate_store, never in the store list.',
+        tags: ['Admin'],
+        security: [['sanctum' => []]],
+        parameters: [new OA\Parameter(name: 'id', in: 'path', description: 'Store ID', required: true, schema: new OA\Schema(type: 'string'))],
+        responses: [
+            new OA\Response(response: 200, description: 'Slug returned', content: new OA\JsonContent(
+                properties: [new OA\Property(property: 'slug', type: 'string', nullable: true)]
+            )),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the impersonate_store permission'),
+            new OA\Response(response: 404, description: 'Store not found'),
+            new OA\Response(response: 422, description: 'Store is not a demo store'),
+        ],
+    )]
+    public function show(string $id)
+    {
+        $store = Store::findOrFail($id);
+
+        if (! $store->is_demo) {
+            return response()->json(['message' => 'Demo links are only available for demo stores.'], 422);
+        }
+
+        return response()->json(['slug' => $store->demo_slug]);
+    }
+
     #[OA\Post(
         path: '/admin/stores/{id}/demo-link',
         summary: 'Get (or rotate) the permanent demo login link key for a demo store, and optionally set its memorable slug',

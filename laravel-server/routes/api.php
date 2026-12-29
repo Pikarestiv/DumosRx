@@ -334,6 +334,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/referral-code', [AdminUserController::class, 'updateReferralCode']);
                 Route::post('/stores/{id}/impersonate', [AdminStoreController::class, 'impersonateStore'])->middleware('permission:impersonate_store');
                 Route::post('/stores/{id}/relink-code', [\App\Http\Controllers\Api\Admin\AdminStoreRelinkController::class, 'generate'])->middleware('permission:impersonate_store');
+                Route::get('/stores/{id}/demo-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'show'])->middleware(['permission:impersonate_store', 'throttle:admin-demo-link']);
                 Route::post('/stores/{id}/demo-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'generate'])->middleware(['permission:impersonate_store', 'throttle:admin-demo-link']);
                 Route::post('/stores/{id}/onboarding-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'onboarding'])->middleware('permission:impersonate_store');
                 Route::put('/stores/{id}/account-manager', [AdminStoreController::class, 'updateAccountManager'])->middleware('role:super_admin');

@@ -63,7 +63,6 @@ export interface AdminStoreSummary {
   revenue?: string;
   currency?: string;
   is_demo?: boolean;
-  demo_slug?: string | null;
   /** The terminal this store syncs from (stores.device_id). Rendered in the
    * fleet row and matched by the fleet search. */
   device_id?: string | null;

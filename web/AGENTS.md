@@ -1342,9 +1342,11 @@ renderers consume it, so they cannot drift:
   on a test store, holders of `impersonate_store` also get "Memorable demo
   link" in the store menu (`use-store-menu-items.ts`, `handleSetDemoSlug`,
   optional). It opens `components/admin/stores/demo-slug-dialog.tsx`
-  (rendered by `StoreDialogHost`), prefilled from the row's `demo_slug`;
-  saving posts `{ regenerate: false, slug }` (empty clears it) through
-  `hooks/use-demo-slug.ts`, invalidates `admin-stores` and copies
+  (rendered by `StoreDialogHost`), which reads the current slug from
+  `GET admin/stores/{id}/demo-link` (`useStoreDemoSlug`) when it opens and
+  shows no field until it has it; the fleet row no longer carries
+  `demo_slug` (DEC-087). Saving posts `{ regenerate: false, slug }` (empty
+  clears it) through `hooks/use-demo-slug.ts`, invalidates that query and copies
   `getAppURL() + "/start/" + slug`. `useDemoSlug().requestSlug` is `undefined`
   when `isProductionApi()`, so the item is hidden against production; the
   server refuses there anyway. Tests: `__tests__/admin-store-demo-slug.test.tsx`.

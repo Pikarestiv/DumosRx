@@ -57,6 +57,7 @@ vi.mock("@/lib/hooks/use-permissions", () => ({
   hasPermission: (_user: unknown, _group: unknown, key: string) => access.isAdmin || access.keys.includes(key),
   useHasPermission: () => true,
 }));
+vi.mock("@/components/dashboard/sync-indicator", () => ({ SyncIndicator: () => null }));
 vi.mock("@/components/settings/store/contact-specialist-card", () => ({ ContactSpecialistCard: () => null }));
 vi.mock("@/components/settings/store/online-storefront-card", () => ({ OnlineStorefrontCard: () => null }));
 vi.mock("@/components/settings/cloud-link-dialog", () => ({ CloudLinkDialog: () => null }));

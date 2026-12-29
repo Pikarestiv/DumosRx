@@ -22,9 +22,9 @@ export function SyncBadge({ summary, onSyncNow }: { summary: SyncSummaryState; o
     <button
       type="button"
       data-testid="sync-badge"
-      aria-label={`Sync: ${headline.title}`}
+      aria-label={`Sync: ${headline.title}${headline.stale ? `. ${headline.badge}` : ""}`}
       className={cn(
-        "inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex h-10 min-w-10 pointer-coarse:h-11 pointer-coarse:min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         TONE_SURFACE[headline.tone],
       )}
     >

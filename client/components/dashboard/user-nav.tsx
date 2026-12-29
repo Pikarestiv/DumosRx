@@ -53,7 +53,7 @@ const NavTrigger = ({
       "relative rounded-xl hover:bg-muted/50 transition-colors text-foreground hover:text-foreground",
       showDetails
         ? "h-auto w-full flex items-center justify-start gap-3 p-2"
-        : "h-9 w-9 sm:h-8 sm:w-8 rounded-full p-0",
+        : "h-9 w-9 sm:h-8 sm:w-8 pointer-coarse:h-11 pointer-coarse:w-11 rounded-full p-0",
       className,
     )}
     {...props}
@@ -154,7 +154,7 @@ export function UserNav({
           "rounded-xl hover:bg-destructive/10 text-destructive transition-colors",
           showDetails
             ? "h-auto w-full flex items-center justify-start gap-3 p-2"
-            : "h-9 w-9 sm:h-8 sm:w-8 rounded-full p-0",
+            : "h-9 w-9 sm:h-8 sm:w-8 pointer-coarse:h-11 pointer-coarse:w-11 rounded-full p-0",
         )}
         onClick={() => {
           clearStoredUser();

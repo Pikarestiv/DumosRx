@@ -62,7 +62,9 @@ class AdminUserDetailTest extends TestCase
         $this->makeUser('sales_staff', ['store_id' => $main->id]);
         $this->makeUser('specialist', ['store_id' => $main->id]);
         $this->makeUser('agent', ['store_id' => $main->id]);
-        $owner->createToken('web');
+        $this->makeUser('sales_staff', ['store_id' => $main->id, 'is_active' => false]);
+        $owner->createToken('Client App');
+        $owner->createToken('admin-refresh', ['refresh']);
         $owner->createToken('web');
         $owner->createToken('Impersonation Token');
         $owner->createToken(TillTokenRotator::ROTATED_NAME);

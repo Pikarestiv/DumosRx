@@ -43,7 +43,7 @@ function contactAgo(contactAt: string | null | undefined, now: Date): string {
   return formatDateSafe(contactAt, "dd/MM/yyyy HH:mm", "Never");
 }
 
-function syncReason(row: AdminStoreSummary, now: Date): ToneLine | null {
+export function syncReason(row: AdminStoreSummary, now: Date): ToneLine | null {
   const status = row.operating_status;
   if (!status) return null;
   if (status.key === "sync_failing") {

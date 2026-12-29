@@ -1,11 +1,14 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "./client";
 import type { ActivatePlanInput } from "./admin-hooks-plan-schedule";
 import { useScopedKey } from "./query-scope";
 import type {
   AdminAccountType,
   AdminUser,
+  AdminUserDetail,
   AdminUserDevice,
+  AdminUserSignedIn,
+  AdminUsersMeta,
   AdminUserProfileUpdate,
   PaginatedResponse,
   PlatformReferrals,
@@ -17,9 +20,12 @@ export const buildUsersQuery = (
   role: string,
   accountType: AdminAccountType | "",
   storeId: string,
+  { signedIn = "", perPage }: { signedIn?: AdminUserSignedIn; perPage?: number } = {},
 ) =>
   [
     `page=${page}`,
+    perPage ? `per_page=${perPage}` : "",
+    signedIn ? `signed_in=${signedIn}` : "",
     search ? `search=${encodeURIComponent(search)}` : "",
     role ? `role=${encodeURIComponent(role)}` : "",
     accountType ? `account_type=${encodeURIComponent(accountType)}` : "",
@@ -28,18 +34,43 @@ export const buildUsersQuery = (
     .filter(Boolean)
     .join("&");
 
+export const USERS_PER_PAGE = 50;
+
 export const useAdminUsers = (
   page = 1,
   search = "",
   role = "",
   accountType: AdminAccountType | "" = "",
+  { signedIn = "", perPage }: { signedIn?: AdminUserSignedIn; perPage?: number } = {},
 ) => {
   return useQuery({
-    queryKey: useScopedKey(["admin-users", page, search, role, accountType]),
+    queryKey: useScopedKey(["admin-users", page, search, role, accountType, signedIn, perPage]),
     queryFn: () =>
-      webApiClient.request<PaginatedResponse<AdminUser>>(
-        `admin/users?${buildUsersQuery(page, search, role, accountType, "")}`,
+      webApiClient.request<{ data: AdminUser[]; meta?: AdminUsersMeta }>(
+        `admin/users?${buildUsersQuery(page, search, role, accountType, "", { signedIn, perPage })}`,
       ),
+    placeholderData: keepPreviousData,
+  });
+};
+
+const statusOf = (error: unknown) => (error as { response?: { status?: number } })?.response?.status;
+
+async function fetchAdminUser(id: string): Promise<AdminUserDetail | null> {
+  try {
+    return (await webApiClient.request<{ data: AdminUserDetail }>(`admin/users/${encodeURIComponent(id)}`)).data;
+  } catch (error) {
+    if (statusOf(error) === 404) return null;
+    if (statusOf(error) !== 405) throw error;
+  }
+  const list = await webApiClient.request<PaginatedResponse<AdminUser>>(`admin/users?${buildUsersQuery(1, id, "", "", "")}`);
+  return list.data.find((candidate) => candidate.id === id) ?? null;
+}
+
+export const useAdminUser = (id: string | null) => {
+  return useQuery({
+    queryKey: useScopedKey(["admin-users", "detail", id]),
+    queryFn: () => fetchAdminUser(id as string),
+    enabled: !!id,
   });
 };
 

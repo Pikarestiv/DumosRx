@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Admin\Concerns\ForcesPasswordResets;
+use App\Services\Admin\Concerns\GuardsDeactivation;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
@@ -35,6 +36,7 @@ use Illuminate\Support\Str;
 class AdminUserService
 {
     use ForcesPasswordResets;
+    use GuardsDeactivation;
     use ResolvesTrialDuration;
     use UpdatesUserProfiles;
 
@@ -286,7 +288,7 @@ class AdminUserService
                 'last_name' => $data['last_name'],
                 'email' => $data['email'],
                 'phone' => $data['phone'] ?? null,
-                'password' => Hash::make($data['password']),
+                'password' => Hash::make($data['password'] ?? Str::random(64)),
                 'role' => $roleSlug,
                 'role_id' => $roleObj ? $roleObj->id : null,
                 'is_active' => true,
@@ -305,35 +307,48 @@ class AdminUserService
 
     public function deactivateUser($id)
     {
-        $user = User::findOrFail($id);
-        $user->is_active = false;
-        $user->save();
-        SyncRowStamp::bump($user);
+        return DB::transaction(function () use ($id) {
+            $user = User::findOrFail($id);
+            $this->assertMayChangeSuperAdmin($user, $this->actor(), 'Only a super admin can turn off another super admin.');
 
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'action' => 'USER_DEACTIVATION',
-            'description' => "Deactivated user account: {$user->email} ({$user->id})",
-            'properties' => ['target_user_id' => $user->id],
-        ]);
+            if ($user->hasRole('super_admin')) {
+                $this->assertAnotherActiveSuperAdmin($user, 'user', 'There must always be at least one super admin.');
+            }
 
-        return true;
+            $this->setActive($user, false, 'USER_DEACTIVATION', 'Deactivated');
+
+            return true;
+        });
     }
 
     public function reactivateUser($id)
     {
         $user = User::findOrFail($id);
-        $user->is_active = true;
+        $this->assertMayChangeSuperAdmin($user, $this->actor(), 'Only a super admin can turn a super admin back on.');
+        $this->setActive($user, true, 'USER_REACTIVATION', 'Reactivated');
+
+        return true;
+    }
+
+    private function actor(): ?User
+    {
+        $actor = Auth::user();
+
+        return $actor instanceof User ? $actor : null;
+    }
+
+    private function setActive(User $user, bool $active, string $action, string $verb): void
+    {
+        $user->is_active = $active;
         $user->save();
         SyncRowStamp::bump($user);
 
         ActivityLog::create([
             'user_id' => Auth::id(),
-            'action' => 'USER_REACTIVATION',
-            'description' => "Reactivated user account: {$user->email} ({$user->id})",
+            'action' => $action,
+            'description' => "{$verb} user account: {$user->email} ({$user->id})",
+            'properties' => ['target_user_id' => $user->id],
         ]);
-
-        return true;
     }
 
     public function deleteUser($id)

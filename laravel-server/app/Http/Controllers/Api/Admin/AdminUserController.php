@@ -8,7 +8,9 @@ use App\Services\Admin\AdminUserDeviceService;
 use App\Services\Admin\AdminUserService;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\ManualPlanActivation;
+use App\Services\Admin\Users\PlatformInviteSender;
 use App\Services\Admin\Users\UserListQuery;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
@@ -302,18 +304,22 @@ class AdminUserController extends AdminBaseController
         tags: ['Admin'],
         security: [['sanctum' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-            required: ['first_name', 'last_name', 'email', 'password'],
+            required: ['first_name', 'last_name', 'email'],
             properties: [
                 new OA\Property(property: 'first_name', type: 'string', minLength: 2),
                 new OA\Property(property: 'last_name', type: 'string', minLength: 2),
                 new OA\Property(property: 'email', type: 'string', format: 'email'),
                 new OA\Property(property: 'phone', type: 'string', nullable: true),
-                new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
+                new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8, nullable: true, description: 'Omit to invite: the account gets a random password and is emailed a 60-minute set-password link (reset link with next=admin). Older admin bundles still send one.'),
                 new OA\Property(property: 'role', type: 'string', enum: AdminUserService::PLATFORM_ROLES, default: 'platform_admin', description: 'Also accepts any custom platform role slug; OpenAPI enums are static so only the 3 built-ins are listed here.'),
             ],
         )),
         responses: [
-            new OA\Response(response: 201, description: 'Created', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 201, description: 'Created. `invited` is true when a set-password link was sent, false when a password was given or the email could not be sent (the account is kept; use reset-password to resend).', content: new OA\JsonContent(properties: [
+                new OA\Property(property: 'message', type: 'string'),
+                new OA\Property(property: 'user', type: 'object'),
+                new OA\Property(property: 'invited', type: 'boolean'),
+            ])),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Non-super_admin'),
             new OA\Response(response: 422, ref: '#/components/responses/ValidationError'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
@@ -326,7 +332,7 @@ class AdminUserController extends AdminBaseController
             'last_name' => 'required|string|min:2',
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string',
-            'password' => 'required|string|min:8',
+            'password' => 'nullable|string|min:8',
             'role' => ['nullable', 'string', Rule::in(AdminUserService::platformRoleSlugs())],
         ]);
 
@@ -336,6 +342,7 @@ class AdminUserController extends AdminBaseController
             return response()->json([
                 'message' => 'Platform account created successfully',
                 'user' => $user,
+                'invited' => isset($validated['password']) ? false : app(PlatformInviteSender::class)->send($user),
             ], 201);
         });
     }
@@ -391,13 +398,14 @@ class AdminUserController extends AdminBaseController
     #[OA\Post(
         path: '/admin/users/{id}/deactivate',
         summary: 'Deactivate a user account',
+        description: 'Turning off a super admin needs a super admin caller (403 otherwise, checked first) and another active super admin (422 "There must always be at least one super admin.", checked under row locks in the same transaction as the write); both checks sit on the service (Concerns\\GuardsDeactivation). A deactivated account\'s existing tokens are refused at once by CheckAccountStatus, a super admin\'s included (A-572); they are not revoked, so turning the account back on restores them.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [
             new OA\Response(response: 200, description: 'Deactivated', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
-            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission'),
-            new OA\Response(response: 422, description: 'Self-deactivation', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission, or the target is a super admin and the caller is not'),
+            new OA\Response(response: 422, description: 'Self-deactivation, or the target is the last active super admin', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
@@ -410,7 +418,11 @@ class AdminUserController extends AdminBaseController
         }
 
         return $this->withErrorResponse('Deactivate User', 'Failed to deactivate user', function () use ($id) {
-            $this->adminUserService->deactivateUser($id);
+            try {
+                $this->adminUserService->deactivateUser($id);
+            } catch (AuthorizationException $e) {
+                return response()->json(['message' => $e->getMessage()], 403);
+            }
 
             return response()->json(['message' => 'User deactivated successfully']);
         });
@@ -419,19 +431,24 @@ class AdminUserController extends AdminBaseController
     #[OA\Post(
         path: '/admin/users/{id}/reactivate',
         summary: 'Reactivate a deactivated user account',
+        description: 'Turning a super admin back on needs a super admin caller (403 otherwise), the same rule as deactivate.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [
             new OA\Response(response: 200, description: 'Reactivated', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
-            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission'),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission, or the target is a super admin and the caller is not'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
     public function reactivateUser(Request $request, $id)
     {
         return $this->withErrorResponse('Reactivate User', 'Failed to reactivate user', function () use ($id) {
-            $this->adminUserService->reactivateUser($id);
+            try {
+                $this->adminUserService->reactivateUser($id);
+            } catch (AuthorizationException $e) {
+                return response()->json(['message' => $e->getMessage()], 403);
+            }
 
             return response()->json(['message' => 'User reactivated successfully']);
         });
@@ -440,7 +457,8 @@ class AdminUserController extends AdminBaseController
     #[OA\Delete(
         path: '/admin/users/{id}',
         summary: 'Archive a user account and the stores they own',
-        description: 'Soft-deletes the user and any stores they own; the email becomes reusable, there is no restore endpoint.',
+        description: 'Deprecated: the Platform users redesign (phase 10) drops the admin control that calls it; kept with its guards unchanged for older admin bundles until ACT-050. Soft-deletes the user and any stores they own; the email becomes reusable, there is no restore endpoint.',
+        deprecated: true,
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],

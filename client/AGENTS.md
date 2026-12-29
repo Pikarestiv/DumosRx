@@ -3561,10 +3561,10 @@ same for any other card-shaped shortcut rather than re-adding a bare
 Three self-contained cards, each taking only `className` (and `onActivityClick` for activity), so the page decides placement (DEC-043):
 
 - **`DashboardActivityCard`** (`components/dashboard/dashboard-activity-card.tsx`, data from `useDashboardActivityFeed()`): reads the same `queryKeys.dashboard.overview(viewerId)` query as `useDashboardOverview`, so there is no second load, with the same rule (`viewerId` is the user unless they have `view_activity_log`; the query waits for a user so it never runs store-wide by accident). Rows are grouped by the device's local day: `TODAY`, `YESTERDAY`, then `SUN 27 DEC` (year added outside the current one). `describeDashboardActivity()` (`lib/utils/dashboard-activity-display.ts`) says what happened: "Sale: Viva Omo 180g ×2 and 2 more", "Return: …", "Purchase order to <supplier>", "New product: …", then method or status and who. It never falls back to an id, transaction or PO number. Tone: `out` (minus sign, red) only for refunds and expenses; `pending` (grey) for an order not fully received; a new product has no amount, its price is the second line. The first line's name and quantity come from `SALE_FIRST_LINE_NAME_SQL` / `SALE_FIRST_LINE_QTY_SQL` (`sale-line-summary-sql.ts`, root product lines before services); returns name their first `return_items` line and say the original sale's method ("Cash refund"), because how a refund was paid is not stored yet (DEC-040). At most 10 rows.
-- **`DashboardSetupCard`** (`dashboard-setup-card.tsx`, `useDashboardSetup()`, rules in `buildSetupRows()` in `lib/utils/dashboard-setup.ts`): rows Business info (`getBusinessProfileCompleteness`, opens `StoreProfileChecklistDialog`), Expiry dates (`missingExpiryCount` from `useStockBatchStats`, opens `?status=missing_expiry`) and Install DumosRx (hidden under Tauri or a standalone PWA; the action is `buildGetTheAppAlert`'s). Setup rows need `manage_store_settings`. Admin rows (`manage_staff`, moved from the deleted Action Center, DEC-065): Store profile when there is none (to `/settings/business-info`; Business info stays out then), Cloud account when not signed in (`/settings/cloud`), Staff accounts when `getStaffCount()` has loaded as 0 (`/settings/staff`), and Home screen widget (`useWidgetPinPrompt`: Android app only, signed in, the tap pins the widget and dismisses it for good under `dumos_widget_prompt_dismissed`). The ✕ hides these too. The trial row comes first, only in the trial's last 7 days and only with `manage_billing`. The ✕ stores `hiddenAt` per user in `drx_dashboard_setup_hidden` (`lib/utils/per-user-storage.ts`, an array of `{ userId, … }` entries, never an object keyed by id) and the card returns after 30 days if anything is unfinished. A trial whose last week starts after the card was hidden shows again; hiding during that week hides it.
+- **`DashboardSetupCard`** (`dashboard-setup-card.tsx`, `useDashboardSetup()`, rules in `buildSetupRows()` in `lib/utils/dashboard-setup.ts`): rows Business info (`getBusinessProfileCompleteness`, opens `StoreProfileChecklistDialog`), Expiry dates (`missingExpiryCount` from `useStockBatchStats`, opens `?status=missing_expiry`; left out when the store's `expiry_warning` is 0, and a "Goods don't expire? Turn off expiry warnings" link under it opens `/settings/stock-alerts`, DEC-071) and Install DumosRx (hidden under Tauri or a standalone PWA; the action is `buildGetTheAppAlert`'s). Setup rows need `manage_store_settings`. Admin rows (`manage_staff`, moved from the deleted Action Center, DEC-065): Store profile when there is none (to `/settings/business-info`; Business info stays out then), Cloud account when not signed in (`/settings/cloud`), Staff accounts when `getStaffCount()` has loaded as 0 (`/settings/staff`), and Home screen widget (`useWidgetPinPrompt`: Android app only, signed in, the tap pins the widget and dismisses it for good under `dumos_widget_prompt_dismissed`). The ✕ hides these too. The trial row comes first, only in the trial's last 7 days and only with `manage_billing`. The ✕ stores `hiddenAt` per user in `drx_dashboard_setup_hidden` (`lib/utils/per-user-storage.ts`, an array of `{ userId, … }` entries, never an object keyed by id) and the card returns after `SETUP_HIDE_DAYS` (7) days if anything is unfinished. A trial whose last week starts after the card was hidden shows again; hiding during that week hides it.
 - **`DidYouKnowCard`** (`did-you-know-card.tsx`, `useDailyTip()`): one tip a day, `dailyTipIndex()` = (local day number + a hash of the user id + Next tip offset) mod the visible tips, so the tip changes every day and stays put all day. Offset and the hidden day live per user in `drx_dashboard_tip`; the ✕ hides tips until the next local day. Tips go through `selectVisibleDidYouKnowTips` (permission and `pharmacyOnly`), and plan-locked tips are skipped unless the user has `manage_billing`, who sees the badge and "View upgrade plans". No auto-rotate. Every tip description is at most 120 characters (`__tests__/did-you-know-card.test.tsx` checks the catalog).
 
-Covered by `__tests__/dashboard-activity-card.test.tsx`, `__tests__/dashboard-setup-card.test.tsx` and `__tests__/did-you-know-card.test.tsx`; the placement (right column under the tip) by `__tests__/dashboard-redesign.test.tsx`.
+Covered by `__tests__/dashboard-activity-card.test.tsx`, `__tests__/dashboard-setup-card.test.tsx` and `__tests__/did-you-know-card.test.tsx`; the placement (right column under the tip on desktop, last on phones) by `__tests__/dashboard-redesign.test.tsx`.
 
 ## Dashboard Recent Activity "View All" opens the Activity Log (2026-11-19)
 
@@ -6354,7 +6354,13 @@ staff mockup.
   `/reports?tab=reports&report=stock_batches`; the others open
   `/reports?tab=daily_close`. How customers paid is one bar with fixed colours
   (cash blue, transfer teal, card violet, credit amber, other slate), skips ₦0
-  methods, and is hidden on phones until there is a sale. The decoration bars
+  methods, and shows on phones too (DEC-071). Before today's first sale it
+  shows yesterday's full-day split (`today.yesterdayPayments`, from
+  `daySalesTotals` over the hook's existing whole-day yesterday query, so no
+  extra read) under a "Yesterday" tag, with "How customers paid yesterday" as
+  its link name; with no sales yesterday either it shows an empty bar, Cash,
+  Transfer, Card and On credit at ₦0 and "Fills in after your first sale".
+  A skeleton shows until yesterday's query has loaded. The decoration bars
   are `aria-hidden`, kept clear of the label and number, left off the small
   phone cards and dropped from ₦1,000,000 up.
 - **Needs attention** (`dashboard-needs-attention.tsx`, data in
@@ -6396,8 +6402,8 @@ staff mockup.
   (`DidYouKnowCard`), `branches-today` (`DashboardBranchesToday`) and
   `finish-setup` (`DashboardSetupCard`), in that order.
   Below `lg` the columns use `display: contents` and `order-*` stacks them as
-  Needs attention, Quick actions, tip, Branches today, Finish setting up,
-  Recent activity.
+  Needs attention, Quick actions, tip, Branches today, Recent activity,
+  Finish setting up (last on phones, `order-6`, DEC-071).
   Slots that can render nothing carry `empty:hidden` so no gap is left.
 - **No Action Center** (deleted, DEC-065). Its items live in Needs attention
   (plan, oversold, owed) and Finish setting up (store profile, cloud account,
@@ -6409,7 +6415,8 @@ staff mockup.
 
 Pinned by `__tests__/dashboard-redesign.test.tsx` (permission matrix incl.
 which queries a cashier never runs, row order and offline hiding, payment
-split sum, empty shop, before first sale, no spinner, no Action Center slot);
+split sum, empty shop and its ₦0 chips, yesterday's split before the first
+sale, phone order, no spinner, no Action Center slot);
 the plan, oversold and owed rows by
 `__tests__/dashboard-needs-attention-account-rows.test.tsx`.
 

@@ -4,6 +4,34 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 
 ## Open Actions
 
+### ACT-050 — Remove the Deprecated Delete User Endpoint
+- **Source:** Platform users phase 10, O5 (2026-12-29)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Low
+- **Outcome needed:** One release after the redesigned Users page (no Delete action, W3) reaches production, check `USER_DELETION` activity rows: once none is recent, remove `DELETE /admin/users/{id}`, `AdminUserService::deleteUser()`/`assertDeletionAllowed()`, the `can_delete` row flag (keep `canDeleteUser()` only if something else reads it), `AdminUserDeletionGuardsTest`, and update `laravel-server/AGENTS.md` "Deleting a platform user".
+
+### ACT-051 — Browser-Check the Platform Users Redesign
+- **Source:** Platform users phase 10 plan V1 (2026-12-29), rule §9
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** After the web tasks land, check `/admin/users/` on `localhost:3001` as a super admin, a `platform_admin` and an `agent` (never production): 1440/1024/390 widths against designs 12–17 and phone 11–13, refresh with `?user=`, the per-role controls in plan §2, and Add to team sending the invite to the local mail log.
+
+### ACT-052 — Decide the Till Experience for a Turned-Off Owner
+- **Source:** Platform users phase 10 S0 (2026-12-29)
+- **Owner:** Platform
+- **Status:** Open
+- **Priority:** Medium
+- **Outcome needed:** S0 confirmed that a till on a turned-off owner's token gets 403 `ACCOUNT_SUSPENDED` and the client shows the store-suspended screen with the store suspension wording (`base-client.ts` writes `status = 'Suspended'` to every local store), although the store is not suspended. Check in a browser (local only) what the till shows and whether the app keeps reloading while the owner is off (the 403 handler calls `window.location.reload()` and the background stores pull runs on every load), then decide whether the client should show "the owner's sign-in is turned off" instead and stop retrying until Refresh. Also confirm "Refresh Account Status" unlocks after reactivation without a full reload.
+
+### ACT-053 — Check Production Super Admins Before Shipping the A-572 Fix
+- **Source:** Phase 10 S4 (2026-12-29)
+- **Owner:** Owner (rule §12: agents never touch production)
+- **Status:** Open
+- **Priority:** High
+- **Outcome needed:** Before the deploy that ships the `CheckAccountStatus` change, run a read-only `SELECT id, email, role, is_active FROM users WHERE role = 'super_admin' AND deleted_at IS NULL` (plus any user whose `role_id` points at the `super_admin` role) on production. Until A-572, a super admin with `is_active = 0` kept working on an unexpired token; after the deploy they get 403 `ACCOUNT_SUSPENDED` at once. If someone who still needs access is inactive, reactivate them first (with explicit clearance), and make sure at least one active super admin can sign in.
+
 ### ACT-039 — Clear the Landing Page Redesign for Launch
 - **Source:** Landing page redesign brief (`refs/DumosRx-landing-page/brief.md`, 2026-12-25); page built on `feat/landing-page-revamp`
 - **Owner:** Founder

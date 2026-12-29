@@ -1,3 +1,19 @@
+import type { AdminStoreRowOperatingStatus, PaginationMeta } from "./admin";
+
+export interface AdminUserStore {
+  id: string;
+  name: string;
+  location?: string | null;
+  status: AdminStoreRowOperatingStatus | null;
+}
+
+export interface AdminUserDetailStore extends AdminUserStore {
+  plan_name?: string | null;
+  plan_ends_at?: string | null;
+  plan_is_trial?: boolean | null;
+  staff_count?: number;
+}
+
 export interface AdminUser {
   id: string;
   name: string;
@@ -46,7 +62,33 @@ export interface AdminUser {
    * advisory only — the server still enforces it on delete. */
   can_delete?: boolean;
   is_support_login?: boolean;
+  owner_whatsapp?: string | null;
+  stores?: AdminUserStore[];
+  store_count?: number;
+  looks_after?: number;
+  is_self?: boolean;
 }
+
+export interface AdminUserDetail extends AdminUser {
+  stores?: AdminUserDetailStore[];
+  sign_in?: { last_login_at: string | null; devices: number };
+  looks_after_stores?: AdminUserStore[];
+}
+
+export interface AdminUserCounts {
+  owners: number;
+  platform: number | null;
+  everyone: number;
+  never: number;
+  stale_30d: number;
+}
+
+export interface AdminUsersMeta extends PaginationMeta {
+  per_page?: number;
+  counts?: AdminUserCounts;
+}
+
+export type AdminUserSignedIn = "" | "never" | "stale_30d";
 
 /** One row of a staff member's full sync history - `GET
  * /admin/users/{id}/devices`, most recent first. */

@@ -739,6 +739,32 @@ them:
   Only a super_admin reaches the endpoint at all (`role:super_admin` on the
   route).
 
+Deactivation and reactivation (`POST /admin/users/{id}/deactivate|reactivate`,
+`manage_account_status`) have their own service guards in
+`Concerns\GuardsDeactivation`. When the target holds `super_admin` (column or
+`userRole`), the caller must be a super admin, checked **first** so a
+`platform_admin` always gets the same 403 and cannot probe how many super
+admins are active (`AuthorizationException`, turned into a 403 by the
+controller; a `platform_admin` can still turn owners, staff and other platform
+admins off and on). Deactivating a super admin also needs another active super
+admin (422 "There must always be at least one super admin."). That count runs
+in the same `DB::transaction` as the write, with `lockForUpdate()` on every
+super-admin row in id order, so two super admins turning each other off at once
+serialise on MySQL and the second sees the first's write and is refused. The
+role-edit guard `assertNotLastActiveSuperAdmin()` uses the same locked check.
+SQLite ignores `FOR UPDATE`, so the suite pins only the sequential case (the
+second request reaching the service after the first committed); the
+concurrent case relies on InnoDB row locks and is not tested. With a super-admin
+caller the 422 is otherwise unreachable, because the caller is an active super
+admin and self-deactivation is refused first (422 on the controller).
+`CheckAccountStatus` checks `is_active` before its super-admin early return
+(A-572), so a turned-off super admin's existing tokens stop working at once.
+`User::$attributes` defaults `is_active` to `true` (the column's own default)
+so a freshly created model in memory reads active, as it does once reloaded.
+Effects on an owner's tills: `docs/ADMIN_STORE_LIFECYCLE.md` "Turning off a
+user's sign-in". Covered by `AdminDeactivationGuardsTest` and
+`DeactivatedOwnerTillTest`.
+
 All three throw `ValidationException`, which is why
 `AdminBaseController::withErrorResponse()` now re-throws that one exception
 type instead of folding it into its generic 500: a guard rejection has to
@@ -807,6 +833,19 @@ password keeps working until they use the link.
 Covered by `tests/Feature/Admin/AdminForcePasswordResetAuditTest.php` and
 `tests/Feature/ForgotPasswordLinkTest.php`.
 
+**Add to team is an invite (phase 10).** `POST /admin/users` takes `password`
+as optional (`nullable|min:8`). Without one the account gets
+`Hash::make(Str::random(64))`, and after the create transaction has committed
+`Users\PlatformInviteSender` sends the same reset link with `&next=admin`
+appended (`PasswordResetLinkSender::send($user, next: 'admin')`; the web's
+reset page maps only that fixed value to `/admin/login`) and writes
+`PLATFORM_INVITE_SENT`. The link lasts the usual 60 minutes; Reset password
+sends a new one (DEC-081). The response adds `invited`: true when the link went
+out, false when a password was given (older bundles, unchanged behaviour) or
+the mail threw, in which case the account is kept, the error is logged and no
+invite row is written. The mail is the queued `PasswordResetEmail`, so its
+wording is the reset template's. Covered by `AdminPlatformInviteTest`.
+
 ## A new store's time zone comes from its currency (A-502)
 
 `Store`'s `creating` hook fills a blank `timezone` from
@@ -833,6 +872,11 @@ via `PUT /admin/users/{id}` without sending `role`. Covered by
 `tests/Feature/Admin/AdminStoreProfileUpdateTest.php`.
 
 ## Deleting a platform user: the guard sits on the service, not the dialog
+
+**Deprecated (phase 10, O5).** The Platform users redesign removes the Delete
+action (web W3); the endpoint and every guard below stay unchanged for older
+admin bundles and the OpenAPI marks it `deprecated`. Remove it one release
+after the redesign reaches production (ACT-050).
 
 `DELETE /admin/users/{id}` (`AdminUserController::deleteUser` →
 `AdminUserService::deleteUser()`) is a super_admin-only, destructive
@@ -1078,8 +1122,8 @@ search text reduced to `search_used: true|false`); later pages are not logged.
 Both routes use the per-admin `throttle:admin-list-export` limiter (40 a
 minute) inside the authenticated group's `throttle:60,1`, so one export tops
 out near 2,000 rows a minute before a 429. The two list endpoints keep
-`perPage` 10 by default; `GET /admin/users` also takes `per_page` (capped at 50,
-never a 422 above it), which the redesigned web sends as 50.
+`perPage` 10 by default; `GET /admin/users` also takes `per_page` (capped at 50
+above it; `0`, negatives and non-integers are a 422), which the redesigned web sends as 50.
 
 **Users list filters (phase 10).** `app/Services/Admin/Users/UserListQuery` is
 the one filter for `GET /admin/users`, its export and `POST
@@ -1095,7 +1139,10 @@ list (with or without `+234`/`234`/a leading 0). `signed_in=never` is a null
 (`platformRoleSlugs()`, on `users.role` or `userRole`), so an owner whose only
 store is archived is in neither the owners nor the platform tab (A-571); they
 stay findable with no `account_type`. `role=all` means no role filter in both
-callers. Covered by `AdminUserListQueryTest`.
+callers. Bulk notify is gated by `send_notifications` only, so an agent can
+still message the platform team with `filters.account_type=platform` although
+the list hides the team tab's count from non-super admins (behaviour unchanged
+from before phase 10). Covered by `AdminUserListQueryTest`.
 
 **Users list row fields (phase 10, additive).** `getGlobalUsers()` maps each
 row through `Users\UserListRow`; every old key stays. New: `owner_whatsapp`
@@ -1120,9 +1167,11 @@ query count as independent of its row count.
 `users/export` so the wildcard never takes the export) returns `{data}`: the
 list row above, with `stores` replaced by every owned unarchived store (at most
 50) each adding `plan_name`/`plan_ends_at`/`plan_is_trial` from the snapshot and
-`staff_count` (non-platform accounts on that store other than its owner);
-`sign_in: {last_login_at, devices}` (unexpired tokens, not `till-rotated` or
-`Impersonation Token` ones); `looks_after_stores` for platform-role users (at
+`staff_count` (**active** non-platform accounts on that store other than its
+owner; turned-off staff are not counted); `sign_in: {last_login_at, devices}`
+where `devices` counts unexpired sign-in tokens, one per browser session or
+till, not distinct hardware (`admin-refresh`, `till-rotated` and
+`Impersonation Token` rows are excluded); `looks_after_stores` for platform-role users (at
 most 50, by name); `permissions` (effective) only when the caller is a super
 admin. A deleted or unknown id is 404 (no `withErrorResponse` wrapper, which
 would turn the not-found into a 500). This replaces the web's old trick of

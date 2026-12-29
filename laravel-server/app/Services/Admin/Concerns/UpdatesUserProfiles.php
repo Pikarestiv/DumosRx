@@ -100,16 +100,7 @@ trait UpdatesUserProfiles
             return;
         }
 
-        $remaining = User::where('role', 'super_admin')
-            ->where('is_active', true)
-            ->where('id', '!=', $user->id)
-            ->count();
-
-        if ($remaining === 0) {
-            throw ValidationException::withMessages([
-                'role' => 'You cannot demote the last active super admin.',
-            ]);
-        }
+        $this->assertAnotherActiveSuperAdmin($user, 'role', 'You cannot demote the last active super admin.');
     }
 
     private function applyProfileChanges(User $user, array $changes): void

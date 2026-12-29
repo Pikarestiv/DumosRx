@@ -152,6 +152,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Open Settings > Staff and tap '+ Add staff'.",
       "Enter the employee's name, assign their role/permission group, and set their 4-digit login PIN.",
       "When cashiers arrive at work, they simply tap their profile or enter their PIN on the lock screen.",
+      "Forgot a PIN? Staff ask an admin to set a new one in Settings > Staff. The owner taps Forgot PIN? on the lock screen, signs in with their DumosRx email and password and sets a new PIN. That needs internet, and the owner's other devices use the new PIN after their next sync.",
       "If a staff member departs, open the ⋯ menu on their row and choose Delete to archive their login (Edit and Disable sign-in live in the same menu). Old sales and receipts remain 100% intact, and you can find and recover their account at any time by setting the Status filter to Deleted.",
       "Open the Activity log tab to see what happened at this branch, grouped by day: sales, stock, settings changes and sign-ins. Filter by person, action type or dates (the last 7 days to start) and tap Load more to go further back.",
     ],

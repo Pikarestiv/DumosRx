@@ -86,13 +86,12 @@ trait ManagesProfile
     {
         $user = $request->user();
         $request->validate([
-            'pin' => 'required|string|size:4',
+            'pin' => 'required|string|digits:4',
         ]);
 
-        // Hashed, never stored raw - see User::hashPin(). Verification is
-        // client-side/offline, so only the hash ever needs to leave here.
         $user->pin = \App\Models\User::hashPin($request->pin);
         $user->save();
+        SyncRowStamp::bump($user);
 
         return response()->json([
             'message' => 'PIN updated successfully',

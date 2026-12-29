@@ -45,6 +45,7 @@ stateDiagram-v2
     state "Normal Till Operation" as Normal {
         PairedActive --> CashierOperating: Staff signs in with PIN / Password
         CashierOperating --> PairedActive: Shift lock / Logout
+        PairedActive --> CashierOperating: Owner resets a forgotten PIN online (throwaway sign-in, device token untouched)
     }
     
     state "Admin Inspection Session (Read-Only)" as Inspection {
@@ -100,7 +101,8 @@ stateDiagram-v2
 1. **Inspection Storage Is Session-Scoped**: `dumos_till_inspection` lives in `sessionStorage` (`till-inspection.ts`), so browser restarts don't leave a till stranded in read-only mode.
 2. **Token Device Mismatch & Rotation Grace**: If an API request carries a token whose `device_id` disagrees with `X-Device-Id`, requests are rejected (subject to the till token rotation grace window).
 3. **Multi-Store Staff Login Collisions (`ambiguous_multi_store_match`)**: Because `getUsersByUsernameOrEmail()` scans all synced stores on the device, two stores sharing the exact same `username` and `PIN` on a multi-store device trigger an ambiguity block in [`auth-login.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/context/auth-login.ts). Staff may also log in via unique email (`username` or `email` + PIN / password / till code).
-4. **Bare Device ID Presentation**: Presenting bare `DRX-` IDs in UI/logs without resolving against `user_devices.device_label` and `device_nicknames` violates Rule 6 and causes operator confusion during audit reviews.
+4. **Owner PIN Reset Never Relinks**: "Forgot PIN?" for a `store_owner` signs in with email and password only to call `/profile/set-pin`, then logs that token out. It never stores the token, links the device or switches store (`client/AGENTS.md`, "Owner PIN reset from the lock screen").
+5. **Bare Device ID Presentation**: Presenting bare `DRX-` IDs in UI/logs without resolving against `user_devices.device_label` and `device_nicknames` violates Rule 6 and causes operator confusion during audit reviews.
 
 ---
 

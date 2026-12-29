@@ -109,6 +109,13 @@ export const SETTINGS_TIPS: readonly DidYouKnowTipDefinition[] = [
     actionLabel: "Open Activity log",
   },
   {
+    id: "owner-forgot-pin",
+    title: "Forgot your PIN? Reset it yourself",
+    description:
+      "On the lock screen, tap Forgot PIN? and sign in with your DumosRx email and password to set a new PIN. It needs internet; your other devices pick it up after their next sync.",
+    permission: "manage_billing",
+  },
+  {
     id: "help-and-support",
     title: "Help is one tap away for everyone",
     description:

@@ -10,6 +10,7 @@ const COLLAPSIBLE_AUTH_ACTIONS = new Set([
   "LOGOUT",
   "LOGIN_FAILED",
   "PIN_CHANGED",
+  "PIN_RESET",
 ]);
 
 export function groupByCorrelation(rows: AuditLogRow[]): GroupedActivityRow[] {

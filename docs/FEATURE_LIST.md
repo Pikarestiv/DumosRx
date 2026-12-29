@@ -122,6 +122,7 @@ tracks current behavior.
 
 ## Authentication
 - PIN-based clock-in via an account-tile picker (up to 5 recent accounts per device, each removable from this device), or identifier+PIN/password form (`username` or `email`; email login supports PIN, cloud password, or admin till code), with a multi-store ambiguity check (`ambiguous_multi_store_match`) when identical `username + PIN` exist across two synced stores on one device
+- Owner forgotten-PIN reset: "Forgot PIN?" on a store owner's tile asks for their DumosRx email and password and a new PIN (entered twice), saves it online without relinking the device, and signs them in; needs internet, and other roles still ask an admin
 - Auto-lock after inactivity (plan-gated), plus a manual lock shortcut
 - **Switch Account** (lightweight re-lock to the account picker, nothing cleared) is distinct from **Log out completely** (clears local session state; warns first if there are unsynced offline transactions, since another user logging in next would otherwise inherit them)
 - Multi-store and multi-staff account switching from one device; role scoping (nav items, Quick Actions, Action Center) is re-evaluated on every login, not just on first load

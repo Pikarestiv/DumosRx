@@ -1,4 +1,4 @@
-import { query } from "@/lib/db/core";
+import { query, execute } from "@/lib/db/core";
 import { update, insert } from "@/lib/db/local-database";
 import type { UserDbRow } from "@/lib/types/user";
 import { hashPin } from "@/lib/utils/pin-hash";
@@ -59,6 +59,11 @@ export async function getUserPin(userId: string) {
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#db-queries-auth-ts-L74
 export async function updateUserPin(userId: string, newPin: string) {
   return update("users", userId, { pin: hashPin(newPin) });
+}
+
+// Not update(): its push would carry the pre-reset _version and come back as a version_conflict.
+export async function mirrorServerResetPin(userId: string, newPin: string) {
+  await execute("UPDATE users SET pin = ? WHERE id = ?", [hashPin(newPin), userId]);
 }
 
 // The lazy half of the plaintext-PIN migration:

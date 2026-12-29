@@ -34,6 +34,29 @@ describe("Users list and detail requests", () => {
     expect(query.get("search")).toBe("zobia");
   });
 
+  it("keeps the last results only for the Users page, and only within the same tab", async () => {
+    const pending = new Map<string, (value: unknown) => void>();
+    request.mockImplementation(((url: string) =>
+      url.includes("search=first") ? Promise.resolve({ data: [row] }) : new Promise((resolve) => pending.set(url, resolve))) as never);
+
+    const picker = renderHook(({ search }) => useAdminUsers(1, search, "", "owners"), { wrapper, initialProps: { search: "first" } });
+    await waitFor(() => expect(picker.result.current.data?.data).toHaveLength(1));
+    picker.rerender({ search: "second" });
+    await waitFor(() => expect(picker.result.current.isLoading).toBe(true));
+    expect(picker.result.current.data).toBeUndefined();
+
+    const page = renderHook(({ search, type }: { search: string; type: "owners" | "platform" }) => useAdminUsers(1, search, "", type, { keepPreviousWithinType: true }), {
+      wrapper,
+      initialProps: { search: "first", type: "owners" },
+    });
+    await waitFor(() => expect(page.result.current.data?.data).toHaveLength(1));
+    page.rerender({ search: "second", type: "owners" });
+    await waitFor(() => expect(page.result.current.isPlaceholderData).toBe(true));
+    expect(page.result.current.data?.data).toHaveLength(1);
+    page.rerender({ search: "second", type: "platform" });
+    await waitFor(() => expect(page.result.current.data).toBeUndefined());
+  });
+
   it("reads one person from the detail endpoint", async () => {
     request.mockResolvedValue({ data: { ...row, sign_in: { last_login_at: null, devices: 2 } } } as never);
     const { result } = renderHook(() => useAdminUser("u-7"), { wrapper });

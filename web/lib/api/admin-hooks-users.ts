@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "./client";
 import { useScopedKey } from "./query-scope";
 import type {
@@ -40,7 +40,7 @@ export const useAdminUsers = (
   search = "",
   role = "",
   accountType: AdminAccountType | "" = "",
-  { signedIn = "", perPage }: { signedIn?: AdminUserSignedIn; perPage?: number } = {},
+  { signedIn = "", perPage, keepPreviousWithinType = false }: { signedIn?: AdminUserSignedIn; perPage?: number; keepPreviousWithinType?: boolean } = {},
 ) => {
   return useQuery({
     queryKey: useScopedKey(["admin-users", page, search, role, accountType, signedIn, perPage]),
@@ -48,7 +48,9 @@ export const useAdminUsers = (
       webApiClient.request<{ data: AdminUser[]; meta?: AdminUsersMeta }>(
         `admin/users?${buildUsersQuery(page, search, role, accountType, "", { signedIn, perPage })}`,
       ),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousWithinType
+      ? (previous, previousQuery) => (previousQuery?.queryKey[4] === accountType ? previous : undefined)
+      : undefined,
   });
 };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { ShieldAlert } from "lucide-react";
+import { Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
@@ -34,7 +34,11 @@ function UsersDirectory() {
   const accountType = owners ? "owners" : "platform";
   const search = owners ? state.search : "";
   const signedIn = owners ? state.signedIn : "";
-  const { data, isLoading, error, refetch } = useAdminUsers(state.page, search, "", accountType, { signedIn, perPage: USERS_PER_PAGE });
+  const { data, isLoading, isPlaceholderData, error, refetch } = useAdminUsers(state.page, search, "", accountType, {
+    signedIn,
+    perPage: USERS_PER_PAGE,
+    keepPreviousWithinType: true,
+  });
   const [target, setTarget] = useState<UserDialogTarget | null>(null);
   const [messagingAll, setMessagingAll] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -57,13 +61,12 @@ function UsersDirectory() {
     }
   };
 
-  if (isLoading && !data) return <AdminSkeleton />;
-
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <UsersHeader
         tab={tab}
         canMessageAll={can.canNotify}
+        messageDisabled={isPlaceholderData || !meta}
         canExport={can.isSuperAdmin}
         canAdd={can.isSuperAdmin}
         isExporting={isExporting}
@@ -82,7 +85,11 @@ function UsersDirectory() {
               counts={meta?.counts}
             />
           )}
-          {error ? (
+          {isLoading && !data ? (
+            <div role="status" className="flex justify-center py-20">
+              <Loader2 className="h-8 w-8 animate-spin text-indigo-500" aria-label="Loading" />
+            </div>
+          ) : error ? (
             <div role="alert" className="flex flex-col items-center justify-center gap-4 py-20">
               <ShieldAlert className="h-10 w-10 text-rose-500" aria-hidden />
               <p className="font-bold text-rose-600 dark:text-rose-400">The users could not be loaded.</p>

@@ -5,6 +5,7 @@ import type { UsersTab } from "@/hooks/use-users-url";
 interface UsersHeaderProps {
   tab: UsersTab;
   canMessageAll: boolean;
+  messageDisabled?: boolean;
   canExport: boolean;
   canAdd: boolean;
   isExporting: boolean;
@@ -20,7 +21,7 @@ const SUBTITLES = new Map<UsersTab, string>([
 
 const OUTLINE = "h-11 w-11 p-0 sm:w-auto sm:px-4 dark:border-slate-800 dark:bg-slate-900";
 
-export function UsersHeader({ tab, canMessageAll, canExport, canAdd, isExporting, onMessageAll, onExport, onAdd }: UsersHeaderProps) {
+export function UsersHeader({ tab, canMessageAll, messageDisabled = false, canExport, canAdd, isExporting, onMessageAll, onExport, onAdd }: UsersHeaderProps) {
   const owners = tab === "owners";
   return (
     <div className="flex items-start justify-between gap-4">
@@ -30,7 +31,7 @@ export function UsersHeader({ tab, canMessageAll, canExport, canAdd, isExporting
       </div>
       <div className="flex shrink-0 items-center gap-3">
         {owners && canMessageAll && (
-          <Button variant="outline" aria-label="Message all owners" className={OUTLINE} onClick={onMessageAll}>
+          <Button variant="outline" aria-label="Message all owners" className={OUTLINE} disabled={messageDisabled} onClick={onMessageAll}>
             <Bell className="h-4 w-4 sm:mr-2" aria-hidden />
             <span className="hidden sm:inline">Message all owners</span>
           </Button>

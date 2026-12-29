@@ -63,12 +63,14 @@ describe("Store page on a phone", () => {
     expect(await screen.findByRole("dialog")).toHaveClass("max-sm:bottom-0", "max-sm:rounded-t-3xl");
   });
   it("stacks the Storefront cards with Open and Copy link side by side, and keeps unsaved edits across tabs", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
     const user = userEvent.setup();
     renderStorePage(detailStore({ storefront: { online_store_enabled: true, store_slug: "zobia", pending_rebuild: false, dirty_since: null } }));
     await user.click(await screen.findByRole("tab", { name: "Storefront" }));
     await screen.findByRole("heading", { name: "Other settings" });
 
-    expect(cardTitles()).toEqual(["Online store", "Look", "Pickup and delivery", "Paying by transfer", "Other settings"]);
+    expect(cardTitles()).toEqual(["Online store", "Look", "Pickup and delivery", "Paying by transfer", "Other settings", "Preview"]);
+    expect(screen.getByTitle("Storefront preview").closest("aside")).toHaveClass("hidden", "lg:block");
     expect(screen.getByRole("link", { name: "Open" }).parentElement).toHaveClass("grid", "grid-cols-2");
 
     await user.type(screen.getByLabelText("Tagline"), "Open late");

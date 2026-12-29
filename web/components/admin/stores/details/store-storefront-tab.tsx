@@ -4,6 +4,7 @@ import { StoreStorefrontCard } from "./store-storefront-card";
 import { StorefrontLookCard } from "./storefront-look-card";
 import { StorefrontOtherCard } from "./storefront-other-card";
 import { StorefrontPickupCard } from "./storefront-pickup-card";
+import { StorefrontPreviewFrame } from "./storefront-preview-frame";
 import { StorefrontSaveBar } from "./storefront-save-bar";
 import { StorefrontTransferCard } from "./storefront-transfer-card";
 import { useStorefrontDraft } from "@/hooks/use-storefront-draft";
@@ -31,6 +32,9 @@ export function StoreStorefrontTab({ store }: { store: AdminStoreDetail }) {
           <StorefrontSaveBar changes={form.changes} valid={form.valid} saving={form.saving} onDiscard={form.discard} onSave={form.submit} />
         ) : null}
       </div>
+      <aside className="hidden lg:sticky lg:top-6 lg:block">
+        <StorefrontPreviewFrame store={store} draft={draft} />
+      </aside>
     </div>
   );
 }

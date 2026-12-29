@@ -81,7 +81,7 @@ export function transferSuggestion(storefront: Storefront): TransferSuggestion |
 
 const blank = (value: string) => value.trim() || null;
 
-function fullSettings(draft: StorefrontDraft, legacy: boolean): StorefrontSettingsInput {
+export function fullSettings(draft: StorefrontDraft, legacy: boolean): StorefrontSettingsInput {
   const hours = cleanHours(draft.hours);
   return {
     theme: draft.theme,

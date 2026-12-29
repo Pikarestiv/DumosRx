@@ -486,23 +486,16 @@ The product cards and the cart drawer (`components/storefront/product-card.tsx`,
   strings as the `@font-face` families. Presets define a light palette only; storefront dark mode
   reuses the same accent and has not been designed per preset.
 - **Only a super admin changes a store's look, and it ships by hand**
-  (storefront redesign phase 4, 2026-11-14). The admin store detail has a
-  **Storefront** tab (`store-storefront-tab.tsx`, `?tab=storefront`) holding the
-  publish/slug card (moved out of Overview), then "Look and details":
-  `StorefrontPresetPicker` (a card per preset with a `StorefrontPresetPreview`
-  that applies the preset's tokens and the draft accent as inline custom
-  properties, never the global `storefrontThemeCss()`, whose `:root:has()`
-  rules would recolour the whole admin), the legacy `StorefrontThemePicker`
-  (now "Classic accent themes", non-preset themes only), and
-  `StorefrontSettingsForm` (accent swatches + hex with a contrast warning from
-  `readableForeground`, tagline, WhatsApp, pickup minutes, opening hours by
-  day). Everything is `PUT /admin/stores/{id}/storefront/theme` or
-  `.../settings` (`role:super_admin`); other roles see it read-only. None of it
-  queues a rebuild: the card shows "Pending Rebuild" and a super admin clicks
-  **Rebuild storefronts now** (`StorefrontRebuildButton`, behind a
-  `ConfirmDialog`, `POST /admin/storefront/rebuild`), which redeploys every
-  storefront. The preview shows sample products, since the detail payload
-  carries none. Store owners can also change the look from the till, but only for a store where a super admin ticks "Let the store owner change the look themselves" in this tab (`owner_style_enabled`, off by default, because each owner save queues a full automatic rebuild); otherwise the till tells them to contact their account manager. A super admin's own change waits for the manual button.
+  (storefront redesign phase 4, 2026-11-14; rebuilt as one draft form in Phase 9,
+  2026-12-29). The admin store detail's **Storefront** tab is described under
+  "Store details is five tabs" (`storefront` bullet). Style tiles use
+  `StorefrontPresetPreview`, which applies the preset's tokens and accent as
+  inline custom properties, never the global `storefrontThemeCss()`, whose
+  `:root:has()` rules would recolour the whole admin; the full draft preview runs
+  in a same-origin frame for the same reason. Admin saves only mark the store
+  pending; nothing ships until the 03:00 Africa/Lagos rebuild or **Rebuild
+  storefronts now** (`StorefrontRebuildButton`, behind a `ConfirmDialog`,
+  `POST /admin/storefront/rebuild`), which redeploys every storefront. Store owners can also change the look from the till, but only for a store where a super admin turns on "Let the owner change the look" (`owner_style_enabled`, off by default, because each owner save queues a full automatic rebuild); otherwise the till tells them to contact their account manager.
 - **Storefront Header Branch Selector:** `StoreBranchSelector`, wrapped in
   `<Suspense fallback={null}>`. When multiple branches exist under the owner,
   users can switch branches (`?branch=<id>`), with a confirmation modal
@@ -2559,11 +2552,75 @@ check (V1):
   `StoreStaffList` lives on in the user profile panel.
 - **`sync`** (`store-sync-tab.tsx`) — see "Store Sync tab: one row per device"
   above.
-- **`storefront`** (`store-storefront-tab.tsx`) — the example placeholders in
-  `StorefrontSettingsForm` (WhatsApp, payment details, delivery note) come from
-  `storefrontExamplesFor(store.currency)` in `lib/admin/storefront-examples.ts`
-  (NGN: +234/Lagos/₦, XAF: +237/Douala/FCFA, anything else a neutral hint).
-  Never put a real customer's name or one country's number in a placeholder (A-498).
+- **`storefront`** (`store-storefront-tab.tsx`, design `04`, phone `04`,
+  Phase 9 2026-12-29) — a form column and, from `lg`, a sticky 22rem
+  **Preview** column (hidden below `lg`; "Open" does that job on a phone).
+  - **Online store** (`store-storefront-card.tsx`): the On switch saves at once
+    when turning on and asks first when turning off (`ConfirmDialog` as a bottom
+    sheet on phones: "Turn off {name}'s online store? Customers can't see it or
+    order until it's back on. Open orders stay."); both and Change/Set address
+    need `manage_account_status`. The address is
+    `${STOREFRONT_BASE_URL}/{slug}` (branch: `{brand}/{branch}`) with Open and
+    Copy link for everyone. The line under it is `storefrontStatusLine()`: off,
+    "Saved changes go live at the next rebuild (changed {dirty_since})." while
+    pending, else "Live and up to date. Last updated dd/MM/yyyy HH:mm." with the
+    time only when the server sends `last_published_at` (global, from
+    rebuild-complete). The Starter opt-in line and Rebuild now (super admin)
+    sit below.
+  - **Look / Pickup and delivery / Paying by transfer / Other settings**
+    (`storefront-look-card.tsx`, `-pickup-card`, `-transfer-card`,
+    `-other-card`) edit one draft from `useStorefrontDraft(store)`
+    (`hooks/use-storefront-draft.ts`) over the pure rules in
+    `lib/admin/storefront-draft.ts`. Nothing saves by itself: the sticky
+    `StorefrontSaveBar` appears only with changes ("{n} changes not saved:
+    colour and Saturday hours" from `storefrontChanges()`, "Changes go live at
+    the next rebuild.") and Save sends one `PUT …/storefront/settings` with only
+    the changed keys (`toSettings()`; the four `transfer_*`, the language pair
+    and the delivery trio always travel together; `theme` rides in the same
+    body). The draft resets only on Discard or after a successful save, so a
+    background refetch never wipes edits; the tab stays mounted
+    (`forceMount` once first opened) so switching tabs keeps it, and
+    `beforeunload` warns while dirty. Only a super admin edits; everyone else
+    sees the same cards disabled with no save bar.
+  - **Plan awareness** reads `storefront.plan`/`entitlements` from the payload:
+    styles outside `allowed_presets` are disabled "Not on {Plan}" (one already
+    set stays selected); `colourMode()` gives Enterprise (or an older server
+    with no entitlements) the accent swatches + hex, other plans the style's own
+    colour plus the seven classic ids only on the store type's default style
+    (picking one sets `theme`), and on any other style the line "This style uses
+    its own colour. Your own colour needs Enterprise." Per-control notes ("Starter
+    doesn't show transfers at checkout.") come from the entitlement flags, never
+    a literal.
+  - **Opening hours** show `groupHours()` rows (consecutive days with the same
+    times, "Monday to Friday", "Every day") fixed from load/reset; a row edit
+    writes every day in it, "Set each day" opens the seven-row
+    `StorefrontHoursEditor`. Pickup is a select (10–120 minutes, "Don't show",
+    plus any other saved value).
+  - **Bank details** are three fields plus "Other ways to pay (mobile money,
+    notes)" (`transfer_note`); the server composes `payment_instructions` from
+    them and the web never sends `payment_instructions` (sending it alone clears
+    the fields; all four null clears the details). When only the old text
+    exists, `splitTransferNote()` (`lib/admin/transfer-note.ts`) prefills the
+    fields only for exactly three labelled lines (bank, account number with ≥6
+    digits, account name) and says so; otherwise an amber box shows the text
+    customers see today and the note is prefilled from it once the admin types
+    in a field. An older server without the fields gets the old single text box.
+  - **Preview** (`storefront-preview-frame.tsx`) frames the static route
+    `app/storefront-preview/page.tsx` (same origin, `inert`), which renders the
+    real `StorefrontHeader`, `StorefrontHero` and four `ProductCard`s with the
+    storefront theme CSS only inside the frame. The admin posts
+    `{slug, store, storefront: previewProfile(draft, store), products, sample}`
+    300ms after the draft settles; the route accepts messages only from its own
+    origin and parent. `previewProfile()` (`lib/admin/storefront-preview.ts`)
+    drops what the plan drops (accent, WhatsApp, visitor languages, services)
+    and maps an out-of-plan style to the first allowed one, as the server's
+    `effectiveTheme` does. Products are the live store's first four (one public
+    `GET storefront/{slug}?group=sizes`, published stores only), else the demo
+    products labelled "Sample products".
+  - Placeholders (WhatsApp, old payment text, delivery note) come from
+    `storefrontExamplesFor(store.currency)` in `lib/admin/storefront-examples.ts`
+    (NGN: +234/Lagos/₦, XAF: +237/Douala/FCFA, anything else a neutral hint).
+    Never put a real customer's name or one country's number in a placeholder (A-498).
 - **`activity`** (`store-activity-tab.tsx`, design `07`, phone `06`) —
   **Activity** left, **Payments to DumosRx** right from `xl` (the sidebar
   leaves about 700px at 1024, so `lg` would squeeze the feed), stacked below

@@ -85,6 +85,7 @@ const sentBody = async () => {
 describe("Storefront tab settings", () => {
   beforeEach(() => {
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
     request.mockReset();
     request.mockResolvedValue({ message: "ok" });
     signInAs("super_admin");
@@ -193,6 +194,7 @@ describe("Storefront tab settings", () => {
 
 describe("Storefront tab pickup and hours", () => {
   beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
     request.mockReset();
     request.mockResolvedValue({ message: "ok" });
     signInAs("super_admin");
@@ -259,6 +261,7 @@ describe("Storefront tab pickup and hours", () => {
 
 describe("Storefront tab bank details", () => {
   beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
     request.mockReset();
     request.mockResolvedValue({ message: "ok" });
     signInAs("super_admin");

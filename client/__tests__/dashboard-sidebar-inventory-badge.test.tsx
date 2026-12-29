@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 
@@ -47,6 +47,7 @@ describe("Sidebar Inventory badge", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     auth.current = { user: { id: "u-owner", role: "store_owner" }, permissionGroup: null, isAdmin: true, canManageStockBatch: true };
   });
 
@@ -63,10 +64,35 @@ describe("Sidebar Inventory badge", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: /Inventory/ }).textContent).toContain("2"));
   });
 
-  it("never shows a count to sales staff, whose dashboard hides the stock rows", async () => {
+  const stockAttentionRan = () =>
+    queryClient.getQueryCache().findAll({ queryKey: ["stockAttention"] }).some((q) => q.state.dataUpdateCount > 0 || q.state.fetchStatus === "fetching");
+
+  it("never shows a count to sales staff, whose dashboard hides the stock rows, and never reads the stock for them", () => {
     auth.current = { user: { id: "u-ada", role: "sales_staff" }, permissionGroup: { userId: "u-ada", permissions: ["process_sales", "view_inventory"] }, isAdmin: false, canManageStockBatch: false };
     renderSidebar();
-    await waitFor(() => expect(queryClient.getQueryCache().findAll().some((q) => q.state.status === "success")).toBe(true));
+    const [stockQuery] = queryClient.getQueryCache().findAll({ queryKey: ["stockAttention"] });
+    expect(stockQuery.state.fetchStatus).toBe("idle");
+    expect(stockAttentionRan()).toBe(false);
     expect(screen.getByRole("link", { name: /Inventory/ }).textContent).not.toMatch(/\d/);
+  });
+
+  it("counts a batch as expired once local midnight passes, with no sale or sync in between", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 29, 23, 59, 0));
+    db.run("INSERT INTO products (id, name, reorder_level, store_id, _deleted) VALUES ('p3', 'Zinc', 0, 'store-a', 0)");
+    db.run(`INSERT INTO stock_batches (id, product_id, batch_number, quantity, cost_price, expiry_date, is_active, store_id, _deleted)
+      VALUES ('b3', 'p3', 'b3', 4, 10, '2026-12-29', 1, 'store-a', 0)`);
+    renderSidebar();
+    await waitFor(() => expect(screen.getByRole("link", { name: /Inventory/ }).textContent).toContain("2"));
+    vi.setSystemTime(new Date(2026, 11, 30, 0, 0, 30));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(screen.getByRole("link", { name: /Inventory/ }).textContent).toContain("3"));
+  });
+
+  it("reads the stock for an owner", async () => {
+    renderSidebar();
+    await waitFor(() => expect(stockAttentionRan()).toBe(true));
   });
 });

@@ -65,7 +65,7 @@ export function DashboardSidebar({
   const { currentTier } = useFeatureGate();
 
   const canSeeStock = useHasPermission(STOCK_ATTENTION_PERMISSIONS);
-  const { badgeCount } = useStockAttention();
+  const { badgeCount } = useStockAttention(canSeeStock);
   const actionableItemsCount = canSeeStock ? badgeCount : 0;
 
   const isLocked = (href: string) => {

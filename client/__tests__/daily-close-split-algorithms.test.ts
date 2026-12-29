@@ -160,4 +160,18 @@ describe("Daily close's export totals, its on-screen payment cards and the dashb
     expect(Object.values(cardAccounts)).toEqual([{ name: "POS 1", total: 400 }]);
     expect(views.csvRow("  - Moniepoint")).toBe(1000);
   });
+
+  it("rounds a third-and-two-thirds split to kobo that still add up to the sale, the same on screen, in the CSV and on the dashboard", async () => {
+    mixedSale("s1", [{ method: "cash", amount: 1 }, { method: "card", amount: 2 }], 0);
+    refund("r1", "s1", 100.1);
+    refund("r2", "s1", 100.2);
+    const views = await allViews();
+    expect(views.onScreen).toEqual({ cash: 333.33, card: 666.67, transfer: 0, credit: 0, other: 0 });
+    expect(views.onScreen.cash + views.onScreen.card).toBe(1000);
+    expectAllAgree(views);
+    const moneyCells = views.csvText.split("\n").map((line) => line.split(",")[1]).filter((cell) => /^-?\d/.test(cell ?? "") && !cell.includes("/"));
+    expect(moneyCells.length).toBeGreaterThan(5);
+    expect(moneyCells.filter((cell) => !/^-?\d+(\.\d{1,2})?$/.test(cell))).toEqual([]);
+    expect(views.csvRow("Total sales (before refunds)")).toBe(1000);
+  });
 });

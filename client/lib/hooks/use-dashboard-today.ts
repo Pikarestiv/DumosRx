@@ -7,9 +7,9 @@ import { useAuth } from "@/lib/context/auth-context";
 import { useStore } from "@/lib/context/store-context";
 import { getDailyCloseData } from "@/lib/db/queries/sales";
 import { useDailyCloseData } from "@/lib/hooks/use-daily-close-data";
+import { useLocalDay } from "@/lib/hooks/use-local-day";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { queryKeys } from "@/lib/query-keys";
-import { getLocalTodayDate } from "@/lib/utils";
 import { cashPaidOut } from "@/lib/utils/daily-close-breakdown";
 import { daySalesTotals, type PaymentBucket } from "@/lib/utils/sale-payment-parts";
 
@@ -48,7 +48,7 @@ export function useDashboardToday(): DashboardToday {
   const enabled = canSeeStore || !!staffId;
   const showProfit = canSeeCost && canSeeStore;
 
-  const today = getLocalTodayDate();
+  const today = useLocalDay();
   const until = startOfMinute(addDays(new Date(), -1));
   const yesterday = format(until, "yyyy-MM-dd");
 
@@ -60,15 +60,16 @@ export function useDashboardToday(): DashboardToday {
     enabled,
     placeholderData: keepPreviousData,
   });
-  const { data: wholeDay } = useQuery({
+  const { data: wholeDaySales } = useQuery({
     ...queryKeys.dailyClose.data(yesterday, staffId, false),
     queryFn: () => getDailyCloseData(yesterday, storeType, staffId, { withItems: false }),
-    enabled,
+    enabled: enabled && !showProfit,
   });
+  const wholeDay = showProfit ? (yesterdayClose.isLoaded ? yesterdayClose.salesToday : undefined) : wholeDaySales?.salesToday;
 
   const totals = useMemo(() => daySalesTotals(day.salesToday), [day.salesToday]);
   const yesterdaySoFar = useMemo(() => daySalesTotals(soFar?.salesToday ?? []).total, [soFar]);
-  const yesterdayTotals = useMemo(() => daySalesTotals(wholeDay?.salesToday ?? []), [wholeDay]);
+  const yesterdayTotals = useMemo(() => daySalesTotals(wholeDay ?? []), [wholeDay]);
 
   const refunds = day.aggregatedTotals.refunds;
   return {

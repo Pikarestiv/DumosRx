@@ -131,7 +131,9 @@ no real business data, so the link is reusable and never expires.
   can also carry `stores.demo_slug`, so `{app}/start/demo-pharmacy` signs in
   like the key link. The store menu's "Memorable demo link"
   (hidden while the panel talks to the production API), posts `{ slug }` to
-  the same `POST /admin/stores/{id}/demo-link`; an empty slug clears it.
+  the same `POST /admin/stores/{id}/demo-link`; an empty slug clears it. The
+  dialog reads the current slug from `GET /admin/stores/{id}/demo-link`
+  (`impersonate_store`), never from the store list.
   Slugs are 3-40 lowercase letters, digits and single inner hyphens, unique
   across stores. Each change writes an `ADMIN_DEMO_SLUG_CHANGED` row.
   Regenerating the key leaves the slug alone; unticking demo clears both.

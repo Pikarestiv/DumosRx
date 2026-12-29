@@ -5,8 +5,12 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { motion } from "framer-motion";
 import { Plus, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useLastNonNull } from "@/lib/hooks/use-last-non-null";
+import { useOptionalStore } from "@/lib/context/store-context";
+import {
+  avatarAccentFor,
+  pickerDisplayNames,
+} from "@/lib/utils/recent-user-display";
 
 interface UserSelectionProps {
   recentUsers: RecentUser[];
@@ -15,41 +19,6 @@ interface UserSelectionProps {
   onLoginAsOther: () => void;
   onSetUpNewDevice?: () => void;
 }
-
-// Deterministic per-user accent so avatars aren't all the same flat primary tint.
-// Rationale: docs/CLIENT_COMMENTS.md#line-components-auth-user-selection-tsx-L17
-const AVATAR_ACCENTS = [
-  {
-    ring: "group-hover:ring-primary/40 group-focus-visible:ring-primary/40",
-    glow: "bg-primary/30",
-    text: "text-primary",
-  },
-  {
-    ring: "group-hover:ring-violet-500/40 group-focus-visible:ring-violet-500/40",
-    glow: "bg-violet-500/30",
-    text: "text-violet-600 dark:text-violet-400",
-  },
-  {
-    ring: "group-hover:ring-amber-500/40 group-focus-visible:ring-amber-500/40",
-    glow: "bg-amber-500/30",
-    text: "text-amber-600 dark:text-amber-400",
-  },
-  {
-    ring: "group-hover:ring-emerald-500/40 group-focus-visible:ring-emerald-500/40",
-    glow: "bg-emerald-500/30",
-    text: "text-emerald-600 dark:text-emerald-400",
-  },
-  {
-    ring: "group-hover:ring-rose-500/40 group-focus-visible:ring-rose-500/40",
-    glow: "bg-rose-500/30",
-    text: "text-rose-600 dark:text-rose-400",
-  },
-  {
-    ring: "group-hover:ring-sky-500/40 group-focus-visible:ring-sky-500/40",
-    glow: "bg-sky-500/30",
-    text: "text-sky-600 dark:text-sky-400",
-  },
-];
 
 const listVariants = {
   hidden: {},
@@ -74,13 +43,15 @@ export function UserSelection({
   // ConfirmDialog keeps rendering through its exit animation after removingUser is nulled on confirm/close - keep the last r…
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-auth-user-selection-tsx-L75
   const removingUserDisplay = useLastNonNull(removingUser);
-  // Determined client-side only (defaults to the Windows/Linux label on first render) to avoid a hydration mismatch:
-  // Rationale: docs/CLIENT_COMMENTS.md#line-components-auth-user-selection-tsx-L81
-  const hydrated = useHydrated();
-  const lockShortcutLabel =
-    hydrated && navigator.userAgent.includes("Mac") ? "⌘L" : "Ctrl+L";
+  const [isManaging, setIsManaging] = useState(false);
+  const storeProfile = useOptionalStore()?.storeProfile;
+  const storeLine = [storeProfile?.name, storeProfile?.location]
+    .filter(Boolean)
+    .join(" · ");
+  const displayNames = pickerDisplayNames(recentUsers);
+  const canManage = !!onRemoveUser && recentUsers.length > 0;
 
-  const isSingle = recentUsers.length === 1;
+  const isSingle = recentUsers.length <= 1;
   const avatarSize = isSingle
     ? "h-28 w-28 sm:h-32 sm:w-32"
     : "h-20 w-20 sm:h-24 sm:w-24";
@@ -96,21 +67,20 @@ export function UserSelection({
       className="flex-1 flex flex-col justify-between sm:justify-start space-y-6 sm:space-y-8"
     >
       <div className="text-center space-y-1.5 pb-1 pt-4 sm:pt-0">
+        {storeLine && (
+          <p className="truncate text-xs font-medium text-muted-foreground">
+            {storeLine}
+          </p>
+        )}
         <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-          Welcome Back
+          Welcome back
         </h2>
         <p className="text-sm text-muted-foreground font-medium">
-          {isSingle ? "Select your profile to continue" : "Who's clocking in?"}
+          {isSingle
+            ? "Select your profile to continue"
+            : "Who's using this device?"}
         </p>
       </div>
-
-      <p className="text-center text-xs text-muted-foreground/60">
-        Tip: press{" "}
-        <kbd className="rounded border border-muted-foreground/30 bg-muted/50 px-1.5 py-0.5 font-mono">
-          {lockShortcutLabel}
-        </kbd>{" "}
-        anytime to lock the app instantly.
-      </p>
 
       <div className="flex-1 flex flex-col justify-center sm:block">
         <motion.div
@@ -125,8 +95,8 @@ export function UserSelection({
               : "grid grid-cols-3 justify-items-center gap-x-3 gap-y-6 sm:gap-x-4",
           )}
         >
-          {recentUsers.map((user, idx) => {
-            const accent = AVATAR_ACCENTS[idx % AVATAR_ACCENTS.length];
+          {recentUsers.map((user) => {
+            const accent = avatarAccentFor(user.id);
             return (
               <motion.div
                 key={user.id}
@@ -137,7 +107,8 @@ export function UserSelection({
                 <button
                   type="button"
                   onClick={() => onSelectUser(user)}
-                  className="flex w-full flex-col items-center gap-3 transition-transform focus:outline-none active:scale-[0.94]"
+                  disabled={isManaging}
+                  className="flex w-full flex-col items-center gap-3 transition-transform focus:outline-none active:scale-[0.94] disabled:cursor-default disabled:active:scale-100"
                 >
                   <div className="relative flex items-center justify-center">
                     <div
@@ -168,7 +139,7 @@ export function UserSelection({
                   </div>
                   <div className="w-full space-y-1 text-center">
                     <p className="truncate text-sm font-semibold text-foreground/80 transition-colors group-hover:text-foreground">
-                      {user.first_name}
+                      {displayNames.get(user.id)}
                     </p>
                     <span
                       className={cn(
@@ -186,11 +157,18 @@ export function UserSelection({
                       e.stopPropagation();
                       setRemovingUser(user);
                     }}
-                    className="absolute -top-1 -right-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-muted text-muted-foreground opacity-0 shadow-sm transition-opacity hover:bg-destructive hover:text-destructive-foreground group-hover:opacity-100 focus-visible:opacity-100 focus:outline-none"
+                    className={cn(
+                      "group/remove absolute -top-1 -right-1 z-10 flex size-5 items-center justify-center rounded-full transition-opacity focus:outline-none pointer-coarse:-top-3 pointer-coarse:-right-3 pointer-coarse:size-11",
+                      isManaging
+                        ? "opacity-100"
+                        : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden",
+                    )}
                     aria-label={`Remove ${user.first_name} from this device`}
                     title="Remove from this device"
                   >
-                    <X className="h-3 w-3" />
+                    <span className="flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground shadow-sm transition-colors group-hover/remove:bg-destructive group-hover/remove:text-destructive-foreground group-focus-visible/remove:ring-2 group-focus-visible/remove:ring-ring pointer-coarse:size-6">
+                      <X className="size-3" />
+                    </span>
                   </button>
                 )}
               </motion.div>
@@ -214,22 +192,34 @@ export function UserSelection({
             >
               <Plus className="h-7 w-7 sm:h-8 sm:w-8" />
             </div>
-            <p className="text-sm font-medium text-muted-foreground/70 transition-colors group-hover:text-foreground">
+            <p className="text-sm font-medium text-muted-foreground transition-colors group-hover:text-foreground">
               Someone else
             </p>
           </motion.button>
         </motion.div>
+
+        {canManage && (
+          <div className="mt-4 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setIsManaging((managing) => !managing)}
+              className="min-h-11 rounded-md px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {isManaging ? "Done" : "Manage"}
+            </button>
+          </div>
+        )}
       </div>
 
       {onSetUpNewDevice && (
-        <p className="text-center text-xs text-muted-foreground/60 pb-2 sm:pb-0">
-          Not setting up for these accounts?{" "}
+        <p className="text-center text-xs text-muted-foreground pb-2 sm:pb-0">
+          Not your store?{" "}
           <button
             type="button"
             onClick={onSetUpNewDevice}
             className="text-primary hover:underline font-medium bg-transparent border-0 p-0 cursor-pointer"
           >
-            Set Up as New Device
+            Set up as new device
           </button>
         </p>
       )}

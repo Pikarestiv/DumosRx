@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { checkLoginLockout } from "@/lib/utils/login-lockout";
 
 const VERIFY_FEEDBACK_MS = 75;
+const SHAKE_MS = 500;
 
 function lockoutEndFor(user: RecentUser | null): number | null {
   if (!user) return null;
@@ -41,6 +42,7 @@ export function LockScreen({
   );
   const [pin, setPin] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [shake, setShake] = useState(false);
   const [hasError, setHasError] = useState(false);
   // Absolute timestamp (ms) the current lockout (if any) ends at, for `selectedUser`.
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-auth-lock-screen-tsx-L39
@@ -55,6 +57,7 @@ export function LockScreen({
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-auth-lock-screen-tsx-L48
   const selectUser = (user: RecentUser | null) => {
     setSelectedUser(user);
+    setHasError(false);
     setLockedUntil(lockoutEndFor(user));
     setNow(Date.now());
   };
@@ -96,8 +99,6 @@ export function LockScreen({
     if (!selectedUser || isLoading || lockoutRemainingMs) return;
 
     setIsLoading(true);
-    // Yields so the 4th digit and "Verifying..." paint before login()'s
-    // bcrypt compare blocks the thread, and holds them long enough to read.
     await new Promise((resolve) => setTimeout(resolve, VERIFY_FEEDBACK_MS));
     try {
       const success = await login(selectedUser.username, pinValue);
@@ -112,34 +113,25 @@ export function LockScreen({
       } else {
         setPin("");
         setHasError(true);
-        setTimeout(() => setHasError(false), 500);
-        // Recompute AFTER the failed attempt: this might be the 5th failure
-        // that actually triggers the lockout, in which case the countdown
-        // (not just a toast) should show immediately.
-        if (!applyLockoutIfActive()) {
-          toast.error("Invalid PIN. Please try again.");
-        }
+        setShake(true);
+        setTimeout(() => setShake(false), SHAKE_MS);
+        applyLockoutIfActive();
         setIsLoading(false);
       }
     } catch (err) {
-      // A thrown error here is login-lockout.ts's own lockout rejection
-      // (checked before the PIN comparison) - show it as the persistent
-      // countdown in PinEntry, not just a toast that disappears in a few
-      // seconds and leaves no visible reason the Unlock button won't work.
-      if (applyLockoutIfActive()) {
-        setPin("");
-        setIsLoading(false);
-        return;
-      }
-      // Surface the real failure (network timeout during first-launch sync,
-      // DB not initialized, ...) instead of the old hardcoded "Database
-      // might not be initialized", which misdiagnosed every other cause.
+      setPin("");
+      setIsLoading(false);
+      if (applyLockoutIfActive()) return;
       console.error(err);
       toast.error(
         err instanceof Error ? err.message : "Login failed. Please try again.",
       );
-      setIsLoading(false);
     }
+  };
+
+  const handlePinChange = (value: string) => {
+    if (value.length > pin.length) setHasError(false);
+    setPin(value);
   };
 
   const handleLogin = (e: React.FormEvent) => {
@@ -165,9 +157,10 @@ export function LockScreen({
             key="pin"
             selectedUser={selectedUser}
             pin={pin}
-            setPin={setPin}
+            setPin={handlePinChange}
             isLoading={isLoading}
             hasError={hasError}
+            shake={shake}
             lockoutRemainingMs={lockoutRemainingMs}
             handleLogin={handleLogin}
             onAutoSubmit={(p) => void attemptLogin(p)}

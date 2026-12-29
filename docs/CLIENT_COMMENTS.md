@@ -7672,11 +7672,12 @@ v{APP_VERSION}
 
 ## line-components-auth-user-selection-tsx-L17
 
-`client/components/auth/user-selection.tsx:20`
+`client/lib/utils/recent-user-display.ts` (`avatarAccentFor`)
 
 Deterministic per-user accent so avatars aren't all the same flat primary
-tint. Cycles through a small curated set rather than hashing to anything
-unbounded, so the palette stays on-brand.
+tint. Hashes `user.id` into a small curated set (never anything unbounded,
+so the palette stays on-brand); it used to cycle by list index, which
+changed people's colours whenever the newest-first list reordered.
 
 ## line-components-auth-user-selection-tsx-L63
 
@@ -7697,7 +7698,7 @@ around so the description doesn't flash "undefined" mid-fade.
 
 ## line-components-auth-user-selection-tsx-L81
 
-`client/components/auth/user-selection.tsx:78`
+`client/lib/hooks/use-account-actions.ts` (`lockShortcut`)
 
 Determined client-side only (defaults to the Windows/Linux label on
 first render) to avoid a hydration mismatch: navigator isn't available

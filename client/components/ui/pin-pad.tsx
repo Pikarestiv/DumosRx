@@ -14,6 +14,11 @@ interface PinPadProps {
   onSubmit?: (value: string) => void;
 }
 
+const KEY_SIZE =
+  "size-14 [@media(max-height:700px)]:size-12 mx-auto rounded-full p-0";
+
+const keepInputFocus = (e: React.MouseEvent) => e.preventDefault();
+
 export function PinPad({
   value,
   onChange,
@@ -51,7 +56,7 @@ export function PinPad({
   return (
     <div
       className={cn(
-        "grid grid-cols-3 gap-2 sm:gap-4 max-w-[280px] mx-auto",
+        "grid grid-cols-3 gap-x-4 gap-y-2 sm:gap-y-3 [@media(max-height:700px)]:gap-y-1.5 max-w-[280px] mx-auto",
         className,
       )}
     >
@@ -65,12 +70,13 @@ export function PinPad({
             <Button
               key="delete"
               variant="ghost"
-              size="icon"
-              className="aspect-square h-auto w-full max-w-[64px] mx-auto rounded-full text-2xl hover:bg-muted/50 active:bg-muted"
+              size={null}
+              className={cn(KEY_SIZE, "hover:bg-muted/50 active:bg-muted")}
+              onMouseDown={keepInputFocus}
               onClick={handleDelete}
               type="button"
             >
-              <Delete className="h-10 w-10 text-muted-foreground" />
+              <Delete className="size-6 text-muted-foreground" />
               <span className="sr-only">Delete</span>
             </Button>
           );
@@ -80,7 +86,12 @@ export function PinPad({
           <Button
             key={btn}
             variant="ghost"
-            className="aspect-square h-auto w-full max-w-[64px] mx-auto rounded-full text-2xl font-normal hover:bg-muted/50 active:bg-muted shadow-sm border border-transparent hover:border-border/50"
+            size={null}
+            className={cn(
+              KEY_SIZE,
+              "text-2xl font-normal bg-card border border-muted-foreground/50 shadow-sm hover:bg-muted/50 active:bg-muted active:scale-95",
+            )}
+            onMouseDown={keepInputFocus}
             onClick={() => handlePress(btn)}
             type="button"
           >

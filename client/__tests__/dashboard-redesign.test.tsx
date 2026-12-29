@@ -179,6 +179,7 @@ describe("dashboard redesign", () => {
       "/inventory/catalog?status=sold_low_stock",
     ]);
     expect(within(region).getByText("Worth ₦40 at cost. Take it off the shelf.")).toBeTruthy();
+    expect(within(region).getByText("First: Vitamin C on 30/12/2026.")).toBeTruthy();
 
     const { getStockAttention } = await import("@/lib/db/queries/stock-attention");
     const lists = await getStockAttention(90);
@@ -243,11 +244,14 @@ describe("dashboard redesign", () => {
     expect(document.body.textContent).not.toMatch(/NaN|undefined|Infinity/);
   });
 
-  it("shows yesterday's full day before the first sale", async () => {
+  it("shows yesterday's full day, sales and profit, before the first sale", async () => {
     sale("y1", "owner", "cash", 1000, local(2026, 12, 28, 10));
+    line("ly1", "y1", "p-a", "Amoxil", 2, 500, 300);
     sale("y2", "owner", "cash", 600, local(2026, 12, 28, 20));
+    line("ly2", "y2", "p-b", "Panadol", 1, 600, 200);
     renderDashboard();
     await waitFor(() => expect(card("Sales today").textContent).toContain("Yesterday: ₦1,600"));
+    await waitFor(() => expect(card("Profit today").textContent).toBe("Profit today₦0Yesterday: ₦800"));
   });
 
   it("hides the decoration bars from screen readers and drops them once a figure reaches a million", async () => {

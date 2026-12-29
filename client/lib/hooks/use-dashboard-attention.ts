@@ -10,7 +10,8 @@ import { useStockAttention } from "@/lib/hooks/use-stock-attention";
 import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { queryKeys } from "@/lib/query-keys";
 import { formatMetricCurrency } from "@/lib/utils";
-import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
+import { formatDateSafe } from "@/lib/utils/date-utils";
+import { expiringFirstLine } from "@/lib/utils/needs-attention-text";
 
 export type AttentionKind = "expired" | "online" | "outOfStock" | "expiring" | "lowStock" | "parked";
 
@@ -104,12 +105,12 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
     });
     const expiring = attention.expiring;
     const n = expiring.products.length;
-    const first = expiring.nearestExpiry ? formatDateSafe(parseLocalDateOnly(expiring.nearestExpiry), "dd/MM/yyyy", "") : "";
+    const first = expiringFirstLine(expiring.nearestProduct && displayName(expiring.nearestProduct), expiring.nearestExpiry);
     rows.push({
       kind: "expiring",
       count: n,
       title: `${n} ${plural(n, "product has", "products have")} stock expiring within ${expiryDays} days`,
-      detail: first ? `The first expires on ${first}. ${namesLine(expiring.products, displayName)}` : namesLine(expiring.products, displayName),
+      detail: first ?? namesLine(expiring.products, displayName),
       action: "See list",
       href: "/inventory/catalog?status=expiring_soon",
     });

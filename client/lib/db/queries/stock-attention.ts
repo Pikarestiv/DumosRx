@@ -13,7 +13,7 @@ export interface AttentionProduct {
 
 export interface StockAttention {
   expired: { products: AttentionProduct[]; batchCount: number; value: number };
-  expiring: { products: AttentionProduct[]; batchCount: number; nearestExpiry: string | null };
+  expiring: { products: AttentionProduct[]; batchCount: number; nearestExpiry: string | null; nearestProduct: string | null };
   outOfStock: { products: AttentionProduct[] };
   lowStock: { products: AttentionProduct[] };
 }
@@ -76,7 +76,7 @@ export async function getStockAttention(expiryDays: number = DEFAULT_EXPIRY_WARN
 function buildStockAttention(rows: AttentionRow[]): StockAttention {
   const result: StockAttention = {
     expired: { products: [], batchCount: 0, value: 0 },
-    expiring: { products: [], batchCount: 0, nearestExpiry: null },
+    expiring: { products: [], batchCount: 0, nearestExpiry: null, nearestProduct: null },
     outOfStock: { products: [] },
     lowStock: { products: [] },
   };
@@ -94,6 +94,7 @@ function buildStockAttention(rows: AttentionRow[]): StockAttention {
       result.expiring.batchCount += expiring;
       if (row.nearest_expiry && (!result.expiring.nearestExpiry || row.nearest_expiry < result.expiring.nearestExpiry)) {
         result.expiring.nearestExpiry = row.nearest_expiry;
+        result.expiring.nearestProduct = row.name;
       }
     }
     if (row.watched !== 1) continue;

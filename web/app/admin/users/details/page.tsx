@@ -1,57 +1,26 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ShieldAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
-import { UserProfilePanel } from "@/components/admin/users/user-profile-panel";
-import { useAdminUsers } from "@/lib/api/admin-hooks";
+import { adminUserDetailPath } from "@/lib/admin-routes";
 
-function UserDetailsContent() {
+function RedirectToPanel() {
   const router = useRouter();
-  const userId = useSearchParams()?.get("id") ?? null;
-  const { data, isLoading, isError, refetch } = useAdminUsers(1, userId ?? "");
-  const user = userId ? (data?.data.find((candidate) => candidate.id === userId) ?? null) : null;
+  const searchParams = useSearchParams();
+  const [id] = useState(() => searchParams?.get("id") ?? null);
 
-  const backToUsers = (
-    <Button variant="ghost" className="font-bold -ml-3 text-slate-500" onClick={() => router.push("/admin/users/")}>
-      <ArrowLeft className="h-4 w-4 mr-2" />
-      Users
-    </Button>
-  );
+  useEffect(() => {
+    router.replace(id ? adminUserDetailPath(id) : "/admin/users/");
+  }, [id, router]);
 
-  if (userId && isLoading) return <AdminSkeleton />;
-
-  if (!userId || isError || !user) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24 gap-4">
-        <ShieldAlert className="h-10 w-10 text-rose-500" />
-        <p className="font-bold text-rose-500">{isError ? "Could not load this user." : "No user was found."}</p>
-        <div className="flex gap-2">
-          {backToUsers}
-          {isError ? (
-            <Button variant="outline" onClick={() => void refetch()}>
-              Retry
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6 max-w-3xl">
-      {backToUsers}
-      <UserProfilePanel user={user} />
-    </div>
-  );
+  return <AdminSkeleton />;
 }
 
-export default function UserDetailsPage() {
+export default function UserDetailsRedirect() {
   return (
     <Suspense fallback={<AdminSkeleton />}>
-      <UserDetailsContent />
+      <RedirectToPanel />
     </Suspense>
   );
 }

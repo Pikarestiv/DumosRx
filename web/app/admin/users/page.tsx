@@ -11,6 +11,7 @@ import { OwnerListTable } from "@/components/admin/users/owner-list-table";
 import { OwnerListToolbar } from "@/components/admin/users/owner-list-toolbar";
 import { UserDialogHost, type UserDialogTarget } from "@/components/admin/users/user-dialog-host";
 import { UserPagination } from "@/components/admin/users/user-pagination";
+import { UserPanel } from "@/components/admin/users/user-panel";
 import { UsersHeader } from "@/components/admin/users/users-header";
 import { UsersTabs } from "@/components/admin/users/users-tabs";
 import { useUserPermissions } from "@/hooks/use-user-menu-items";
@@ -103,6 +104,7 @@ function UsersDirectory() {
         </div>
       </UsersTabs>
 
+      <UserPanel userId={state.user} onClose={() => update({ user: null })} onDialog={openDialog} />
       <UserDialogHost target={target} onClose={() => setTarget(null)} />
       <BulkNotifyDialog
         isOpen={messagingAll}

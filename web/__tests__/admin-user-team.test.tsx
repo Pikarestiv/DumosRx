@@ -114,6 +114,7 @@ describe("Your team", () => {
     const panel = await openTeamPanel(sadiq);
     await userEvent.click(panel.getByRole("button", { name: "Manage permissions" }));
     expect(await panel.findByRole("button", { name: /cancel/i })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Sadiq Bello's permissions" })).toBeInTheDocument();
   });
 
   it("hides Manage permissions on another super admin", async () => {

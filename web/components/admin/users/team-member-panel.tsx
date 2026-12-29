@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { InfoRow, SectionCard } from "@/components/admin/stores/details/store-page-primitives";
 import { StoreStatusChip } from "@/components/admin/stores/list/store-status-chip";
 import { usePlatformRoleOptions } from "@/hooks/use-platform-role-options";
@@ -60,6 +61,8 @@ export function TeamMemberPanel({ user, onDialog }: { user: AdminUserDetail; onD
   if (managing) {
     return (
       <div className="p-5 sm:p-8">
+        <SheetTitle className="mb-4 pr-10 text-2xl font-bold text-slate-900 dark:text-white">{user.name}&apos;s permissions</SheetTitle>
+        <SheetDescription className="sr-only">Grant or revoke single permissions on top of their role.</SheetDescription>
         <UserPermissionOverridesForm user={user} onCancel={() => setManaging(false)} onSaved={() => { toast.success("Permission overrides updated"); setManaging(false); }} />
       </div>
     );

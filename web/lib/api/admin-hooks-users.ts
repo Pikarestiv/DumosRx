@@ -152,17 +152,6 @@ export const useReactivateUserMutation = () => {
   });
 };
 
-export const useDeleteUserMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => webApiClient.request<unknown>(`admin/users/${id}`, { method: "DELETE" }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
-    },
-  });
-};
-
 export const useCreatePlatformAdminMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({

@@ -170,6 +170,8 @@ describe("Platform users: store owners list", () => {
     const dialog = within(await screen.findByRole("dialog"));
     await userEvent.type(dialog.getByPlaceholderText("Enter your message here..."), "Please sign in");
     await userEvent.click(dialog.getByRole("button", { name: "Send to All" }));
+    expect(dialog.getByText(/Sending to: store owners, matching "zob", not signed in for 30 days\./)).toBeInTheDocument();
+    expect(dialog.queryByText(/stale_30d/)).not.toBeInTheDocument();
     await userEvent.click(dialog.getByRole("button", { name: "Yes, Send to 9 Users" }));
 
     await waitFor(() =>

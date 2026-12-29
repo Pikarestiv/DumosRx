@@ -1691,7 +1691,7 @@ URL). `checkHasPermission` (from `use-admin-auth-store.ts`) already returns
   reaches store owners, so an admin picked there would silently receive nothing.
 - **Confirm/compose dialogs opened by a gated button don't need their own
   internal permission check** — `reset-password-dialog.tsx`,
-  `deactivate-user-dialog.tsx`, `send-notification-dialog.tsx`,
+  `user-dialog-host.tsx`'s turn-off confirm, `send-notification-dialog.tsx`,
   `store-dialogs.tsx`'s `SuspendStoreDialog`, etc. have no independent entry
   point, so gating lives entirely at the trigger that opens them.
 - **`reset-password-dialog.tsx` sends a reset link; it never shows a password
@@ -1812,7 +1812,15 @@ confirmation (`confirm-super-admin-dialog.tsx`). "Send invite" posts **without a
 password**; the server emails the 60-minute reset link with `&next=admin` (DEC-081).
 `invited: false` toasts "Account made, but the email didn't send. Use Reset password to
 send it again." `app/reset-password/page.tsx` sends a reset to `/admin/login` only when
-`next` is the literal `admin`, so the link cannot redirect anywhere else.
+`next` is the literal `admin`, so the link cannot redirect anywhere else. Add to team needs
+a phase 10 server: an older one still requires `password` and answers 422 "The password
+field is required.", which is toasted (web and server deploy together).
+
+**Message all owners** (`bulk-notify-dialog.tsx`) is two clicks, because it reaches
+every matching account by in-app notification and email; the confirm names the
+filters in words ("store owners, not signed in for 30 days") and quotes the list's
+`meta.total`, which the server's bulk notify matches exactly. The button waits while the
+list is still showing the previous filter's results.
 
 **"Export" on Stores and "Export all matching (N)" on Platform Users (A-505)** is
 super admin only (hidden otherwise) and exports every row matching the current

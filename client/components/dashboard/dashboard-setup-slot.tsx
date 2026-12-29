@@ -6,6 +6,7 @@ import { useOutstandingBackorders } from "@/lib/hooks/use-outstanding-backorders
 import { useStockBatchStats } from "@/lib/hooks/use-stock-batch-stats";
 import { queryKeys } from "@/lib/query-keys";
 import { DashboardActionCenter } from "./dashboard-action-center";
+import { DashboardSetupCard } from "./dashboard-setup-card";
 
 export function DashboardSetupSlot() {
   const { missingExpiryCount } = useStockBatchStats();
@@ -16,14 +17,17 @@ export function DashboardSetupSlot() {
   const owed = useOutstandingBackorders();
 
   return (
-    <DashboardActionCenter
-      expiringCount={0}
-      lowStockCount={0}
-      missingExpiryCount={missingExpiryCount}
-      oversoldCount={oversold?.length ?? 0}
-      oversoldProduct={oversold?.[0]?.product}
-      owedCount={owed.length}
-      owedProduct={owed[0]?.productName}
-    />
+    <>
+      <DashboardSetupCard />
+      <DashboardActionCenter
+        expiringCount={0}
+        lowStockCount={0}
+        missingExpiryCount={missingExpiryCount}
+        oversoldCount={oversold?.length ?? 0}
+        oversoldProduct={oversold?.[0]?.product}
+        owedCount={owed.length}
+        owedProduct={owed[0]?.productName}
+      />
+    </>
   );
 }

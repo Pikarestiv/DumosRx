@@ -3,18 +3,18 @@ import type { DidYouKnowTipDefinition } from "./did-you-know-tips";
 export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
   {
     id: "daily-close-reconcile",
-    title: "Reconcile your cash drawer with Daily Close",
+    title: "Reconcile your cash drawer with Daily close",
     description:
-      "Daily Close opens on today: total sales before refunds, refunds beside them, and sales after refunds. Tap any number to see what's behind it.",
+      "Daily close shows today's sales, the refunds beside them and sales after refunds. Tap a number to see what's behind it.",
     permission: "run_daily_close",
     href: "/reports?tab=daily_close",
-    actionLabel: "Open Daily Close",
+    actionLabel: "Open Daily close",
   },
   {
     id: "reports-filters-per-report",
     title: "Each report keeps its own filters",
     description:
-      "Pick a report from the grouped list to see its totals on screen. Sales reports filter by period, staff and payment method; stock and customer reports show what's on hand now.",
+      "Sales reports filter by period, staff and payment method. Stock and customer reports show what's on hand now.",
     permission: "view_reports",
     href: "/reports?tab=reports",
     actionLabel: "Open Reports",
@@ -24,7 +24,7 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "analytics-how-customers-paid",
     title: "See how customers paid, split sales included",
     description:
-      "Analytics shows sales by cash, POS, transfer and credit for any period. A split sale counts under each method it used, and filtering a report by Cash counts only the cash part. Every Analytics tab has its own Print / Export menu, and branch owners get a Branches tab.",
+      "Analytics splits sales by cash, POS, transfer and credit. A split sale counts under each method it used.",
     permission: "view_reports",
     href: "/reports?tab=analytics",
     actionLabel: "Open Analytics",
@@ -34,7 +34,7 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "my-day-staff-close",
     title: "See your own day and send it to the owner",
     description:
-      "My day shows only your sales, what you took by cash, transfer, POS and credit, and the cash to hand in. Send it to the owner on WhatsApp in one tap.",
+      "My day shows your own sales, how they were paid and the cash to hand in. Send it to the owner on WhatsApp in one tap.",
     permission: "process_sales",
     href: "/my-day",
     actionLabel: "Open My day",

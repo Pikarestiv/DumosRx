@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { getActiveStoreId } from "@/lib/db/core";
 import { PRICE_ADJUSTMENT_COLUMNS_SQL } from "@/lib/db/queries/price-adjustment-sql";
+import { SALE_FIRST_LINE_NAME_SQL, SALE_FIRST_LINE_QTY_SQL, SALE_LINE_COUNT_SQL } from "@/lib/db/queries/sale-line-summary-sql";
 import type { DashboardActivity } from "@/lib/types/dashboard-activity";
 import type { SaleWithDetails } from "@/lib/types/sale";
 import type { StockMovementHistoryRow } from "@/lib/types/stock-movement";
@@ -26,7 +27,9 @@ export async function getDashboardOverviewData(viewerId?: string) {
     recentProducts,
   ] = await Promise.all([
     query<SaleWithDetails>(
-      `SELECT s.*, TRIM(u.first_name || ' ' || u.last_name) as cashier_name, ${PRICE_ADJUSTMENT_COLUMNS_SQL}
+      `SELECT s.*, TRIM(u.first_name || ' ' || u.last_name) as cashier_name, ${PRICE_ADJUSTMENT_COLUMNS_SQL},
+         ${SALE_FIRST_LINE_NAME_SQL} as first_item_name, ${SALE_FIRST_LINE_QTY_SQL} as first_item_quantity,
+         ${SALE_LINE_COUNT_SQL} as item_count
        FROM sales s
        LEFT JOIN users u ON u.id = s.user_id
        WHERE s._deleted = 0${viewerId ? " AND s.user_id = ?" : ""}${storeId ? " AND s.store_id = ?" : ""}
@@ -37,9 +40,10 @@ export async function getDashboardOverviewData(viewerId?: string) {
     // Excludes movements already represented by their own richer feed entry below (a sale's stock deduction, a PO's receipt, a return's restock);…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-reports-ts-L186
     query<StockMovementHistoryRow>(
-      `SELECT sm.*, TRIM(u.first_name || ' ' || u.last_name) as performed_by_name
+      `SELECT sm.*, TRIM(u.first_name || ' ' || u.last_name) as performed_by_name, pr.name as product_name
        FROM stock_movements sm
        LEFT JOIN users u ON u.id = sm.performed_by
+       LEFT JOIN products pr ON pr.id = sm.product_id
        WHERE sm._deleted = 0
          AND (sm.reference_type IS NULL OR sm.reference_type NOT IN ('sale', 'purchase_order', 'return', 'oversell'))
          AND sm.movement_type NOT IN ${HIDDEN_MOVEMENT_TYPES_SQL}
@@ -56,18 +60,27 @@ export async function getDashboardOverviewData(viewerId?: string) {
       created_at: string;
       transaction_number?: string;
     }>(
-      `SELECT r.*, s.transaction_number
+      `SELECT r.*, s.transaction_number, s.payment_method as sale_payment_method,
+         TRIM(u.first_name || ' ' || u.last_name) as cashier_name,
+         (SELECT COALESCE(si.product_name, pr.name) FROM return_items ri
+            LEFT JOIN sale_items si ON si.id = ri.sale_item_id LEFT JOIN products pr ON pr.id = ri.product_id
+            WHERE ri.return_id = r.id AND (ri._deleted = 0 OR ri._deleted IS NULL) ORDER BY ri.rowid LIMIT 1) as first_item_name,
+         (SELECT ri.quantity FROM return_items ri
+            WHERE ri.return_id = r.id AND (ri._deleted = 0 OR ri._deleted IS NULL) ORDER BY ri.rowid LIMIT 1) as first_item_quantity,
+         (SELECT COUNT(*) FROM return_items ri WHERE ri.return_id = r.id AND (ri._deleted = 0 OR ri._deleted IS NULL)) as item_count
        FROM returns r
        LEFT JOIN sales s ON s.id = r.sale_id
+       LEFT JOIN users u ON u.id = r.user_id
        WHERE r._deleted = 0${viewerId ? " AND r.user_id = ?" : ""}${storeId ? " AND r.store_id = ?" : ""}
        ORDER BY r.created_at DESC LIMIT 5`,
       [...(viewerId ? [viewerId] : []), ...(storeId ? [storeId] : [])],
     ),
 
     query<PurchaseOrder>(
-      `SELECT po.*, TRIM(u.first_name || ' ' || u.last_name) as ordered_by_name
+      `SELECT po.*, TRIM(u.first_name || ' ' || u.last_name) as ordered_by_name, sup.name as supplier_name
        FROM purchase_orders po
        LEFT JOIN users u ON u.id = po.ordered_by
+       LEFT JOIN suppliers sup ON sup.id = po.supplier_id
        WHERE po._deleted = 0${viewerId ? " AND po.ordered_by = ?" : ""}${storeId ? " AND po.store_id = ?" : ""}
        ORDER BY po.created_at DESC LIMIT 5`,
       [...(viewerId ? [viewerId] : []), ...(storeId ? [storeId] : [])],

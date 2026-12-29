@@ -9,7 +9,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "sell-beyond-stock",
     title: "Sell incoming deliveries before paperwork finishes",
     description:
-      "Switch on 'Allow sales beyond recorded stock' in Settings > Checkout to sell newly arrived cartons now and auto-settle costs on PO receipt.",
+      "Turn on 'Allow sales beyond recorded stock' in Settings > Checkout to sell new cartons now. Costs settle on receipt.",
     permission: "manage_store_settings",
     href: "/settings/checkout",
     actionLabel: "Open Checkout",
@@ -18,7 +18,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "blind-cycle-count",
     title: "Run Blind Counts & Scan-to-Jump in Stock Audits",
     description:
-      "Cycle Count opens cached stock immediately while syncing in the background. Toggle Blind Count to hide system figures and scan to jump rows.",
+      "Cycle Count opens at once from saved stock. Turn on Blind Count to hide system figures, and scan to jump to a row.",
     permission: "perform_stock_audit",
     href: "/inventory/overview",
     actionLabel: "Open Inventory",
@@ -28,7 +28,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "track-devices-by-imei",
     title: "Sell phones and gadgets by IMEI or serial",
     description:
-      "Set Track each unit on a product, register each device's IMEI or serial when it arrives, then scan it at the till. The receipt prints the number, and Inventory > Find IMEI / serial shows any device's history.",
+      "Turn on Track each unit, record each IMEI or serial on arrival, then scan it at the till. The receipt prints it.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "View Catalog",
@@ -37,7 +37,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "multi-location-shelves",
     title: "Track products stored across multiple shelves",
     description:
-      "List comma-separated locations on a product (e.g. Shelf A2, Back Store, Fridge 1) and filter by each location during Cycle Count.",
+      "List a product's locations, like Shelf A2, Back Store, Fridge 1, then filter by each one during Cycle Count.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "View Catalog",
@@ -46,7 +46,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "batch-cost-expiry-edit",
     title: "Fix batch cost, lot, or expiry typos in place",
     description:
-      "Click a product's cost breakdown or Cycle Count price pencil to correct batch cost, expiry, or lot number with a full audit log. Edits save immediately, even mid-count.",
+      "Tap a product's cost breakdown or the Cycle Count pencil to correct cost, expiry or lot. Every edit is logged.",
     permission: ["edit_batch_details", "view_cost_fields"],
     href: "/inventory/catalog",
     actionLabel: "View Catalog",
@@ -55,7 +55,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "batch-recall-traceability",
     title: "Trace any batch or lot number to customers",
     description:
-      "Use Batch Recall Lookup to see remaining shelf units to quarantine alongside every customer, receipt, and prescription for that lot.",
+      "Batch Recall Lookup shows the units left on the shelf and every customer, receipt and prescription for that lot.",
     permission: "view_sales_history",
     href: "/inventory/overview",
     actionLabel: "Inspect Stock",
@@ -74,7 +74,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "barcode-labels-print",
     title: "Print barcode stickers on thermal rolls or A4 sheets",
     description:
-      "Print 50x25mm roll labels or pack 24-per-page A4 sticker sheets with a custom start position so partly used sheets aren't wasted.",
+      "Print 50x25mm roll labels or 24-per-page A4 sheets, starting where a used sheet left off.",
     permission: "print_product_labels",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
@@ -83,7 +83,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "product-images-pos",
     title: "Add product photos for POS tiles & your webstore",
     description:
-      "Upload or snap a photo on any product's Details panel so cashiers spot items faster at the counter and online shoppers see real pictures.",
+      "Add a photo on a product's Details panel so cashiers spot it faster and online shoppers see the real thing.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "View Catalog",
@@ -92,7 +92,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "gs1-datamatrix-scan",
     title: "Scan GS1 2D medicine codes for instant lot & expiry",
     description:
-      "Scanning a GS1 DataMatrix pack in PO Receiving fills both batch number and expiry date automatically, and scanning into Add Product looks up the details on its own.",
+      "Scan a GS1 DataMatrix pack when receiving and the batch number and expiry date fill in by themselves.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
@@ -101,7 +101,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "bulk-import-catalog",
     title: "Preview and audit spreadsheet imports before saving",
     description:
-      "Upload Excel or CSV files from Product Actions; DumosRx auto-maps columns (including Expiry Date, Size / Strength, Shelf / Location, and Batch / Lot Number), previews every create, update, batch, and conflict, lets you download CSV reports, and records Import History so untouched runs can be undone once every till has synced.",
+      "Upload Excel or CSV from Product Actions. DumosRx maps the columns and previews every change before saving.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
@@ -120,7 +120,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "po-autosave-close-short",
     title: "Autosaving POs, Close Short & Void Receipt",
     description:
-      "Purchase Orders autosave from the first item, let you close partial deliveries short, or void an accidental receipt before stock sells.",
+      "Purchase orders save as you go. Close a part delivery short, or void a receipt made by mistake before stock sells.",
     permission: "manage_purchase_orders",
     href: "/procurement",
     actionLabel: "Open Procurement",
@@ -130,7 +130,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "inter-branch-transfers",
     title: "Rebalance & transfer stock between branches",
     description:
-      "Move surplus or near-expiry stock from a sibling branch instead of over-ordering, or let cashiers borrow stock during a rush.",
+      "Move surplus or near-expiry stock from another branch instead of ordering more.",
     permission: "request_stock_transfers",
     href: "/inventory/overview",
     actionLabel: "View Inventory",
@@ -140,7 +140,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "nafdac-greenbook-prefill",
     title: "Fill in drug details from the NAFDAC Greenbook",
     description:
-      "Type a product name, NAFDAC number or barcode in the Name box when adding a product, pick a match, and the empty fields fill in offline, with Undo if it picked the wrong one.",
+      "Type a name, NAFDAC number or barcode when adding a product, pick a match, and the empty fields fill in offline.",
     permission: "manage_products",
     pharmacyOnly: true,
     href: "/inventory/catalog",
@@ -150,7 +150,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "prescriptions-refills",
     title: "Track prescriptions and chronic refill reminders",
     description:
-      "Verify prescriptions, hand off locked carts to POS for dispensing, and get alerted when chronic patients are due for refills.",
+      "Verify prescriptions, send them to POS for dispensing, and get a reminder when a chronic patient is due a refill.",
     permission: "manage_prescriptions",
     pharmacyOnly: true,
     href: "/prescriptions",
@@ -179,7 +179,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "expense-amortization",
     title: "Spread prepaid rent or bulk bills across months",
     description:
-      "Set 'Spread over how many months?' when logging lump expenses so monthly Profit & Loss reports reflect true monthly costs.",
+      "Set 'Spread over how many months?' on a lump expense so each month's Profit & Loss shows its true cost.",
     permission: "record_expenses",
     href: "/expenses",
     actionLabel: "Open Expenses",
@@ -189,7 +189,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "offline-ai-assistant",
     title: "Ask the In-App Assistant — 100% offline",
     description:
-      "Ask 'what's low on stock?', 'total sales yesterday', or 'how do I run daily close?' from the header assistant without internet or API keys.",
+      "Ask 'what's low on stock?' or 'total sales yesterday' from the header assistant. No internet needed.",
     permission: "view_dashboard",
     action: "open-assistant",
     actionLabel: "Ask the Assistant",
@@ -199,7 +199,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "business-profile-checklist",
     title: "See what your business profile is still missing",
     description:
-      "Business info counts what is filled in, from logo and address to business registration number and TIN, and Complete profile jumps straight to the first gap. The dashboard checklist counts the same items.",
+      "Business info counts what's filled in, from logo to TIN, and Complete profile jumps to the first gap.",
     permission: "manage_store_settings",
     href: "/settings/business-info",
     actionLabel: "Business info",
@@ -208,7 +208,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "custom-receipts-a4",
     title: "Print thermal roll receipts or A4 Tax Invoices",
     description:
-      "Pick an 80 mm roll or A4 paper for each device under Settings > Receipts > Paper width, and use the Print button's arrow for a one-off switch.",
+      "Pick 80 mm roll or A4 paper per device in Settings > Receipts. The Print button's arrow switches for one print.",
     permission: "manage_store_settings",
     href: "/settings/receipts",
     actionLabel: "Open Receipts",
@@ -217,7 +217,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "instant-till-relink",
     title: "Link a device in seconds with a single-use code",
     description:
-      "The account owner presses Link a new device in Settings > Security for an 8-character code, so a new or wiped counter device reconnects without sharing passwords.",
+      "The owner taps Link a new device in Settings > Security for a one-time code. No passwords shared.",
     permission: "manage_staff",
     href: "/settings/security",
     actionLabel: "Open Security",
@@ -226,7 +226,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "custom-permission-groups",
     title: "Tailor custom roles for your staff",
     description:
-      "Hide exact stock counts or cost margins from front-desk staff while letting managers audit shelves and receive deliveries.",
+      "Hide stock counts or cost margins from front-desk staff while managers still audit shelves and receive deliveries.",
     permission: "manage_roles_permissions",
     href: "/settings/roles",
     actionLabel: "Open Roles",
@@ -236,7 +236,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "online-storefront",
     title: "Publish live inventory to your online store",
     description:
-      "List products online at your own your-store.dumosrx.com address, customize your storefront theme, accept service bookings, and fulfill web orders straight from POS.",
+      "List products at your own your-store.dumosrx.com address, take service bookings and fulfil web orders from POS.",
     permission: "manage_online_store",
     href: "/settings/online-store",
     actionLabel: "Open Online store",
@@ -246,7 +246,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "mark-item-unavailable",
     title: "Pause a not-counted item as Sold out right on POS",
     description:
-      "Mark a not-counted item unavailable (Sold out in restaurants) straight from its POS tile when prep runs out, keeping it visible online as Temporarily unavailable until you restore it. Items counted in stock have no such button: a count that looks wrong is fixed with a stock adjustment.",
+      "Mark a not-counted item Sold out from its POS tile when prep runs out. Online it shows as Temporarily unavailable.",
     permission: "process_sales",
     href: "/pos",
     actionLabel: "Open POS",
@@ -255,7 +255,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "restaurant-made-to-order-items",
     title: "Set up items you do not count in stock",
     description:
-      "In any non-pharmacy store, choose the not-counted option under Stock, worded Not counted, Made to order in Fashion or Made fresh in Restaurants (restaurants start there), add an optional estimated cost to see the profit per sale, and group sizes into one online dish card with a size choice and one online slot (type the dish name in 'A size of which menu item?' on every size; existing names are suggested).",
+      "Choose Not counted under Stock for made-to-order items, and add an estimated cost to see each sale's profit.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
@@ -264,7 +264,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "restaurant-linked-addons",
     title: "Attach extras & toppings to menu dishes with Linked add-ons",
     description:
-      "Add extras as an Add-on, then link them to dishes with an optional price on each dish, create a new add-on without leaving the form, or apply one setup across a whole menu section.",
+      "Create extras as Add-ons, then link them to dishes, with an optional price per dish or across a whole menu section.",
     permission: "manage_products",
     href: "/inventory/catalog",
     actionLabel: "Open Catalog",
@@ -273,7 +273,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "lock-on-demand",
     title: "Lock the till when you step away",
     description:
-      "Open the account menu and choose Lock to return to the PIN screen without signing out. On a keyboard, Ctrl+L (⌘L on Mac) does the same.",
+      "Choose Lock in the account menu to return to the PIN screen without signing out. Ctrl+L (⌘L on Mac) works too.",
     permission: "process_sales",
   },
   {

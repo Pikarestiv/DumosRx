@@ -31,7 +31,7 @@ function showTip(title: string) {
   render(<DidYouKnowCard />);
   for (let i = 0; i < DID_YOU_KNOW_TIPS.length; i += 1) {
     if (screen.getByRole("heading", { level: 2 }).textContent === title) return;
-    fireEvent.click(screen.getByRole("button", { name: "Next feature tip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next tip" }));
   }
   throw new Error(`Tip "${title}" never showed`);
 }
@@ -48,7 +48,7 @@ const hrefTip = tipById("custom-receipts-a4");
 describe("Did you know card actions", () => {
   beforeEach(() => {
     cleanup();
-    sessionStorage.clear();
+    localStorage.clear();
     pushMock.mockClear();
     store.tier = "pro";
     act(() => useAssistantPanel.getState().close());

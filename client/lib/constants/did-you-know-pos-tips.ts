@@ -5,7 +5,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-barcode-anywhere",
     title: "Scan barcodes from anywhere on the POS screen",
     description:
-      "A USB or Bluetooth scanner works anywhere on POS without clicking the search bar first, and supports product barcodes, batch numbers, and GS1 2D packs.",
+      "A USB or Bluetooth scanner works anywhere on POS without tapping search. It reads barcodes, batch numbers and GS1 codes.",
     permission: "process_sales",
     href: "/pos",
     actionLabel: "Open POS",
@@ -14,7 +14,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-camera-scan-mode",
     title: "Scan a whole basket with your phone camera",
     description:
-      "Tap Scan on POS to open scan mode: the camera stays open, every scan beeps and shows what was added with an Undo, and the cart and Checkout sit right underneath. A USB or Bluetooth scanner works in scan mode too, and staff who manage products can link a new barcode to a product on the spot.",
+      "Every scan beeps and shows what was added, with an Undo. The cart and Checkout stay right underneath.",
     permission: "process_sales",
     href: "/pos?action=scan",
     actionLabel: "Open scan mode",
@@ -23,7 +23,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-split-payments",
     title: "Accept Split Payments on a single receipt",
     description:
-      "Mix Cash, Card, Bank Transfer, and Credit on one checkout with automatic change calculation and destination account tracking.",
+      "Mix cash, card, transfer and credit on one checkout. The change and the receiving account are worked out for you.",
     permission: "process_sales",
     href: "/pos",
     actionLabel: "Try in POS",
@@ -32,7 +32,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "hold-resume-sales",
     title: "Park a cart on Hold and serve the next customer",
     description:
-      "Hold an in-progress checkout in one tap when a shopper steps aside, then resume it later with every item and price intact.",
+      "Hold a checkout in one tap when a shopper steps aside, then resume it later with every item and price intact.",
     permission: "hold_sales",
     href: "/pos",
     actionLabel: "Open POS",
@@ -51,7 +51,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "customer-requested-products",
     title: "Attach customer contacts to Requested Products",
     description:
-      "Log out-of-stock requests from POS with the shopper's name, phone, and deposit note so staff get alerted to call them on PO arrival.",
+      "Log an out-of-stock request with the shopper's name and phone, so staff know to call when the order arrives.",
     permission: "process_sales",
     href: "/pos",
     actionLabel: "Go to POS",
@@ -60,7 +60,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-spot-sourcing",
     title: "Source out-of-stock items on the spot at POS",
     description:
-      "Tap an out-of-stock tile to record an external neighbour purchase with exact buying cost so profit and Daily Close cash stay accurate.",
+      "Tap an out-of-stock tile to record a neighbour purchase at its real cost, so profit and Daily close cash stay right.",
     permission: "process_sales",
     href: "/pos",
     actionLabel: "Open POS",
@@ -78,7 +78,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-reseller-markups",
     title: "Track Reseller Sales and Store Markups",
     description:
-      "Mark up a cart for an independent reseller with automatic commission tracking, or claim the markup straight into store revenue.",
+      "Mark up a cart for a reseller and track their commission, or keep the markup as store revenue.",
     permission: ["process_sales", "override_price"],
     href: "/pos",
     actionLabel: "Open POS",
@@ -88,7 +88,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-returns-disposition",
     title: "Split returns between Restock and Damaged Goods",
     description:
-      "On a customer refund, return sound units back to their original FEFO batches while writing off opened or damaged units separately.",
+      "On a refund, put sound units back on their original batches and write off opened or damaged ones separately.",
     permission: "void_refund_sales",
     href: "/pos?tab=history",
     actionLabel: "View Sales History",
@@ -97,7 +97,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-online-orders-claim",
     title: "Fulfil online orders once, from any till",
     description:
-      "New storefront orders pop up with a chime and a count on the Online Orders button in POS. Fulfilling holds the order, and any phone you scan for it, while you pack, and the sale is recorded only after the cloud confirms, so two tills can't fulfil the same order.",
+      "New online orders chime in POS. A sale is recorded only after the cloud confirms, so two tills can't fulfil one order.",
     permission: "process_sales",
     href: "/pos?panel=online-orders",
     actionLabel: "Open Online Orders",
@@ -107,7 +107,7 @@ export const POS_TIPS: readonly DidYouKnowTipDefinition[] = [
     id: "pos-calculator",
     title: "Work out sums right on the till",
     description:
-      "Tap the calculator icon in the POS header or checkout (Alt + C on a computer). Drop in the cart total, take 10% off, copy the answer. It never changes the sale and works offline.",
+      "Tap the calculator in the POS header or checkout (Alt + C). It never changes the sale and works offline.",
     permission: "process_sales",
     href: "/pos",
     actionLabel: "Open POS",

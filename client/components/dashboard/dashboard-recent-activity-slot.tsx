@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useDashboardOverview } from "@/lib/hooks/use-dashboard-overview";
-import { DashboardRecentActivity } from "./dashboard-recent-activity";
+import { DashboardActivityCard } from "./dashboard-activity-card";
 import { TransactionDetailsDialog } from "@/components/pos/transaction-details-dialog";
 import { ExpenseDetailsDialog } from "./modals/expense-details-dialog";
 import { ProcurementDetailsDialog } from "./modals/procurement-details-dialog";
@@ -16,7 +16,7 @@ import type { StockMovementHistoryRow } from "@/lib/types/stock-movement";
 import type { ActivityFeedItem } from "@/lib/types/dashboard-activity";
 
 export function DashboardRecentActivitySlot() {
-  const { storeProfile, selectedActivity, setSelectedActivity, activities, getActivityColor } = useDashboardOverview();
+  const { storeProfile, selectedActivity, setSelectedActivity } = useDashboardOverview();
   const router = useRouter();
   const currencyCode = storeProfile?.currency;
   const close = (open: boolean) => !open && setSelectedActivity(null);
@@ -33,7 +33,7 @@ export function DashboardRecentActivitySlot() {
 
   return (
     <>
-      <DashboardRecentActivity activities={activities} getActivityColor={getActivityColor} onActivityClick={handleActivityClick} />
+      <DashboardActivityCard onActivityClick={handleActivityClick} />
       <TransactionDetailsDialog sale={raw<SaleWithDetails>("sale")} open={selectedActivity?.type === "sale"} onOpenChange={close} currencyCode={currencyCode} />
       <ExpenseDetailsDialog expense={raw<Expense>("expense")} open={selectedActivity?.type === "expense"} onOpenChange={close} currencyCode={currencyCode} />
       <ProcurementDetailsDialog po={raw<PurchaseOrder>("purchase_order")} open={selectedActivity?.type === "purchase_order"} onOpenChange={close} currencyCode={currencyCode} />

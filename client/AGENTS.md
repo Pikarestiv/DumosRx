@@ -6328,6 +6328,22 @@ Yesterday's full-day profit (`profit.yesterday`) is a second
 of it loads. With `showProfit` it is also the whole-day yesterday read (its
 sales read is the same query as `withItems: false`), so yesterday is read once.
 
+The Profit card's percentage (`profit.margin`, DEC-090) is
+`profitMargin(totalProfit, costedNetSales)` from `lib/utils/sale-line-profit.ts`:
+`costedNetSales` is `useDailyCloseData`'s gross − refunds − tax − sales of
+uncosted items, the same revenue base `profitIsKnown` checks and the profit
+line subtracts, so the percentage is over the money the profit was earned on.
+It is `null` (no line shown) when profit is unknown or that base is ≤ 0.
+`profitMarginLabel` reads "N% of net sales" when the day had refunds and
+"N% of sales" when it had none; the line carries `PROFIT_MARGIN_FORMULA` as a
+`title` and as screen-reader text. The Analytics Profit & loss tab
+(`profitKpis` in `components/analytics/tab-kpis.ts`) uses the same two helpers
+over `netSales − uncostedRevenue` (its `netSales` is already after VAT and
+refunds), so both say the same for the same period. The monthly P&L report's
+"Margin %" (`lib/db/queries/reports.ts`) and the assistant's finance answer
+were already net profit over revenue after refunds and VAT minus uncosted
+sales, so they are unchanged (they show "0%" rather than nothing on a zero base).
+
 "Cash expected in tills" is a different question, what should physically be
 in the drawer from the day's activity (DEC-072). `drawerCashForDay(sales,
 returns)` (`lib/utils/daily-close-drawer.ts`) returns three amounts:

@@ -106,8 +106,20 @@ describe("useDashboardToday", () => {
     expect(today.sales.afterRefunds).toBe(close.aggregatedTotals.total);
     expect(today.payments).toEqual({ cash: 1600, transfer: 1500, card: 0, credit: 0, other: 500 });
     expect(sumParts(today.payments)).toBe(today.sales.gross);
-    expect(today.profit).toMatchObject({ amount: 1050, shareOfSales: 1050 / 3600, uncostedProducts: 1 });
+    expect(today.profit).toMatchObject({ amount: 1050, margin: 1050 / (3600 - 500 - 500), uncostedProducts: 1 });
     expect(today.profit?.amount).toBe(close.totalProfit);
+  });
+
+  it("puts a heavy-refund day's profit over sales after refunds, leaving the profit amount as Daily close has it", async () => {
+    sale("h1", "u1", "cash", 100_000, local(2026, 12, 29, 9));
+    item("i-h1", "h1", "p1", 10, 10_000, 6_250);
+    db.run(`INSERT INTO returns (id, sale_id, user_id, total_refunded, created_at, store_id, _deleted) VALUES ('rh', 'h1', 'owner', 20000, ?, 'store-a', 0)`, [local(2026, 12, 29, 10)]);
+    db.run(`INSERT INTO return_items (id, return_id, sale_item_id, product_id, quantity, unit_price, subtotal, store_id, _deleted) VALUES ('rih', 'rh', 'i-h1', 'p1', 2, 10000, 20000, 'store-a', 0)`);
+    const { result } = render();
+    await waitFor(() => expect(result.current.today.isLoaded && result.current.close?.returnsToday.length).toBe(1));
+    await waitFor(() => expect(result.current.today.sales.refunds).toBe(20_000));
+    expect(result.current.today.profit).toMatchObject({ amount: 30_000, margin: 0.375 });
+    expect(result.current.today.profit?.amount).toBe(result.current.close?.totalProfit);
   });
 
   it("moves to the new day when the page comes back after local midnight, with no sale or sync in between", async () => {
@@ -137,7 +149,7 @@ describe("useDashboardToday", () => {
     const { sales, payments, profit } = result.current.today;
     expect(sales).toEqual({ gross: 0, refunds: 0, afterRefunds: 0, count: 0, average: 0, yesterdaySoFar: 0, yesterdayTotal: 0, vsYesterday: 0 });
     expect(sumParts(payments)).toBe(0);
-    expect(profit).toEqual({ amount: 0, shareOfSales: null, uncostedProducts: 0, yesterday: null });
+    expect(profit).toEqual({ amount: 0, margin: null, uncostedProducts: 0, yesterday: null });
   });
 
   it("gives sales staff only their own sales and never runs a store-wide read", async () => {

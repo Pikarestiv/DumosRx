@@ -13,7 +13,7 @@ class AdminStoreDemoLinkController extends AdminBaseController
     #[OA\Get(
         path: '/admin/stores/{id}/demo-link',
         summary: "Read a demo store's memorable slug without issuing a key",
-        description: 'The slug is a working owner sign-in off production, so it is served only here and from the POST, both gated on impersonate_store, never in the store list.',
+        description: 'The slug is a working owner sign-in off production, so it is served only here and from the POST, both gated on impersonate_store, never in the store list or the activity log. Each successful read writes an ADMIN_DEMO_SLUG_VIEWED audit row without the slug.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', description: 'Store ID', required: true, schema: new OA\Schema(type: 'string'))],
@@ -26,7 +26,7 @@ class AdminStoreDemoLinkController extends AdminBaseController
             new OA\Response(response: 422, description: 'Store is not a demo store'),
         ],
     )]
-    public function show(string $id)
+    public function show(Request $request, string $id, DemoLinkService $demoLinks)
     {
         $store = Store::findOrFail($id);
 
@@ -34,7 +34,7 @@ class AdminStoreDemoLinkController extends AdminBaseController
             return response()->json(['message' => 'Demo links are only available for demo stores.'], 422);
         }
 
-        return response()->json(['slug' => $store->demo_slug]);
+        return response()->json(['slug' => $demoLinks->viewSlug($store, $request->user())]);
     }
 
     #[OA\Post(

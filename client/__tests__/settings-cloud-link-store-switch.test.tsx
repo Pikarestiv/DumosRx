@@ -50,10 +50,17 @@ if (!globalThis.ResizeObserver) {
   } as unknown as typeof ResizeObserver;
 }
 
-function serveCloud(accountStores: { id: string; name: string }[], userStoreId: string | null = null, codeStoreId = "new-shop") {
+const cloud = { storesDown: false };
+
+function serveCloud(
+  accountStores: { id: string; name: string }[],
+  userStoreId: string | null = null,
+  codeStoreId: string | undefined = "new-shop",
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string) => {
+      if (cloud.storesDown && String(url).endsWith("/stores")) return Promise.resolve(new Response("{}", { status: 503 }));
       const body = String(url).endsWith("/login")
         ? { token: "new-account-token", user: { id: "u-new", email: "owner@new.example", name: "New", role: "store_owner", store_id: userStoreId } }
         : String(url).endsWith("/relink-code/consume")
@@ -65,6 +72,12 @@ function serveCloud(accountStores: { id: string; name: string }[], userStoreId: 
     }),
   );
 }
+
+const fetchCalls = (endpoint: string) =>
+  vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith(endpoint));
+const signedOutTokens = () =>
+  fetchCalls("/logout").map(([, init]) => (init?.headers as Record<string, string>).Authorization);
+const storedAnywhere = (token: string) => JSON.stringify({ ...localStorage, ...sessionStorage }).includes(token);
 
 describe("Settings' cloud link never saves another account's token over unsent sales", () => {
   let SQL: SqlJsStatic;
@@ -121,6 +134,7 @@ describe("Settings' cloud link never saves another account's token over unsent s
     db.run("INSERT INTO stores (id, name, currency, _deleted, _synced) VALUES ('old-shop', 'Old Shop', 'NGN', 0, 1)");
     apiClient.setToken("old-account-token");
     syncMock.mockResolvedValue({ success: false, error: "Network error" });
+    cloud.storesDown = false;
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -218,5 +232,124 @@ describe("Settings' cloud link never saves another account's token over unsent s
     await waitFor(() => expect(screen.queryByRole("heading", { name: "1 sale hasn't synced" })).toBeNull());
     expect(getAuthToken()).toBe("old-account-token");
     expect(count("SELECT COUNT(*) FROM sales")).toBe(1);
+  });
+
+  it("signs the unused token out, and only that token, when the mismatch dialog is cancelled", async () => {
+    seedUnsentSale();
+    serveCloud([{ id: "new-shop", name: "New Shop" }]);
+
+    linkWithPassword();
+    await screen.findByRole("heading", { name: "1 sale hasn't synced" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(signedOutTokens()).toEqual(["Bearer new-account-token"]));
+    expect(getAuthToken()).toBe("old-account-token");
+  });
+
+  it("signs the unused token out after a confirmed wipe and says the code is used up", async () => {
+    serveCloud([{ id: "new-shop", name: "New Shop" }]);
+
+    linkWithCode();
+    expect(await screen.findByText(/This re-link code is used up/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Wipe & Sync New Store" }));
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/login?tab=setup&step=cloud"));
+    expect(signedOutTokens()).toEqual(["Bearer relink-token"]);
+    expect(getAuthToken()).toBeNull();
+  });
+
+  describe("when the account can't be checked against the device", () => {
+    beforeEach(() => {
+      cloud.storesDown = true;
+    });
+
+    it("keeps the spent code's token in memory only and links on Try again without a new code", async () => {
+      seedUnsentSale();
+      serveCloud([{ id: "old-shop", name: "Old Shop" }], null, undefined);
+
+      const { onSuccess } = linkWithCode();
+
+      expect(await screen.findByText(/Couldn't check this account against the data on this device/)).toBeTruthy();
+      expect(getAuthToken()).toBe("old-account-token");
+      expect(storedAnywhere("relink-token")).toBe(false);
+
+      cloud.storesDown = false;
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+      expect(getAuthToken()).toBe("relink-token");
+      expect(fetchCalls("/relink-code/consume")).toHaveLength(1);
+      expect(signedOutTokens()).toEqual([]);
+    });
+
+    it("signs the spent code's token out on Cancel and leaves the device's token working", async () => {
+      serveCloud([{ id: "old-shop", name: "Old Shop" }], null, undefined);
+
+      linkWithCode();
+      await screen.findByText(/Couldn't check this account against the data on this device/);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(signedOutTokens()).toEqual(["Bearer relink-token"]));
+      expect(getAuthToken()).toBe("old-account-token");
+    });
+  });
+
+  describe("a store this device made that has never reached the cloud", () => {
+    beforeEach(() => {
+      db.run("UPDATE stores SET _synced = 0 WHERE id = 'old-shop'");
+      queue("stores", "old-shop");
+      seedUnsentSale();
+    });
+
+    it("asks before uploading it to an account that already has stores, naming the account, store and unsent sale", async () => {
+      serveCloud([{ id: "new-shop", name: "New Shop" }]);
+
+      const { onSuccess } = linkWithPassword();
+
+      expect(await screen.findByRole("heading", { name: /owner@new\.example/ })).toBeTruthy();
+      expect(screen.getByText(/Old Shop/)).toBeTruthy();
+      expect(await screen.findByText(/1 sale hasn't synced/)).toBeTruthy();
+      expect(getAuthToken()).toBe("old-account-token");
+      expect(storedAnywhere("new-account-token")).toBe(false);
+      expect(onSuccess).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Upload to this account" }));
+
+      await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+      expect(getAuthToken()).toBe("new-account-token");
+      expect(signedOutTokens()).toEqual([]);
+      expect(count("SELECT COUNT(*) FROM _sync_queue WHERE table_name = 'sales'")).toBe(1);
+    });
+
+    it("keeps the old token, the store and its sale on Cancel and signs the unused token out", async () => {
+      serveCloud([{ id: "new-shop", name: "New Shop" }]);
+
+      linkWithPassword();
+      await screen.findByRole("button", { name: "Upload to this account" });
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(signedOutTokens()).toEqual(["Bearer new-account-token"]));
+      expect(getAuthToken()).toBe("old-account-token");
+      expect(count("SELECT COUNT(*) FROM stores")).toBe(1);
+      expect(count("SELECT COUNT(*) FROM _sync_queue WHERE table_name = 'sales'")).toBe(1);
+    });
+
+    it("asks too when the account is staff of another store, which /stores does not list", async () => {
+      serveCloud([], "elsewhere-shop");
+
+      linkWithPassword();
+
+      expect(await screen.findByRole("button", { name: "Upload to this account" })).toBeTruthy();
+      expect(getAuthToken()).toBe("old-account-token");
+    });
+
+    it("asks before a re-link code for another account's store uploads it", async () => {
+      serveCloud([{ id: "new-shop", name: "New Shop" }]);
+
+      linkWithCode();
+
+      expect(await screen.findByRole("button", { name: "Upload to this account" })).toBeTruthy();
+      expect(getAuthToken()).toBe("old-account-token");
+    });
   });
 });

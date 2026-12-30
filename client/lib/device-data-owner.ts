@@ -11,16 +11,28 @@ export function deviceDataBelongsToAccount(localStores: StoreOption[], accountSt
 export const CANNOT_VERIFY_ACCOUNT_MESSAGE =
   "Couldn't check this account against the data on this device. Connect to the internet and try again.";
 
-/** The device's stores when none of them is the signing-in account's (its own store, never pushed yet, or owned); empty when its data can stay. Throws CANNOT_VERIFY_ACCOUNT_MESSAGE when only `GET /stores` could tell and it failed. */
-export async function localStoresOutsideAccount(token: string, accountStoreId?: string | null): Promise<StoreOption[]> {
+export type DeviceDataVerdict =
+  | { kind: "fits" }
+  | { kind: "replace"; stores: StoreOption[] }
+  | { kind: "upload"; stores: StoreOption[] };
+
+const FITS: DeviceDataVerdict = { kind: "fits" };
+
+/**
+ * Whether the device's data can stay under the signing-in account (`fits`), belongs to another account (`replace`),
+ * or is only never-pushed stores that would upload into an account that already has stores (`upload`).
+ * Throws CANNOT_VERIFY_ACCOUNT_MESSAGE when only `GET /stores` could tell and it failed. See DEC-069, DEC-087, DEC-089.
+ */
+export async function checkDeviceDataAgainstAccount(token: string, accountStoreId?: string | null): Promise<DeviceDataVerdict> {
   const localStores = await getLocalStores();
-  if (localStores.length === 0) return [];
-  const neverPushed = await query<{ id: string }>(
-    "SELECT record_id AS id FROM _sync_queue WHERE table_name = 'stores' AND operation = 'INSERT'",
-  );
-  if (deviceDataBelongsToAccount(localStores, [...neverPushed, ...(accountStoreId ? [{ id: accountStoreId }] : [])])) return [];
+  if (localStores.length === 0 || localStores.some((store) => store.id === accountStoreId)) return FITS;
   const accountStores = await withNetworkRetry(() => apiClient.getStores(token)).catch(() => {
     throw new Error(CANNOT_VERIFY_ACCOUNT_MESSAGE);
   });
-  return deviceDataBelongsToAccount(localStores, accountStores) ? [] : localStores;
+  if (deviceDataBelongsToAccount(localStores, accountStores)) return FITS;
+  const neverPushed = await query<{ id: string }>(
+    "SELECT record_id AS id FROM _sync_queue WHERE table_name = 'stores' AND operation = 'INSERT'",
+  );
+  if (!localStores.every((store) => neverPushed.some((row) => row.id === store.id))) return { kind: "replace", stores: localStores };
+  return accountStores.length === 0 && !accountStoreId ? FITS : { kind: "upload", stores: localStores };
 }

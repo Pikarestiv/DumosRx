@@ -41,7 +41,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
 
   const paymentAccounts = useMemo(() => paymentAccountsData || [], [paymentAccountsData]);
 
-  const { aggregatedTotals, profitBreakdown, uncostedRevenue, uncostedProductCount, profitKnown, drawer, topSellingMeds } = useMemo(() => {
+  const { aggregatedTotals, profitBreakdown, uncostedRevenue, uncostedProductCount, profitKnown, costedNetSales, drawer, topSellingMeds } = useMemo(() => {
     const { byMethod, total: grossSales } = daySalesTotals(salesToday);
     const refunds = returnsToday.reduce((sum, ret) => sum + ret.total_refunded, 0);
     const totals = {
@@ -141,6 +141,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
       uncostedRevenue: uncostedSales,
       uncostedProductCount: uncostedProducts.size,
       profitKnown: profitIsKnown(grossSales - totals.refunds - totalTaxToday, uncostedSales),
+      costedNetSales: grossSales - totals.refunds - totalTaxToday - uncostedSales,
       drawer,
       topSellingMeds: topMeds,
     };
@@ -215,6 +216,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
     uncostedRevenue,
     uncostedProductCount,
     profitKnown,
+    costedNetSales,
     exportToCSV,
   };
 }

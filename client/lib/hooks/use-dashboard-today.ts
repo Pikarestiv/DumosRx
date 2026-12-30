@@ -12,6 +12,7 @@ import { useHasPermission } from "@/lib/hooks/use-permissions";
 import { queryKeys } from "@/lib/query-keys";
 import { cashPaidOut } from "@/lib/utils/daily-close-breakdown";
 import { daySalesTotals, type PaymentBucket } from "@/lib/utils/sale-payment-parts";
+import { profitMargin } from "@/lib/utils/sale-line-profit";
 
 export interface DashboardToday {
   isLoaded: boolean;
@@ -29,7 +30,7 @@ export interface DashboardToday {
   };
   payments: Record<PaymentBucket, number>;
   yesterdayPayments: Record<PaymentBucket, number> | null;
-  profit: { amount: number | null; shareOfSales: number | null; uncostedProducts: number; yesterday: number | null } | null;
+  profit: { amount: number | null; margin: number | null; uncostedProducts: number; yesterday: number | null } | null;
   cash: { expected: number; paidOut: number };
 }
 
@@ -91,7 +92,7 @@ export function useDashboardToday(): DashboardToday {
     profit: showProfit
       ? {
           amount: day.totalProfit,
-          shareOfSales: day.totalProfit != null && totals.total > 0 ? day.totalProfit / totals.total : null,
+          margin: profitMargin(day.totalProfit, day.costedNetSales),
           uncostedProducts: day.uncostedProductCount,
           yesterday: yesterdayClose.salesToday.length > 0 ? yesterdayClose.totalProfit : null,
         }

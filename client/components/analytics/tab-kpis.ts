@@ -1,6 +1,7 @@
 import type { Kpi } from "./kpi-row";
 import type { DailySalesPoint } from "@/lib/utils/daily-sales-series";
 import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
+import { profitMargin, profitMarginLabel } from "@/lib/utils/sale-line-profit";
 
 type Money = (value: number) => string;
 type Row = Record<string, unknown>;
@@ -21,10 +22,13 @@ export function salesKpis(
 }
 
 export function profitKpis(
-  { netSales, grossProfit, expenses, netProfit }: { netSales: number; grossProfit: number | null; expenses: number; netProfit: number | null },
+  { netSales, refunds, uncostedRevenue, grossProfit, expenses, netProfit }: { netSales: number; refunds: number; uncostedRevenue: number; grossProfit: number | null; expenses: number; netProfit: number | null },
   money: Money,
 ): Kpi[] {
-  const pct = (value: number | null) => (value == null || netSales <= 0 ? "unknown share" : `${Math.round((value / netSales) * 100)}% of sales`);
+  const pct = (value: number | null) => {
+    const margin = profitMargin(value, netSales - uncostedRevenue);
+    return margin == null ? "unknown share" : profitMarginLabel(margin, refunds > 0);
+  };
   return [
     { label: "Net sales", value: money(netSales), sub: "after VAT and refunds" },
     { label: "Gross profit", value: grossProfit == null ? "Unknown" : money(grossProfit), sub: pct(grossProfit) },

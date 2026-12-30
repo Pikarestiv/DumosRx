@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Banknote, Box, TrendingUp } from "lucide-react";
 import type { DashboardToday } from "@/lib/hooks/use-dashboard-today";
 import { useStockBatchStats } from "@/lib/hooks/use-stock-batch-stats";
 import { formatCompactCurrency, formatMetricCurrency } from "@/lib/utils";
+import { PROFIT_MARGIN_FORMULA, profitMarginLabel } from "@/lib/utils/sale-line-profit";
 import { PaymentSplitCard } from "./payment-split-card";
 import { TodayStatCard } from "./today-stat-card";
 
@@ -33,12 +34,17 @@ function SalesLines({ today, money }: { today: DashboardToday; money: (n: number
   );
 }
 
-function ProfitLines({ profit, empty, money }: { profit: NonNullable<DashboardToday["profit"]>; empty: boolean; money: (n: number) => string }) {
+export function ProfitLines({ profit, refunded, empty, money }: { profit: NonNullable<DashboardToday["profit"]>; refunded: boolean; empty: boolean; money: (n: number) => string }) {
   const uncosted = profit.uncostedProducts;
   if (empty && profit.yesterday !== null) return <span>Yesterday: {money(profit.yesterday)}</span>;
   return (
     <>
-      {profit.shareOfSales !== null && <span>{Math.round(profit.shareOfSales * 100)}% of sales</span>}
+      {profit.margin !== null && (
+        <span title={PROFIT_MARGIN_FORMULA}>
+          {profitMarginLabel(profit.margin, refunded)}
+          <span className="sr-only">: {PROFIT_MARGIN_FORMULA}</span>
+        </span>
+      )}
       <span className="hidden sm:block">Before expenses</span>
       {uncosted > 0 && <span>Leaves out {plural(uncosted, "item", "items")} with no cost price</span>}
     </>
@@ -99,7 +105,7 @@ export function StoreTodayCards({ today, currency }: { today: DashboardToday; cu
           value={loaded ? (profit.amount === null ? "Not known" : money(profit.amount)) : null}
           amount={profit.amount ?? 0}
           href={DAILY_CLOSE_TODAY}
-          lines={<ProfitLines profit={profit} empty={today.sales.count === 0} money={money} />}
+          lines={<ProfitLines profit={profit} refunded={today.sales.refunds > 0} empty={today.sales.count === 0} money={money} />}
           className="lg:flex-[1_1_13rem]"
         />
       )}

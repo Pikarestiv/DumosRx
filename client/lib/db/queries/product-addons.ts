@@ -8,6 +8,7 @@ import {
   update,
 } from "@/lib/db/local-database";
 import type { ProductWithStockRow } from "@/lib/types/product";
+import { sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 export interface ProductAddonLink {
   id: string;
@@ -92,7 +93,7 @@ export async function getAddonsForParent(
             (SELECT COALESCE(SUM(sb.quantity), 0)
              FROM stock_batches sb
              WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1
-               AND (sb.expiry_date IS NULL OR sb.expiry_date = '' OR date(sb.expiry_date) > date('now'))) as addon_stock
+               AND ${sellableThroughSql("sb.expiry_date")}) as addon_stock
      FROM product_addons pa
      JOIN products p ON p.id = pa.addon_product_id
      WHERE pa.parent_product_id = ?
@@ -117,7 +118,7 @@ export async function getAllActiveAddonLinksForStore(): Promise<
             (SELECT COALESCE(SUM(sb.quantity), 0)
              FROM stock_batches sb
              WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1
-               AND (sb.expiry_date IS NULL OR sb.expiry_date = '' OR date(sb.expiry_date) > date('now'))) as addon_stock
+               AND ${sellableThroughSql("sb.expiry_date")}) as addon_stock
      FROM product_addons pa
      JOIN products parent ON parent.id = pa.parent_product_id
      JOIN products p ON p.id = pa.addon_product_id

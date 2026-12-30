@@ -2,6 +2,7 @@ import { query } from "@/lib/db";
 import { getActiveStoreId } from "@/lib/db/core";
 import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import { ADJUSTMENT_REFERENCE_TYPE, AUDIT_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
+import { localDayLiteral, sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 export const NEAR_EXPIRY_WINDOW_DAYS = 90;
 
@@ -24,13 +25,13 @@ export async function fetchNearExpiryReportData(): Promise<Row[]> {
   const storeId = getActiveStoreId();
   const rows = await query<Row & { "Days Left": number }>(
     `SELECT p.name as "Product", sb.batch_number as "Batch", date(sb.expiry_date) as "Expiry Date",
-       CAST(julianday(date(sb.expiry_date)) - julianday(date('now', 'localtime')) AS INTEGER) as "Days Left",
+       CAST(julianday(date(sb.expiry_date)) - julianday(${localDayLiteral()}) AS INTEGER) as "Days Left",
        sb.quantity as "Qty", sb.quantity * sb.cost_price as "Cost Value"
      FROM stock_batches sb
      JOIN products p ON p.id = sb.product_id
      WHERE (sb._deleted = 0 OR sb._deleted IS NULL) AND (p._deleted = 0 OR p._deleted IS NULL)
        AND sb.quantity > 0 AND sb.expiry_date IS NOT NULL AND sb.expiry_date != ''
-       AND date(sb.expiry_date) <= date('now', 'localtime', '+${NEAR_EXPIRY_WINDOW_DAYS} days')${storeId ? " AND sb.store_id = ?" : ""}
+       AND date(sb.expiry_date) <= ${localDayLiteral(NEAR_EXPIRY_WINDOW_DAYS)}${storeId ? " AND sb.store_id = ?" : ""}
      ORDER BY date(sb.expiry_date) ASC, p.name ASC`,
     storeId ? [storeId] : [],
   );
@@ -50,7 +51,7 @@ export async function fetchLowStockReportData(): Promise<Row[]> {
      FROM products m
      LEFT JOIN stock_batches inv ON inv.product_id = m.id
        AND (inv._deleted = 0 OR inv._deleted IS NULL) AND (inv.is_active = 1 OR inv.is_active IS NULL)
-       AND (inv.expiry_date IS NULL OR inv.expiry_date = '' OR date(inv.expiry_date) > date('now'))${storeId ? " AND inv.store_id = ?" : ""}
+       AND ${sellableThroughSql("inv.expiry_date")}${storeId ? " AND inv.store_id = ?" : ""}
      WHERE (m._deleted = 0 OR m._deleted IS NULL) AND ${TRACKS_STOCK_SQL("m")}${storeId ? " AND m.store_id = ?" : ""}
      GROUP BY m.id
      HAVING COALESCE(SUM(inv.quantity), 0) <= 0 OR (COALESCE(SUM(inv.quantity), 0) <= m.reorder_level AND m.reorder_level > 0)

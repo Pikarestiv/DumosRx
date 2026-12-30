@@ -9,6 +9,7 @@ import {
   formatDistanceToNow,
 } from "date-fns";
 import { useTimeFormatPreference, type TimeFormat } from "@/lib/store/use-time-format-preference";
+import { isBatchExpired } from "@/lib/utils/batch-expiry";
 
 // `new Date("YYYY-MM-DD")` parses a bare date-only string as UTC midnight, which then compares against a local-time `now` - batches flip to "e…
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#utils-date-utils-L12
@@ -24,7 +25,7 @@ export const getExpiryStatus = (expiryDate: string, warningMonths: number = 3) =
   const now = new Date();
   const warningDate = addMonths(now, warningMonths);
 
-  if (isBefore(date, now)) return "expired";
+  if (isBatchExpired(expiryDate)) return "expired";
   if (isBefore(date, warningDate)) return "expiring_soon";
   return "healthy";
 };

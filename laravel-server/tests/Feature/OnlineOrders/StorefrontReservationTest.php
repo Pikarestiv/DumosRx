@@ -6,6 +6,7 @@ use App\Models\Notification;
 use App\Models\Sale;
 use App\Models\StockBatch;
 use App\Services\Storefront\StorefrontCheckoutService;
+use Illuminate\Support\Carbon;
 
 class StorefrontReservationTest extends OnlineOrderTestCase
 {
@@ -53,7 +54,28 @@ class StorefrontReservationTest extends OnlineOrderTestCase
         StockBatch::create(['product_id' => $this->product->id, 'store_id' => $this->store->id, 'batch_number' => 'OFF', 'quantity' => 4, 'cost_price' => 1, 'expiry_date' => now()->addMonth()->toDateString(), 'is_active' => false]);
         StockBatch::create(['product_id' => $this->product->id, 'store_id' => $this->store->id, 'batch_number' => 'NOEXP', 'quantity' => 1, 'cost_price' => 1, 'expiry_date' => null]);
 
-        $this->assertSame(11.0, $this->available());
+        $this->assertSame(15.0, $this->available());
+    }
+
+    public function test_a_batch_is_offered_online_through_its_expiry_date_in_the_stores_own_timezone(): void
+    {
+        $this->batch->update(['quantity' => 0]);
+        StockBatch::create(['product_id' => $this->product->id, 'store_id' => $this->store->id, 'batch_number' => 'LAST', 'quantity' => 4, 'cost_price' => 1, 'expiry_date' => '2026-12-30']);
+        $this->store->update(['timezone' => 'America/New_York']);
+
+        $this->travelTo(Carbon::parse('2026-12-31 04:30:00', 'UTC'));
+        $this->assertSame(4.0, $this->available());
+
+        $this->travelTo(Carbon::parse('2026-12-31 05:00:01', 'UTC'));
+        $this->assertSame(0.0, $this->available());
+
+        $this->store->update(['timezone' => 'Pacific/Auckland']);
+        $this->travelTo(Carbon::parse('2026-12-29 11:00:01', 'UTC'));
+        $this->assertSame(4.0, $this->available());
+        $this->travelTo(Carbon::parse('2026-12-30 10:59:59', 'UTC'));
+        $this->assertSame(4.0, $this->available());
+        $this->travelTo(Carbon::parse('2026-12-30 11:00:01', 'UTC'));
+        $this->assertSame(0.0, $this->available());
     }
 
     public function test_a_new_order_notification_carries_its_store_order_and_deep_link(): void

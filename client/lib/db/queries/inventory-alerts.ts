@@ -5,6 +5,7 @@ import { getBatchDeficits } from "@/lib/db/batch-quantity";
 import { movementLogIsComplete } from "@/lib/db/sync-engine/stock-auto-heal";
 import { DEFAULT_EXPIRY_WARNING_DAYS } from "@/lib/utils/expiry-warning-days";
 import { expiredBatchSql, expiringBatchSql } from "@/lib/db/queries/stock-attention-sql";
+import { localDayLiteral, sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 export interface ExpiringItem {
   id: string;
@@ -50,7 +51,7 @@ export async function getLowStockAlerts() {
      FROM products m
      LEFT JOIN stock_batches inv ON inv.product_id = m.id
        AND (inv._deleted = 0 OR inv._deleted IS NULL) AND (inv.is_active = 1 OR inv.is_active IS NULL)
-       AND (inv.expiry_date IS NULL OR inv.expiry_date = '' OR date(inv.expiry_date) > date('now'))${storeId ? " AND inv.store_id = ?" : ""}
+       AND ${sellableThroughSql("inv.expiry_date")}${storeId ? " AND inv.store_id = ?" : ""}
      WHERE (m._deleted = 0 OR m._deleted IS NULL) AND ${TRACKS_STOCK_SQL("m")}${storeId ? " AND m.store_id = ?" : ""}
      GROUP BY m.id
      HAVING COALESCE(SUM(inv.quantity), 0) <= m.reorder_level AND m.reorder_level > 0
@@ -70,14 +71,14 @@ export async function getExpiryAlerts() {
     `SELECT
       m.name as product,
       inv.expiry_date as expiryDate,
-      CAST((julianday(inv.expiry_date) - julianday('now')) AS INTEGER) as daysLeft
+      CAST(julianday(date(inv.expiry_date)) - julianday(${localDayLiteral()}) AS INTEGER) as daysLeft
      FROM stock_batches inv
      JOIN products m ON inv.product_id = m.id
      WHERE (inv._deleted = 0 OR inv._deleted IS NULL) AND (m._deleted = 0 OR m._deleted IS NULL)
        AND inv.expiry_date IS NOT NULL
        AND inv.expiry_date != ''
-       AND julianday(inv.expiry_date) <= julianday('now', '+30 days')
-       AND julianday(inv.expiry_date) >= julianday('now')${storeId ? " AND m.store_id = ?" : ""}
+       AND date(inv.expiry_date) <= ${localDayLiteral(30)}
+       AND date(inv.expiry_date) >= ${localDayLiteral()}${storeId ? " AND m.store_id = ?" : ""}
      ORDER BY inv.expiry_date ASC
      LIMIT 5`,
     storeId ? [storeId] : [],

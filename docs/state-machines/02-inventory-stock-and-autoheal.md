@@ -22,7 +22,7 @@ Key entities:
 ### Batch Status & Veracity
 - `stock_batches.quantity`: Cached on-hand units.
 - `stock_batches.is_active`: `1` (selectable in POS) | `0` (archived/depleted).
-- `stock_batches.expiry_date`: Governs FEFO order (`ORDER BY expiry_date ASC, created_at ASC`).
+- `stock_batches.expiry_date`: Governs FEFO order (`FEFO_ORDER_SQL`: expiry ascending, no date last, then `created_at`). A batch is sellable through its expiry date and expired from the next device-local calendar day, decided only by `client/lib/utils/batch-expiry.ts` (`sellableThroughSql`, `expiredSql`, `isBatchSellable`, `isBatchExpired`; DEC-090, A-574).
 - `movement_type`: `'purchase'` | `'sale'` | `'adjustment'` | `'return'` | `'expired'` | `'damaged'` | `'bulk_import'`.
 
 ### Integrity Classification (`BatchVerdict`)
@@ -43,7 +43,7 @@ stateDiagram-v2
     ActiveStock --> Depleted: Sale / Adjustment reduces qty to 0
     Depleted --> DeficitOversell: Sale allowed at zero (allow_sale_without_stock = true)
     DeficitOversell --> ActiveStock: Inbound PO receipt (backorder_settlement)
-    ActiveStock --> Expired: Expiry date reached (batch quarantined)
+    ActiveStock --> Expired: Local day after the expiry date (sale blocked)
     
     state "Integrity Reconciliation" as Integrity {
         Consistent --> Diverged: Concurrent till sync / out-of-order delta

@@ -37,7 +37,7 @@ class StorefrontCheckoutService
         $inStock = (float) StockBatch::where('product_id', $productId)
             ->where(fn ($q) => $q->where('store_id', $store->id)->orWhereNull('store_id'))
             ->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>', $today))
+            ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', $today))
             ->sum('quantity');
 
         $pending = $this->committedQuantity($store, $productId, fn ($q) => $q->where('order_status', 'pending'));

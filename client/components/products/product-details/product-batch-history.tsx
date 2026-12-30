@@ -8,6 +8,7 @@ import type { StockBatch } from "@/lib/types/stock-batch";
 import { formatCurrency } from "@/lib/utils";
 import { formatDateSafe, formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
 import { fefoSellOrder } from "@/lib/utils/batch-cost-breakdown";
+import { daysUntilExpiry } from "@/lib/utils/batch-expiry";
 
 interface ProductBatchHistoryProps {
   batches: StockBatch[];
@@ -89,12 +90,9 @@ export function ProductBatchHistory({
         let statusText = "No expiry";
 
         if (batch.expiry_date) {
-          const days = Math.ceil(
-            (new Date(batch.expiry_date).getTime() - new Date().getTime()) /
-              (1000 * 60 * 60 * 24),
-          );
-          statusText = `Expires in ${days} days`;
-          if (days <= 0) {
+          const days = daysUntilExpiry(batch.expiry_date) ?? 0;
+          statusText = days === 0 ? "Expires today" : `Expires in ${days} days`;
+          if (days < 0) {
             statusColor = "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400";
             statusText = "Expired";
           } else if (days <= 30) {

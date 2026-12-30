@@ -4881,17 +4881,36 @@ than on history.
   "deactivated" by having nothing to sell; the delete is what removes the
   row from the picker.
 
-  **Shared expiry and stock attention definition (A-521, DEC-039).**
-  `lib/db/queries/stock-attention-sql.ts` holds the only expiry predicates:
-  `expiredBatchSql(alias)` (active, `quantity > 0`, dated before today's
-  local date), `expiringBatchSql(alias, days)` (same, today through today
-  plus `days`), `missingExpiryBatchSql(alias)` (active, `quantity > 0`, no
-  date) and `dispensableQuantitySql(alias)` (the on-hand rule the sale path
-  uses: active and after the UTC `date('now')`, so a batch stops counting on
-  its expiry day while it only counts as expired the day after; left as is
-  so the dashboard agrees with what the POS sells, A-574). "Today" is computed in JS with
-  `date-fns` and inlined as a `'YYYY-MM-DD'` literal, never SQLite's UTC
-  `date('now')`, so the boundary follows the device's timezone; the literal
+  **Shared expiry and stock attention definition (A-521, DEC-039, A-574, DEC-090).**
+  One rule decides expired, sellable and on hand everywhere: a batch is
+  sellable through its stored expiry date and expired from the next local
+  calendar day. It lives in `lib/utils/batch-expiry.ts`:
+  `sellableThroughSql(column)` (no date, or `date(column) >= today`),
+  `expiredSql(column)` (`date(column) < today`), and for TS
+  `isBatchSellable(expiry, today?)`, `isBatchExpired(expiry, today?)` and
+  `daysUntilExpiry(expiry, today?)` (calendar days; `0` is "Expires today").
+  `localDay(offset)` / `localDayLiteral(offset)` are the one "today", the
+  device-local date (same as `getLocalTodayDate()`), never SQLite's UTC
+  `date('now')`. `lib/db/queries/stock-attention-sql.ts` builds on it:
+  `expiredBatchSql(alias)` (active, `quantity > 0`, expired),
+  `expiringBatchSql(alias, days)` (same, today through today plus `days`),
+  `missingExpiryBatchSql(alias)` (active, `quantity > 0`, no date) and
+  `dispensableQuantitySql(alias)` (the on-hand rule). The sale path's FEFO
+  picks (`getBatchesForProduct`, `getAllActiveBatchesForProduct`,
+  `getAnyActiveBatchForProduct`, `mostRecentBatch` in
+  `inventory-sale-stock.ts`), POS stock (`getProductsWithStock`), transfers
+  (source batches and the product picker), add-on stock, the low-stock alert
+  and report, the near-expiry report, the expiry-velocity and dead-stock
+  insights, the sibling-branch excess cue, the import preview's "already
+  expired", the product status and the batch lists (batch history, Needs
+  attention, Analytics expiring soon, product stock info) all use it. So on
+  its expiry day a batch is on hand, sold first by FEFO, counted "expiring"
+  and shown "Expires today"; at local midnight it flips to expired and the
+  sale is blocked, with no override (a store-level policy is only an Idea in
+  `docs/FEATURE_ROADMAP_SPEC.md`). Month-only imports stay stored as the 1st
+  of the month on purpose (DEC-090). Tests run the boundary in Africa/Lagos,
+  America/New_York and Pacific/Auckland (`__tests__/batch-expiry.test.ts`,
+  `__tests__/expiry-day-sellable.test.ts`). The literal
   is generated, never user input. `getStockBatchStats()` (batch counts for
   Stock overview, Finish setting up and the assistant),
   `getExpiringBatches()` (the inventory page's Needs attention list: expired

@@ -96,7 +96,7 @@ export const INVENTORY_GUIDES: GuideItem[] = [
       "Print or export near-expiry lists to run clearance promotions before stock reaches its expiration date.",
     ],
     proTip:
-      "The system prevents cashiers from dispensing expired batches to customers, protecting patient safety and pharmacy compliance.",
+      "The system prevents cashiers from dispensing expired batches to customers, protecting patient safety and pharmacy compliance. A batch can be sold through its expiry date; from the next day it is blocked.",
     videoPlaceholderText: "Video Walkthrough: Monitoring expiring batches and automated FEFO inventory picking",
   },
   {

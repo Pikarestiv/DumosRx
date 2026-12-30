@@ -5806,7 +5806,11 @@ Three things about it are easy to undo by accident:
   (POS staff do, on fulfilment), so without that subtraction the last unit
   sells to everyone who asks. `checkout()` re-runs the check inside its
   transaction after a per-store `lockForUpdate()`, which is what makes it hold
-  under REPEATABLE READ.
+  under REPEATABLE READ. It counts active batches with no expiry or
+  `expiry_date >=` the store's local date (`now($store->timezone ?: 'UTC')`),
+  the till's rule (sellable through the expiry date, A-574, DEC-090). The
+  catalog's `stock_quantity` / `in_stock` sums still ignore expiry and
+  `is_active` (A-575). The server never rejects a till's sale for expiry.
 
 `OnlineOrderController::markFulfilled` is the other half of that lifecycle:
 only a `pending` order can transition (409 otherwise, so the client's retry is

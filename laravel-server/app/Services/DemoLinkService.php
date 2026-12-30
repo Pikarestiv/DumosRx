@@ -48,10 +48,20 @@ class DemoLinkService
             'user_id' => $admin->id,
             'store_id' => $store->id,
             'action' => 'ADMIN_DEMO_SLUG_CHANGED',
-            'description' => $slug === null
-                ? "Admin cleared the memorable demo link for {$store->name}"
-                : "Admin set the memorable demo link for {$store->name} to /start/{$slug}",
+            'description' => ($slug === null ? 'Admin cleared' : 'Admin set')." the memorable demo link for {$store->name}",
         ]);
+    }
+
+    public function viewSlug(Store $store, User $admin): ?string
+    {
+        ActivityLog::create([
+            'user_id' => $admin->id,
+            'store_id' => $store->id,
+            'action' => 'ADMIN_DEMO_SLUG_VIEWED',
+            'description' => "Admin viewed the memorable demo link for {$store->name}",
+        ]);
+
+        return $store->demo_slug;
     }
 
     /** @return array{key: string, expires_in: int} */

@@ -541,6 +541,12 @@ Significant product, business, operational, and architectural decisions. Link to
 - **What it protects:** this is a client-side display gate, because Daily close reads the device's local database (offline-first). It stops a cashier seeing every till's sales and cash by typing a link. It does not stop a determined user querying the local SQLite on their own device; the real boundary is which store's data the device holds, which the server's sync scoping decides.
 - **Canonical Docs:** `client/AGENTS.md` ("Store-wide Daily close needs View reports"), `docs/FIXED_BUGS.md` (A-573).
 
+### DEC-088 — The demo slug never goes into an activity row, and reading it is audited
+- **Date:** 2026-12-30
+- **Status:** Implemented on `fix/demo-slug-activity-log-leak-and-audit` (not yet merged to `dev`). Production step: run migration `2026_12_30_000001_scrub_demo_slug_from_activity_logs` from Admin > Maintenance (deploys do not run migrations); until then older rows still show the slug. DEC-089 is left to the parallel client work.
+- **Decision:** `ADMIN_DEMO_SLUG_CHANGED` now says only "Admin set/cleared the memorable demo link for {store}". The old "... to /start/{slug}" text was readable by every `view_platform_data` admin through the activity log, feed, store activity and store detail, which undid DEC-087's removal of the slug from the store list. The data migration rewrites older rows and nulls their `properties`/`details` (never set for this action). `GET /admin/stores/{id}/demo-link` now writes `ADMIN_DEMO_SLUG_VIEWED` (admin, store, no slug) on each successful read, matching `ADMIN_DEMO_LINK_ISSUED` on the POST; one row per dialog open is accepted rather than deduped. Both slug actions join `ActivityLog::ADMIN_ONLY_ACTIONS`, so store users and till pulls stop receiving them. Not done: local copies a demo store's tills pulled before this change stay on those devices (they are the demo owner's own devices).
+- **Canonical Docs:** `docs/ADMIN_IMPERSONATION.md#demo-login-links`, `laravel-server/AGENTS.md` (memorable slug links).
+
 ### DEC-087 — Re-link codes take the store switch check, an unverifiable account is refused, the demo slug leaves the store list, and PIN reset keeps its random device id
 - **Date:** 2026-12-29
 - **Status:** Implemented on `fix/review-relink-email-login-slug-pin-reset` (not yet merged to `dev`). DEC-086 was left to the parallel dashboard/Daily close work.

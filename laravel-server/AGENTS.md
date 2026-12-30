@@ -5579,14 +5579,22 @@ storefront ones do (see the next section):
   keeps only `throttle:handoff`). The slug is set or cleared through the same
   `POST /admin/stores/{id}/demo-link` with `{ slug }` (3-40 chars,
   `^[a-z0-9]+(-[a-z0-9]+)*$`, unique; empty or null clears; 422 in production
-  before validation), logs `ADMIN_DEMO_SLUG_CHANGED`, survives `regenerate`,
+  before validation), logs `ADMIN_DEMO_SLUG_CHANGED` (description without the
+  slug, DEC-088), survives `regenerate`,
   is cleared with the key by unmark-demo, and is returned in that response as
   `slug`. `GET /admin/stores/{id}/demo-link` (also `impersonate_store`, same
-  limiter) returns just `{ slug }` without issuing a key or logging, for the
-  slug dialog. It is not in the Store Fleet row any more (2026-12-29, DEC-087):
+  limiter) returns just `{ slug }` without issuing a key, for the slug dialog,
+  and logs `ADMIN_DEMO_SLUG_VIEWED` (`DemoLinkService::viewSlug`, no slug) on
+  each successful read. Both slug actions are in `ActivityLog::ADMIN_ONLY_ACTIONS`.
+  The slug must never be written into an activity row, because every
+  `view_platform_data` admin reads them; migration
+  `2026_12_30_000001_scrub_demo_slug_from_activity_logs` strips it from older
+  `ADMIN_DEMO_SLUG_CHANGED` rows (run from Admin > Maintenance). It is not in the Store Fleet row any more (2026-12-29, DEC-087):
   off production a slug is a working owner sign-in, and `GET /admin/stores`
   needs only `view_platform_data`. Hidden and push-forbidden like the key.
-  Covered by `tests/Feature/Admin/AdminStoreDemoSlugTest.php`.
+  Covered by `tests/Feature/Admin/AdminStoreDemoSlugTest.php`,
+  `tests/Feature/Admin/AdminDemoSlugAuditTest.php` and
+  `tests/Feature/ScrubDemoSlugFromActivityLogsMigrationTest.php`.
 
 `tests/Feature/PublicSurfaceHardeningTest.php` covers all of this (the
 downloads manifest in `tests/Feature/PublicDownloadsManifestTest.php`) and, like

@@ -135,7 +135,18 @@ no real business data, so the link is reusable and never expires.
   dialog reads the current slug from `GET /admin/stores/{id}/demo-link`
   (`impersonate_store`), never from the store list.
   Slugs are 3-40 lowercase letters, digits and single inner hyphens, unique
-  across stores. Each change writes an `ADMIN_DEMO_SLUG_CHANGED` row.
+  across stores. Each change writes an `ADMIN_DEMO_SLUG_CHANGED` row and
+  each successful `GET` an `ADMIN_DEMO_SLUG_VIEWED` row (admin and store
+  only). Neither row holds the slug: activity rows are read by every
+  `view_platform_data` admin (`/admin/activity-logs`, `/admin/activity-feed`,
+  `/admin/stores/{id}/activity`, the store detail page), most of whom lack
+  `impersonate_store`. Both actions are in `ActivityLog::ADMIN_ONLY_ACTIONS`,
+  so store users and till sync never see them. Rows written before
+  2026-12-30 said "... to /start/{slug}"; the data migration
+  `2026_12_30_000001_scrub_demo_slug_from_activity_logs` rewrites them, and
+  like every migration it runs only from Admin > Maintenance, not on deploy
+  (DEC-088). A demo store's tills that pulled those rows earlier keep their
+  local copies.
   Regenerating the key leaves the slug alone; unticking demo clears both.
   `POST /auth/demo-link/consume` and `/peek` take `{ slug }` in place of
   `{ key }`. The server honours a slug only when it is not running in

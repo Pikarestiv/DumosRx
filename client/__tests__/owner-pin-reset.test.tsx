@@ -275,7 +275,7 @@ describe("owner PIN reset with email and password", () => {
     expect(callsTo("/logout")).toHaveLength(1);
     expect(callsTo("/logout")[0][1].headers.Authorization).toBe("Bearer temp-token");
 
-    await act(async () => finishLogout(new Response("{}", { status: 200 })));
+    await act(() => Promise.resolve(finishLogout(new Response("{}", { status: 200 }))));
     expect(callsTo("/logout")).toHaveLength(1);
     expect(db.exec("SELECT COUNT(*) FROM feedback")[0].values[0][0]).toBe(0);
   });

@@ -1,6 +1,7 @@
 import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import { roundMoney } from "@/lib/utils/pos-calculations";
+import { localDayLiteral, sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 export type DeadStockWindowDays = 30 | 60 | 90;
 
@@ -92,7 +93,7 @@ export async function getDeadStockExposure(
        AND (sb._deleted = 0 OR sb._deleted IS NULL)
        AND (sb.is_active = 1 OR sb.is_active IS NULL)
        AND sb.quantity > 0
-       AND (sb.expiry_date IS NULL OR sb.expiry_date = '' OR date(sb.expiry_date) >= date('now'))
+       AND ${sellableThroughSql("sb.expiry_date")}
        ${storeId ? "AND (sb.store_id = ? OR sb.store_id IS NULL)" : ""}
      LEFT JOIN (
        SELECT
@@ -179,8 +180,7 @@ export async function getWillExpireBeforeSold(
   horizonDays = 180,
 ): Promise<ExpiryVelocityRiskReport> {
   const storeId = getActiveStoreId();
-  const params: string[] = [String(horizonDays)];
-  if (storeId) params.push(storeId);
+  const params: string[] = storeId ? [storeId] : [];
 
   const rows = await query<RawExpiringBatchVelocityRow>(
     `WITH net_sales_30d AS (
@@ -217,7 +217,7 @@ export async function getWillExpireBeforeSold(
        p.name AS product_name,
        sb.batch_number,
        sb.expiry_date,
-       CAST(ROUND(julianday(date(sb.expiry_date)) - julianday(date('now'))) AS INTEGER) AS days_until_expiry,
+       CAST(ROUND(julianday(date(sb.expiry_date)) - julianday(${localDayLiteral()})) AS INTEGER) AS days_until_expiry,
        sb.quantity,
        COALESCE(sb.cost_price, 0) AS unit_cost,
        COALESCE(p.selling_price, 0) AS selling_price,
@@ -232,8 +232,8 @@ export async function getWillExpireBeforeSold(
        AND sb.quantity > 0
        AND sb.expiry_date IS NOT NULL
        AND sb.expiry_date != ''
-       AND date(sb.expiry_date) >= date('now')
-       AND date(sb.expiry_date) <= date('now', '+' || ? || ' days')
+       AND date(sb.expiry_date) >= ${localDayLiteral()}
+       AND date(sb.expiry_date) <= ${localDayLiteral(horizonDays)}
        ${storeId ? "AND p.store_id = ?" : ""}
      ORDER BY sb.product_id ASC, date(sb.expiry_date) ASC, sb.created_at ASC`,
     params,

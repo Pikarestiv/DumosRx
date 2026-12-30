@@ -1,4 +1,5 @@
 import type { ProductViewModel, ProductWithDetails } from "@/lib/types/product";
+import { isBatchExpired } from "@/lib/utils/batch-expiry";
 
 export type Product = ProductViewModel;
 
@@ -54,11 +55,7 @@ export const transformProduct = (apiData: ProductWithDetails): Product => {
       if (!tracksStock) return "active";
       const stock = Number(apiData.stock_quantity) || 0;
       const reorder = Number(apiData.reorder_level) || 0;
-      const hasValidExpiry = apiData.expiry_date && apiData.expiry_date !== "null";
-      const expiry = hasValidExpiry ? new Date(apiData.expiry_date as string) : null;
-      const now = new Date();
-
-      if (expiry && !isNaN(expiry.getTime()) && expiry < now) return "expired";
+      if (apiData.expiry_date !== "null" && isBatchExpired(apiData.expiry_date as string | null)) return "expired";
       if (stock <= 0) return "out_of_stock";
       if (stock <= reorder) return "low_stock";
       return "active";

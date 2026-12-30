@@ -6,6 +6,7 @@ import type { StockMovementHistoryRow } from "@/lib/types/stock-movement";
 import { HIDDEN_MOVEMENT_TYPES, HIDDEN_MOVEMENT_TYPES_SQL } from "@/lib/db/movement-types";
 import { AUDIT_ACTIONS } from "@/lib/db/audit-actions";
 import { missingExpiryBatchSql } from "@/lib/db/queries/stock-attention-sql";
+import { sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 const lastBoughtPriceSql = (productIdRef: string) =>
   `(SELECT cost_price FROM stock_batches WHERE product_id = ${productIdRef} AND _deleted = 0 AND cost_price > 0 AND COALESCE(batch_number, '') NOT LIKE 'ADJ-%' ORDER BY created_at DESC LIMIT 1)`;
@@ -120,7 +121,7 @@ export async function getProductsWithStock(): Promise<POSProduct[]> {
     `SELECT p.*, c.name as category_name, COALESCE(SUM(sb.quantity), 0) as stock_quantity, GROUP_CONCAT(sb.batch_number, ', ') as batch_number, SUM(sb.cost_price * sb.quantity) * 1.0 / NULLIF(SUM(sb.quantity), 0) as avg_cost_price, ${lastBoughtPriceSql("p.id")} as last_bought_price
      FROM products p
      LEFT JOIN categories c ON p.category_id = c.id AND c._deleted = 0
-     LEFT JOIN stock_batches sb ON p.id = sb.product_id AND sb._deleted = 0 AND sb.is_active = 1 AND (sb.expiry_date IS NULL OR sb.expiry_date = '' OR date(sb.expiry_date) > date('now'))
+     LEFT JOIN stock_batches sb ON p.id = sb.product_id AND sb._deleted = 0 AND sb.is_active = 1 AND ${sellableThroughSql("sb.expiry_date")}
      WHERE p._deleted = 0${storeId ? " AND p.store_id = ?" : ""}
      GROUP BY p.id
      ORDER BY p.name ASC`,

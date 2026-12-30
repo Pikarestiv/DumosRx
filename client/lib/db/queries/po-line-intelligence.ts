@@ -1,6 +1,7 @@
 import { query } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import { roundMoney } from "@/lib/utils/pos-calculations";
+import { localDayLiteral, sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 const WALK_IN_SUPPLIER_ID = "walk-in";
 const WALK_IN_SUPPLIER_NAME = "Walk-in purchase";
@@ -264,7 +265,7 @@ export async function getSiblingBranchExcessForProducts(
          CASE
            WHEN sb.expiry_date IS NOT NULL
              AND sb.expiry_date != ''
-             AND date(sb.expiry_date) <= date('now', '+60 days')
+             AND date(sb.expiry_date) <= ${localDayLiteral(60)}
            THEN sb.quantity
            ELSE 0
          END
@@ -286,7 +287,7 @@ export async function getSiblingBranchExcessForProducts(
        AND (sb._deleted = 0 OR sb._deleted IS NULL)
        AND (sb.is_active = 1 OR sb.is_active IS NULL)
        AND sb.quantity > 0
-       AND (sb.expiry_date IS NULL OR sb.expiry_date = '' OR date(sb.expiry_date) > date('now'))
+       AND ${sellableThroughSql("sb.expiry_date")}
      WHERE p.store_id != ?
        AND (p._deleted = 0 OR p._deleted IS NULL)
        AND (LOWER(TRIM(p.name)) IN (${normalizePlaceholders(localNames.length)})${barcodeClause}${nonAsciiNameClause})

@@ -14,6 +14,7 @@ import {
   findDestProductId,
   createDestProduct,
 } from "./stock-transfer-dest-product";
+import { sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 export {
   getTransferableProducts,
@@ -70,7 +71,7 @@ async function getAvailableSourceBatches(
   return query<SourceBatchRow>(
     `SELECT id, quantity, cost_price, expiry_date, created_at FROM stock_batches
      WHERE product_id = ? AND store_id = ? AND _deleted = 0 AND is_active = 1 AND quantity > 0
-       AND (expiry_date IS NULL OR expiry_date = '' OR date(expiry_date) > date('now'))
+       AND ${sellableThroughSql("expiry_date")}
      ORDER BY ${FEFO_ORDER_SQL}`,
     [productId, storeId],
   );

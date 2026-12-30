@@ -144,18 +144,18 @@ export function ProductStockInfo({
           </div>
         )}
 
-        {daysToExpiry < expiryWarningDays && daysToExpiry > 0 && (
+        {product.expiryDate && daysToExpiry < expiryWarningDays && daysToExpiry >= 0 && (
           <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
             <p className="text-sm font-medium text-orange-800">
               Expiry Warning
             </p>
             <p className="text-xs text-orange-600">
-              Product expires in less than {expiryWarningDays} days
+              {daysToExpiry === 0 ? "Product expires today" : `Product expires in less than ${expiryWarningDays} days`}
             </p>
           </div>
         )}
 
-        {product.expiryDate && daysToExpiry <= 0 && (
+        {product.expiryDate && daysToExpiry < 0 && (
           <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
             <p className="text-sm font-medium text-destructive">
               Expired Product

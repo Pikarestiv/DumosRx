@@ -41,13 +41,11 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
-#### A-574. `client/` — "expired" uses the device's local date but "on hand" and the sale path use SQLite's UTC `date('now')`
+#### A-575. `laravel-server/` — the storefront catalog counts expired and switched-off batches as stock, while checkout does not
 
-- **Found:** 2026-12-29, dashboard review (finding 2).
-- **What's wrong:** `expiredBatchSql` / `expiringBatchSql` (`lib/db/queries/stock-attention-sql.ts`) treat a batch as expired from the day after its expiry date, by the device-local date (`< today`). `dispensableQuantitySql` and every sale-path batch pick (`getBatchesForProduct`, `getAllActiveBatchesForProduct`, `getAnyActiveBatchForProduct` in `lib/db/queries/inventory-batches.ts`, `isExpired` in `inventory-sale-stock.ts` via `toISOString()`, the POS stock in `products.ts`, transfers, add-ons, `inventory-alerts.ts`) stop selling a batch on its expiry day, by the UTC date (`> date('now')`). So on its expiry day a batch is neither expired nor on hand: a product whose only batch it is shows as out of stock with no expired row, and the batch counts as "expiring". In Lagos (UTC+1) that holds from 01:00 to midnight; only in the hour after local midnight, when the UTC date is still yesterday, do the two agree. Behind UTC (America/New_York after 19:00) the UTC date is already tomorrow, so the gap also covers the evening before. The sale path still falls back to an expired batch when nothing else is left (`mostRecentBatch(..., true)`).
-- **Why it was left:** `dispensableQuantitySql` is the sale path's rule; changing only the dashboard would make it disagree with what the POS sells.
-- **Status (2026-12-30, DEC-090):** decided: sellable through the expiry date, expired from the next local day. Held back because the spreadsheet import stores a month-only expiry (`10/2028`) as the 1st of the month (`parseExpiryDate`, `lib/utils/product-import-export.ts`), so it needs the month-only fix and a call on already-imported rows first.
-- **Fix, if wanted:** a product decision on whether a batch is sellable on its expiry day, then one `localDayLiteral()` predicate shared by the sale path, POS stock, transfers, add-ons, alerts and `dispensableQuantitySql` together, with America/New_York and Africa/Lagos boundary tests.
+- **Found:** 2026-12-30, fixing A-574.
+- **What's wrong:** `Product::scopeWithStockAt()`, `scopeInStockFirstAt()` and `StorefrontSizeGroupCatalog::stockTotals()` sum `stock_batches.quantity` with no `is_active` or expiry filter, so `StorefrontProductResource`'s `stock_quantity` and `in_stock` include a batch past its date or switched off. `StorefrontCheckoutService::availableQuantity()` excludes both, so a product whose only stock is expired shows as in stock and is refused at checkout.
+- **Fix, if wanted:** apply `availableQuantity()`'s `is_active` and expiry clauses (store-local today, sellable through the expiry date) to the three catalog sums; check the landing featured hash and best-seller ordering tests, which read the same sums.
 
 #### A-507. `laravel-server/` — the admin revenue plan breakdown adds payment amounts across currencies
 
@@ -566,6 +564,12 @@ suggested tackle order rather than a strict ranking.
 - **Next step:** a device report that lists sample ids of the orphaned rows, compared against the server by id.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
+
+#### A-576. `laravel-server/` — the web dashboard's expiring-soon count uses the UTC date, not the store's
+
+- **Found:** 2026-12-30, fixing A-574.
+- **What's wrong:** `DashboardService` (three `expiringItems` counts) bounds `expiry_date` with `now()` in UTC and ignores `is_active`, so around midnight the web dashboard can count a batch the till already calls expired, or miss one it calls expiring. The till's rule is in `client/lib/utils/batch-expiry.ts` (sellable through the expiry date, by the local day).
+- **Fix, if wanted:** compute today with `now($store->timezone ?: 'UTC')->toDateString()` as `StorefrontCheckoutService::availableQuantity()` does, and add `is_active`.
 
 #### A-484. `client/` — the sync pill's tooltip says changes are pending "since" the last sync, not since they were queued
 

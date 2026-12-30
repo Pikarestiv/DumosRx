@@ -2,6 +2,7 @@ import { TRACKS_STOCK_SQL } from "@/lib/db/queries/track-stock-sql";
 import { query, insert } from "@/lib/db/local-database";
 import { getActiveStoreId } from "@/lib/db/core";
 import type { StockBatch, AvailableStockBatch } from "@/lib/types/stock-batch";
+import { sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 export async function getAvailableStockBatches() {
   const storeId = getActiveStoreId();
@@ -100,7 +101,7 @@ export async function getBatchesForProduct(productId: string) {
   return query<StockBatch>(
     `SELECT * FROM stock_batches
      WHERE product_id = ? AND _deleted = 0 AND is_active = 1 AND quantity > 0
-       AND (expiry_date IS NULL OR expiry_date = '' OR date(expiry_date) > date('now'))
+       AND ${sellableThroughSql("expiry_date")}
      ORDER BY ${FEFO_ORDER_SQL}`,
     [productId],
   );
@@ -112,7 +113,7 @@ export async function getAllActiveBatchesForProduct(productId: string) {
   return query<StockBatch>(
     `SELECT * FROM stock_batches
      WHERE product_id = ? AND _deleted = 0 AND is_active = 1
-       AND (expiry_date IS NULL OR expiry_date = '' OR date(expiry_date) > date('now'))
+       AND ${sellableThroughSql("expiry_date")}
      ORDER BY ${FEFO_ORDER_SQL}`,
     [productId],
   );
@@ -126,7 +127,7 @@ export async function getAnyActiveBatchForProduct(
 ) {
   const expiryFilter = options?.includeExpired
     ? ""
-    : " AND (expiry_date IS NULL OR expiry_date = '' OR date(expiry_date) > date('now'))";
+    : ` AND ${sellableThroughSql("expiry_date")}`;
   return query<StockBatch>(
     `SELECT * FROM stock_batches
      WHERE product_id = ? AND _deleted = 0 AND is_active = 1${expiryFilter}

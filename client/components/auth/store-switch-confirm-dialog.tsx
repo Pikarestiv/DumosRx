@@ -26,6 +26,7 @@ interface StoreSwitchConfirmDialogProps {
   currentStoreName: string;
   targetStoreName?: string;
   isNewRegistration?: boolean;
+  afterWipeNote?: string;
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }
@@ -33,7 +34,7 @@ interface StoreSwitchConfirmDialogProps {
 const PIN_LENGTH = 4;
 const haveOrHas = (n: number) => (n === 1 ? "hasn't" : "haven't");
 
-function unsyncedTitle({ sales, otherChanges }: UnsyncedSummary) {
+export function unsyncedTitle({ sales, otherChanges }: UnsyncedSummary) {
   return sales > 0
     ? `${sales} ${pluralize(sales, "sale")} ${haveOrHas(sales)} synced`
     : `${otherChanges} ${pluralize(otherChanges, "change")} ${haveOrHas(otherChanges)} synced`;
@@ -61,6 +62,7 @@ function StoreSwitchDialogBody({
   currentStoreName,
   targetStoreName,
   isNewRegistration = false,
+  afterWipeNote,
   onConfirm,
   onCancel,
 }: Omit<StoreSwitchConfirmDialogProps, "open">) {
@@ -107,6 +109,7 @@ function StoreSwitchDialogBody({
                 </>
               )}
               {wipesUnfinishedCount && summary !== null && <p>{UNFINISHED_COUNT_WIPE_NOTE}</p>}
+              {afterWipeNote && summary !== null && <p>{afterWipeNote}</p>}
               {syncState === "failed" && (
                 <p className="text-foreground">
                   The sync didn&apos;t finish, so they&apos;re still only on this device. Connect to the internet and

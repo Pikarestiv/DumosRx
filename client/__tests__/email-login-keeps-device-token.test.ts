@@ -77,6 +77,61 @@ describe("signing in as someone else with a cloud password", () => {
     expect(setters.setUser).not.toHaveBeenCalled();
   });
 
+  const signedOutTokens = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url).endsWith("/logout"))
+      .map(([, init]) => (init?.headers as Record<string, string>).Authorization);
+
+  it("signs the refused account's token out, and not the device's", async () => {
+    serveCloud([{ id: "new-shop", name: "New Shop" }]);
+
+    await expect(performLogin("someone@else.example", "cloud-password", undefined, setters)).rejects.toThrow();
+
+    await vi.waitFor(() => expect(signedOutTokens()).toEqual(["Bearer other-account-token"]));
+    expect(getAuthToken()).toBe("device-token");
+  });
+
+  describe("on a device whose store has never reached the cloud", () => {
+    beforeEach(() => {
+      db.run("INSERT INTO _sync_queue (table_name, record_id, operation, payload, created_at) VALUES ('stores', 'old-shop', 'INSERT', '{}', ?)", [
+        new Date().toISOString(),
+      ]);
+    });
+
+    it("refuses an account that already has stores instead of uploading the device's store to it", async () => {
+      serveCloud([{ id: "new-shop", name: "New Shop" }]);
+
+      await expect(performLogin("someone@else.example", "cloud-password", undefined, setters)).rejects.toThrow(
+        /already has its own stores/,
+      );
+
+      expect(getAuthToken()).toBe("device-token");
+      expect(setters.setUser).not.toHaveBeenCalled();
+      expect(syncMock).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(signedOutTokens()).toEqual(["Bearer other-account-token"]));
+    });
+
+    it("refuses staff of another store too", async () => {
+      serveCloud([], "elsewhere-shop");
+
+      await expect(performLogin("someone@else.example", "cloud-password", undefined, setters)).rejects.toThrow(
+        /already has its own stores/,
+      );
+
+      expect(getAuthToken()).toBe("device-token");
+    });
+
+    it("still signs in a brand-new account that owns no stores yet", async () => {
+      serveCloud([]);
+
+      await expect(performLogin("someone@else.example", "cloud-password", undefined, setters)).resolves.toBe(true);
+
+      expect(getAuthToken()).toBe("other-account-token");
+      expect(signedOutTokens()).toEqual([]);
+    });
+  });
+
   it("still signs in an account whose staff store is the device's", async () => {
     serveCloud([], "old-shop");
 

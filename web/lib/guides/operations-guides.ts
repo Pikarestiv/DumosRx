@@ -156,7 +156,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "Open DumosRx on your phone or owner device and go to Settings > Security.",
       "Tap '+ Link a new device'. If you run more than one branch, pick the branch the device works as. You see an 8-character single-use code with a 15-minute countdown; tap New code for a fresh one.",
       "Share the 8 characters with your shop staff over phone or chat. The cashier enters the code on the unlinked device, under Settings > Data & sync > Have a re-link code? The code only works on a device that was set up for that branch.",
-      "The device immediately reconnects and resumes offline-first sync. If you are unreachable, DumosRx support can make a code on your behalf from the admin portal (Help them sign in > Till re-link code).",
+      "The device immediately reconnects and resumes offline-first sync. If it says it couldn't check the account against the data on the device, reconnect and tap Try again in the same window: the code is not needed again. If you are unreachable, DumosRx support can make a code on your behalf from the admin portal (Help them sign in > Till re-link code).",
     ],
     proTip:
       "Codes are single-use and expire after 15 minutes. The Devices list in Settings > Security shows every signed-in device and the branch it works as; rename one so your team recognises it, or sign it out if it goes missing.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -22,6 +22,8 @@ import { StoreSwitchConfirmDialog } from "@/components/auth/store-switch-confirm
 import { clearPreviousStoreFromDevice } from "@/app/setup/clear-previous-store";
 import { apiClient } from "@/lib/api/client";
 import { navigateWithFullReload } from "@/lib/utils/full-page-navigate";
+import type { CloudLinkResult, DeviceUpload, PendingCloudLink } from "@/lib/cloud-link-pending";
+import { DeviceUploadConfirmDialog } from "./device-upload-confirm-dialog";
 
 interface CloudLinkDialogProps {
   open: boolean;
@@ -37,10 +39,30 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
   const [storesToReplace, setStoresToReplace] = useState<string | null>(null);
+  const [upload, setUpload] = useState<DeviceUpload | null>(null);
+  const [retryMessage, setRetryMessage] = useState<string | null>(null);
+  const pending = useRef<PendingCloudLink | null>(null);
   const { linkCloudAccount, linkWithRelinkCode, logout } = useAuth();
   const { storeProfile } = useStore();
 
+  useEffect(() => () => pending.current?.discard(), []);
+
+  const discardPending = () => {
+    pending.current?.discard();
+    pending.current = null;
+    setStoresToReplace(null);
+    setUpload(null);
+    setRetryMessage(null);
+  };
+
+  const closeDialog = (isOpen: boolean) => {
+    if (!isOpen) discardPending();
+    onOpenChange(isOpen);
+  };
+
   const replaceDeviceStore = async () => {
+    pending.current?.discard();
+    pending.current = null;
     await clearPreviousStoreFromDevice();
     apiClient.clearToken();
     logout();
@@ -58,8 +80,49 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
     return linkCloudAccount(email.trim().toLowerCase(), password);
   };
 
+  const applyResult = (result: CloudLinkResult) => {
+    pending.current = result.pending ?? null;
+    setRetryMessage(null);
+    if (result.success) {
+      toast.success(result.message);
+      setEmail("");
+      setPassword("");
+      setCode("");
+      setUpload(null);
+      onOpenChange(false);
+      if (onSuccess) onSuccess();
+    } else if (result.storesToReplace) {
+      setPassword("");
+      setStoresToReplace(result.storesToReplace);
+    } else if (result.upload) {
+      setPassword("");
+      setUpload(result.upload);
+    } else if (result.canRetry) {
+      setRetryMessage(result.message);
+    } else {
+      if (useCode) setCodeError(result.message);
+      toast.error(result.message);
+    }
+  };
+
+  const runLink = async (attempt: () => Promise<CloudLinkResult>) => {
+    setIsLoading(true);
+    setCodeError(null);
+    try {
+      applyResult(await attempt());
+    } catch (_error) {
+      toast.error("An unexpected error occurred");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleLink = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending.current && retryMessage) {
+      const held = pending.current;
+      return runLink(() => held.check());
+    }
     if (useCode && normalizeRelinkCode(code).length !== RELINK_CODE_LENGTH) {
       setCodeError(`Enter the ${RELINK_CODE_LENGTH}-character code from the owner`);
       return;
@@ -68,31 +131,15 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
       toast.error("Please enter both email and password");
       return;
     }
-
-    setIsLoading(true);
-    setCodeError(null);
-    try {
-      const result = await submitLink();
-      if (result.success) {
-        toast.success(result.message);
-        setEmail("");
-        setPassword("");
-        setCode("");
-        onOpenChange(false);
-        if (onSuccess) onSuccess();
-      } else if (result.storesToReplace) {
-        setPassword("");
-        setStoresToReplace(result.storesToReplace);
-      } else {
-        if (useCode) setCodeError(result.message);
-        toast.error(result.message);
-      }
-    } catch (_error) {
-      toast.error("An unexpected error occurred");
-    } finally {
-      setIsLoading(false);
-    }
+    return runLink(submitLink);
   };
+
+  const confirmUpload = () => {
+    const held = pending.current;
+    if (held) applyResult(held.adopt());
+  };
+
+  const locked = isLoading || retryMessage !== null;
 
   return (
     <>
@@ -100,10 +147,16 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
         open={storesToReplace !== null}
         currentStoreName={storesToReplace ?? ""}
         targetStoreName={useCode ? undefined : email}
+        afterWipeNote={
+          useCode
+            ? "This re-link code is used up. After the wipe, sign in with the owner's email and password to set this device up."
+            : "After the wipe, sign in again to choose the store."
+        }
         onConfirm={replaceDeviceStore}
-        onCancel={() => setStoresToReplace(null)}
+        onCancel={discardPending}
       />
-      <Dialog open={open && storesToReplace === null} onOpenChange={onOpenChange}>
+      <DeviceUploadConfirmDialog upload={upload} onConfirm={confirmUpload} onCancel={discardPending} />
+      <Dialog open={open && storesToReplace === null && upload === null} onOpenChange={closeDialog}>
         <DialogContent className="sm:max-w-[425px]">
           <form onSubmit={(e) => void handleLink(e)}>
             <DialogHeader>
@@ -121,7 +174,7 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
               <RelinkCodeField
                 value={code}
                 error={codeError}
-                disabled={isLoading}
+                disabled={locked}
                 onChange={(value) => {
                   setCode(value);
                   setCodeError(null);
@@ -138,7 +191,7 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
                   placeholder="admin@store.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value.toLowerCase())}
-                  disabled={isLoading}
+                  disabled={locked}
                 />
               </div>
               <div className="grid gap-2">
@@ -148,7 +201,7 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  disabled={isLoading}
+                  disabled={locked}
                 />
               </div>
               {storeProfile?.email && email && email.toLowerCase() !== storeProfile.email.toLowerCase() && (
@@ -161,6 +214,12 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
                 </div>
               )}
             </div>
+            {retryMessage && (
+              <div role="alert" className="flex items-start gap-2 p-3 mb-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-md text-xs">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <p>{retryMessage} You don&apos;t need a new code or password: this sign-in is kept until you close this window.</p>
+              </div>
+            )}
             <div className="text-center pb-2 space-y-1">
               <Button
                 type="button"
@@ -171,7 +230,7 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
                   setUseCode(!useCode);
                   setCodeError(null);
                 }}
-                disabled={isLoading}
+                disabled={locked}
               >
                 {useCode ? "Use email and password instead" : "Have a re-link code?"}
               </Button>
@@ -191,14 +250,14 @@ export function CloudLinkDialog({ open, onOpenChange, onSuccess }: CloudLinkDial
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => closeDialog(false)}
                 disabled={isLoading}
               >
                 Cancel
               </Button>
               <Button type="submit" disabled={isLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {isLoading ? "Connecting..." : useCode ? "Link this device" : "Link account"}
+                {isLoading ? "Connecting..." : retryMessage ? "Try again" : useCode ? "Link this device" : "Link account"}
               </Button>
             </DialogFooter>
           </form>

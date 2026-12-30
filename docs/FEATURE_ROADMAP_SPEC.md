@@ -81,6 +81,14 @@ The review concluded the sync engine should **not** be rewritten: every defect t
 - **Idea:** A `"Stock looks wrong"` action on a tracked item's POS card (`process_sales`) that records who flagged it and what they saw, notifies a manager, and leaves the item sellable until a manager resolves it with a stock adjustment or cycle count.
 - **Open questions:** Whether to keep the item sellable or block it until resolved, how it reaches the owner (Action Center card, notification, both), and whether it feeds the stock-loss metric (`docs/STOCK_LOSS_METRIC.md`).
 
+### Store setting for selling past an expiry date: block, or warn and approve *(Idea, raised 2026-12-30)*
+
+- **Problem:** A batch is sellable through its stored expiry date and blocked from the next local day (A-574, DEC-090). Medicines must stay a hard block, but some general-retail products carry a best-before date and stay usable after it, so a blanket block is too strict for those stores.
+- **Idea:** One store setting, `expired_sale_policy`, with two values. `block` refuses the sale after the date (today's behaviour). `approve` warns at the POS and lets an owner or admin approve the sale with their PIN, using the same PIN pattern as the store-switch guard, and writes an audit row naming the batch, the approver and the cashier. Default by store type: pharmacy-like stores `block`, general retail `approve`. Existing stores keep `block`.
+- **Why not three expiry types:** a per-batch expiry/use-by/best-before field means many more changes (batch forms, import, receiving, reports). A store-level policy is the smallest version; its limit is that one store can't treat medicines and best-before goods differently.
+- **Open questions:** Where the setting lives (a new synced `stores` column needs the migration, `client/lib/db/schema.ts`, sync push/pull and an old-client compatibility plan per AGENTS.md section 11), whether expired batches stay out of the batch picker and FEFO by default, how the approval works offline, and whether the Daily close or a report should list sales made on approval.
+- **Not decided:** Month-only imports stay stored as the 1st of the month on purpose (DEC-090). This idea does not change that.
+
 ---
 
 ## 🟠 Medium (3–5 days)

@@ -1,7 +1,4 @@
-import { apiClient } from "@/lib/api/client";
-import { logCrash } from "@/lib/utils/error-logger";
-
-const REQUEST_TIMEOUT_MS = 15_000;
+import { postWithToken as post, revokeThrowawayToken } from "@/lib/api/throwaway-token";
 
 export type PinResetResult =
   | { kind: "reset" }
@@ -10,33 +7,6 @@ export type PinResetResult =
   | { kind: "throttled" }
   | { kind: "unreachable" }
   | { kind: "failed" };
-
-function timeoutSignal(): AbortSignal | undefined {
-  return typeof AbortSignal?.timeout === "function"
-    ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    : undefined;
-}
-
-function post(endpoint: string, body: unknown, token?: string) {
-  return fetch(`${apiClient.getBaseURL()}${endpoint}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
-    body: JSON.stringify(body ?? {}),
-    signal: timeoutSignal(),
-  });
-}
-
-async function signOut(token: string) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await post("/logout", {}, token).catch(() => null);
-    if (response?.ok || response?.status === 401) return;
-  }
-  await logCrash(new Error("PIN reset sign-in was not signed out"), false, { area: "pin-reset" }).catch(() => {});
-}
 
 export async function resetPinWithPassword(
   email: string,
@@ -69,6 +39,6 @@ export async function resetPinWithPassword(
     if (saved?.status === 429) return { kind: "throttled" };
     return saved?.ok ? { kind: "reset" } : { kind: "failed" };
   } finally {
-    await signOut(token);
+    void revokeThrowawayToken(token, "pin-reset", "PIN reset sign-in was not signed out");
   }
 }

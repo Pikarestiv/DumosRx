@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
 import initSqlJs, { type Database } from "sql.js";
 import React from "react";
 
@@ -251,7 +251,32 @@ describe("owner PIN reset with email and password", () => {
     });
 
     expect(outcome).toEqual({ ok: true, signedIn: true });
-    expect(callsTo("/logout")).toHaveLength(2);
+    await waitFor(() => expect(callsTo("/logout")).toHaveLength(2));
+    expect(db.exec("SELECT COUNT(*) FROM feedback")[0].values[0][0]).toBe(0);
+  });
+
+  it("finishes the reset while a slow sign-out is still waiting on the server", async () => {
+    let finishLogout: (response: Response) => void = () => {};
+    fetchMock.mockImplementation((url: string) => {
+      const endpoint = url.replace(BASE, "");
+      if (endpoint === "/logout") return new Promise<Response>((resolve) => (finishLogout = resolve));
+      const route = routes[endpoint];
+      return Promise.resolve(new Response(JSON.stringify(route.body ?? {}), { status: route.status }));
+    });
+    const { result } = renderReset();
+
+    let outcome: Awaited<ReturnType<typeof result.current.reset.resetPin>> | undefined;
+    await act(async () => {
+      outcome = await result.current.reset.resetPin("ada@shop.ng", "s3cret-pass", "4826");
+    });
+
+    expect(outcome).toEqual({ ok: true, signedIn: true });
+    expect(pinHash.pinMatches("4826", storedPin())).toBe(true);
+    expect(callsTo("/logout")).toHaveLength(1);
+    expect(callsTo("/logout")[0][1].headers.Authorization).toBe("Bearer temp-token");
+
+    await act(async () => finishLogout(new Response("{}", { status: 200 })));
+    expect(callsTo("/logout")).toHaveLength(1);
     expect(db.exec("SELECT COUNT(*) FROM feedback")[0].values[0][0]).toBe(0);
   });
 
@@ -265,11 +290,11 @@ describe("owner PIN reset with email and password", () => {
     });
 
     expect(outcome).toEqual({ ok: true, signedIn: true });
+    const reports = () => db.exec("SELECT content FROM feedback WHERE type = 'bug'")[0]?.values ?? [];
+    await waitFor(() => expect(reports()).toHaveLength(1));
     expect(callsTo("/logout")).toHaveLength(2);
-    const reports = db.exec("SELECT content FROM feedback WHERE type = 'bug'")[0]?.values ?? [];
-    expect(reports).toHaveLength(1);
-    expect(String(reports[0][0])).toContain("PIN reset sign-in was not signed out");
-    expect(String(reports[0][0])).not.toContain("temp-token");
-    expect(String(reports[0][0])).not.toContain("s3cret-pass");
+    expect(String(reports()[0][0])).toContain("PIN reset sign-in was not signed out");
+    expect(String(reports()[0][0])).not.toContain("temp-token");
+    expect(String(reports()[0][0])).not.toContain("s3cret-pass");
   });
 });

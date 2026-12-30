@@ -3522,9 +3522,12 @@ help dialog. The button stays enabled during a PIN lockout. The logic lives in
 `lib/hooks/use-pin-reset.ts` and `lib/api/pin-reset.ts`, not in
 `auth-context.tsx` / `auth-login.ts`, which are near the 350-line limit.
 
-- **Only the PIN changes.** `resetPinWithPassword()` uses plain `fetch`, not
-  `apiClient`: `/login` for a throwaway token, `/profile/set-pin` with it, then
-  `/logout` with it in a `finally`. The device's stored token, cloud link,
+- **Only the PIN changes.** `resetPinWithPassword()` uses plain `fetch`
+  (`postWithToken()` in `lib/api/throwaway-token.ts`), not `apiClient`:
+  `/login` for a throwaway token, `/profile/set-pin` with it, then
+  `revokeThrowawayToken()` in a `finally`, started in the background so the
+  result returns as soon as the PIN is saved instead of waiting up to 2 x 15 s
+  for `/logout` (DEC-089). The device's stored token, cloud link,
   active store and local data are never touched, and the password never
   reaches `apiClient`'s request log or any storage. No `device_id` is sent; see
   laravel-server/AGENTS.md, "`POST /profile/set-pin`" (sending the till's id

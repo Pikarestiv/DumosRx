@@ -73,6 +73,17 @@ vi.mock("@/lib/db/queries/categories", () => ({
 vi.mock("@/lib/hooks/use-outstanding-backorders", () => ({
   useOutstandingBackorders: () => [],
 }));
+vi.mock("@/lib/db/queries/stock-attention", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db/queries/stock-attention")>()),
+  getStockAttention: vi.fn(() =>
+    Promise.resolve({
+      expired: { products: [], batchCount: 0, value: 0 },
+      expiring: { products: [], batchCount: 0, nearestExpiry: null, nearestProduct: null },
+      outOfStock: { products: [] },
+      lowStock: { products: [], unsoldCount: 0 },
+    }),
+  ),
+}));
 
 const deleteMutateAsync = vi.fn(async () => {});
 vi.mock("@/lib/hooks/use-product-delete", () => ({

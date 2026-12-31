@@ -15,6 +15,7 @@ use App\Services\Storefront\StorefrontOptInService;
 use App\Services\Storefront\StorefrontStyleService;
 use App\Support\ReservedStoreSlugs;
 use App\Support\SyncRowStamp;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -76,7 +77,7 @@ class AdminStoreStorefrontService
     }
 
     /**
-     * @param  array<string, mixed>  $settings  accent, tagline, whatsapp, pickup_minutes, opening_hours, locale, enabled_locales (any subset)
+     * @param  array<string, mixed>  $settings  theme, accent, tagline, whatsapp, pickup_minutes, opening_hours, locale, enabled_locales (any subset)
      */
     public function updateSettings(string $id, array $settings): Storefront
     {
@@ -89,9 +90,13 @@ class AdminStoreStorefrontService
                 );
             }
 
+            if (isset($settings['theme'])) {
+                $this->setTheme($id, $settings['theme']);
+            }
+
             return $this->styleService->apply(
                 $this->catalogService->storefrontForStore($store),
-                $settings,
+                Arr::except($settings, 'theme'),
                 " for store: {$store->name} ({$store->id})",
                 queueAutomaticRebuild: false,
             );

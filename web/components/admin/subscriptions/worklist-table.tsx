@@ -14,8 +14,7 @@ interface WorklistTableProps {
   isLoading: boolean;
   canGrantTrials: boolean;
   canNotify: boolean;
-  onGrantTrial?: (row: SubscriptionWorklistRow) => void;
-  onActivatePlan?: (row: SubscriptionWorklistRow) => void;
+  onChangePlan?: (row: SubscriptionWorklistRow) => void;
   onEndTrial?: (row: SubscriptionWorklistRow) => void;
   onNotify?: (row: SubscriptionWorklistRow) => void;
   isError?: boolean;
@@ -28,8 +27,7 @@ export function WorklistTable({
   isError,
   canGrantTrials,
   canNotify,
-  onGrantTrial,
-  onActivatePlan,
+  onChangePlan,
   onEndTrial,
   onNotify,
 }: WorklistTableProps) {
@@ -113,17 +111,12 @@ export function WorklistTable({
               )}
             </TableCell>
             <TableCell className="text-right space-x-2 whitespace-nowrap">
-              {canGrantTrials && bucket !== "payments" && (
-                <Button size="sm" variant="outline" onClick={() => onGrantTrial?.(row)}>
-                  Grant trial
+              {canGrantTrials && row.store_id && (
+                <Button size="sm" variant="outline" onClick={() => onChangePlan?.(row)}>
+                  Change plan
                 </Button>
               )}
-              {canGrantTrials && (
-                <Button size="sm" variant="outline" onClick={() => onActivatePlan?.(row)}>
-                  Activate plan
-                </Button>
-              )}
-              {canGrantTrials && bucket === "trials" && onEndTrial && (
+              {canGrantTrials && row.store_id && bucket === "trials" && onEndTrial && (
                 <Button size="sm" variant="outline" onClick={() => onEndTrial(row)}>
                   End trial
                 </Button>

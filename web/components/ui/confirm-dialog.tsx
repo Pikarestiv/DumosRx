@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -20,6 +21,7 @@ interface ConfirmDialogProps {
   variant?: "destructive" | "default";
   confirmDisabled?: boolean;
   closeOnConfirm?: boolean;
+  className?: string;
   onConfirm: () => void;
 }
 
@@ -33,11 +35,12 @@ export function ConfirmDialog({
   variant = "destructive",
   confirmDisabled = false,
   closeOnConfirm = true,
+  className,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={cn("bg-background/95 backdrop-blur-sm border shadow-sm", className)}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

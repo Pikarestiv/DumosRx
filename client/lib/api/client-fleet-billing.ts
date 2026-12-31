@@ -1,5 +1,12 @@
 import { OnlineOrdersApiClient } from "./client-online-orders";
-import type { StoreOption, FleetStore, FleetStorePayload, FleetStats, WidgetSnapshotResponse } from "@/lib/types/store";
+import type {
+  StoreOption,
+  FleetStore,
+  FleetStorePayload,
+  FleetStats,
+  WidgetSnapshotResponse,
+  BranchesTodayResponse,
+} from "@/lib/types/store";
 import type {
   SubscriptionStatus,
   PaymentPayload,
@@ -13,8 +20,8 @@ import type {
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#api-client-fleet-billing-ts-L13
 export class FleetBillingApiClient extends OnlineOrdersApiClient {
   // Stores
-  async getStores() {
-    return this.request<StoreOption[]>("/stores");
+  async getStores(token?: string) {
+    return this.request<StoreOption[]>("/stores", token ? { headers: { Authorization: `Bearer ${token}` } } : {});
   }
 
   async getPaymentBanks(storeId: string, country: string) {
@@ -74,6 +81,10 @@ export class FleetBillingApiClient extends OnlineOrdersApiClient {
 
   async getWidgetSnapshot() {
     return this.request<WidgetSnapshotResponse>("/dashboard/widget-snapshot");
+  }
+
+  async getBranchesToday() {
+    return this.request<BranchesTodayResponse>("/dashboard/branches-today");
   }
 
   async getAccountManager() {

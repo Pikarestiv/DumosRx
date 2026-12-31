@@ -1,45 +1,40 @@
 "use client";
 
-import type { ComponentProps } from "react";
 import { SuspendStoreDialog, BillingHistoryDialog } from "@/components/admin/stores/store-dialogs";
-import {
-  ArchiveStoreDialog,
-  PurgeStoreDialog,
-} from "@/components/admin/stores/store-delete-dialogs";
-import { SharedGrantTrialDialog } from "@/components/admin/shared-grant-trial-dialog";
-import { SharedActivatePlanDialog } from "@/components/admin/shared-activate-plan-dialog";
-import { EndTrialDialog } from "@/components/admin/end-trial-dialog";
+import { ArchiveStoreDialog } from "@/components/admin/stores/store-delete-dialogs";
+import { DeleteStoreDialog } from "@/components/admin/stores/delete-store-dialog";
+import { ChangePlanDialog } from "@/components/admin/stores/change-plan-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { StoreRelinkCodeDialog } from "@/components/admin/stores/store-relink-code-dialog";
+import { HelpSignInDialog } from "@/components/admin/stores/help-sign-in-dialog";
+import { EndTrialDialog } from "@/components/admin/end-trial-dialog";
+import { DemoSlugDialog } from "@/components/admin/stores/demo-slug-dialog";
 import type { useStoreDeletionActions } from "@/hooks/use-store-deletion-actions";
 import type { useStoreImpersonation } from "@/hooks/use-store-impersonation";
-import type { useStoreDemoLink } from "@/hooks/use-store-demo-link";
+import type { useDemoSlug } from "@/hooks/use-demo-slug";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 
 export interface StoreDialogHostProps {
   selectedStore: AdminStoreSummary | null;
   suspend: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (reason: string) => void; isPending: boolean };
-  trial: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: (plan: string, duration?: string, endDate?: string) => void; isPending: boolean };
-  activatePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onConfirm: ComponentProps<typeof SharedActivatePlanDialog>["onConfirm"]; isPending: boolean };
+  changePlan: { isOpen: boolean; onOpenChange: (open: boolean) => void; onChanged: () => void };
   endTrial?: { isOpen: boolean; onOpenChange: (open: boolean) => void; onEnded: () => void };
   billing: { isOpen: boolean; onOpenChange: (open: boolean) => void };
-  relinkCode: { isOpen: boolean; onOpenChange: (open: boolean) => void };
+  helpSignIn: { isOpen: boolean; onOpenChange: (open: boolean) => void };
   deletion: ReturnType<typeof useStoreDeletionActions>;
   impersonation: ReturnType<typeof useStoreImpersonation>;
-  demoLink: ReturnType<typeof useStoreDemoLink>;
+  demoSlug?: ReturnType<typeof useDemoSlug>;
 }
 
 export function StoreDialogHost({
   selectedStore,
   suspend,
-  trial,
-  activatePlan,
+  changePlan,
   endTrial,
   billing,
-  relinkCode,
+  helpSignIn,
   deletion,
   impersonation,
-  demoLink,
+  demoSlug,
 }: StoreDialogHostProps) {
   return (
     <>
@@ -51,21 +46,11 @@ export function StoreDialogHost({
         isPending={suspend.isPending}
       />
 
-      <SharedGrantTrialDialog
-        open={trial.isOpen}
-        onOpenChange={trial.onOpenChange}
-        targetName={selectedStore?.name}
-        onConfirm={trial.onConfirm}
-        isPending={trial.isPending}
-      />
-
-      <SharedActivatePlanDialog
-        open={activatePlan.isOpen}
-        onOpenChange={activatePlan.onOpenChange}
-        targetName={selectedStore?.name}
-        target={selectedStore ? { kind: "stores", id: selectedStore.id } : null}
-        onConfirm={activatePlan.onConfirm}
-        isPending={activatePlan.isPending}
+      <ChangePlanDialog
+        store={selectedStore}
+        isOpen={changePlan.isOpen}
+        onOpenChange={changePlan.onOpenChange}
+        onChanged={changePlan.onChanged}
       />
 
       {endTrial && (
@@ -87,12 +72,16 @@ export function StoreDialogHost({
         isPending={deletion.isArchiving}
       />
 
-      <PurgeStoreDialog
+      <DeleteStoreDialog
         store={deletion.purgeTarget}
         onOpenChange={(open) => {
           if (!open) deletion.closePurge();
         }}
         onConfirm={deletion.confirmPurge}
+        onArchiveInstead={(store) => {
+          deletion.closePurge();
+          deletion.handleArchive(store);
+        }}
         isPending={deletion.isPurging}
       />
 
@@ -102,9 +91,9 @@ export function StoreDialogHost({
         selectedStore={selectedStore}
       />
 
-      <StoreRelinkCodeDialog
-        isOpen={relinkCode.isOpen}
-        onOpenChange={relinkCode.onOpenChange}
+      <HelpSignInDialog
+        isOpen={helpSignIn.isOpen}
+        onOpenChange={helpSignIn.onOpenChange}
         store={selectedStore}
       />
 
@@ -113,13 +102,13 @@ export function StoreDialogHost({
         onOpenChange={(open) => {
           if (!open) impersonation.clearImpersonateTarget();
         }}
-        title="Start impersonation session?"
+        title={`Use the app as ${impersonation.impersonateTarget?.name ?? "this store"}?`}
         description={
           impersonation.impersonateTarget
-            ? `You will be signed into the app as ${impersonation.impersonateTarget.owner} (${impersonation.impersonateTarget.email}), the owner of ${impersonation.impersonateTarget.name}. Every action you take will be recorded against that account until you return to the admin panel.`
+            ? `You will be signed into the app as ${impersonation.impersonateTarget.owner}${impersonation.impersonateTarget.email ? ` (${impersonation.impersonateTarget.email})` : ""}, the owner of ${impersonation.impersonateTarget.name}. Every action you take will be recorded against that account until you return to the admin panel. Your name goes in the activity log.`
             : ""
         }
-        confirmLabel="Impersonate"
+        confirmLabel="Use as this store"
         onConfirm={() => {
           if (impersonation.impersonateTarget) {
             impersonation.startImpersonation(impersonation.impersonateTarget);
@@ -138,21 +127,16 @@ export function StoreDialogHost({
         onConfirm={impersonation.confirmEnvironmentChallenge}
       />
 
-      <ConfirmDialog
-        open={demoLink.regenerateTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) demoLink.clearRegenerateTarget();
-        }}
-        title="Regenerate the demo link?"
-        description={
-          demoLink.regenerateTarget
-            ? `Every link already shared for ${demoLink.regenerateTarget.name} stops working. The new link is copied to your clipboard.`
-            : ""
-        }
-        confirmLabel="Regenerate"
-        variant="destructive"
-        onConfirm={demoLink.confirmRegenerate}
-      />
+      {demoSlug && (
+        <DemoSlugDialog
+          store={demoSlug.slugTarget}
+          isPending={demoSlug.slugPending}
+          onOpenChange={(open) => {
+            if (!open) demoSlug.clearSlugTarget();
+          }}
+          onSave={demoSlug.saveSlug}
+        />
+      )}
     </>
   );
 }

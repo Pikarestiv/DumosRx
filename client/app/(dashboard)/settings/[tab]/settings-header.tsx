@@ -2,6 +2,7 @@ import React, { type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserProfileBadge } from "@/components/dashboard/user-profile-badge";
+import { SyncIndicator } from "@/components/dashboard/sync-indicator";
 
 interface SettingsHeaderProps {
   title: string;
@@ -36,11 +37,14 @@ function SettingsHeaderInner({ title, onBack, showBadge, eyebrow, chip }: Settin
         </div>
       </div>
 
-      {showBadge && (
-        <div className="ml-auto hidden sm:block">
-          <UserProfileBadge />
-        </div>
-      )}
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <SyncIndicator variant="badge" />
+        {showBadge && (
+          <div className="hidden sm:block">
+            <UserProfileBadge />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

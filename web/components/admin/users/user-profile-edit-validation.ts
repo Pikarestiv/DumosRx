@@ -46,18 +46,13 @@ export function validateUserProfileEdit(
 
 export type EditableUserShape = Pick<AdminUser, "first_name" | "last_name" | "phone" | "email" | "role_slug">;
 
-export function toEditValues(
-  user: EditableUserShape,
-  allowedRoleSlugs: readonly string[] = BUILT_IN_SLUGS,
-): UserProfileEditValues {
+export function toEditValues(user: EditableUserShape): UserProfileEditValues {
   return {
     first_name: user.first_name ?? "",
     last_name: user.last_name ?? "",
     phone: user.phone ?? "",
     email: user.email,
-    role: allowedRoleSlugs.includes(user.role_slug ?? "")
-      ? (user.role_slug as PlatformRoleSlug)
-      : "platform_admin",
+    role: user.role_slug ?? "",
   };
 }
 
@@ -66,10 +61,9 @@ export function toEditValues(
 export function buildUserProfileUpdate(
   user: EditableUserShape,
   values: UserProfileEditValues,
-  allowedRoleSlugs: readonly string[] = BUILT_IN_SLUGS,
   showRoleField = true,
 ): AdminUserProfileUpdate {
-  const original = toEditValues(user, allowedRoleSlugs);
+  const original = toEditValues(user);
   const payload: AdminUserProfileUpdate = {};
 
   if (values.first_name.trim() !== original.first_name) payload.first_name = values.first_name.trim();

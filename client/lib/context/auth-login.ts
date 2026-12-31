@@ -35,6 +35,7 @@ import {
   setRecentUsers,
   setStoredActiveStoreId,
 } from "@/lib/storage-keys";
+import { refuseUnlessDeviceDataFits } from "@/lib/context/auth-login-device-check";
 import type { RecentUser } from "@/lib/types/user";
 import type { User } from "@/lib/context/auth-context";
 
@@ -158,6 +159,7 @@ export async function performLogin(
       if (navigator.onLine) {
         const cloudRes = await apiClient.login(cleanIdentifier, pin).catch(() => null);
         if (cloudRes?.token && cloudRes?.user) {
+          await refuseUnlessDeviceDataFits(cloudRes.token, cloudRes.user.store_id);
           cloudAuthenticated = true;
           apiClient.setToken(cloudRes.token);
           void sync().catch(console.error);

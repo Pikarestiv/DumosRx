@@ -3,14 +3,12 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("@/lib/api/admin-hooks-roles", () => ({
   useAdminRoles: () => ({ data: { roles: [] } }),
 }));
-import { render, screen, fireEvent } from "@testing-library/react";
 import {
   buildUserProfileUpdate,
+  toEditValues,
   validateUserProfileEdit,
 } from "@/components/admin/users/user-profile-edit-validation";
-import { UserProfileEditForm } from "@/components/admin/users/user-profile-edit-form";
 import { PLATFORM_ROLE_SLUGS, type AdminUser } from "@/lib/types/admin";
-import { PLATFORM_ROLE_OPTIONS } from "@/lib/constants/platform-roles";
 
 const target: AdminUser = {
   id: "11111111-2222-3333-4444-555555555555",
@@ -63,6 +61,12 @@ describe("validateUserProfileEdit", () => {
   });
 });
 
+describe("toEditValues", () => {
+  it("keeps a store-tenant role as it is instead of falling back to Platform Admin", () => {
+    expect(toEditValues({ ...target, role_slug: "store_owner" }).role).toBe("store_owner");
+  });
+});
+
 describe("buildUserProfileUpdate", () => {
   it("sends only the fields that actually changed", () => {
     expect(buildUserProfileUpdate(target, { ...baseValues, first_name: "Grace" })).toEqual({
@@ -77,37 +81,5 @@ describe("buildUserProfileUpdate", () => {
   it("never includes password, status or plan fields", () => {
     const payload = buildUserProfileUpdate(target, { ...baseValues, role: "agent" });
     expect(Object.keys(payload)).toEqual(["role"]);
-  });
-});
-
-describe("UserProfileEditForm", () => {
-  it("offers the three built-in platform roles in its role select", () => {
-    expect([...PLATFORM_ROLE_OPTIONS].map((o) => o.value).sort()).toEqual(
-      [...PLATFORM_ROLE_SLUGS].sort(),
-    );
-
-    render(<UserProfileEditForm user={target} onCancel={() => {}} onSave={vi.fn()} isPending={false} />);
-    expect(screen.getByLabelText("Role")).toBeTruthy();
-  });
-
-  it("blocks saving and shows an error for an invalid email", () => {
-    const onSave = vi.fn();
-    render(<UserProfileEditForm user={target} onCancel={() => {}} onSave={onSave} isPending={false} />);
-
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "bad" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-
-    expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByText(/valid email/i)).toBeTruthy();
-  });
-
-  it("saves only the changed fields", () => {
-    const onSave = vi.fn();
-    render(<UserProfileEditForm user={target} onCancel={() => {}} onSave={onSave} isPending={false} />);
-
-    fireEvent.change(screen.getByLabelText("First Name"), { target: { value: "Grace" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-
-    expect(onSave).toHaveBeenCalledWith({ first_name: "Grace" });
   });
 });

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Concerns\ManagesAdminSessionCookie;
-use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\Admin\AdminFleetMetricsService;
 use App\Services\Admin\AdminPlanScheduleService;
@@ -11,6 +10,7 @@ use App\Services\Admin\AdminStoreDetailService;
 use App\Services\Admin\AdminStoreReferrerService;
 use App\Services\Admin\AdminStoreService;
 use App\Services\Admin\Filters\StoreListFilters;
+use App\Services\Admin\ManualPlanActivation;
 use App\Support\FullAccessToken;
 use App\Support\TokenLifetime;
 use Illuminate\Http\Request;
@@ -49,8 +49,11 @@ class AdminStoreController extends AdminBaseController
             new OA\Parameter(name: 'plan', in: 'query', schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'archived', in: 'query', description: 'active (default), only, or all', schema: new OA\Schema(type: 'string', enum: ['active', 'only', 'all'])),
             new OA\Parameter(name: 'demo', in: 'query', description: 'all (default), only, or exclude', schema: new OA\Schema(type: 'string', enum: ['all', 'only', 'exclude'])),
-            new OA\Parameter(name: 'sort', in: 'query', description: 'name, created_at, status or total_revenue. Anything else keeps the default newest-first ordering.', schema: new OA\Schema(type: 'string', enum: ['name', 'created_at', 'status', 'total_revenue'])),
+            new OA\Parameter(name: 'sort', in: 'query', description: 'name, created_at, status, total_revenue, or needs_you (fixed order: needs-you rank, then 30-day sale count, then id; direction ignored). Anything else keeps the default newest-first ordering.', schema: new OA\Schema(type: 'string', enum: ['name', 'created_at', 'status', 'total_revenue', 'needs_you'])),
             new OA\Parameter(name: 'direction', in: 'query', description: 'asc or desc (default)', schema: new OA\Schema(type: 'string', enum: ['asc', 'desc'])),
+            new OA\Parameter(name: 'tab', in: 'query', description: 'Overrides archived/demo when given', schema: new OA\Schema(type: 'string', enum: ['all', 'need_you', 'trial', 'test', 'archived'])),
+            new OA\Parameter(name: 'operating_status', in: 'query', schema: new OA\Schema(type: 'string', enum: ['sync_failing', 'offline', 'setting_up', 'quiet', 'selling', 'suspended'])),
+            new OA\Parameter(name: 'manager', in: 'query', description: 'A platform user id, or none', schema: new OA\Schema(type: 'string')),
         ],
         responses: [
             new OA\Response(response: 200, description: 'Stores', content: new OA\JsonContent(type: 'object')),
@@ -170,7 +173,12 @@ class AdminStoreController extends AdminBaseController
     {
         return $this->withErrorResponse('Store Detail', 'Failed to fetch store detail', function () use ($request, $detailService, $id) {
             $includeRevenue = (bool) $request->user()?->hasRole('super_admin');
-            $data = $detailService->getStoreDetail($id, $includeRevenue);
+            $data = $detailService->getStoreDetail(
+                $id,
+                $includeRevenue,
+                (bool) $request->user()?->hasPermission('view_platform_health'),
+                (bool) $request->user()?->hasPermission('view_platform_revenue'),
+            );
             if ($data === null) {
                 return response()->json(['error' => 'Store not found'], 404);
             }
@@ -188,7 +196,7 @@ class AdminStoreController extends AdminBaseController
             new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'Billing history; each transactions[] row has the /subscription/billing-history row shape, including the ISO-8601 UTC created_at', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 200, description: 'store_id, store_name, transactions: the /subscription/billing-history row shape (including the ISO-8601 UTC created_at and rebate), with amount in the payment currency plus billing_cycle, payment_method and period_end', content: new OA\JsonContent(type: 'object')),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Non-super_admin'),
             new OA\Response(response: 404, description: 'Store not found'),
         ],
@@ -340,7 +348,7 @@ class AdminStoreController extends AdminBaseController
     #[OA\Post(
         path: '/admin/stores/{id}/activate-plan',
         summary: 'Manually activate a paid subscription for a store (e.g. after a bank transfer)',
-        description: 'For payments settled outside the automated checkout flow. Creates a non-trial active Subscription and a matching PaymentTransaction (provider=bank_transfer) so it appears in billing history and platform revenue reporting.',
+        description: 'For payments settled outside the automated checkout flow. Creates a non-trial active Subscription running from now to the later of now and the current paid-to date plus the cycle (paid days carry over, also when the plan changes), expires the previous active rows, and records a PaymentTransaction (provider=bank_transfer) so it appears in billing history and platform revenue reporting.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', description: 'Store ID', required: true, schema: new OA\Schema(type: 'string'))],
@@ -349,12 +357,13 @@ class AdminStoreController extends AdminBaseController
             properties: [
                 new OA\Property(property: 'plan', type: 'string', enum: ['starter', 'pro', 'enterprise']),
                 new OA\Property(property: 'billing_cycle', type: 'string', enum: ['monthly', 'yearly']),
-                new OA\Property(property: 'amount', type: 'number', description: 'Amount paid, in naira'),
+                new OA\Property(property: 'amount', type: 'number', description: "Amount paid, more than 0, recorded in the store's currency"),
                 new OA\Property(property: 'reference', type: 'string', nullable: true, description: 'Bank reference/note for the transfer'),
                 new OA\Property(property: 'award_referral_reward', type: 'boolean', nullable: true, description: "super_admin only. Award the owner's referrer the standard referral reward on `amount` (see ReferralRewardService). Defaults to false."),
                 new OA\Property(property: 'start', type: 'string', enum: ['now', 'after_current'], nullable: true, description: '`now` (default) replaces the current subscription immediately. `after_current` queues the plan to start when the current subscription (trial or paid) ends, keeping its remaining time. 422 when there is no current subscription, or a plan is already queued.'),
                 new OA\Property(property: 'rebate_amount', type: 'number', nullable: true, description: 'Rebate/discount given on top of the cash in `amount`, in naira. Stored on the payment only: revenue and the referral reward stay on `amount`. 0 or omitted means no rebate.'),
                 new OA\Property(property: 'rebate_reason', type: 'string', maxLength: 120, nullable: true, description: 'Required when rebate_amount > 0; 422 when sent without a positive rebate_amount.'),
+                new OA\Property(property: 'payment_method', type: 'string', nullable: true, enum: ['transfer', 'cash', 'card_pos', 'mobile_money', 'other'], description: 'How they paid, stored in the payment metadata. Omitted by older admin bundles.'),
             ],
         )),
         responses: [
@@ -373,11 +382,12 @@ class AdminStoreController extends AdminBaseController
         $validated = $request->validate([
             'plan' => 'required|string|in:starter,pro,enterprise',
             'billing_cycle' => 'required|string|in:monthly,yearly',
-            'amount' => 'required|numeric|min:0',
+            'amount' => 'required|numeric|gt:0|max:9999999999.99',
             'reference' => 'nullable|string|max:255',
             'award_referral_reward' => 'sometimes|boolean',
             'start' => 'sometimes|nullable|string|in:now,after_current',
             ...AdminPlanScheduleService::REBATE_RULES,
+            'payment_method' => 'nullable|string|in:'.implode(',', array_keys(ManualPlanActivation::PAYMENT_METHODS)),
         ]);
         $rebate = app(AdminPlanScheduleService::class)->normalizeRebate($validated);
 
@@ -387,7 +397,7 @@ class AdminStoreController extends AdminBaseController
         }
 
         return $this->withErrorResponse('Activate Plan', 'Failed to activate plan', function () use ($id, $validated, $awardReferralReward, $rebate) {
-            $this->adminStoreService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['start'] ?? 'now', $rebate);
+            $this->adminStoreService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['payment_method'] ?? null, $validated['start'] ?? 'now', $rebate);
 
             return response()->json(['message' => 'Plan activated successfully']);
         }, withReason: true);
@@ -532,11 +542,7 @@ class AdminStoreController extends AdminBaseController
             return response()->json(['error' => 'Invalid restore token.'], 403);
         }
 
-        ActivityLog::create([
-            'user_id' => $admin->id,
-            'action' => 'ADMIN_IMPERSONATION_END',
-            'description' => 'Admin ended impersonation session',
-        ]);
+        $this->adminStoreService->endImpersonation($admin);
 
         $refreshToken = $admin->createToken('admin-refresh', ['refresh'], TokenLifetime::admin())->plainTextToken;
 

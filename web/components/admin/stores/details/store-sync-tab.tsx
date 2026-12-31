@@ -1,39 +1,58 @@
 "use client";
 
-import { Boxes, History, Table2 } from "lucide-react";
 import type { AdminStoreDetail } from "@/lib/types/admin";
-import { DetailCard, LatestBuildShaProvider } from "@/components/admin/stores/details/store-detail-primitives";
-import { StoreSyncCard } from "@/components/admin/stores/details/store-detail-sections";
-import { StoreSyncHealthPanel } from "@/components/admin/stores/details/store-sync-health-section";
-import { StoreStockDivergencePanel } from "@/components/admin/stores/details/store-stock-divergence-section";
-import { StoreQueueStatePanel } from "@/components/admin/stores/details/store-queue-state-section";
-import { StoreTableAgreementPanel } from "@/components/admin/stores/details/store-table-agreement-section";
+import { LatestBuildShaProvider } from "@/components/admin/stores/details/store-detail-primitives";
+import { useAdminStoreSyncHealth, useStoreSyncDevices } from "@/lib/api/admin-hooks-sync";
 import { useAdminAuthStore, checkHasPermission } from "@/lib/store/use-admin-auth-store";
 import { useAdminClientVersion } from "@/lib/api/release-hooks";
+import { StoreSyncNeedsYouCard } from "./store-sync-needs-you-card";
+import { StoreSyncDevicesCard } from "./store-sync-devices-card";
+import { StoreSyncStoppedGroup } from "./store-sync-stopped-group";
+import { StoreSyncLastSevenDays } from "./store-sync-last-7-days";
+import { StoreSyncRefusalsCard } from "./store-sync-refusals-card";
 
-export function StoreSyncTab({ store }: { store: AdminStoreDetail }) {
-  const { user } = useAdminAuthStore();
+function SyncTabBody({ store }: { store: AdminStoreDetail }) {
   const { data: clientVersion } = useAdminClientVersion();
-
-  // A-290/A-135: every panel below is server-gated on view_platform_health,
-  // so carry the check here too rather than trusting whoever renders this.
-  if (!checkHasPermission(user as never, "view_platform_health")) return null;
+  const devices = useStoreSyncDevices(store.id);
+  const health = useAdminStoreSyncHealth(store.id);
+  const summary = devices.data?.summary ?? store.operational_metrics?.sync_state;
 
   return (
     <LatestBuildShaProvider value={clientVersion?.build_sha}>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <DetailCard title="Device Table Agreement" icon={<Table2 className="h-4 w-4" />}>
-          <StoreTableAgreementPanel storeId={store.id} />
-        </DetailCard>
-        <DetailCard title="Device Stock Agreement" icon={<Boxes className="h-4 w-4" />}>
-          <StoreStockDivergencePanel storeId={store.id} currency={store.currency} />
-        </DetailCard>
-        <DetailCard title="Stuck On Devices" icon={<History className="h-4 w-4" />}>
-          <StoreQueueStatePanel storeId={store.id} />
-        </DetailCard>
-        <StoreSyncHealthPanel storeId={store.id} />
-        <StoreSyncCard store={store} />
+      <div className="space-y-6">
+        <StoreSyncNeedsYouCard storeId={store.id} data={devices.data} />
+        <StoreSyncDevicesCard
+          storeId={store.id}
+          currency={store.currency}
+          data={devices.data}
+          isLoading={devices.isLoading}
+          error={devices.error}
+          stopped={
+            devices.data && (
+              <StoreSyncStoppedGroup
+                storeId={store.id}
+                stopped={devices.data.stopped}
+                openByDefault={devices.data.devices.length === 0}
+              />
+            )
+          }
+        />
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+          <StoreSyncLastSevenDays data={health.data} isError={health.isError} />
+          <StoreSyncRefusalsCard
+            storeId={store.id}
+            data={health.data}
+            isError={health.isError}
+            stuckChanges={summary?.counts?.stuck_changes ?? 0}
+          />
+        </div>
       </div>
     </LatestBuildShaProvider>
   );
+}
+
+export function StoreSyncTab({ store }: { store: AdminStoreDetail }) {
+  const { user } = useAdminAuthStore();
+  if (!checkHasPermission(user as never, "view_platform_health")) return null;
+  return <SyncTabBody store={store} />;
 }

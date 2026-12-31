@@ -75,7 +75,7 @@ class UnresolvedReferenceServiceTest extends TestCase
             foreach ((array) $inserted as $table => $ids) {
                 DB::table($table)->whereIn('id', (array) $ids)->delete();
             }
-            DB::table('stores')->where('id', $this->store->id)->delete();
+            $this->deleteCommittedStore($this->store->id);
             DB::table('users')->where('id', $this->owner->id)->delete();
             DB::statement('PRAGMA foreign_keys = ON');
             $connection->beginTransaction();

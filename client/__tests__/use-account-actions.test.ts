@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useAccountActions } from "@/lib/hooks/use-account-actions";
+import { useAutoLockStore } from "@/lib/hooks/use-auto-lock";
 
 const mockPush = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -42,5 +43,19 @@ describe("useAccountActions", () => {
     helpAction?.onClick();
     expect(onClose).toHaveBeenCalled();
     expect(mockPush).toHaveBeenCalledWith("/help");
+  });
+
+  it("offers Lock above Switch Account, locking to the current user's PIN like the keyboard shortcut", () => {
+    useAutoLockStore.setState({ isLocked: false, forceAccountSelection: false });
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useAccountActions({ onClose }));
+    const keys = result.current.navActions.map((a) => a.key);
+
+    expect(keys.indexOf("lock")).toBe(keys.indexOf("switch") - 1);
+
+    result.current.navActions.find((a) => a.key === "lock")?.onClick();
+    expect(onClose).toHaveBeenCalled();
+    expect(useAutoLockStore.getState().isLocked).toBe(true);
+    expect(useAutoLockStore.getState().forceAccountSelection).toBe(false);
   });
 });

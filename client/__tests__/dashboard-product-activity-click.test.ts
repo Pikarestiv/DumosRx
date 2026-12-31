@@ -6,7 +6,7 @@ import path from "path";
 // Rationale: docs/CLIENT_COMMENTS.md#block-__tests__-dashboard-product-activity-click-test-ts-L5
 describe("Dashboard 'product' activity click navigation", () => {
   const dashboardOverviewSource = fs.readFileSync(
-    path.join(__dirname, "../components/dashboard/dashboard-overview.tsx"),
+    path.join(__dirname, "../components/dashboard/dashboard-recent-activity-slot.tsx"),
     "utf-8",
   );
   const productDatabaseSource = fs.readFileSync(

@@ -46,6 +46,9 @@ export const STORAGE_KEYS = {
   productFormDetailsOpen: "drx_product_form_details_open",
   lastProductCategory: "drx_last_product_category",
   nafdacCatalogVersion: "drx_nafdac_catalog_version",
+  dashboardTip: "drx_dashboard_tip",
+  dashboardSetupHidden: "drx_dashboard_setup_hidden",
+  dashboardBranchesToday: "drx_dashboard_branches_today",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

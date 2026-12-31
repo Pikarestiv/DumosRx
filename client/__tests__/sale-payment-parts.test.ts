@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { salePaymentParts, saleUsesMethod } from "@/lib/utils/sale-payment-parts";
+import { daySalesTotals, salePaymentParts, saleUsesMethod } from "@/lib/utils/sale-payment-parts";
 
 const sale = (method: string, total: number, details: unknown = null, change = 0) => ({
   payment_method: method,
@@ -40,5 +40,19 @@ describe("saleUsesMethod", () => {
     expect(saleUsesMethod(split, "transfer")).toBe(true);
     expect(saleUsesMethod(split, "card")).toBe(false);
     expect(saleUsesMethod(split, "all")).toBe(true);
+  });
+});
+
+describe("daySalesTotals", () => {
+  it("gives each method whole kobo that add up exactly to the day's sales, putting the leftover kobo on the largest", () => {
+    const thirds = sale("mixed", 100, { splits: [{ method: "cash", amount: 1 }, { method: "transfer", amount: 1 }, { method: "card", amount: 1 }] });
+    expect(daySalesTotals([thirds]).byMethod).toEqual({ cash: 33.34, card: 33.33, transfer: 33.33, credit: 0, other: 0 });
+    const totals = daySalesTotals([thirds, thirds, thirds, sale("cash", 0.1), sale("card", 0.2)]);
+    expect(totals.total).toBe(300.3);
+    expect(totals.byMethod).toEqual({ cash: 100.1, card: 100.2, transfer: 100, credit: 0, other: 0 });
+  });
+
+  it("keeps a day with no sales at zero", () => {
+    expect(daySalesTotals([])).toEqual({ total: 0, count: 0, byMethod: { cash: 0, card: 0, transfer: 0, credit: 0, other: 0 }, methodCounts: { cash: 0, card: 0, transfer: 0, credit: 0, other: 0 } });
   });
 });

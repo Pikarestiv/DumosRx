@@ -7,12 +7,10 @@ use App\Models\Notification;
 use App\Models\PaymentTransaction;
 use App\Models\Subscription;
 use App\Models\User;
-use App\Services\Referral\ReferralRewardService;
 use App\Services\SubscriptionService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AdminPlanScheduleService
@@ -73,67 +71,6 @@ class AdminPlanScheduleService
         }
 
         return $amount > 0 ? ['rebate_amount' => $amount, 'rebate_reason' => $reason] : self::NO_REBATE;
-    }
-
-    /** @param array{rebate_amount: ?float, rebate_reason: ?string} $rebate */
-    public function activatePaidPlan(User $owner, string $plan, string $billingCycle, $amount, ?string $reference, bool $awardReferralReward, string $start, array $metadata, string $noun, array $rebate = self::NO_REBATE): Subscription
-    {
-        $this->assertNothingScheduled($owner);
-
-        $startDate = now();
-        if ($start === self::START_AFTER_CURRENT) {
-            $current = $this->currentSubscription($owner) ?? throw ValidationException::withMessages([
-                'start' => 'There is no current plan to start after. Activate this plan now instead.',
-            ]);
-            $startDate = $current->end_date->copy();
-        }
-
-        $endDate = $billingCycle === 'yearly' ? $startDate->copy()->addYear() : $startDate->copy()->addMonth();
-
-        $wouldShortenExisting = $owner->subscriptions()
-            ->where('status', 'active')
-            ->where('end_date', '>', $endDate)
-            ->exists();
-
-        if ($wouldShortenExisting) {
-            throw new \Exception("{$noun} already has an active subscription that extends beyond this billing cycle. Activating this plan would shorten their remaining paid time; extend or cancel it first.");
-        }
-
-        if ($start === self::START_NOW) {
-            $owner->subscriptions()->where('status', 'active')->update(['status' => 'expired']);
-        }
-
-        $subscription = Subscription::create([
-            'user_id' => $owner->id,
-            'plan_name' => strtolower($plan),
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-            'status' => $start === self::START_NOW ? 'active' : Subscription::SCHEDULED,
-            'is_trial' => false,
-            'license_key' => 'DRX-'.strtoupper(Str::random(12)),
-        ]);
-
-        PaymentTransaction::create([
-            'subscription_id' => $subscription->id,
-            'provider' => 'bank_transfer',
-            'provider_reference' => $reference ?: 'MANUAL-'.strtoupper(Str::random(10)),
-            'amount' => $amount,
-            'rebate_amount' => $rebate['rebate_amount'],
-            'rebate_reason' => $rebate['rebate_reason'],
-            'currency' => 'NGN',
-            'status' => 'success',
-            'metadata' => array_merge([
-                'plan_name' => ucfirst($plan),
-                'billing_cycle' => $billingCycle,
-                'recorded_by' => Auth::id(),
-            ], $metadata),
-        ]);
-
-        if ($awardReferralReward) {
-            app(ReferralRewardService::class)->award($owner, $subscription, (float) $amount, ucfirst($plan));
-        }
-
-        return $subscription;
     }
 
     public function activationMessage(Subscription $subscription): string
@@ -237,7 +174,7 @@ class AdminPlanScheduleService
         User::withTrashed()->whereKey($owner->id)->lockForUpdate()->first(['id']);
     }
 
-    private function currentSubscription(User $owner, ?Subscription $except = null): ?Subscription
+    public function currentSubscription(User $owner, ?Subscription $except = null): ?Subscription
     {
         return $owner->subscriptions()
             ->where('status', 'active')

@@ -25,7 +25,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { key: "hold_sales", label: "Hold / Resume a Sale", category: "Sales & POS" },
   { key: "view_sales_history", label: "View Sales History", category: "Sales & POS" },
   { key: "reprint_receipt", label: "Reprint / Re-send a Receipt", category: "Sales & POS" },
-  { key: "run_daily_close", label: "Run Daily Close (End of Day)", category: "Sales & POS" },
+  { key: "run_daily_close", label: "Run Daily close", category: "Sales & POS" },
 
   { key: "manage_products", label: "Manage Products & Categories", category: "Inventory & Stock" },
   { key: "adjust_stock_counts", label: "Adjust Stock Counts", category: "Inventory & Stock" },
@@ -230,7 +230,7 @@ export const ALL_GROUP_PERMISSION_ADDITIONS: Record<number, string[]> = {
 // Hand-maintained; add a key here in the same commit as its first call site.
 // See client/AGENTS.md's "Enforced permissions" section.
 export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
-  "process_sales", // pos-layout-header.tsx, pos-availability-toggle.tsx, auth-context.tsx (canProcessSales); assistant my_sales_today tool + "Make a sale" help topic
+  "process_sales", // pos-layout-header.tsx, pos-availability-toggle.tsx, auth-context.tsx (canProcessSales), the staff My day page (app/(dashboard)/my-day); assistant my_sales_today tool + "Make a sale" help topic
   "apply_discounts", // pos-cart.tsx
   "void_refund_sales", // pos-transaction-history.tsx
   "override_price", // pos-cart-item.tsx
@@ -266,7 +266,7 @@ export const ENFORCED_PERMISSION_KEYS: ReadonlySet<string> = new Set([
   "view_reports", // reports/page.tsx, reports/reports-tab-nav.tsx; assistant sales_summary tool (reroutes to my_sales_today on denial) + "View reports" help topic
   "export_reports", // report-center.tsx, report-view-dialog.tsx (canExport)
   "view_financial_reports", // report-center.tsx, business-intelligence-dashboard.tsx, analytics-tab-nav.tsx, bi-key-metrics.tsx; assistant profit_summary tool
-  "view_activity_log", // activity-log-page.tsx, product-history.tsx, pos-transaction-history.tsx, use-finance-data.ts, use-purchase-orders.ts, use-dashboard-overview.ts, use-pos-data.ts, auth-context.tsx (canViewAllActivity)
+  "view_activity_log", // activity-log-page.tsx, product-history.tsx, pos-transaction-history.tsx, use-finance-data.ts, use-purchase-orders.ts, use-dashboard-activity-feed.ts, use-pos-data.ts, auth-context.tsx (canViewAllActivity)
   "record_expenses", // expenses/page.tsx, expense-list.tsx, expense-desktop-row.tsx, expense-detail-dialog.tsx, dashboard-page-routes.ts; assistant "Record an expense" help topic
   "view_all_expenses", // use-finance-data.ts (useExpenseList, useExpenseTotals)
   "manage_staff", // pos-layout-header.tsx, auth-context.tsx (isAdmin); assistant "Add a staff member" help topic

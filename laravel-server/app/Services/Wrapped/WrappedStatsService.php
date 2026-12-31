@@ -31,7 +31,7 @@ class WrappedStatsService
      */
     public function forOwner(User $owner, Collection $stores, int $year): array
     {
-        $creditOwnerLegacySales = $owner->stores()->count() <= 1;
+        $creditOwnerLegacySales = $owner->stores()->where('is_demo', false)->count() <= 1;
         $sections = $stores
             ->map(fn (Store $store) => $this->forStore($store, $year, $creditOwnerLegacySales))
             ->filter()

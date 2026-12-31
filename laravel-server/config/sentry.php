@@ -30,6 +30,9 @@ return [
     // Override the organization ID used for trace continuation checks.
     'org_id' => env('SENTRY_ORG_ID') === null ? null : (int) env('SENTRY_ORG_ID'),
 
+    // Uncaught query exceptions carry the SQL text and bound values; see laravel-server/AGENTS.md, "What reaches Sentry".
+    'before_send' => [\App\Support\SentryRedactor::class, 'beforeSend'],
+
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#sample_rate
     'sample_rate' => env('SENTRY_SAMPLE_RATE') === null ? 1.0 : (float) env('SENTRY_SAMPLE_RATE'),
 

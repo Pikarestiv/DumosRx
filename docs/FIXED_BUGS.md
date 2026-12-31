@@ -1,3 +1,51 @@
+### A-574 — on its expiry day a batch was neither expired nor on hand, and the sale path used the UTC date
+- **Fixed:** 2026-12-30, client (new `lib/utils/batch-expiry.ts`; `lib/db/queries/stock-attention-sql.ts`, `inventory-batches.ts`, `inventory-sale-stock.ts`, `products.ts`, `stock-transfers.ts`, `stock-transfer-history.ts`, `product-addons.ts`, `inventory-alerts.ts`, `reports-extended.ts`, `stock-velocity-insights.ts`, `po-line-intelligence.ts`, `lib/product-import/import-plan.ts`, `lib/utils/date-utils.ts`, `components/products/types.ts`, the batch history, product stock info, Needs attention and Analytics expiring lists) and server (`StorefrontCheckoutService::availableQuantity`), with DEC-090.
+- **Was:** the dashboard called a batch expired from the day after its expiry date by the device's local date, while `dispensableQuantitySql`, the FEFO batch picks, POS stock, transfers, add-ons and the low-stock lists stopped selling it on its expiry day by SQLite's UTC `date('now')`, and `isExpired` in the sale path compared against `toISOString()`. On its expiry day a product whose only batch it was showed out of stock with no expired row; behind UTC (New York after 19:00) the gap began the evening before. The product status and the batch lists' day counts parsed the date as UTC midnight, so they too showed "Expired" on the day. The storefront checkout dropped the batch on its expiry day by the store's date.
+- **Now:** one rule, in `lib/utils/batch-expiry.ts`: a batch is sellable through its stored expiry date and expired from the next local calendar day (`sellableThroughSql(column)` / `expiredSql(column)` for SQL, `isBatchSellable` / `isBatchExpired` / `daysUntilExpiry` in TS, with `localDay()` / `localDayLiteral()` as the one device-local today). Every reader above uses it, so a batch expiring today is on hand, sold first by FEFO, counted "expiring" and listed "Expires today", and flips to expired at local midnight. After the date the sale stays blocked. The storefront offers the batch through its expiry date by the store's timezone (`>=`), which accepts everything the old rule did. Month-only imports stay stored as the 1st of the month on purpose (DEC-090).
+- **Coverage:** `client/__tests__/batch-expiry.test.ts` (Africa/Lagos, America/New_York and Pacific/Auckland at 00:30, 12:00 and 23:30 on the day and 00:00:01 the next), `client/__tests__/expiry-day-sellable.test.ts` (stock attention, POS stock and add-to-cart, FEFO sale, transfers, add-ons, low-stock alert and report, catalog count equals list), `laravel-server/tests/Feature/OnlineOrders/StorefrontReservationTest.php`.
+
+### A-573 — the store-wide Daily close opened for anyone who typed its link
+- **Fixed:** 2026-12-29, client (`app/(dashboard)/reports/page.tsx`, `resolve-reports-tab.ts`, `reports-tab-nav.tsx`, `lib/constants/did-you-know-reports-tips.ts`), with DEC-085.
+- **Was:** the Reports page rendered the `daily_close` tab (`DayClosesView` → `DayPage`, every cashier's sales, refunds, cash expected and paid out) for every signed-in user; `resolveReportsTab()` always returned it and it was the default tab without `view_reports`. Only the plan overlay gated it.
+- **Now:** the Daily close tab, its day pages (`&day=`), the list of days (`&view=days`) and their Print / Export menus need `view_reports`, like All reports. Without it, a user with `process_sales` or `run_daily_close` is sent to `/my-day` with `router.replace` (keeping a valid `day`), a branch manager (`manage_store_settings`) lands on Analytics, and anyone else sees "You don't have access to reports" with no store query run. The Daily close tip now needs `view_reports`. This is a display gate on the device's own data, not a server boundary (see DEC-085).
+- **Coverage:** `client/__tests__/reports-daily-close-access.test.tsx`, `client/__tests__/reports-tab-permission.test.tsx`.
+
+### A-572 — a turned-off super admin's token kept working, and a platform admin could turn off every super admin
+- **Fixed:** 2026-12-29, server (`CheckAccountStatus`, `Concerns\GuardsDeactivation`, `User::$attributes`), found planning the Platform users redesign (phase 10).
+- **Was:** `CheckAccountStatus` returned early for `super_admin` before its `is_active` check, so after `POST /admin/users/{id}/deactivate` the super admin's unexpired access token (30 days) kept every admin route; only sign-in and refresh were refused. The deactivate endpoint needs only `manage_account_status`, which `platform_admin` holds, and had no super-admin guard, so a platform admin could turn off every super admin, including the last one.
+- **Now:** `is_active` is checked first for every role. Turning a super admin off or back on needs a super admin caller (403, checked first), and turning one off needs another active super admin (422 "There must always be at least one super admin."), counted under `lockForUpdate()` in the same transaction as the write so two super admins cannot turn each other off at once (the role-edit last-admin guard uses the same locked check). `User` defaults `is_active` to `true` in memory, matching the column default, so freshly created models read active. Before deploying, check that no super admin who still needs access is `is_active = 0` in production (ACT-053).
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminDeactivationGuardsTest.php`.
+
+### A-571 — an owner whose only store was archived was listed under Platform Team and got its bulk notifications
+- **Fixed:** 2026-12-29, server (`App\Services\Admin\Users\UserListQuery`), found planning the Platform users redesign (phase 10).
+- **Was:** `account_type=platform` on `GET /admin/users` and `POST /admin/users/bulk-notify` was "no `users.store_id` and no owned store", with no role check. An owner created after 2026-09-22 (null `store_id`) whose only store was archived matched, so they showed in the Platform Team tab and a "message the team" bulk notify reached them.
+- **Now:** the platform type also requires a platform role slug (`platformRoleSlugs()`, built-ins plus custom roles, on `users.role` or the resolved `userRole`). Such an owner is in neither tab and is still found with no `account_type`.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminUserListQueryTest.php` (`an_owner_whose_only_store_is_archived_is_not_listed_under_the_platform_team`).
+
+### A-520 — linking a device from Settings could push its store's sales under another account, which dropped them silently
+- **Fixed:** 2026-12-29, client (`lib/hooks/use-cloud-link.ts`, `components/settings/cloud-link-dialog.tsx`, `lib/context/auth-login.ts`, new `lib/device-data-owner.ts`, `lib/db/sync-engine/push-response.ts`, `lib/utils/sync-failure.ts`, `lib/utils/sync-activity.ts`), with DEC-069.
+- **Was:** Settings' cloud link (`linkCloudAccount()`) and the login screen's "Someone else" email sign-in saved the new account's token at once, guarded only by the signed-in user's email. The next push sent the old store's queued sales under it, the server refused them `permission_denied` (`SyncPushForeignStoreSaleRefusedTest`), and `push-response.ts` deleted the queue rows and marked the sales synced, so they reached neither account.
+- **Now:** both check `localStoresOutsideAccount()` first (the account owns a local store, is staff of it, or the store's first push is still queued). Otherwise Settings keeps the old token and shows `StoreSwitchConfirmDialog` (Sync first, PIN-gated delete; confirming wipes and sends the user to Setup's sign-in), and the email sign-in refuses with a message. Separately, a `permission_denied` refusal of a sale, its lines, batches, services or stock movements is parked in `_sync_queue` with `_synced = 0`, so it counts as unsent, shows as a stuck "linked to an account that doesn't own its store" card in Sync activity, is skipped by automatic syncs and is resent by a manual one. Other tables keep the drop-and-settle. Sales dropped by older bundles cannot be recovered; their `_sync_conflicts` row still counts them in the store-switch guard.
+- **Coverage:** `client/__tests__/settings-cloud-link-store-switch.test.tsx`, `client/__tests__/email-login-keeps-device-token.test.ts`, `client/__tests__/push-keeps-refused-sales.test.ts`.
+
+### A-568 — Daily close's export totals and cash figure split some payments differently from its own method cards
+- **Fixed:** 2026-12-29, client (`lib/hooks/use-daily-close-data.ts`, `lib/utils/sale-payment-parts.ts`, new `lib/utils/daily-close-drawer.ts`, `lib/utils/daily-close-csv.ts`), with DEC-067.
+- **Was:** the method cards and the dashboard used `salePaymentParts` (a split sale's parts scaled to its total), while `aggregatedTotals`, which the CSV and the PDF print, added the raw splits net of change and then took refunds off per method. With change larger than the cash part (cash 100 + transfer 1,100 on a ₦1,000 sale, ₦200 change) the export said transfer ₦1,100 against the cards' ₦1,000, and a split's legacy `mobile` part went to other in the export and to transfer on the cards.
+- **Now:** `aggregatedTotals`' method buckets are `daySalesTotals(...).byMethod` and its account sub-lines come from `saleAccountParts` (same scaling), so the CSV/PDF payment lines equal the cards and add up to gross sales; refunds show only as Refunds and Sales after refunds. "Cash expected in tills" is a named function, `drawerCashForDay`, with the old drawer rule unchanged (the case where change exceeds the cash part is an open owner question in DEC-067). The CSV's "Cash Expected (gross)" row is now cash taken less cash refunded, as it was in effect before. Gross totals did not change. Follow-up (DEC-072, same day): the drawer now takes all change off (so the example sale is −₦100, not ₦0), and the CSV and PDF print the cash breakdown lines (cash received, change, cash refunds, paid out, total) instead of "Cash Expected (gross)", so they subtract on refund days.
+- **Coverage:** `client/__tests__/daily-close-split-algorithms.test.ts` (the two former `it.fails` cases, a refund day and the account sub-lines; cards, `aggregatedTotals` (the PDF's input), the CSV text and `useDashboardToday().payments` compared), `client/__tests__/daily-close-mixed-refund-attribution.test.ts` (drawer refund share now asserted on the cash breakdown).
+
+### A-449 — confirming the setup tab's store switch also ran its cancel handler, which logged out
+- **Fixed:** 2026-12-29, client (`components/auth/store-switch-confirm-dialog.tsx`, `app/setup/use-onboarding.ts`), with DEC-036.
+- **Was:** `ConfirmDialog.handleConfirm` called `onOpenChange(false)` after `onConfirm` resolved, and the setup tab mapped any close to `cancelCloudRestoreSwitch()`, which called `logout()` right after "Wipe & Sync New Store" started the sync.
+- **Now:** the dialog is built on `AlertDialog` with its own buttons, so only Cancel or Escape reports a cancel, and `cancelCloudRestoreSwitch()` no longer logs out (the new token is not saved until the wipe is confirmed, so there is nothing to undo).
+- **Coverage:** `client/__tests__/store-switch-unsynced-sales-dialog.test.tsx` ("confirms the short wipe without also reporting a cancel").
+
+### A-521 — expired and expiring counts included empty and inactive batches, used the UTC date and disagreed with the catalog filter
+- **Fixed:** 2026-12-29, client (`lib/db/queries/stock-attention-sql.ts`, `stock-attention.ts`, `inventory-stats.ts`, `inventory-alerts.ts`, `products.ts`, `components/products/catalog-status.ts`, `components/dashboard/dashboard-sidebar.tsx`).
+- **Was:** `getStockBatchStats()` counted every non-deleted batch with a past or near expiry date, including sold-out (`quantity = 0`) and deactivated batches, and compared against SQLite's UTC `date('now')`, so a shop west of UTC saw a batch dated today as expired in the evening. Its "missing expiry" count and the catalog's `missing_expiry_batches` also counted deactivated batches. The catalog's Expired and Expiring Soon filters used a different rule (earliest live batch against `new Date()`, a fixed 3-month window), so the Action Center count and the list it opened could disagree. The sidebar Inventory badge summed every low, expired and expiring batch and usually read "99+".
+- **Now:** one definition: an expired batch is active, holds stock and is dated before today's local date; an expiring batch is the same, dated from today to the end of the shop's warning period (default 90 days). `getStockBatchStats()`, `getExpiringBatches()`, `getStockAttention()` and the catalog filters all build on the same SQL. The catalog's Expired and Expiring Soon filters open exactly the products `getStockAttention()` counts, two new filters open the out-of-stock and low items sold in the last 30 days, and the sidebar badge shows expired plus out-of-stock-and-sold items, uncapped.
+- **Coverage:** `client/__tests__/stock-attention.test.ts` (zero-stock and inactive batches excluded, the local-date boundary in `America/New_York`, the warning-period end, out and low only among items sold in 30 days, store scoping, count equals filtered catalog list, the recent-sales `EXPLAIN QUERY PLAN`), `client/__tests__/catalog-status-filter.test.ts`.
+
 ### A-519 — billing history dates were server-formatted `Dec 27, 2026`, with no time and not DD/MM/YYYY
 - **Fixed:** 2026-12-27, server (`PaymentTransaction::toBillingHistoryRow()`, `AdminRevenueService`), client (`components/settings/billing/billing-history.tsx`) and web (`BillingHistoryDialog`, `StoreRecentTransactionsCard`, `RevenueOverview`).
 - **Was:** the only date on a billing row was `created_at->format('M j, Y')`, printed as is by the owner's Billing history and the admin Billing History dialog, Recent Transactions card and Revenue overview, so it broke the house date rule and two payments on one day could not be told apart.
@@ -15,6 +63,134 @@
 - **Was:** `priceCart()` priced a line at `selling_price` and never refused a price of 0 or below. The web never offers such a product, but a crafted checkout or `checkout/initialize` (with a priced line beside it, so the total was positive) could order it at no charge; a product repriced to 0 while a Paystack payment verified was also accepted.
 - **Now:** a top-level product line whose `selling_price` is not positive (the web `isPriceOnRequest()` rule) is refused with 422 `Ask the store for the price of {name}.` in `priceCart()` (checkout and payment initialization: no intent, no provider call) and in the recheck under the store lock, which refunds a verified payment. Add-on lines stay exempt, since a zero `price_override` or zero-priced add-on on a priced parent is a legitimate free extra; services already required `price > 0`.
 - **Coverage:** `laravel-server/tests/Feature/StorefrontPriceOnRequestCheckoutTest.php`.
+
+### A-518 — the store's Raw log filtered by who acted, not by the store the row is on
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 8 (S1 server; branch `feat/global-products-catalog`). Found while planning the store page Activity tab, logged and fixed in the same change.
+- **Was:** `AdminActivityService::getActivityLogs()` matched `?store_id=X` with `whereHas('user', store_id = X or owns X)` and ignored `activity_logs.store_id`. Admin rows written on the store (impersonation, suspension, `STORE_ARCHIVED`/`STORE_RESTORED`, sign-in links) never showed, because the admin's own user has no store, and an owner with several branches saw every branch's rows under each one.
+- **Fix:** the filter is `store_id = X`, or `store_id IS NULL` and the old user-membership match, so legacy rows written before rows carried a store still show.
+- **Tests:** `laravel-server/tests/Feature/Admin/AdminActivityStoreFilterTest.php`.
+
+### A-517 — a device's stuck count stopped at 50 however many changes were stuck
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 7 (S3 server, C1 client; branch `feat/global-products-catalog`). Found while planning the Sync tab, logged and fixed in the same change.
+- **Was:** the client sent at most 50 stuck items and no count, and `DeviceQueueReportService::record` stored `stuck_count = count(items)`, so the count topped out at 50, `truncated` was always false and the badge read "50 stuck" for a till with 214. The AGENTS note claiming "`stuck_count` carries the true total" was wrong.
+- **Fix:** `buildQueueStateReport` (`client/lib/db/sync-engine/queue-state.ts`) adds `stuck_count` from `COUNT(*) WHERE retry_count >= STUCK_AFTER_ATTEMPTS`; the server stores `max(count(items), stuck_count)` when the field is present, so `truncated` is real. Bundles from before C1 send no count and stay capped at 50; the web shows "50 or more" at exactly 50 (O10).
+- **Tests:** `laravel-server/tests/Feature/Admin/DeviceQueueReportTest.php` (`test_a_reported_stuck_count_past_the_fifty_items_is_kept_and_marks_the_list_truncated`, `test_without_a_reported_stuck_count_the_item_count_stands_and_a_low_one_never_undercounts`), `client/__tests__/queue-state-report.test.ts` ("sends the true stuck count when the list is capped").
+
+### A-516 — the store menus offered "Use as this store" on a suspended store
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 6 review round (branch `feat/global-products-catalog`).
+- **Was:** the store page header hid Use as this store on a suspended store (O7), but `useStoreMenuItems` still listed it in the list row menu, the phone sheet and the store page's More menu. Suspending deactivates the owner, so the session it started could do nothing.
+- **Fix:** `hooks/use-store-menu-items.ts` leaves the `use` item out when the store is suspended. The store page's More also drops WhatsApp owner and Use as this store, which are header buttons there.
+- **Tests:** `web/__tests__/admin-store-row-menu.test.tsx` ("names the opposite toggles for a test store and a suspended store"), `web/__tests__/admin-store-page-header.test.tsx`.
+
+### A-515 — the store page called the store's own sales "Lifetime Revenue"
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 6 (S3 server, W3 web; branch `feat/global-products-catalog`).
+- **Was:** the Subscription card and the header tile labelled `store.revenue` (the sum of the store's POS sales) "Lifetime Revenue", so an admin read a shop's takings as DumosRx income.
+- **Fix:** the server sends `billing_summary {paid_by_currency, payments_count}` (successful `payment_transactions` for the owner, per currency, `view_platform_revenue` only). The Overview's Plan card (`store-plan-card.tsx`) reads it as "Paid DumosRx … so far, in N payments", one line per currency, with See payments opening Billing history. The stat tiles, the Subscription card and `store-metrics-cards.tsx` are gone.
+- **Tests:** `laravel-server/tests/Feature/Admin/AdminStoreBillingSummaryTest.php`, `web/__tests__/admin-store-overview-cards.test.tsx`.
+
+### A-513 — a manual plan activation threw away the days the owner already paid for
+
+- **Fixed:** 2026-12-25, stores-and-users redesign phase 5 S3 (branch `feat/global-products-catalog`).
+- **Was:** `activatePaidPlan` (store and user) started the new plan now and ended it at now plus the cycle, expiring the current one. An owner paid to 17 Jan who paid on 24 Dec for a month was moved to 24 Jan; an early yearly renewal was refused as "would shorten". The method was always bank transfer.
+- **Fix:** both paths call `ManualPlanActivation`: the new plan runs from now to the later of now and the paid-to date plus the cycle, also when the plan changes (DEC-062), and `payment_method` is stored in the payment metadata. A trial is not paid time.
+- **Tests:** `laravel-server/tests/Feature/Admin/AdminPlanExtensionTest.php`.
+
+### A-511 — Store Details said "Healthy" while the Sync tab said devices disagreed
+
+- **Fixed:** 2026-12-24, stores-and-users redesign phase 4 (branch `feat/global-products-catalog`).
+- **Was:** "Sync Health" (`AdminStoreOperationalMetricsService::syncHealth()`) measured only how recently the store synced, while the Sync tab badge (`web/lib/admin/sync-verdict.ts`) combined the device reports in the browser. They were different measures, so a store that synced a minute ago with four disagreeing devices read "Healthy" in one place and "4 devices disagree" in the other.
+- **Fix:** one server function, `StoreStatus/SyncStateResolver` (via `StoreSyncState`), combines queue, stock and table reports with contact recency. `GET /admin/stores/{id}` returns it as `operational_metrics.sync_state` to admins with `view_platform_health`; the web renders its `badge`/`tone` on the Sync tab and its `label` in "Sync Health", falling back to the legacy `sync_health` string on an older server. `syncVerdict()` was deleted.
+- **Tests:** `AdminStoreDetailStatusTest::a_store_that_synced_a_minute_ago_with_four_disagreeing_devices_no_longer_reads_as_agreeing`, `tests/Unit/StoreStatus/SyncStateResolverTest`, `web/__tests__/admin-store-sync-badge.test.tsx`.
+
+### A-506 — the Store Fleet row menu opened over the admin page header
+- **Fixed:** 2026-12-24, web (`store-row-actions.tsx`, `user-table.tsx`, `lib/admin/row-menu-placement.ts`), from the stores-and-users redesign audit.
+- **Was:** the 12-item `DropdownMenuContent` had no collision padding, so Radix treated the whole viewport as free space and shifted the tall menu up over the fixed 80px header.
+- **Now:** both row menus open below their trigger and flip above only when there is no room below, with 88px top collision padding so they never cover the header; a menu taller than the space scrolls.
+- **Coverage:** none automated: jsdom has no layout, so placement can't be observed there. Not yet checked in a real browser.
+
+### A-505 — the admin Store Fleet and Platform Users exports covered only the visible page
+- **Fixed:** 2026-12-24, server (`AdminListExportController`, `perPage` on `StoreListFilters`/`UserListFilters`) and web (`lib/admin-list-export.ts`, the two pages), from the stores-and-users redesign audit. Finishes the deeper option A-103 left open.
+- **Was:** "Export this page (N)" wrote only the 10 rows on screen.
+- **Now:** "Export all matching (N)", for super admins only, fetches every row matching the current search and filters from new `GET /admin/{stores,users}/export` endpoints, 50 per page through the same service query as the list, and writes one CSV with formula-leading cells neutralised. Each export is audited once as `ADMIN_LIST_EXPORT`.
+- **Follow-up (review I2):** the default `latest()` order now has an id tiebreak, so tied `created_at` rows can't repeat or drop across export pages on MySQL.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminListExportTest.php`, `web/__tests__/admin-list-export.test.ts`, `web/__tests__/admin-users-page-notify-all-gating.test.tsx`.
+
+### A-504 — "using a store" (impersonation) was logged without the store, so it never showed in that store's activity
+- **Fixed:** 2026-12-24, server (`AdminStoreService::impersonateStore`/`endImpersonation`), from the stores-and-users redesign audit.
+- **Was:** `ADMIN_IMPERSONATION` and `ADMIN_IMPERSONATION_END` rows had only the admin's `user_id`; store activity is read by `store_id`, so they appeared only in the global log.
+- **Now:** both rows carry `store_id` (the end row takes the store of the admin's latest impersonation), the start row records the owner in `properties.owner_id`, and the admin stays the actor. Rows written before the fix are not backfilled. See `docs/ADMIN_IMPERSONATION.md`.
+- **Follow-up (review I1):** the new `store_id` would have sent these rows to the store's devices and to `/dashboard/summary`, which also embedded the actor's full user record (email, phone, role). Both paths now exclude `ActivityLog::ADMIN_ONLY_ACTIONS` (DEC-058), and the dashboard returns actor names only and hides super-admin actors.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminImpersonationAuditTest.php`, `laravel-server/tests/Feature/AdminActivityHiddenFromStoreTest.php`.
+
+### A-503 — unsuspending a store reactivated its owner even when the owner had been deactivated separately
+- **Fixed:** 2026-12-24, server (`StoreSuspensionService`, `AdminUserService::deactivateUser`), from the stores-and-users redesign audit.
+- **Was:** suspend set the owner's `is_active = false` and unsuspend set it back to `true` unconditionally, so an owner turned off on purpose (before or during the suspension) came back on when the store was unsuspended. The suspension rows had no `store_id`.
+- **Now:** suspend records whether it deactivated the owner, and unsuspend restores the owner only if it did and nobody deactivated them since. Suspension rows carry `store_id`; `USER_DEACTIVATION` rows carry `target_user_id`. Pre-fix suspensions keep the old reactivation (see `docs/ADMIN_STORE_LIFECYCLE.md`). The suspension code moved out of `AdminStoreService` into its own service.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminStoreUnsuspendOwnerTest.php`, `AdminStoreToggleTest.php`.
+
+### A-502 — every new store got the UTC time zone, so "today" started an hour late for Nigerian and Cameroonian stores
+- **Fixed:** 2026-12-24, server (`Store` `creating` hook, `App\Support\StoreTimezones`), from the stores-and-users redesign audit.
+- **Was:** `stores.timezone` defaults to `UTC` and none of the three creation paths (self sign-up in `RegistersAccounts`, `POST /stores`, admin `registerStore`) set it; only a super admin edit did. Store-local "today" (end-of-day mail, storefront checkout hours, admin metrics) was off by an hour for WAT stores.
+- **Now:** when a store is created without a time zone, the model derives one from its currency (NGN `Africa/Lagos`, XAF `Africa/Douala`, GHS, KES, ZAR their capitals' zones, anything else `UTC`). New stores are born NGN, so they get `Africa/Lagos`. An explicit time zone is kept. A later currency change does not move the time zone. Existing stores are untouched: ACT-035.
+- **Coverage:** `laravel-server/tests/Feature/StoreCreationTimezoneTest.php`.
+
+### A-500 — admin revenue and billing amounts showed ₦ for every store, and manual plan activations recorded NGN for non-naira stores
+- **Fixed:** 2026-12-24, server (`CurrencyTotals::format`, `AdminStoreService`, `AdminStoreDetailService`, `AdminUserService`, `AdminSubscriptionLifecycleService`) and web (`shared-activate-plan-dialog.tsx` and its three callers), from the stores-and-users redesign audit.
+- **Was:** the stores list and Store Details `revenue` and the admin billing-history amounts were `'₦'.number_format(...)`, so an FCFA store's sales read as naira. `activate-plan` on a store or an owner wrote `currency = 'NGN'` on the `payment_transactions` row, and the dialog asked for "Amount Paid (₦)".
+- **Now:** both revenue strings use the store's currency and billing history uses each row's recorded currency, through `CurrencyTotals::format()` (the same rule `AdminStoreMetricsService::money()` already used, which now delegates to it). Activations record the store's currency (the owner's store for the user endpoint, NGN for an owner with none). Store, user and worklist rows carry the currency, and the dialog labels the amount with its symbol. Existing NGN rows are not rewritten. Referral rewards on non-NGN payments: A-501.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminStoreCurrencyTest.php`, `web/__tests__/admin-activate-plan-currency.test.tsx`.
+
+### A-499 — the admin users list showed the join date unlabelled under "Last Active", so it read as a second last-active date
+- **Fixed:** 2026-12-24, server (`AdminUserService::getUsers`) and web (`user-table.tsx`, `user-profile-panel.tsx`, `store-detail-sections.tsx`), from the stores-and-users redesign audit.
+- **Was:** the "Last Active" cell showed `last_login_at` as relative time with `created_at` (`M d, Y`) under it and no label; it also checked for an "Active Now" value the server never sends. The profile panel said "Member Since"/"Last Login".
+- **Now:** the column is "Last signed in" and the date under it reads "Joined dd/MM/yyyy HH:mm". `GET /admin/users` rows add ISO `last_login_at` (null if never) and `created_at`; the legacy strings stay for older bundles and are the web fallback. The profile panel and the Store Details owner card say "Joined" and "Last signed in".
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminUserSignInDatesTest.php`, `web/__tests__/admin-user-sign-in-dates.test.tsx`.
+
+### A-498 — the admin storefront settings showed a Cameroon WhatsApp number and a real customer's name as examples for every store
+- **Fixed:** 2026-12-24, web (`storefront-settings-form.tsx`, `storefront-checkout-fields.tsx`, `lib/admin/storefront-examples.ts`), from the stores-and-users redesign audit.
+- **Was:** the WhatsApp placeholder and its error hint were `+237 6 00 00 00 00`, the payment placeholder was an MTN MoMo line carrying a real customer's business name and the delivery note "Delivery within Douala, 1,000 FCFA", whatever the store's country.
+- **Now:** the examples follow `store.currency`: NGN shows +234, a bank transfer line and Lagos/₦; XAF keeps the Cameroon MoMo examples; any other currency gets a neutral hint. The customer name is replaced by "Your Store Name".
+- **Coverage:** `web/__tests__/admin-storefront-examples.test.tsx`.
+
+### A-497 — the admin "New password" action created a temporary password and sent it in plain text
+- **Fixed:** 2026-12-24, server (`AdminUserService::forcePasswordReset`, `PasswordResetLinkSender`) and web (`reset-password-dialog.tsx`), from the stores-and-users redesign audit (owner decision D3).
+- **Was:** the action replaced the password with a random 12-character one, emailed it in plain text (so it sat in `jobs.payload`, and in `failed_jobs` if sending failed), returned it in the API response for the admin to relay, and the `PASSWORD_RESET_FORCE` row carried no `store_id`. A user with no email still got a new password.
+- **Now:** it emails the forgot-password reset link (same token table, 60-minute expiry, `config('app.frontend_url')`) and leaves the current password working until the link is used. The response has `email` and `temp_password: null`; no password exists to leak into any email, queue row, notification, log or response. The audit row records the actor, target and store, and never the token. A user with no email gets a 422. The route has its own limiter, `admin-password-reset` (5/min per signed-in admin), separate from the per-IP `auth` bucket that login and forgot-password share. `reset_user_passwords` is also held by `platform_admin`, so before this a platform admin could reset a super admin's password and read the new one from the response; that is now closed. The web dialog says "Sends the owner a link to choose a new one." (or "this staff member" / "them" for staff and platform accounts), says the current password keeps working until the link is used, points to Deactivate Account for a compromised login, and toasts "Reset link sent to <email>". Older queue and notification rows: ACT-034.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminForcePasswordResetAuditTest.php`, `laravel-server/tests/Feature/ForgotPasswordLinkTest.php`, `web/__tests__/admin-reset-password-dialog.test.tsx`.
+
+### A-496 — monospace text on the web admin (device IDs, slug, `Field mono` rows) fell back to Times in Chrome and Edge
+- **Fixed:** 2026-12-24, web (`web/app/globals.css`), from the stores-and-users redesign audit.
+- **Was:** `--font-mono: var(--font-mono, SFMono-Regular, ui-monospace)` referenced itself (nothing else defines it), so the fallback was used, and that list had no generic `monospace`. Chrome on macOS rendered it at the exact width of the default serif.
+- **Now:** `--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`, the same stack `client/app/globals.css` already uses. In Chrome on macOS the new stack measures as Menlo.
+- **Coverage:** `web/__tests__/globals-font-stacks.test.ts`.
+
+### A-495 — a forced password reset stored the plaintext temporary password in the user's in-app notification and its audit row
+- **Fixed:** 2026-12-24, server (`AdminUserService::forcePasswordReset`), from the stores-and-users redesign audit.
+- **Was:** `POST /admin/users/{id}/reset-password` passed `"Your temporary password is: {$tempPassword}"` to `notifyUser()`, which wrote it to `notifications.message`, logged it in the `ADMIN_NOTIFICATION` activity row's `description` (the leak A-130 closed on `PASSWORD_RESET_FORCE` only) and emailed it a second time.
+- **Now:** the notification says the temporary password was sent by email, so neither the notification, its email nor any activity row carries it. The first email still contains the password and the response still returns it to the admin (moving to a reset link is a later phase, D3). That email is a queued mailable on the `database` queue, so the password sits in `jobs.payload` until the worker sends it. Rows written before the fix are not cleaned up: ACT-034.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminForcePasswordResetAuditTest.php`.
+
+### A-494 — a store owner's profile edit showed "Platform Admin" in a role field, and the server would accept a platform role for a store owner or staff member
+- **Fixed:** 2026-12-24, server (`Concerns\UpdatesUserProfiles::assertNotStoreTenant`) and web (`UserProfilePanel`, `user-profile-edit-validation.ts`), from the stores-and-users redesign audit.
+- **Was:** the Platform users profile panel rendered the role select for every account, and `toEditValues()` fell back to `platform_admin` for any non-platform slug, so a store owner's form looked pre-filled with "Platform Admin". Picking any other platform role sent it, and `PUT /admin/users/{id}` accepted it, turning a store owner or staff member into a platform account. Saving contact fields alone never changed the role.
+- **Now:** the role field shows only for platform accounts (no owned store, no `store_id`, platform role slug), the form keeps the user's own slug, and the service refuses any role change unless the target holds a platform role and owns no store (422). Contact edits on owners still work; the self-role and last-super-admin guards are unchanged. Production was not checked: ACT-033.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminUserProfileUpdateTest.php`, `web/__tests__/user-profile-panel-permissions-gate.test.tsx`, `web/__tests__/admin-user-profile-edit.test.tsx`.
+
+### A-569 — the Global Products page showed every category as "General" and its row actions were stubs
+- **Fixed:** 2026-12-24, server (`AdminCatalogService`) and web (`web/app/admin/products/`), as the global products catalog.
+- **Was:** the page took the category from `generic_name` with a "General" fallback, its row actions did nothing, and the Standardize button wrote to live store rows (see A-185).
+- **Now:** the page is the Super Admin catalog (families and variants, per-field provenance, category only You > NAFDAC else "Uncategorised", working edit, archive, merge and undo); the standardize endpoint and button are gone.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminCatalogControllerTest.php`, `AdminStandardizeRemovedTest.php` and the `web/__tests__/admin-catalog-*` tests.
+
+### A-185 — catalog standardization defaulted to an unscoped, platform-wide write that re-pulled every touched product to every client
+- **Fixed:** 2026-12-23, server (`POST /admin/products/standardize`, `AdminPlatformController::standardize`, `AdminCatalogService::standardizeCatalog`) and web (the "Standardize Catalog" button), as Task 1 of the global products catalog.
+- **Was:** the operation wrote `"General"`/`"Unknown"` into blank `generic_name`/`manufacturer` on live store rows across every store, bumping `updated_at` so each product re-pulled to its client.
+- **Now:** the endpoint, service method, store action, mutation hook and button are removed; the global catalog is read-only and never writes store rows.
+- **Coverage:** `laravel-server/tests/Feature/Admin/AdminStandardizeRemovedTest.php`.
 
 ### A-482 — every till's pull would fail between the backend upload and running the device migration
 - **Fixed:** 2026-12-23, server (`SyncController::pull`), found in the pre-merge review of PR #426 before it reached production.

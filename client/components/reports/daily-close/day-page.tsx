@@ -13,8 +13,16 @@ import { useDisplayName } from "@/lib/hooks/use-uppercase-display";
 import { useReportFreshness } from "@/lib/hooks/use-report-freshness";
 import { parseLocalDateOnly } from "@/lib/utils/date-utils";
 import { formatReportMoney } from "@/lib/utils/report-cell-format";
-import { salePaymentParts, type PaymentBucket } from "@/lib/utils/sale-payment-parts";
-import { DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL, DAILY_CLOSE_PROFIT_LABEL } from "@/lib/utils/daily-close-breakdown";
+import { daySalesTotals, type PaymentBucket } from "@/lib/utils/sale-payment-parts";
+import {
+  CASH_EXPECTED_FLOAT_NOTE,
+  CASH_EXPECTED_HOW,
+  CASH_EXPECTED_LABEL,
+  CASH_EXPECTED_SUB,
+  DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL,
+  DAILY_CLOSE_PROFIT_LABEL,
+  METHOD_TOTALS_NOTE,
+} from "@/lib/utils/daily-close-breakdown";
 import type { Sale } from "@/lib/types/sale";
 import { ReportFreshnessNote } from "../report-freshness-note";
 import { DailyCloseSyncNote } from "./daily-close-sync-note";
@@ -51,26 +59,15 @@ export function DayPage({ day, today, onDayChange, onBack }: { day: string; toda
   const shift = (days: number) => onDayChange(format(addDays(parseLocalDateOnly(day), days), "yyyy-MM-dd"));
 
   const { salesToday } = data;
-  const { byMethod, counts, totalSales, soldBy } = useMemo(() => {
-    const sums: Record<PaymentBucket, number> = { cash: 0, card: 0, transfer: 0, credit: 0, other: 0 };
-    const used: Record<PaymentBucket, number> = { cash: 0, card: 0, transfer: 0, credit: 0, other: 0 };
+  const { byMethod, methodCounts: counts, total: totalSales } = useMemo(() => daySalesTotals(salesToday), [salesToday]);
+  const soldBy = useMemo(() => {
     const staff = new Map<string, number>();
     for (const sale of salesToday) {
-      const parts = salePaymentParts(sale);
-      for (const key of Object.keys(parts) as PaymentBucket[]) {
-        sums[key] += parts[key];
-        if (parts[key] > 0) used[key] += 1;
-      }
       const user = users.find((u) => u.id === sale.user_id);
       const name = user ? `${user.first_name} ${user.last_name ?? ""}`.trim() : "Unknown staff";
       staff.set(name, (staff.get(name) ?? 0) + sale.total_amount);
     }
-    return {
-      byMethod: sums,
-      counts: used,
-      totalSales: salesToday.reduce((sum, s) => sum + s.total_amount, 0),
-      soldBy: Array.from(staff, ([label, value]) => ({ label, value })),
-    };
+    return Array.from(staff, ([label, value]) => ({ label, value }));
   }, [salesToday, users]);
 
   const openSales = (filter: string) => {
@@ -91,7 +88,8 @@ export function DayPage({ day, today, onDayChange, onBack }: { day: string; toda
       onOpen: () => openSales(m.key),
     })),
     { key: "refunds", label: "Refunds", value: money(data.aggregatedTotals.refunds), sub: `${data.returnsToday.length} on this day`, onOpen: () => setRefundsOpen(true) },
-    { key: "cashExpected", label: "Cash expected in tills", value: money(data.netCashExpected), sub: "cash sales − refunds − paid out", onOpen: () => setBreakdown("netCash") },
+    { key: "afterRefunds", label: "Sales after refunds", value: money(data.aggregatedTotals.total), sub: "total sales − refunds" },
+    { key: "cashExpected", label: CASH_EXPECTED_LABEL, value: money(data.netCashExpected), sub: CASH_EXPECTED_SUB, onOpen: () => setBreakdown("netCash") },
     ...(showProfit
       ? [
           { key: "profit", label: DAILY_CLOSE_PROFIT_LABEL, value: profitValue(data.totalProfit), sub: "estimate", tone: "good" as const, onOpen: () => setBreakdown("profit") },
@@ -135,8 +133,7 @@ export function DayPage({ day, today, onDayChange, onBack }: { day: string; toda
           reportDate: day,
           currencyCode: data.currencyCode,
           aggregatedTotals: data.aggregatedTotals,
-          cashExpenses: data.cashExpenses,
-          netCashExpected: data.netCashExpected,
+          netCashBreakdown: data.netCashBreakdown,
           totalProfit: data.totalProfit,
           profitAfterExpenses: data.profitAfterExpenses,
           topSellingMeds: data.topSellingMeds.map((m) => ({ ...m, name: displayName(m.name) })),
@@ -148,7 +145,7 @@ export function DayPage({ day, today, onDayChange, onBack }: { day: string; toda
       <DailyCloseSyncNote />
       <ReportFreshnessNote freshness={freshness} />
       <div ref={printRef} className="space-y-4">
-        <p className="text-[12.5px] text-muted-foreground">Tap any number to see what&apos;s behind it.</p>
+        <p className="text-[12.5px] text-muted-foreground">Tap any number to see what&apos;s behind it. {METHOD_TOTALS_NOTE}</p>
         <DayMetricGrid metrics={metrics} />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           <DayBarCard title="How customers paid" format={money} items={METHODS.map((m) => ({ label: m.label, value: byMethod[m.key] })).concat([{ label: "Other or not recorded", value: byMethod.other }])} />
@@ -161,11 +158,11 @@ export function DayPage({ day, today, onDayChange, onBack }: { day: string; toda
       <FigureBreakdownModal
         open={breakdown === "netCash"}
         onOpenChange={(open) => !open && setBreakdown(null)}
-        title="Cash expected in tills"
+        title={CASH_EXPECTED_LABEL}
         description="The cash that should be in the tills from this day's trading."
         breakdown={data.netCashBreakdown}
-        totalLabel="Cash expected"
-        footnote="From the day's trading only; opening floats are not recorded, so they are left out. Card, transfer and credit sales never reach the drawer. Cash sales include the cash part of split payments, less any change given."
+        totalLabel={CASH_EXPECTED_LABEL}
+        footnote={`${CASH_EXPECTED_FLOAT_NOTE} ${CASH_EXPECTED_HOW}`}
         currencyCode={data.currencyCode}
       />
       {showProfit && (

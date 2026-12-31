@@ -111,6 +111,7 @@ class TillRelinkCodeTest extends TestCase
 
         $response->assertJsonStructure(['message', 'user', 'token', 'role', 'require_email_verification']);
         $this->assertSame($this->owner->id, $response->json('user.id'));
+        $this->assertSame($this->store->id, $response->json('store_id'));
         $this->assertArrayHasKey('effective_permissions', $response->json('user'));
 
         $token = PersonalAccessToken::findToken($response->json('token'));

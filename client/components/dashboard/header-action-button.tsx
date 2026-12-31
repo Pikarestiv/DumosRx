@@ -20,7 +20,7 @@ export function HeaderActionButton({ action, size = "default", variant = "defaul
       <Button
         variant={variant}
         size="sm"
-        className="rounded-full h-8 px-4 text-xs font-semibold"
+        className="rounded-full h-8 pointer-coarse:h-11 px-4 text-xs font-semibold"
         onClick={() => router.push(action.path)}
       >
         {variant === "default" && <Plus className="h-3.5 w-3.5 mr-1" />}

@@ -1,10 +1,9 @@
 import * as React from "react";
 import { RecentUser } from "@/lib/context/auth-context";
 import { cn, getUserInitials } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ArrowLeft, Loader2, Lock } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { formatLockoutRemaining } from "@/lib/utils/login-lockout";
 import { motion } from "framer-motion";
 import {
@@ -15,6 +14,9 @@ import {
 import { PinPad } from "@/components/ui/pin-pad";
 import { useIsTouchDevice } from "@/lib/hooks/use-is-touch-device";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { avatarAccentFor } from "@/lib/utils/recent-user-display";
+import { PinResetDialog } from "@/components/auth/pin-reset-dialog";
+import { canResetOwnPin } from "@/lib/hooks/use-pin-reset";
 
 interface PinEntryProps {
   selectedUser: RecentUser;
@@ -22,12 +24,14 @@ interface PinEntryProps {
   setPin: (val: string) => void;
   isLoading: boolean;
   hasError: boolean;
+  shake?: boolean;
   /** Milliseconds remaining on an active login-lockout for this user, or
    * null when not locked out. See lib/utils/login-lockout.ts. */
   lockoutRemainingMs?: number | null;
   handleLogin: (e: React.FormEvent) => void;
   onAutoSubmit: (pinValue: string) => void;
   onBack: () => void;
+  onPinReset?: () => void;
 }
 
 export function PinEntry({
@@ -36,27 +40,45 @@ export function PinEntry({
   setPin,
   isLoading,
   hasError,
+  shake = false,
   lockoutRemainingMs,
   handleLogin,
   onAutoSubmit,
   onBack,
+  onPinReset,
 }: PinEntryProps) {
   const isLockedOut = !!lockoutRemainingMs && lockoutRemainingMs > 0;
   // Touch capability decides this, not viewport width or user-agent sniffing:
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-auth-pin-entry-tsx-L45
   const isTouchDevice = useIsTouchDevice();
   const [showForgotPin, setShowForgotPin] = React.useState(false);
+  const accent = avatarAccentFor(selectedUser.id);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const wasLockedOut = React.useRef(isLockedOut);
+
+  React.useEffect(() => {
+    if (wasLockedOut.current && !isLockedOut) inputRef.current?.focus();
+    wasLockedOut.current = isLockedOut;
+  }, [isLockedOut]);
+  const [showPinReset, setShowPinReset] = React.useState(false);
 
   return (
     <motion.div
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 20 }}
-      className="flex-1 flex flex-col justify-between sm:justify-start sm:gap-y-6"
+      className="flex-1 flex flex-col justify-between sm:justify-start sm:gap-y-4"
     >
-      <div className="flex flex-col items-center mb-4 gap-y-2 sm:gap-y-5 pb-0 sm:pb-2">
-        <Avatar className="h-12 w-12 sm:h-16 sm:w-16 shadow-md ring-1 ring-border/50">
-          <AvatarFallback className="bg-primary/10 text-primary text-xl font-medium">
+      <div className="flex flex-col items-center mb-2 gap-y-2 sm:gap-y-4">
+        <Avatar
+          className={cn(
+            "h-12 w-12 shadow-md ring-1 ring-border/50",
+            !isTouchDevice && "sm:h-16 sm:w-16",
+          )}
+        >
+          <AvatarFallback
+            className={cn("bg-muted/60 text-xl font-semibold", accent.text)}
+          >
             {getUserInitials(selectedUser.first_name, selectedUser.last_name)}
           </AvatarFallback>
         </Avatar>
@@ -73,20 +95,19 @@ export function PinEntry({
 
       <form
         onSubmit={handleLogin}
-        className="flex-1 flex flex-col justify-end sm:justify-start space-y-4 sm:space-y-4"
+        className="flex-1 flex flex-col justify-end sm:justify-start space-y-3 [@media(max-height:700px)]:space-y-2"
       >
-        <div className="flex-1 flex flex-col justify-center sm:block sm:space-y-2">
+        <div className="flex-1 flex flex-col justify-center sm:block">
           <Label htmlFor="pin" className="sr-only">
             PIN
           </Label>
           <motion.div
-            className="flex justify-center mb-0 sm:mb-6"
-            animate={hasError ? { x: [-10, 10, -10, 10, -5, 5, 0] } : {}}
+            className="flex justify-center mb-2 sm:mb-3"
+            animate={shake ? { x: [-10, 10, -10, 10, -5, 5, 0] } : {}}
             transition={{ duration: 0.4 }}
           >
             <InputOTP
-              // `id` is forwarded by OTPInput onto the real <input>, so the
-              // <Label htmlFor="pin"> above actually resolves to it.
+              ref={inputRef}
               id="pin"
               aria-label="PIN"
               aria-invalid={hasError || undefined}
@@ -114,45 +135,48 @@ export function PinEntry({
                   <InputOTPSlot
                     key={idx}
                     index={idx}
-                    className="flex-1 min-w-0 h-auto aspect-square max-w-[56px] text-2xl sm:text-3xl font-semibold rounded-xl border border-border/60 shadow-sm transition-all focus-visible:ring-1 focus-visible:ring-primary focus-visible:border-primary"
+                    className="flex-1 min-w-0 h-auto aspect-square max-w-[56px] [@media(max-height:700px)]:max-w-[48px] text-2xl sm:text-3xl font-semibold rounded-xl first:rounded-xl last:rounded-xl border border-muted-foreground/80 bg-card shadow-sm transition-all"
                   />
                 ))}
               </InputOTPGroup>
             </InputOTP>
           </motion.div>
-          {isLockedOut ? (
-            <div
-              role="alert"
-              className="flex items-center justify-center gap-2 text-sm font-medium text-destructive text-center px-4"
-            >
-              <Lock className="h-4 w-4 shrink-0" />
-              Too many attempts. Try again in{" "}
-              {formatLockoutRemaining(lockoutRemainingMs as number)}.
-            </div>
-          ) : isLoading ? (
-            <div
-              aria-live="polite"
-              className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
-            >
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Verifying...
-            </div>
-          ) : hasError ? (
-            // The shake animation alone conveyed nothing to assistive tech.
-            <div
-              id="pin-error"
-              role="alert"
-              className="flex items-center justify-center gap-2 text-sm font-medium text-destructive text-center px-4"
-            >
-              Incorrect PIN. Please try again.
-            </div>
-          ) : null}
+          <div className="flex min-h-5 items-center justify-center px-4 text-center text-sm">
+            {isLockedOut ? (
+              <div
+                role="alert"
+                className="flex items-center justify-center gap-2 font-medium text-destructive"
+              >
+                <Lock className="h-4 w-4 shrink-0" />
+                Too many attempts. Try again in{" "}
+                {formatLockoutRemaining(lockoutRemainingMs as number)}.
+              </div>
+            ) : isLoading ? (
+              <div
+                aria-live="polite"
+                className="flex items-center justify-center gap-2 text-muted-foreground"
+              >
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Verifying...
+              </div>
+            ) : hasError ? (
+              <div
+                id="pin-error"
+                role="alert"
+                className="font-medium text-destructive"
+              >
+                Incorrect PIN. Please try again.
+              </div>
+            ) : null}
+          </div>
 
-          <div className="mt-3 text-center">
+          <div className="mt-2 text-center">
             <button
               type="button"
               className="text-[12px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-              onClick={() => setShowForgotPin(true)}
+              onClick={() =>
+                canResetOwnPin(selectedUser) ? setShowPinReset(true) : setShowForgotPin(true)
+              }
             >
               Forgot PIN?
             </button>
@@ -160,26 +184,20 @@ export function PinEntry({
         </div>
 
         {isTouchDevice && !isLockedOut && (
-          <div className="mt-auto mb-3">
-            <PinPad
-              value={pin}
-              onChange={setPin}
-              maxLength={4}
-              onSubmit={onAutoSubmit}
-            />
+          <div className="mt-auto">
+            <PinPad value={pin} onChange={setPin} maxLength={4} />
           </div>
         )}
 
-        <div className="pt-1 pb-2 sm:pt-4 sm:pb-0 flex">
-          <Button
+        <div className="flex justify-center pb-1">
+          <button
             type="button"
-            variant="outline"
-            className="w-full h-11 rounded-lg border-border font-medium hover:bg-muted/50 hover:text-foreground hover:font-bold max-w-[280px] mx-auto"
             onClick={onBack}
             disabled={isLoading}
+            className="min-h-11 rounded-md px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back
-          </Button>
+            Switch user
+          </button>
         </div>
       </form>
 
@@ -191,20 +209,29 @@ export function PinEntry({
         confirmLabel="Got it"
         hideCancel
         description={
-          <div className="space-y-2 text-left">
-            <p>
-              A PIN can only be reset by an admin on this store — it is stored
-              hashed on the device and can&apos;t be recovered or emailed.
+          selectedUser.role === "store_owner" ? (
+            <p className="text-left">
+              Ask another admin on this store to set a new PIN for you. If
+              there isn&apos;t one, contact DumosRx support.
             </p>
-            <p>
-              Ask an admin to open <strong>Settings &rarr; Staff</strong>, edit
-              your account and set a new PIN. They can do it on this device,
-              offline.
+          ) : (
+            <p className="text-left">
+              Ask an admin to set a new PIN for you. They can sign in on this
+              device, open <strong>Settings &rarr; Staff</strong> and edit your
+              account. It works offline.
             </p>
-          </div>
+          )
         }
         onConfirm={() => setShowForgotPin(false)}
       />
+
+      {showPinReset && (
+        <PinResetDialog
+          profile={selectedUser}
+          onClose={() => setShowPinReset(false)}
+          onSignedIn={onPinReset}
+        />
+      )}
     </motion.div>
   );
 }

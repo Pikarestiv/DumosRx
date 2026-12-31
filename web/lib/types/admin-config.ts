@@ -49,9 +49,17 @@ export interface TierConfig {
   features: TierFeatures;
 }
 
+export interface StorefrontPlanEntitlements {
+  max_online_products: number | null;
+  storefront_enabled?: boolean;
+  allowed_presets?: string[];
+  checkout_paystack?: boolean;
+  checkout_flutterwave?: boolean;
+}
+
 export interface SubscriptionConfig {
   /** Computed by the server on read and stripped on save; absent from servers older than the storefront plan split. */
-  storefront_entitlements?: Record<string, { max_online_products: number | null; storefront_enabled?: boolean } | undefined>;
+  storefront_entitlements?: Record<string, StorefrontPlanEntitlements | undefined>;
   trial_days: number;
   trial_plan: string;
   grace_period_days: number;

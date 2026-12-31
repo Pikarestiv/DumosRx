@@ -68,11 +68,11 @@ class SendWrappedYearInReviewTest extends TestCase
         Mail::assertSent(WrappedYearMail::class, 1);
         Mail::assertSent(WrappedYearMail::class, fn ($mail) => $mail->hasTo('founder@example.com')
             && ! $mail->hasTo('owner@example.com')
-            && $mail->envelope()->subject === '[TEST] Your Ada Stores 2026 with DumosRx');
+            && $mail->envelope()->subject === '[TEST] Happy New Year! Your Ada Stores 2026 with DumosRx');
 
         $this->artisan('wrapped:send', ['--store' => [$storeId]])->assertExitCode(0);
         Mail::assertSent(WrappedYearMail::class, fn ($mail) => $mail->hasTo('owner@example.com')
-            && $mail->envelope()->subject === 'Your Ada Stores 2026 with DumosRx');
+            && $mail->envelope()->subject === 'Happy New Year! Your Ada Stores 2026 with DumosRx');
     }
 
     public function test_test_mode_requires_a_store_or_user_filter_and_a_valid_address(): void
@@ -121,7 +121,7 @@ class SendWrappedYearInReviewTest extends TestCase
         $this->assertCount(2, $sent);
         $this->assertSame(['Ikeja Branch', 'Lekki Branch'], array_column($sent[0]->summary['stores'], 'store_name'));
         $this->assertSame(['NGN' => 10000.0], $sent[0]->summary['revenue']);
-        $this->assertSame('[TEST] Your 2026 with DumosRx', $sent[0]->envelope()->subject);
+        $this->assertSame('[TEST] Happy New Year! Your 2026 with DumosRx', $sent[0]->envelope()->subject);
         $this->assertSame(['Lekki Branch'], array_column($sent[1]->summary['stores'], 'store_name'));
     }
 
@@ -190,5 +190,90 @@ class SendWrappedYearInReviewTest extends TestCase
         $this->assertStringContainsString('₦25,000', $html);
         $this->assertStringNotContainsString('Compared with 2025', $html);
         $this->assertStringNotContainsString('Your top sellers', $html);
+        $this->assertLessThan(strpos($html, 'You made'), strpos($html, 'Happy New Year'));
+        $this->assertSame(1, substr_count(strtolower($html), 'happy new year'));
+    }
+
+    public function test_a_real_send_blind_copies_the_bcc_address_and_the_option_overrides_the_config(): void
+    {
+        Mail::fake();
+        config(['dumos.wrapped.bcc' => 'archive@example.com']);
+        $first = $this->qualifyingOwner('first@example.com');
+        $second = $this->qualifyingOwner('second@example.com');
+
+        $this->artisan('wrapped:send', ['--user' => [$first->id]])->assertExitCode(0);
+        $this->artisan('wrapped:send', ['--user' => [$second->id], '--bcc' => 'founder@example.com'])->assertExitCode(0);
+
+        Mail::assertSent(WrappedYearMail::class, fn ($mail) => $mail->hasTo('first@example.com')
+            && $mail->hasBcc('archive@example.com'));
+        Mail::assertSent(WrappedYearMail::class, fn ($mail) => $mail->hasTo('second@example.com')
+            && $mail->hasBcc('founder@example.com') && ! $mail->hasBcc('archive@example.com'));
+    }
+
+    public function test_test_mode_never_blind_copies_and_an_invalid_bcc_is_refused(): void
+    {
+        Mail::fake();
+        config(['dumos.wrapped.bcc' => 'archive@example.com']);
+        $owner = $this->qualifyingOwner('owner@example.com');
+
+        $this->artisan('wrapped:send', ['--user' => [$owner->id], '--bcc' => 'not-an-email'])
+            ->expectsOutputToContain('--bcc must be a valid email address')
+            ->assertExitCode(1);
+        Mail::assertNothingSent();
+
+        $this->artisan('wrapped:send', ['--user' => [$owner->id], '--to' => 'tester@example.com', '--bcc' => 'founder@example.com'])
+            ->assertExitCode(0);
+        Mail::assertSent(WrappedYearMail::class, fn ($mail) => $mail->hasTo('tester@example.com')
+            && ! $mail->hasBcc('founder@example.com') && ! $mail->hasBcc('archive@example.com'));
+    }
+
+    public function test_demo_stores_are_left_out_of_the_email_and_a_demo_only_owner_is_skipped(): void
+    {
+        Mail::fake();
+        $owner = $this->makeOwner(['email' => 'mixed@example.com']);
+        $this->makeSale($this->makeStore($owner, 'Real Branch'), '2026-04-01 10:00', 3000);
+        $this->makeSale($this->makeStore($owner, 'Demo Branch', ['is_demo' => true]), '2026-04-01 11:00', 9000);
+        $demoOwner = $this->makeOwner(['email' => 'demo@example.com']);
+        $this->makeSale($this->makeStore($demoOwner, 'Showroom', ['is_demo' => true]), '2026-04-02 10:00', 7000);
+
+        $this->artisan('wrapped:send', ['--all' => true, '--dry-run' => true])
+            ->expectsOutputToContain('demo store only')
+            ->expectsOutputToContain('Would send: 1, skipped: 1, failed: 0.')
+            ->assertExitCode(0);
+
+        $this->artisan('wrapped:send', ['--all' => true])->assertExitCode(0);
+
+        $sent = Mail::sent(WrappedYearMail::class);
+        $this->assertCount(1, $sent);
+        $this->assertTrue($sent[0]->hasTo('mixed@example.com'));
+        $this->assertSame(['Real Branch'], array_column($sent[0]->summary['stores'], 'store_name'));
+        $this->assertSame(['NGN' => 3000.0], $sent[0]->summary['revenue']);
+        $this->assertSame('Happy New Year! Your Real Branch 2026 with DumosRx', $sent[0]->envelope()->subject);
+    }
+
+    public function test_test_mode_aimed_at_a_demo_store_says_so_instead_of_sending(): void
+    {
+        Mail::fake();
+        $owner = $this->makeOwner(['email' => 'demo@example.com']);
+        $demo = $this->makeStore($owner, 'Showroom', ['is_demo' => true]);
+        $this->makeSale($demo, '2026-04-02 10:00', 7000);
+
+        $this->artisan('wrapped:send', ['--store' => [$demo->id], '--to' => 'tester@example.com'])
+            ->expectsOutputToContain("Skipping demo store Showroom ({$demo->id})")
+            ->assertExitCode(0);
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_filters_that_match_no_owner_fail_loudly(): void
+    {
+        Mail::fake();
+        $this->qualifyingOwner('owner@example.com');
+
+        $this->artisan('wrapped:send', ['--store' => ['no-such-store'], '--user' => ['no-such-user']])
+            ->expectsOutputToContain('No owner matched --store=no-such-store --user=no-such-user')
+            ->assertExitCode(1);
+
+        Mail::assertNothingSent();
     }
 }

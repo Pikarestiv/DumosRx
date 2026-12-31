@@ -37,6 +37,7 @@ trait UpdatesUserProfiles
 
             if (array_key_exists('role', $changes)) {
                 $this->assertNotSelfRoleChange($user, $actorId);
+                $this->assertNotStoreTenant($user);
                 $this->assertNotLastActiveSuperAdmin($user);
             }
 
@@ -82,22 +83,24 @@ trait UpdatesUserProfiles
         }
     }
 
+    private function assertNotStoreTenant(User $user): void
+    {
+        if (in_array($user->role, self::platformRoleSlugs(), true) && ! $user->stores()->exists()) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'role' => 'Store owners and store staff cannot be given a platform role.',
+        ]);
+    }
+
     private function assertNotLastActiveSuperAdmin(User $user): void
     {
         if ($user->role !== 'super_admin') {
             return;
         }
 
-        $remaining = User::where('role', 'super_admin')
-            ->where('is_active', true)
-            ->where('id', '!=', $user->id)
-            ->count();
-
-        if ($remaining === 0) {
-            throw ValidationException::withMessages([
-                'role' => 'You cannot demote the last active super admin.',
-            ]);
-        }
+        $this->assertAnotherActiveSuperAdmin($user, 'role', 'You cannot demote the last active super admin.');
     }
 
     private function applyProfileChanges(User $user, array $changes): void

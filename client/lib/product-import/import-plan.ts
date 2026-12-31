@@ -1,6 +1,7 @@
 import { buildIdentityKey, findNearSuggestion, matchProduct, normalise } from "./product-identity";
 import { buildExactCopySignature, buildGroupBatches } from "./import-plan-batches";
 import { resolveGroupFields } from "./import-plan-fields";
+import { isBatchExpired, localDay } from "@/lib/utils/batch-expiry";
 import type {
   BuildImportPlanOptions,
   CellIssue,
@@ -161,7 +162,7 @@ export function buildImportPlan(
   for (const item of pass1) assignRow(item);
   for (const item of pass2) assignRow(item);
 
-  const todayIso = options.todayIso ?? new Date().toISOString().slice(0, 10);
+  const todayIso = options.todayIso ?? localDay();
   const lines: PlanLine[] = [];
 
   for (const group of groups.values()) {
@@ -201,7 +202,7 @@ export function buildImportPlan(
       const hasAnySellingPrice = activeRows.some((r) => r.row.sellingPrice !== undefined);
       if (!hasAnySellingPrice) notices.push("no selling price");
       for (const batch of batchResult.batches) {
-        if (batch.expiryDate && batch.expiryDate < todayIso) {
+        if (isBatchExpired(batch.expiryDate, todayIso)) {
           notices.push(`already expired (${batch.expiryDate})`);
         }
       }

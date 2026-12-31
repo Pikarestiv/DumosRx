@@ -8,33 +8,18 @@ import { queryKeys } from "@/lib/query-keys";
 import { buildNetCashBreakdown, buildProfitBreakdown } from "@/lib/utils/daily-close-breakdown";
 import { exportDailyCloseToCSV } from "@/lib/utils/daily-close-csv";
 import { profitIsKnown } from "@/lib/utils/sale-line-profit";
-import { roundMoney } from "@/lib/utils/pos-calculations";
+import { daySalesTotals, saleAccountParts } from "@/lib/utils/sale-payment-parts";
+import { drawerCashForDay } from "@/lib/utils/daily-close-drawer";
 import { useDailyCloseProfitAfterExpenses } from "@/lib/hooks/use-daily-close-profit-after-expenses";
 import type { PaymentAccount } from "@/lib/types/payment-account";
 
-interface PaymentSplitEntry {
-  method: string;
-  amount: number;
-  accountId?: string;
-}
-
-function splitsNetOfChange(splits: PaymentSplitEntry[], change: number | null | undefined): PaymentSplitEntry[] {
-  let remaining = Math.max(0, change || 0);
-  return splits.map((split) => {
-    if (remaining <= 0 || split.method?.toLowerCase() !== "cash") return split;
-    const taken = Math.min(remaining, Math.max(0, split.amount));
-    remaining -= taken;
-    return { ...split, amount: roundMoney(split.amount - taken) };
-  });
-}
-
-export function useDailyCloseData(reportDate: string, showProfit = true, userId?: string, enabled = true) {
+export function useDailyCloseData(reportDate: string, showProfit = true, userId?: string, enabled = true, withItems = true) {
   const { storeProfile, storeType } = useStore();
   const currencyCode = storeProfile?.currency;
 
   const { data: dailyCloseData } = useQuery({
-    ...queryKeys.dailyClose.data(reportDate, userId),
-    queryFn: () => getDailyCloseData(reportDate, storeType, userId),
+    ...queryKeys.dailyClose.data(reportDate, userId, withItems),
+    queryFn: () => getDailyCloseData(reportDate, storeType, userId, { withItems }),
     enabled,
   });
 
@@ -56,145 +41,39 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
 
   const paymentAccounts = useMemo(() => paymentAccountsData || [], [paymentAccountsData]);
 
-  const { aggregatedTotals, profitBreakdown, uncostedRevenue, profitKnown, cashSales, cashRefunds, topSellingMeds } = useMemo(() => {
+  const { aggregatedTotals, profitBreakdown, uncostedRevenue, uncostedProductCount, profitKnown, costedNetSales, drawer, topSellingMeds } = useMemo(() => {
+    const { byMethod, total: grossSales } = daySalesTotals(salesToday);
+    const refunds = returnsToday.reduce((sum, ret) => sum + ret.total_refunded, 0);
     const totals = {
-      cash: 0,
-      card: 0,
-      transfer: 0,
-      credit: 0,
-      // Catches any payment_method that isn't one of the four buckets above and isn't "mobile" (folded into transfer) - a NULL/blank method, a legac…
-      // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-daily-close-data-ts-L64
-      other: 0,
-      total: 0,
-      refunds: 0,
-      cardAccounts: {} as Record<string, {name: string; total: number}>,
-      transferAccounts: {} as Record<string, {name: string; total: number}>,
+      ...byMethod,
+      total: grossSales - refunds,
+      refunds,
+      cardAccounts: {} as Record<string, { name: string; total: number }>,
+      transferAccounts: {} as Record<string, { name: string; total: number }>,
     };
-    type TotalsKey = "cash" | "card" | "transfer" | "credit" | "other" | "total" | "refunds";
+    for (const part of salesToday.flatMap(saleAccountParts)) {
+      const bucket = part.method === "card" ? totals.cardAccounts : totals.transferAccounts;
+      const key = part.accountId || "uncategorized";
+      const name = key === "uncategorized"
+        ? `Uncategorized ${part.method === "card" ? "Card" : "Transfer"}`
+        : (paymentAccounts.find((a: PaymentAccount) => a.id === key)?.name || "Unknown Account");
+      bucket[key] = { name, total: (bucket[key]?.total ?? 0) + part.amount };
+    }
+    const drawer = drawerCashForDay(salesToday, returnsToday);
 
-    const addAccountTotal = (method: "card" | "transfer", accountId: string | null, amount: number) => {
-      const bucket = method === "card" ? totals.cardAccounts : totals.transferAccounts;
-      const key = accountId || "uncategorized";
-      if (!bucket[key]) {
-        const acc = paymentAccounts?.find((a: PaymentAccount) => a.id === key);
-        bucket[key] = { 
-          name: key === "uncategorized" ? `Uncategorized ${method === "card" ? "Card" : "Transfer"}` : (acc?.name || "Unknown Account"), 
-          total: 0 
-        };
-      }
-      bucket[key].total += amount;
-    };
-
-    salesToday.forEach((sale) => {
-      totals.total += sale.total_amount;
-      const method = sale.payment_method?.toLowerCase();
-      let parsedDetails: { splits?: PaymentSplitEntry[]; accountId?: string } | null = null;
-
-      try {
-        if (sale.payment_details) {
-          parsedDetails = JSON.parse(sale.payment_details);
-        }
-      } catch (e) {
-        console.error("Error parsing payment details", e);
-      }
-
-      if (method === "mixed" && parsedDetails?.splits && Array.isArray(parsedDetails.splits)) {
-        splitsNetOfChange(parsedDetails.splits, sale.change_given).forEach((split) => {
-          const splitMethod = split.method?.toLowerCase();
-          const key: TotalsKey = totals[splitMethod as keyof typeof totals] !== undefined
-            ? (splitMethod as TotalsKey)
-            : "other";
-          (totals as Record<TotalsKey, number>)[key] += split.amount;
-          if (key === "card" || key === "transfer") {
-            addAccountTotal(key, split.accountId || null, split.amount);
-          }
-        });
-      } else if (totals[method as keyof typeof totals] !== undefined) {
-        (totals as Record<TotalsKey, number>)[method as TotalsKey] += sale.total_amount;
-        if (method === "card" || method === "transfer") {
-          addAccountTotal(method, parsedDetails?.accountId || null, sale.total_amount);
-        }
-      } else if (method === "mobile") {
-        totals.transfer += sale.total_amount;
-        addAccountTotal("transfer", parsedDetails?.accountId || null, sale.total_amount);
-      } else {
-        totals.other += sale.total_amount;
-      }
-    });
-
-    const grossSales = totals.total;
-    const cashSalesBeforeRefunds = totals.cash;
-
-    // Sales keyed by id so a refund can find the sale it belongs to - used below for the VAT netting (see totalTaxToday).
-    // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-daily-close-data-ts-L129
     const salesById = new Map(salesToday.map((s) => [s.id, s]));
     let refundedTaxToday = 0;
-
-    returnsToday.forEach((ret) => {
-      totals.total -= ret.total_refunded;
-      totals.refunds += ret.total_refunded;
-      const method = ret.payment_method?.toLowerCase();
-
-      // The VAT share already backed out of totals.total by this refund.
-      // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-daily-close-data-ts-L140
+    for (const ret of returnsToday) {
       const originalSale = salesById.get(ret.sale_id);
       if (originalSale && originalSale.total_amount) {
-        refundedTaxToday +=
-          (ret.total_refunded * (originalSale.tax_amount || 0)) / originalSale.total_amount;
+        refundedTaxToday += (ret.total_refunded * (originalSale.tax_amount || 0)) / originalSale.total_amount;
       }
-
-      let returnDetails: { splits?: PaymentSplitEntry[]; accountId?: string } | null = null;
-      try {
-        if (ret.payment_details) returnDetails = JSON.parse(ret.payment_details);
-      } catch (e) {
-        console.error("Error parsing payment details on return", e);
-      }
-
-      if (method === "mixed") {
-        // The return flow has no way to record which specific method(s) a refund actually came back out of (no payment-method picker on a return), but…
-        // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-daily-close-data-ts-L161
-        const splits = splitsNetOfChange(returnDetails?.splits || [], ret.change_given).filter((s) => s.amount > 0);
-        const splitsTotal = splits.reduce((sum, s) => sum + s.amount, 0);
-        if (splitsTotal > 0) {
-          splits.forEach((split) => {
-            const splitMethod = split.method?.toLowerCase();
-            const share = (split.amount / splitsTotal) * ret.total_refunded;
-            const key: TotalsKey = totals[splitMethod as keyof typeof totals] !== undefined
-              ? (splitMethod as TotalsKey)
-              : "other";
-            (totals as Record<TotalsKey, number>)[key] -= share;
-            // Decrement the specific sub-account line too, not just the parent card/transfer total - otherwise a card's itemized sub-lines ("Moniepoint PO…
-            // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-daily-close-data-ts-L181
-            if (key === "card" || key === "transfer") {
-              addAccountTotal(key, split.accountId || null, -share);
-            }
-          });
-        } else {
-          // The original sale has no usable splits.accountId/amount data to prorate against (legacy row, missing/corrupt payment_details) - `totals.tota…
-          // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-hooks-use-daily-close-data-ts-L191
-          totals.other -= ret.total_refunded;
-        }
-      } else if (
-        totals[method as keyof typeof totals] !== undefined &&
-        method !== "total" &&
-        method !== "refunds" &&
-        method !== "other"
-      ) {
-        (totals as Record<TotalsKey, number>)[method as TotalsKey] -= ret.total_refunded;
-        if (method === "card" || method === "transfer") {
-          addAccountTotal(method, returnDetails?.accountId || null, -ret.total_refunded);
-        }
-      } else if (method === "mobile") {
-        totals.transfer -= ret.total_refunded;
-        addAccountTotal("transfer", returnDetails?.accountId || null, -ret.total_refunded);
-      } else {
-        totals.other -= ret.total_refunded;
-      }
-    });
+    }
 
     // Calculate top sellers & profit
     let totalCostPrice = 0;
     let uncostedSales = 0;
+    const uncostedProducts = new Set<string>();
     const itemMap: Record<
       string,
       { name: string; quantity: number; revenue: number }
@@ -202,7 +81,10 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
 
     itemsToday.forEach((item) => {
       const cost = item.cost_price ?? item.med_cost_price;
-      if (cost == null) uncostedSales += item.total_price;
+      if (cost == null) {
+        uncostedSales += item.total_price;
+        uncostedProducts.add(item.product_id);
+      }
       else totalCostPrice += cost * item.quantity;
 
       if (!itemMap[item.product_id]) {
@@ -257,9 +139,10 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
         uncostedSales,
       }),
       uncostedRevenue: uncostedSales,
+      uncostedProductCount: uncostedProducts.size,
       profitKnown: profitIsKnown(grossSales - totals.refunds - totalTaxToday, uncostedSales),
-      cashSales: cashSalesBeforeRefunds,
-      cashRefunds: cashSalesBeforeRefunds - totals.cash,
+      costedNetSales: grossSales - totals.refunds - totalTaxToday - uncostedSales,
+      drawer,
       topSellingMeds: topMeds,
     };
   }, [salesToday, itemsToday, returnsToday, returnItemsToday, paymentAccounts]);
@@ -292,13 +175,12 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
   const netCashBreakdown = useMemo(
     () =>
       buildNetCashBreakdown({
-        cashSales,
-        cashRefunds,
+        ...drawer,
         cashExpenses,
         spotSourcingPayouts: spotSourcingCashPayouts,
         reportDate,
       }),
-    [cashSales, cashRefunds, cashExpenses, spotSourcingCashPayouts, reportDate],
+    [drawer, cashExpenses, spotSourcingCashPayouts, reportDate],
   );
   const profitAfterExpensesBreakdown = useDailyCloseProfitAfterExpenses(reportDate, profitBreakdown, showProfit);
   const totalProfit = profitKnown ? profitBreakdown.total : null;
@@ -307,9 +189,9 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
 
   const exportToCSV = () => {
     exportDailyCloseToCSV({
+      reportDate,
       aggregatedTotals,
-      cashExpenses,
-      netCashExpected,
+      netCashBreakdown,
       showProfit,
       totalProfit,
       profitAfterExpenses,
@@ -318,6 +200,7 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
   };
 
   return {
+    isLoaded: dailyCloseData !== undefined,
     currencyCode,
     salesToday,
     returnsToday,
@@ -331,7 +214,9 @@ export function useDailyCloseData(reportDate: string, showProfit = true, userId?
     netCashBreakdown,
     topSellingMeds,
     uncostedRevenue,
+    uncostedProductCount,
     profitKnown,
+    costedNetSales,
     exportToCSV,
   };
 }

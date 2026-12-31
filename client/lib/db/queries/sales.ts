@@ -278,16 +278,20 @@ export async function getCommonlySoldProductIds() {
   return data.map((d) => d.product_id);
 }
 
-export async function getDailyCloseData(reportDate: string, storeType: StoreType, userId?: string) {
+export async function getDailyCloseData(
+  reportDate: string,
+  storeType: StoreType,
+  userId?: string,
+  { until, withItems = true }: { until?: Date; withItems?: boolean } = {},
+) {
   const [year, month, day] = reportDate.split('-').map(Number);
   const startIso = new Date(year, month - 1, day, 0, 0, 0, 0).toISOString();
-  const endIso = new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
+  const dayEnd = new Date(year, month - 1, day, 23, 59, 59, 999);
+  const endIso = (until && until < dayEnd ? until : dayEnd).toISOString();
   const storeId = getActiveStoreId();
   const own = userId ? " AND s.user_id = ?" : "";
   const p = (...base: string[]) => [...base, ...(storeId ? [storeId] : []), ...(userId ? [userId] : [])];
 
-  // All four reads are independent, so they go out together rather than one
-  // await at a time (same shape as getCurrentMonthRevenue in finance.ts).
   const [salesToday, itemsToday, returnsToday, returnItemsToday] = await Promise.all([
     query<Sale & { item_names?: string }>(
       `SELECT s.*, ${PRICE_ADJUSTMENT_COLUMNS_SQL}, ${SALE_LINE_NAMES_SQL} as item_names FROM sales s WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND s._deleted = 0${storeId ? " AND s.store_id = ?" : ""}${own}`,
@@ -296,7 +300,7 @@ export async function getDailyCloseData(reportDate: string, storeType: StoreType
 
     // Products joined unfiltered on purpose, so a deleted product still names the
     // line: client/AGENTS.md, pinned by deleted-product-sales-history.test.ts.
-    query<SaleItemDetail & SaleLineNameSource>(
+    !withItems ? Promise.resolve([]) : query<SaleItemDetail & SaleLineNameSource>(
       `SELECT si.*, si.product_name AS snapshot_name, m.name AS live_name, m.strength AS live_strength, si.cost_price as med_cost_price FROM sale_items si JOIN sales s ON si.sale_id = s.id LEFT JOIN products m ON si.product_id = m.id WHERE s.transaction_date >= ? AND s.transaction_date <= ? AND (si._deleted = 0 OR si._deleted IS NULL) AND (s._deleted = 0 OR s._deleted IS NULL)${storeId ? " AND s.store_id = ?" : ""}${own}`,
       p(startIso, endIso),
     ),
@@ -308,7 +312,7 @@ export async function getDailyCloseData(reportDate: string, storeType: StoreType
 
     // Uses the sale-time cost_price (pre-aggregated per (sale_id, product_id) to stay correct when a sale has >1 sale_items row for the same produ…
     // Rationale: docs/CLIENT_LIB_COMMENTS.md#line-db-queries-sales-ts-L354
-    query<ReturnItemDetail & { med_cost_price?: number }>(
+    !withItems ? Promise.resolve([]) : query<ReturnItemDetail & { med_cost_price?: number }>(
       `SELECT ri.*,
               CASE WHEN si_exact.id IS NOT NULL THEN si_exact.cost_price ELSE si.avg_cost_price END as exact_cost_price,
               IFNULL(CASE WHEN si_exact.id IS NOT NULL THEN si_exact.cost_price ELSE si.avg_cost_price END, 0) as med_cost_price

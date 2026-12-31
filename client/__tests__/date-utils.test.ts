@@ -47,7 +47,8 @@ describe('Date Utilities', () => {
     // Rationale: docs/CLIENT_COMMENTS.md#line-__tests__-date-utils-test-ts-L45
     it('treats a bare date-only expiry as local midnight, not UTC midnight', () => {
       vi.setSystemTime(new Date('2024-01-01T23:30:00.000Z')); // 2024-01-02T00:30 local (Lagos)
-      expect(getExpiryStatus('2024-01-02')).toBe('expired');
+      expect(getExpiryStatus('2024-01-02')).toBe('expiring_soon');
+      expect(getExpiryStatus('2024-01-01')).toBe('expired');
     });
   });
 

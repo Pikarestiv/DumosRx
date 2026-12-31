@@ -1,5 +1,6 @@
 import { query } from "@/lib/db/local-database";
 import { STOCK_TRANSFER_REFERENCE_TYPE } from "./stock-transfers";
+import { sellableThroughSql } from "@/lib/utils/batch-expiry";
 
 export interface TransferableProductRow {
   id: string;
@@ -20,7 +21,7 @@ export async function getTransferableProducts(
      FROM products p
      JOIN stock_batches sb ON sb.product_id = p.id AND sb.store_id = p.store_id
        AND sb._deleted = 0 AND sb.is_active = 1
-       AND (sb.expiry_date IS NULL OR sb.expiry_date = '' OR date(sb.expiry_date) > date('now'))
+       AND ${sellableThroughSql("sb.expiry_date")}
      WHERE p._deleted = 0 AND p.store_id = ?
      GROUP BY p.id
      HAVING available_quantity > 0

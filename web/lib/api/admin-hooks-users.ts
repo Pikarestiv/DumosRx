@@ -1,25 +1,30 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { webApiClient } from "./client";
-import type { ActivatePlanInput } from "./admin-hooks-plan-schedule";
 import { useScopedKey } from "./query-scope";
 import type {
   AdminAccountType,
   AdminUser,
+  AdminUserDetail,
   AdminUserDevice,
+  AdminUserSignedIn,
+  AdminUsersMeta,
   AdminUserProfileUpdate,
   PaginatedResponse,
   PlatformReferrals,
 } from "@/lib/types/admin";
 
-const buildUsersQuery = (
+export const buildUsersQuery = (
   page: number,
   search: string,
   role: string,
   accountType: AdminAccountType | "",
   storeId: string,
+  { signedIn = "", perPage }: { signedIn?: AdminUserSignedIn; perPage?: number } = {},
 ) =>
   [
     `page=${page}`,
+    perPage ? `per_page=${perPage}` : "",
+    signedIn ? `signed_in=${signedIn}` : "",
     search ? `search=${encodeURIComponent(search)}` : "",
     role ? `role=${encodeURIComponent(role)}` : "",
     accountType ? `account_type=${encodeURIComponent(accountType)}` : "",
@@ -28,18 +33,45 @@ const buildUsersQuery = (
     .filter(Boolean)
     .join("&");
 
+export const USERS_PER_PAGE = 50;
+
 export const useAdminUsers = (
   page = 1,
   search = "",
   role = "",
   accountType: AdminAccountType | "" = "",
+  { signedIn = "", perPage, keepPreviousWithinType = false }: { signedIn?: AdminUserSignedIn; perPage?: number; keepPreviousWithinType?: boolean } = {},
 ) => {
   return useQuery({
-    queryKey: useScopedKey(["admin-users", page, search, role, accountType]),
+    queryKey: useScopedKey(["admin-users", page, search, role, accountType, signedIn, perPage]),
     queryFn: () =>
-      webApiClient.request<PaginatedResponse<AdminUser>>(
-        `admin/users?${buildUsersQuery(page, search, role, accountType, "")}`,
+      webApiClient.request<{ data: AdminUser[]; meta?: AdminUsersMeta }>(
+        `admin/users?${buildUsersQuery(page, search, role, accountType, "", { signedIn, perPage })}`,
       ),
+    placeholderData: keepPreviousWithinType
+      ? (previous, previousQuery) => (previousQuery?.queryKey[4] === accountType ? previous : undefined)
+      : undefined,
+  });
+};
+
+const statusOf = (error: unknown) => (error as { response?: { status?: number } })?.response?.status;
+
+async function fetchAdminUser(id: string): Promise<AdminUserDetail | null> {
+  try {
+    return (await webApiClient.request<{ data: AdminUserDetail }>(`admin/users/${encodeURIComponent(id)}`)).data;
+  } catch (error) {
+    if (statusOf(error) === 404) return null;
+    if (statusOf(error) !== 405) throw error;
+  }
+  const list = await webApiClient.request<PaginatedResponse<AdminUser>>(`admin/users?${buildUsersQuery(1, id, "", "", "")}`);
+  return list.data.find((candidate) => candidate.id === id) ?? null;
+}
+
+export const useAdminUser = (id: string | null) => {
+  return useQuery({
+    queryKey: useScopedKey(["admin-users", "detail", id]),
+    queryFn: () => fetchAdminUser(id as string),
+    enabled: !!id,
   });
 };
 
@@ -98,38 +130,6 @@ export const useUpdateReferralCodeMutation = () => {
   });
 };
 
-export const useGrantUserTrialMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, plan, duration, endDate }: { id: string; plan: string; duration?: string; endDate?: string }) =>
-      webApiClient.request<unknown>(`admin/users/${id}/grant-trial`, {
-        method: "POST",
-        body: { plan, duration, end_date: endDate }
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
-    },
-  });
-};
-
-export const useActivateUserPlanMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, plan, billingCycle, amount, reference, rebateAmount, rebateReason, awardReferralReward, start }: { id: string } & ActivatePlanInput) =>
-      webApiClient.request<unknown>(`admin/users/${id}/activate-plan`, {
-        method: "POST",
-        body: { plan, billing_cycle: billingCycle, amount, reference, rebate_amount: rebateAmount, rebate_reason: rebateReason, award_referral_reward: awardReferralReward, start }
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-plan-schedule"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-revenue"] });
-    },
-  });
-};
-
 export const useDeactivateUserMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -145,17 +145,6 @@ export const useReactivateUserMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => webApiClient.request<unknown>(`admin/users/${id}/reactivate`, { method: "POST" }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
-    },
-  });
-};
-
-export const useDeleteUserMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => webApiClient.request<unknown>(`admin/users/${id}`, { method: "DELETE" }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
@@ -189,7 +178,11 @@ export const useUpdateUserProfileMutation = () => {
 
 export const useResetUserPasswordMutation = () => {
   return useMutation({
-    mutationFn: (id: string) => webApiClient.request<{ temp_password: string }>(`admin/users/${id}/reset-password`, { method: "POST" }),
+    mutationFn: ({ id, storeId }: { id: string; storeId?: string }) =>
+      webApiClient.request<{ message: string; email?: string; temp_password?: null }>(
+        `admin/users/${id}/reset-password`,
+        storeId ? { method: "POST", body: { store_id: storeId } } : { method: "POST" },
+      ),
   });
 };
 

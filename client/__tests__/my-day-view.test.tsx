@@ -2,10 +2,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 
 const dataCalls: unknown[][] = [];
-let canRun = true;
-vi.mock("@/lib/hooks/use-permissions", () => ({ useHasPermission: () => canRun }));
+let role = "sales_staff";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("day=2026-12-14") }));
-vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", first_name: "Store1", last_name: "Cashier1" } }) }));
+vi.mock("@/lib/context/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", role, first_name: "Store1", last_name: "Cashier1" }, permissionGroup: null }) }));
 vi.mock("@/lib/context/store-context", () => ({ useStore: () => ({ storeProfile: { name: "Pikalocal Store", currency: "NGN", uppercase_display_enabled: 0 } }) }));
 vi.mock("@/lib/hooks/use-report-freshness", () => ({ useReportFreshness: () => null }));
 vi.mock("@/components/reports/daily-close/daily-close-sync-note", () => ({ DailyCloseSyncNote: () => null }));
@@ -21,7 +20,8 @@ vi.mock("@/lib/hooks/use-daily-close-data", () => ({
       returnsToday: [],
       aggregatedTotals: { refunds: 0 },
       cashExpenses: 100,
-      netCashExpected: 1400,
+      netCashExpected: 1350,
+      netCashBreakdown: { lines: [{ label: "Cash received from customers", amount: 1500 }, { label: "Cash expenses paid out", amount: -100, paidOut: true }, { label: "Spot-sourced stock purchased", amount: -50, paidOut: true }], total: 1350 },
     };
   },
 }));
@@ -31,7 +31,7 @@ import MyDayPage from "@/app/(dashboard)/my-day/page";
 describe("My day (staff Daily Close)", () => {
   afterEach(() => {
     cleanup();
-    canRun = true;
+    role = "sales_staff";
     dataCalls.length = 0;
   });
 
@@ -43,6 +43,13 @@ describe("My day (staff Daily Close)", () => {
     expect(screen.queryByText(/Profit/)).toBeNull();
   });
 
+  it("shows Paid out as the same expenses plus drawer-paid stock that Cash expected deducts", () => {
+    render(<MyDayPage />);
+    const tile = screen.getByText("Paid out").parentElement as HTMLElement;
+    expect(tile.textContent).toContain("₦150");
+    expect(tile.textContent).toContain("expenses and stock paid from the drawer");
+  });
+
   it("says the float isn't recorded rather than inventing one", () => {
     render(<MyDayPage />);
     expect(screen.getByText(/doesn't record\s+floats yet/)).toBeTruthy();
@@ -52,13 +59,19 @@ describe("My day (staff Daily Close)", () => {
     render(<MyDayPage />);
     const link = screen.getByRole("link", { name: /Send to owner on WhatsApp/ }) as HTMLAnchorElement;
     expect(link.href.startsWith("https://wa.me/?text=")).toBe(true);
-    expect(decodeURIComponent(link.href)).toContain("Cash from my sales to hand in: ₦1,400");
+    expect(decodeURIComponent(link.href)).toContain("Cash from my sales to hand in: ₦1,350");
   });
 
-  it("explains instead of showing data without the Run Daily Close permission", () => {
-    canRun = false;
+  it("opens for default sales staff, who sell but don't hold Run Daily close", () => {
     render(<MyDayPage />);
-    expect(screen.getByText(/doesn't include Daily Close/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Mon 14/12/2026" })).toBeTruthy();
+    expect(screen.queryByText(/doesn't include selling/)).toBeNull();
+  });
+
+  it("explains instead of showing data to a role that neither sells nor runs Daily Close", () => {
+    role = "auditor";
+    render(<MyDayPage />);
+    expect(screen.getByText(/doesn't include selling/)).toBeTruthy();
     expect(dataCalls).toHaveLength(0);
   });
 });

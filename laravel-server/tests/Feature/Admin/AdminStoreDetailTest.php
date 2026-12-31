@@ -88,6 +88,27 @@ class AdminStoreDetailTest extends TestCase
     }
 
     #[Test]
+    public function it_gives_the_owners_whatsapp_number_in_international_form_like_the_list_row()
+    {
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/'.$this->store->id)
+            ->assertOk()
+            ->assertJsonPath('owner_whatsapp', '2348000000000');
+
+        $this->owner->update(['phone' => null]);
+        $this->store->update(['currency' => 'XAF', 'phone' => '677 00 00 00']);
+
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/'.$this->store->id)
+            ->assertOk()
+            ->assertJsonPath('owner_whatsapp', '237677000000');
+
+        $this->store->update(['phone' => null]);
+
+        $this->actingAs($this->superAdmin)->getJson('/api/v1/admin/stores/'.$this->store->id)
+            ->assertOk()
+            ->assertJsonPath('owner_whatsapp', null);
+    }
+
+    #[Test]
     public function it_reports_the_owners_current_subscription()
     {
         Subscription::create([

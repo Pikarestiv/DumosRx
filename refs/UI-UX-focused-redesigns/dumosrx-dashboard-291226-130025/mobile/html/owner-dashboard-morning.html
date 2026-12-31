@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard, owner, before the first sale, phone</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D6FD8;text-decoration:none}a:hover{color:#1559B0}
+button{font:inherit;color:inherit;cursor:pointer}
+svg{flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card{background:#fff;border:1px solid #E3E6EB;border-radius:16px;box-sizing:border-box}
+.nav{display:flex;align-items:center;gap:14px;min-height:44px;padding:0 12px;border-radius:10px;color:#111827;font-size:15px;font-weight:500}
+.tile{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:14px 20px;border-top:1px solid #EEF0F3}
+.btn{height:44px;padding:0 16px;border:1px solid #D0D5DD;border-radius:10px;background:#fff;font-size:14px;font-weight:600;white-space:nowrap}
+.sq{width:44px;height:44px;border:1px solid #E3E6EB;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;position:relative}
+.day{padding:10px 20px 6px;border-top:1px solid #EEF0F3;font-size:12px;font-weight:600;letter-spacing:.06em;color:#5B6474}
+.act{display:flex;align-items:center;gap:14px;padding:10px 20px}
+.t{font-size:15px;font-weight:600;line-height:1.35}
+.s{font-size:13px;color:#5B6474;line-height:1.45;margin-top:2px}
+.bars{position:absolute;right:16px;top:18px}
+</style>
+</head>
+<body>
+<div style="width: 390px; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-direction: column">
+<header style="background: #fff; border-bottom: 1px solid #E3E6EB; padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<button type="button" style="height: 44px; min-width: 0; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM10 20v-5h4v5"></path></svg><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Pikalocal Store</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></button>
+<div style="display: flex; gap: 8px"><button type="button" class="sq" aria-label="Ask the assistant" style="background: #EAF2FD; border-color: #C8DDF8; color: #1559B0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M12 4l1.9 5.1L19 11l-5.1 1.9L12 18l-1.9-5.1L5 11l5.1-1.9zM19 3v4M17 5h4M5 17v3M3.5 18.5h3"></path></svg></button><button type="button" class="sq" aria-label="Notifications"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 003.4 0"></path></svg></button><button type="button" aria-label="Your account" class="sq" style="border-radius: 50%; border-color: #C8DDF8; background: #EAF2FD; color: #1559B0; font-size: 14px; font-weight: 600">PR</button></div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25">Good morning, Pikalocal</h1><button type="button" class="sq" aria-label="Up to date" style="color: #067647"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 01-.6-9A6 6 0 0118 8a4 4 0 01-.5 10zM9.5 13l2 2 3.5-4"></path></svg></button></div>
+</header>
+<main style="padding: 16px 16px 48px; display: flex; flex-direction: column; gap: 16px">
+<a href="#" class="card" style="flex: 1 1 100%; min-width: 0; position: relative; padding: 16px 18px; color: #111827; display: flex; flex-direction: column; gap: 10px">
+<svg class="bars" aria-hidden="true" width="66" height="64" viewBox="0 0 66 64" style="fill: #D5F0E2; stroke: none"><rect x="0" y="38" width="9" height="26" rx="3" opacity=".45"></rect><rect x="14" y="20" width="9" height="44" rx="3" opacity=".6"></rect><rect x="28" y="31" width="9" height="33" rx="3" opacity=".75"></rect><rect x="42" y="0" width="9" height="64" rx="3"></rect><rect x="56" y="14" width="9" height="50" rx="3"></rect></svg>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: #475467"><span class="tile" style="background: #E9F8F0; color: #067647"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6 12h.01M18 12h.01"></path></svg></span>Sales today</div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15">₦0</div>
+<div style="display: flex; flex-direction: column; gap: 3px"><div style="font-size: 13px; color: #5B6474">Yesterday: ₦112,600</div><div style="font-size: 13px; color: #5B6474">From 41 sales</div></div>
+</a>
+<div style="display: flex; gap: 12px">
+<a href="#" class="card" style="flex: 1 1 150px; min-width: 0; position: relative; padding: 16px 16px; color: #111827; display: flex; flex-direction: column; gap: 10px">
+
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: #475467"><span class="tile" style="background: #FFF4DF; color: #93480B"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M22 7l-8.5 8.5-5-5L2 17M16 7h6v6"></path></svg></span>Profit</div>
+<div style="font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15">₦0</div>
+<div style="font-size: 13px; color: #5B6474">Yesterday: ₦28,300</div>
+</a>
+<a href="#" class="card" style="flex: 1 1 150px; min-width: 0; position: relative; padding: 16px 16px; color: #111827; display: flex; flex-direction: column; gap: 10px">
+
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: #475467"><span class="tile" style="background: #EAF2FD; color: #1559B0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M21 8a2 2 0 00-1-1.7l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.7l7 4a2 2 0 002 0l7-4a2 2 0 001-1.7zM3.3 7L12 12l8.7-5M12 22V12"></path></svg></span>Stock value</div>
+<div style="font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15">₦18.1m</div>
+<div style="font-size: 13px; color: #5B6474">At cost</div>
+</a>
+</div>
+<section class="card" aria-label="Needs attention" style="overflow: hidden">
+<div style="padding: 16px 16px 14px; display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Needs attention</h2></div>
+<div class="row" style="flex-wrap: nowrap; padding: 16px 16px 18px"><span class="tile" style="width: 40px; height: 40px; background: #E9F8F0; color: #067647"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.7 2.7L16 9.5"></path></svg></span><div style="flex: 1; min-width: 0"><div class="t">Nothing needs you right now</div><div class="s">We’ll list expired stock, orders and items running out here.</div></div></div>
+</section>
+<section aria-label="Quick actions" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<a href="#" class="card" style="min-height: 104px; padding: 14px 4px; color: #111827; font-size: 14px; font-weight: 600; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><span class="tile" style="width: 40px; height: 40px; background: #EAF2FD; color: #1559B0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M8 8v8M12 8v8M16 8v8"></path></svg></span>Scan</a>
+<a href="#" class="card" style="min-height: 104px; padding: 14px 4px; color: #111827; font-size: 14px; font-weight: 600; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><span class="tile" style="width: 40px; height: 40px; background: #EAF2FD; color: #1559B0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M16 16h6M19 13v6M21 10V8a2 2 0 00-1-1.7l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.7l7 4a2 2 0 002 0l2-1.1M3.3 7L12 12l8.7-5M12 22V12"></path></svg></span>Add stock</a>
+<a href="#" class="card" style="min-height: 104px; padding: 14px 4px; color: #111827; font-size: 14px; font-weight: 600; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><span class="tile" style="width: 40px; height: 40px; background: #EAF2FD; color: #1559B0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="2"></rect><path d="M9 2h6v4H9zM9 14l2 2 4-4"></path></svg></span>Daily close</a>
+<a href="#" class="card" style="min-height: 104px; padding: 14px 4px; color: #111827; font-size: 14px; font-weight: 600; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><span class="tile" style="width: 40px; height: 40px; background: #EAF2FD; color: #1559B0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M14 18V6a1 1 0 00-1-1H3a1 1 0 00-1 1v11a1 1 0 001 1h2M15 18H9M19 18h2a1 1 0 001-1v-4l-3-5h-5"></path><circle cx="7" cy="18" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg></span>Reorder</a>
+<a href="#" class="card" style="min-height: 104px; padding: 14px 4px; color: #111827; font-size: 14px; font-weight: 600; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><span class="tile" style="width: 40px; height: 40px; background: #EAF2FD; color: #1559B0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 00-1-1H5a2 2 0 000 4h15a1 1 0 011 1v4M3 5v14a2 2 0 002 2h15a1 1 0 001-1v-4M18 12a2 2 0 000 4h4v-4z"></path></svg></span>Add expense</a>
+<a href="#" class="card" style="min-height: 104px; padding: 14px 4px; color: #111827; font-size: 14px; font-weight: 600; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><span class="tile" style="width: 40px; height: 40px; background: #EAF2FD; color: #1559B0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M3 3v18h18M8 17v-5M13 17V7M18 17v-3"></path></svg></span>Reports</a>
+</section>
+<section class="card" aria-label="Tip" style="padding: 8px 16px 4px">
+<div style="display: flex; align-items: center; gap: 10px"><span class="tile" style="width: 32px; height: 32px; background: #FFF4DF; color: #93480B"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.8 10.7c.7.6 1.1 1.4 1.3 2.3h5c.2-.9.6-1.7 1.3-2.3A6 6 0 0012 3z"></path></svg></span><span style="flex: 1; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #93480B">DID YOU KNOW?</span><button type="button" aria-label="Hide this tip" style="width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: #5B6474; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<h2 style="margin: 4px 0 0; font-size: 15px; font-weight: 600; line-height: 1.35">Scan a whole basket with your phone camera</h2>
+<p style="margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #475467">Every scan beeps and shows what was added, with an Undo. The cart and Checkout stay right underneath.</p>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><a href="#" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Open scan mode</a><button type="button" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; padding: 0; border: 0; background: none; color: #5B6474">Next tip</button></div>
+</section>
+<section class="card" aria-label="Branches today" style="overflow: hidden">
+<div style="padding: 16px 16px 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Branches today</h2><span style="font-size: 15px; font-weight: 700">₦0</span></div>
+<div class="row" style="flex-wrap: nowrap; padding: 12px 16px"><div style="flex: 1; min-width: 0"><div class="t">Pikalocal Store</div><div class="s">No sales yet</div></div><div class="t">₦0</div></div>
+<div class="row" style="flex-wrap: nowrap; padding: 12px 16px"><div style="flex: 1; min-width: 0"><div class="t">Pikalocal 2</div><div class="s">No sales yet · synced 8:01 AM</div></div><div class="t">₦0</div></div>
+</section>
+<section class="card" aria-label="Recent activity" style="overflow: hidden; padding-bottom: 8px">
+<div style="padding: 10px 16px 8px; display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Recent activity</h2><a href="#" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">View all</a></div>
+<div class="day" style="padding: 10px 16px 6px">YESTERDAY</div>
+<div class="act" style="padding: 10px 16px; gap: 12px"><span class="tile" style="background: #E9F8F0; color: #067647"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2 2h2l2.7 12.4a2 2 0 002 1.6h9.7a2 2 0 002-1.6L22 7H5.1"></path></svg></span><div style="flex: 1; min-width: 0"><div class="t" style="font-weight: 500">Sale: Visita Soap Big ×4</div><div class="s">Cash · Ada</div></div><div style="text-align: right; white-space: nowrap"><div class="t">₦6,000</div><div class="s">6:12 PM</div></div></div>
+<div class="act" style="padding: 10px 16px; gap: 12px"><span class="tile" style="background: #F2F4F7; color: #475467"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M14 18V6a1 1 0 00-1-1H3a1 1 0 00-1 1v11a1 1 0 001 1h2M15 18H9M19 18h2a1 1 0 001-1v-4l-3-5h-5"></path><circle cx="7" cy="18" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg></span><div style="flex: 1; min-width: 0"><div class="t" style="font-weight: 500">Purchase order to [Supplier name]</div><div class="s">Not received yet · Pikalocal</div></div><div style="text-align: right; white-space: nowrap"><div class="t" style="color: #5B6474; font-weight: 500">₦24,000</div><div class="s">4:01 PM</div></div></div>
+<div class="act" style="padding: 10px 16px; gap: 12px"><span class="tile" style="background: #F2F4F7; color: #475467"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M21 8a2 2 0 00-1-1.7l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.7l7 4a2 2 0 002 0l7-4a2 2 0 001-1.7zM3.3 7L12 12l8.7-5M12 22V12"></path></svg></span><div style="flex: 1; min-width: 0"><div class="t" style="font-weight: 500">New product: Amatem Forte Softgel</div><div class="s">Sells for ₦2,000 · Pikalocal</div></div><div style="text-align: right; white-space: nowrap"><div class="s">12:12 PM</div></div></div>
+</section>
+</main>
+<nav aria-label="Main" style="position: relative; display: flex; height: 72px; background: #fff; border-top: 1px solid #E3E6EB"><a href="#" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; color: #1559B0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"></path></svg>Home</a><a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: #5B6474"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M10.5 20.5l10-10a5 5 0 10-7-7l-10 10a5 5 0 107 7zM8.5 8.5l7 7"></path></svg>Inventory</a><div style="flex: 1; position: relative"><a href="#" aria-label="New sale" style="position: absolute; left: 50%; top: -28px; transform: translateX(-50%); width: 64px; height: 64px; box-sizing: border-box; border: 5px solid #fff; border-radius: 50%; background: #1D6FD8; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(29,111,216,.3)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2 2h2l2.7 12.4a2 2 0 002 1.6h9.7a2 2 0 002-1.6L22 7H5.1"></path></svg></a></div><a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: #5B6474"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"></circle><path d="M2 21v-2a4 4 0 014-4h6a4 4 0 014 4v2M16 3.1a4 4 0 010 7.8M22 21v-2a4 4 0 00-3-3.9"></path></svg>Customers</a><a href="#" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: #5B6474"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>More</a></nav>
+</div>
+</body>
+</html>

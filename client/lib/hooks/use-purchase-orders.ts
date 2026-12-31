@@ -53,6 +53,19 @@ async function notifyCostRecorded(
   );
 }
 
+export function usePurchaseOrderViewerId(): string | undefined {
+  const { user } = useAuth();
+  return useHasPermission(["view_activity_log", "manage_purchase_orders", "receive_purchase_orders"]) ? undefined : user?.id;
+}
+
+export function matchesPurchaseOrderTab(po: PurchaseOrder, tab: string, today: string): boolean {
+  if (tab === "all") return true;
+  if (tab === "missing-expiry") return (po.status === "received" || po.status === "partially_received") && !!po.has_missing_expiry;
+  if (tab === "overdue") return getPayableDueState(po, today) === "overdue";
+  if (tab === "due-soon") return getPayableDueState(po, today) === "due_soon";
+  return po.status === tab;
+}
+
 /** All business logic for the Orders tab of Procurement Management. */
 export function usePurchaseOrders() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -63,9 +76,8 @@ export function usePurchaseOrders() {
   // Same guard as isReceivingPO, for the status writes that had none: a
   // double-tap on a laggy tablet fired "Mark as Sent"/"Delete" twice.
   const [isMutatingPO, setIsMutatingPO] = useState(false);
-  const { user } = useAuth();
   const { storeProfile } = useStore();
-  const viewerId = useHasPermission(["view_activity_log", "manage_purchase_orders", "receive_purchase_orders"]) ? undefined : user?.id;
+  const viewerId = usePurchaseOrderViewerId();
 
   const {
     data: purchaseOrders = [],
@@ -174,22 +186,7 @@ export function usePurchaseOrders() {
 
   const { results: filteredOrders, isFuzzyFallback } = useMemo(() => {
     const today = getLocalTodayDate();
-    const preFilteredOrders = purchaseOrders.filter((po) => {
-      if (poTab === "all") return true;
-      if (poTab === "missing-expiry") {
-        return (
-          (po.status === "received" || po.status === "partially_received") &&
-          po.has_missing_expiry
-        );
-      }
-      if (poTab === "overdue") {
-        return getPayableDueState(po, today) === "overdue";
-      }
-      if (poTab === "due-soon") {
-        return getPayableDueState(po, today) === "due_soon";
-      }
-      return po.status === poTab;
-    });
+    const preFilteredOrders = purchaseOrders.filter((po) => matchesPurchaseOrderTab(po, poTab, today));
 
     return genericFuzzySearch(searchQuery, preFilteredOrders, [
       "vendor_name",

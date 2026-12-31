@@ -7,6 +7,10 @@ use App\Services\Admin\AdminPlanScheduleService;
 use App\Services\Admin\AdminUserDeviceService;
 use App\Services\Admin\AdminUserService;
 use App\Services\Admin\Filters\UserListFilters;
+use App\Services\Admin\ManualPlanActivation;
+use App\Services\Admin\Users\PlatformInviteSender;
+use App\Services\Admin\Users\UserListQuery;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
@@ -29,9 +33,11 @@ class AdminUserController extends AdminBaseController
         security: [['sanctum' => []]],
         parameters: [
             new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', default: 1)),
-            new OA\Parameter(name: 'search', in: 'query', schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'search', in: 'query', description: 'First or last name, email, id, store name (owned, unarchived), or phone digits with or without the country code or leading 0 (7+ digits)', schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'per_page', in: 'query', description: 'Rows per page, default 10 (older admin bundles), capped at 50', schema: new OA\Schema(type: 'integer', default: 10, maximum: 50)),
+            new OA\Parameter(name: 'signed_in', in: 'query', description: 'never = no last_login_at; stale_30d = last signed in more than 30 days ago (never-signed-in rows excluded)', schema: new OA\Schema(type: 'string', enum: ['never', 'stale_30d'])),
             new OA\Parameter(name: 'role', in: 'query', description: 'Filter by exact role slug (e.g. super_admin, store_owner, specialist, sales_staff)', schema: new OA\Schema(type: 'string')),
-            new OA\Parameter(name: 'account_type', in: 'query', description: 'owners = accounts owning a store (stores.user_id), staff = accounts working at one (users.store_id), platform = neither. Omit for every account.', schema: new OA\Schema(type: 'string', enum: ['owners', 'staff', 'platform'])),
+            new OA\Parameter(name: 'account_type', in: 'query', description: 'owners = accounts owning an unarchived store (stores.user_id), staff = accounts working at one (users.store_id), platform = neither and holding a platform role (an owner whose only store is archived is in neither, A-571). Omit for every account.', schema: new OA\Schema(type: 'string', enum: ['owners', 'staff', 'platform'])),
             new OA\Parameter(name: 'store_id', in: 'query', description: "Restrict to accounts affiliated with this store, as its owner or its staff. Combine with account_type=staff for a store's team.", schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'sort', in: 'query', description: 'name, email, created_at, last_login_at or role. Anything else keeps the default newest-first ordering.', schema: new OA\Schema(type: 'string', enum: ['name', 'email', 'created_at', 'last_login_at', 'role'])),
             new OA\Parameter(name: 'direction', in: 'query', description: 'asc or desc (default)', schema: new OA\Schema(type: 'string', enum: ['asc', 'desc'])),
@@ -45,10 +51,7 @@ class AdminUserController extends AdminBaseController
     )]
     public function users(Request $request)
     {
-        $validated = $request->validate([
-            'account_type' => ['nullable', 'string', 'in:'.implode(',', AdminUserService::ACCOUNT_TYPES)],
-            'store_id' => ['nullable', 'string'],
-        ]);
+        $validated = $request->validate(UserListFilters::rules());
 
         return $this->withErrorResponse('Users', 'Failed to fetch users', function () use ($request, $validated) {
             return response()->json($this->adminUserService->getGlobalUsers(
@@ -239,7 +242,7 @@ class AdminUserController extends AdminBaseController
     #[OA\Post(
         path: '/admin/users/{id}/activate-plan',
         summary: 'Manually activate a paid subscription for a user (e.g. after a bank transfer)',
-        description: 'For payments settled outside the automated checkout flow. Creates a non-trial active Subscription and a matching PaymentTransaction (provider=bank_transfer) so it appears in billing history and platform revenue reporting.',
+        description: 'For payments settled outside the automated checkout flow. Creates a non-trial active Subscription running from now to the later of now and the current paid-to date plus the cycle (paid days carry over, also when the plan changes), expires the previous active rows, and records a PaymentTransaction (provider=bank_transfer) so it appears in billing history and platform revenue reporting.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', description: 'User ID', required: true, schema: new OA\Schema(type: 'string'))],
@@ -248,12 +251,13 @@ class AdminUserController extends AdminBaseController
             properties: [
                 new OA\Property(property: 'plan', type: 'string', enum: ['starter', 'pro', 'enterprise']),
                 new OA\Property(property: 'billing_cycle', type: 'string', enum: ['monthly', 'yearly']),
-                new OA\Property(property: 'amount', type: 'number', description: 'Amount paid, in naira'),
+                new OA\Property(property: 'amount', type: 'number', description: "Amount paid, more than 0, recorded in the store's currency"),
                 new OA\Property(property: 'reference', type: 'string', nullable: true, description: 'Bank reference/note for the transfer'),
                 new OA\Property(property: 'award_referral_reward', type: 'boolean', nullable: true, description: "super_admin only. Award the owner's referrer the standard referral reward on `amount` (see ReferralRewardService). Defaults to false."),
                 new OA\Property(property: 'start', type: 'string', enum: ['now', 'after_current'], nullable: true, description: '`now` (default) replaces the current subscription immediately. `after_current` queues the plan to start when the current subscription (trial or paid) ends, keeping its remaining time. 422 when there is no current subscription, or a plan is already queued.'),
                 new OA\Property(property: 'rebate_amount', type: 'number', nullable: true, description: 'Rebate/discount given on top of the cash in `amount`, in naira. Stored on the payment only: revenue and the referral reward stay on `amount`. 0 or omitted means no rebate.'),
                 new OA\Property(property: 'rebate_reason', type: 'string', maxLength: 120, nullable: true, description: 'Required when rebate_amount > 0; 422 when sent without a positive rebate_amount.'),
+                new OA\Property(property: 'payment_method', type: 'string', nullable: true, enum: ['transfer', 'cash', 'card_pos', 'mobile_money', 'other'], description: 'How they paid, stored in the payment metadata. Omitted by older admin bundles.'),
             ],
         )),
         responses: [
@@ -272,11 +276,12 @@ class AdminUserController extends AdminBaseController
         $validated = $request->validate([
             'plan' => 'required|string|in:starter,pro,enterprise',
             'billing_cycle' => 'required|string|in:monthly,yearly',
-            'amount' => 'required|numeric|min:0',
+            'amount' => 'required|numeric|gt:0|max:9999999999.99',
             'reference' => 'nullable|string|max:255',
             'award_referral_reward' => 'sometimes|boolean',
             'start' => 'sometimes|nullable|string|in:now,after_current',
             ...AdminPlanScheduleService::REBATE_RULES,
+            'payment_method' => 'nullable|string|in:'.implode(',', array_keys(ManualPlanActivation::PAYMENT_METHODS)),
         ]);
         $rebate = app(AdminPlanScheduleService::class)->normalizeRebate($validated);
 
@@ -286,7 +291,7 @@ class AdminUserController extends AdminBaseController
         }
 
         return $this->withErrorResponse('Activate User Plan', 'Failed to activate plan', function () use ($id, $validated, $awardReferralReward, $rebate) {
-            $this->adminUserService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['start'] ?? 'now', $rebate);
+            $this->adminUserService->activatePaidPlan($id, $validated['plan'], $validated['billing_cycle'], $validated['amount'], $validated['reference'] ?? null, $awardReferralReward, $validated['payment_method'] ?? null, $validated['start'] ?? 'now', $rebate);
 
             return response()->json(['message' => 'Plan activated successfully']);
         }, withReason: true);
@@ -299,18 +304,22 @@ class AdminUserController extends AdminBaseController
         tags: ['Admin'],
         security: [['sanctum' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-            required: ['first_name', 'last_name', 'email', 'password'],
+            required: ['first_name', 'last_name', 'email'],
             properties: [
                 new OA\Property(property: 'first_name', type: 'string', minLength: 2),
                 new OA\Property(property: 'last_name', type: 'string', minLength: 2),
                 new OA\Property(property: 'email', type: 'string', format: 'email'),
                 new OA\Property(property: 'phone', type: 'string', nullable: true),
-                new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
+                new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8, nullable: true, description: 'Omit to invite: the account gets a random password and is emailed a 60-minute set-password link (reset link with next=admin). Older admin bundles still send one.'),
                 new OA\Property(property: 'role', type: 'string', enum: AdminUserService::PLATFORM_ROLES, default: 'platform_admin', description: 'Also accepts any custom platform role slug; OpenAPI enums are static so only the 3 built-ins are listed here.'),
             ],
         )),
         responses: [
-            new OA\Response(response: 201, description: 'Created', content: new OA\JsonContent(type: 'object')),
+            new OA\Response(response: 201, description: 'Created. `invited` is true when a set-password link was sent, false when a password was given or the email could not be sent (the account is kept; use reset-password to resend).', content: new OA\JsonContent(properties: [
+                new OA\Property(property: 'message', type: 'string'),
+                new OA\Property(property: 'user', type: 'object'),
+                new OA\Property(property: 'invited', type: 'boolean'),
+            ])),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Non-super_admin'),
             new OA\Response(response: 422, ref: '#/components/responses/ValidationError'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
@@ -323,7 +332,7 @@ class AdminUserController extends AdminBaseController
             'last_name' => 'required|string|min:2',
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string',
-            'password' => 'required|string|min:8',
+            'password' => 'nullable|string|min:8',
             'role' => ['nullable', 'string', Rule::in(AdminUserService::platformRoleSlugs())],
         ]);
 
@@ -333,6 +342,7 @@ class AdminUserController extends AdminBaseController
             return response()->json([
                 'message' => 'Platform account created successfully',
                 'user' => $user,
+                'invited' => isset($validated['password']) ? false : app(PlatformInviteSender::class)->send($user),
             ], 201);
         });
     }
@@ -388,13 +398,14 @@ class AdminUserController extends AdminBaseController
     #[OA\Post(
         path: '/admin/users/{id}/deactivate',
         summary: 'Deactivate a user account',
+        description: 'Turning off a super admin needs a super admin caller (403 otherwise, checked first) and another active super admin (422 "There must always be at least one super admin.", checked under row locks in the same transaction as the write); both checks sit on the service (Concerns\\GuardsDeactivation). A deactivated account\'s existing tokens are refused at once by CheckAccountStatus, a super admin\'s included (A-572); they are not revoked, so turning the account back on restores them.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [
             new OA\Response(response: 200, description: 'Deactivated', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
-            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission'),
-            new OA\Response(response: 422, description: 'Self-deactivation', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission, or the target is a super admin and the caller is not'),
+            new OA\Response(response: 422, description: 'Self-deactivation, or the target is the last active super admin', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
@@ -407,7 +418,11 @@ class AdminUserController extends AdminBaseController
         }
 
         return $this->withErrorResponse('Deactivate User', 'Failed to deactivate user', function () use ($id) {
-            $this->adminUserService->deactivateUser($id);
+            try {
+                $this->adminUserService->deactivateUser($id);
+            } catch (AuthorizationException $e) {
+                return response()->json(['message' => $e->getMessage()], 403);
+            }
 
             return response()->json(['message' => 'User deactivated successfully']);
         });
@@ -416,19 +431,24 @@ class AdminUserController extends AdminBaseController
     #[OA\Post(
         path: '/admin/users/{id}/reactivate',
         summary: 'Reactivate a deactivated user account',
+        description: 'Turning a super admin back on needs a super admin caller (403 otherwise), the same rule as deactivate.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
         responses: [
             new OA\Response(response: 200, description: 'Reactivated', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
-            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission'),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the manage_account_status permission, or the target is a super admin and the caller is not'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
     public function reactivateUser(Request $request, $id)
     {
         return $this->withErrorResponse('Reactivate User', 'Failed to reactivate user', function () use ($id) {
-            $this->adminUserService->reactivateUser($id);
+            try {
+                $this->adminUserService->reactivateUser($id);
+            } catch (AuthorizationException $e) {
+                return response()->json(['message' => $e->getMessage()], 403);
+            }
 
             return response()->json(['message' => 'User reactivated successfully']);
         });
@@ -437,7 +457,8 @@ class AdminUserController extends AdminBaseController
     #[OA\Delete(
         path: '/admin/users/{id}',
         summary: 'Archive a user account and the stores they own',
-        description: 'Soft-deletes the user and any stores they own; the email becomes reusable, there is no restore endpoint.',
+        description: 'Deprecated: the Platform users redesign (phase 10) drops the admin control that calls it; kept with its guards unchanged for older admin bundles until ACT-050. Soft-deletes the user and any stores they own; the email becomes reusable, there is no restore endpoint.',
+        deprecated: true,
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
@@ -463,28 +484,33 @@ class AdminUserController extends AdminBaseController
 
     #[OA\Post(
         path: '/admin/users/{id}/reset-password',
-        summary: "Force-reset a user's password to a temporary one",
-        description: 'Returns the temp password in the response; surface it to the admin so they can relay it out-of-band.',
+        summary: 'Email a user a link to choose a new password',
+        description: 'Reuses the forgot-password reset token (60 minutes). The current password keeps working until the link is used. temp_password is always null and kept only for older admin bundles. store_id (optional, one of the target\'s stores) is the store the audit row lands on; without it, the oldest owned store.',
         tags: ['Admin'],
         security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))],
+        requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(properties: [new OA\Property(property: 'store_id', type: 'string', nullable: true)])),
         responses: [
             new OA\Response(response: 200, description: 'Reset', content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'message', type: 'string'),
-                new OA\Property(property: 'temp_password', type: 'string'),
+                new OA\Property(property: 'email', type: 'string', format: 'email'),
+                new OA\Property(property: 'temp_password', type: 'string', nullable: true),
             ])),
             new OA\Response(response: 403, ref: '#/components/responses/Forbidden', description: 'Missing the reset_user_passwords permission'),
+            new OA\Response(response: 422, description: 'The user has no email address, or store_id is not one of their stores', content: new OA\JsonContent(ref: '#/components/schemas/MessageOnly')),
+            new OA\Response(response: 429, description: 'Rate limited: 5 per minute per admin (throttle:admin-password-reset)'),
             new OA\Response(response: 500, ref: '#/components/responses/ServerError'),
         ],
     )]
     public function forcePasswordReset(Request $request, $id)
     {
-        return $this->withErrorResponse('Force Reset', 'Failed to force password reset', function () use ($id) {
-            $result = $this->adminUserService->forcePasswordReset($id);
+        return $this->withErrorResponse('Force Reset', 'Failed to force password reset', function () use ($request, $id) {
+            $result = $this->adminUserService->forcePasswordReset($id, $request->validate(['store_id' => ['nullable', 'string']])['store_id'] ?? null);
 
             return response()->json([
-                'message' => 'Password reset forced successfully',
-                'temp_password' => $result['temp_password'],
+                'message' => "Reset link sent to {$result['email']}",
+                'email' => $result['email'],
+                'temp_password' => null,
             ]);
         });
     }
@@ -533,7 +559,7 @@ class AdminUserController extends AdminBaseController
             properties: [
                 new OA\Property(property: 'title', type: 'string', minLength: 3, maxLength: 100),
                 new OA\Property(property: 'message', type: 'string', minLength: 5),
-                new OA\Property(property: 'filters', type: 'object', nullable: true, description: 'Recipient filter criteria (plan, status, etc.); see AdminUserService::bulkNotify'),
+                new OA\Property(property: 'filters', type: 'object', nullable: true, description: 'search, role, account_type, store_id and signed_in, matched exactly as GET /admin/users matches them (UserListQuery), so the count sent equals that list\'s total'),
             ],
         )),
         responses: [
@@ -553,6 +579,7 @@ class AdminUserController extends AdminBaseController
             'message' => 'required|string|min:5',
             'filters' => 'nullable|array',
             'filters.account_type' => ['nullable', 'string', 'in:'.implode(',', AdminUserService::ACCOUNT_TYPES)],
+            'filters.signed_in' => ['nullable', 'string', 'in:'.implode(',', UserListQuery::SIGNED_IN)],
         ]);
 
         // Read filters off the request, not $validated: adding the nested

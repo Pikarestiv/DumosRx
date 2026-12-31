@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Repeat, HelpCircle, Sparkles, type LucideIcon } from "lucide-react";
+import { LogOut, Lock, Repeat, HelpCircle, Sparkles, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAutoLockStore } from "@/lib/hooks/use-auto-lock";
 import { getSyncQueueCount } from "@/lib/db/queries/setup";
@@ -13,6 +13,7 @@ import { useAssistantPanel } from "@/lib/store/use-assistant-panel";
 import { ASSISTANT_FEATURE_KEY, ASSISTANT_NAME } from "@/components/assistant/assistant-brand";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { hasActiveStockAuditCount } from "@/lib/hooks/use-stock-audit-draft";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import type { AccountExitAction } from "@/components/dashboard/unsynced-logout-dialog";
 
 export interface NavAction {
@@ -21,6 +22,7 @@ export interface NavAction {
   icon: LucideIcon;
   onClick: () => void;
   destructive?: boolean;
+  shortcut?: string;
 }
 
 interface UseAccountActionsOptions {
@@ -37,6 +39,9 @@ export function useAccountActions({
   const router = useRouter();
   const { canUseAiAssistant, withRestriction } = useFeatureGate();
   const [exitAction, setExitAction] = useState<AccountExitAction | null>(null);
+  const hydrated = useHydrated();
+  const lockShortcut =
+    hydrated && navigator.userAgent.includes("Mac") ? "⌘L" : "Ctrl+L";
 
   const { data: pendingCountData } = useQuery({
     ...queryKeys.sync.queueCount(),
@@ -90,6 +95,16 @@ export function useAccountActions({
       onClick: () => {
         onClose();
         router.push("/help");
+      },
+    },
+    {
+      key: "lock",
+      label: "Lock",
+      icon: Lock,
+      shortcut: lockShortcut,
+      onClick: () => {
+        onClose();
+        useAutoLockStore.getState().lock();
       },
     },
     {

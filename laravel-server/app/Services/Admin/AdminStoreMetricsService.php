@@ -3,22 +3,11 @@
 namespace App\Services\Admin;
 
 use App\Models\Store;
+use App\Support\CurrencyTotals;
+use App\Support\LocalDaySql;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Business (revenue) metrics for one store, behind the admin panel's Store
- * Details page. Split out of AdminStoreDetailService, which already owns
- * the profile/owner/subscription/sync payload, so neither file grows past
- * the repo's size rule. Operational (inventory/sync/activity) metrics live
- * in the sibling AdminStoreOperationalMetricsService, split out the same
- * way once this class also hit the limit — see laravel-server/AGENTS.md.
- *
- * Every sales figure here goes through salesQuery(), which repeats the
- * store-scoping of AdminStoreService::revenueSubquery() (sales.store_id
- * when present, legacy cashier match when null) so the metrics can never
- * quote a different revenue than the fleet list does for the same store.
- */
 class AdminStoreMetricsService
 {
     private const TREND_MONTHS = 6;
@@ -64,13 +53,6 @@ class AdminStoreMetricsService
         ];
     }
 
-    /**
-     * Mirrors AdminStoreService::revenueSubquery()'s scoping as a real
-     * query builder: sales.store_id when the sync engine populated it,
-     * falling back to the owner's / staff's cashier_id for rows synced
-     * before that column existed, and excluding soft-deleted rows the way
-     * the SoftDeletes global scope would.
-     */
     public function salesQuery(Store $store, bool $creditOwnerLegacySales = true)
     {
         return DB::table('sales')->whereNull('sales.deleted_at')->where(function ($q) use ($store, $creditOwnerLegacySales) {
@@ -122,42 +104,14 @@ class AdminStoreMetricsService
         return $months;
     }
 
-    /**
-     * Trading days are the store's own calendar days, matching
-     * Store::localDayRangeUtc()'s definition of a day, not the UTC dates
-     * the created_at column happens to be stored in: a Lagos shop that
-     * trades until 01:00 local would otherwise book that evening twice.
-     */
     private function activeDays(Store $store): int
     {
         $dates = $this->salesQuery($store)
-            ->selectRaw($this->localDayExpression($store).' as sale_day')
+            ->selectRaw(LocalDaySql::date($store->timezone ?: 'UTC').' as sale_day')
             ->groupBy('sale_day')
             ->pluck('sale_day');
 
         return $dates->count();
-    }
-
-    /**
-     * DATE() over the store's local clock. Uses the store's current UTC
-     * offset for every row rather than a per-row zone conversion, which no
-     * driver expresses portably; the two only disagree for rows recorded on
-     * the other side of a DST switch, in the zones that have one.
-     */
-    private function localDayExpression(Store $store): string
-    {
-        $offset = (int) Carbon::now($store->timezone ?: 'UTC')->getOffset();
-
-        if ($offset === 0) {
-            return 'DATE(created_at)';
-        }
-
-        return match (DB::connection()->getDriverName()) {
-            'sqlite' => "DATE(created_at, '{$offset} seconds')",
-            'mysql', 'mariadb' => "DATE(created_at + INTERVAL {$offset} SECOND)",
-            'pgsql' => "DATE(created_at + INTERVAL '{$offset} seconds')",
-            default => 'DATE(created_at)',
-        };
     }
 
     private function growth(float $previous, float $current): ?float
@@ -171,10 +125,7 @@ class AdminStoreMetricsService
 
     public function money(Store $store, float $amount): string
     {
-        $currency = $store->currency ?: 'NGN';
-        $prefix = $currency === 'NGN' ? '₦' : $currency.' ';
-
-        return $prefix.number_format($amount, 0);
+        return CurrencyTotals::format($store->currency, $amount);
     }
 
     private function humanDate($value): ?string

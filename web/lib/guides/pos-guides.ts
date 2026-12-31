@@ -17,7 +17,7 @@ export const POS_GUIDES: GuideItem[] = [
       "Tap 'Add to Cart' and complete the sale as usual. DumosRx records the sourcing cost as the line's cost of goods and logs accurate profit without touching shelf batches.",
     ],
     proTip:
-      "When paid from the cash drawer, Daily Close subtracts the sourcing payout from Net Cash Expected, so your physical drawer cash balances with zero manual calculations. It is not booked as an operating expense, so your profit is not counted twice.",
+      "When paid from the cash drawer, Daily close subtracts the sourcing payout from Cash expected in tills, so your physical drawer cash balances with zero manual calculations. It is not booked as an operating expense, so your profit is not counted twice.",
     videoPlaceholderText: "Video Walkthrough: Ringing up externally sourced items and automatic cash drawer balancing",
   },
   {

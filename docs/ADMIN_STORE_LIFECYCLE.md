@@ -71,6 +71,69 @@ of soft-deleting the owner. It stamps `deleted_by_id` and a
 (422) to restore a store whose owner is still soft-deleted — otherwise a
 restore would put a live store back in the fleet with no owner.
 
+## What the status actions really do (store page wording)
+
+The store page's Status card describes each action in one line. The design
+handoff's lines were wrong in three places; the card uses these, and any copy
+describing these actions must match the code:
+
+- **Test store** (`is_demo`): "Keeps it out of every total." Nothing in
+  billing reads `is_demo`, so it does not keep a store out of billing.
+- **Suspend:** "Locks the app for everyone at this store the next time each
+  device connects. You can undo this." Devices lock on their next server
+  contact (offline tills keep selling until then), and suspension also sets
+  the owner `is_active = false`, which `CheckAccountStatus` checks first, so
+  the owner is locked out of **every** store they own.
+- **Archive:** "Hides the store and signs everyone out. Their plan isn't
+  changed. You can bring it back." Archive leaves the plan untouched and
+  deletes the tokens of every store user including the owner, so a
+  multi-store owner is signed out of all their stores (they can sign back in
+  to the others).
+
+## Turning off a user's sign-in (`POST /admin/users/{id}/deactivate`)
+
+It sets `users.is_active = false` and nothing else: no token is revoked and no
+store status changes. `CheckAccountStatus` checks `is_active` first, for every
+role, so from the next request every token that user holds gets 403
+`ACCOUNT_SUSPENDED` (reason "Your user account has been deactivated…"). What
+that means for an owner, pinned by `DeactivatedOwnerTillTest`:
+
+- A till is linked by the owner (`TillRelinkController` refuses anyone else)
+  and syncs on the owner's token, so every till set up with the owner's
+  account is refused on its next server call. The client
+  (`client/lib/api/base-client.ts`) then writes `status = 'Suspended'` to every
+  local `stores` row and reloads into the suspended screen, so staff using PINs
+  on that till are locked out too. Sales rung up offline before that call stay
+  queued.
+- A staff member who signs in with their own account keeps working (200 on
+  the same store).
+- Turning the owner back on restores the same token, no relink: the store row
+  still says `Active` on the server, and the client's privileged stores pull
+  (`syncSubscriptionStatus`, on app load, on reconnect and every 30 minutes)
+  overwrites the local `Suspended`. "Refresh Account Status" on the locked
+  screen runs a full sync, which may not re-send the unchanged store row, so a
+  reload is the reliable way back.
+
+Guards on the service (`Concerns\GuardsDeactivation`): turning a super admin
+off or back on needs a super admin caller (403, checked first); turning one off
+also needs another active super admin (422 "There must always be at least one
+super admin."), counted under row locks in the write's transaction;
+self-deactivation is still 422 on the controller. Before A-572 a super admin skipped the `is_active`
+check, so a turned-off super admin's unexpired token kept working.
+
+## Unsuspend undoes only what the suspension did (A-503)
+
+`StoreSuspensionService` sets `stores.status` and also deactivates the owner,
+but only if the owner was active; the `ACCOUNT_SUSPENSION` row (now carrying
+`store_id` and the admin in `user_id`) records `properties.owner_deactivated`.
+Unsuspend reactivates the owner only when the latest suspension row for the
+store says it deactivated them **and** no `USER_DEACTIVATION` row for that
+owner (`properties.target_user_id`, written since this fix) is newer than that
+suspension. Suspending an already-suspended store carries the earlier flag
+forward. A suspension row from before this fix has no flag, so unsuspending
+one keeps the old behaviour and reactivates the owner; that shim can retire
+once no store suspended before 2026-12-24 is still suspended.
+
 ## Restore puts the store back exactly as it was — suspension included
 
 Archiving does not clear `stores.status`, so a store suspended before it was
@@ -115,16 +178,56 @@ Three guards:
   account. Both used to proceed and then fail partway through on the
   activity-log foreign key.
 
-- `confirmation` must equal the literal string `DumosRx`. It is validated
+- `confirmation` must be the store's name, compared trimmed and
+  case-insensitively (owner ruling O5, 2026-12-25). It is validated
   server-side, so a direct API call cannot skip the friction the dialog
-  imposes; the dialog's Delete Forever button stays disabled until the
-  phrase matches exactly. `TrimStrings` is skipped for this route
-  (`AppServiceProvider`), otherwise `" DumosRx"` would pass server-side
-  while the dialog rejected it, and the "exact match" claim would only be
-  true in the UI.
+  imposes; the dialog's "Delete for good" button stays off until the typed
+  text matches the same way. The old literal `DumosRx` is still accepted,
+  exactly as typed, for one release so shipped admin bundles keep working;
+  retire it per ACT-048. `TrimStrings` is skipped for this route
+  (`AppServiceProvider`) so the legacy phrase stays an exact match; the
+  name check trims for itself. An unknown store id is a 404 before the
+  confirmation is checked. The `STORE_PURGED` row records the actor,
+  `rows_removed` and `confirmation` (`store_name` or `legacy_phrase`), which
+  is how to tell when nobody uses the legacy phrase any more.
 - Every archive/restore/purge route carries `role:super_admin` in
   `routes/api.php`, on top of the group's `permission:manage_platform`. The
   UI hides the menu entries for other roles purely to avoid dead items.
+
+### Purge preview (`GET /admin/stores/{id}/purge-preview`, super_admin)
+
+Read-only counts for the Delete dialog (`StorePurgePreview`), worked out
+the way the purge itself scopes rows. Archived stores can be previewed.
+
+- `sales_count` / `sales_amount`: `AdminStoreMetricsService::salesQuery()`
+  (voided sales left out, legacy null-`store_id` cashier sales included),
+  the amount formatted in the store's own currency.
+  `voided_sales_count` is the voided rows the purge also removes, so the two
+  add up to its `rows_removed.sales`.
+- `products_count`, `customers_count`: every row with this `store_id`,
+  soft-deleted ones included, because the purge removes those too.
+- `owner_deleted_too`: the owner has no other store, archived ones
+  included, which is the purge's own rule. `owner_other_stores_count` is
+  that count of other stores (archived included).
+- `sign_ins_count`: staff accounts with this `store_id` (soft-deleted ones
+  included), plus the owner when `owner_deleted_too`; equals
+  `rows_removed.users`.
+- `online_store_removed`: true only when the owner goes too and has a
+  storefront (soft-deleted included). Storefronts belong to the owner
+  (`storefronts.user_id`), so a branch purge leaves the owner's online store
+  in place.
+- `blocked_reason`: the message the purge would refuse with (the owner is
+  the acting admin, or holds a platform role), from the same
+  `AdminStoreDeletionService::purgeBlockReason()` the purge's guard throws;
+  null otherwise. The Delete dialog shows it and keeps "Delete for good" off.
+  The purge still answers 422 on its own.
+- `AdminStorePurgePreviewParityTest` previews and then purges one fixture
+  with soft-deleted rows and compares the counts with `rows_removed`.
+- `unsent_changes`: each device's last queue report (`device_queue_reports`)
+  with `queue_depth > 0`, with `device_label` from `ResolvesDeviceLabels` and
+  `reported_at`. It is only as fresh as that report.
+
+No customer details, costs or names other than the store's are returned.
 
 SQLite ignores `PRAGMA foreign_keys` inside an open transaction, so the
 purge suspends constraints *around* its transaction rather than inside it.
@@ -224,8 +327,12 @@ serializes writes anyway, so tests are unaffected.
 ## The audit trail is part of each action, not a follow-up to it
 
 All three actions write their `ActivityLog` row **inside** the same
-`DB::transaction()` that performs the change, and every row carries
-`store_id` as well as `user_id`:
+`DB::transaction()` that performs the change. `STORE_ARCHIVED` and
+`STORE_RESTORED` carry `store_id` as well as `user_id`. `STORE_PURGED`
+carries **no** `store_id`: the store is gone, and a `store_id` pointing at
+nothing would surface in `/admin/activity?store_id=` filters with no store
+behind it. It keeps the name and id in `description`, plus the actor in
+`user_id` and `rows_removed` and `confirmation` in `properties`.
 
 - `STORE_PURGED` used to be written after the purge transaction had already
   committed, so an audit-log insert that failed for any reason (a full disk,
@@ -237,6 +344,14 @@ All three actions write their `ActivityLog` row **inside** the same
 - `STORE_ARCHIVED` / `STORE_RESTORED` used to omit `store_id`, so the store's
   own activity view (`/admin/activity?store_id=`) never showed that it had
   been archived or restored; only the global admin feed did.
+- Until A-518 the `/admin/activity?store_id=` filter matched the acting
+  user's store rather than `activity_logs.store_id`, so these rows (written by
+  an admin, whose user has no store) still never showed there. It now matches
+  the row's `store_id`, falling back to the actor's store only for legacy rows
+  with no `store_id`.
+- The store page's Activity tab (`GET /admin/stores/{id}/activity`) shows
+  them as "Store archived" / "Store restored" with the admin's name; see
+  `laravel-server/AGENTS.md`, "Store Activity tab: one event per sale".
 
 Covered by `tests/Feature/Admin/AdminStoreLifecycleAuditTest.php`, which
 fails the `STORE_PURGED` insert from a model event and asserts the store and
@@ -254,9 +369,17 @@ rule) adds two blocks:
   30-day window, and a six-month revenue trend.
 - `operational_metrics` — staff count, registered device and device id,
   active API sessions (unexpired, impersonation tokens excluded),
-  inventory (products, categories, suppliers, customers), stock movement
-  and stock audit activity (total and last 30 days), last-active timestamp
-  and a sync-health label.
+  inventory (products, categories, suppliers, customers), stock movement,
+  adjustment (`movement_type = 'adjustment'` only) and stock audit activity
+  (total and last 30 days), last-active timestamp and a sync-health label.
+
+Since Phase 6 the payload also carries `overview` (`StoreSalesOverview`: sales
+today, last 30 days, all time, 30 store-local daily and 6 monthly sale counts,
+money for super_admin only), `registered_at`, `support_access` (platform-role
+logins tied to the store, left out of the staff counts), `plan_summary.billing_cycle`
+and, for `view_platform_revenue`, `billing_summary` (what the owner paid
+DumosRx, per currency). Details in `laravel-server/AGENTS.md` ("Admin: owner vs.
+staff accounts, and the store detail endpoint").
 
 Every sales figure goes through the same store scoping as
 `AdminStoreService::revenueSubquery()` (`sales.store_id` when present,

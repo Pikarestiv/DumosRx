@@ -17,10 +17,20 @@ describe("analytics tab headline numbers", () => {
   });
 
   it("shows profit as a share of sales and flags a loss", () => {
-    const profit = byLabel(profitKpis({ netSales: 1000, grossProfit: 400, expenses: 600, netProfit: -200 }, money));
+    const profit = byLabel(profitKpis({ netSales: 1000, refunds: 0, uncostedRevenue: 0, grossProfit: 400, expenses: 600, netProfit: -200 }, money));
     expect(profit["Gross profit"].sub).toBe("40% of sales");
     expect(profit["Net profit"]).toMatchObject({ value: "₦-200", tone: "bad" });
-    expect(byLabel(profitKpis({ netSales: 1000, grossProfit: null, expenses: 0, netProfit: null }, money))["Net profit"].value).toBe("Unknown");
+    expect(byLabel(profitKpis({ netSales: 1000, refunds: 0, uncostedRevenue: 0, grossProfit: null, expenses: 0, netProfit: null }, money))["Net profit"].value).toBe("Unknown");
+  });
+
+  it("puts profit over net sales without the uncosted items, and says net sales when there were refunds", () => {
+    const profit = byLabel(profitKpis({ netSales: 80_000, refunds: 20_000, uncostedRevenue: 0, grossProfit: 30_000, expenses: 10_000, netProfit: 20_000 }, money));
+    expect(profit["Gross profit"].sub).toBe("38% of net sales");
+    expect(profit["Net profit"].sub).toBe("25% of net sales");
+    const uncosted = byLabel(profitKpis({ netSales: 100_000, refunds: 0, uncostedRevenue: 20_000, grossProfit: 20_000, expenses: 0, netProfit: 20_000 }, money));
+    expect(uncosted["Gross profit"].sub).toBe("25% of sales");
+    const allUncosted = byLabel(profitKpis({ netSales: 5_000, refunds: 0, uncostedRevenue: 5_000, grossProfit: null, expenses: 0, netProfit: null }, money));
+    expect(allUncosted["Gross profit"].sub).toBe("unknown share");
   });
 
   it("counts out-of-stock apart from running low and hides cost without permission", () => {

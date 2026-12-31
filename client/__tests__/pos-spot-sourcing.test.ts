@@ -248,7 +248,8 @@ describe("POS Spot Sourcing (in-cart external sourcing)", () => {
     expect(spotPayout).toBe(4500);
 
     const breakdown = buildNetCashBreakdown({
-      cashSales: 5000,
+      cashReceived: 5000,
+      changeGiven: 0,
       cashRefunds: 0,
       cashExpenses: 0,
       spotSourcingPayouts: spotPayout,
@@ -259,6 +260,7 @@ describe("POS Spot Sourcing (in-cart external sourcing)", () => {
     expect(breakdown.lines).toContainEqual({
       label: "Spot-sourced stock purchased",
       amount: -4500,
+      paidOut: true,
     });
 
     const expenseCount = Number(

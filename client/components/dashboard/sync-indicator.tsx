@@ -6,6 +6,7 @@ import { useSyncSummary } from "@/lib/hooks/use-sync-summary";
 import { SyncPill } from "./sync-pill";
 import { SyncBadge } from "./sync-badge";
 import { isExpectedPlanRestriction } from "@/lib/utils/error-logger";
+import { withStaleSync } from "@/lib/utils/sync-headline";
 
 export function SyncIndicator({
   collapsed = false,
@@ -25,7 +26,7 @@ export function SyncIndicator({
     setShowAuthModal,
     isImpersonating,
     handleManualSync,
-  } = useSyncIndicatorState({ runDaemon: variant !== "badge" });
+  } = useSyncIndicatorState();
 
   const sessionEnded = !!errorMessage && /unauthenticated|re-link/i.test(errorMessage);
   const summary = useSyncSummary({
@@ -37,7 +38,7 @@ export function SyncIndicator({
   return (
     <>
       {isMobileHeader || variant === "badge" ? (
-        <SyncBadge summary={summary} onSyncNow={isImpersonating ? undefined : () => void handleManualSync()} />
+        <SyncBadge summary={{ ...summary, headline: withStaleSync(summary.headline, summary.visible, lastSync) }} onSyncNow={isImpersonating ? undefined : () => void handleManualSync()} />
       ) : (
         <SyncPill
           summary={summary}

@@ -16,21 +16,52 @@ class DemoLinkService
 
     public function issueKey(Store $store, User $admin, bool $regenerate): string
     {
-        if ($store->demo_access_key && ! $regenerate) {
-            return $store->demo_access_key;
-        }
+        $verb = $regenerate ? 'regenerated' : 'issued';
 
-        $store->demo_access_key = Str::random(48);
-        $store->save();
+        if ($store->demo_access_key && ! $regenerate) {
+            $verb = 'copied';
+        } else {
+            $store->demo_access_key = Str::random(48);
+            $store->save();
+        }
 
         ActivityLog::create([
             'user_id' => $admin->id,
             'store_id' => $store->id,
             'action' => 'ADMIN_DEMO_LINK_ISSUED',
-            'description' => ($regenerate ? 'Admin regenerated' : 'Admin issued')." the demo login link for {$store->name}",
+            'description' => "Admin {$verb} the demo login link for {$store->name}",
         ]);
 
         return $store->demo_access_key;
+    }
+
+    public function setSlug(Store $store, User $admin, ?string $slug): void
+    {
+        if ($store->demo_slug === $slug) {
+            return;
+        }
+
+        $store->demo_slug = $slug;
+        $store->save();
+
+        ActivityLog::create([
+            'user_id' => $admin->id,
+            'store_id' => $store->id,
+            'action' => 'ADMIN_DEMO_SLUG_CHANGED',
+            'description' => ($slug === null ? 'Admin cleared' : 'Admin set')." the memorable demo link for {$store->name}",
+        ]);
+    }
+
+    public function viewSlug(Store $store, User $admin): ?string
+    {
+        ActivityLog::create([
+            'user_id' => $admin->id,
+            'store_id' => $store->id,
+            'action' => 'ADMIN_DEMO_SLUG_VIEWED',
+            'description' => "Admin viewed the memorable demo link for {$store->name}",
+        ]);
+
+        return $store->demo_slug;
     }
 
     /** @return array{key: string, expires_in: int} */
@@ -39,7 +70,7 @@ class DemoLinkService
         $ttlSeconds = (int) config('dumos.onboarding_link_ttl_minutes') * 60;
         $key = Str::random(48);
 
-        Cache::put(self::ONBOARDING_CACHE_PREFIX.$key, $store->id, $ttlSeconds);
+        Cache::put(self::ONBOARDING_CACHE_PREFIX.$key, ['store_id' => $store->id, 'admin_id' => $admin->id], $ttlSeconds);
 
         ActivityLog::create([
             'user_id' => $admin->id,
@@ -58,25 +89,63 @@ class DemoLinkService
     public function consume(string $key, array $device): ?array
     {
         $tokenName = 'Demo Link Token';
+        $action = 'ADMIN_DEMO_LINK_USED';
         $store = $this->demoStore($key);
+        $issuedBy = $store ? $this->latestDemoIssuer($store) : null;
 
         if (! $store) {
             $tokenName = 'Onboarding Link Token';
-            $store = $this->storeById(Cache::pull(self::ONBOARDING_CACHE_PREFIX.$key));
+            $action = 'ADMIN_ONBOARDING_LINK_USED';
+            $cached = Cache::pull(self::ONBOARDING_CACHE_PREFIX.$key);
+            $store = $this->storeById($cached);
+            $issuedBy = is_array($cached) ? ($cached['admin_id'] ?? null) : null;
         }
 
+        return $this->signIn($store, $tokenName, $action, $issuedBy, $device);
+    }
+
+    /**
+     * @param  array{id: ?string, ip: ?string, user_agent: ?string}  $device
+     * @return array{token: string, user: User, store_id: string}|null
+     */
+    public function consumeSlug(string $slug, array $device): ?array
+    {
+        $store = $this->slugStore($slug);
+
+        return $this->signIn($store, 'Demo Link Token', 'ADMIN_DEMO_LINK_USED', $store ? $this->latestDemoIssuer($store) : null, $device);
+    }
+
+    /**
+     * @param  array{id: ?string, ip: ?string, user_agent: ?string}  $device
+     * @return array{token: string, user: User, store_id: string}|null
+     */
+    private function signIn(?Store $store, string $tokenName, string $action, ?string $issuedBy, array $device): ?array
+    {
         $user = $store?->user;
 
         if (! $user) {
             return null;
         }
 
+        $deviceId = $device['id'] ?: 'DRX-'.strtoupper(Str::random(9));
         $tokenResult = $user->createToken($tokenName, ['*'], TokenLifetime::till());
         $tokenResult->accessToken->forceFill([
-            'device_id' => $device['id'] ?: 'DRX-'.strtoupper(Str::random(9)),
+            'device_id' => $deviceId,
             'ip_address' => $device['ip'],
             'user_agent' => $device['user_agent'],
         ])->save();
+
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'store_id' => $store->id,
+            'action' => $action,
+            'description' => $action === 'ADMIN_DEMO_LINK_USED'
+                ? "The demo login link for {$store->name} was used to sign in"
+                : "The one-time sign-in link for {$store->name} was used to sign in",
+            'ip_address' => $device['ip'],
+            'user_agent' => $device['user_agent'],
+            'properties' => ['issued_by' => $issuedBy, 'device_id' => $deviceId],
+        ]);
 
         return [
             'token' => $tokenResult->plainTextToken,
@@ -88,8 +157,18 @@ class DemoLinkService
     /** @return array{store_id: string, store_name: string}|null */
     public function peek(string $key): ?array
     {
-        $store = $this->demoStore($key) ?? $this->storeById(Cache::get(self::ONBOARDING_CACHE_PREFIX.$key));
+        return $this->describe($this->demoStore($key) ?? $this->storeById(Cache::get(self::ONBOARDING_CACHE_PREFIX.$key)));
+    }
 
+    /** @return array{store_id: string, store_name: string}|null */
+    public function peekSlug(string $slug): ?array
+    {
+        return $this->describe($this->slugStore($slug));
+    }
+
+    /** @return array{store_id: string, store_name: string}|null */
+    private function describe(?Store $store): ?array
+    {
         if (! $store?->user) {
             return null;
         }
@@ -102,8 +181,27 @@ class DemoLinkService
         return Store::where('demo_access_key', $key)->where('is_demo', true)->first();
     }
 
-    private function storeById(mixed $storeId): ?Store
+    private function slugStore(string $slug): ?Store
     {
+        if (app()->isProduction()) {
+            return null;
+        }
+
+        return Store::where('demo_slug', $slug)->where('is_demo', true)->first();
+    }
+
+    private function storeById(mixed $cached): ?Store
+    {
+        $storeId = is_array($cached) ? ($cached['store_id'] ?? null) : $cached;
+
         return is_string($storeId) ? Store::find($storeId) : null;
+    }
+
+    private function latestDemoIssuer(Store $store): ?string
+    {
+        return ActivityLog::where('store_id', $store->id)
+            ->where('action', 'ADMIN_DEMO_LINK_ISSUED')
+            ->orderByDesc('id')
+            ->value('user_id');
     }
 }

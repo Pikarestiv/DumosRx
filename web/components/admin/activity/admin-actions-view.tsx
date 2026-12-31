@@ -40,6 +40,7 @@ const ACTION_FILTERS = [
   { label: "Login Failed", value: "LOGIN_FAILED" },
   { label: "Logout", value: "LOGOUT" },
   { label: "PIN Changed", value: "PIN_CHANGED" },
+  { label: "PIN Reset", value: "PIN_RESET" },
   { label: "Sale Return", value: "SALE_RETURN" },
   { label: "Stock Adjustment", value: "STOCK_ADJUSTMENT" },
   { label: "Stock Expired", value: "STOCK_EXPIRED" },

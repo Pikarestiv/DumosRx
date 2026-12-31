@@ -72,7 +72,9 @@ describe("SyncIndicator surfaces an unreachable server", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const { useSyncRunStore, INITIAL_SYNC_RUN_STATE } = await import("@/lib/hooks/use-sync-indicator-state");
+    useSyncRunStore.setState(INITIAL_SYNC_RUN_STATE);
     vi.useFakeTimers();
     mockSync.mockReset();
     container = document.createElement("div");
@@ -99,9 +101,10 @@ describe("SyncIndicator surfaces an unreachable server", () => {
     const { SyncIndicator } = await import(
       "@/components/dashboard/sync-indicator"
     );
+    const { AutoSyncDaemon } = await import("@/components/dashboard/auto-sync-daemon");
     root = createRoot(container);
     await act(() => {
-      root.render(React.createElement(SyncIndicator, { collapsed: false }));
+      root.render([React.createElement(AutoSyncDaemon, { key: "daemon" }), React.createElement(SyncIndicator, { key: "indicator", collapsed: false })]);
     });
     await act(async () => {
       vi.advanceTimersByTime(10 * 60 * 1000);
@@ -125,9 +128,10 @@ describe("SyncIndicator surfaces an unreachable server", () => {
     });
     mockStoreProfile = { auto_sync_enabled: 0, auto_sync_interval: 0 };
     const { SyncIndicator } = await import("@/components/dashboard/sync-indicator");
+    const { AutoSyncDaemon } = await import("@/components/dashboard/auto-sync-daemon");
     root = createRoot(container);
     await act(() => {
-      root.render(React.createElement(SyncIndicator, { collapsed: false }));
+      root.render([React.createElement(AutoSyncDaemon, { key: "daemon" }), React.createElement(SyncIndicator, { key: "indicator", collapsed: false })]);
     });
     await act(async () => {
       (container.querySelector("[data-testid='sync-now-button']") as HTMLButtonElement | null)?.click();

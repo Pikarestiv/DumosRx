@@ -23,12 +23,12 @@ class CheckAccountStatus
             return $next($request);
         }
 
-        if ($user->hasRole('super_admin')) {
-            return $next($request);
-        }
-
         if (! $user->is_active) {
             return $this->inactiveResponse();
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return $next($request);
         }
 
         $store = $this->resolveRequestStore($request, $user);

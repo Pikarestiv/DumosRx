@@ -10,6 +10,7 @@ import { useAddProduct } from "./use-add-product";
 import { useQuery } from "@tanstack/react-query";
 import { getProductsWithDetails } from "@/lib/db/queries/products";
 import { useOutstandingBackorders } from "@/lib/hooks/use-outstanding-backorders";
+import { useStockAttention } from "@/lib/hooks/use-stock-attention";
 import { getCategoryList } from "@/lib/db/queries/categories";
 import { useStore } from "@/lib/context/store-context";
 import { terminology } from "@/lib/context/store-terminology";
@@ -149,6 +150,16 @@ export function ProductDatabase() {
   const statuses = CATALOG_STATUS_FILTERS;
   const duplicateIds = useMemo(() => findDuplicateProductIds(products), [products]);
   const missingExpiryCount = useMemo(() => products.filter((p) => (p.missingExpiryBatches ?? 0) > 0).length, [products]);
+  const { ids: attention } = useStockAttention();
+  const statusCounts = {
+    owed: owedByProduct.size,
+    duplicates: duplicateIds.size,
+    missingExpiry: missingExpiryCount,
+    expired: attention.expired.size,
+    expiring: attention.expiring.size,
+    soldOutOfStock: attention.outOfStock.size,
+    soldLowStock: attention.lowStock.size,
+  };
 
   const { handleAddProduct, isSaving } = useAddProduct({
     refetch: () => void refetch(),
@@ -172,9 +183,9 @@ export function ProductDatabase() {
           (categoryFilter === UNCATEGORIZED_CATEGORY_VALUE
             ? !product.categoryName || !product.categoryId
             : product.category === categoryFilter);
-        return matchesCategory && matchesCatalogStatus(product, statusFilter, { owedByProduct, duplicateIds });
+        return matchesCategory && matchesCatalogStatus(product, statusFilter, { owedByProduct, duplicateIds, attention });
       }),
-    [products, categoryFilter, statusFilter, owedByProduct, duplicateIds],
+    [products, categoryFilter, statusFilter, owedByProduct, duplicateIds, attention],
   );
 
   const { results: searchedProducts, isFuzzyFallback } = useMemo(
@@ -244,7 +255,7 @@ export function ProductDatabase() {
               onValueChange={setStatusFilter}
               options={statuses.map((s) => ({
                 value: s,
-                label: catalogStatusLabel(s, { owed: owedByProduct.size, duplicates: duplicateIds.size, missingExpiry: missingExpiryCount }),
+                label: catalogStatusLabel(s, statusCounts),
               }))}
               className="bg-card"
             />
@@ -263,9 +274,7 @@ export function ProductDatabase() {
             setStatusFilter={setStatusFilter}
             categories={categories}
             statuses={statuses}
-            owedCount={owedByProduct.size}
-            duplicateCount={duplicateIds.size}
-            missingExpiryCount={missingExpiryCount}
+            statusCounts={statusCounts}
             onManageCategories={() => router.push("/settings/categories")}
             onProductsChanged={() => void refetch()}
             filteredProductIds={isFiltering ? filteredProducts.map((p) => p.id) : undefined}

@@ -121,7 +121,7 @@ describe("WorklistTable", () => {
   });
 
   /** web/AGENTS.md: a missing permission HIDES the control, never disables it. */
-  it("hides the grant-trial action from a caller without the permission", () => {
+  it("hides Change plan from a caller without the permission", () => {
     render(
       <WorklistTable
         rows={[row]}
@@ -132,8 +132,7 @@ describe("WorklistTable", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: /grant trial/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /activate plan/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change plan" })).toBeNull();
     expect(screen.getByRole("button", { name: /notify/i })).toBeDefined();
   });
 
@@ -149,7 +148,18 @@ describe("WorklistTable", () => {
     );
 
     expect(screen.queryByRole("button", { name: /notify/i })).toBeNull();
-    expect(screen.getByRole("button", { name: /grant trial/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Change plan" })).toBeDefined();
+  });
+
+  it("offers one Change plan instead of Grant trial and Activate plan, and only Notify for a row with no store", () => {
+    render(
+      <WorklistTable rows={[row, { ...row, user_id: "u2", store_id: null, store_name: null }]} bucket="trials" isLoading={false} canGrantTrials canNotify onEndTrial={() => {}} />,
+    );
+
+    expect(screen.getAllByRole("button", { name: "Change plan" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "End trial" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /notify/i })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /grant trial|activate plan/i })).toBeNull();
   });
 
   /** §6, and Phase 2's finding that a bare YYYY-MM-DD shifts a day west of UTC. */

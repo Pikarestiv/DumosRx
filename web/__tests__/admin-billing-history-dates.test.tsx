@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BillingHistoryDialog } from "@/components/admin/stores/store-dialogs";
-import { StoreRecentTransactionsCard } from "@/components/admin/stores/details/store-detail-sections";
+import { StorePaymentsCard } from "@/components/admin/stores/details/store-payments-card";
+import { detailStore } from "./helpers/admin-store-detail";
 import { RevenueOverview } from "@/components/admin/marketing/revenue-overview";
 import type { AdminStoreSummary } from "@/lib/types/admin";
-import type { AdminStoreDetail } from "@/lib/types/admin-store-detail";
 
 const { mockRequest } = vi.hoisted(() => ({ mockRequest: vi.fn() }));
 
-vi.mock("@/lib/api/client", () => ({ webApiClient: { request: mockRequest } }));
+vi.mock("@/lib/api/client", () => ({ webApiClient: { request: mockRequest, getSystemConfig: vi.fn() } }));
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -37,11 +37,11 @@ describe("admin billing history dates (A-519)", () => {
     expect(screen.queryByText(/Dec 27, 2026/)).toBeNull();
   });
 
-  it("shows date and time on the store details recent transactions card", () => {
-    render(<StoreRecentTransactionsCard store={{ recent_transactions: [timed, legacy] } as unknown as AdminStoreDetail} />);
+  it("shows date and time on the store page payments card, and the day alone from an older server", () => {
+    render(<StorePaymentsCard store={detailStore({ recent_transactions: [timed, legacy] })} />);
 
-    expect(screen.getByText("27/12/2026 13:43")).toBeInTheDocument();
-    expect(screen.getByText("Nov 2, 2026")).toBeInTheDocument();
+    expect(screen.getByText(/^27\/12\/2026 13:43\./)).toBeInTheDocument();
+    expect(screen.getByText(/^02\/11\/2026\./)).toBeInTheDocument();
   });
 
   it("shows date and time in the revenue overview transactions", async () => {

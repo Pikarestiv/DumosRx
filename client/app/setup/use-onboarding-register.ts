@@ -36,6 +36,7 @@ export function useOnboardingRegister({
   const finishNewAccountSetup = async (registration: PendingNewRegistration) => {
     const { store, username, pin, storeName } = registration;
     const now = new Date().toISOString();
+    apiClient.setToken(registration.token);
 
     try {
       await seedCloudLinkedStoreAndAdmin(store, registration, now);
@@ -125,9 +126,7 @@ export function useOnboardingRegister({
           response = { token: loginResponse.token, user: { id: loginResponse.user.id } };
         }
 
-        apiClient.setToken(response.token);
-
-        const stores = await withNetworkRetry(() => apiClient.getStores());
+        const stores = await withNetworkRetry(() => apiClient.getStores(response.token));
         const store = stores[0];
         if (!store) {
           toast.error("Account created, but no store was returned. Please contact support.");
@@ -137,6 +136,7 @@ export function useOnboardingRegister({
 
         const newRegistration: PendingNewRegistration = {
           store, userId: response.user.id, firstName, lastName, username, email, pin, hashedPin, storeName,
+          token: response.token,
         };
         // Leftover data from a previously linked account - see client/AGENTS.md's clearDatabaseForNewStore() note.
         const localStores = await getLocalStores();

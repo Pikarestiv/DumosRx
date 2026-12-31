@@ -141,18 +141,20 @@ class AdminPlanSchedulingTest extends TestCase
         $this->assertOwnerLockedBefore(fn ($q) => str_contains($q, 'from "subscriptions"') && str_contains($q, '"status" = ?') && str_contains($q, '"start_date" > ?'));
     }
 
-    public function test_now_still_refuses_to_shorten_a_longer_paid_plan(): void
+    public function test_now_carries_the_remaining_paid_months_onto_the_new_plan(): void
     {
         [$owner, $store] = $this->makeStoreOwner();
-        $annual = $this->subscribe($owner, ['end_date' => now()->addMonths(9)]);
+        $annualEnd = now()->addMonths(9);
+        $annual = $this->subscribe($owner, ['end_date' => $annualEnd]);
 
-        $this->activate($store->id, ['start' => 'now'])
-            ->assertStatus(500)
-            ->assertJsonPath('error', 'Failed to activate plan: Store already has an active subscription that extends beyond this billing cycle. Activating this plan would shorten their remaining paid time; extend or cancel it first.');
+        $this->activate($store->id, ['start' => 'now'])->assertOk();
 
-        $this->assertSame('active', $annual->fresh()->status);
-        $this->assertSame(1, Subscription::where('user_id', $owner->id)->count());
-        $this->assertSame(0, PaymentTransaction::count());
+        $this->assertSame('expired', $annual->fresh()->status);
+        $current = Subscription::where('user_id', $owner->id)->where('status', 'active')->sole();
+        $this->assertSame('enterprise', $current->plan_name);
+        $this->assertTrue($current->start_date->equalTo(now()));
+        $this->assertTrue($current->end_date->equalTo($annualEnd->copy()->addMonthNoOverflow()));
+        $this->assertSame(1, PaymentTransaction::count());
     }
 
     public function test_after_current_measures_the_shorten_guard_against_the_queued_plans_real_end(): void

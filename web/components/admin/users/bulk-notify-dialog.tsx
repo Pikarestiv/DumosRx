@@ -15,16 +15,22 @@ import { toast } from "sonner";
 import type { useBulkNotifyUsersMutation } from "@/lib/api/admin-hooks";
 import type { AdminAccountType } from "@/lib/types/admin";
 
+const ACCOUNT_TYPE_NAMES = new Map<string, string>([
+  ["owners", "store owners"],
+  ["staff", "store staff"],
+  ["platform", "your team"],
+]);
+
+const SIGNED_IN_NAMES = new Map<string, string>([
+  ["never", "never signed in"],
+  ["stale_30d", "not signed in for 30 days"],
+]);
+
 interface BulkNotifyDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Recipient count as currently filtered on the Users list, shown so the
-   * admin knows who "All" means before sending. */
   recipientCount: number;
-  /** Same role/search filters currently applied to the list, forwarded to
-   * AdminService::bulkNotify so the send only reaches the filtered set
-   * rather than silently notifying every user on the platform. */
-  filters: { role?: string; search?: string; account_type?: AdminAccountType };
+  filters: { role?: string; search?: string; account_type?: AdminAccountType; signed_in?: string };
   bulkNotifyMutation: ReturnType<typeof useBulkNotifyUsersMutation>;
 }
 
@@ -37,15 +43,13 @@ export function BulkNotifyDialog({
 }: BulkNotifyDialogProps) {
   const [title, setTitle] = useState("Administrative Message");
   const [message, setMessage] = useState("");
-  // Sending is two clicks, not one: with no filters applied this reaches every
-  // account on the platform by in-app notification *and* email, and the only
-  // required input is the message body (the title is pre-filled).
   const [isConfirming, setIsConfirming] = useState(false);
 
   const filterSummary = [
-    filters.account_type ? `account type = ${filters.account_type}` : null,
-    filters.role ? `role = ${filters.role}` : null,
-    filters.search ? `search = "${filters.search}"` : null,
+    filters.account_type ? ACCOUNT_TYPE_NAMES.get(filters.account_type) : null,
+    filters.role ? `role ${filters.role.replace(/_/g, " ")}` : null,
+    filters.search ? `matching "${filters.search}"` : null,
+    filters.signed_in ? SIGNED_IN_NAMES.get(filters.signed_in) : null,
   ].filter(Boolean);
 
   const handleClose = (open: boolean) => {
@@ -129,7 +133,7 @@ export function BulkNotifyDialog({
                 </p>
                 <p className="text-[11px] font-bold text-amber-700/80 dark:text-amber-400/80">
                   {filterSummary.length > 0
-                    ? `Filters being sent: ${filterSummary.join(", ")}.`
+                    ? `Sending to: ${filterSummary.join(", ")}.`
                     : "No filters are applied - this is every user on the platform."}{" "}
                   It cannot be recalled.
                 </p>

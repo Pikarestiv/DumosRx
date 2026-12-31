@@ -1,6 +1,7 @@
 import { insert, query, transaction, isInTransaction, generateId } from "@/lib/db/local-database";
 import type { StockBatch } from "@/lib/types/stock-batch";
 import { roundMoney } from "@/lib/utils/pos-calculations";
+import { isBatchSellable } from "@/lib/utils/batch-expiry";
 import { BACKORDER_REASON, BACKORDER_REFERENCE_TYPE, OVERSELL_COMPENSATION_REASON, OVERSELL_REFERENCE_TYPE } from "@/lib/constants/stock-adjustments";
 import { movementLogIsComplete } from "@/lib/db/sync-engine/stock-auto-heal";
 import { getLastPurchaseCost } from "./products";
@@ -51,11 +52,9 @@ export function newSaleStockPlanContext(): SaleStockPlanContext {
   return { consumed: new Map(), createdBatches: new Map(), lastTouched: new Map() };
 }
 
-const isExpired = (b: StockBatch) => Boolean(b.expiry_date) && String(b.expiry_date).slice(0, 10) <= new Date().toISOString().slice(0, 10);
-
 async function mostRecentBatch(productId: string, ctx: SaleStockPlanContext, includeExpired: boolean): Promise<StockBatch[]> {
   const touched = ctx.lastTouched.get(productId);
-  if (touched && (includeExpired || !isExpired(touched))) return withPlannedQuantity([touched], ctx, false);
+  if (touched && (includeExpired || isBatchSellable(touched.expiry_date))) return withPlannedQuantity([touched], ctx, false);
   return withPlannedQuantity(await getAnyActiveBatchForProduct(productId, includeExpired ? { includeExpired } : undefined), ctx, false);
 }
 

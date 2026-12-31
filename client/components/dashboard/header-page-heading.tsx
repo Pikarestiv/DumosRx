@@ -5,10 +5,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-function getGreeting(): string {
-  const hour = new Date().getHours();
+export function getGreeting(now: Date = new Date()): string {
+  const hour = now.getHours();
   if (hour < 12) return "Good morning,";
-  if (hour === 12) return "Good noon,";
   if (hour < 17) return "Good afternoon,";
   return "Good evening,";
 }
@@ -27,13 +26,10 @@ export function HeaderPageHeading({
   if (!pageInfo) {
     return (
       <>
-        <span className="text-foreground text-base sm:text-xl font-bold tracking-tight font-serif">
+        <span className="text-foreground text-xl sm:text-2xl font-bold tracking-tight">
           {getGreeting()}
         </span>
-        <span className="text-foreground text-base sm:text-xl font-bold hidden sm:inline-block tracking-tight font-serif truncate">
-          {firstName}
-        </span>
-        <span className="text-foreground text-base sm:text-xl font-bold sm:hidden tracking-tight font-serif truncate">
+        <span className="text-foreground text-xl sm:text-2xl font-bold tracking-tight truncate">
           {firstName}
         </span>
       </>
@@ -42,7 +38,7 @@ export function HeaderPageHeading({
 
   if (!pageInfo.desc) {
     return (
-      <span className="text-foreground text-base sm:text-xl font-bold tracking-tight font-serif">
+      <span className="text-foreground text-xl sm:text-2xl font-bold tracking-tight">
         {pageInfo.title}
       </span>
     );
@@ -53,7 +49,7 @@ export function HeaderPageHeading({
       <TooltipProvider delayDuration={1000}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="text-foreground text-base sm:text-xl font-bold tracking-tight cursor-default font-serif">
+            <span className="text-foreground text-xl sm:text-2xl font-bold tracking-tight cursor-default">
               {pageInfo.title}
             </span>
           </TooltipTrigger>

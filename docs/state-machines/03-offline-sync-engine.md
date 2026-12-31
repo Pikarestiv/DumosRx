@@ -75,7 +75,8 @@ stateDiagram-v2
 4. **`Pull Pagination & Delta Application`**:
    - Client requests updates newer than `_sync_state.last_synced_at`.
    - Incoming records are written directly with `_synced = 1` via [`applyPulledRows()`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/pull-apply.ts), ensuring pulled records never echo back into `_sync_queue`.
-5. **`Remote Operator Commands`**:
+5. **`Server-side refusal record`**: every refused change (and every push rejected before the per-change loop) writes a `sync_failures` row with the canonical reason, table, record id and operation. Since 2026-12-25 the row also carries the pushing device's `X-Device-Id` (`device_id`) and `X-App-Version` (`app_version`, cut to 32 characters); older rows and header-less callers leave both null. The admin Sync tab groups these by reason over the last 7 days and matches a device's stuck items to their earliest refusal.
+6. **`Remote Operator Commands`**:
    - Pull payload may contain remote admin directives (e.g. `action: "retry"` or `"abandon"`).
    - Applied via [`applySyncCommands()`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/sync-commands.ts) and results staged in `_pending_command_results` until pushed and acknowledged.
 
@@ -96,6 +97,7 @@ stateDiagram-v2
 2. **Orphaned Unsynced Rows**: If the app crashes between writing the local table and inserting into `_sync_queue`, the row is left with `_synced = 0`. The boot sweeper ([`queue-state.ts`](file:///Users/admin/Documents/Projects/DumosRx/client/lib/db/sync-engine/queue-state.ts)) inspects tables and re-queues them.
 3. **Out-of-Order Foreign Key Resolution**: A `sale_items` row pulled before its parent `sales` row fails SQLite foreign key checks unless deferred foreign keys are active or tables are pulled in topological dependency order.
 4. **Second online-order sale (2026-12-23):** a pushed `sales` INSERT numbered `ONL-{order}` whose order already has a different authoritative sale is refused, with its `sale_items`, `sale_services`, `sale_item_batches` and `stock_movements`, reason `online_order_duplicate` (terminal on bundles that list the reason; older ones retry it). See `laravel-server/AGENTS.md`, "Online-order claims, snapshots and the duplicate guard".
+5. **A sale pushed under another account's token (A-520, 2026-12-29):** the server refuses it and its lines `permission_denied`. For `sales`, `sale_items`, `sale_item_batches`, `sale_services` and `stock_movements` the client parks the queue row (`next_retry_at = PARKED_RETRY_AT`) and keeps `_synced = 0`, instead of the drop-and-settle every other table still gets. Automatic syncs skip it; a manual sync resends it, which succeeds once the store's own account is linked again. It shows in Sync activity as a stuck card ("linked to an account that doesn't own its store"). Bundles before this fix already dropped such sales; their `_sync_conflicts` row is the only trace.
 
 ---
 

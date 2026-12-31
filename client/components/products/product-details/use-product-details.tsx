@@ -3,6 +3,7 @@ import { getStockBatchesForProductDetails } from "@/lib/db/queries/inventory";
 import { getProductCreator } from "@/lib/db/queries/products";
 import { formatCurrency } from "@/lib/utils";
 import { formatDateToDDMMYYYY } from "@/lib/utils/date-utils";
+import { daysUntilExpiry } from "@/lib/utils/batch-expiry";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { queryKeys } from "@/lib/query-keys";
@@ -71,12 +72,7 @@ export function useProductDetails(
         ).toFixed(1)
       : null;
 
-  const daysToExpiry = product && product.expiryDate
-    ? Math.ceil(
-        (new Date(product.expiryDate).getTime() - new Date().getTime()) /
-          (1000 * 60 * 60 * 24),
-      )
-    : 0;
+  const daysToExpiry = daysUntilExpiry(product?.expiryDate) ?? 0;
 
   return {
     batches,

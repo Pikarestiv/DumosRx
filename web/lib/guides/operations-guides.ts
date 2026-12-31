@@ -2,6 +2,29 @@ import type { GuideItem } from "./types";
 
 export const OPERATIONS_GUIDES: GuideItem[] = [
   {
+    id: "dashboard-today-and-needs-attention",
+    title: "Your Dashboard: Today's Figures and What Needs You",
+    category: "Reports & Finance",
+    badge: "Dashboard",
+    readTime: "2 min read",
+    videoDuration: "1:15",
+    summary:
+      "The dashboard shows today's sales, profit, stock value and how customers paid, then lists only the things that need you now. It works offline from this device's data.",
+    steps: [
+      "Sales today is the same figure as Daily close: every sale today before refunds. Under it you see how far ahead or behind you are compared with yesterday at the same time, and the refunds or the average sale.",
+      "Profit today and Stock value need 'View financial reports'. Profit leaves out items with no cost price and says how many, and before the first sale it shows yesterday's profit. Its percentage is profit divided by sales after refunds, tax and items with no cost price, so it reads '% of net sales' on a day with refunds. Stock value is at cost; tap it for Inventory valuation.",
+      "How customers paid splits today's sales by cash, transfer, card and credit. A split payment counts under each method, so the parts add up to Sales today. Before the first sale it shows yesterday's split, marked Yesterday.",
+      "Finish setting up lists what is left to do, such as business info and batches with no expiry date. The ✕ hides it for 7 days. If your goods never expire, turn off Expiry warning in Settings > Stock alerts and the expiry row goes for good.",
+      "Needs attention lists, most urgent first: expired stock, overdue supplier payments, online orders to pack (only while online), items you sell often that are out of stock, supplier payments due within 3 days, stock expiring soon (naming the product that expires first and the date) and items you sell often that are running low. Each row opens the list already filtered to those items. Supplier payments need access to Procurement and show the amount outstanding. The running low row only counts items sold in the last 30 days; when other items are also below their reorder level, it says how many more, and Inventory's Low Stock filter lists them all.",
+      "Quick actions are Scan, Add stock, Daily close, Reorder, Add expense and Reports. You only see the ones your role allows.",
+      "Branches today appears when you run more than one branch and can view reports. Each branch shows today's sales and total in its own currency and when it last synced; your own branch is live from this device. Other branches' figures come from the cloud, so offline you see the last ones with the time they were fetched.",
+      "Sales staff see only their own sales, the cash they took and what they paid out from the drawer (cash expenses and spot-sourced stock bought with drawer cash, the same amounts Daily close takes off), a To do list with online orders and the shop's parked sales, and a Daily close card that opens their own day.",
+    ],
+    proTip:
+      "When Needs attention says 'Nothing needs you right now', expired stock, supplier payments, orders and items running out are all clear.",
+    videoPlaceholderText: "Video Walkthrough: Reading the dashboard's Today cards and clearing Needs attention",
+  },
+  {
     id: "settings-tour",
     title: "Find Your Way Around Settings",
     category: "Device & Security",
@@ -40,7 +63,7 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
       "If this device shows different data from your other devices after a normal sync, use Re-download everything under Troubleshooting. Changes this device hasn't sent yet go up first and are never thrown away.",
       "The top of the page says in one sentence whether everything is in the cloud, and when this device last sent and received. Offline is normal: changes stay on the device and send by themselves when you're back online.",
       "Needs you lists anything the cloud refused, one card per problem. Use its button to fix it, or press Send to support; retrying won't help. On the way lists what sends by itself, such as each sale with its total, and Retry now on any that are waiting for a slow connection.",
-      "At checkout, the sync badge shows the same status. Tap it to see what's sending or stuck; staff who can't open Settings see who to ask.",
+      "The sync button at the top of every page, checkout and Settings included, shows the same status. Tap it to see what's sending or stuck; staff who can't open Settings see who to ask. If this device hasn't synced for more than a day, it says so, for example \"Synced 3 days ago\".",
     ],
     proTip: "Sync now before you restore, so the cloud already holds this device's latest sales. Clicking the sync pill at the bottom of the sidebar syncs; its i button shows the details and a link to Data & sync. On an iPad or phone, tap the i button or press and hold the pill: the details stay open until you tap outside or tap i again.",
     videoPlaceholderText: "Video Walkthrough: Syncing, downloading a backup and restoring with Undo",
@@ -128,12 +151,12 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     readTime: "1 min read",
     videoDuration: "1:15",
     summary:
-      "Re-link disconnected, formatted, or offline devices in seconds using single-use 15-minute codes, without ever having to share your confidential owner password or master PIN with staff.",
+      "Sign a signed-out device that already works as your branch back in within seconds using single-use 15-minute codes, without ever having to share your confidential owner password or master PIN with staff. A new or wiped browser still needs a normal sign-in.",
     steps: [
       "Open DumosRx on your phone or owner device and go to Settings > Security.",
       "Tap '+ Link a new device'. If you run more than one branch, pick the branch the device works as. You see an 8-character single-use code with a 15-minute countdown; tap New code for a fresh one.",
       "Share the 8 characters with your shop staff over phone or chat. The cashier enters the code on the unlinked device, under Settings > Data & sync > Have a re-link code? The code only works on a device that was set up for that branch.",
-      "The device immediately reconnects and resumes offline-first sync. If you are unreachable, your DumosRx CRM / Support team can generate a code on your behalf from the administrative portal.",
+      "The device immediately reconnects and resumes offline-first sync. If it says it couldn't check the account against the data on the device, reconnect and tap Try again in the same window: the code is not needed again. If you are unreachable, DumosRx support can make a code on your behalf from the admin portal (Help them sign in > Till re-link code).",
     ],
     proTip:
       "Codes are single-use and expire after 15 minutes. The Devices list in Settings > Security shows every signed-in device and the branch it works as; rename one so your team recognises it, or sign it out if it goes missing.",
@@ -151,7 +174,8 @@ export const OPERATIONS_GUIDES: GuideItem[] = [
     steps: [
       "Open Settings > Staff and tap '+ Add staff'.",
       "Enter the employee's name, assign their role/permission group, and set their 4-digit login PIN.",
-      "When cashiers arrive at work, they simply tap their profile or enter their PIN on the lock screen.",
+      "When cashiers arrive at work, they simply tap their profile or enter their PIN on the lock screen. To step away without signing out, open the account menu and choose Lock (or press Ctrl+L, ⌘L on Mac). To remove a profile from the lock screen, tap Manage under the profiles, then the ✕ on it.",
+      "Forgot a PIN? Staff ask an admin to set a new one in Settings > Staff. The owner taps Forgot PIN? on the lock screen, signs in with their DumosRx email and password and sets a new PIN. That needs internet, and the owner's other devices use the new PIN after their next sync.",
       "If a staff member departs, open the ⋯ menu on their row and choose Delete to archive their login (Edit and Disable sign-in live in the same menu). Old sales and receipts remain 100% intact, and you can find and recover their account at any time by setting the Status filter to Deleted.",
       "Open the Activity log tab to see what happened at this branch, grouped by day: sales, stock, settings changes and sign-ins. Filter by person, action type or dates (the last 7 days to start) and tap Load more to go further back.",
     ],

@@ -1024,6 +1024,21 @@ response bookkeeping (terminal/retryable `failed` handling, the duplicate-name
   `docs/KNOWN_BUGS.md` A-165, and
   `__tests__/push-settles-permission-denied-rows.test.ts`, which pins the two
   classifications side by side and fails if `forbidden` is added to either set.
+- **A sale is never dropped on `permission_denied` (A-520, DEC-069).** For
+  `sales`, `sale_items`, `sale_item_batches`, `sale_services` and
+  `stock_movements` (`SALE_TABLES_KEPT_ON_PERMISSION_DENIED`), the refusal goes
+  through `recordSyncFailure()` instead of the terminal branch: the queue row
+  stays, the record keeps `_synced = 0`, and `isPermanentRefusal()` parks it
+  (`PARKED_RETRY_AT`), so automatic syncs skip it and only a manual sync
+  (`getPendingSyncItems(true)`, also the store-switch guard's "Sync them
+  first") sends it again. That refusal means the device's token belongs to an
+  account that does not own the sale's store, and the same frozen payload is
+  accepted once the right account is linked again. It counts as unsent in
+  `getUnsyncedSummary()` (it is still a queued `INSERT`) and shows in Settings
+  > Sync activity as a stuck card, cause `other_account` ("This device is
+  linked to an account that doesn't own its store"). Every other table keeps
+  the drop-and-settle below, which `push-settles-permission-denied-rows.test.ts`
+  pins. Covered by `__tests__/push-keeps-refused-sales.test.ts`.
 - `SILENT_TERMINAL_REASONS` (`permission_denied`) is dropped without a
   toast: those edits are queued by automatic machinery (the permission
   catalog backfill), not a user action anyone is waiting on, so "could not
@@ -1274,7 +1289,9 @@ times.
   count and version, or any field value at all.**
 - **`queue_state`** (`sync-engine/queue-state.ts`): queue depth plus, for each
   stuck row, the table, record id, attempt count and a canonicalised reason.
-  The cap is `LIMIT ?` **in the SQL**, not a `.slice()` after the fact. It also
+  The cap is `LIMIT ?` **in the SQL**, not a `.slice()` after the fact, and
+  `stuck_count` is a separate `COUNT(*)` over every row past the retry ceiling
+  so the server can show the true total past 50 (A-517). It also
   carries `oldest_queued_seconds` (from the `MIN(created_at)` the depth query
   was already free to compute) and `delivered_ages`, the histogram
   `markSynced()` fills from each accepted row's age. `drainDeliveredAges()`
@@ -2064,14 +2081,42 @@ page is hidden.
   one row per type from `COUNT`/`SUM` queries, opening 50 at a time, and
   Just synced lists the last 20 delivered this session
   (`readRecentDeliveries()` in `delivery-age.ts`, memory only).
-- **Badge** (`components/dashboard/sync-badge.tsx`): the checkout header
-  (`SyncIndicator variant="badge"`, which does not install a second auto-sync
-  daemon) and the mobile dashboard header. Popover on desktop, bottom sheet on
-  phones; "See what's stuck" for `backup_restore_data`, otherwise "Ask the
-  owner or a manager…". The panel never takes focus, so a barcode scan is not
-  captured.
+- **Badge** (`components/dashboard/sync-badge.tsx`, `SyncIndicator
+  variant="badge"`, which never runs the auto-sync daemon): one per page, in
+  every header (2026-12-29, DEC-041). The checkout header, the dashboard
+  header on desktop (before the assistant, and the page actions) and on phones
+  (beside the greeting or page title), and the settings header
+  (`settings-header.tsx`), since settings pages have no dashboard header or
+  sidebar. Desktop and phone placements are switched with `useMediaQuery`,
+  never both mounted. Popover on desktop, bottom sheet on phones; "See what's
+  stuck" for `backup_restore_data`, otherwise "Ask the owner or a manager…".
+  The panel never takes focus, so a barcode scan is not captured. 44 px on
+  touch (`pointer-coarse:`). **Stale:** `withStaleSync()` in
+  `lib/utils/sync-headline.ts` (badge only; the sidebar pill is unchanged)
+  shows "Synced 3 days ago" (phone: "3 days ago", date-fns `formatDistance`)
+  in grey once the last sync is more than 24 hours old, only for Up to date,
+  Offline and Can't reach cloud with nothing waiting; any count, stuck, sign-in
+  or syncing state keeps its own text. The panel keeps the exact time
+  (`formatDateSafe`, DD/MM/YYYY HH:mm).
 - **No discard.** The only discard remains the super-admin `abandon` sync
   command, limited to `feedback`/`audit_logs`.
+
+#### Dashboard header (`components/dashboard/dashboard-header.tsx`, 2026-12-29)
+
+- Greeting (`getGreeting()` in `header-page-heading.tsx`): "Good morning"
+  before 12:00, "Good afternoon" from 12:00 to 16:59, "Good evening" from
+  17:00. There is no "Good noon". Headings are Inter (no `font-serif`).
+- Desktop: store switcher, date, `LiveClock`, heading; then the sync badge,
+  page actions (New Sale on the home page), assistant and notifications.
+- Phone: store switcher, assistant, notifications and account on the first
+  row; the heading with the sync badge (and any page action other than New
+  Sale) on the second. New Sale is dropped on phones, since the round cart
+  button in the bottom bar does it. Desktop-only controls are not rendered on
+  phones (not CSS-hidden), so each control mounts once.
+- `LiveClock` keeps its own timer state, so a tick re-renders only the clock
+  (`__tests__/dashboard-header-layout.test.tsx`).
+- Settings pages have no dashboard header; their `SettingsHeader` carries the
+  same sync badge.
 
 #### The sync indicator (`components/dashboard/sync-indicator.tsx`)
 
@@ -2079,6 +2124,35 @@ The state, `runSync` and the auto-sync daemon live in
 `lib/hooks/use-sync-indicator-state.ts`; the per-state label/icon/colour
 table is `components/dashboard/sync-indicator-status-config.tsx`. The
 component itself only renders.
+
+- **One daemon, owned by the layout (2026-12-29, DEC-038).** Only
+  `<AutoSyncDaemon />` (`components/dashboard/auto-sync-daemon.tsx`) calls
+  `useSyncIndicatorState({ runDaemon: true })`, and `DashboardLayout` mounts it
+  once, outside the lock-screen unmount of the page, so auto-sync runs on every
+  dashboard route (settings and POS included), with the sidebar open, collapsed
+  or hidden, on phones, and behind the lock screen. `runDaemon` defaults to
+  `false`, so every `SyncIndicator` (sidebar pill, phone header badge, More
+  drawer pill, POS badge) only displays and runs Sync now. Before this the
+  daemon ran in every non-badge indicator: the sidebar pill (also mounted,
+  CSS-hidden, on phones), the phone header badge and the open More drawer, so a
+  phone ran up to three, and settings pages ran none. The login page is outside
+  the layout and runs none, as before. The daemon renders the `AuthModal` a
+  background sync opens on a 401. Separate from it, `use-store-background-sync.ts`
+  still syncs once on store-context mount and on `online`; the engine's mutex
+  (`SYNC_IN_PROGRESS_ERROR`) keeps any overlap single-flight.
+- **Run state is shared.** `status`, `lastSync`, `isSyncInProgress` and
+  `errorMessage` live in the `useSyncRunStore` zustand store in the same file,
+  so a background sync's failure, which now runs in the daemon rather than in
+  the pill, still turns every indicator to "Can't reach cloud", and a manual
+  sync from one surface shows on the others. `showAuthModal` stays per
+  instance so one 401 opens one dialog. Tests that mount indicators reset it
+  with `useSyncRunStore.setState(INITIAL_SYNC_RUN_STATE)`.
+- `isImpersonating` is read only to make `sync()`'s own refusal visible (a
+  toast on a click, "Sync off" on the indicators).
+- A change batch that is **only crash reports** (`CRASH_REPORT_TABLE`) rides
+  the next real sync; user-submitted feedback in the same table still triggers
+  one (`hasPendingNonCrashFeedback`, rationale in
+  `docs/CLIENT_COMMENTS.md#line-components-dashboard-sync-indicator-tsx-L212`).
 
 
 - `isUserInitiated` is the one thing that makes a sync "manual", and it
@@ -2531,16 +2605,17 @@ screen. Pinned by `__tests__/daily-close-cash-expenses.test.ts`.
 
 ### A Daily Close headline is the sum of its breakdown (2026-10-23)
 
-"Net Cash Expected" and "Profit before expenses (Est.)" each open a
+"Cash expected in tills" (formerly "Net Cash Expected") and "Profit before
+expenses (Est.)" each open a
 `FigureBreakdownModal` listing the signed components of the figure. The
 headline is **read from** the breakdown, never computed beside it:
 `lib/utils/daily-close-breakdown.ts` builds `{ lines, total }` with `total`
 reduced from `lines`, and `useDailyCloseData()` exposes `totalProfit =
 profitBreakdown.total` and `netCashExpected = netCashBreakdown.total`. The
-card, the modal, the CSV export and the PDF all use those two values, so
-they cannot drift apart. Cash refunds are derived as the drop in the cash
-bucket across the returns loop, which keeps the prorated cash share of a
-mixed-payment refund in that line. "Profit before expenses" deliberately does **not** deduct
+card, the modal, the CSV export and the PDF all use those values, and the
+exports print the breakdown lines themselves, so they cannot drift apart.
+Cash refunds are a split sale refund's prorated cash share (see "Dashboard
+Today data and Daily close's Sales after refunds" for the drawer rule). "Profit before expenses" deliberately does **not** deduct
 operating expenses; its label (`DAILY_CLOSE_PROFIT_LABEL`) and the modal footnote say so, and "Net Profit" is reserved for the P&L's profit after expenses (A-255). If you add a component
 to any figure, add it as a line, not as an adjustment to the total.
 Pinned by `__tests__/daily-close-breakdown.test.ts`.
@@ -2721,8 +2796,9 @@ permission) is read through `useFeatureGate().canSellWithoutStock`.
   (pinned). COGS reads `sale_items` and sees the re-cost, nothing else.
 - **Persistent warning (owner decision 6, no cap).** `useOutstandingBackorders()`
   (`lib/hooks/`, key `stockBatches.outstandingBackorders`) feeds: the
-  dashboard Action Center's `owed-units` warning (admin-only like every
-  action-centre card, product count only, routes to `/procurement`); the
+  dashboard's Needs attention `owed` row (`manage_staff`, store scope only,
+  product count only, routes to
+  `/inventory/catalog?status=stock_owed`); the
   Analytics stock alert list ("Owed to customers", high); the count screen
   (`useCountFreshness().owed`, warn-and-acknowledge, never block, owner
   decision 4); and the assistant's `product_stock` reply ("N owed to
@@ -3101,7 +3177,7 @@ This paragraph has since been tested rather than merely asserted. A-165 was
 logged proposing exactly the widening it warns against, and was reverted when
 the transient shape above turned out to be real and reachable in current code
 (`resolveOwnershipIdentity()` narrows a staff session to one store;
-`clearDatabaseForNewStore()` only runs when the selected store differs). The
+`clearDatabaseForNewStore()` only runs when none of the device's stores belongs to the account being linked). The
 unbounded parking — not the retry classification — is the live defect, now
 tracked as A-165 in `docs/KNOWN_BUGS.md`.
 
@@ -3265,13 +3341,36 @@ not at deploy. Nothing here is a server-side kill switch.
 
 ## Cloud setup/registration network calls: `withNetworkRetry()` (`lib/api/retry-on-network-error.ts`)
 
-The first-run cloud account creation/link flow (`app/setup/use-onboarding.ts`'s `handleRegister()`/`handleCloudRestore()`, and `linkCloudAccount()` in `lib/context/auth-context.tsx`) wraps its `apiClient.register()`/`getStores()`/`getProfile()`/`login()` calls in `withNetworkRetry()`: up to 3 attempts with exponential backoff, against the Namecheap shared-hosting server flagged for occasional slowness (root `.agents/AGENTS.md` §7). This is the one place in `client/` this pattern is used — day-to-day PIN login never leaves local SQLite, and the sync engine's push/pull already has its own background retry/backoff that doesn't block a spinner the user is watching.
+The first-run cloud account creation/link flow (`app/setup/use-onboarding.ts`'s `handleRegister()`/`handleCloudRestore()`, and `linkCloudAccount()` in `lib/context/auth-context.tsx`, which Settings' cloud link dialog still uses) wraps its `apiClient.register()`/`getStores()`/`login()` calls in `withNetworkRetry()`: up to 3 attempts with exponential backoff, against the Namecheap shared-hosting server flagged for occasional slowness (root `.agents/AGENTS.md` §7). This is the one place in `client/` this pattern is used — day-to-day PIN login never leaves local SQLite, and the sync engine's push/pull already has its own background retry/backoff that doesn't block a spinner the user is watching.
 
 - **Retries only on a true network failure** (a thrown error with no `.status` — `base-client.ts`'s `request()` never attaches one unless an HTTP response actually came back). Never retries on any HTTP status, including a 5xx: a real response means the server already decided the outcome, and blindly retrying a 500 from a genuine unique-constraint race (see below) would just burn the shared `throttle:auth` rate limit (5/min, shared across `/login`/`/register`/password-reset) for a request that can never succeed.
 - **`handleRegister()`'s brand-new-account branch self-heals a 422 "email already taken."** That error almost always means an earlier attempt from this same flow already succeeded server-side and only the response was lost (dropped connection, a retry that gave up) — not someone else's account. Instead of dead-ending (every further attempt would re-422, and the cloud-restore fallback also dead-ends with "no stores found" until a store exists locally), it transparently calls `apiClient.login(email, password)` with the same credentials and continues the normal flow against whatever store the cloud account actually has. A genuine wrong-password/different-account case still surfaces its real error normally (login 401s instead of 422ing).
 - **Why no idempotency key is needed for `/register` itself:** `users.email` has a real DB unique index (`laravel-server/database/migrations/0001_01_01_000000_create_users_table.php`), not just an app-level check, so a retry can't double-create an account. Registration is also now wrapped in one `DB::transaction` (`RegistersAccounts::register()`), so a mid-flight failure can't leave an orphaned user row with no store either — see `laravel-server/tests/Feature/RegistrationTransactionTest.php`. Both of these were missing before this was investigated; without them, "safe to retry" would have been wrong.
 - **Not safe to generalize blindly:** a call with side effects beyond "create this exact resource once" (payment capture, anything without a unique-constraint backstop) still needs its own idempotency key before wrapping it in retries — `withNetworkRetry()` only changes *when* a request is retried, not whether retrying it twice is safe.
 - **Known stacking edge case, not fixed:** the register→login self-heal means a worst case of 3 register attempts + 3 login attempts = 6 requests against the shared `throttle:auth` bucket (5/min), on a device that's already failing every attempt with a genuine network error. The 6th request 429s (a real status, so it isn't itself retried) rather than looping, but the user sees a rate-limit error instead of the underlying network message. Accepted: narrowing retry counts to dodge this rare compounding case would weaken the common case it exists for.
+
+## Sign-in links: `/start#key=…` and `/start/<slug>` (`app/start/use-sign-in-link.ts`)
+
+`/start` signs a browser into a store from a demo key, a one-time onboarding key (both in the `#key=` fragment) or, on non-production servers only, a demo store's memorable slug in the path (`/start/demo-pharmacy`). `readLinkCredential()` turns the URL into a `SignInLinkCredential` (`{ key }` or `{ slug }`, exported from `lib/api/client.ts`) that `peekDemoLink`/`consumeDemoLink` post as-is, so both forms share the peek, "another store already on the browser" confirmation and cloud-restore path. The slug is not secret, so it stays in the address bar; the key is stripped before the network call.
+
+- **No `app/start/[slug]` folder.** `output: "export"` cannot prerender arbitrary slugs (a dynamic segment needs every value in `generateStaticParams()`), so `public/.htaccess` rewrites `^start/[a-z0-9-]+$` to `/start.html` and the hook reads the slug from `window.location.pathname`. The app router hydrates the `/start` tree and keeps the browser URL. `next dev` has no such rewrite, so `/start/<slug>` 404s locally; test it against an Apache-served build (dev server).
+- Covered by `__tests__/start-link-sign-in.test.tsx`. Server rules and why slugs are dev-only: `docs/ADMIN_IMPERSONATION.md#demo-login-links`.
+
+## Store switch guard: linking a device never deletes unsynced sales by accident (2026-12-29)
+
+Setup's cloud sign-in (`app/setup/use-onboarding.ts`), a brand-new registration on a used device (`use-onboarding-register.ts`), `/start` links and Settings' cloud link (`components/settings/cloud-link-dialog.tsx`) all end in `StoreSwitchConfirmDialog` before `clearPreviousStoreFromDevice()` wipes the device. Decisions: DEC-036, DEC-069.
+
+- **Settings' cloud link and the "Someone else" email sign-in (A-520, DEC-069).** Both used to save the new account's token straight away. `linkCloudAccount()` (`lib/hooks/use-cloud-link.ts`) and `performLogin()`'s cloud-password path (`lib/context/auth-login.ts`) now first call `checkDeviceDataAgainstAccount(token, user.store_id)` (`lib/device-data-owner.ts`, originally `localStoresOutsideAccount()`), which treats a local store as the account's when `GET /stores` lists it (owned) or when it is the login user's `store_id` (staff, whom `/stores` does not list); a never-pushed store follows the DEC-089 rule below. If any local store qualifies, nothing changes from before. Otherwise no token is saved: Settings returns `storesToReplace` and shows `StoreSwitchConfirmDialog` (same guard, Sync first with the old token, PIN-gated delete); confirming wipes the device, clears the token, logs out and full-reloads to `/login?tab=setup&step=cloud`, where the user signs in again and picks the store, because Settings has no store picker or first-pull progress. The email sign-in just refuses with a message pointing at Setup.
+- **Re-link codes take the same check (DEC-087).** `consume` already refuses unless the device's `X-Store-Id` is the code's store (and refuses a till with none), but `X-Store-Id` is the stored active store in `localStorage`, not proof of what the local database holds. `linkWithRelinkCode()` therefore runs the same check with `response.store_id` before saving the token and returns `storesToReplace` on a mismatch, so Settings opens the same `StoreSwitchConfirmDialog` (target "another store"). The code is spent by then; after a confirmed wipe the device needs the owner's sign-in in Setup, because a blank till has no `X-Store-Id` for a new code. An older server without `store_id` falls back to `GET /stores`, which lists the code store for its owner.
+- **The unadopted token is held, retried and then signed out (DEC-089).** Both Settings paths return through `holdCloudToken()` (`lib/cloud-link-pending.ts`), which keeps the token in a closure, never in storage, and hands `CloudLinkDialog` a `pending` with `check()`, `adopt()` and `discard()`. A "cannot verify" result sets `canRetry`; the dialog shows the message and its submit becomes **Try again**, which calls `check()` again with the same token, so a spent re-link code is not needed twice. `discard()` runs on Cancel, closing or unmounting the dialog, cancelling either confirm dialog and a confirmed wipe, and calls `revokeThrowawayToken()` (`lib/api/throwaway-token.ts`): `POST /logout` with that token in the background, two tries, 401 counts as done, then a secret-free `logCrash` (area `cloud-link`). The device's own token is never sent. After a confirmed wipe the link is not continued with the held token: Setup is reached by a full reload, which would need the token persisted, and Settings has no store picker (DEC-069), so the dialog says the code is used up and the owner's sign-in is needed. The "Someone else" email sign-in (`refuseUnlessDeviceDataFits()`, `lib/context/auth-login-device-check.ts`) signs a refused token out the same way (area `email-sign-in`). `/logout` runs the server's `endLineage()`, which only touches `till-rotated` grace tokens of the same user on this device id.
+- **A never-pushed store only goes silently to an account with no stores (DEC-089).** `checkDeviceDataAgainstAccount()` (`lib/device-data-owner.ts`, which replaced `localStoresOutsideAccount()`) returns `fits`, `replace` or `upload`. It settles `fits` locally when the login user's `store_id` is a local store, else calls `GET /stores`. A queued `stores` `INSERT` used to count as the account's without asking, so another account's re-link code or sign-in adopted the device and sync pushed that store and its sales into it. Now, when every local store is never-pushed, an account with no stores (`[]` and no `store_id`; staff get `[]` from `/stores`, so a staff `store_id` counts as having a store) still links silently, and any other account gets `upload`: Settings shows `DeviceUploadConfirmDialog` (`components/settings/device-upload-confirm-dialog.tsx`; account email, store names, `getUnsyncedSummary()`'s "N sales haven't synced", **Upload to this account** adopts, **Cancel** discards), and the email sign-in refuses and points at Settings. A device mixing a pushed store of another account with a never-pushed one gets `replace`. This check now needs `GET /stores` for a never-pushed store, so a failure there is "cannot verify" instead of a silent adopt.
+- **A failed `GET /stores` means "cannot verify" (DEC-087).** `checkDeviceDataAgainstAccount()` checks the local answer first (the account's own `store_id`) and calls `GET /stores` only when they don't settle it, so staff of the device's store still sign in when it fails. When only that call could tell and it fails (network, or any refusal), it throws `CANNOT_VERIFY_ACCOUNT_MESSAGE` ("Couldn't check this account against the data on this device. Connect to the internet and try again."), and no token is saved, nothing is wiped. Staff tokens may call `/stores` (it returns the caller's owned stores, `[]` for staff).
+- **Which links wipe.** Setup keeps the device's data when any local store is one of the signing-in account's stores (`deviceDataBelongsToAccount()`, `lib/device-data-owner.ts`): picking another branch already on the device, or a branch of the same account that is not on it yet, just switches the active store and syncs. Before this, only `localStores[0]` was compared, so on a two-branch device picking the second branch wiped both. `/start` only learns the link's own store, so it skips the dialog when that store is any store on the device and asks otherwise.
+- **The new token stays in memory until the wipe is confirmed.** `handleCloudRestore()` calls `apiClient.login()` and `getStores(token)` with the new token in the `Authorization` header and keeps it in React state (`pendingToken`); `linkWithToken()` saves it only when the data is kept or the wipe is confirmed. Registration keeps `response.token` on `PendingNewRegistration` and `finishNewAccountSetup()` saves it. Cancel, or closing the app while the dialog is open, leaves the old token in storage. This matters beyond the dialog: a push of the old store's rows under another account's token is refused `permission_denied`. Before A-520 `push-response.ts` dropped those from the queue and settled them silently; sale rows are now parked instead (see "A sale is never dropped on `permission_denied`" under the sync engine), but every other table is still dropped.
+- **The dialog counts locally, offline.** `getUnsyncedSummary()` (`lib/db/queries/unsynced-summary.ts`) reports sales (queued `INSERT`s plus sales the cloud refused, i.e. unresolved `_sync_conflicts` rows other than `version_conflict`/`stale_timestamp`/`online_order_duplicate`), their `total_amount` sum in the store's currency, and other changes (the sync activity view's `VISIBLE_CHANGE_SQL`, so a sale's own lines, stock movements, audit logs and crash reports are not counted again). Parked refusals stay in `_sync_queue`, so they count too.
+- **Flow (`lib/hooks/use-store-switch-guard.ts`).** Nothing unsent: today's short confirm. Anything unsent: "N sales haven't synced", with **Sync them first** (runs `sync(true)` with the old token, so the sales go to the old store, then continues if the queue is empty) and **Cancel**. **Delete and continue** appears only after a sync was tried and left something unsent, and needs the PIN of an active local `admin`/`store_owner`/`super_admin` (`isOwnerOrAdminPin()`), throttled by `login-lockout.ts` under its own key. Every path re-reads the summary right before calling `onConfirm`; the short confirm refuses if anything is now unsent, and the PIN path refuses if any number grew since it was shown.
+- **Cancel is reported only by Cancel/Escape** (A-449): the dialog no longer uses `ConfirmDialog`, whose confirm also fired `onOpenChange(false)`. `cancelCloudRestoreSwitch()` no longer calls `logout()`; nothing was saved, so nothing needs undoing.
+- Covered by `__tests__/store-switch-keeps-device-data.test.ts`, `__tests__/store-switch-unsynced-sales-dialog.test.tsx`, `__tests__/start-link-sign-in.test.tsx`, `__tests__/settings-cloud-link-store-switch.test.tsx`, `__tests__/email-login-keeps-device-token.test.ts` and, server side, `laravel-server/tests/Feature/SyncPushForeignStoreSaleRefusedTest.php`.
 
 ## Cross-module events and `localStorage`: `lib/events.ts` and `lib/storage-keys.ts`
 
@@ -3360,6 +3459,103 @@ note `useIsTouchDevice()` keys off
 is not a faithful reproduction of this screen's timing. Moving bcrypt to a
 worker would remove the need for the yield, not for the hold.
 
+## Lock screen and PIN entry behaviour (2026-12-29)
+
+`LockScreen` (`components/auth/lock-screen.tsx`) is rendered by `/login` and
+by `DashboardLockOverlay`; check both when changing it.
+
+- **Wrong PIN feedback** is two states: `shake` (cleared after `SHAKE_MS`,
+  drives the motion only) and `hasError` (the "Incorrect PIN" `role="alert"`),
+  which stays until the next digit is typed (`handlePinChange` clears it when
+  the PIN grows) or the user changes (`selectUser`). There is no toast for a
+  wrong PIN. After a failure, `applyLockoutIfActive()` re-checks
+  `login-lockout.ts`, since that failure may be the one that starts a lockout.
+- **Thrown errors** from `login()` are either `login-lockout.ts`'s own lockout
+  rejection (shown as the persistent countdown) or a real failure (sync
+  timeout, DB not ready), surfaced by its own message in a toast. Both clear
+  the PIN so the next 4th digit auto-submits again.
+- **One submit path:** `InputOTP`'s `onComplete` fires whenever the controlled
+  value reaches 4 digits, including from `PinPad`, so `PinEntry` does not pass
+  `PinPad` an `onSubmit`. `PinPad.onSubmit` still exists for other callers.
+- **Status line:** lockout notice, "Verifying..." and the error share one
+  `min-h-5` row so the boxes and keypad don't move. Keep a single
+  `role="alert"` on the screen.
+- **Focus:** `PinEntry` refocuses the OTP input when a lockout ends
+  (`autoFocus` only runs on mount). `PinPad` keys `preventDefault()` on
+  `mousedown` so a tap never steals focus from the OTP input; `InputOTPSlot`
+  only draws the active-box ring while that input is focused. The `id="pin"`
+  on `InputOTP` is forwarded to the real `<input>`, which is what the
+  `<Label htmlFor="pin">` resolves to.
+- **Sizing:** `PinPad` keys pass `size={null}` to `Button` so its
+  `pointer-coarse:h-11` / `size-11` and `[&_svg]:size-4` defaults don't apply;
+  keys are 56 px circles, 48 px under `[@media(max-height:700px)]`. OTP slots
+  add `first:rounded-xl last:rounded-xl` locally; the shared `InputOTPSlot`
+  keeps its joined corners for `ConfirmDialog`. Slot borders use
+  `border-muted-foreground/80` (≥3:1 on `--background` in light and dark).
+- **Overlay fit:** `DashboardLockOverlay` centres its card with `sm:my-auto`
+  on the child, never `justify-center` on the scrolling parent (that pushed
+  the top of a tall card out of reach). `AuthCardShell`'s overlay variant has
+  no height cap on phones (it fills the screen) and on `sm+` is capped to the
+  viewport minus the overlay's padding; its phone-only logo hides under
+  `[@media(max-height:700px)]` so the PIN screen and keypad fit at 360×640.
+  The page variant keeps `max-h-[85dvh]`.
+- **Profile picker (`user-selection.tsx`):** avatar accents come from
+  `avatarAccentFor(user.id)` in `lib/utils/recent-user-display.ts`, used by
+  the picker and `PinEntry`, so a colour follows the person, not the list
+  position (recent users are newest-first and reorder on every sign-in).
+  Duplicate first names get the last initial (`pickerDisplayNames`). The
+  remove ✕ reveals on hover with a fine pointer; on a coarse pointer it is
+  `display:none` until "Manage" is on, then 44 px. While managing, tiles are
+  disabled so a tap can't sign in. 0 users lay out like 1 so "Someone else"
+  stays centred. The muted store line reads `useOptionalStore()` (the picker
+  also renders outside `StoreProvider` in tests); the app has no separate
+  branch entity, so it shows the store's `name` and `location`.
+- **Lock action:** `useAccountActions` has a `lock` action above "Switch
+  Account" that calls `useAutoLockStore.lock()`, the same as `useLockShortcut`
+  (Ctrl/⌘+L). The desktop dropdown shows the shortcut; the touch drawer and
+  mobile More drawer do not.
+
+## Owner PIN reset from the lock screen (2026-12-29)
+
+"Forgot PIN?" in `components/auth/pin-entry.tsx` opens `PinResetDialog`
+(`components/auth/pin-reset-dialog.tsx`) when the selected profile's role is
+`store_owner` (`canResetOwnPin()`); every other role keeps the "ask an admin"
+help dialog. The button stays enabled during a PIN lockout. The logic lives in
+`lib/hooks/use-pin-reset.ts` and `lib/api/pin-reset.ts`, not in
+`auth-context.tsx` / `auth-login.ts`, which are near the 350-line limit.
+
+- **Only the PIN changes.** `resetPinWithPassword()` uses plain `fetch`
+  (`postWithToken()` in `lib/api/throwaway-token.ts`), not `apiClient`:
+  `/login` for a throwaway token, `/profile/set-pin` with it, then
+  `revokeThrowawayToken()` in a `finally`, started in the background so the
+  result returns as soon as the PIN is saved instead of waiting up to 2 x 15 s
+  for `/logout` (DEC-089). The device's stored token, cloud link,
+  active store and local data are never touched, and the password never
+  reaches `apiClient`'s request log or any storage. No `device_id` is sent; see
+  laravel-server/AGENTS.md, "`POST /profile/set-pin`" (sending the till's id
+  would let `/logout` end the till's grace token; the possible new-device
+  email is kept, DEC-087). A failed `/logout` (network or non-2xx other than
+  401) is retried once, then logged with `logCrash` (area `pin-reset`, no
+  token or password); the reset itself still counts as done.
+- **The account must be the profile.** If the signed-in id differs from the
+  profile's id, nothing is saved, the token is logged out and the dialog says
+  "That login isn't for [first name]".
+- **Server first, then this device.** After the server saves,
+  `mirrorServerResetPin()` writes the new hash for that one user with a raw
+  `UPDATE`, not `update()`: the server has bumped `_version`, so a queued push
+  at the old version would come back as a `version_conflict`. If the local
+  write fails, the next pull brings the server's hash down, and `login()`'s
+  PIN-mismatch recovery sync does that straight away on a cloud-linked device.
+- **Counters.** Wrong passwords use the login-lockout store under the key
+  `pin-reset:<user id>`, separate from the PIN counter (keyed by username). A
+  successful reset clears both, logs `PIN_RESET` (no PIN, no password) and
+  signs the owner in with the new PIN through the normal `login()`.
+- **Offline** (or the request cannot reach the server) the dialog says
+  "Connect to the internet to reset your PIN." Normal PIN unlock stays offline.
+
+Pinned by `__tests__/owner-pin-reset.test.tsx` (hook, real SQLite, fetch
+mocked) and `__tests__/owner-pin-reset-entry.test.tsx` (lock-screen entry).
+
 ## A clickable `MetricCard` is a button (2026-10-13)
 
 `MetricCard` renders a `Card` (a div), so an `onClick` alone left every
@@ -3371,9 +3567,19 @@ unfocusable div. Pinned by `__tests__/metric-card-keyboard.test.tsx`. Do the
 same for any other card-shaped shortcut rather than re-adding a bare
 `onClick` div.
 
+## Dashboard Recent activity, Finish setting up and the daily tip (2026-12-29)
+
+Three self-contained cards, each taking only `className` (and `onActivityClick` for activity), so the page decides placement (DEC-043):
+
+- **`DashboardActivityCard`** (`components/dashboard/dashboard-activity-card.tsx`, data from `useDashboardActivityFeed()`): reads the same `queryKeys.dashboard.overview(viewerId)` query as `useDashboardOverview`, so there is no second load, with the same rule (`viewerId` is the user unless they have `view_activity_log`; the query waits for a user so it never runs store-wide by accident). Rows are grouped by the device's local day: `TODAY`, `YESTERDAY`, then `SUN 27 DEC` (year added outside the current one). `describeDashboardActivity()` (`lib/utils/dashboard-activity-display.ts`) says what happened: "Sale: Viva Omo 180g ×2 and 2 more", "Return: …", "Purchase order to <supplier>", "New product: …", then method or status and who. It never falls back to an id, transaction or PO number. Tone: `out` (minus sign, red) only for refunds and expenses; `pending` (grey) for an order not fully received; a new product has no amount, its price is the second line. The first line's name and quantity come from `SALE_FIRST_LINE_NAME_SQL` / `SALE_FIRST_LINE_QTY_SQL` (`sale-line-summary-sql.ts`, root product lines before services); returns name their first `return_items` line and say the original sale's method ("Cash refund"), because how a refund was paid is not stored yet (DEC-040). At most 10 rows.
+- **`DashboardSetupCard`** (`dashboard-setup-card.tsx`, `useDashboardSetup()`, rules in `buildSetupRows()` in `lib/utils/dashboard-setup.ts`): rows Business info (`getBusinessProfileCompleteness`, opens `StoreProfileChecklistDialog`), Expiry dates (`missingExpiryCount` from `useStockBatchStats`, opens `?status=missing_expiry`; left out when the store's `expiry_warning` is 0, and a "Goods don't expire? Turn off expiry warnings" link under it opens `/settings/stock-alerts`, DEC-071) and Install DumosRx (hidden under Tauri or a standalone PWA; the action is `buildGetTheAppAlert`'s). Setup rows need `manage_store_settings`. Admin rows (`manage_staff`, moved from the deleted Action Center, DEC-065): Store profile when there is none (to `/settings/business-info`; Business info stays out then), Cloud account when not signed in (`/settings/cloud`), Staff accounts when `getStaffCount()` has loaded as 0 (`/settings/staff`), and Home screen widget (`useWidgetPinPrompt`: Android app only, signed in, the tap pins the widget and dismisses it for good under `dumos_widget_prompt_dismissed`). The ✕ hides these too. The trial row comes first, only in the trial's last 7 days and only with `manage_billing`. The ✕ stores `hiddenAt` per user in `drx_dashboard_setup_hidden` (`lib/utils/per-user-storage.ts`, an array of `{ userId, … }` entries, never an object keyed by id) and the card returns after `SETUP_HIDE_DAYS` (7) days if anything is unfinished. A trial whose last week starts after the card was hidden shows again; hiding during that week hides it.
+- **`DidYouKnowCard`** (`did-you-know-card.tsx`, `useDailyTip()`): one tip a day, `dailyTipIndex()` = (local day number + a hash of the user id + Next tip offset) mod the visible tips, so the tip changes every day and stays put all day. Offset and the hidden day live per user in `drx_dashboard_tip`; the ✕ hides tips until the next local day. Tips go through `selectVisibleDidYouKnowTips` (permission and `pharmacyOnly`), and plan-locked tips are skipped unless the user has `manage_billing`, who sees the badge and "View upgrade plans". No auto-rotate. Every tip description is at most 120 characters (`__tests__/did-you-know-card.test.tsx` checks the catalog).
+
+Covered by `__tests__/dashboard-activity-card.test.tsx`, `__tests__/dashboard-setup-card.test.tsx` and `__tests__/did-you-know-card.test.tsx`; the placement (right column under the tip on desktop, last on phones) by `__tests__/dashboard-redesign.test.tsx`.
+
 ## Dashboard Recent Activity "View All" opens the Activity Log (2026-11-19)
 
-`dashboard-recent-activity.tsx` links "View All" to `/activity-log`, not `/reports`. The two read the same scope: `use-dashboard-overview.ts` and `ActivityLogPage` both show everyone's entries with `view_activity_log` and only the viewer's own without it, and the page has no route guard, so the link is shown to everyone. Cashiers do not have Activity Log in their sidebar but land on their own entries, which is what their feed shows. The page takes no query parameters, so the link cannot preselect a filter. Covered by `__tests__/dashboard-recent-activity-view-all.test.tsx`.
+`DashboardActivityCard` (`components/dashboard/dashboard-activity-card.tsx`; the old `dashboard-recent-activity.tsx` was deleted 2026-12-29) links "View all" to `/activity-log`, not `/reports`. The two read the same scope: `use-dashboard-activity-feed.ts` and `ActivityLogPage` both show everyone's entries with `view_activity_log` and only the viewer's own without it, and the page has no route guard, so the link is shown to everyone. Cashiers do not have Activity Log in their sidebar but land on their own entries, which is what their feed shows. The page takes no query parameters, so the link cannot preselect a filter. Covered by `__tests__/dashboard-activity-card.test.tsx` ("sends View all to the Activity Log"). `use-dashboard-overview.ts` now only holds the opened activity row.
 
 ## A toast with its own duration uses `toastTiming()` (2026-11-13, A-360)
 
@@ -4674,6 +4880,77 @@ than on history.
   A product with no stock and no open order is already functionally
   "deactivated" by having nothing to sell; the delete is what removes the
   row from the picker.
+
+  **Shared expiry and stock attention definition (A-521, DEC-039, A-574, DEC-090).**
+  One rule decides expired, sellable and on hand everywhere: a batch is
+  sellable through its stored expiry date and expired from the next local
+  calendar day. It lives in `lib/utils/batch-expiry.ts`:
+  `sellableThroughSql(column)` (no date, or `date(column) >= today`),
+  `expiredSql(column)` (`date(column) < today`), and for TS
+  `isBatchSellable(expiry, today?)`, `isBatchExpired(expiry, today?)` and
+  `daysUntilExpiry(expiry, today?)` (calendar days; `0` is "Expires today").
+  `localDay(offset)` / `localDayLiteral(offset)` are the one "today", the
+  device-local date (same as `getLocalTodayDate()`), never SQLite's UTC
+  `date('now')`. `lib/db/queries/stock-attention-sql.ts` builds on it:
+  `expiredBatchSql(alias)` (active, `quantity > 0`, expired),
+  `expiringBatchSql(alias, days)` (same, today through today plus `days`),
+  `missingExpiryBatchSql(alias)` (active, `quantity > 0`, no date) and
+  `dispensableQuantitySql(alias)` (the on-hand rule). The sale path's FEFO
+  picks (`getBatchesForProduct`, `getAllActiveBatchesForProduct`,
+  `getAnyActiveBatchForProduct`, `mostRecentBatch` in
+  `inventory-sale-stock.ts`), POS stock (`getProductsWithStock`), transfers
+  (source batches and the product picker), add-on stock, the low-stock alert
+  and report, the near-expiry report, the expiry-velocity and dead-stock
+  insights, the sibling-branch excess cue, the import preview's "already
+  expired", the product status and the batch lists (batch history, Needs
+  attention, Analytics expiring soon, product stock info) all use it. So on
+  its expiry day a batch is on hand, sold first by FEFO, counted "expiring"
+  and shown "Expires today"; at local midnight it flips to expired and the
+  sale is blocked, with no override (a store-level policy is only an Idea in
+  `docs/FEATURE_ROADMAP_SPEC.md`). Month-only imports stay stored as the 1st
+  of the month on purpose (DEC-090). Tests run the boundary in Africa/Lagos,
+  America/New_York and Pacific/Auckland (`__tests__/batch-expiry.test.ts`,
+  `__tests__/expiry-day-sellable.test.ts`). The literal
+  is generated, never user input. `getStockBatchStats()` (batch counts for
+  Stock overview, Finish setting up and the assistant),
+  `getExpiringBatches()` (the inventory page's Needs attention list: expired
+  plus expiring batches, so its length equals `expired_count +
+  expiring_soon_count`), the catalog's `missing_expiry_batches` and
+  `getStockAttention()` all build on them. Both stats queries default the
+  window to `DEFAULT_EXPIRY_WARNING_DAYS` (90, the schema default), so an
+  omitted argument never narrows the window below what a caption promises.
+  The attention key carries the local day from `useLocalDay()`
+  (`lib/hooks/use-local-day.ts`), so the counts move at local midnight with
+  no sale or sync.
+  `getStockAttention(expiryDays)` (`lib/db/queries/stock-attention.ts`,
+  hook `useStockAttention()`, key `queryKeys.stockBatches.attention`) is
+  what the dashboard's Needs attention and the sidebar read. It returns
+  **products** per row (`expired`, `expiring`, `outOfStock`, `lowStock`,
+  each `{ id, name }[]` sorted by name), plus `expired.batchCount` /
+  `expired.value` and `expiring.batchCount` / `expiring.nearestExpiry` for
+  the row text. Out and low only cover products in `recentlySoldSql()`
+  (distinct `sale_items.product_id` of non-deleted sales in the last 30
+  days, through `idx_sales_store_id_created_at` and `idx_sale_items_sale_id`,
+  pinned by an `EXPLAIN QUERY PLAN` test), tracked, with `reorder_level >
+  0`; out is on hand `<= 0`, low is `0 < on hand <= reorder_level`.
+  `lowStock.unsoldCount` is the number of tracked, `reorder_level > 0`
+  products that are low by that same rule but not in `recentlySoldSql()`
+  (the row's columns are `tracked` and `sold`; DEC-084).
+  `stockAttentionIds()` turns the result into sets that `matchesCatalogStatus`
+  reads for `expired`, `expiring_soon`, `sold_out_of_stock` and
+  `sold_low_stock` (deep-link with `/inventory/catalog?status=<status>`), so
+  each count equals its list. The catalog's own `low_stock` and
+  `out_of_stock` filters are unchanged and still show every product.
+  `attentionBadgeCount()` (expired + out of stock) is the sidebar Inventory
+  badge, shown uncapped and only to users holding one of
+  `STOCK_ATTENTION_PERMISSIONS`, the same rule as the dashboard's stock rows,
+  so it never shows a number the user can't open (2026-12-29).
+  `useStockAttention(enabled = true)`: the sidebar and
+  `useDashboardAttention` pass `useHasPermission(STOCK_ATTENTION_PERMISSIONS)`,
+  so for anyone without one of them the store-wide read never runs (it would
+  otherwise rerun on every sale and sync and be thrown away). The catalog
+  (`product-database.tsx`) keeps the default. Coverage:
+  `__tests__/stock-attention.test.ts`, `__tests__/dashboard-sidebar-inventory-badge.test.tsx`.
 
   **Three places compute "inventory/stock value", and they must agree.**
   `getStockBatchStats()` (dashboard "Inventory Value"), `fetchStockBatchReportData()`
@@ -6001,13 +6278,17 @@ expenses). `DayPage` (`components/reports/daily-close/day-page.tsx`) replaces
 `DailyCloseReport`, its header banner (Backup / Cloud Sync buttons) and the
 metric cards: nine tappable numbers computed with `salePaymentParts`
 (`lib/utils/sale-payment-parts.ts`, the JS twin of the SQL share: change comes
-off the cash splits, parts always add up to the sale). Profit there follows
+off the cash splits, parts always add up to the sale; `daySalesTotals` sums
+them for a day and is what the day page, My day and the dashboard read), plus
+"Sales after refunds" (`aggregatedTotals.total`, gross minus refunds) beside
+the gross "Total sales" headline. Profit there follows
 `view_financial_reports`. `SalesListModal` filters with `saleUsesMethod`, so
 "Cash" includes split sales. `getDailyCloseData(reportDate, storeType, userId?)`
 and `getCashExpensesForDate(reportDate, userId?)` take an optional staff id;
-`/my-day` (`components/reports/my-day/`) passes the signed-in user, is gated by
-`run_daily_close`, never shows profit, and shares a text summary through
-`WHATSAPP_SHARE_URL`. The sidebar and End of Day quick action send users
+`/my-day` (`components/reports/my-day/`) passes the signed-in user, opens with
+`process_sales` or `run_daily_close` (default `sales_staff` has only the first),
+never shows profit, and shares a text summary through
+`WHATSAPP_SHARE_URL`. The sidebar and the Daily close quick action send users
 without `view_reports` there.
 
 ### Daily Close lands on today (2026-12-15, round 4)
@@ -6019,6 +6300,291 @@ without `view_reports` there.
 bookmarked link follows the calendar) and every move is a `router.push`, so
 browser back/forward retrace the visits. Pinned by
 `__tests__/daily-close-landing.test.ts`.
+
+### Store-wide Daily close needs View reports (2026-12-29, A-573, DEC-085)
+
+Every Reports tab needs a key: All reports and Daily close need
+`view_reports`, Analytics needs `view_reports` or `manage_store_settings`.
+`resolveReportsTab` returns `daily_close` only with `view_reports`, and
+`defaultReportsTab` gives `reports`, then `analytics` for a branch manager, then
+`null`. On the page, a user without `view_reports` who asked for `daily_close`
+(or has no tab at all) and holds `process_sales` or `run_daily_close` is sent
+to `/my-day` with `router.replace`, keeping `day=`; with no tab and neither key
+the page shows "You don't have access to reports" (`EmptyState` in the house
+card). `DayClosesView` is not mounted for them, so `getDayCloseSummaries`,
+`getDailyCloseData` and the cash expense queries never run; its `day=` and
+`view=days` links and Print / Export menus sit inside it. This is a display gate
+on the device's own local data, not a security boundary: a user can still read
+the local SQLite on their own device, and what data a device holds is decided
+by the server's sync scoping. My day is unchanged. Pinned by
+`__tests__/reports-daily-close-access.test.tsx` and
+`__tests__/reports-tab-permission.test.tsx`.
+
+### Dashboard Today data and Daily close's Sales after refunds (2026-12-29)
+
+`useDashboardToday()` (`lib/hooks/use-dashboard-today.ts`) is the data for the
+dashboard's Today cards and is built on Daily close's own pieces, so its
+figures equal Daily close by construction: `useDailyCloseData(today, …)` for
+refunds, sales after refunds, profit (`totalProfit`, already after the day's
+returns, with sales of uncosted items left out; `uncostedProductCount` is the
+number of distinct products sold with no cost price) and the cash figures, and
+`daySalesTotals` for gross, sale count and the payment split. The split is
+gross: a split sale counts under each method, refunds never change it, and any
+method outside cash/transfer/card/credit goes to `other`, so the parts always
+add up to Sales today. `daySalesTotals` rounds `total` and each `byMethod`
+part to kobo with `roundMoney` and puts the leftover kobo on the largest part,
+so a ₦1,000 split a third / two thirds reads ₦333.33 + ₦666.67 and the parts
+still sum to the rounded total exactly (DEC-086). The CSV writes every money
+cell through `roundMoney`, so no cell carries more than 2 decimals; card and
+transfer account sub-lines are rounded only on output. Daily close's `aggregatedTotals` method buckets, which
+the CSV and the PDF print, are the same `daySalesTotals` figures (A-568, DEC-067),
+and its card/transfer account sub-lines come from `saleAccountParts`, which
+scales each split's account share the same way, so they add up to their
+method. `aggregatedTotals.total` and `.refunds` stay after/of refunds.
+Yesterday's full-day profit (`profit.yesterday`) is a second
+`useDailyCloseData(yesterday, false, staffId, showProfit, true)`: its
+`totalProfit` is Daily close's own rule, and with `showProfit` false nothing
+of it loads. With `showProfit` it is also the whole-day yesterday read (its
+sales read is the same query as `withItems: false`), so yesterday is read once.
+
+The Profit card's percentage (`profit.margin`, DEC-090) is
+`profitMargin(totalProfit, costedNetSales)` from `lib/utils/sale-line-profit.ts`:
+`costedNetSales` is `useDailyCloseData`'s gross − refunds − tax − sales of
+uncosted items, the same revenue base `profitIsKnown` checks and the profit
+line subtracts, so the percentage is over the money the profit was earned on.
+It is `null` (no line shown) when profit is unknown or that base is ≤ 0.
+`profitMarginLabel` reads "N% of net sales" when the day had refunds and
+"N% of sales" when it had none; the line carries `PROFIT_MARGIN_FORMULA` as a
+`title` and as screen-reader text. The Analytics Profit & loss tab
+(`profitKpis` in `components/analytics/tab-kpis.ts`) uses the same two helpers
+over `netSales − uncostedRevenue` (its `netSales` is already after VAT and
+refunds), so both say the same for the same period. The monthly P&L report's
+"Margin %" (`lib/db/queries/reports.ts`) and the assistant's finance answer
+were already net profit over revenue after refunds and VAT minus uncosted
+sales, so they are unchanged (they show "0%" rather than nothing on a zero base).
+
+"Cash expected in tills" is a different question, what should physically be
+in the drawer from the day's activity (DEC-072). `drawerCashForDay(sales,
+returns)` (`lib/utils/daily-close-drawer.ts`) returns three amounts:
+`cashReceived` (a cash sale's `total_amount + change_given`, i.e. the notes
+tendered; a split sale's cash splits as entered), `changeGiven` (every sale's
+`change_given`, whatever the method, since change is always handed back in
+cash) and `cashRefunds` (a cash sale's refund in full, a split sale's refund
+times `salePaymentParts(...).cash` share). `buildNetCashBreakdown()` turns them,
+with `getCashExpensesForDate()` and drawer-paid spot sourcing, into the lines
+"Cash received from customers", "Change given back in cash", "Cash refunded on
+returns", "Cash expenses paid out" and (when any) "Spot-sourced stock
+purchased"; `netCashExpected` is their sum, so it can be negative. Change
+larger than the cash part (cash 100 + transfer 1,100 on a ₦1,000 sale, ₦200
+change) is −₦100 for the drawer; before DEC-072 it counted ₦0. The POS writer
+only stores change on cash and mixed sales, but any `change_given` on another
+method is taken off too. The Daily close page, My day (and its WhatsApp note),
+`useDashboardToday().cash.expected`, the CSV and the PDF all read this one
+breakdown. The two paid-out lines carry `paidOut: true`, and
+`cashPaidOut(breakdown)` (`lib/utils/daily-close-breakdown.ts`) sums them, so
+`useDashboardToday().cash.paidOut` (the staff Cash taken card's "₦X paid out")
+is exactly what Cash expected deducts as paid out: cash expenses plus
+spot-sourced stock paid from the drawer (DEC-084). My day's own "Paid out" tile
+still shows `cashExpenses` only (`components/reports/my-day/my-day-view.tsx`);
+switching it to `cashPaidOut(netCashBreakdown)` is the open follow-up. The CSV and the PDF are built from `dailyCloseReportSections()`
+(`lib/utils/daily-close-report-sections.ts`): Sales (Total sales before
+refunds, Refunds, Sales after refunds), How customers paid (before refunds,
+the screen's labels and order, with `METHOD_TOTALS_NOTE`), Cash expected in
+tills (the breakdown lines then the total, with the opening-float note) and,
+with `view_financial_reports`, Profit. Every section's lines subtract to its
+total. Pinned by `__tests__/daily-close-cash-expected.test.tsx` (screen = CSV =
+PDF, My day = Daily close) and `__tests__/daily-close-split-algorithms.test.ts`.
+"Same time yesterday" is `getDailyCloseData(yesterday, …, { until })` with
+`until` one day before now, floored to the minute so the query key changes at
+most once a minute; the whole of yesterday is the same call without `until`
+(only without `showProfit`; with it the profit read above serves).
+Both pass `withItems: false`, which skips the two item reads (and the
+`dailyClose.data` key carries `items`/`sales` and the `until` so the variants
+never share a cache slot). Day bounds are the shop's local midnight, not UTC.
+
+Scope follows the rule that sends people from Daily close to My day: without
+`view_reports` every read is the user's own (`staffId`), so no store-wide
+sales, expense or profit read runs at all; refunds are counted by the sale's
+cashier, not by who processed the refund, as in My day. Profit loads (items
+read, `profit` non-null) only with `view_financial_reports` and store scope.
+Pinned by `__tests__/dashboard-today.test.tsx`; the `(store_id,
+transaction_date)` index behind these reads is pinned in
+`__tests__/schema-indexes.test.ts` (see `docs/LOCAL_DB_INDEXES.md`).
+`getDailyCloseData`'s four reads go out together in one `Promise.all`, as in
+`getCurrentMonthRevenue`.
+
+### Dashboard page: Today cards, Needs attention, Quick actions, staff view (2026-12-29)
+
+`DashboardOverview` (`components/dashboard/dashboard-overview.tsx`) is one page
+with permission checks, not two dashboards. `useDashboardToday().scope` picks
+the shape: `store` (has `view_reports`) renders `StoreTodayCards`, Needs
+attention, Quick actions and the three slots below; `own` renders
+`OwnTodayCards` (Your sales today, Cash taken with what was paid out, i.e.
+`cashPaidOut` of the Cash expected breakdown), the
+`DailyCloseCard` to `/my-day` (only with `process_sales` or `run_daily_close`),
+a "To do" list and `OwnSalesToday` (reads the same `dailyClose.data(today,
+user, false)` key as the hook, so no extra query; phones show four, then "See
+all N" to `/my-day`). Quick actions show in `own` scope only for someone with a
+stock right (`STOCK_ATTENTION_PERMISSIONS`), so default sales staff match the
+staff mockup.
+
+- **No full-page spinner.** `app/(dashboard)/dashboard/page.tsx` renders the
+  page as soon as it hydrates and every card shows its own skeleton until its
+  number arrives. Live updates come from the existing table invalidation (local
+  writes and one predicate invalidation per sync pull); `LiveClock` keeps its
+  own state in the header, so its tick does not re-render this page.
+  **Local midnight.** `useLocalDay()` (`lib/hooks/use-local-day.ts`) holds
+  today's local date and changes it from one `setTimeout` to the next local
+  midnight plus `visibilitychange`/`focus` (a device that slept through
+  midnight catches up when shown); it re-renders only when the date changes.
+  `useDashboardToday` takes `today` from it, so `DashboardOverview` and its
+  children (Own sales, Branches today, activity) re-render with the new day;
+  `useStockAttention` and `usePayablesDue` call it themselves and put the day
+  in their keys (`stockBatches.attention(days, day)`,
+  `payables.dueSummary(viewerId, day)`), so the sidebar badge and the bell
+  move too. Pinned by `__tests__/use-local-day.test.tsx` and the midnight
+  cases in `dashboard-today`, `dashboard-sidebar-inventory-badge` and
+  `dashboard-needs-attention-payables`.
+- **Today cards** (`store-today-cards.tsx`, `today-stat-card.tsx`,
+  `payment-split-card.tsx`). Sales today is gross with "₦X ahead of/behind
+  yesterday" (same time yesterday) and "N sales · ₦X refunded" or "· ₦X
+  average"; before the first sale it shows ₦0 and "Yesterday: ₦…". Profit
+  today and Stock value exist only when `today.profit` is non-null
+  (`view_financial_reports`), never as locked cards. Profit says "Leaves out N
+  items with no cost price"; before the first sale it says "Yesterday: ₦…"
+  from `today.profit.yesterday` (null when yesterday had no sales or its profit
+  is not known, and then the usual lines show). Stock value uses `formatCompactCurrency`
+  (`lib/utils.ts`, "₦18.1m" from a million up) and opens
+  `/reports?tab=reports&report=stock_batches`; the others open
+  `/reports?tab=daily_close`. How customers paid is one bar with fixed colours
+  (cash blue, transfer teal, card violet, credit amber, other slate), skips ₦0
+  methods, and shows on phones too (DEC-071). Before today's first sale it
+  shows yesterday's full-day split (`today.yesterdayPayments`, from
+  `daySalesTotals` over the hook's existing whole-day yesterday query, so no
+  extra read) under a "Yesterday" tag, with "How customers paid yesterday" as
+  its link name; with no sales yesterday either it shows an empty bar, Cash,
+  Transfer, Card and On credit at ₦0 and "Fills in after your first sale".
+  A skeleton shows until yesterday's query has loaded. The decoration bars
+  are `aria-hidden`, kept clear of the label and number, left off the small
+  phone cards and dropped from ₦1,000,000 up.
+- **Needs attention** (`dashboard-needs-attention.tsx`, data in
+  `lib/hooks/use-dashboard-attention.ts`) replaced the Action Center. Rows,
+  most urgent first and only when the count is above 0: an expired paid plan,
+  oversold (`getOversoldAlerts`, "sold out" or "oversold" by
+  `allow_sale_without_stock`, to `?status=out_of_stock`), expired
+  stock, supplier payments overdue (red, to `/procurement?status=overdue`),
+  online orders to pack (`usePendingOnlineOrdersQuery`, so the same
+  `process_sales` + `online_store_enabled` + auth-token gate, and hidden
+  offline), out of stock among items sold in the last 30 days, supplier
+  payments due within 3 days (amber, to `/procurement?status=due-soon`),
+  a paid plan ending within 7 days (or a trial in its last 3 days when
+  Finish setting up is not showing it: no `manage_billing`, or the card was
+  hidden in the trial's last week; `buildTrialSetupRow` decides, rules in
+  `lib/utils/dashboard-plan-attention.ts`), units owed to customers
+  (`useOutstandingBackorders`, `?status=stock_owed`), and stock expiring
+  within the shop's warning period, then running low. Plan, oversold and owed
+  rows need `manage_staff` and the store scope; their queries do not run
+  otherwise. Renew goes to Billing with `manage_billing`, else to the account
+  manager. Supplier payment rows (DEC-084) read `usePayablesDue(viewerId,
+  enabled)` (`getPayablesDueSummary`, local SQLite only) with "₦X outstanding
+  past its due date." / "₦X outstanding." via `formatCurrency`. They need
+  `PROCUREMENT_PAGE_PERMISSIONS` (`manage_staff` or `manage_products`, the
+  same rule `RequireRole` applies to `/procurement`) and the plan's
+  `canUseProcurement`; otherwise the query does not run. `viewerId` comes from
+  `usePurchaseOrderViewerId()` (`lib/hooks/use-purchase-orders.ts`), the hook
+  the Orders list uses, so someone without `view_activity_log`,
+  `manage_purchase_orders` or `receive_purchase_orders` is counted only their
+  own orders, as the list shows them; both sides classify orders with
+  `getPayableDueState`, and the list's tab filter is the exported
+  `matchesPurchaseOrderTab`. The notification bell still calls
+  `usePayablesDue()` store-wide through `buildPayableAlerts`. Stock counts are product
+  counts from `useStockAttention()`, so they equal the catalog lists each row
+  opens (`?status=expired|sold_out_of_stock|expiring_soon|sold_low_stock`).
+  Stock rows need one of `STOCK_ATTENTION_PERMISSIONS`; the expired cost figure
+  needs `view_cost_fields`. The expiring row's second line is "First:
+  <product> on DD/MM/YYYY." from `getStockAttention().expiring.nearestProduct`
+  (the first product by name when several share the nearest date) and
+  `nearestExpiry`, built by `expiringFirstLine` (`lib/utils/needs-attention-text.ts`).
+  The running low row's second line adds "Plus N more below reorder level not
+  sold in 30 days." when `getStockAttention().lowStock.unsoldCount` is above
+  0: tracked products with `reorder_level > 0` whose dispensable on-hand is
+  above 0 and at or under it but that were not sold in 30 days (the same CTE
+  and on-hand rule, no second query). The row still shows only when its own
+  sold count is above 0, and still has one action: a nested "See all low
+  stock" link would put a link inside the row link, and catalog
+  `?status=low_stock` also lists out of stock and untracked-reorder items, so
+  it is not a list of those N.
+  In `own` scope the card is "To do": online orders
+  and the store's parked sales (`hold_sales`; `/pos?action=held` opens the held
+  sales dialog), hidden when empty. Each row is one link or button: an outline
+  button look on desktop, a chevron on phones, three rows then "Show N more".
+- **Quick actions** (`dashboard-quick-actions.tsx`): Scan (`process_sales`),
+  Add stock (`manage_purchase_orders`/`receive_purchase_orders`), Daily close
+  (`view_reports` to the store page, else `/my-day`), Reorder
+  (`manage_purchase_orders`), Add expense (`record_expenses`), Reports
+  (`view_reports`). Three per row on every screen.
+- **Layout** (`data-slot` attributes in the composition). From `lg`, the left
+  column is Needs attention then `recent-activity`
+  (`DashboardRecentActivitySlot`); the right column is Quick actions, `tip`
+  (`DidYouKnowCard`), `branches-today` (`DashboardBranchesToday`) and
+  `finish-setup` (`DashboardSetupCard`), in that order.
+  Below `lg` the columns use `display: contents` and `order-*` stacks them as
+  Needs attention, Quick actions, tip, Branches today, Recent activity,
+  Finish setting up (last on phones, `order-6`, DEC-071).
+  Slots that can render nothing carry `empty:hidden` so no gap is left.
+- **No Action Center** (deleted, DEC-065). Its items live in Needs attention
+  (plan, oversold, owed, supplier payments) and Finish setting up (store
+  profile, cloud account, staff, widget); supplier payments are also in the
+  notification bell, unsent
+  changes on the sync button. `AlertItem` (`lib/hooks/alert-item.ts`) is
+  still the shape `buildGetTheAppAlert` and `buildPayableAlerts` return.
+- `getDashboardOverviewData` no longer reads today's or yesterday's totals or
+  the category count; it returns only the activity feed.
+
+Pinned by `__tests__/dashboard-redesign.test.tsx` (permission matrix incl.
+which queries a cashier never runs, row order and offline hiding, payment
+split sum, empty shop and its ₦0 chips, yesterday's split before the first
+sale, phone order, no spinner, no Action Center slot);
+the plan, oversold and owed rows by
+`__tests__/dashboard-needs-attention-account-rows.test.tsx`; supplier payments
+(counts and totals equal `getPurchaseOrders(viewerId)` filtered by
+`matchesPurchaseOrderTab`, order, own-orders scope, no read for sales staff or
+without the plan feature) and the low stock footnote by
+`__tests__/dashboard-needs-attention-payables.test.tsx`.
+
+### Dashboard Branches today (2026-12-29, DEC-070)
+
+`DashboardBranchesToday` (`components/dashboard/dashboard-branches-today.tsx`)
+with `useBranchesToday()` (`lib/hooks/use-branches-today.ts`) and the pure
+row rules in `lib/utils/branches-today.ts`.
+
+- **Who sees it.** `canManageMultiStore && availableStores.length > 1 &&
+  hasPermission("view_reports")`, the header's multi-store test plus reports.
+  Otherwise it renders nothing and no request is made, so a one-branch shop
+  and a cashier who can switch between two branches never see it. The server
+  re-checks both (`laravel-server/AGENTS.md`, "`GET /dashboard/branches-today`").
+- **Figures.** Other branches come from `apiClient.getBranchesToday()`
+  (`fleet.branchesToday(userId)` key, refreshed every 5 minutes). This branch
+  comes from the local database (`dailyClose.data(today, undefined, false)`
+  through `daySalesTotals`), so it reads "N sales · up to now" and equals Sales
+  today. Rows are the store switcher's `availableStores` merged with the cloud
+  rows by id, so a branch the cloud didn't return says "Figures not available"
+  (or "Needs a connection" offline) without blanking the others. Amounts use
+  `formatCurrency(total, branch.currency)`; "Synced 20 minutes ago" carries the
+  absolute `dd/MM/yyyy HH:mm` in `title` and screen-reader text.
+- **More than four branches.** This branch first, then the top three by
+  number of sales (ties by total, then name), then "See all N branches", a
+  dialog listing every row.
+- **Total.** The header total shows only when every row has a figure and all
+  share one currency.
+- **Offline.** Each successful fetch is written to
+  `STORAGE_KEYS.dashboardBranchesToday` through `per-user-storage` (keyed by
+  user id) with its `fetchedAt`, and seeds the query as `initialData`. While
+  offline, not cloud-linked or after a failed fetch, the card keeps those
+  figures and says "Last updated DD/MM/YYYY HH:mm"; with nothing cached it says
+  "Needs a connection" rather than loading forever.
+
+Pinned by `__tests__/dashboard-branches-today.test.tsx`.
 
 ### Product names follow the till's capitalisation rule (2026-12-15, round 4)
 
@@ -6059,19 +6625,11 @@ listing transactions is where you ask "what was in that one?".
   single record, so their rows must not look clickable, and don't. The one
   column name is shared with the `sales` headers array so the two cannot
   drift.
-- **A dashboard metric card leads to where its figure is itemised.**
-  `StatCard.href` (`components/dashboard/dashboard-stats.tsx`) is optional:
-  with it the card becomes a `role="button"` that answers Enter and Space and
-  carries a focus ring, because `MetricCard` already does that work; without
-  it the card renders exactly as before, so a figure that is itemised nowhere
-  does not look clickable. Today's Sales, Orders Today and the two cashier
-  equivalents go to `/pos?tab=history`; Total Products to
-  `/inventory/catalog`; Inventory Value to `/inventory/overview`. No
-  permission gate: Inventory and Point of Sale are both ungated in the
-  sidebar, so a card cannot reach a screen its viewer could not already open —
-  **check that again before adding an href to a gated destination**, since a
-  reachable page whose data call 403s is the trap root `AGENTS.md` §9
-  describes.
+- **A dashboard card leads to where its figure is itemised.** The Today cards
+  are links (see "Dashboard page: Today cards, Needs attention, Quick actions,
+  staff view"). **Check the viewer can open a destination before linking a
+  card to a gated page**, since a reachable page whose data call 403s is the
+  trap root `AGENTS.md` §9 describes.
 - **`TransactionDetailsDialog` is mounted only while a sale is selected**, not
   unconditionally with `open={!!selected}` the way Daily Close mounts it. It
   calls `useAuth()`, which throws outside `AuthProvider`, and two
@@ -6369,6 +6927,15 @@ the guard on every clean boot, so a *later*, unrelated chunk error in the
 same tab session still gets its own fresh one-time retry.
 
 ## UI conventions worth knowing before changing shared components
+
+- **Headings and numbers are Inter; money uses tabular numerals** (2026-12-29,
+  dashboard and settings redesign briefs: "no screen shows a serif font").
+  `app/globals.css` maps `--font-serif` to the Inter stack in `@theme inline`,
+  so the ~70 legacy `font-serif` headings and figures render Inter without
+  touching each call site, and `body` carries `tabular-nums` so every amount
+  lines up in columns. Montserrat (`--font-heading`) was loaded but never used
+  and is gone. New code drops `font-serif` instead of adding it; `web/` keeps
+  its own typography (see `.agents/AGENTS.md` §6).
 
 - **Scroll areas that hold fields leave room for the focus ring; fields never
   get `mx-`/`px-` nudges for it** (2026-12-10). `overflow-y-auto` forces
@@ -9225,7 +9792,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
   the grab handle, outside tap blocked; X and Esc still close.
 - A PO due date drives `getPayableDueState` (`lib/utils/payables.ts`): overdue
   once past, "due soon" within 3 days. Only unpaid, non-draft orders count. It
-  feeds the dashboard Action Center, the notification bell and an order badge.
+  feeds the notification bell and an order badge.
 
 ## Catalog actions, product form and camera (2026-11-17)
 
@@ -9445,7 +10012,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
 
 - **View mode** renders `ProfileCompletenessCard`, then one `BusinessProfileView` card ("Business profile": identity and logo, Contact, Registration & tax) whose last, tinted group is `StoreSettingsGroup` (`store-settings-group.tsx`, "Store settings": PCN premises licence for pharmacies, Loyalty program, Include retail items in suggestions for pharmacies), then `TaxCurrencySection` ("Tax & currency", pattern B) and `BusinessVerticalCard` ("Business type"). The contact-specialist card moved to Billing and the storefront card to Online store in the 2026-12-10 revamp. **Edit mode** renders only `BusinessProfileEditForm`, which edits the profile fields only.
 - **Registration number** is labelled "Business registration number" with the helper "Your company or business registration number, if you have one" and no placeholder, because the CAC wording is Nigeria-only and Cameroon stores exist. The column stays `registration_number`.
-- **Completeness** (`lib/business-profile-completeness.ts`) is the one count used by this page, the dashboard `StoreProfileChecklistDialog` and the Action Center `profile-incomplete` alert. It counts saved, trimmed values: name, logo, address, phone, email, business registration number (`registration_number`), TIN (`tax_number`), plus PCN licence (`pcn_license`) for pharmacies, giving 8 items for pharmacies and 7 otherwise. Callers pass `normalizeStoreType(store_type)`, so a store with no saved type counts as a pharmacy everywhere. The card hides at 100%. "Complete profile" and each "+ Add ..." link call `focusField(fieldId)`, which opens edit mode with that input `autoFocus`ed. `pcn` opens the inline PCN editor instead. The checklist dialog rows link to `/settings/business-info#<fieldId>` from the same items.
+- **Completeness** (`lib/business-profile-completeness.ts`) is the one count used by this page, the dashboard `StoreProfileChecklistDialog` and the Finish setting up Business info row. It counts saved, trimmed values: name, logo, address, phone, email, business registration number (`registration_number`), TIN (`tax_number`), plus PCN licence (`pcn_license`) for pharmacies, giving 8 items for pharmacies and 7 otherwise. Callers pass `normalizeStoreType(store_type)`, so a store with no saved type counts as a pharmacy everywhere. The card hides at 100%. "Complete profile" and each "+ Add ..." link call `focusField(fieldId)`, which opens edit mode with that input `autoFocus`ed. `pcn` opens the inline PCN editor instead. The checklist dialog rows link to `/settings/business-info#<fieldId>` from the same items.
 - **Deep links:** a URL hash naming a profile field id (`store-name`, `address`, `phone`, `email`, `registration-number`, `tax-number`, `business-logo`) opens edit mode, and `#pcn` opens the PCN editor inside the Business profile card. The hash is read with `useSyncExternalStore` so SSR renders view mode.
 - **Saving:** "Save changes" still calls `handleSaveProfile` (same full payload) inside `withRestriction`, and it leaves edit mode only if the save ran. Save is disabled while the business name is blank. Cancel with edits (`isDirty` compares the six text fields to `storeProfile`) opens `DiscardChangesDialog`, an AlertDialog. Logo upload and remove still write at once through `handleLogoUpload`/`handleRemoveLogo`, which the form's helper text states.
 - **Leaving with unsaved edits:** while editing with changes the editor registers through `useUnsavedEdit`, so a reload or tab close gets the browser's `beforeunload` prompt and `UnsavedEditsGuard` (mounted in `DashboardLayout`) asks before a same-origin link or browser Back. `settings-client.tsx` wraps the header back button and the settings tab rail (`Tabs onValueChange`) in `leaveSafely`, which opens `DiscardChangesDialog` when `hasUnsavedEdits()`; Discard calls `discardAllUnsavedEdits()` and `resetToSaved()` and then navigates. Not guarded: programmatic navigation started elsewhere (idle auto-lock, logout, session expiry, a forced PWA reload after a deploy).

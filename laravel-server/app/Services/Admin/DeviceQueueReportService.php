@@ -15,9 +15,9 @@ class DeviceQueueReportService
 {
     use ResolvesDeviceLabels;
 
-    /** Stored per device. The true count is kept separately, so the cap
-     *  bounds the payload without ever understating the problem. */
     private const MAX_STORED_ITEMS = 50;
+
+    private const MAX_STUCK_COUNT = 1_000_000;
 
     private const KNOWN_REASONS = [
         'forbidden',
@@ -63,17 +63,25 @@ class DeviceQueueReportService
                 'queue_depth' => $depth,
                 'oldest_queued_seconds' => $this->nonNegativeIntOrNull($report['oldest_queued_seconds'] ?? null),
                 'delivered_ages' => $this->deliveredAges($report['delivered_ages'] ?? null),
-                'stuck_count' => count($stuck),
+                'stuck_count' => max(count($stuck), min(self::MAX_STUCK_COUNT, $this->nonNegativeIntOrNull($report['stuck_count'] ?? null) ?? 0)),
                 'stuck_items' => $items,
                 'reported_at' => now(),
             ],
         );
     }
 
+    public function forget(string $storeId, string $deviceId): int
+    {
+        return DeviceQueueReport::where('store_id', $storeId)
+            ->where('device_id', $deviceId)
+            ->delete();
+    }
+
     public function forStore(string $storeId): array
     {
         $reports = DeviceQueueReport::where('store_id', $storeId)
             ->orderByDesc('stuck_count')
+            ->orderByDesc('reported_at')
             ->limit(50)
             ->get();
 
@@ -84,6 +92,7 @@ class DeviceQueueReportService
 
         $devices = $reports->map(fn (DeviceQueueReport $report) => [
             'device_id' => $report->device_id,
+            'user_id' => $report->user_id,
             'device_label' => $labels[$report->device_id] ?? null,
             'app_version' => $appVersions[$report->device_id] ?? null,
             'build_sha' => $buildShas[$report->device_id] ?? null,

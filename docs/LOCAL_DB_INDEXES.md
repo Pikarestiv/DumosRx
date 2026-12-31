@@ -1,6 +1,6 @@
 # Local SQLite indexes
 
-> Verified against `client/lib/db/schema-migrations.ts`: `2026-12-01` (`19` `READ_PATH_INDEXES`)
+> Verified against `client/lib/db/schema-migrations.ts`: `2026-12-29` (`31` `READ_PATH_INDEXES`, plus the two `nafdac_catalog` indexes created with that table)
 
 Every index on the client's local database is declared in one place:
 `READ_PATH_INDEXES` in `client/lib/db/schema-migrations.ts`, applied by
@@ -26,7 +26,7 @@ exactly the database that most needs the migration pass to succeed.
 after the column migrations, so declaring indexes only there gives both
 populations the same set with no ordering hazard. Each statement also goes
 through `tryRun`, so one index that cannot be built on an unusual legacy
-database does not take the other eighteen with it.
+database does not take the others with it.
 
 ## The indexes and what they serve
 
@@ -39,10 +39,18 @@ database does not take the other eighteen with it.
 | `idx_sales_customer_id` | `getCustomers()`'s per-customer sales join; `getCustomerTransactions()` |
 | `idx_sales_created_at` | `getFastMovers()`'s two period windows, which filter `created_at` with no store predicate |
 | `idx_sales_store_id_created_at` | `getRecentSales()` — store filter plus `ORDER BY created_at DESC` in one index |
+| `idx_sales_store_id_transaction_date` | `getDailyCloseData()`'s sales and sale-items reads (a store's day by `transaction_date`), which Daily close, My day and the dashboard's Today figures all use. Before it the planner seeked `idx_sales_store_id_created_at` on `store_id` alone and walked every sale in the store |
 | `idx_stock_movements_product_id` | `getProductHistory()` |
 | `idx_stock_movements_reference_id` | movement lookups by the sale / PO / return that produced them |
 | `idx_stock_movements_stock_batch_id` | per-batch movement ledger and receipt-reversal lookups |
-| `idx_stock_movements_store_id_created_at` | the dashboard movements feed in `reports.ts` |
+| `idx_stock_movements_store_id_created_at` | the dashboard movements feed in `dashboard-overview.ts` |
+| `idx_stock_movements_inventory_unit_id` | device (IMEI/serial) history: a unit's movements, and the sale-line device lookup in `sale-line-devices.ts` |
+| `idx_inventory_units_product_id`, `idx_inventory_units_stock_batch_id` | a product's or batch's tracked devices (`inventory-units-state.ts`) |
+| `idx_inventory_units_imei_1`, `idx_inventory_units_imei_2`, `idx_inventory_units_serial_number` | scan-to-find a device by IMEI or serial number |
+| `idx_inventory_units_source_unit_id` | a device's re-registered heirs (`inventory-units-timeline.ts`, `inventory-units-state.ts`) |
+| `idx_product_addons_parent`, `idx_product_addons_addon` | a dish's linked extras, and the dishes an extra belongs to (`product-addons.ts`) |
+| `idx_sale_items_parent_line` | an extra's sale line found from its dish's line |
+| `idx_return_items_sale_item` | a returned line's exact sale line (sale-time cost in Daily close, finance and BI returns) |
 | `idx_audit_logs_record_id` | `getProductHistory()`'s audit half |
 | `idx_audit_logs_store_id_created_at` | the activity log's paged `ORDER BY created_at` |
 | `idx_products_barcode` | the product-import barcode lookup on a device with no active store |

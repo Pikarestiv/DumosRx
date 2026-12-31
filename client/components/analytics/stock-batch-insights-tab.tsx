@@ -81,7 +81,7 @@ export function StockBatchInsightsTab({ kpis, restock, expiringSoon, salesByCate
                   key={`${row.Product}-${row.Batch}`}
                   title={displayName(String(row.Product))}
                   detail={`Batch ${row.Batch ?? "—"} · ${row.Qty} units · ${formatDateSafe(parseLocalDateOnly(String(row["Expiry Date"])), "dd/MM/yyyy", "")}`}
-                  chip={days < 0 ? "Expired" : `${days} day${days === 1 ? "" : "s"}`}
+                  chip={days < 0 ? "Expired" : days === 0 ? "Expires today" : `${days} day${days === 1 ? "" : "s"}`}
                   tone={days < 30 ? "bad" : "warn"}
                 />
               );

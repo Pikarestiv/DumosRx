@@ -86,7 +86,7 @@ export function BusinessIntelligenceDashboard({ branches, initialTab }: Business
         {canViewFinancialReports && (
           <TabsContent value="profit-loss" className="space-y-6 mt-0">
             <ProfitLossTab
-              kpis={profitKpis({ netSales: bi.netSales, grossProfit, expenses: bi.totalExpenses, netProfit }, money)}
+              kpis={profitKpis({ netSales: bi.netSales, refunds: bi.totalRefunds, uncostedRevenue: bi.uncostedRevenue, grossProfit, expenses: bi.totalExpenses, netProfit }, money)}
               grossSales={bi.grossSales}
               netSales={bi.netSales}
               totalCogs={bi.totalCogs}

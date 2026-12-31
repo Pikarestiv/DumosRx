@@ -1,11 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  ArchiveStoreDialog,
-  PurgeStoreDialog,
-} from "@/components/admin/stores/store-delete-dialogs";
+import { ArchiveStoreDialog } from "@/components/admin/stores/store-delete-dialogs";
 import { StoreRowActions } from "@/components/admin/stores/store-row-actions";
+import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import type { AdminStoreSummary } from "@/lib/types/admin";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
@@ -24,60 +22,15 @@ const noop = () => undefined;
 const rowActionHandlers = {
   handleImpersonate: noop,
   handleViewBilling: noop,
-  setSelectedStore: noop,
-  setIsSuspendDialogOpen: noop,
-  setIsTrialDialogOpen: noop,
-  setIsActivatePlanDialogOpen: noop,
+  handleOpenSuspend: noop,
+  handleOpenHelpSignIn: noop,
+  handleOpenChangePlan: noop,
   handleUnsuspend: noop,
   handleToggleDemo: noop,
   handleArchive: noop,
   handleRestore: noop,
   handlePurge: noop,
 };
-
-describe("PurgeStoreDialog typed confirmation", () => {
-  it("keeps the delete button disabled until the exact phrase is typed", () => {
-    const onConfirm = vi.fn();
-    render(
-      <PurgeStoreDialog store={store} onOpenChange={noop} onConfirm={onConfirm} isPending={false} />,
-    );
-
-    const button = screen.getByRole("button", { name: "Delete Forever" });
-    expect(button).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText(/type/i), { target: { value: "dumosrx" } });
-    expect(button).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText(/type/i), { target: { value: "DumosRx " } });
-    expect(button).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText(/type/i), { target: { value: "DumosRx" } });
-    expect(button).toBeEnabled();
-
-    fireEvent.click(button);
-    expect(onConfirm).toHaveBeenCalledWith("DumosRx");
-  });
-
-  it("clears the typed phrase when it is pointed at another store", () => {
-    const { rerender } = render(
-      <PurgeStoreDialog store={store} onOpenChange={noop} onConfirm={noop} isPending={false} />,
-    );
-
-    fireEvent.change(screen.getByLabelText(/type/i), { target: { value: "DumosRx" } });
-    expect(screen.getByRole("button", { name: "Delete Forever" })).toBeEnabled();
-
-    rerender(
-      <PurgeStoreDialog
-        store={{ ...store, id: "another-store-id" }}
-        onOpenChange={noop}
-        onConfirm={noop}
-        isPending={false}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "Delete Forever" })).toBeDisabled();
-  });
-});
 
 describe("ArchiveStoreDialog", () => {
   it("confirms with the optional internal reason", () => {
@@ -92,114 +45,62 @@ describe("ArchiveStoreDialog", () => {
     );
 
     fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: " duplicate " } });
-    fireEvent.click(screen.getByRole("button", { name: "Archive Store" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
     expect(onConfirm).toHaveBeenCalledWith("duplicate");
   });
 });
 
-describe("StoreRowActions destructive entries", () => {
-  const renderActions = (isSuperAdmin: boolean, overrides: Partial<AdminStoreSummary> = {}) =>
-    render(
+describe("Store page More menu", () => {
+  const renderActions = (role: string, overrides: Partial<AdminStoreSummary> = {}, surface: "list" | "detail" = "detail") => {
+    useAdminAuthStore.setState({ user: { id: "u1", email: "a@b.c", role, effective_permissions: [] } as never });
+    return render(
       <StoreRowActions
         store={{ ...store, ...overrides }}
-        isSuperAdmin={isSuperAdmin}
-        canGrantTrials={isSuperAdmin}
-        canImpersonate={isSuperAdmin}
-        canManageAccountStatus={isSuperAdmin}
+        surface={surface}
         pendingStoreId={null}
         router={{ push: vi.fn() } as unknown as AppRouterInstance}
         {...rowActionHandlers}
       />,
     );
-
-  const openMenu = async () => {
-    await userEvent.click(screen.getByRole("button", { name: /actions for/i }));
-    await screen.findByText("View Store Details");
   };
 
-  it("offers archive and permanent delete to a super admin", async () => {
-    renderActions(true);
+  const openMenu = async () => {
+    await userEvent.click(screen.getByRole("button", { name: /^More$|actions for/i }));
+    await screen.findByText("Activity log");
+  };
+
+  it("keeps Archive and Delete out of the store page menu even for a super admin, who still gets Billing history", async () => {
+    renderActions("super_admin");
     await openMenu();
 
-    expect(screen.getByText("Archive Store")).toBeInTheDocument();
-    expect(screen.getByText("Delete Permanently")).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Billing history" })).toBeInTheDocument();
   });
 
-  it("offers restore instead of archive for an archived store", async () => {
-    renderActions(true, { is_archived: true });
+  it("offers Bring back for an archived store", async () => {
+    renderActions("super_admin", { is_archived: true });
     await openMenu();
 
-    expect(screen.getByText("Restore Store")).toBeInTheDocument();
-    expect(screen.queryByText("Archive Store")).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Bring back" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
   });
 
-  it("hides both destructive entries from a non super admin", async () => {
-    renderActions(false);
+  it("hides Billing history from a non super admin", async () => {
+    renderActions("platform_admin");
     await openMenu();
 
-    expect(screen.queryByText("Archive Store")).not.toBeInTheDocument();
-    expect(screen.queryByText("Delete Permanently")).not.toBeInTheDocument();
-  });
-});
-
-describe("StoreRowActions trigger variants", () => {
-  const renderTrigger = (trigger?: "icon" | "labelled") =>
-    render(
-      <StoreRowActions
-        store={store}
-        isSuperAdmin
-        canGrantTrials
-        canImpersonate
-        canManageAccountStatus
-        pendingStoreId={null}
-        trigger={trigger}
-        router={{ push: vi.fn() } as unknown as AppRouterInstance}
-        {...rowActionHandlers}
-      />,
-    );
-
-  /** The store detail page needs a visible control, not a bare kebab, but it
-   * opens the same menu — so the label is the only difference. */
-  it("labels the trigger on request and keeps the same accessible name", () => {
-    renderTrigger("labelled");
-
-    expect(screen.getByRole("button", { name: /actions for/i }).textContent).toContain("Actions");
+    expect(screen.queryByRole("menuitem", { name: "Billing history" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
   });
 
-  it("stays a bare icon by default, as the fleet row needs", () => {
-    renderTrigger();
+  it("labels the store page trigger More and keeps the row trigger a bare icon named for the store", () => {
+    const { unmount } = renderActions("super_admin");
+    expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
+    unmount();
 
+    renderActions("super_admin", {}, "list");
     expect(screen.getByRole("button", { name: /actions for/i }).textContent).toBe("");
-  });
-
-  /** The detail page's own menu should not offer to navigate to the page it
-   * is already on. */
-  it("omits View Store Details when it is already on the store detail page", async () => {
-    render(
-      <StoreRowActions
-        store={store}
-        isSuperAdmin
-        canGrantTrials
-        canImpersonate
-        canManageAccountStatus
-        pendingStoreId={null}
-        trigger="labelled"
-        onStoreDetailPage
-        router={{ push: vi.fn() } as unknown as AppRouterInstance}
-        {...rowActionHandlers}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: /actions for/i }));
-    await screen.findByText("Archive Store");
-    expect(screen.queryByText("View Store Details")).not.toBeInTheDocument();
-  });
-
-  it("keeps View Store Details everywhere else", async () => {
-    renderTrigger("icon");
-
-    await userEvent.click(screen.getByRole("button", { name: /actions for/i }));
-    expect(await screen.findByText("View Store Details")).toBeInTheDocument();
   });
 });

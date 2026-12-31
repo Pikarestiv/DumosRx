@@ -58,7 +58,7 @@ class PullTenantScope
             'held_transactions' => $query->whereIn('store_id', $storeIds),
             'loyalty_transactions' => $query->whereIn('store_id', $storeIds),
             'customer_payments' => $query->whereIn('store_id', $storeIds),
-            'audit_logs' => $query->whereIn('store_id', $storeIds),
+            'audit_logs' => $query->whereIn('store_id', $storeIds)->withoutAdminOnlyActions(),
             'permission_groups' => $query->whereIn('store_id', $storeIds),
             default => $query->where('user_id', $ownerId),
         };

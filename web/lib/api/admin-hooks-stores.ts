@@ -6,70 +6,49 @@ import type {
   AdminSummary,
   AdminHealth,
   AdminErrors,
-  AdminProductsResponse,
   PaginatedResponse,
   AdminStoreSummary,
+  AdminStoreListMeta,
   RegisteredStoreSummary,
   AdminStoreBillingHistory,
   AdminStoreDetail,
   AdminStoreProfileUpdate,
 } from "@/lib/types/admin";
 
+import { storeListApiQuery, type StoreListFilters } from "@/lib/admin/store-list-filters";
+
 export * from "./admin-hooks-store-lifecycle";
 
 export const useAdminSummary = (options?: { enabled?: boolean }) => {
   return useQuery({
     queryKey: useScopedKey(["admin-summary"]),
-    // Timed, because the admin header's "Cloud API: Nms" badge needs a real
-    // round-trip measurement. This is the one request every admin page makes
-    // (and it refetches as it goes stale), so it doubles as the ping instead
-    // of adding a dedicated health poll.
     queryFn: async () => {
       const startedAt = performance.now();
       const data = await webApiClient.request<AdminSummary>("admin/summary");
       useAdminStore.getState().setLatency(Math.round(performance.now() - startedAt));
       return data;
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 5 * 60 * 1000,
     ...options,
   });
 };
 
-export type AdminStoresArchivedScope = "active" | "only" | "all";
-
-/** The fleet list, plus the platform-wide stock value roll-up. The roll-up is
- * super_admin-only server-side, so it is absent (not zero) for every other
- * caller — see laravel-server/AGENTS.md. */
-export interface AdminStoresResponse extends PaginatedResponse<AdminStoreSummary> {
-  stock_value_by_currency?: Record<string, number>;
+export interface AdminStoresResponse {
+  data: AdminStoreSummary[];
+  meta?: AdminStoreListMeta;
 }
 
-export const useAdminStores = (
-  page = 1,
-  search = "",
-  status = "",
-  plan = "",
-  archived: AdminStoresArchivedScope = "active",
-) => {
-  const query = new URLSearchParams({ page: String(page) });
-  if (search) query.set("search", search);
-  if (status) query.set("status", status);
-  if (plan) query.set("plan", plan);
-  if (archived !== "active") query.set("archived", archived);
+export const useAdminStores = (filters: Partial<StoreListFilters> = {}) => {
+  const query = storeListApiQuery(filters).toString();
 
   return useQuery({
-    queryKey: useScopedKey(["admin-stores", page, search, status, plan, archived]),
-    queryFn: () =>
-      webApiClient.request<AdminStoresResponse>(`admin/stores?${query.toString()}`),
-    // The previous page's rows stay on screen while a debounced keystroke's
-    // query resolves, so the table never collapses to a skeleton mid-typing.
+    queryKey: useScopedKey(["admin-stores", query]),
+    queryFn: () => webApiClient.request<AdminStoresResponse>(`admin/stores?${query}`),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
 };
 
-/** The scoped store list platform_admin/agent get in place of the fleet view
- * (which is super_admin-only server-side): the stores this caller registered. */
 export const useMyRegisteredStores = (page = 1, search = "") => {
   const query = new URLSearchParams({ page: String(page) });
   if (search) query.set("search", search);
@@ -85,9 +64,6 @@ export const useMyRegisteredStores = (page = 1, search = "") => {
   });
 };
 
-// Backs the Store Details page (/admin/stores/details?id=...). Far more than
-// the fleet-list row carries; the store's staff list is a separate call
-// (useStoreStaff) so the owner profile dialog can reuse the same one.
 export const useAdminStoreDetail = (storeId: string | null) => {
   return useQuery({
     queryKey: useScopedKey(["admin-store-detail", storeId]),
@@ -96,11 +72,6 @@ export const useAdminStoreDetail = (storeId: string | null) => {
   });
 };
 
-// Admin-scoped equivalent of the store-owner-self-service
-// `subscription/billing-history` endpoint, which is unusable here since it's
-// scoped to the currently-authenticated user, not an arbitrary store an
-// admin is viewing. See AdminController::billingHistory /
-// AdminService::getBillingHistoryForStore.
 export const useAdminStoreBillingHistory = (storeId: string | null) => {
   return useQuery({
     queryKey: useScopedKey(["admin-store-billing-history", storeId]),
@@ -120,12 +91,13 @@ export interface AccountManagerCandidate {
   role: string;
 }
 
-export const useAccountManagerCandidates = () => {
+export const useAccountManagerCandidates = (options?: { enabled?: boolean }) => {
   return useQuery({
     queryKey: useScopedKey(["account-manager-candidates"]),
     queryFn: () =>
       webApiClient.request<{ data: AccountManagerCandidate[] }>("admin/account-managers"),
     staleTime: 5 * 60 * 1000,
+    ...options,
   });
 };
 
@@ -160,18 +132,11 @@ export const useUpdateAdminStoreProfileMutation = () => {
   });
 };
 
-export const useAdminProducts = (page = 1, search = "", category = "") => {
-  return useQuery({
-    queryKey: useScopedKey(["admin-products", page, search, category]),
-    queryFn: () => webApiClient.request<AdminProductsResponse>(`admin/products?page=${page}${search ? `&search=${encodeURIComponent(search)}` : ""}${category ? `&category=${encodeURIComponent(category)}` : ""}`),
-  });
-};
-
 export const useAdminHealth = () => {
   return useQuery({
     queryKey: useScopedKey(["admin-health"]),
     queryFn: () => webApiClient.request<AdminHealth>("admin/health"),
-    refetchInterval: 30000, // Every 30 seconds
+    refetchInterval: 30000,
   });
 };
 
@@ -179,18 +144,7 @@ export const useAdminErrors = () => {
   return useQuery({
     queryKey: useScopedKey(["admin-errors"]),
     queryFn: () => webApiClient.request<AdminErrors>("admin/errors"),
-    refetchInterval: 60000, // Every minute: Sentry issue counts don't need 30s freshness
-  });
-};
-
-export const useStandardizeProductsMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => webApiClient.request<{ message: string }>("admin/products/standardize", { method: "POST" }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["admin-products"] });
-      void queryClient.invalidateQueries({ queryKey: ["admin-summary"] });
-    },
+    refetchInterval: 60000,
   });
 };
 
@@ -200,10 +154,26 @@ export const useImpersonateStoreMutation = () => {
   });
 };
 
-export const useStoreDemoLinkMutation = () =>
-  useMutation({
-    mutationFn: ({ id, regenerate }: { id: string; regenerate: boolean }) =>
-      webApiClient.request<{ key: string }>(`admin/stores/${id}/demo-link`, { method: "POST", body: { regenerate } }),
+export const useStoreDemoLinkMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, regenerate = false, slug }: { id: string; regenerate?: boolean; slug?: string | null }) =>
+      webApiClient.request<{ key: string; slug: string | null }>(`admin/stores/${id}/demo-link`, {
+        method: "POST",
+        body: slug === undefined ? { regenerate } : { regenerate, slug },
+      }),
+    onSuccess: (_data, variables) => {
+      if (variables.slug !== undefined) void queryClient.invalidateQueries({ queryKey: ["admin-store-demo-slug", variables.id] });
+    },
+  });
+};
+
+export const useStoreDemoSlug = (id: string | null) =>
+  useQuery({
+    queryKey: useScopedKey(["admin-store-demo-slug", id]),
+    queryFn: () => webApiClient.request<{ slug: string | null }>(`admin/stores/${id}/demo-link`),
+    enabled: id !== null,
+    staleTime: 0,
   });
 
 export const useStoreOnboardingLinkMutation = () =>
@@ -218,7 +188,6 @@ export const useRestoreSessionMutation = () => {
   });
 };
 
-// Store Hooks
 export const useCreateStoreMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({

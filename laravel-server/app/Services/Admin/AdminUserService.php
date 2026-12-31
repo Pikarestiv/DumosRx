@@ -7,10 +7,16 @@ use App\Mail\AdminNotification;
 use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Admin\Concerns\ForcesPasswordResets;
+use App\Services\Admin\Concerns\GuardsDeactivation;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Concerns\UpdatesUserProfiles;
 use App\Services\Admin\Filters\UserListFilters;
 use App\Services\Admin\Support\ListSortResolver;
+use App\Services\Admin\Users\UserListQuery;
+use App\Services\Admin\Users\UserListRow;
+use App\Services\Auth\PasswordResetLinkSender;
+use App\Support\CurrencyTotals;
 use App\Support\SyncRowStamp;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,10 +35,15 @@ use Illuminate\Support\Str;
  */
 class AdminUserService
 {
+    use ForcesPasswordResets;
+    use GuardsDeactivation;
     use ResolvesTrialDuration;
     use UpdatesUserProfiles;
 
-    public function __construct(private AdminUserDeviceService $deviceService) {}
+    public function __construct(
+        private AdminUserDeviceService $deviceService,
+        private PasswordResetLinkSender $resetLinkSender,
+    ) {}
 
     /** Accounts a platform user (super_admin/platform_admin/agent) either
      * registered directly (AdminStoreController::registerStore) or that
@@ -137,20 +148,6 @@ class AdminUserService
         self::ACCOUNT_TYPE_PLATFORM,
     ];
 
-    private function constrainToAccountType($query, $accountType)
-    {
-        switch ($accountType) {
-            case self::ACCOUNT_TYPE_OWNERS:
-                return $query->whereHas('stores');
-            case self::ACCOUNT_TYPE_STAFF:
-                return $query->whereNotNull('store_id')->whereDoesntHave('stores');
-            case self::ACCOUNT_TYPE_PLATFORM:
-                return $query->whereNull('store_id')->whereDoesntHave('stores');
-            default:
-                return $query;
-        }
-    }
-
     /**
      * A single user's effective_permissions, for the per-admin
      * permission-override form — deliberately not folded into
@@ -162,37 +159,14 @@ class AdminUserService
         return User::findOrFail($id)->effective_permissions;
     }
 
-    public function getGlobalUsers(UserListFilters $filters)
+    public function getGlobalUsers(UserListFilters $filters, bool $withCounts = true)
     {
-        $query = User::query();
-
-        $this->constrainToAccountType($query, $filters->accountType);
-
-        if ($filters->storeId) {
-            $query->where(function ($q) use ($filters) {
-                $q->where('users.store_id', $filters->storeId)
-                    ->orWhereHas('stores', fn ($sq) => $sq->where('stores.id', $filters->storeId));
-            });
-        }
-
-        if ($filters->search) {
-            $query->where(function ($q) use ($filters) {
-                $search = $filters->search;
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('id', 'like', "%{$search}%");
-            });
-        }
-
-        if ($filters->role) {
-            $query->where('role', $filters->role);
-        }
+        $query = UserListQuery::filtered($filters);
 
         $sortColumns = ListSortResolver::userColumns($filters->sort);
 
         if ($sortColumns === []) {
-            $query->latest();
+            $query->latest()->orderBy('users.id');
         } else {
             $direction = ListSortResolver::direction($filters->direction);
             foreach ($sortColumns as $column) {
@@ -201,60 +175,32 @@ class AdminUserService
             $query->orderBy('users.id');
         }
 
-        $paginator = $query->with(['store', 'employerStore', 'userRole'])
+        $paginator = $query->with(UserListRow::eagerLoads())
             ->withExists(['subscriptions as on_trial' => fn ($q) => $q->activeTrial()])
-            ->paginate(10, ['*'], 'page', $filters->page);
+            ->paginate($filters->perPage, ['*'], 'page', $filters->page);
 
-        $latestDeviceByUser = $this->deviceService->latestDevicePerUser(
-            collect($paginator->items())->pluck('id'),
-        );
-
+        $users = collect($paginator->items());
+        $latestDeviceByUser = $this->deviceService->latestDevicePerUser($users->pluck('id'));
         $actorId = Auth::id();
         $platformRoleSlugs = self::platformRoleSlugs();
+        $looksAfter = UserListRow::looksAfter($users, $platformRoleSlugs);
+
+        $meta = [
+            'current_page' => $paginator->currentPage(),
+            'last_page' => $paginator->lastPage(),
+            'total' => $paginator->total(),
+            'per_page' => $paginator->perPage(),
+        ];
 
         return [
-            'data' => collect($paginator->items())->map(function ($user) use ($latestDeviceByUser, $actorId, $platformRoleSlugs) {
-                $device = $latestDeviceByUser->get($user->id);
-
-                return [
-                    'id' => $user->id,
-                    'name' => $user->first_name.' '.$user->last_name,
-                    'first_name' => $user->first_name,
-                    'last_name' => $user->last_name,
-                    'phone' => $user->phone,
-                    'email' => $user->email,
-                    'role' => ucwords(str_replace('_', ' ', $user->role)),
-                    // Raw slug alongside the humanized label above. The
-                    // frontend was comparing against display-text literals
-                    // like 'Store Admin' that ucwords() never actually
-                    // produces for the 'admin' role slug (it produces
-                    // 'Admin'), silently breaking role-gated UI for every
-                    // admin-role user. Logic should key off this, not text.
-                    'role_slug' => $user->role,
-                    'store' => $user->displayStore ? $user->displayStore->name : 'Platform Admin',
-                    'store_id' => $user->displayStore?->id,
-                    'is_store_owner' => $user->store !== null,
-                    'on_trial' => (bool) $user->getAttribute('on_trial'),
-                    'lastActive' => $user->last_login_at ? $user->last_login_at->diffForHumans() : 'Never',
-                    'status' => $user->is_active ? 'Active' : 'Inactive',
-                    'joinedAt' => $user->created_at->format('M d, Y'),
-                    'deletionRequested' => $user->deletion_requested_at ? true : false,
-                    'deletionReason' => $user->deletion_reason,
-                    'lastSyncedAt' => $device ? $device->last_synced_at?->diffForHumans() : null,
-                    'lastSyncDevice' => $device ? ($device->device_label ?: $device->device_id) : null,
-                    'lastSyncDeviceId' => $device?->device_id,
-                    'lastSyncDeviceLabel' => $device?->device_label,
-                    'lastSyncAppVersion' => $device?->app_version,
-                    'lastSyncBuildSha' => $device?->build_sha,
-                    'can_delete' => $this->canDeleteUser($user, $actorId, $platformRoleSlugs),
-                ];
-            }),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'last_page' => $paginator->lastPage(),
-                'total' => $paginator->total(),
-                'per_page' => $paginator->perPage(),
-            ],
+            'data' => $users->map(fn (User $user) => UserListRow::toArray($user, [
+                'device' => $latestDeviceByUser->get($user->id),
+                'actor_id' => $actorId,
+                'platform_role_slugs' => $platformRoleSlugs,
+                'can_delete' => $this->canDeleteUser($user, $actorId, $platformRoleSlugs),
+                'looks_after' => $looksAfter[$user->id] ?? 0,
+            ])),
+            'meta' => $withCounts ? $meta + ['counts' => UserListQuery::counts($filters, (bool) Auth::user()?->hasRole('super_admin'))] : $meta,
         ];
     }
 
@@ -311,23 +257,19 @@ class AdminUserService
         });
     }
 
-    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, string $start = AdminPlanScheduleService::START_NOW, array $rebate = AdminPlanScheduleService::NO_REBATE)
+    public function activatePaidPlan($userId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, ?string $paymentMethod = null, string $start = AdminPlanScheduleService::START_NOW, array $rebate = AdminPlanScheduleService::NO_REBATE)
     {
-        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, $rebate) {
+        return DB::transaction(function () use ($userId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $paymentMethod, $start, $rebate) {
             $user = User::findOrFail($userId);
 
-            $schedule = app(AdminPlanScheduleService::class);
-            $subscription = $schedule->activatePaidPlan($user, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, ['user_id' => $user->id], 'User', $rebate);
-
-            ActivityLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'ACTIVATE_PAID_PLAN',
-                'description' => "Activated {$plan} plan ({$billingCycle}) for user {$user->email} ({$user->id}) via bank transfer".($reference ? ", ref {$reference}" : '').$schedule->activationLogSuffix($subscription, $rebate),
-            ]);
+            $subscription = app(ManualPlanActivation::class)->activate(
+                $user, $plan, $billingCycle, $amount, $user->store?->currency ?: CurrencyTotals::FALLBACK_CURRENCY,
+                $reference, $paymentMethod, $awardReferralReward, ['user_id' => $user->id], "user {$user->email} ({$user->id})", $start, $rebate,
+            );
 
             $this->notifyUser(
                 $user->id,
-                $schedule->activationMessage($subscription),
+                app(AdminPlanScheduleService::class)->activationMessage($subscription),
                 $subscription->status === \App\Models\Subscription::SCHEDULED ? 'Subscription Scheduled' : 'Subscription Activated'
             );
 
@@ -346,7 +288,7 @@ class AdminUserService
                 'last_name' => $data['last_name'],
                 'email' => $data['email'],
                 'phone' => $data['phone'] ?? null,
-                'password' => Hash::make($data['password']),
+                'password' => Hash::make($data['password'] ?? Str::random(64)),
                 'role' => $roleSlug,
                 'role_id' => $roleObj ? $roleObj->id : null,
                 'is_active' => true,
@@ -365,34 +307,48 @@ class AdminUserService
 
     public function deactivateUser($id)
     {
-        $user = User::findOrFail($id);
-        $user->is_active = false;
-        $user->save();
-        SyncRowStamp::bump($user);
+        return DB::transaction(function () use ($id) {
+            $user = User::findOrFail($id);
+            $this->assertMayChangeSuperAdmin($user, $this->actor(), 'Only a super admin can turn off another super admin.');
 
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'action' => 'USER_DEACTIVATION',
-            'description' => "Deactivated user account: {$user->email} ({$user->id})",
-        ]);
+            if ($user->hasRole('super_admin')) {
+                $this->assertAnotherActiveSuperAdmin($user, 'user', 'There must always be at least one super admin.');
+            }
 
-        return true;
+            $this->setActive($user, false, 'USER_DEACTIVATION', 'Deactivated');
+
+            return true;
+        });
     }
 
     public function reactivateUser($id)
     {
         $user = User::findOrFail($id);
-        $user->is_active = true;
+        $this->assertMayChangeSuperAdmin($user, $this->actor(), 'Only a super admin can turn a super admin back on.');
+        $this->setActive($user, true, 'USER_REACTIVATION', 'Reactivated');
+
+        return true;
+    }
+
+    private function actor(): ?User
+    {
+        $actor = Auth::user();
+
+        return $actor instanceof User ? $actor : null;
+    }
+
+    private function setActive(User $user, bool $active, string $action, string $verb): void
+    {
+        $user->is_active = $active;
         $user->save();
         SyncRowStamp::bump($user);
 
         ActivityLog::create([
             'user_id' => Auth::id(),
-            'action' => 'USER_REACTIVATION',
-            'description' => "Reactivated user account: {$user->email} ({$user->id})",
+            'action' => $action,
+            'description' => "{$verb} user account: {$user->email} ({$user->id})",
+            'properties' => ['target_user_id' => $user->id],
         ]);
-
-        return true;
     }
 
     public function deleteUser($id)
@@ -465,36 +421,6 @@ class AdminUserService
         return true;
     }
 
-    public function forcePasswordReset($id)
-    {
-        $user = User::findOrFail($id);
-
-        // Generate a random temporary password
-        $tempPassword = Str::random(12);
-        $user->password = Hash::make($tempPassword);
-        $user->save();
-
-        // Send via email
-        try {
-            Mail::to($user->email)->send(new AdminNotification(
-                "Your password has been reset by an administrator. Your temporary password is: <b>{$tempPassword}</b>. Please change it immediately.",
-                'DumosRx: Password Reset'
-            ));
-        } catch (\Exception $e) {
-            Log::error('Email Sending Failed for password reset: '.$e->getMessage());
-        }
-
-        $this->notifyUser($id, "Your password has been reset by an administrator. Your temporary password is: {$tempPassword}. Please change it immediately.", 'Security Alert');
-
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'action' => 'PASSWORD_RESET_FORCE',
-            'description' => "Forced password reset for user: {$user->email} ({$user->id})",
-        ]);
-
-        return ['temp_password' => $tempPassword];
-    }
-
     public function notifyUser($id, $message, $title = 'Administrative Message')
     {
         $user = User::findOrFail($id);
@@ -526,26 +452,7 @@ class AdminUserService
 
     public function bulkNotify($filters, $message, $title)
     {
-        $query = User::query();
-
-        if (! empty($filters['account_type'])) {
-            $this->constrainToAccountType($query, $filters['account_type']);
-        }
-
-        if (! empty($filters['role']) && $filters['role'] !== 'all') {
-            $query->where('role', $filters['role']);
-        }
-
-        if (! empty($filters['search'])) {
-            $search = $filters['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
-
-        $users = $query->get();
+        $users = UserListQuery::filtered(UserListFilters::fromArray(is_array($filters) ? $filters : []))->get();
         $count = $users->count();
 
         \App\Models\Notification::bulkCreateFor($users->pluck('id'), [

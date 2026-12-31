@@ -181,6 +181,7 @@ class TableAgreementService
     {
         $reports = DeviceTableReport::where('store_id', $storeId)
             ->orderByDesc('diverged_count')
+            ->orderByDesc('reported_at')
             ->limit(50)
             ->get();
 
@@ -204,6 +205,7 @@ class TableAgreementService
 
             return [
                 'device_id' => $report->device_id,
+                'user_id' => $report->user_id,
                 'device_label' => $labels[$report->device_id] ?? null,
                 'device_nickname' => $nicknames[$report->device_id] ?? null,
                 'app_version' => $appVersions[$report->device_id] ?? null,

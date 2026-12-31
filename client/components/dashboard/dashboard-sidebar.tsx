@@ -35,7 +35,8 @@ import {
   History,
 } from "lucide-react";
 import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
-import { useStockBatchStats } from "@/lib/hooks/use-stock-batch-stats";
+import { useStockAttention } from "@/lib/hooks/use-stock-attention";
+import { STOCK_ATTENTION_PERMISSIONS } from "@/lib/hooks/use-dashboard-attention";
 
 interface DashboardSidebarProps {
   onOpenFeedback: () => void;
@@ -63,11 +64,9 @@ export function DashboardSidebar({
   const canViewReports = useHasPermission("view_reports");
   const { currentTier } = useFeatureGate();
 
-  const stockStats = useStockBatchStats();
-  const actionableItemsCount =
-    stockStats.lowStockCount +
-    stockStats.expiredCount +
-    stockStats.expiringSoonCount;
+  const canSeeStock = useHasPermission(STOCK_ATTENTION_PERMISSIONS);
+  const { badgeCount } = useStockAttention(canSeeStock);
+  const actionableItemsCount = canSeeStock ? badgeCount : 0;
 
   const isLocked = (href: string) => {
     if (currentTier !== "free") return false;
@@ -152,8 +151,7 @@ export function DashboardSidebar({
             {href === "/pos" && <PendingOnlineOrdersChip />}
             {name === "Inventory" && actionableItemsCount > 0 && (
               <span className="bg-destructive text-destructive-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">
-                {actionableItemsCount > 99 && "99+"}
-                {!(actionableItemsCount > 99) && actionableItemsCount}
+                {actionableItemsCount}
               </span>
             )}
             {locked && (

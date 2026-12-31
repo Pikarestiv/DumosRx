@@ -8,9 +8,9 @@ import { useFeatureGate } from "@/lib/hooks/use-feature-gate";
 import { ASSISTANT_FEATURE_KEY, ASSISTANT_NAME, AssistantBetaTag } from "./assistant-brand";
 
 const LAUNCHER_CLASS =
-  "size-9 pointer-coarse:size-9 rounded-full animate-assistant-sheen bg-gradient-to-br from-primary via-primary/60 to-primary text-primary-foreground shadow-sm hover:from-primary hover:via-primary/70 hover:to-primary";
+  "size-9 pointer-coarse:size-11 rounded-full animate-assistant-sheen bg-gradient-to-br from-primary via-primary/60 to-primary text-primary-foreground shadow-sm hover:from-primary hover:via-primary/70 hover:to-primary";
 const LOCKED_CLASS =
-  "size-9 pointer-coarse:size-9 rounded-full bg-muted text-muted-foreground shadow-sm hover:bg-muted";
+  "size-9 pointer-coarse:size-11 rounded-full bg-muted text-muted-foreground shadow-sm hover:bg-muted";
 
 export function AssistantLauncher() {
   const open = useAssistantPanel((state) => state.open);

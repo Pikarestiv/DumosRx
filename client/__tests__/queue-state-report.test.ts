@@ -121,6 +121,23 @@ describe("buildQueueStateReport", () => {
     expect(report.queue_depth).toBe(80);
   });
 
+  it("sends the true stuck count when the list is capped", async () => {
+    for (let i = 1; i <= 120; i++) {
+      queue(i, 6, "forbidden");
+    }
+    queue(121, 2);
+
+    const report = await requireReport();
+
+    expect([report.stuck.length, report.stuck_count, report.queue_depth]).toEqual([50, 120, 121]);
+  });
+
+  it("sends a zero stuck count when nothing is past the retry ceiling", async () => {
+    queue(1, 1);
+
+    expect((await requireReport()).stuck_count).toBe(0);
+  });
+
   it("returns null rather than throwing without an active store", async () => {
     core.setActiveStoreId(null);
 

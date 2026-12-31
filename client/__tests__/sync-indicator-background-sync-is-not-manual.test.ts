@@ -80,7 +80,9 @@ describe("SyncIndicator background sync is not flagged manual", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const { useSyncRunStore, INITIAL_SYNC_RUN_STATE } = await import("@/lib/hooks/use-sync-indicator-state");
+    useSyncRunStore.setState(INITIAL_SYNC_RUN_STATE);
     vi.useFakeTimers();
     mockSync.mockClear();
     registeredListener = null;
@@ -103,9 +105,10 @@ describe("SyncIndicator background sync is not flagged manual", () => {
     const { SyncIndicator } = await import(
       "@/components/dashboard/sync-indicator"
     );
+    const { AutoSyncDaemon } = await import("@/components/dashboard/auto-sync-daemon");
     root = createRoot(container);
     await act(() => {
-      root.render(React.createElement(SyncIndicator, { collapsed: false }));
+      root.render([React.createElement(AutoSyncDaemon, { key: "daemon" }), React.createElement(SyncIndicator, { key: "indicator", collapsed: false })]);
     });
   }
 

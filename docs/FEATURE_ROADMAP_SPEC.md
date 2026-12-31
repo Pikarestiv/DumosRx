@@ -81,9 +81,23 @@ The review concluded the sync engine should **not** be rewritten: every defect t
 - **Idea:** A `"Stock looks wrong"` action on a tracked item's POS card (`process_sales`) that records who flagged it and what they saw, notifies a manager, and leaves the item sellable until a manager resolves it with a stock adjustment or cycle count.
 - **Open questions:** Whether to keep the item sellable or block it until resolved, how it reaches the owner (Action Center card, notification, both), and whether it feeds the stock-loss metric (`docs/STOCK_LOSS_METRIC.md`).
 
+### Store setting for selling past an expiry date: block, or warn and approve *(Idea, raised 2026-12-30)*
+
+- **Problem:** A batch is sellable through its stored expiry date and blocked from the next local day (A-574, DEC-090). Medicines must stay a hard block, but some general-retail products carry a best-before date and stay usable after it, so a blanket block is too strict for those stores.
+- **Idea:** One store setting, `expired_sale_policy`, with two values. `block` refuses the sale after the date (today's behaviour). `approve` warns at the POS and lets an owner or admin approve the sale with their PIN, using the same PIN pattern as the store-switch guard, and writes an audit row naming the batch, the approver and the cashier. Default by store type: pharmacy-like stores `block`, general retail `approve`. Existing stores keep `block`.
+- **Why not three expiry types:** a per-batch expiry/use-by/best-before field means many more changes (batch forms, import, receiving, reports). A store-level policy is the smallest version; its limit is that one store can't treat medicines and best-before goods differently.
+- **Open questions:** Where the setting lives (a new synced `stores` column needs the migration, `client/lib/db/schema.ts`, sync push/pull and an old-client compatibility plan per AGENTS.md section 11), whether expired batches stay out of the batch picker and FEFO by default, how the approval works offline, and whether the Daily close or a report should list sales made on approval.
+- **Not decided:** Month-only imports stay stored as the 1st of the month on purpose (DEC-090). This idea does not change that.
+
 ---
 
 ## 🟠 Medium (3–5 days)
+
+### Admin Overview and Trends redesign *(Designs ready, not started, raised 2026-12-29)*
+
+- **Design files:** `refs/UI-UX-focused-redesigns/dumosrx-overview-and-trends/` (`BUILD-NOTES.md`, Overview in four states, Trends for 30 days, 6 months, 12 months and first weeks, desktop and mobile).
+- **Scope:** store status rules, "Needs you", the four numbers, the stores table, the app panel and the Trends charts, per the build notes. The shared status layer from the Stores and Users work should drive it.
+- **Next step:** plan it (tracked in `action-register.md` as ACT-054).
 
 ### Service Images
 
@@ -241,6 +255,31 @@ Phase 1, the offline intent router, has shipped (`client/AGENTS.md`, "In-app Ass
 - **Problem:** When migrating infrastructure (for example, moving `laravel-server` and MySQL to a VPS) or performing server maintenance, active tills keep hitting the API for sync pushes/pulls and server-dependent actions—risking partial writes during DB cutover, noisy sync errors, or retry exhaustion in `_sync_queue`.
 - **Idea:** A super-admin / server-controlled **Maintenance / No-Sync Mode** that disables server syncs and server-only actions while keeping POS tills running in **pseudo-offline mode**—local sales, stock updates, and edits continue writing to local SQLite and queuing in `_sync_queue` until the new server is live.
 - **Open questions:** Pre-shutdown cutover signalling (e.g. structured `503` maintenance response or edge/DNS flag) so tills pause without burning `_sync_queue` retry counts, calm maintenance UI banner, guarding `web/` admin & cloud-only mutations without blocking offline POS or `LicenseGuard`, and clean sync resumption after cutover.
+
+### Global products catalog: phase 2+ *(Idea, raised 2026-12-24)*
+
+Phase 1 (internal, Super Admin only, read-only against stores) is built on `feat/global-products-catalog`; see `docs/superpowers/specs/2026-12-23-global-products-catalog-design.md`. Nothing below is built.
+
+- **Review queue for low-confidence matches** *(Idea)*: the Possible matches tab is a read-only start (Same/Different only); a queue with ordering, bulk actions and keyboard shortcuts would replace it.
+- **Decision history and undo list** *(Idea)*: the revert API exists but there is no list endpoint, so undo is only the toast and the Unarchive/Undo merge banners.
+- **Sources and connectors** *(To Investigate)*: Open Food Facts, UPCitemdb, GS1. Needs the licence of each source checked first.
+- **Publishing to clients** *(Deferred until ACT-015 and ACT-016)*: extend the versioned `nafdac_catalog` download; keep the bundled `client/lib/constants/suggestions.ts` fallback; add columns, never repurpose.
+- **Paid access, API or external export** *(Deferred until ACT-015 and ACT-016)*: only after data-use rights for store-derived and NAFDAC data are confirmed; the internal Super Admin export shipped (DEC-057).
+- **Server-sourced category and form options** *(Idea)*: the edit dialog lists are hard-coded (A-488).
+- **Rebuild without a half-matched catalog** *(Idea)*: clear only matches of removed observations and observations on a `different` decision side, overwrite the rest in place, so a rebuild never leaves the whole catalog half-matched (needs the existing equivalence guards; A-489).
+- **Looser retail matching rule** *(Idea)*: group retail items after dropping pack sizes and size codes from names; the exact-name rule would group 0 on today's local data (DEC-053, ACT-026).
+- **Catalog enrichment (coverage)** *(Idea)*: raise the share of families with category, barcode and NAFDAC number from sources checked for licence first.
+- **Local log redaction** *(Idea)*: Sentry is redacted globally; redact SQL bindings in local log files for catalog exceptions outside catch sites (A-492, ACT-028).
+- **Import undo from the UI** *(Idea)*: `catalog:import undo` is CLI only.
+- **Run history page** *(Idea)*: the panel shows only the last run per action.
+- **Refuse a panel start during a CLI or scheduled run** *(To Investigate)*: today the skip is one-way (the commands skip while a panel run is active, not the reverse).
+- **Parse pack sizes into variants from names** *(Idea)*: name hints read pack sizes but variants are still created from stored pack size only.
+- **Unit-equivalence reconciliation** *(Idea)*: treat `0.5g` and `500mg` (and `ug`/`mcg`) as equal in matching; today admins merge.
+- **Cost, stock and supplier aggregates** *(Idea)*: only if ever wanted; needs a new decision, DEC-050 excludes them.
+- **Price history and trend** *(Idea)*: only the current selling price is stored per observation.
+- **Masking policy for publishing and paid access** *(Idea)*: the Super Admin export chooses its masking per export (DEC-057); any future publish, API or paid artifact must still choose its own (ACT-025, ACT-031).
+- **First-pass auto families as candidates in the same pass** *(Idea)*: observations matched earlier in a pass never see families created later in it (KNOWN_BUGS A-490).
+- **Indexed `owner_id` on `catalog_decisions`** *(Idea)*: override/undo lookups scan JSON paths today.
 
 ## 🔴 Large (1+ week)
 

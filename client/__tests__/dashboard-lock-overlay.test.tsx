@@ -112,7 +112,7 @@ const RECENT_USERS: RecentUser[] = [
 ];
 
 function goBackToAccountPicker() {
-  fireEvent.click(screen.getByRole("button", { name: /back/i }));
+  fireEvent.click(screen.getByRole("button", { name: /switch user/i }));
 }
 
 describe("dashboard lock overlay", () => {

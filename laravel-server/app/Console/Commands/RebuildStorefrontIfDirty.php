@@ -18,6 +18,8 @@ class RebuildStorefrontIfDirty extends Command
 {
     public const REQUESTED_AT_KEY = 'storefront_rebuild_requested_at';
 
+    public const LAST_PUBLISHED_AT_KEY = 'storefront.last_published_at';
+
     protected $signature = 'storefront:rebuild-if-dirty {--include-scheduled : Also rebuild for stores whose plan only rebuilds on the daily schedule}';
 
     protected $description = 'Trigger a storefront rebuild via GitHub Actions if any store\'s published storefront data changed since the last check.';

@@ -41,6 +41,43 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 2 — stock and money figures wrong
 
+#### A-575. `laravel-server/` — the storefront catalog counts expired and switched-off batches as stock, while checkout does not
+
+- **Found:** 2026-12-30, fixing A-574.
+- **What's wrong:** `Product::scopeWithStockAt()`, `scopeInStockFirstAt()` and `StorefrontSizeGroupCatalog::stockTotals()` sum `stock_batches.quantity` with no `is_active` or expiry filter, so `StorefrontProductResource`'s `stock_quantity` and `in_stock` include a batch past its date or switched off. `StorefrontCheckoutService::availableQuantity()` excludes both, so a product whose only stock is expired shows as in stock and is refused at checkout.
+- **Fix, if wanted:** apply `availableQuantity()`'s `is_active` and expiry clauses (store-local today, sellable through the expiry date) to the three catalog sums; check the landing featured hash and best-seller ordering tests, which read the same sums.
+
+#### A-507. `laravel-server/` — the admin revenue plan breakdown adds payment amounts across currencies
+
+- **Found:** 2026-12-24, phase 3 review of the stores-and-users fixes.
+- **What's wrong:** `AdminRevenueService::planTierTotals()` sums `payment_transactions.amount` per plan with no `currency` grouping. Since A-500, manual activations on XAF stores record XAF, so a Pro total can add FCFA to naira.
+- **Fix, if wanted:** group by `currency` as `CurrencyTotals::fromPairs` does and render one line per currency. Belongs with A-501.
+
+#### A-510. `laravel-server/` + `web/` — for a multi-store or staff account, the activate dialog's currency can differ from the one recorded
+
+- **Found:** 2026-12-24, phase 3 review.
+- **What's wrong:** the user-path activation records `$user->store?->currency` (an unordered `hasOne`), the worklist row uses `$owner->stores->first()`, and the users row uses `displayStore` (which falls back to the employer store). For an owner with an NGN and an XAF branch the label and the recorded currency can disagree; for a staff user the dialog shows the employer's FCFA while NGN is recorded.
+- **Fix, if wanted:** resolve one "billing store" per owner (oldest owned store) in one helper and use it in all three places.
+
+#### A-514. `laravel-server/` — an online checkout renewal starts the new period today, so early renewers lose the days left
+
+- **Found:** 2026-12-25, while fixing A-513 for manual activations.
+- **What's wrong:** `SubscriptionController::activateSubscriptionFromTransaction()` creates the new subscription from now to now plus the cycle and leaves the old row active. An owner who renews online a week early gets a period ending a week sooner than they paid for; the resolver picks the newer row.
+- **Fix, if wanted:** reuse `ManualPlanActivation::newEndDate()` there and expire the previous active rows, as the admin path now does.
+
+#### A-512. `laravel-server/` — a multi-store owner's legacy unscoped sales count toward every one of their stores
+
+- **Found:** 2026-12-24, phase 4 review of the store status work.
+- **What's wrong:** `AdminStoreMetricsService::salesQuery()` credits any `sales` row with `store_id IS NULL` and the owner as cashier to whichever store is asked about. `sales.store_id` was added in August 2026 with no backfill, so an early owner's pre-August sales show up in the revenue, order and trend figures of every branch they have opened since.
+- **Status:** the store status (`StoreOperatingStatus`) and the store page's `overview` block (`StoreSalesOverview`, through `StoreOperatingStatus::salesQuery()`) already credit those rows to the owner's oldest store only (`salesQuery($store, false)` for the others). `business_metrics`, `counts.sales` and `AdminStoreService::revenueSubquery()` still leak.
+- **Fix, if wanted:** apply the same oldest-store rule to the revenue paths, or backfill `store_id` on the null rows (a production write; needs owner clearance).
+
+#### A-501. `laravel-server/` + `web/` — a manual plan activation's referral reward treats the paid amount as naira whatever the store's currency
+
+- **Found:** 2026-12-24, fixing A-500.
+- **What's wrong:** `ReferralRewardService::award()` credits `paidAmount × reward_percentage` to the referrer's naira credit balance, and `activate-plan-referral-reward.tsx` previews it with a hard-coded `₦`. Since A-500 the activate dialog asks for the amount in the store's currency, so a 15,000 FCFA payment would credit ₦1,500 at 10%.
+- **Fix, if wanted:** convert to NGN before awarding (needs a rate source), or refuse the reward for non-NGN payments and say so in the dialog. Owner decision.
+
 #### A-473. `laravel-server/` — storefront availability counts store-less batches in every branch (to check)
 
 - **Found:** 2026-12-22, same trace (R-3).
@@ -221,6 +258,18 @@ suggested tackle order rather than a strict ranking.
 - **Fix:** read what `deletePurchaseOrder` removes, then either refuse to delete an order that has any receipt (the safest rule) or delete the order together with its batches and movements, with a test either way.
 
 ### Tier 3 — sync reliability, observability, latent hazards
+
+#### A-508. `laravel-server/` — an impersonation end row is filed against the admin's latest session, not the one that ended
+
+- **Found:** 2026-12-24, phase 3 review.
+- **What's wrong:** `AdminStoreService::endImpersonation()` copies the `store_id` of the admin's most recent `ADMIN_IMPERSONATION`. An admin who impersonates store A, then store B in another tab, then ends A's session gets an end row on B.
+- **Fix, if wanted:** carry the store id (or a session id) in the restore request, or key it on the impersonation token.
+
+#### A-509. `laravel-server/` — unsuspend has no tiebreak or lock, and a multi-store owner can be reactivated while another branch stays suspended
+
+- **Found:** 2026-12-24, phase 3 review.
+- **What's wrong:** `StoreSuspensionService` reads the latest `ACCOUNT_SUSPENSION` with `latest()` only (no id tiebreak) and takes no `lockForUpdate`, so a concurrent suspend and unsuspend can compute the flag from stale state. For an owner of stores A and B: suspend A deactivates the owner, suspend B records `owner_deactivated: false`, unsuspend A reactivates the owner while B is still suspended (B stays blocked by its own status, as before the fix). Untested.
+- **Fix, if wanted:** lock the store and owner rows, add `orderByDesc('id')`, and decide whether the owner should stay off while any of their stores is suspended.
 
 #### A-483. both — a pushed `DELETE` of a stock batch that has movements can never apply (seen after undoing a product import), so the till shows "pending sync" for ever
 
@@ -516,6 +565,12 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
+#### A-576. `laravel-server/` — the web dashboard's expiring-soon count uses the UTC date, not the store's
+
+- **Found:** 2026-12-30, fixing A-574.
+- **What's wrong:** `DashboardService` (three `expiringItems` counts) bounds `expiry_date` with `now()` in UTC and ignores `is_active`, so around midnight the web dashboard can count a batch the till already calls expired, or miss one it calls expiring. The till's rule is in `client/lib/utils/batch-expiry.ts` (sellable through the expiry date, by the local day).
+- **Fix, if wanted:** compute today with `now($store->timezone ?: 'UTC')->toDateString()` as `StorefrontCheckoutService::availableQuantity()` does, and add `is_active`.
+
 #### A-484. `client/` — the sync pill's tooltip says changes are pending "since" the last sync, not since they were queued
 
 - **Found:** 2026-12-23, alongside A-483: the tooltip read "5 local changes pending sync since 2 minutes ago" for changes queued a day earlier.
@@ -542,11 +597,6 @@ suggested tackle order rather than a strict ranking.
 - **What's still wrong:** `stores.logo_url` / `storefronts.logo_url` hold an inline `data:` URI of up to 1 MB (`SyncPayloadMapper::MAX_LOGO_BYTES`). The header and footer `<img>` and the RSC payload (`storefront.logo_url`) still carry it, so a store with a large logo ships about three copies of it in every static page (local demo build with a logo: 3 per page). An SVG logo (allowed by the till's `image/*` picker) is never served by the endpoint, so such a store keeps the neutral icon and share image.
 - **Fix, if wanted:** point the header/footer `<img>` at `logo_image_url` and drop `logo_url` from the public payload when `logo_image_url` is set (that puts the header on the API and its 120/min/IP `storefront-read` limit, which shared carrier IPs could reach), or upload logos to R2 like product images (`config/product_images.php`) and backfill.
 
-
-#### A-449. `client/` — confirming the setup tab's store switch also runs its cancel handler, which logs out
-- **Found:** 2026-12-04, while reusing the dialog for `/start`. Read from source only, not seen in a browser.
-- **What's wrong:** `ConfirmDialog.handleConfirm` calls `onOpenChange(false)` after `onConfirm` resolves, and the setup tab's `StoreSwitchConfirmDialog` maps a close to `cancelCloudRestoreSwitch()`, which calls `logout()`. So right after "Wipe & Sync New Store" starts the sync, the session user is cleared; the sync's own `login(email)` at the end appears to restore it, so the effect may be invisible. `/start` guards its own cancel with a ref and is not affected.
-- **Fix:** have `StoreSwitchConfirmDialog` (or `ConfirmDialog`) not report a cancel after a confirm, then check the setup tab's switch end to end in a browser.
 
 #### A-438. `client/` — a purchase order still implies a product's current cost to a role without `view_cost_fields`
 - **Found:** 2026-12-02, fixing A-437 (the Current Cost column, caption and placeholder are now gated).
@@ -610,7 +660,7 @@ suggested tackle order rather than a strict ranking.
 - **Found:** 2026-10-24, by Larastan during the level-5 baseline cleanup.
 - **Location:** `laravel-server/app/Services/Admin/AdminStoreDetailService.php` `recentActivity()`; typed as `status: string | null` in `web/lib/types/admin-store-detail.ts` (`AdminStoreDetailActivity`).
 - **What's wrong:** the field read `$log->status`, but `activity_logs` has no `status` column in any migration and `ActivityLog::$fillable` has none, so it was always `null`. Tests that pass `'status' => 'success'` to `ActivityLog::create()` have it silently dropped. The service now writes `'status' => null` explicitly; the response is byte-identical.
-- **Consequence:** none today: `StoreRecentActivityCard` never renders it, and nothing in `client/` reads `recent_activity`.
+- **Consequence:** none today: since the phase 8 Activity tab (2026-12-25) the web no longer reads `recent_activity` at all, and nothing in `client/` does.
 - **Fix:** drop `status` from `AdminStoreDetailActivity` in `web/`, then from the response once no deployed web bundle carries the old type (§11; the web panel is not a long-lived PWA, so one deploy is enough). Remove the dead `'status' => 'success'` from the `ActivityLog::create()` calls in `AdminStoreDetailTest` and `ActivityLogActorRoleFilterTest` at the same time.
 
 #### A-329. `laravel-server/` — `online_orders` and `online_order_items` have none of the foreign keys their migrations appear to declare
@@ -653,15 +703,6 @@ suggested tackle order rather than a strict ranking.
 - **Fix:** SSH is available on this plan (confirmed 2026-10-07), so `rsync` into a release directory plus an atomic symlink swap is the standard answer and removes the window entirely. Worth pairing with `php artisan config:cache`/`view:cache` on the new release before the swap, and with keeping the previous release directory so a rollback is a symlink change rather than a re-upload.
 - **Related:** A-170 (migrations never run) and A-174 (the endpoint that runs them) are separate problems on the same pipeline; fixing deploy atomicity does not address either, and neither addresses this.
 
-#### A-185. `laravel-server/`+`web/` — catalog standardization still defaults to an unscoped, platform-wide write that re-pulls every touched product to every client
-
-- **Found:** 2026-10-08, implementing the dry-run/scoping mitigation for `AdminCatalogService::standardizeCatalog()` (admin panel Phase 1, §7.4).
-- **Location:** `AdminCatalogService::standardizeCatalog()` and `AdminPlatformController::standardize()` (`POST /admin/products/standardize`); the admin-panel "Standardize Catalog" button that calls it.
-- **What's wrong:** the operation backfills blank `generic_name` to `"General"` and blank `manufacturer` to `"Unknown"` via Eloquent `update()`. Eloquent bumps `updated_at` on every row it touches, and the sync engine's incremental pull filters by `updated_at`/`_synced_at`. An unscoped run therefore re-downloads every touched product to every client on its next sync — potentially every store's whole catalogue at once, not just the rows that actually changed value.
-- **PHP generates this timestamp, in UTC** (`now()`/`updated_at` via Eloquent) — this is **not** an instance of root `AGENTS.md` §7's MySQL `SYSTEM` timezone gotcha (that only affects raw SQL `NOW()`/`CURRENT_TIMESTAMP()` run outside Laravel's PDO connections). No raw SQL is used here. A future reader should not go chasing the server clock for this one.
-- **Mitigation shipped, not a fix:** `standardizeCatalog(bool $dryRun = false, ?string $storeId = null)` now accepts a dry run (reports the affected-field count, writes nothing, confirmed not to touch `updated_at`) and an optional `store_id` scope, and the OpenAPI summary/description were corrected to say what the endpoint actually does (it does not dedupe or normalize names). See `laravel-server/tests/Feature/Admin/AdminCatalogStandardizeTest.php`.
-- **Still open:** the admin-panel UI's "Standardize Catalog" button still calls the endpoint with no `store_id` and no dry-run step shown to the operator, so the cross-tenant, full-catalogue-resync blast radius is still the default behavior in practice. Wiring the button to a store picker and a dry-run preview is Phase 4 UI work, not done here.
-
 #### A-310. `client/` — small A-307 follow-ups: details card disagrees with itself after a return, return dialog edge cases, an oversized file
 
 - **Found:** 2026-10-23, in the independent review of A-307.
@@ -694,6 +735,62 @@ suggested tackle order rather than a strict ranking.
 - **Location:** `relaxPurchaseOrdersSupplierIdNullable()` in `client/lib/db/schema-migrations.ts` (`DROP TABLE purchase_orders` then `RENAME`), Tauri path only, where each statement is written straight to disk.
 - **What's wrong:** if the process dies after the drop and before the rename, the next boot recreates an empty `purchase_orders` whose `supplier_id` is already nullable, so the migration's `NOT NULL` match never fires again and the rows stay in `purchase_orders_nullable_supplier`. Unsynced orders are lost; synced ones are not re-pulled because the watermarks are current.
 - **Fix:** on boot, if the scratch table exists and `purchase_orders` is empty or lacks its rows, copy the scratch rows back before dropping it. Probability is very low.
+
+#### A-570. `laravel-server/` — undoing a family merge then a variant merge in reverse order leaves an orphan variant when the absorbed family holds an already-merged variant
+
+- **Found:** 2026-12-24, in the review of `CatalogDecisionService` (global products catalog).
+- **Location:** `app/Services/Catalog/CatalogMergeService.php` (`families()` / `undo()`).
+- **What's wrong:** if the absorbed family already contains a merged variant, reverting a family merge and then a variant merge in the reverse order does not restore the starting matches: an auto-created variant stays orphaned and its observation stays on it.
+- **Fix:** record the auto variant in the merge target and restore it on undo. Workaround: `php artisan catalog:rebuild` repairs matches (admin catalog only, no store data is affected).
+
+#### A-487. `laravel-server/` — the global search users link puts the raw email unencoded in the URL
+
+- **Found:** 2026-12-24, in the review of the admin catalog page.
+- **Location:** `app/Services/Admin/AdminActivityService.php` (`/admin/users?search={$u->email}`).
+- **What's wrong:** an email containing `+` decodes as a space, so the Users page searches for the wrong address.
+- **Fix:** `rawurlencode($u->email)`; add a test with a `+` address.
+
+#### A-488. `web/` — the admin catalog edit dialog's category and form option lists are hard-coded
+
+- **Found:** 2026-12-24, in the review of the admin catalog page.
+- **Location:** `web/lib/catalog-edit.ts`.
+- **What's wrong:** the lists can drift from the NAFDAC and server values, so a saved value may not appear in the Select or may differ from the NAFDAC spelling.
+- **Fix:** serve the options from the server (distinct NAFDAC categories and normaliser forms), or add a parity test.
+
+#### A-489. `laravel-server/` — a catalog rebuild leaves `catalog_matches` empty until its last batch
+
+- **Found:** 2026-12-24, in the Catalog data panel review.
+- **Location:** `CatalogMatchService::rebuildBatch` (the first batch clears `catalog_matches`).
+- **What's wrong:** rebuild runs in several batches, so matches are partial while it runs (the panel warns that counts may be incomplete), and a run that stalls or is abandoned leaves the catalog half-matched until it is rerun.
+- **Fix:** clear only matches of removed observations and of observations on a `different` decision side and overwrite the rest in place, keeping the existing equivalence guards (see `FEATURE_ROADMAP_SPEC.md`).
+
+#### A-490. `laravel-server/` — the first catalog match pass can list fewer possible candidates than the next rebuild
+
+- **Found:** 2026-12-24, while adding name hints (Q3).
+- **Location:** `CatalogMatchService::evaluate` with `CatalogCandidateFinder::families`.
+- **What's wrong:** an observation that matches nothing creates an auto family during the pass. Observations matched earlier in the same pass never see it, so their `candidate_family_ids` gain it only on the next rebuild ("Augmentin 625 tabs" gains the auto family of "Augmentin 625mg tabs"). Which observation seeds an auto family depends on observation order, so which names later group with, or stay `possible` against, a blank-strength auto family also depends on order. No duplicate families result and a second rebuild is stable. Severity: low. Name hints make this more frequent because a derived strength can send an observation to a new family.
+- **Fix:** run a second candidate pass for possible matches after the observation phase of a full rebuild, or accept and document that the first rebuild after new store products settles on the next one.
+
+#### A-491. `laravel-server/` — undoing a bulk keep-separate leaves a re-activated archived family active until the next rebuild
+
+- **Found:** 2026-12-24, in the bulk review actions (F2).
+- **Location:** `CatalogBatchRevertService` / `CatalogCreatedEntries::release`.
+- **What's wrong:** keep-separate on an observation whose own auto family already exists but was archived re-activates it. Undoing the batch deletes only entries the batch created, so that family stays active until the next `catalog:rebuild` archives the orphan. Severity: low, admin catalog only.
+- **Fix:** record the re-activation in the decision target and restore the archived state on undo.
+
+#### A-492. `laravel-server/` — catalog exceptions that escape outside the catalog catch sites still reach local logs with the raw message
+
+- **Found:** 2026-12-24, while adding `CatalogSafeReport`.
+- **Location:** commands (`catalog:*`) and scheduler entries in `routes/console.php`; the default exception handler.
+- **What's wrong:** reduced: `SentryRedactor::beforeSend` now redacts SQL and bindings from any query exception in Sentry events, but only catch sites that call `CatalogSafeReport::sanitize` also keep them out of Laravel's own log files, so an uncaught `QueryException` still writes its raw message (store product names, selling prices) locally. Severity: low.
+- **Fix:** an exception reportable for `QueryException` messages mentioning `catalog_` tables (ACT-028).
+
+#### A-493. `laravel-server/` — a number dropped from a name as a pack size can hide a distinguishing number
+
+- **Found:** 2026-12-24, in the independent final review of the catalog matcher.
+- **Location:** `CatalogMatcher` name-number handling.
+- **What's wrong:** `x N` pack tokens and numbers equal to the observation's own pack size are dropped from the name before comparing numbers, so when the family brand has no number, "Mixtard 30" with pack 30 against a family "Mixtard" matches `high` instead of `possible`. Severity: low.
+- **Fix:** keep the number when the family brand carries none and the number is not an `x N` token, or surface it as a `name_number` difference.
 
 ---
 
@@ -778,10 +875,12 @@ These describe the current state of known architectural tradeoffs and performanc
 Logged per the 2026-10-25 rule: each file a fix edits that was already over the 350-line limit, or that it pushes over, with its size after the change. None of these were split inside a bug fix.
 - `laravel-server/routes/api.php` (a routes file, 381 lines), `laravel-server/tests/Feature/Admin/AdminStorefrontSettingsAndRebuildTest.php` (about 380) and `web/__tests__/storefront-home.test.tsx` (about 400): pushed over by the storefront redesign (2026-11-15), not split inside the feature. The two test files should be split by concern (settings vs rebuild; home vs live stock vs French) next time they are touched.
 - `laravel-server/app/Http/Controllers/Api/App/SyncController.php`: 872 lines, already over (A-325 added the payload-key refusal, A-217 added the up-front batch lock and push-inbound map, the purchase-order draft lock added its `draft_locked` refusal, with the rule itself in `PurchaseOrderLockFence`). What is left in it is listed under Architecture below.
+- `laravel-server/app/Http/Controllers/Api/Admin/AdminStoreController.php`: 545 lines, already over (stores list phase 5 added three OpenAPI query parameters); `laravel-server/app/Services/Admin/AdminStoreService.php` shrank from 584 to 482 in the same phase and is still over (PG-13).
 - `client/lib/db/schema-migrations.ts`: 936 lines, already over (the purchase-order draft lock added four columns to the `purchase_orders` column list and the nullable-supplier rebuild).
 - `laravel-server/app/Services/Web/DashboardService.php`: 707 lines, already over (the recent-transaction line query moved out to `RecentTransactionLines`, so it shrank).
 - `client/lib/db/local-database.ts`: 500 lines, already over (`forceSyncAllData()` gained the three services tables on one line).
 - `client/lib/db/core.ts`: 1294 lines, already over (A-375 added `stock_audit_drafts` to `LOCAL_WIPE_TABLES`; A-379 made `persistDatabaseExport()` report failure; A-384 added the reader-tab save guard, the per-call persist result and the pre-handoff flush hook).
+- Platform users phase 10 (2026-12-29), already over: `laravel-server/app/Http/Controllers/Api/Admin/AdminUserController.php` (597, OpenAPI text for the new filters, invite and guards; split create/invite and deactivate/reactivate into their own controllers next time it is touched) and `laravel-server/app/Services/Admin/AdminUserService.php` (481, down from 547: the list query and row moved to `Services/Admin/Users/`).
 - Admin activation rebate (DEC-034, 2026-12-27), all already over: `laravel-server/app/Http/Controllers/Api/Admin/AdminStoreController.php` (546), `AdminUserController.php` (570), `laravel-server/app/Services/Admin/AdminStoreService.php` (539), `AdminUserService.php` (574), `laravel-server/app/Http/Controllers/Api/Web/SubscriptionController.php` (796; the billing-history row moved to `PaymentTransaction::toBillingHistoryRow()`, so it and `AdminStoreService` shrank).
 
 ### Architecture
@@ -792,4 +891,4 @@ Logged per the 2026-10-25 rule: each file a fix edits that was already over the 
 - **Two client-side sale-recording paths exist:** `recordSaleItemStock` (POS/online orders) and `local-database.ts::createSale` (demo seeding only) — the second still writes `stock_batches.quantity` via a raw `UPDATE` rather than through `update()`, so a demo-seeded batch is the one batch the version model never saw.
 - **`composer audit`/`npm audit` are not run in CI.**
 - **`sw.js` has no automated test coverage**, despite two prior cache-poisoning fixes.
-- **The admin list-sort pagination-stability tests cannot fail under the test suite's SQLite engine (found 2026-10-08, admin-panel Phase 1 final review).** `AdminListSortingTest::store_pagination_is_stable_under_a_tie_heavy_status_sort` and `::user_pagination_is_stable_under_a_tie_heavy_role_sort` exist to pin the deterministic `->orderBy('stores.id')` / `->orderBy('users.id')` tiebreaker on the explicit-sort paths in `AdminStoreService`/`AdminUserService`. The production code is correct and should stay. But `phpunit.xml` runs against SQLite `:memory:`, and SQLite returns tied rows in a deterministic rowid order across two sequential identical SELECTs — so removing both tiebreaker lines leaves **both tests still passing** (verified by doing exactly that during review). MySQL gives no such guarantee, so the defect the tests describe is real in production while the tests provide no regression protection against the tiebreaker being dropped later. Making them engine-agnostic needs a different approach than fetching two pages and comparing id sets.
+- **The admin list-sort pagination-stability tests cannot fail under the test suite's SQLite engine (found 2026-10-08, admin-panel Phase 1 final review).** `AdminListSortingTest::store_pagination_is_stable_under_a_tie_heavy_status_sort` and `::user_pagination_is_stable_under_a_tie_heavy_role_sort` exist to pin the deterministic `->orderBy('stores.id')` / `->orderBy('users.id')` tiebreaker on the explicit-sort paths in `StoreListQuery::sort()` (formerly `AdminStoreService`)/`AdminUserService`. The production code is correct and should stay. But `phpunit.xml` runs against SQLite `:memory:`, and SQLite returns tied rows in a deterministic rowid order across two sequential identical SELECTs — so removing both tiebreaker lines leaves **both tests still passing** (verified by doing exactly that during review). MySQL gives no such guarantee, so the defect the tests describe is real in production while the tests provide no regression protection against the tiebreaker being dropped later. Making them engine-agnostic needs a different approach than fetching two pages and comparing id sets. `AdminStoreListTabsTest::list_pages_hold_ten_rows_and_never_repeat_a_store` (2026-12-24) has the same limit.

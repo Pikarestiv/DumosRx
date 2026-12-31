@@ -67,6 +67,18 @@ class NafdacCatalogTest extends TestCase
         return $store;
     }
 
+    public function test_import_still_succeeds_when_the_catalog_missing_counts_refresh_fails(): void
+    {
+        \Illuminate\Support\Facades\Schema::drop('catalog_products');
+
+        $result = app(NafdacCatalogImportService::class)->importRecords([
+            ['productId' => 2, 'productName' => 'AG Spironolactone', 'registrationNumber' => 'A4-100160', 'category' => 'Drugs', 'status' => 'Active'],
+        ]);
+
+        $this->assertSame(1, $result['imported']);
+        $this->assertNotNull(NafdacProduct::find(2));
+    }
+
     public function test_importer_normalizes_nrn_rejects_digitless_artifacts_and_marks_withdrawn_on_full_snapshot(): void
     {
         $this->assertSame('A4100160', NafdacProduct::normalizeNrn('NAFDAC REG. NO.: A4-100160'));

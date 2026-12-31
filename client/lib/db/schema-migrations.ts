@@ -830,6 +830,7 @@ const READ_PATH_INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_sales_customer_id ON sales(customer_id)`,
   `CREATE INDEX IF NOT EXISTS idx_sales_created_at ON sales(created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_sales_store_id_created_at ON sales(store_id, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_sales_store_id_transaction_date ON sales(store_id, transaction_date)`,
   `CREATE INDEX IF NOT EXISTS idx_stock_movements_product_id ON stock_movements(product_id)`,
   `CREATE INDEX IF NOT EXISTS idx_stock_movements_reference_id ON stock_movements(reference_id)`,
   `CREATE INDEX IF NOT EXISTS idx_stock_movements_stock_batch_id ON stock_movements(stock_batch_id)`,

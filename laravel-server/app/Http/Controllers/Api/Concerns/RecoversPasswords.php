@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers\Api\Concerns;
 
-use App\Mail\PasswordResetEmail;
 use App\Models\User;
+use App\Services\Auth\PasswordResetLinkSender;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
 
 /**
@@ -53,20 +51,8 @@ trait RecoversPasswords
             return response()->json(['message' => 'If your email is in our system, you will receive a reset link shortly.']);
         }
 
-        $token = Str::random(64);
-
-        DB::table('password_reset_tokens')->updateOrInsert(
-            ['email' => $request->email],
-            [
-                'token' => Hash::make($token),
-                'created_at' => now(),
-            ]
-        );
-
-        $resetUrl = config('app.frontend_url', 'https://dumosrx.com')."/reset-password?token=$token&email=".urlencode($request->email);
-
         try {
-            Mail::to($user->email)->send(new PasswordResetEmail($user, $resetUrl));
+            app(PasswordResetLinkSender::class)->send($user);
         } catch (Exception $e) {
             Log::error('Failed to send password reset email: '.$e->getMessage());
 

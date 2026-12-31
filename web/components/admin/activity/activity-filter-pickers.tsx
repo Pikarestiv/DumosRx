@@ -26,6 +26,7 @@ const ACTION_BADGE_STYLES: Record<string, string> = {
   LOGOUT: "bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-400",
   LOGIN_FAILED: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400",
   PIN_CHANGED: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
+  PIN_RESET: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
   SALE_RETURN: "bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-400",
   HARD_DELETE: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400",
   DELETE: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400",
@@ -61,7 +62,7 @@ export function StoreFilterPicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 400);
-  const { data, isLoading } = useAdminStores(1, debouncedSearch);
+  const { data, isLoading } = useAdminStores({ search: debouncedSearch });
   const stores = data?.data || [];
 
   return (

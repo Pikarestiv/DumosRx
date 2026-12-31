@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, renderHook, act } from "@testing-library/react";
-import { StoreTable } from "@/components/admin/stores/store-table";
+import { StoreListTable } from "@/components/admin/stores/list/store-list-table";
 import { StoreDialog } from "@/components/admin/dashboard/store-dialog";
 import { useDebounce } from "@/hooks/use-debounce";
 import { adminStoreDetailPath } from "@/lib/admin-routes";
@@ -38,17 +38,15 @@ const noop = () => undefined;
 
 const renderTable = (overrides: Partial<AdminStoreSummary> = {}) =>
   render(
-    <StoreTable
+    <StoreListTable
       storeList={[{ ...store, ...overrides }]}
-      isLoading={false}
       pendingStoreId={null}
       router={{ push } as unknown as AppRouterInstance}
       handleImpersonate={noop}
       handleViewBilling={noop}
-      setSelectedStore={noop}
-      setIsSuspendDialogOpen={noop}
-      setIsTrialDialogOpen={noop}
-      setIsActivatePlanDialogOpen={noop}
+      handleOpenSuspend={noop}
+      handleOpenHelpSignIn={noop}
+      handleOpenChangePlan={noop}
       handleUnsuspend={noop}
       handleToggleDemo={noop}
       handleArchive={noop}
@@ -93,6 +91,16 @@ describe("Store Fleet row navigation", () => {
     expect(push).toHaveBeenCalledWith(adminStoreDetailPath(store.id));
   });
 
+  it("leaves a modifier click on the store name to the browser so it can open a new tab", () => {
+    renderTable();
+
+    const link = screen.getByRole("link", { name: "Pikarestiv Stores" });
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+      expect(fireEvent.click(link, modifier)).toBe(true);
+    }
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("does not navigate when the kebab menu trigger is clicked", () => {
     renderTable();
 
@@ -101,10 +109,12 @@ describe("Store Fleet row navigation", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("renders the device id the fleet search matches on", () => {
-    renderTable();
+  it("shows the town instead of the ids, which the search still matches on", () => {
+    renderTable({ location: "Kano" });
 
-    expect(screen.getByText(/DESKTOP-9QK3ZLA/)).toBeInTheDocument();
+    expect(screen.getByText("Kano")).toBeInTheDocument();
+    expect(screen.queryByText(/DESKTOP-9QK3ZLA/)).not.toBeInTheDocument();
+    expect(screen.queryByText(store.id)).not.toBeInTheDocument();
   });
 
   it("flags an archived store in the row", () => {
@@ -113,10 +123,10 @@ describe("Store Fleet row navigation", () => {
     expect(screen.getByText("Archived")).toBeInTheDocument();
   });
 
-  it("shows a placeholder instead of a blank cell when revenue is withheld (agent/platform_admin caller)", () => {
-    renderTable({ revenue: undefined });
+  it("says Not known yet instead of a blank cell when the store has no figures yet", () => {
+    renderTable({ sales_30d_amount: null, stock_at_cost: null });
 
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getAllByText("Not known yet")).toHaveLength(2);
   });
 });
 

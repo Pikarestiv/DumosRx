@@ -28,7 +28,7 @@ class StorefrontRebuildController extends Controller
     #[OA\Post(
         path: '/internal/storefront/rebuild-complete',
         summary: 'Confirm that a dispatched storefront rebuild has been deployed',
-        description: 'Called by .github/workflows/deploy-web.yml (production) or deploy-dev.yml (dev, storefront-changed-dev runs) after a successful FTP sync. Clears storefront_dirty_at for every store that was already dirty when the rebuild was dispatched; stores dirtied *during* the build stay dirty so the next scheduled run picks them up. Authenticated by the X-Storefront-Rebuild-Token header (STOREFRONT_REBUILD_TOKEN).',
+        description: 'Called by .github/workflows/deploy-web.yml (production) or deploy-dev.yml (dev, storefront-changed-dev runs) after a successful FTP sync. Records the time as SystemConfig storefront.last_published_at (the admin store detail returns it as storefront.last_published_at), then clears storefront_dirty_at for every store that was already dirty when the rebuild was dispatched; stores dirtied *during* the build stay dirty so the next scheduled run picks them up. Authenticated by the X-Storefront-Rebuild-Token header (STOREFRONT_REBUILD_TOKEN).',
         tags: ['Storefront'],
         responses: [
             new OA\Response(response: 200, description: 'Flags cleared', content: new OA\JsonContent(properties: [
@@ -54,6 +54,7 @@ class StorefrontRebuildController extends Controller
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
+        SystemConfig::setVal(RebuildStorefrontIfDirty::LAST_PUBLISHED_AT_KEY, now()->toIso8601String());
         $requestedAt = SystemConfig::getVal(RebuildStorefrontIfDirty::REQUESTED_AT_KEY);
 
         if (! $requestedAt) {

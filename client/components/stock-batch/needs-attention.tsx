@@ -16,6 +16,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { useUppercaseDisplayClass } from "@/lib/hooks/use-uppercase-display";
 import { useStockVisibility } from "@/lib/hooks/use-stock-visibility";
 import { expiryWarningDays } from "@/lib/utils/expiry-warning-days";
+import { daysUntilExpiry } from "@/lib/utils/batch-expiry";
+import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
 
 interface AttentionItem {
   type: "expiring" | "critical" | "low";
@@ -74,16 +76,11 @@ export function NeedsAttention({ stockData, onSelectProduct }: NeedsAttentionPro
 
   // Add expiring batches
   expiringBatches.forEach((batch) => {
-    const daysLeft = Math.ceil(
-      (new Date(batch.expiry_date).getTime() - new Date().getTime()) /
-        (1000 * 3600 * 24),
-    );
+    const daysLeft = daysUntilExpiry(batch.expiry_date) ?? 0;
 
     let expiryText = "";
     if (daysLeft < 0) {
-      const d = new Date(batch.expiry_date);
-      const formattedDate = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}/${d.getFullYear()}`;
-      expiryText = `Expired on ${formattedDate}`;
+      expiryText = `Expired on ${formatDateSafe(parseLocalDateOnly(batch.expiry_date.slice(0, 10)), "dd/MM/yyyy", batch.expiry_date)}`;
     } else if (daysLeft === 0) {
       expiryText = `Expires today`;
     } else {

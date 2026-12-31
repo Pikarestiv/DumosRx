@@ -1,12 +1,11 @@
 import { escapeCsvCell } from "@/lib/utils";
 import { downloadCsv } from "@/lib/admin-metrics-export";
-import type { AdminUser } from "@/lib/types/admin";
+import { fetchAllListRows } from "@/lib/admin-list-export";
+import { buildUsersQuery } from "@/lib/api/admin-hooks-users";
+import type { AdminAccountType, AdminUser, AdminUserSignedIn } from "@/lib/types/admin";
 
 const HEADER = ["ID", "Name", "Email", "Role", "Store", "Status"];
 
-/** Exports the page of users currently in the table (the API paginates at 50).
- * Returns false when that page is empty so the caller can say so instead of
- * looking like a successful, silent export. */
 export function downloadUserDirectoryCsv(userList: AdminUser[]): boolean {
   if (userList.length === 0) return false;
 
@@ -26,4 +25,18 @@ export function downloadUserDirectoryCsv(userList: AdminUser[]): boolean {
 
   downloadCsv(csv, `users-export-${new Date().toISOString().split("T")[0]}.csv`);
   return true;
+}
+
+interface UserExportFilters {
+  search: string;
+  role?: string;
+  accountType: AdminAccountType | "";
+  signedIn?: AdminUserSignedIn;
+}
+
+export async function exportAllUsers({ search, role = "", accountType, signedIn }: UserExportFilters): Promise<number> {
+  const query = new URLSearchParams(buildUsersQuery(1, search, role, accountType, "", { signedIn }));
+  const rows = await fetchAllListRows<AdminUser>("admin/users/export", query);
+  downloadUserDirectoryCsv(rows);
+  return rows.length;
 }

@@ -12,8 +12,11 @@ use App\Models\User;
 use App\Services\Admin\Concerns\ResolvesDeviceLabels;
 use App\Services\Admin\Concerns\ResolvesTrialDuration;
 use App\Services\Admin\Filters\StoreListFilters;
-use App\Services\Admin\Support\ListSortResolver;
-use App\Support\SyncRowStamp;
+use App\Services\Admin\StoreList\StoreListMeta;
+use App\Services\Admin\StoreList\StoreListQuery;
+use App\Services\Admin\StoreList\StoreListRow;
+use App\Services\Admin\StoreStatus\StoreStatusListFields;
+use App\Support\CurrencyTotals;
 use App\Support\TokenLifetime;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -57,11 +60,10 @@ class AdminStoreService
 
         $subscriptionIds = Subscription::where('user_id', $ownerId)->pluck('id');
 
-        $transactions = PaymentTransaction::whereIn('subscription_id', $subscriptionIds)
+        $transactions = BillingHistoryRows::from(PaymentTransaction::whereIn('subscription_id', $subscriptionIds)
             ->orWhere('metadata->user_id', $ownerId)
             ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(fn (PaymentTransaction $txn) => $txn->toBillingHistoryRow());
+            ->get());
 
         return [
             'store_id' => $store->id,
@@ -70,11 +72,8 @@ class AdminStoreService
         ];
     }
 
-    /** Shared by the fleet list and AdminStoreDetailService so both quote the
-     * same revenue figure. See getStores() for why it is a correlated
-     * subquery with a legacy cashier fallback rather than withSum('sales').
-     * whereNull('deleted_at') stands in for the SoftDeletes global scope that
-     * DB::table() bypasses — see AGENTS.md's admin-revenue section. */
+    /** Shared by the fleet list and AdminStoreDetailService; see AGENTS.md
+     * "A voided sale is not revenue" for its scoping. */
     public static function revenueSubquery()
     {
         return DB::table('sales')
@@ -96,126 +95,31 @@ class AdminStoreService
             });
     }
 
-    public function getStores(StoreListFilters $filters)
+    public function getStores(StoreListFilters $filters, bool $withListMeta = true)
     {
-        // Correlated subquery instead of a plain withSum('sales', ...), for
-        // two reasons:
-        //
-        // 1. No payment_status filter, matching every other revenue figure
-        //    in the app (the platform-wide total above, and the store
-        //    owner's own dashboard in DashboardService). Filtering to only
-        //    'completed' here silently dropped pending and partial-payment
-        //    credit sales (a real, actively-used status; see the sales
-        //    payment_status enum migration).
-        //
-        // 2. Sales are matched by sales.store_id when present (the
-        //    sync-populated, unambiguous scoping; see Store::sales()'s
-        //    doc comment), falling back to the legacy cashier-based match
-        //    (store staff, or the store owner's own sales) only for rows
-        //    synced before the store_id column existed and still null.
-        //    Without this fallback, a store's revenue depends entirely on
-        //    whether Sale::sales() alone is used, which used to miss
-        //    every owner-rung-up sale outright.
-        $query = Store::with(['user.subscriptions', 'user.accountManager', 'user.registeredBy'])
-            ->addSelect(['total_revenue' => self::revenueSubquery()]);
+        $query = StoreListQuery::filtered($filters)
+            ->with(['user.subscriptions', 'user.accountManager', 'user.registeredBy'])
+            ->addSelect(['total_revenue' => self::revenueSubquery(), 'owner_store_count' => StoreListQuery::ownerStoreCount()]);
+        StoreStatusListFields::withSnapshots($query);
 
-        if ($filters->archived === 'only') {
-            $query->onlyTrashed();
-        } elseif ($filters->archived === 'all') {
-            $query->withTrashed();
-        }
-
-        if ($filters->demo === 'only') {
-            $query->where('is_demo', true);
-        } elseif ($filters->demo === 'exclude') {
-            $query->where('is_demo', false);
-        }
-
-        if ($filters->search) {
-            $query->where(function ($q) use ($filters) {
-                $q->where('name', 'like', "%{$filters->search}%")
-                    ->orWhere('id', 'like', "%{$filters->search}%")
-                    ->orWhere('device_id', 'like', "%{$filters->search}%")
-                    ->orWhereHas('user', function ($uq) use ($filters) {
-                        $uq->where('first_name', 'like', "%{$filters->search}%")
-                            ->orWhere('last_name', 'like', "%{$filters->search}%")
-                            ->orWhere('email', 'like', "%{$filters->search}%");
-                    });
-            });
-        }
-
-        if ($filters->status && $filters->status !== 'all') {
-            $query->whereRaw('LOWER(COALESCE(status, ?)) = ?', ['', strtolower($filters->status)]);
-        }
-
-        if ($filters->plan && $filters->plan !== 'all') {
-            $query->whereHas('user.subscriptions', function ($sq) use ($filters) {
-                $sq->where('status', 'active')
-                    ->where('end_date', '>', now())
-                    ->where('plan_name', $filters->plan);
-            });
-        }
-
-        $sortColumns = ListSortResolver::storeColumns($filters->sort);
-
-        if ($sortColumns === []) {
-            $query->latest();
-        } else {
-            $direction = ListSortResolver::direction($filters->direction);
-            foreach ($sortColumns as $column) {
-                $query->orderBy($column, $direction);
-            }
-            $query->orderBy('stores.id');
-        }
+        $listMeta = $withListMeta ? StoreListMeta::for($filters, $query) : [];
+        StoreListQuery::sort($query, $filters);
 
         $paginator = $query->withExists(['user as on_trial' => fn ($q) => $q->whereHas('subscriptions', fn ($sub) => $sub->activeTrial())])
-            ->paginate(10, ['*'], 'page', $filters->page);
+            ->paginate($filters->perPage, ['*'], 'page', $filters->page);
         $deviceLabels = $this->deviceLabelsForStores($paginator->items());
+        $rows = app(StoreListRow::class);
 
         return [
-            'data' => collect($paginator->items())->map(function ($store) use ($filters, $deviceLabels) {
-                $plan = $store->user?->subscriptions->reject->isNotYetStarted()->sortByDesc('created_at')->first()->plan_name ?? 'free';
-
-                $manager = \App\Http\Controllers\Api\AccountManagerController::resolveFor($store->user);
-
-                $payload = [
-                    'id' => $store->id,
-                    'name' => $store->name,
-                    'owner' => $store->user ? $store->user->first_name.' '.$store->user->last_name : 'N/A',
-                    'email' => $store->user ? $store->user->email : 'N/A',
-                    'plan' => $plan,
-                    'on_trial' => (bool) $store->getAttribute('on_trial'),
-                    'status' => $store->status ?: 'Active',
-                    'stores' => 1,
-                    'date' => $store->created_at->format('M d, Y'),
-                    'is_demo' => (bool) $store->is_demo,
-                    'device_id' => $store->device_id,
-                    'device_label' => $this->storeRowLabel($deviceLabels, $store),
-                    'is_archived' => $store->deleted_at !== null,
-                    'archived_at' => $store->deleted_at?->format('M d, Y'),
-                    'account_manager' => $manager ? [
-                        'id' => $manager->id,
-                        'name' => trim("{$manager->first_name} {$manager->last_name}"),
-                    ] : null,
-                    // Whether account_manager above came from an explicit
-                    // reassignment vs. falling back to registered_by_id/the
-                    // platform default - lets the admin UI show "(default)"
-                    // instead of implying every store was manually assigned.
-                    'account_manager_is_explicit' => (bool) ($store->user?->account_manager_id),
-                ];
-
-                if ($filters->includeRevenue) {
-                    $payload['revenue'] = '₦'.number_format($store->total_revenue ?? 0);
-                }
-
-                return $payload;
-            }),
+            'data' => collect($paginator->items())->map(
+                fn (Store $store) => $rows->toArray($store, $filters->includeRevenue, $this->storeRowLabel($deviceLabels, $store)),
+            ),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),
                 'total' => $paginator->total(),
                 'per_page' => $paginator->perPage(),
-            ],
+            ] + $listMeta,
         ];
     }
 
@@ -341,47 +245,14 @@ class AdminStoreService
         });
     }
 
-    /**
-     * Shared by suspendStore/unsuspendStore - toggles status +
-     * suspension_reason on the store and is_active on its owner together.
-     */
-    private function toggleStoreSuspension(string $id, bool $suspend, ?string $reason = null): bool
-    {
-        return DB::transaction(function () use ($id, $suspend, $reason) {
-            $store = Store::findOrFail($id);
-            $store->status = $suspend ? Store::STATUS_SUSPENDED : Store::STATUS_ACTIVE;
-            $store->suspension_reason = $suspend
-                ? ($reason ?: 'Your store account has been suspended for violating our terms of usage. Please contact administrative support.')
-                : null;
-            $store->save();
-
-            // Also toggle the owner account
-            if ($store->user) {
-                $store->user->is_active = ! $suspend;
-                $store->user->save();
-                SyncRowStamp::bump($store->user);
-            }
-
-            ActivityLog::create([
-                'user_id' => Auth::id(),
-                'action' => $suspend ? 'ACCOUNT_SUSPENSION' : 'ACCOUNT_UNSUSPENSION',
-                'description' => $suspend
-                    ? "Suspended store account: {$store->name} ({$store->id}). Reason: ".($reason ?: 'N/A')
-                    : "Unsuspended store account: {$store->name} ({$store->id})",
-            ]);
-
-            return true;
-        });
-    }
-
     public function suspendStore($id, $reason = null)
     {
-        return $this->toggleStoreSuspension($id, true, $reason);
+        return app(StoreSuspensionService::class)->suspend($id, $reason);
     }
 
     public function unsuspendStore($id)
     {
-        return $this->toggleStoreSuspension($id, false);
+        return app(StoreSuspensionService::class)->unsuspend($id);
     }
 
     /**
@@ -394,6 +265,7 @@ class AdminStoreService
             $store->is_demo = $isDemo;
             if (! $isDemo) {
                 $store->demo_access_key = null;
+                $store->demo_slug = null;
             }
             $store->save();
 
@@ -477,9 +349,9 @@ class AdminStoreService
         });
     }
 
-    public function activatePaidPlan($storeId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, string $start = AdminPlanScheduleService::START_NOW, array $rebate = AdminPlanScheduleService::NO_REBATE)
+    public function activatePaidPlan($storeId, $plan, $billingCycle, $amount, $reference = null, bool $awardReferralReward = false, ?string $paymentMethod = null, string $start = AdminPlanScheduleService::START_NOW, array $rebate = AdminPlanScheduleService::NO_REBATE)
     {
-        return DB::transaction(function () use ($storeId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, $rebate) {
+        return DB::transaction(function () use ($storeId, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $paymentMethod, $start, $rebate) {
             $store = Store::findOrFail($storeId);
             $user = $store->user;
 
@@ -487,14 +359,11 @@ class AdminStoreService
                 throw new \Exception('Store has no owner.');
             }
 
+            $subscription = app(ManualPlanActivation::class)->activate(
+                $user, $plan, $billingCycle, $amount, $store->currency ?: CurrencyTotals::FALLBACK_CURRENCY,
+                $reference, $paymentMethod, $awardReferralReward, ['store_id' => $store->id], "{$store->name} ({$store->id})", $start, $rebate,
+            );
             $schedule = app(AdminPlanScheduleService::class);
-            $subscription = $schedule->activatePaidPlan($user, $plan, $billingCycle, $amount, $reference, $awardReferralReward, $start, ['store_id' => $store->id], 'Store', $rebate);
-
-            ActivityLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'ACTIVATE_PAID_PLAN',
-                'description' => "Activated {$plan} plan ({$billingCycle}) for {$store->name} ({$store->id}) via bank transfer".($reference ? ", ref {$reference}" : '').$schedule->activationLogSuffix($subscription, $rebate),
-            ]);
 
             Notification::create([
                 'user_id' => $user->id,
@@ -521,8 +390,10 @@ class AdminStoreService
 
         ActivityLog::create([
             'user_id' => Auth::id(),
+            'store_id' => $store->id,
             'action' => 'ADMIN_IMPERSONATION',
             'description' => "Admin impersonating store owner: {$user->email} ({$store->name})",
+            'properties' => ['owner_id' => $user->id],
         ]);
 
         return [
@@ -535,5 +406,15 @@ class AdminStoreService
                 'store' => $store->name,
             ],
         ];
+    }
+
+    public function endImpersonation(User $admin): void
+    {
+        ActivityLog::create([
+            'user_id' => $admin->id,
+            'store_id' => ActivityLog::where('action', 'ADMIN_IMPERSONATION')->where('user_id', $admin->id)->latest()->value('store_id'),
+            'action' => 'ADMIN_IMPERSONATION_END',
+            'description' => 'Admin ended impersonation session',
+        ]);
     }
 }

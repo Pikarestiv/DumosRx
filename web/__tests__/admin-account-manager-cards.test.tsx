@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AccountManagerCard } from "@/components/admin/stores/details/account-manager-card";
 import { DefaultAccountManagerCard } from "@/components/admin/views/default-account-manager-card";
 import type { AdminStoreDetail } from "@/lib/types/admin";
+import { useAdminAuthStore } from "@/lib/store/use-admin-auth-store";
 import { toast } from "sonner";
 
 const mockCandidates = [
@@ -61,20 +62,33 @@ const baseStore = {
 describe("AccountManagerCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useAdminAuthStore.setState({ user: { id: "u1", email: "a@b.c", role: "super_admin", effective_permissions: [] } as never });
   });
 
-  it("renders card title as 'Account Manager' without referencing 'Contact Specialist'", () => {
+  it("is titled Looked after by and says what it means, without 'Contact Specialist'", () => {
     renderWithQueryClient(<AccountManagerCard store={baseStore} />);
 
-    expect(screen.getByRole("heading", { name: "Account Manager" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Looked after by" })).toBeInTheDocument();
+    expect(screen.getByText("The person on your team who handles this store.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Team member")).toBeInTheDocument();
     expect(screen.queryByText(/Contact Specialist/i)).not.toBeInTheDocument();
   });
 
-  it("describes unassigned state using 'account manager'", () => {
+  it("says nobody looks after an unassigned store", () => {
     renderWithQueryClient(<AccountManagerCard store={baseStore} />);
 
-    expect(screen.getByText("No account manager resolved.")).toBeInTheDocument();
-    expect(screen.queryByText(/contact specialist/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Now: Nobody yet.")).toBeInTheDocument();
+  });
+
+  it("shows a non-super admin the name only, with no picker or Save", () => {
+    useAdminAuthStore.setState({ user: { id: "u2", email: "p@b.c", role: "platform_admin", effective_permissions: ["view_platform_data"] } as never });
+    renderWithQueryClient(
+      <AccountManagerCard store={{ ...baseStore, account_manager: { id: "usr-1", name: "Ada Lovelace", email: "ada@example.com" }, account_manager_is_explicit: true }} />,
+    );
+
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Team member")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("triggers updateAccountManager mutation and fires success toast on save", async () => {
@@ -92,7 +106,7 @@ describe("AccountManagerCard", () => {
       />,
     );
 
-    const saveBtn = screen.getByRole("button", { name: /save assignment/i });
+    const saveBtn = screen.getByRole("button", { name: "Save" });
     await userEvent.click(saveBtn);
 
     expect(mutateMock).toHaveBeenCalledWith(

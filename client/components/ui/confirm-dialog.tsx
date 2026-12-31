@@ -15,6 +15,8 @@ import { Loader2 } from "lucide-react";
 
 import { Label } from "@/components/ui/label";
 
+const PIN_LENGTH = 4;
+
 interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -67,7 +69,8 @@ export function ConfirmDialog({
     onOpenChange(false);
   };
 
-  const isConfirmDisabled = (requirePin && !pin.trim()) || isConfirming;
+  const isConfirmDisabled =
+    (requirePin && pin.length < PIN_LENGTH) || isConfirming;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -96,7 +99,7 @@ export function ConfirmDialog({
           <div className="mt-4 space-y-3 flex flex-col items-center">
             <Label htmlFor="confirmation-pin" className="text-center w-full">Enter PIN to Confirm</Label>
             <InputOTP
-              maxLength={4}
+              maxLength={PIN_LENGTH}
               value={pin}
               onChange={(value) => setPin(value)}
               className="md:input-mode-numeric"

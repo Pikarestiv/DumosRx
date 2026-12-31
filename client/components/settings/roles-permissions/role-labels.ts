@@ -12,7 +12,7 @@ const SHORT_LABELS = new Map<string, string>([
   ["void_refund_sales", "Void or refund sales"],
   ["hold_sales", "Hold and resume a sale"],
   ["reprint_receipt", "Reprint or resend a receipt"],
-  ["run_daily_close", "Run end-of-day close"],
+  ["run_daily_close", "Run Daily close"],
   ["export_reports", "Export or print reports"],
   ["view_dashboard", "View dashboard"],
   ["manage_roles_permissions", "Manage roles"],

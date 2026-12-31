@@ -1,171 +1,130 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import {
-  Download,
-  ShieldAlert,
-  Plus,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { ShieldAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { useAdminStores } from "@/lib/api/admin-hooks";
-import { useSearchParams, useRouter } from "next/navigation";
-import { useDebounce } from "@/hooks/use-debounce";
-import { StoreTable } from "@/components/admin/stores/store-table";
-import { StoreToolbar } from "@/components/admin/stores/store-toolbar";
+import { useAccountManagerCandidates, useAdminStores } from "@/lib/api/admin-hooks-stores";
+import { StoreListTable } from "@/components/admin/stores/list/store-list-table";
 import { StorePagination } from "@/components/admin/stores/store-pagination";
 import { StoreDialogHost } from "@/components/admin/stores/store-dialog-host";
-import { FleetStockValueCard } from "@/components/admin/stores/fleet-stock-value-card";
-import { useAdminAuthStore, checkHasPermission } from "@/lib/store/use-admin-auth-store";
+import { StoreListHeader } from "@/components/admin/stores/list/store-list-header";
+import { StoreListTabs } from "@/components/admin/stores/list/store-list-tabs";
+import { StoreListToolbar } from "@/components/admin/stores/list/store-list-toolbar";
+import { StoreListCards } from "@/components/admin/stores/list/store-list-cards";
+import { StoreListFilterSheet } from "@/components/admin/stores/list/store-list-filter-sheet";
+import { StoreListPhoneTotals } from "@/components/admin/stores/list/store-list-totals";
+import { StoreListEmpty } from "@/components/admin/stores/list/store-list-cells";
+import { useAdminAuthStore, checkHasPermission, checkIsSuperAdmin } from "@/lib/store/use-admin-auth-store";
 import { useStoreActions } from "@/hooks/use-store-actions";
-import type { AdminStoresArchivedScope } from "@/lib/api/admin-hooks-stores";
-import { downloadStoreFleetCsv } from "@/lib/admin-store-export";
-import { toast } from "sonner";
+import { useStoreListFilters } from "@/hooks/use-store-list-filters";
+import { listExportError } from "@/lib/admin-list-export";
+import { exportAllStores } from "@/lib/admin-store-export";
 import { AdminSkeleton } from "@/components/admin/admin-skeleton";
+import type { StoreListTab } from "@/lib/admin/store-list-filters";
 
-const SEARCH_DEBOUNCE_MS = 300;
+const TABS_WITHOUT_TOTALS = new Set<StoreListTab>(["test", "archived"]);
 
 export default function StoresManagement() {
-  const searchParams = useSearchParams();
   const router = useRouter();
   const { user } = useAdminAuthStore();
-  // Hidden, not disabled, when the caller lacks it (web/AGENTS.md).
-  const canRegisterStore = checkHasPermission(user as never, "create_accounts");
-  const initialSearch = searchParams.get("search") || "";
+  const canRegisterStore = checkHasPermission(user, "create_accounts");
+  const isSuperAdmin = checkIsSuperAdmin(user?.role);
+  const [isExporting, setIsExporting] = useState(false);
+  const { filters, searchInput, setSearchInput, setFilters, setPage } = useStoreListFilters();
 
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState(initialSearch);
-  const [prevInitialSearch, setPrevInitialSearch] = useState(initialSearch);
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [planFilter, setPlanFilter] = useState("all");
-  const [archivedScope, setArchivedScope] = useState<AdminStoresArchivedScope>("active");
+  const { data: response, isLoading, isFetching, isPlaceholderData, error, refetch } = useAdminStores(filters);
+  const { data: managers } = useAccountManagerCandidates({ enabled: isSuperAdmin });
+  const actions = useStoreActions(() => void refetch());
 
-  const debouncedSearch = useDebounce(search, SEARCH_DEBOUNCE_MS);
+  const storeList = response?.data ?? [];
+  const meta = response?.meta;
+  const totals = isSuperAdmin && !isPlaceholderData && !TABS_WITHOUT_TOTALS.has(filters.tab) ? meta?.totals : undefined;
+  const lastPage = isPlaceholderData ? undefined : meta?.last_page;
 
-  const { data: response, isLoading, error, refetch } = useAdminStores(
-    page,
-    debouncedSearch,
-    statusFilter === "all" ? "" : statusFilter,
-    planFilter === "all" ? "" : planFilter,
-    archivedScope
-  );
+  useEffect(() => {
+    if (lastPage && filters.page > lastPage) setPage(lastPage);
+  }, [lastPage, filters.page, setPage]);
+  const managerOptions = isSuperAdmin ? (managers?.data ?? []) : null;
 
-  if (initialSearch !== prevInitialSearch) {
-    setPrevInitialSearch(initialSearch);
-    if (initialSearch && initialSearch !== search) {
-      setSearch(initialSearch);
-    }
-  }
-
-  const handlePageChange = (newPage: number) => {
-    if (newPage >= 1 && newPage <= (response?.meta?.last_page || 1)) {
-      setPage(newPage);
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const count = await exportAllStores(filters);
+      if (count === 0) toast.error("Nothing to export yet", { description: "No store matches these filters." });
+    } catch (exportError) {
+      toast.error(listExportError(exportError));
+    } finally {
+      setIsExporting(false);
     }
   };
-
-  const handleSearchChange = useCallback((value: string) => {
-    setSearch(value);
-    setPage(1);
-  }, []);
-
-  const storeList = useMemo(() => response?.data ?? [], [response]);
-  const storeMeta = response?.meta;
-
-  const actions = useStoreActions(() => void refetch());
 
   if (isLoading && !response) {
     return <AdminSkeleton />;
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-            Store Fleet
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1 font-medium">
-            Manage and monitor all business accounts on the platform
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            className="border-2 font-bold dark:bg-slate-900 dark:border-slate-800"
-            onClick={() => {
-              if (!downloadStoreFleetCsv(storeList)) {
-                toast.error("Nothing to export yet", {
-                  description: "This page of the fleet list is empty.",
-                });
-              }
-            }}
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export this page ({storeList.length})
-          </Button>
-          {canRegisterStore && (
-            <Button
-              className="bg-indigo-600 hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-600/20"
-              onClick={() => router.push("/admin/stores/new")}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Register Store
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {response?.stock_value_by_currency && (
-        <FleetStockValueCard totals={response.stock_value_by_currency} />
-      )}
-
-      <Card className="border-none shadow-sm overflow-hidden bg-white dark:bg-slate-900">
-        <CardContent className="p-0">
-          <StoreToolbar
-            search={search}
-            onSearchChange={handleSearchChange}
-            statusFilter={statusFilter}
-            onStatusFilterChange={(val) => { setStatusFilter(val); setPage(1); }}
-            planFilter={planFilter}
-            onPlanFilterChange={(val) => { setPlanFilter(val); setPage(1); }}
-            archivedScope={archivedScope}
-            onArchivedScopeChange={(val) => { setArchivedScope(val); setPage(1); }}
-            isLoading={isLoading}
-            totalShown={storeList.length}
-            totalCount={storeMeta?.total || 0}
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <StoreListHeader
+        meta={meta}
+        tab={filters.tab}
+        canExport={isSuperAdmin}
+        canRegister={canRegisterStore}
+        isExporting={isExporting}
+        onExport={() => void handleExport()}
+        onRegister={() => router.push("/admin/stores/new")}
+      />
+      <StoreListTabs value={filters.tab} counts={meta?.tab_counts} onChange={(tab) => setFilters({ tab })}>
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <StoreListToolbar
+            filters={filters}
+            searchInput={searchInput}
+            onSearchChange={setSearchInput}
+            onChange={setFilters}
+            statusCounts={meta?.status_counts}
+            managers={managerOptions}
+            total={meta?.total}
+            isFetching={isFetching}
+            phoneFilters={
+              <StoreListFilterSheet filters={filters} statusCounts={meta?.status_counts} managers={managerOptions} onApply={setFilters} />
+            }
           />
 
-          <div className="overflow-x-auto min-h-[400px]">
+          <div className="min-h-[400px] overflow-x-auto">
             {error ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-4">
-                <ShieldAlert className="h-10 w-10 text-rose-500" />
-                <p className="text-rose-500 font-bold">{error instanceof Error ? error.message : "Sync error"}</p>
-                <Button
-                  onClick={() => void refetch()}
-                  variant="outline"
-                >
+              <div role="alert" className="flex flex-col items-center justify-center gap-4 py-20">
+                <ShieldAlert className="h-10 w-10 text-rose-500" aria-hidden />
+                <p className="font-bold text-rose-600 dark:text-rose-400">The stores could not be loaded.</p>
+                <Button onClick={() => void refetch()} variant="outline">
                   Retry
                 </Button>
               </div>
+            ) : storeList.length === 0 ? (
+              <StoreListEmpty />
             ) : (
-            <StoreTable 
-              storeList={storeList}
-              isLoading={isLoading}
-              {...actions.handlers}
-              pendingStoreId={actions.pendingStoreId}
-              router={router}
-            />
+              <>
+                {totals && <div className="border-b border-slate-200 p-4 md:hidden dark:border-slate-800"><StoreListPhoneTotals totals={totals} /></div>}
+                <div className="md:hidden">
+                  <StoreListCards storeList={storeList} {...actions.handlers} pendingStoreId={actions.pendingStoreId} router={router} />
+                </div>
+                <div className="hidden md:block">
+                  <StoreListTable storeList={storeList} totals={totals} {...actions.handlers} pendingStoreId={actions.pendingStoreId} router={router} />
+                </div>
+              </>
             )}
           </div>
 
-          {storeMeta && (
+          {meta && (
             <StorePagination
-              meta={storeMeta}
-              onPageChange={handlePageChange}
+              meta={meta}
+              onPageChange={(page) => {
+                if (page >= 1 && page <= meta.last_page) setPage(page);
+              }}
             />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </StoreListTabs>
 
       <StoreDialogHost {...actions.dialogHost} />
     </div>

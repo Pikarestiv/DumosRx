@@ -73,8 +73,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:handoff')->group(function () {
         Route::post('/auth/handoff', [AuthHandoffController::class, 'create']);
         Route::post('/auth/handoff/consume', [AuthHandoffController::class, 'consume']);
-        Route::post('/auth/demo-link/consume', [\App\Http\Controllers\Api\DemoLinkController::class, 'consume']);
-        Route::post('/auth/demo-link/peek', [\App\Http\Controllers\Api\DemoLinkController::class, 'peek']);
+        Route::post('/auth/demo-link/consume', [\App\Http\Controllers\Api\DemoLinkController::class, 'consume'])->middleware('throttle:demo-slug');
+        Route::post('/auth/demo-link/peek', [\App\Http\Controllers\Api\DemoLinkController::class, 'peek'])->middleware('throttle:demo-slug');
     });
     // Documented via App\OpenApi\ClosureRoutes (swagger-php doesn't scan inline
     // closure docblocks; see that file for why).
@@ -167,6 +167,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/summary', [DashboardController::class, 'summary']);
                 Route::get('/stats', [DashboardController::class, 'stats']);
                 Route::get('/widget-snapshot', [DashboardController::class, 'widgetSnapshot']);
+                Route::get('/branches-today', [\App\Http\Controllers\Api\Web\BranchesTodayController::class, 'index']);
                 Route::post('/reset', [DashboardController::class, 'resetData']);
                 Route::post('/send-summary', [\App\Http\Controllers\Api\StoreSummaryController::class, 'sendSummary'])->middleware('subscription:web_dashboard');
             });
@@ -230,9 +231,11 @@ Route::prefix('v1')->group(function () {
                 Route::post('/stores', [AdminStoreController::class, 'registerStore']);
                 // Must stay above /stores/{id}: a literal segment registered after
                 // the wildcard would be swallowed by it.
+                Route::get('/stores/export', [\App\Http\Controllers\Api\Admin\AdminListExportController::class, 'stores'])->middleware(['role:super_admin', 'throttle:admin-list-export']);
                 Route::get('/stores/registered-by-me', [AdminStoreController::class, 'storesRegisteredByMe'])
                     ->middleware('permission:create_accounts');
                 Route::get('/stores/{id}', [AdminStoreController::class, 'storeDetail'])->middleware('permission:view_platform_data');
+                Route::get('/stores/{id}/activity', [\App\Http\Controllers\Api\Admin\AdminStoreActivityController::class, 'index'])->middleware('permission:view_platform_data');
                 Route::put('/stores/{id}', [\App\Http\Controllers\Api\Admin\AdminStoreProfileController::class, 'update'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/suspend', [AdminStoreController::class, 'suspendStore'])->middleware('permission:manage_account_status');
                 Route::post('/stores/{id}/unsuspend', [AdminStoreController::class, 'unsuspendStore'])->middleware('permission:manage_account_status');
@@ -250,6 +253,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/stores/{id}/end-trial', [\App\Http\Controllers\Api\Admin\AdminPlanScheduleController::class, 'endStoreTrial'])->middleware('permission:grant_trials');
                 Route::get('/stores/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forStore'])->middleware('permission:grant_trials');
                 Route::get('/stores/{id}/billing-history', [AdminStoreController::class, 'billingHistory'])->middleware('permission:view_platform_revenue');
+                Route::get('/stores/{id}/purge-preview', [AdminStoreDeletionController::class, 'purgePreview'])->middleware('role:super_admin');
                 Route::delete('/stores/{id}/purge', [AdminStoreDeletionController::class, 'purgeStore'])->middleware('role:super_admin');
                 Route::delete('/stores/{id}', [AdminStoreDeletionController::class, 'archiveStore'])->middleware('role:super_admin');
                 Route::post('/stores/{id}/restore', [AdminStoreDeletionController::class, 'restoreStore'])->middleware('role:super_admin');
@@ -258,9 +262,30 @@ Route::prefix('v1')->group(function () {
                 Route::get('/users/{id}/plan-schedule', [\App\Http\Controllers\Api\Admin\AdminPlanScheduleController::class, 'forUser'])->middleware('permission:grant_trials');
                 Route::post('/users/{id}/end-trial', [\App\Http\Controllers\Api\Admin\AdminPlanScheduleController::class, 'endUserTrial'])->middleware('permission:grant_trials');
                 Route::get('/users/{id}/referral-reward-preview', [\App\Http\Controllers\Api\Admin\AdminReferralRewardController::class, 'forUser'])->middleware('permission:grant_trials');
-                Route::get('/products', [AdminPlatformController::class, 'products'])->middleware('role:super_admin');
-                Route::post('/products/standardize', [AdminPlatformController::class, 'standardize'])->middleware('role:super_admin');
+                Route::prefix('catalog')->middleware(['role:super_admin', 'can:manage,App\Models\Catalog\CatalogProduct'])->group(function () {
+                    Route::get('/', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'index']);
+                    Route::get('/missing-counts', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'missingCounts']);
+                    Route::get('/possible-matches', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'possibleMatches']);
+                    Route::post('/families/merge', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'mergeFamilies']);
+                    Route::post('/variants/merge', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'mergeVariants']);
+                    Route::get('/families/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'show'])->whereUuid('id');
+                    Route::patch('/families/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'overrideFamily'])->whereUuid('id');
+                    Route::patch('/variants/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'overrideVariant'])->whereUuid('id');
+                    Route::post('/families/{id}/archive', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'archiveFamily'])->whereUuid('id');
+                    Route::post('/variants/{id}/archive', [\App\Http\Controllers\Api\Admin\AdminCatalogController::class, 'archiveVariant'])->whereUuid('id');
+                    Route::get('/decisions/recent', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'recent']);
+                    Route::post('/decisions', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'store']);
+                    Route::delete('/decisions/{id}', [\App\Http\Controllers\Api\Admin\AdminCatalogDecisionController::class, 'destroy'])->whereUuid('id');
+                    Route::post('/decisions/bulk', [\App\Http\Controllers\Api\Admin\AdminCatalogBulkDecisionController::class, 'store']);
+                    Route::delete('/decisions/batches/{batchId}', [\App\Http\Controllers\Api\Admin\AdminCatalogBulkDecisionController::class, 'destroy'])->whereUuid('batchId');
+                    Route::get('/data', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'data']);
+                    Route::post('/runs', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'start']);
+                    Route::post('/runs/{id}/step', [\App\Http\Controllers\Api\Admin\AdminCatalogRunController::class, 'step'])->whereUuid('id');
+                    Route::post('/export', [\App\Http\Controllers\Api\Admin\AdminCatalogExportController::class, 'store'])->middleware('throttle:catalog-export');
+                });
                 Route::get('/users', [AdminUserController::class, 'users'])->middleware('permission:view_platform_data');
+                Route::get('/users/export', [\App\Http\Controllers\Api\Admin\AdminListExportController::class, 'users'])->middleware(['role:super_admin', 'throttle:admin-list-export']);
+                Route::get('/users/{id}', [\App\Http\Controllers\Api\Admin\AdminUserDetailController::class, 'show'])->middleware('permission:view_platform_data');
                 Route::get('/users/{id}/permissions', [AdminUserController::class, 'effectivePermissions'])->middleware('role:super_admin');
                 Route::get('/users/{id}/devices', [AdminUserController::class, 'devices'])->middleware('permission:view_platform_data');
                 Route::post('/users', [AdminUserController::class, 'createPlatformAdmin'])->middleware('role:super_admin');
@@ -277,6 +302,8 @@ Route::prefix('v1')->group(function () {
                 Route::delete('/stores/{id}/table-agreement/{deviceId}', [\App\Http\Controllers\Api\Admin\AdminSyncHealthController::class, 'deleteTableReport'])->middleware('role:super_admin');
 
                 Route::get('/stores/{id}/queue-state', [\App\Http\Controllers\Api\Admin\AdminSyncHealthController::class, 'queueState'])->middleware('permission:view_platform_health');
+                Route::get('/stores/{id}/sync-devices', [\App\Http\Controllers\Api\Admin\AdminSyncHealthController::class, 'syncDevices'])->middleware('permission:view_platform_health');
+                Route::delete('/stores/{id}/sync-devices/{deviceId}', [\App\Http\Controllers\Api\Admin\AdminSyncHealthController::class, 'forgetSyncDevice'])->middleware('role:super_admin');
                 // Acting ON a customer device is super_admin-only and never
                 // delegatable — see laravel-server/AGENTS.md.
                 Route::get('/stores/{id}/sync-commands', [\App\Http\Controllers\Api\Admin\AdminSyncCommandController::class, 'index'])->middleware('role:super_admin');
@@ -296,7 +323,7 @@ Route::prefix('v1')->group(function () {
                 Route::delete('/users/{id}', [AdminUserController::class, 'deleteUser'])->middleware('role:super_admin');
                 Route::post('/users/{id}/deactivate', [AdminUserController::class, 'deactivateUser'])->middleware('permission:manage_account_status');
                 Route::post('/users/{id}/reactivate', [AdminUserController::class, 'reactivateUser'])->middleware('permission:manage_account_status');
-                Route::post('/users/{id}/reset-password', [AdminUserController::class, 'forcePasswordReset'])->middleware('permission:reset_user_passwords');
+                Route::post('/users/{id}/reset-password', [AdminUserController::class, 'forcePasswordReset'])->middleware(['permission:reset_user_passwords', 'throttle:admin-password-reset']);
                 Route::post('/users/{id}/notify', [AdminUserController::class, 'notifyUser'])->middleware('permission:send_notifications');
                 Route::post('/users/bulk-notify', [AdminUserController::class, 'bulkNotify'])->middleware('permission:send_notifications');
                 Route::get('/search', [AdminPlatformController::class, 'search'])->middleware('role:super_admin');
@@ -307,7 +334,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('/referral-code', [AdminUserController::class, 'updateReferralCode']);
                 Route::post('/stores/{id}/impersonate', [AdminStoreController::class, 'impersonateStore'])->middleware('permission:impersonate_store');
                 Route::post('/stores/{id}/relink-code', [\App\Http\Controllers\Api\Admin\AdminStoreRelinkController::class, 'generate'])->middleware('permission:impersonate_store');
-                Route::post('/stores/{id}/demo-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'generate'])->middleware('permission:impersonate_store');
+                Route::get('/stores/{id}/demo-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'show'])->middleware(['permission:impersonate_store', 'throttle:admin-demo-link']);
+                Route::post('/stores/{id}/demo-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'generate'])->middleware(['permission:impersonate_store', 'throttle:admin-demo-link']);
                 Route::post('/stores/{id}/onboarding-link', [\App\Http\Controllers\Api\Admin\AdminStoreDemoLinkController::class, 'onboarding'])->middleware('permission:impersonate_store');
                 Route::put('/stores/{id}/account-manager', [AdminStoreController::class, 'updateAccountManager'])->middleware('role:super_admin');
                 Route::put('/stores/{id}/referrer', [AdminStoreController::class, 'updateReferrer'])->middleware('role:super_admin');

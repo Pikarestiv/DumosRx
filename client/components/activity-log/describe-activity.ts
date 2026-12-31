@@ -54,6 +54,7 @@ const STANDALONE_ACTIONS: Record<string, string> = {
   LOGOUT: "Signed out",
   LOGIN_FAILED: "Failed sign-in attempt",
   PIN_CHANGED: "Changed PIN",
+  PIN_RESET: "Reset a forgotten PIN",
   RECEIVE_PO: "Received goods for purchase order",
   PO_DRAFT_EDITED: "Edited purchase order",
   PO_CLOSED_SHORT: "Closed purchase order short",

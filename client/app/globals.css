@@ -60,8 +60,6 @@
   --sidebar-ring: #171717;
   --logo-filter: brightness(0) saturate(100%) invert(27%) sepia(96%)
     saturate(2250%) hue-rotate(196deg) brightness(96%) contrast(103%);
-  --font-open-sans: "Open Sans", sans-serif;
-  --font-montserrat: "Montserrat", serif;
 }
 
 .dark {
@@ -259,9 +257,8 @@
 }
 
 @theme inline {
-  /* Updated font family mappings for professional typography */
   --font-sans: var(--font-sans, Inter, system-ui, sans-serif);
-  --font-heading: var(--font-heading, Montserrat, sans-serif);
+  --font-serif: var(--font-sans, Inter, system-ui, sans-serif);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-background: var(--background);
@@ -362,7 +359,7 @@ header .group:hover svg,
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground tabular-nums;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled),

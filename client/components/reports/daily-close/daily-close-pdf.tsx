@@ -1,29 +1,14 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { formatKnownMoney } from "@/lib/utils/sale-line-profit";
-import { DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL, DAILY_CLOSE_PROFIT_LABEL } from "@/lib/utils/daily-close-breakdown";
+import { formatDateSafe, parseLocalDateOnly } from "@/lib/utils/date-utils";
+import { dailyCloseReportSections, type DailyCloseReportInput } from "@/lib/utils/daily-close-report-sections";
 
 const styles = StyleSheet.create({
   page: { padding: 40, fontSize: 10, fontFamily: "Helvetica", color: "#1a1a1a" },
   storeName: { fontSize: 16, fontWeight: 700, marginBottom: 2 },
   title: { fontSize: 13, fontWeight: 700, marginTop: 14 },
-  subtitle: { fontSize: 10, color: "#666", marginTop: 2, marginBottom: 20 },
-  metricsRow: { flexDirection: "row", gap: 12, marginBottom: 20 },
-  metricBox: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-    borderRadius: 4,
-    padding: 10,
-  },
-  metricLabel: {
-    fontSize: 7,
-    fontWeight: 700,
-    textTransform: "uppercase",
-    color: "#888",
-    marginBottom: 4,
-  },
-  metricValue: { fontSize: 12, fontWeight: 700 },
-  sectionTitle: { fontSize: 11, fontWeight: 700, marginTop: 10, marginBottom: 8 },
+  subtitle: { fontSize: 10, color: "#666", marginTop: 2, marginBottom: 12 },
+  sectionTitle: { fontSize: 11, fontWeight: 700, marginTop: 14, marginBottom: 4 },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -31,126 +16,44 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: "#eee",
   },
+  totalRow: { fontWeight: 700 },
+  note: { fontSize: 8, color: "#666", marginTop: 4 },
 });
 
-const money = (currency: string | undefined, n: number) =>
-  `${currency || "NGN"} ${Math.round(n).toLocaleString()}`;
+const pdfMoney =(currency: string | undefined, n: number) =>
+  `${n < 0 ? "-" : ""}${currency || "NGN"} ${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
-interface DailyClosePdfProps {
+export interface DailyClosePdfProps extends DailyCloseReportInput {
   storeName: string;
   reportDate: string;
   currencyCode?: string;
-  aggregatedTotals: {
-    cash: number;
-    card: number;
-    transfer: number;
-    credit: number;
-    total: number;
-    refunds: number;
-    cardAccounts: Record<string, { name: string; total: number }>;
-    transferAccounts: Record<string, { name: string; total: number }>;
-  };
-  cashExpenses: number;
-  netCashExpected: number;
-  totalProfit: number | null;
-  profitAfterExpenses: number | null;
   topSellingMeds: { name: string; quantity: number; revenue: number }[];
   generatedAt: string;
-  showProfit?: boolean;
 }
 
-export function DailyClosePdf({
-  storeName,
-  reportDate,
-  currencyCode,
-  aggregatedTotals,
-  cashExpenses,
-  netCashExpected,
-  totalProfit,
-  profitAfterExpenses,
-  topSellingMeds,
-  generatedAt,
-  showProfit = true,
-}: DailyClosePdfProps) {
+export function DailyClosePdf({ storeName, reportDate, currencyCode, topSellingMeds, generatedAt, ...input }: DailyClosePdfProps) {
+  const money = (n: number) => pdfMoney(currencyCode, n);
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         <Text style={styles.storeName}>{storeName}</Text>
         <Text style={styles.title}>Daily Close Report</Text>
         <Text style={styles.subtitle}>
-          {reportDate}, generated {generatedAt}
+          {formatDateSafe(parseLocalDateOnly(reportDate), "EEE dd/MM/yyyy", reportDate)}, generated {generatedAt}
         </Text>
 
-        <View style={styles.metricsRow}>
-          <View style={styles.metricBox}>
-            <Text style={styles.metricLabel}>Net Sales</Text>
-            <Text style={styles.metricValue}>
-              {money(currencyCode, aggregatedTotals.total)}
-            </Text>
-          </View>
-          {showProfit && (
-            <View style={styles.metricBox}>
-              <Text style={styles.metricLabel}>{DAILY_CLOSE_PROFIT_LABEL}</Text>
-              <Text style={styles.metricValue}>
-                {formatKnownMoney(totalProfit, (n) => money(currencyCode, n))}
-              </Text>
-            </View>
-          )}
-          {showProfit && (
-            <View style={styles.metricBox}>
-              <Text style={styles.metricLabel}>{DAILY_CLOSE_PROFIT_AFTER_EXPENSES_LABEL}</Text>
-              <Text style={styles.metricValue}>
-                {formatKnownMoney(profitAfterExpenses, (n) => money(currencyCode, n))}
-              </Text>
-            </View>
-          )}
-          <View style={styles.metricBox}>
-            <Text style={styles.metricLabel}>Refunds</Text>
-            <Text style={styles.metricValue}>
-              {money(currencyCode, aggregatedTotals.refunds)}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.sectionTitle}>Payment Breakdown</Text>
-        <View style={styles.row}>
-          <Text>Cash</Text>
-          <Text>{money(currencyCode, aggregatedTotals.cash)}</Text>
-        </View>
-        <View style={styles.row}>
-          <Text>Card / POS</Text>
-          <Text>{money(currencyCode, aggregatedTotals.card)}</Text>
-        </View>
-        {Object.values(aggregatedTotals.cardAccounts).map((acc, i) => (
-          <View style={styles.row} key={`card-${i}`}>
-            <Text>  {acc.name}</Text>
-            <Text>{money(currencyCode, acc.total)}</Text>
+        {dailyCloseReportSections(input).map((section) => (
+          <View key={section.title}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            {section.rows.map((row, i) => (
+              <View style={row.total ? [styles.row, styles.totalRow] : styles.row} key={`${section.title}-${i}`}>
+                <Text>{row.account ? `    ${row.label}` : row.label}</Text>
+                <Text>{formatKnownMoney(row.amount, money)}</Text>
+              </View>
+            ))}
+            {section.note && <Text style={styles.note}>{section.note}</Text>}
           </View>
         ))}
-        <View style={styles.row}>
-          <Text>Transfer / Mobile</Text>
-          <Text>{money(currencyCode, aggregatedTotals.transfer)}</Text>
-        </View>
-        {Object.values(aggregatedTotals.transferAccounts).map((acc, i) => (
-          <View style={styles.row} key={`transfer-${i}`}>
-            <Text>  {acc.name}</Text>
-            <Text>{money(currencyCode, acc.total)}</Text>
-          </View>
-        ))}
-        <View style={styles.row}>
-          <Text>Credit Sales</Text>
-          <Text>{money(currencyCode, aggregatedTotals.credit)}</Text>
-        </View>
-        <View style={styles.row}>
-          <Text>Cash Expenses Paid Out</Text>
-          <Text>-{money(currencyCode, cashExpenses)}</Text>
-        </View>
-        <View style={styles.row}>
-          <Text>Net Cash Expected</Text>
-          <Text>
-            {money(currencyCode, netCashExpected)}
-          </Text>
-        </View>
 
         {topSellingMeds.length > 0 && (
           <>
@@ -160,7 +63,7 @@ export function DailyClosePdf({
                 <Text>
                   {med.name} × {med.quantity}
                 </Text>
-                <Text>{money(currencyCode, med.revenue)}</Text>
+                <Text>{money(med.revenue)}</Text>
               </View>
             ))}
           </>

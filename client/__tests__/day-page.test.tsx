@@ -19,14 +19,14 @@ const sales = [
   { id: "s2", transaction_number: "TXN-BBBB2222", user_id: "u1", payment_method: "mixed", total_amount: 1000, transaction_date: "2026-12-15T10:00:00.000Z", payment_details: JSON.stringify({ splits: [{ method: "cash", amount: 800 }, { method: "transfer", amount: 300 }] }), change_given: 100 },
   { id: "s3", transaction_number: "TXN-CCCC3333", user_id: "u1", payment_method: "credit", total_amount: 400, transaction_date: "2026-12-15T11:00:00.000Z", payment_details: null, change_given: 0 },
 ];
-const breakdown = (total: number) => ({ lines: [{ label: "Cash taken in sales", amount: total }], total });
+const breakdown = (total: number) => ({ lines: [{ label: "Cash received from customers", amount: total }], total });
 
 vi.mock("@/lib/hooks/use-daily-close-data", () => ({
   useDailyCloseData: () => ({
     currencyCode: "NGN",
     salesToday: sales,
     returnsToday: [],
-    aggregatedTotals: { refunds: 0 },
+    aggregatedTotals: { refunds: 200, total: 2200 },
     cashExpenses: 0,
     totalProfit: 900,
     profitAfterExpenses: 700,
@@ -57,6 +57,7 @@ describe("DayPage", () => {
     renderPage();
     const metric = (label: string) => screen.getByRole("button", { name: new RegExp(`^${label} ₦`) });
     expect(within(metric("Total sales")).getByText("₦2,400")).toBeTruthy();
+    expect(within(screen.getByText("Sales after refunds").closest("li") as HTMLElement).getByText("₦2,200")).toBeTruthy();
     expect(within(metric("Cash")).getByText("₦1,700")).toBeTruthy();
     expect(within(metric("Transfer")).getByText("₦300")).toBeTruthy();
     expect(within(metric("On credit")).getByText("₦400")).toBeTruthy();
@@ -96,7 +97,7 @@ describe("DayPage", () => {
   it("opens the cash expected calculation line by line", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /^Cash expected in tills/ }));
-    expect(screen.getByText("Cash taken in sales")).toBeTruthy();
+    expect(screen.getByText("Cash received from customers")).toBeTruthy();
     expect(screen.getByText(/opening floats are not recorded/)).toBeTruthy();
   });
 });

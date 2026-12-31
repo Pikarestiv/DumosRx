@@ -15,6 +15,7 @@ import type { StoreOption } from "@/lib/types/store";
 import { setStoredActiveStoreId } from "@/lib/storage-keys";
 import { navigateWithFullReload } from "@/lib/utils/full-page-navigate";
 import { parseOnboardingStep, type OnboardingStep } from "./onboarding-step";
+import { deviceDataBelongsToAccount } from "@/lib/device-data-owner";
 import type { PendingNewRegistration } from "./onboarding-local-writes";
 import { useOnboardingSync } from "./use-onboarding-sync";
 import { useOnboardingRegister } from "./use-onboarding-register";
@@ -33,11 +34,12 @@ export function useOnboarding(onDeviceDataChanged?: () => Promise<unknown> | voi
   // Rationale: docs/CLIENT_COMMENTS.md#line-app-setup-use-onboarding-ts-L31
   const [pendingNewRegistration, setPendingNewRegistration] = useState<PendingNewRegistration | null>(null);
   const [pendingEmail, setPendingEmail] = useState("");
+  const [pendingToken, setPendingToken] = useState<string | null>(null);
 
   const [cloudStores, setCloudStores] = useState<StoreOption[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState<string>("");
 
-  const { login, linkCloudAccount, isCloudLinked, logout } = useAuth();
+  const { login, linkWithToken, isCloudLinked } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -87,77 +89,64 @@ export function useOnboarding(onDeviceDataChanged?: () => Promise<unknown> | voi
     },
   });
 
+  const adoptAccountAndSync = (token: string, storeId: string, email: string) => {
+    linkWithToken(token);
+    setPendingToken(null);
+    setStoredActiveStoreId(storeId);
+    setActiveStoreId(storeId);
+    setStep("syncing");
+    void startSyncProcess(email);
+  };
+
+  const openStore = async (token: string, storeId: string, accountStores: StoreOption[], email: string) => {
+    const localStores = await getLocalStores();
+    if (deviceDataBelongsToAccount(localStores, accountStores)) {
+      adoptAccountAndSync(token, storeId, email);
+      return;
+    }
+    setPendingStoreName(localStores.map((store) => store.name).join(", "));
+    setShowConfirmSwitch(true);
+    setIsLoading(false);
+  };
+
   const handleCloudRestore = async (email: string, pass: string) => {
     setIsLoading(true);
     try {
-      const result = await linkCloudAccount(email, pass);
-      if (result.success) {
-        await withNetworkRetry(() => apiClient.getProfile());
-        const stores = await withNetworkRetry(() => apiClient.getStores());
-
-        if (stores.length === 0) {
-          toast.error("No stores found on your cloud account. Please register a store first.");
-          setIsLoading(false);
-          return;
-        }
-
-        const localStores = await getLocalStores();
-
-        if (stores.length === 1) {
-          const store = stores[0];
-          setSelectedStoreId(store.id);
-          setPendingEmail(email);
-
-          if (localStores.length > 0 && localStores[0].id !== store.id) {
-            setPendingStoreName(localStores[0].name);
-            setShowConfirmSwitch(true);
-            setIsLoading(false);
-            return;
-          }
-
-          setStoredActiveStoreId(store.id);
-          setActiveStoreId(store.id);
-          setStep("syncing");
-          void startSyncProcess(email);
-        } else {
-          setCloudStores(stores);
-          setSelectedStoreId(stores[0].id);
-          setPendingEmail(email);
-          setStep("select-store");
-          setIsLoading(false);
-        }
-      } else {
-        toast.error(result.message);
+      const { token } = await withNetworkRetry(() => apiClient.login(email, pass));
+      if (!token) {
+        toast.error("Invalid credentials");
+        return;
       }
-    } catch (_err) {
-      console.error("Cloud restore failed", _err);
-      toast.error("Cloud connection failed");
+      const stores = await withNetworkRetry(() => apiClient.getStores(token));
+      if (stores.length === 0) {
+        toast.error("No stores found on your cloud account. Please register a store first.");
+        return;
+      }
+
+      setPendingToken(token);
+      setCloudStores(stores);
+      setSelectedStoreId(stores[0].id);
+      setPendingEmail(email);
+      if (stores.length === 1) {
+        await openStore(token, stores[0].id, stores, email);
+      } else {
+        setStep("select-store");
+      }
+    } catch (err) {
+      console.error("Cloud restore failed", err);
+      toast.error(err instanceof Error && err.message ? err.message : "Cloud connection failed");
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleSelectStoreConfirm = async () => {
-    setIsLoading(true);
-    const selectedStore = cloudStores.find(s => s.id === selectedStoreId);
-    if (!selectedStore) {
+    if (!pendingToken || !cloudStores.some((s) => s.id === selectedStoreId)) {
       toast.error("Selected store not found");
-      setIsLoading(false);
       return;
     }
-
-    const localStores = await getLocalStores();
-    if (localStores.length > 0 && localStores[0].id !== selectedStoreId) {
-      setPendingStoreName(localStores[0].name);
-      setShowConfirmSwitch(true);
-      setIsLoading(false);
-      return;
-    }
-
-    setStoredActiveStoreId(selectedStoreId);
-    setActiveStoreId(selectedStoreId);
-    setStep("syncing");
-    void startSyncProcess(pendingEmail);
+    setIsLoading(true);
+    await openStore(pendingToken, selectedStoreId, cloudStores, pendingEmail);
   };
 
   const confirmCloudRestoreSwitch = async () => {
@@ -174,14 +163,7 @@ export function useOnboarding(onDeviceDataChanged?: () => Promise<unknown> | voi
         return;
       }
 
-      const targetStoreId = selectedStoreId || (cloudStores.length === 1 ? cloudStores[0].id : "");
-      if (targetStoreId) {
-        setStoredActiveStoreId(targetStoreId);
-        setActiveStoreId(targetStoreId);
-      }
-
-      setStep("syncing");
-      void startSyncProcess(pendingEmail);
+      if (pendingToken) adoptAccountAndSync(pendingToken, selectedStoreId, pendingEmail);
     } catch (_err) {
       console.error("Cloud restore switch failed", _err);
       toast.error("Failed to clear database for new store");
@@ -189,10 +171,10 @@ export function useOnboarding(onDeviceDataChanged?: () => Promise<unknown> | voi
     }
   };
 
-  const cancelCloudRestoreSwitch = async () => {
+  const cancelCloudRestoreSwitch = () => {
     setShowConfirmSwitch(false);
     setPendingNewRegistration(null);
-    await logout();
+    setPendingToken(null);
     setIsLoading(false);
   };
 
@@ -241,6 +223,7 @@ export function useOnboarding(onDeviceDataChanged?: () => Promise<unknown> | voi
     showConfirmSwitch,
     setShowConfirmSwitch,
     pendingStoreName,
+    pendingTargetStoreName: pendingNewRegistration?.storeName ?? cloudStores.find((s) => s.id === selectedStoreId)?.name,
     isPendingNewRegistration: pendingNewRegistration !== null,
     confirmCloudRestoreSwitch,
     cancelCloudRestoreSwitch,

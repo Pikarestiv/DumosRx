@@ -310,7 +310,12 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 - **Owner:** Founder
 - **Status:** Open
 - **Priority:** Medium
-- **Outcome needed:** Between 25/12/2026 and 01/01/2027, send every qualifying store owner their 2026 year in review. Run from `laravel-server/` on the production server shell, in this order:
+- **Outcome needed:** Send every qualifying store owner their 2026 year in review. A scheduler entry sends it automatically 00:00-00:10 Lagos on 01/01/2027 (`wrapped:send --all`; host cron every 5 minutes, so the window covers a late start). Before then, on the production server:
+  - **Set `WRAPPED_BCC`** in the server `laravel-server/.env` to the address that should get a blind copy of every real send, then run `php artisan config:cache` if config is cached. `--bcc=EMAIL` on a manual run overrides it. Test sends (`--to`) are never blind-copied.
+  - **Confirm cron calls `php artisan schedule:run`** (every 5 minutes on the host). Without it the scheduled send never fires and you must run step 4 by hand.
+  - **Remove the schedule entry after 01/01/2027:** delete the `wrapped:send --all` entry in `laravel-server/routes/console.php` and `tests/Feature/Wrapped/WrappedScheduleTest.php`.
+
+  To check or send by hand, run from `laravel-server/` on the production server shell, in this order:
   1. **Preview who would get it (sends nothing):** `php artisan wrapped:send --all --dry-run`. Check the table: owner, store, numbers, skip reasons.
   2. **Test with real data, to yourself only:** `php artisan wrapped:send --store=<STORE_ID> --to=<you@example.com>`. Repeat per test store. For an owner with several stores use `--user=<OWNER_ID> --to=<you@example.com>`. The subject gets a `[TEST] ` prefix; the owner is never mailed and never marked as sent. Look at it on a phone.
   3. **Send to specific owners (optional):** `php artisan wrapped:send --store=<STORE_ID>` or `--user=<OWNER_ID>`; both can be repeated. Add `--dry-run` first to check.
@@ -318,7 +323,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
   5. **If any send fails:** re-run the same command. Owners already mailed are skipped, the rest are retried.
   - **Do not run `php artisan cache:clear`, deploy, or change the cache driver between runs:** each can delete the `wrapped:2026:sent:{owner id}` markers (kept 90 days), and a re-run would then mail owners again. Every real send is also logged as `Year-in-review email sent` in `storage/logs`, so you can see who was mailed. If a send prints "could not record it", do not re-run for that owner.
   - **What counts:** completed and part-paid sales (only the amount received on part-paid ones), minus refunds; unpaid (`pending`), failed and refunded sales are excluded.
-  - **Who is skipped:** blank or `@local.dumosrx.com` emails, inactive users, owners already mailed, owners with no counted 2026 sale.
+  - **Who is skipped:** blank or `@local.dumosrx.com` emails, inactive users, owners already mailed, owners with no counted 2026 sale, and owners whose only stores are demo stores ("demo store only"). Demo stores are left out of every email; a mixed owner gets only their real stores. A `--store` or `--user` that matches no owner now prints "No owner matched ..." and exits with an error instead of "Sent: 0".
   - **Needs:** the command must be deployed to production first (`dev` → `main`); no migration is involved. Production sends need the founder's own clearance. Nothing has been sent from any environment yet. Technical detail: "Year-in-review email" in `laravel-server/AGENTS.md`.
 
 ### ACT-014 — Run a Personalised Field-Sales Campaign in Awka and Amawbia (Not a Bulk Message)

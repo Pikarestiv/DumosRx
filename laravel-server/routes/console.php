@@ -34,3 +34,8 @@ Schedule::command('product-images:prune-orphans')->dailyAt('04:30');
 Schedule::command('backups:database')->dailyAt('23:00')->timezone('Africa/Lagos')->withoutOverlapping();
 Schedule::command('catalog:refresh')->everyFifteenMinutes()->withoutOverlapping()->when(fn () => config('catalog.refresh_enabled'));
 Schedule::command('catalog:refresh --reconcile')->dailyAt('02:30')->withoutOverlapping()->when(fn () => config('catalog.refresh_enabled'));
+Schedule::command('wrapped:send --all')
+    ->cron('0-10 0 1 1 *')
+    ->timezone('Africa/Lagos')
+    ->when(fn () => now('Africa/Lagos')->year === 2027)
+    ->withoutOverlapping();

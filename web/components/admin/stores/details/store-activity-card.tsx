@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Package, Pencil, Plus, ShoppingCart, TriangleAlert, User, type LucideIcon } from "lucide-react";
+import { Package, Pencil, Plus, ShoppingCart, TriangleAlert, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDateSafe } from "@/lib/utils/date-utils";
 import { adminStoreActivityPath } from "@/lib/admin-routes";
@@ -28,14 +28,22 @@ const EMPTY = new Map<StoreActivityKind, string>([
 
 const STRETCH = "Nothing turned up in the stretch we looked through. Show older looks further back.";
 
-const ICONS = new Map<string, LucideIcon>([
-  ["sale", ShoppingCart],
-  ["stock", Package],
-  ["edit", Pencil],
-  ["person", User],
-  ["alert", TriangleAlert],
-  ["plus", Plus],
-]);
+function EventIcon({ name, className }: { name: string; className: string }) {
+  switch (name) {
+    case "sale":
+      return <ShoppingCart aria-hidden className={className} />;
+    case "stock":
+      return <Package aria-hidden className={className} />;
+    case "edit":
+      return <Pencil aria-hidden className={className} />;
+    case "person":
+      return <User aria-hidden className={className} />;
+    case "alert":
+      return <TriangleAlert aria-hidden className={className} />;
+    default:
+      return <Plus aria-hidden className={className} />;
+  }
+}
 
 const LINK = "inline-flex min-h-11 items-center font-semibold text-indigo-700 hover:underline disabled:opacity-60 dark:text-indigo-400";
 const MESSAGE = "px-5 py-5 text-slate-600 sm:px-6 dark:text-slate-400";
@@ -49,13 +57,12 @@ function instants(event: StoreActivityEvent): string {
 }
 
 function EventRow({ event }: { event: StoreActivityEvent }) {
-  const Icon = ICONS.get(event.icon) ?? Plus;
   const time = timeRange(event);
   const tooltip = instants(event);
   const alert = event.icon === "alert";
   return (
     <li className="flex gap-3 border-b border-slate-100 px-5 py-4 last:border-b-0 sm:px-6 dark:border-slate-800">
-      <Icon aria-hidden className={cn("mt-0.5 h-5 w-5 shrink-0", alert ? "text-rose-700 dark:text-rose-400" : "text-slate-500 dark:text-slate-400")} />
+      <EventIcon name={event.icon} className={cn("mt-0.5 h-5 w-5 shrink-0", alert ? "text-rose-700 dark:text-rose-400" : "text-slate-500 dark:text-slate-400")} />
       <span title={tooltip} className="hidden w-36 shrink-0 tabular-nums text-slate-500 md:block dark:text-slate-400">{time}</span>
       <div className="min-w-0">
         <p className="font-semibold text-slate-900 dark:text-white">{event.total ? `${event.title}, ${event.total}` : event.title}</p>

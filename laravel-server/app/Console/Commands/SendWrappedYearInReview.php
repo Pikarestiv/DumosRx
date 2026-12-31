@@ -20,6 +20,7 @@ class SendWrappedYearInReview extends Command
         {--store=* : Only these store ids}
         {--user=* : Only these owner user ids}
         {--to= : Test mode: deliver only to this address}
+        {--bcc= : Blind copy every real send to this address (default: config dumos.wrapped.bcc)}
         {--dry-run : Send nothing, print what would happen}
         {--all : Required to mail every qualifying owner}';
 
@@ -38,17 +39,27 @@ class SendWrappedYearInReview extends Command
         $storeIds = array_values(array_filter((array) $this->option('store')));
         $userIds = array_values(array_filter((array) $this->option('user')));
         $to = $this->option('to');
+        $bcc = $this->option('bcc') ?: (config('dumos.wrapped.bcc') ?: null);
         $filtered = $storeIds !== [] || $userIds !== [];
 
-        if ($error = $this->refusal($filtered, $to)) {
+        if ($error = $this->refusal($filtered, $to, $bcc)) {
             $this->error($error);
 
             return self::FAILURE;
         }
 
-        $recipients->each($storeIds, $userIds, function (User $owner, Collection $stores) use ($stats, $recipients, $to) {
-            $this->handleOwner($owner, $stores, $stats, $recipients, $to);
+        $recipients->each($storeIds, $userIds, function (User $owner, Collection $stores) use ($stats, $recipients, $to, $bcc) {
+            $this->handleOwner($owner, $stores, $stats, $recipients, $to, $bcc);
         });
+
+        if ($filtered && $this->rows === []) {
+            $filters = collect($storeIds)->map(fn ($id) => "--store={$id}")
+                ->merge(collect($userIds)->map(fn ($id) => "--user={$id}"))
+                ->implode(' ');
+            $this->error("No owner matched {$filters}. Check the ids; nothing was sent.");
+
+            return self::FAILURE;
+        }
 
         if ($this->option('dry-run')) {
             $this->table(['Owner', 'Stores', 'Qualifies', 'Sales', 'Revenue', 'Skip reason'], $this->rows);
@@ -64,8 +75,12 @@ class SendWrappedYearInReview extends Command
         return $this->counts['failed'] > 0 ? self::FAILURE : self::SUCCESS;
     }
 
-    private function refusal(bool $filtered, ?string $to): ?string
+    private function refusal(bool $filtered, ?string $to, ?string $bcc): ?string
     {
+        if ($bcc !== null && ! filter_var($bcc, FILTER_VALIDATE_EMAIL)) {
+            return "--bcc must be a valid email address, got \"{$bcc}\" (from --bcc or WRAPPED_BCC).";
+        }
+
         if ($to !== null) {
             if (! filter_var($to, FILTER_VALIDATE_EMAIL)) {
                 return "--to must be a valid email address, got \"{$to}\".";
@@ -85,22 +100,30 @@ class SendWrappedYearInReview extends Command
     /**
      * @param  Collection<int, Store>  $stores
      */
-    private function handleOwner(User $owner, Collection $stores, WrappedStatsService $stats, WrappedRecipients $recipients, ?string $to): void
+    private function handleOwner(User $owner, Collection $stores, WrappedStatsService $stats, WrappedRecipients $recipients, ?string $to, ?string $bcc): void
     {
         $processed = array_sum($this->counts);
         if ($processed > 0 && $processed % 25 === 0) {
             $this->line("Processed {$processed} owners...");
         }
 
+        [$demo, $real] = $stores->partition(fn (Store $store) => $store->is_demo);
+        foreach ($demo as $store) {
+            $this->warn("Skipping demo store {$store->name} ({$store->id}): demo stores are left out of the year in review.");
+        }
+
         $reason = $to === null ? $recipients->ownerSkipReason($owner) : null;
-        $summary = $reason === null ? $stats->forOwner($owner, $stores, WrappedStatsService::YEAR) : null;
+        if ($reason === null && $real->isEmpty()) {
+            $reason = 'demo store only';
+        }
+        $summary = $reason === null ? $stats->forOwner($owner, $real->values(), WrappedStatsService::YEAR) : null;
         if ($summary === null || $summary['stores'] === []) {
             $reason ??= 'no completed sales in '.WrappedStatsService::YEAR;
         }
 
         $this->rows[] = [
             "{$owner->first_name} {$owner->last_name} <{$owner->email}>",
-            $stores->pluck('name')->implode(', '),
+            $stores->map(fn (Store $store) => $store->name.($store->is_demo ? ' (demo)' : ''))->implode(', '),
             $reason === null ? 'yes' : 'no',
             $summary ? number_format($summary['sales']) : '-',
             $summary && $summary['revenue'] ? collect($summary['revenue'])->map(fn ($amount, $currency) => CurrencyTotals::format($currency, $amount))->implode(', ') : '-',
@@ -121,7 +144,11 @@ class SendWrappedYearInReview extends Command
 
         $address = $to ?? $owner->email;
         try {
-            Mail::to($address)->send(new WrappedYearMail($owner, $summary, WrappedStatsService::YEAR, $to !== null));
+            $pending = Mail::to($address);
+            if ($to === null && $bcc !== null) {
+                $pending->bcc($bcc);
+            }
+            $pending->send(new WrappedYearMail($owner, $summary, WrappedStatsService::YEAR, $to !== null));
             $this->counts['sent']++;
             $this->info("Sent to {$address} for {$owner->email}.");
         } catch (Throwable $e) {

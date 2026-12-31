@@ -18,6 +18,8 @@
 
     <p>Hi {{ $owner->first_name ?: 'there' }},</p>
 
+    <p>Happy New Year from all of us at DumosRx! We hope {{ $year + 1 }} brings you and your team good health and a great year in business. Before it gets going, here is a look back at what you achieved in {{ $year }}.</p>
+
     @if ($single)
         @php($s = $stores[0])
         <p>
@@ -82,7 +84,7 @@
         @endif
     @endforeach
 
-    <p style="margin-top: 28px;">Thank you for running your business with DumosRx this year. We are grateful for your trust, and we wish you and your team a happy new year.</p>
+    <p style="margin-top: 28px;">Thank you for running your business with DumosRx in {{ $year }}. We are grateful for your trust and look forward to the year ahead with you.</p>
 
     <p style="font-family: {{ $serif }}; color: #064e3b;">The DumosRx team</p>
 @endsection

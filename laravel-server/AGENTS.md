@@ -4910,16 +4910,26 @@ sent synchronously like `funnel:remind`).
 ## Year-in-review email (`wrapped:send`, 2026-12-24)
 
 `SendWrappedYearInReview` emails each store owner a short look back at their
-year (`WrappedStatsService::YEAR`, 2026). Run by hand from the server shell; it
-has no scheduler entry. Mail: `WrappedYearMail` (not `ShouldQueue`, sent with
+year (`WrappedStatsService::YEAR`, 2026). Run it by hand from the server shell, or
+let the one-off scheduler entry send it (below). Mail: `WrappedYearMail` (not `ShouldQueue`, sent with
 `Mail::to()->send()` per owner, never inside a transaction), view
 `emails/wrapped/year-in-review.blade.php` (extends `emails.layouts.master`).
 The copy is business-neutral ("store", "business", "products"): owners run
-pharmacies and other retail stores.
+pharmacies and other retail stores. The subject is "Happy New Year! Your <store
+name> 2026 with DumosRx" for one store and "Happy New Year! Your 2026 with
+DumosRx" for several. The body opens with the New Year greeting before the
+numbers, and the closing paragraph does not repeat it.
 
 - **Audience:** owners of a row in `stores` (`stores.user_id`), chunked 100 at a
   time. A real send skips empty and `@local.dumosrx.com` addresses, inactive
   users, owners already mailed, and owners with no counted sale in the year.
+  Demo stores (`stores.is_demo`) are left out of the stats and the audience: an
+  owner with a demo store and a real one gets only the real store's section, an
+  owner with only demo stores is skipped as "demo store only" (shown in
+  `--dry-run`), and each excluded demo store prints a "Skipping demo store"
+  warning, so a `--store` aimed at one (test mode included) says why nothing
+  went out. A demo store also does not count towards the "owns one store" rule
+  for legacy null-`store_id` sales.
   One email per owner: a section per store with sales, plus a combined total
   per currency (`CurrencyTotals`) for multi-store owners.
 - **Flags:** `--store=ID` / `--user=ID` (repeatable) narrow the audience; a
@@ -4928,7 +4938,11 @@ pharmacies and other retail stores.
   `--to=EMAIL` is test mode: real data for the filtered stores, delivered only
   to that address with a `[TEST] ` subject. It needs `--store` or `--user`, is
   refused with `--all`, ignores the skip rules other than "no sales", and never
-  marks an owner sent. `--dry-run` sends nothing and prints one row per owner
+  marks an owner sent. `--bcc=EMAIL` blind-copies every real send (never test
+  mode); it defaults to `config('dumos.wrapped.bcc')` (env `WRAPPED_BCC`) and
+  the option overrides it; an invalid address from either is refused before
+  anything is sent. When `--store`/`--user` match no owner, it prints "No owner
+  matched --store=... --user=..." and exits non-zero. `--dry-run` sends nothing and prints one row per owner
   (stores, qualifies, sales, revenue, skip reason); it works with every flag.
 - **Idempotency:** after each successful real send it stores the cache key
   `wrapped:2026:sent:{owner id}` for 90 days. A re-run after a partial failure
@@ -4958,8 +4972,17 @@ pharmacies and other retail stores.
   prior year is shown only when the store had at least `MIN_PRIOR_YEAR_SALES`
   (50) counted sales then; otherwise the row is omitted. A store with no counted
   sales gets no section, and empty rows are never rendered.
-- Coverage: `tests/Feature/Wrapped/WrappedStatsServiceTest.php` and
-  `tests/Feature/Wrapped/SendWrappedYearInReviewTest.php`.
+- **Scheduled send (one-off):** `routes/console.php` runs `wrapped:send --all`
+  on `cron('0-10 0 1 1 *')` in `Africa/Lagos` with a `year === 2027` guard and
+  `withoutOverlapping()`, so it fires 00:00-00:10 Lagos on 2027-01-01 only. The
+  host cron runs `schedule:run` every 5 minutes and can start late, hence the
+  window; re-runs inside it skip owners already marked sent and retry failed
+  ones. The demo exclusion and `WRAPPED_BCC` apply automatically. It fires only
+  if the host cron really calls `schedule:run`. Remove the entry (and
+  `WrappedScheduleTest`) after the send.
+- Coverage: `tests/Feature/Wrapped/WrappedStatsServiceTest.php`,
+  `tests/Feature/Wrapped/SendWrappedYearInReviewTest.php` and
+  `tests/Feature/Wrapped/WrappedScheduleTest.php`.
 
 ## Rebates on manual plan activation
 

@@ -113,7 +113,7 @@ Non-code follow-ups, validations, business outreach, and operational commitments
 ### ACT-047 — Apply the `activity_logs` (store_id, created_at) Index Migration Locally and in Production
 - **Source:** Phase 8 S2 (2026-12-25)
 - **Owner:** Owner (rule §12: agents never migrate a real database)
-- **Status:** Open
+- **Status:** Open for the timing check only. The migration is applied in production: the admin Maintenance tab read "Nothing pending" on 2027-01-02, which also covers `2026_12_29_000002_add_store_transaction_date_index_to_sales` (`sales` on `store_id, transaction_date`)
 - **Priority:** High
 - **Outcome needed:** Run `2026_12_25_000002_add_store_created_index_to_activity_logs` on the local MySQL before the Phase 8 browser check, and in production as part of the deploy that ships Phase 8, in a quiet hour on shared hosting (`ADD INDEX` on the biggest per-store table). Apply it before the web Activity tab ships. Until it runs, the tab still works but reads a smaller budget per page (2,000 rows, `truncated: true` with a cursor to continue) because each read filesorts the store's history. Also still owed: time a page on a copy of a large store (plan §6), as super admin and as a `platform_admin` (the `visibleToCurrentOperator` `NOT EXISTS`), with and without the index; if slow, lower `StoreActivityFeed::READ_BUDGET` or cache super-admin user ids.
 

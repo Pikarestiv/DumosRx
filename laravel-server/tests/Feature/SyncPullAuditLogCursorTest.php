@@ -169,4 +169,41 @@ class SyncPullAuditLogCursorTest extends TestCase
         $this->assertCount(15, $delivered);
         $this->assertSame($expected, $delivered);
     }
+
+    public function test_rows_with_no_updated_at_are_paged_by_offset_and_hand_over_to_the_cursor_once_dated_rows_arrive(): void
+    {
+        $blank = array_map(fn ($i) => [
+            'user_id' => $this->store->user_id, 'store_id' => $this->store->id, 'action' => 'PRODUCT_UPDATED',
+            'description' => "undated {$i}", 'properties' => json_encode(['client_id' => (string) Str::uuid()]),
+            'created_at' => '2026-09-12 13:40:35', 'updated_at' => null,
+        ], range(1, 620));
+        foreach (array_chunk($blank, 200) as $chunk) {
+            DB::table('activity_logs')->insert($chunk);
+        }
+        $this->seedAuditRows($this->store, array_fill(0, 1100, self::TIED_AT));
+        $this->seedAuditRows($this->store, ['2026-12-21 08:00:00', '2026-12-21 08:00:01']);
+        $expected = $this->mappedIdsInPullOrder();
+
+        $delivered = [];
+        $cursor = null;
+        $offset = 0;
+        for ($pages = 1; $pages <= self::PAGE_CAP; $pages++) {
+            $body = ['last_synced' => [], 'page_offset' => ['audit_logs' => $offset], 'page_cursor' => $cursor ? ['audit_logs' => $cursor] : []];
+            $response = $this->actingAs($this->owner)->postJson('/api/v1/app/sync/pull', $body, ['X-App-Version' => '9.9.9'])->assertOk();
+            $records = $response->json('changes.audit_logs');
+            foreach ($records as $record) {
+                $delivered[] = (string) $record['id'];
+            }
+            $offset += count($records);
+            if (! $response->json('has_more.audit_logs')) {
+                break;
+            }
+            $last = end($records);
+            $cursor = is_string($last['updated_at']) ? ['updated_at' => $last['updated_at'], 'id' => (string) $last['id']] : $cursor;
+        }
+
+        $this->assertLessThan(self::PAGE_CAP, $pages);
+        $this->assertCount(1722, $delivered);
+        $this->assertSame($expected, $delivered);
+    }
 }

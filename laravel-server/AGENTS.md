@@ -1607,6 +1607,14 @@ migration here **and** the corresponding update on the `client/` side
   lets a client retry a page whose response stream was cut with fewer rows.
   Read `docs/SYNC_PULL_PAGINATION.md` before changing any of it;
   `tests/Feature/SyncPullPaginationTest.php` is what guards it.
+- **`audit_logs` cursors carry the mapped id (A-578).** `PullRowMapper`
+  sends `properties.client_id` as an audit row's `id`, so the client's
+  `page_cursor.id` is a UUID while `activity_logs.id` is an integer.
+  `PullPager::auditCursorRowId()` turns a non-numeric cursor id back into the
+  row's real id (same scoped query, same `updated_at` second, lowest `id` on
+  a duplicate) and falls back to `0` (restart that second) when the row is
+  gone. Numeric cursor ids and every other table are compared as before.
+  Guarded by `tests/Feature/SyncPullAuditLogCursorTest.php`.
 - **`quantity` is derived, never accepted — except through
   `reconcileQuantities()`.** `push()` forces `stock_batches.quantity = 0` on
   INSERT and strips it from every UPDATE; the column only ever moves via

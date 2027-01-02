@@ -41,6 +41,18 @@ The change is deliberately additive in both directions, so client and server can
 
 `normalizePageCursor()` rejects anything that isn't a complete, parseable `(updated_at, id)` pair by returning `null`, which falls back to offset paging rather than throwing — a corrupt cursor costs a re-walk, never a failed pull.
 
+## `audit_logs` cursors carry a UUID (A-578)
+
+The client builds `page_cursor` from the last record it received. For `audit_logs` that record has already been through `PullRowMapper`, which replaces the integer `activity_logs.id` with `properties.client_id` (a UUID) when the row has one. The keyset then compared `id > 'uuid'`: MySQL casts the string to roughly 0, so every row of the cursor's second matched again and, once more than one page of audit rows shared a second, each page restarted at the start of that second. The client looped to `MAX_PULL_PAGES` every round (about 500 rows and 900 KB per request). SQLite, which sorts text above integers, instead matched none of them and skipped the rest of the second. Bulk imports, repairs and backfills produce such seconds; one local store had 3,394 audit rows in one second.
+
+The fix is server-only, so every shipped client keeps sending the same cursor. `PullPager::auditCursorRowId()` resolves a non-numeric `audit_logs` cursor id to the real id of the row with that `client_id`, on a clone of the same scoped query (tenant scope, admin-only filter and window included) and in the same `updated_at` second, taking the lowest id if a client_id repeats. A numeric cursor id (an audit row without `client_id`) is used as it always was, and other tables are untouched.
+
+If the cursor row cannot be found (deleted, or its `updated_at` moved), the id becomes `0` and the page restarts at the beginning of that second. That can repeat up to one page of rows, which the client upserts harmlessly, but skips none, and the next cursor is a row that exists, so the walk moves on. Continuing strictly after the second instead would guarantee no repeat but would drop every not-yet-delivered row of that second for good, because the window then advances past it.
+
+Rejected alternative: order and compare on the mapped identity (`COALESCE(properties->client_id, id)`). That changes the row order every shipped client is mid-walk on, compares UUIDs and integers as text (`'10' < '9'`), and cannot use an index, so every page would sort the whole scoped set.
+
+Cost: on the local store (8,225 rows, 3,394 in one second) `EXPLAIN` of the lookup is an `index_merge` intersect of `activity_logs_updated_at_index` and `activity_logs_store_id_index` (about 1,700 rows estimated), while the page query itself reads about 3,500 rows by `store_id` with a filesort. A full walk took 17 pages, 16 lookups, 268 ms of lookup time in total and 33 ms at most. A composite `(store_id, updated_at, id)` index would help both queries, but it is not needed for this fix.
+
 ## Held-back progress
 
 Two cases deliberately do **not** persist the position for a page:

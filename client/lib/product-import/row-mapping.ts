@@ -130,6 +130,10 @@ export function mapRowWithIssues(
       }
     }
   }
+  if (result.maxStockLevel != null && result.reorderLevel != null && result.maxStockLevel < result.reorderLevel) {
+    issues.push({ sheetRow, field: "max_stock_level", rawValue: String(result.maxStockLevel), message: `Max stock ${result.maxStockLevel} is below the restock point ${result.reorderLevel}, left blank` });
+    result.maxStockLevel = undefined;
+  }
   if (!result.name) return { row: null, issues };
   const productName = result.name;
   for (const issue of issues) issue.productName = productName;

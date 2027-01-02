@@ -15,20 +15,24 @@ class LogSyncTiming
         $response = $next($request);
         $durationMs = (int) ((hrtime(true) - $startedAt) / 1e6);
 
-        if ($this->shouldLog($response, $durationMs)) {
-            Log::info('sync.timing', $this->context($request, $response, $durationMs));
+        $level = $this->level($response, $durationMs);
+
+        if ($level !== null) {
+            Log::{$level}('sync.timing', $this->context($request, $response, $durationMs));
         }
 
         return $response;
     }
 
-    private function shouldLog(Response $response, int $durationMs): bool
+    private function level(Response $response, int $durationMs): ?string
     {
+        if ($response->getStatusCode() >= 400 || $durationMs >= (int) config('dumos.sync_timing_slow_ms')) {
+            return 'warning';
+        }
+
         $sampleOneIn = (int) config('dumos.sync_timing_sample_one_in');
 
-        return $response->getStatusCode() >= 400
-            || $durationMs >= (int) config('dumos.sync_timing_slow_ms')
-            || ($sampleOneIn > 0 && random_int(1, $sampleOneIn) === 1);
+        return $sampleOneIn > 0 && random_int(1, $sampleOneIn) === 1 ? 'info' : null;
     }
 
     /** @return array<string, mixed> */

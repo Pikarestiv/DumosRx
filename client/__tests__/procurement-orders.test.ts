@@ -86,11 +86,11 @@ describe("procurement.ts order writes", () => {
       db.run(`INSERT INTO products (id, name, base_unit, bulk_unit, units_per_bulk) VALUES ('prod1', 'Panadol', 'Tablet', 'Carton', 100)`);
 
       const poId = await createPurchaseOrder(null, "", [
-        { product_id: "prod1", product_name: "Panadol", bulk_unit: "Carton", bulk_quantity: 2, units_per_bulk: 100, unit_cost: 500, subtotal: 1000, cost_price_override: 4, lot_number: "L1", expiry_date: "2027-01-01" },
+        { product_id: "prod1", product_name: "Panadol", bulk_unit: "Carton", bulk_quantity: 2, units_per_bulk: 100, unit_cost: 500, subtotal: 1000, cost_price_override: 4, lot_number: "L1", expiry_date: "2099-12-31" },
       ]);
 
       const row = db.exec(`SELECT cost_price_override, lot_number, expiry_date FROM purchase_order_items WHERE po_id = '${poId}'`)[0].values[0];
-      expect(row).toEqual([4, "L1", "2027-01-01"]);
+      expect(row).toEqual([4, "L1", "2099-12-31"]);
     });
 
     it("bills a drafted Immediate Purchase for its per-base-unit override, which the screen already showed", async () => {

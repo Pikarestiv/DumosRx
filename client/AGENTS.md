@@ -8740,7 +8740,10 @@ There is no row-checkbox bulk-selection pattern in the products table and
 - **Planner & decision table (`import-plan.ts`)**:
   - Matched products overwrite `selling_price`, `reorder_level`,
     `max_stock_level` ("Max Stock" column, whole numbers only; blank keeps the
-    stored value) and `show_online` only when they differ, and fill `category_id`, `barcode`, and
+    stored value; a maximum below the restock point is refused: `mapRowWithIssues`
+    leaves it blank with a cell issue when the same row has both, and
+    `resolveGroupFields` ignores it when it is below the row's or the stored
+    restock point) and `show_online` only when they differ, and fill `category_id`, `barcode`, and
     `strength` only when NULL/empty (never rewriting `name`). No-change matches
     emit zero `update()` calls and zero `_sync_queue` rows (re-import is
     idempotent). Stock is untouched unless `updateStockForMatched` is on, which
@@ -9846,7 +9849,7 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
      refuses a maximum that is not a whole number or is below the restock point, and
      `saveProductToLocalDb` stores anything else that is not a whole number >= 0 as `NULL`.
      Hidden values stay in form state and are saved unchanged. The catalog's inline restock-point
-     edit (`saveReorderLevel` in `catalog-list.tsx`) runs the same check and toasts instead of saving
+     edit (`saveReorderLevel` in `use-catalog-quick-edits.ts`, which also holds the category and selling-price savers) runs the same check and toasts instead of saving
      a restock point above the product's maximum. The product detail panel shows "Maximum Stock"
      beside the reorder level when one is set and the user has `view_stock_quantities`.
   4. Add-ons (`MenuItemAddonFields`, restaurants only, hidden while `isAddon`): a table of

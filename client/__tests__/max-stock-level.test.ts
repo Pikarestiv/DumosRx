@@ -190,6 +190,33 @@ describe("maximum stock level, over-stock alert and the suggested reorder quanti
       expect(bad.issues.map((i) => i.field)).toEqual(["max_stock_level"]);
     });
 
+    it("refuses a maximum below the restock point on the same row and says why", async () => {
+      const { detectColumnMapping, mapRowWithIssues } = await import("@/lib/utils/product-import-export");
+      const mapping = detectColumnMapping(["Product Name", "Reorder Level", "Max Stock"]);
+
+      const below = mapRowWithIssues({ "Product Name": "Amoxil", "Reorder Level": "20", "Max Stock": "10" }, mapping, 4);
+      expect(below.row?.maxStockLevel).toBeUndefined();
+      expect(below.row?.reorderLevel).toBe(20);
+      expect(below.issues).toEqual([expect.objectContaining({ field: "max_stock_level", sheetRow: 4, message: expect.stringContaining("restock point") })]);
+
+      const equal = mapRowWithIssues({ "Product Name": "Amoxil", "Reorder Level": "20", "Max Stock": "20" }, mapping, 5);
+      expect(equal.row?.maxStockLevel).toBe(20);
+      expect(equal.issues).toEqual([]);
+    });
+
+    it("never stores a maximum below the restock point, whether the restock point comes from the file or the stored product", async () => {
+      const { importProductRows } = await import("@/lib/db/queries/product-import");
+      await importProductRows([{ name: "Zinc", sellingPrice: 100, reorderLevel: 20, maxStockLevel: 10 }]);
+      expect(await maxOf("Zinc")).toBeNull();
+
+      await importProductRows([{ name: "Amoxil", sellingPrice: 500, reorderLevel: 10, maxStockLevel: 60 }]);
+      await importProductRows([{ name: "Amoxil", sellingPrice: 500, maxStockLevel: 5 }]);
+      expect(await maxOf("Amoxil")).toBe(60);
+
+      await importProductRows([{ name: "Amoxil", sellingPrice: 500, reorderLevel: 70, maxStockLevel: 80 }]);
+      expect(await maxOf("Amoxil")).toBe(80);
+    });
+
     it("creates with the imported maximum, updates it on re-import and keeps it when the cell is blank", async () => {
       const { importProductRows } = await import("@/lib/db/queries/product-import");
       await importProductRows([{ name: "Amoxil", sellingPrice: 500, maxStockLevel: 60 }, { name: "Zinc", sellingPrice: 100 }]);

@@ -53,7 +53,7 @@ describe("getExpenseAmountForDay", () => {
   });
 
   it("counts nothing outside the installment months", () => {
-    expect(getExpenseAmountForDay(spread(22500, "2026-10-05", 3), "2027-01-01")).toBe(0);
+    expect(getExpenseAmountForDay(spread(22500, "2026-10-05", 3), "2099-12-31")).toBe(0);
     expect(getExpenseAmountForDay(spread(22500, "2026-10-05", 3), "2026-09-30")).toBe(0);
   });
 });

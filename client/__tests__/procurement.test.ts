@@ -143,7 +143,7 @@ describe("procurement.ts queries", () => {
       db.run(
         `INSERT INTO purchase_orders (id, supplier_id, total_amount, created_at) VALUES ('po1', 'sup1', 5000, '2026-01-01')`,
       );
-      db.run(`INSERT INTO stock_batches (id, expiry_date) VALUES ('batch1', '2027-01-01')`);
+      db.run(`INSERT INTO stock_batches (id, expiry_date) VALUES ('batch1', '2099-12-31')`);
       db.run(
         `INSERT INTO stock_movements (id, reference_id, reference_type, stock_batch_id)
          VALUES ('mv1', 'po1', 'purchase_order', 'batch1')`,

@@ -115,7 +115,7 @@ describe('submitStockAudit (Cycle Count persistence)', () => {
   });
 
   it('adds found stock to the soonest-expiring existing batch', async () => {
-    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 20, expiry_date: '2027-01-01' };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 20, expiry_date: '2099-12-31' };
 
     await submitStockAudit(
       [{ productId: 'p1', systemQty: 20, countedQty: 35, reason: 'Found' }],
@@ -167,7 +167,7 @@ describe('submitStockAudit (Cycle Count persistence)', () => {
   });
 
   it('deducts shrinkage from a single batch when it has enough stock', async () => {
-    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 50, expiry_date: '2027-01-01' };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 50, expiry_date: '2099-12-31' };
 
     await submitStockAudit(
       [{ productId: 'p1', systemQty: 50, countedQty: 42, reason: 'Damaged' }],
@@ -182,7 +182,7 @@ describe('submitStockAudit (Cycle Count persistence)', () => {
     // Regression: without these fields, getStockMoM()'s 30-day added/
     // removed-value sums (SUM(ABS(quantity) * IFNULL(unit_cost, 0))) treated
     // every cycle-count adjustment as ₦0 impact, regardless of real cost.
-    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 50, expiry_date: '2027-01-01' };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 50, expiry_date: '2099-12-31' };
 
     await submitStockAudit(
       [{ productId: 'p1', systemQty: 50, countedQty: 42, systemCostPrice: 200, reason: 'Damaged' }],
@@ -193,7 +193,7 @@ describe('submitStockAudit (Cycle Count persistence)', () => {
   });
 
   it('uses the counted cost price over the system one when both are given', async () => {
-    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 20, expiry_date: '2027-01-01' };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 20, expiry_date: '2099-12-31' };
 
     await submitStockAudit(
       [
@@ -265,7 +265,7 @@ describe('submitStockAudit (Cycle Count persistence)', () => {
   });
 
   it('never drives a batch quantity negative', async () => {
-    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 3, expiry_date: '2027-01-01' };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 3, expiry_date: '2099-12-31' };
 
     // Counted 0 but system batches only cover 3 units total (data was
     // already inconsistent); deduction should stop at what's available.

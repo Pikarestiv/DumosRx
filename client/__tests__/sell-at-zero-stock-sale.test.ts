@@ -95,7 +95,7 @@ describe("selling past recorded stock records the shortfall as owed", () => {
   });
 
   it("puts the compensation only on the batch that went short, for the shortfall alone", async () => {
-    await receive("b1", 2, "2027-01-01");
+    await receive("b1", 2, "2099-12-31");
     await receive("b2", 1, "2027-06-01");
     await sell(5, true);
 

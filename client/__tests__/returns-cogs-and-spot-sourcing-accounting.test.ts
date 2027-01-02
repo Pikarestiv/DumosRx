@@ -111,7 +111,7 @@ describe("Returns COGS, stock loss and spot sourcing accounting", () => {
     // E. Damage loss recognition in getStockLossTotal()
     const damageLoss = await getStockLossTotal({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     expect(damageLoss).toBe(4500); // Exactly 1 discarded unit @ 4,500
 
@@ -183,7 +183,7 @@ describe("Returns COGS, stock loss and spot sourcing accounting", () => {
     // Damage loss recognized for both units (2 * 5000 = 10,000)
     const damageLoss = await getStockLossTotal({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     expect(damageLoss).toBe(10000);
 
@@ -243,7 +243,7 @@ describe("Returns COGS, stock loss and spot sourcing accounting", () => {
     // 2. Discarded unit recorded as damage loss = 1 * 3000 = 3,000
     const damageLoss = await getStockLossTotal({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     expect(damageLoss).toBe(3000);
 

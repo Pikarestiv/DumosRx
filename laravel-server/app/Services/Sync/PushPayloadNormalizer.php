@@ -4,10 +4,18 @@ namespace App\Services\Sync;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 /** Design notes: docs/SYNC_SERVER_RATIONALE.md#pushpayloadnormalizer */
 class PushPayloadNormalizer
 {
+    private static ?bool $hasMaxStockLevelColumn = null;
+
+    public static function forgetSchema(): void
+    {
+        self::$hasMaxStockLevelColumn = null;
+    }
+
     public function __construct(
         private SyncPayloadSanitizer $sanitizer,
         private SyncOwnershipResolver $ownership,
@@ -155,6 +163,9 @@ class PushPayloadNormalizer
             }
             if (array_key_exists('default_cost_price', $payload) && $payload['default_cost_price'] === '') {
                 $payload['default_cost_price'] = null;
+            }
+            if (array_key_exists('max_stock_level', $payload) && ! (self::$hasMaxStockLevelColumn ??= Schema::hasColumn('products', 'max_stock_level'))) {
+                unset($payload['max_stock_level']);
             }
             if (array_key_exists('max_stock_level', $payload)) {
                 $payload['max_stock_level'] = filter_var($payload['max_stock_level'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);

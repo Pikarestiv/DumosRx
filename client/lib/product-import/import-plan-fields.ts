@@ -58,12 +58,17 @@ export function resolveGroupFields(
     lineChoices,
     conflicts,
   );
-  const maxStockLevel = resolveLastNonBlank(
+  const requestedMaxStockLevel = resolveLastNonBlank(
     "max_stock_level",
     sorted.map((r) => r.row.maxStockLevel),
     lineChoices,
     conflicts,
   );
+  const effectiveReorderLevel = reorderLevel ?? existing?.reorderLevel ?? 10;
+  const maxStockLevel =
+    requestedMaxStockLevel !== undefined && requestedMaxStockLevel !== null && requestedMaxStockLevel < effectiveReorderLevel
+      ? undefined
+      : requestedMaxStockLevel;
   const showOnline = resolveLastNonBlank(
     "show_online",
     sorted.map((r) => r.row.showOnline),

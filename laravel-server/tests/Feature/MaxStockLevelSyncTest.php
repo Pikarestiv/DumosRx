@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Store;
 use App\Models\SystemConfig;
 use App\Models\User;
+use App\Services\Sync\PushPayloadNormalizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -62,6 +64,21 @@ class MaxStockLevelSyncTest extends TestCase
     {
         $this->assertSame(60, (int) $this->maxStockLevel($this->insertProduct(['max_stock_level' => 60])));
         $this->assertSame(0, (int) $this->maxStockLevel($this->insertProduct(['max_stock_level' => '0'])));
+    }
+
+    public function test_a_product_push_still_syncs_before_the_column_migration_has_run(): void
+    {
+        Schema::dropColumns('products', 'max_stock_level');
+        PushPayloadNormalizer::forgetSchema();
+
+        try {
+            $id = $this->insertProduct(['max_stock_level' => 60]);
+
+            $this->assertSame('amoxil 500mg', DB::table('products')->where('id', $id)->value('name'));
+        } finally {
+            Schema::table('products', fn ($table) => $table->unsignedInteger('max_stock_level')->nullable()->after('reorder_level'));
+            PushPayloadNormalizer::forgetSchema();
+        }
     }
 
     public function test_an_old_client_push_without_the_column_stores_null(): void

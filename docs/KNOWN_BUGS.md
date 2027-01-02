@@ -565,12 +565,6 @@ suggested tackle order rather than a strict ranking.
 
 ### Tier 4 — security hygiene, UX papercuts, cosmetic
 
-#### A-577. `client/` — client tests with a fixed `2027-01-01` batch expiry started failing on 2027-01-02
-
-- **Found:** 2027-01-02, running the related suites for the maximum stock level change.
-- **What's wrong:** fixtures in `stock-audit`, `stock-transfers`, `returns-cogs-and-spot-sourcing-accounting`, `returns-cost-basis-sale-item`, `returns-fefo-costing`, `returns-vat-and-sync`, `sell-at-zero-stock-sale` and `product-batch-history-fefo-label` give batches `expiry_date: "2027-01-01"` without faking the clock. From 2027-01-02 those batches are expired and unsellable (A-574), so 16 tests fail with "Insufficient stock" or wrong quantities. The app is not affected.
-- **Fix:** pin the clock in each file (`vi.useFakeTimers({ toFake: ["Date"] })` with `vi.setSystemTime`), or build the dates from today with `addDays`, as `new-report-queries.test.ts` does.
-
 #### A-576. `laravel-server/` — the web dashboard's expiring-soon count uses the UTC date, not the store's
 
 - **Found:** 2026-12-30, fixing A-574.

@@ -18,8 +18,8 @@ function batch(overrides: Partial<StockBatch> = {}): StockBatch {
 describe("ProductBatchHistory FEFO label", () => {
   it("labels only the batch with the earliest expiry, not every batch", () => {
     const batches = [
-      batch({ id: "later", batch_number: "LATER", expiry_date: "2027-06-01" }),
-      batch({ id: "sooner", batch_number: "SOONER", expiry_date: "2027-01-01" }),
+      batch({ id: "later", batch_number: "LATER", expiry_date: "2099-12-31" }),
+      batch({ id: "sooner", batch_number: "SOONER", expiry_date: "2099-01-01" }),
     ];
 
     render(
@@ -36,7 +36,7 @@ describe("ProductBatchHistory FEFO label", () => {
   it("treats a null expiry as sorting after any dated batch", () => {
     const batches = [
       batch({ id: "no-expiry", batch_number: "NOEXP", expiry_date: undefined }),
-      batch({ id: "dated", batch_number: "DATED", expiry_date: "2027-01-01" }),
+      batch({ id: "dated", batch_number: "DATED", expiry_date: "2099-12-31" }),
     ];
 
     render(
@@ -52,10 +52,10 @@ describe("ProductBatchHistory FEFO label", () => {
 
   it("skips an inactive, depleted, or already-expired batch even if it expires soonest", () => {
     const batches = [
-      batch({ id: "inactive", batch_number: "INACTIVE", expiry_date: "2027-01-01", is_active: 0 }),
-      batch({ id: "depleted", batch_number: "DEPLETED", expiry_date: "2027-01-05", quantity: 0 }),
+      batch({ id: "inactive", batch_number: "INACTIVE", expiry_date: "2099-12-31", is_active: 0 }),
+      batch({ id: "depleted", batch_number: "DEPLETED", expiry_date: "2099-01-05", quantity: 0 }),
       batch({ id: "already-expired", batch_number: "EXPIRED", expiry_date: "2020-01-01" }),
-      batch({ id: "eligible", batch_number: "ELIGIBLE", expiry_date: "2027-06-01" }),
+      batch({ id: "eligible", batch_number: "ELIGIBLE", expiry_date: "2099-06-01" }),
     ];
 
     render(

@@ -2918,6 +2918,15 @@ and an UPDATE leaves the stored value alone. The server does not use it; the
 client reads it for the over-stock alert and the suggested reorder quantity.
 Coverage: `MaxStockLevelSyncTest`.
 
+Deploy order: migrations are run by hand from Admin > Maintenance, so a client
+that sends the key can reach a server that has not migrated yet. The normaliser
+drops `max_stock_level` while `products.max_stock_level` does not exist
+(`Schema::hasColumn`, memoised, `PushPayloadNormalizer::forgetSchema()` for
+tests), so the product and its batches still sync instead of failing with an
+unknown-column error. The one cost: a maximum saved in that window is not kept
+by the cloud, and the next pull after the migration returns `NULL` for it.
+Migrate before or straight after shipping the client.
+
 ## Sync push refusals are recorded once, from `$failed`, after the outer commit
 
 `push()` refuses changes from **eight** separate sites, every one of which
@@ -4075,9 +4084,9 @@ returns `null` rather than a zeroed histogram for a bundle that reports none —
 
 ## Sync timing log (`sync.timing`)
 
-`LogSyncTiming` (alias `sync_timing`) is the outermost middleware on `app/sync/*`, ahead of `subscription` and `throttle:sync`, so it also sees a 429 or a 5xx. It writes one `Log::info('sync.timing', ...)` line to `storage/logs/laravel.log` for every response with status 400 or above, every response slower than `SYNC_TIMING_SLOW_MS` (default 1500), and one in `SYNC_TIMING_SAMPLE_ONE_IN` (default 20, `0` turns sampling off) of the rest, so a healthy store has a baseline to compare against.
+`LogSyncTiming` (alias `sync_timing`) is the outermost middleware on `app/sync/*`, ahead of `subscription` and `throttle:sync`, so it also sees a 429 or a 5xx. It writes one `sync.timing` line to `storage/logs/laravel.log`. Responses with status 400 or above and responses slower than `SYNC_TIMING_SLOW_MS` (default 1500) log at **`warning`**, so they survive the recommended production `LOG_LEVEL=warning`. One in `SYNC_TIMING_SAMPLE_ONE_IN` (default 20, `0` turns sampling off) of the rest logs at `info`, so a healthy store has a baseline to compare against; that baseline only appears with `LOG_LEVEL=info` (or lower), and it adds roughly one line per 20 sync requests.
 
-Fields: `operation` (`push`, `pull`, `counts`), `status`, `duration_ms`, `store_id`, `device_id`, `app_version`, `user_id`, `response_bytes`, `changes_sent` (push, a count only), `rows` and `tables` (pull: `{table: {ms, rows}}`, measured around each table's query, scope and row mapping), `rate_limit_remaining` and `retry_after`. No request body and no row data is logged.
+Fields: `operation` (the controller method: `push`, `pull`, `counts`, `peerFreshness`, `reconcileQuantities`), `status`, `duration_ms`, `store_id`, `device_id`, `app_version`, `user_id`, `response_bytes`, `changes_sent` (push, a count only), `rows` and `tables` (pull: `{table: {ms, rows}}`, measured around each table's query, scope and row mapping), `rate_limit_remaining` and `retry_after`. No request body and no row data is logged.
 
 The `sync` rate limiter is **300 requests a minute per user** (`AppServiceProvider`), not 60. The `60` in the comment in `client/lib/db/sync-engine/push.ts` refers to the unrelated `throttle:60,1` group in `routes/api.php`. A 429 on a sync route therefore needs about five devices on one login each sending every second, which the 1.1-second push pacing does not reach; confirm from `status: 429` lines before blaming the limiter.
 

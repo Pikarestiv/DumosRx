@@ -36,14 +36,19 @@ class SyncTimingLogTest extends TestCase
 
     private array $logged = [];
 
+    private array $levels = [];
+
     private function captureTimings(): void
     {
-        Log::shouldReceive('info')->andReturnUsing(function ($message, $context = []) {
-            if ($message === 'sync.timing') {
-                $this->logged[] = $context;
-            }
-        });
-        Log::shouldReceive('warning', 'error', 'debug', 'notice')->andReturnNull();
+        foreach (['info', 'warning'] as $level) {
+            Log::shouldReceive($level)->andReturnUsing(function ($message, $context = []) use ($level) {
+                if ($message === 'sync.timing') {
+                    $this->logged[] = $context;
+                    $this->levels[] = $level;
+                }
+            });
+        }
+        Log::shouldReceive('error', 'debug', 'notice')->andReturnNull();
     }
 
     public function test_a_failing_sync_request_logs_its_status_device_store_and_duration_without_any_payload(): void
@@ -59,6 +64,7 @@ class SyncTimingLogTest extends TestCase
             ->assertStatus(422);
 
         $this->assertCount(1, $this->logged);
+        $this->assertSame(['warning'], $this->levels);
         $entry = $this->logged[0];
         $this->assertSame('push', $entry['operation']);
         $this->assertSame(422, $entry['status']);
@@ -79,11 +85,22 @@ class SyncTimingLogTest extends TestCase
             ->assertOk();
 
         $this->assertCount(1, $this->logged);
+        $this->assertSame(['info'], $this->levels);
         $entry = $this->logged[0];
         $this->assertSame('pull', $entry['operation']);
         $this->assertArrayHasKey('products', $entry['tables']);
         $this->assertSame(['ms', 'rows'], array_keys($entry['tables']['products']));
         $this->assertSame(array_sum(array_column($entry['tables'], 'rows')), $entry['rows']);
+    }
+
+    public function test_a_slow_successful_request_is_logged_at_warning(): void
+    {
+        config(['dumos.sync_timing_slow_ms' => 0, 'dumos.sync_timing_sample_one_in' => 0]);
+        $this->captureTimings();
+
+        $this->actingAs($this->owner)->postJson('/api/v1/app/sync/pull', ['last_synced' => []])->assertOk();
+
+        $this->assertSame(['warning'], $this->levels);
     }
 
     public function test_a_fast_successful_request_is_not_logged_when_sampling_is_off(): void

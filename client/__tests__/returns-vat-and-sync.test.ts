@@ -46,7 +46,7 @@ describe("Returns VAT reversal and sync push/pull integration", () => {
     // Net Revenue: Gross (10,750) - Tax (750) - Ex-VAT Refund (5,000) = 5,000 (exactly 50% of 10,000 revenue)
     let netRevenue = await getCurrentMonthRevenue({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     expect(netRevenue).toBe(5000);
 
@@ -72,7 +72,7 @@ describe("Returns VAT reversal and sync push/pull integration", () => {
 
     netRevenue = await getCurrentMonthRevenue({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     expect(netRevenue).toBe(0);
 
@@ -150,7 +150,7 @@ describe("Returns VAT reversal and sync push/pull integration", () => {
 
     const reportedLoss = await getStockLossTotal({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     expect(reportedLoss).toBe(damageCost);
 
@@ -162,7 +162,7 @@ describe("Returns VAT reversal and sync push/pull integration", () => {
 
     const repeatedLoss = await getStockLossTotal({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     expect(repeatedLoss).toBe(damageCost);
   });

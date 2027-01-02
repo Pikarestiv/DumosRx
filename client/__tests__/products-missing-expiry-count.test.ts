@@ -40,7 +40,7 @@ describe("getProductsWithDetails: missing_expiry_batches", () => {
   it("counts the stocked batches with no expiry, the same way the action center's total does", async () => {
     batch("a", "p1", 5, null);
     batch("b", "p1", 3, "");
-    batch("c", "p1", 9, "2027-01-01");
+    batch("c", "p1", 9, "2099-12-31");
     batch("d", "p1", 0, null);
     batch("e", "p1", 4, null, 1);
 

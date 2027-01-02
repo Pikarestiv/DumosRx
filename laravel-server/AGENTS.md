@@ -4063,6 +4063,26 @@ nullable with no backfill, and `DeviceQueueReportService::deliveredAges()`
 returns `null` rather than a zeroed histogram for a bundle that reports none —
 "not reported" must never render as "every edit arrived instantly".
 
+## Sync timing log (`sync.timing`)
+
+`LogSyncTiming` (alias `sync_timing`) is the outermost middleware on `app/sync/*`, ahead of `subscription` and `throttle:sync`, so it also sees a 429 or a 5xx. It writes one `Log::info('sync.timing', ...)` line to `storage/logs/laravel.log` for every response with status 400 or above, every response slower than `SYNC_TIMING_SLOW_MS` (default 1500), and one in `SYNC_TIMING_SAMPLE_ONE_IN` (default 20, `0` turns sampling off) of the rest, so a healthy store has a baseline to compare against.
+
+Fields: `operation` (`push`, `pull`, `counts`), `status`, `duration_ms`, `store_id`, `device_id`, `app_version`, `user_id`, `response_bytes`, `changes_sent` (push, a count only), `rows` and `tables` (pull: `{table: {ms, rows}}`, measured around each table's query, scope and row mapping), `rate_limit_remaining` and `retry_after`. No request body and no row data is logged.
+
+The `sync` rate limiter is **300 requests a minute per user** (`AppServiceProvider`), not 60. The `60` in the comment in `client/lib/db/sync-engine/push.ts` refers to the unrelated `throttle:60,1` group in `routes/api.php`. A 429 on a sync route therefore needs about five devices on one login each sending every second, which the 1.1-second push pacing does not reach; confirm from `status: 429` lines before blaming the limiter.
+
+What the log does not show: time in the network or on the device. `duration_ms` is server time only; compare it with the client-side gap in Sentry breadcrumbs (`fetch` entries carry timestamps, not durations). A client-side round-trip figure is a follow-up: add it to the existing `queue_state` report body rather than a new request header, because a new header needs the CORS allowed-headers list checked first.
+
+Reading it for a slow store:
+
+1. `grep 'sync.timing' storage/logs/laravel-*.log | grep <store_id>`.
+2. Slow `pull` lines: the table with the largest `ms` in `tables` is the query to `EXPLAIN`; a large `rows` with a small `ms` means the cost is page size, not the query.
+3. Slow `push` lines with a small `changes_sent` point at write-side work (`PushRowWriter`, the guards); compare `duration_ms` per change between stores.
+4. `status` 429 with `retry_after` is the limiter; 5xx with a small `duration_ms` is a failure before the controller, a large one is a timeout.
+5. The same `device_id` slow on every line while other devices on the store are fast is a device or network problem, not the server.
+
+For request durations with database spans in Sentry, set `SENTRY_TRACES_SAMPLE_RATE` (currently unset, so tracing is off); it costs quota, so start at `0.05`.
+
 ## Remote device report (`send_device_report`)
 
 `SyncCommandService::ACTIONS` gains `send_device_report`, and

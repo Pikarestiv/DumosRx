@@ -101,6 +101,10 @@ return [
 
     'onboarding_link_ttl_minutes' => (int) env('ONBOARDING_LINK_TTL_MINUTES', 30),
 
+    'sync_timing_slow_ms' => (int) env('SYNC_TIMING_SLOW_MS', 1500),
+
+    'sync_timing_sample_one_in' => (int) env('SYNC_TIMING_SAMPLE_ONE_IN', 20),
+
     'wrapped' => [
         'bcc' => env('WRAPPED_BCC'),
     ],

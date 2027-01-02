@@ -443,7 +443,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/barcode-link', [\App\Http\Controllers\Api\App\NafdacCatalogController::class, 'linkBarcode']);
         });
 
-        Route::prefix('app/sync')->middleware(['subscription', 'throttle:sync'])->group(function () {
+        Route::prefix('app/sync')->middleware(['sync_timing', 'subscription', 'throttle:sync'])->group(function () {
             Route::post('/push', [SyncController::class, 'push']);
             Route::post('/pull', [SyncController::class, 'pull']);
             Route::get('/counts', [SyncController::class, 'counts']);

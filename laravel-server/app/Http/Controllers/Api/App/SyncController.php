@@ -759,12 +759,16 @@ class SyncController extends Controller
             $scoper->logRefusedPullStore($user->id, $refusedStoreId);
         }
 
+        $pullTimings = [];
+
         foreach ($tables as $table) {
             $modelClass = $this->getModelForTable($table);
 
             if (! $modelClass) {
                 continue;
             }
+
+            $tableStartedAt = hrtime(true);
 
             $query = \method_exists($modelClass, 'trashed')
                 ? $modelClass::withTrashed()
@@ -786,7 +790,10 @@ class SyncController extends Controller
             );
 
             $changes[$table] = $records->map(fn ($item) => $rowMapper->mapPullRowForClient($item, $table));
+            $pullTimings[$table] = ['ms' => (int) ((hrtime(true) - $tableStartedAt) / 1e6), 'rows' => $records->count()];
         }
+
+        $request->attributes->set('sync_pull_timings', $pullTimings);
 
         return response()->json([
             'success' => true,

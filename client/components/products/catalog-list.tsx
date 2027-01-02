@@ -3,6 +3,7 @@ import { AlertCircle } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { maxStockLevelError } from "./add-product-form-state";
 import { Product } from "./types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
@@ -140,11 +141,17 @@ export function CatalogList({
   );
 
   const saveReorderLevel = useCallback(
-    (product: Product, reorderLevel: number) =>
+    (product: Product, reorderLevel: number) => {
+      const limitError = maxStockLevelError({ ...product, reorderLevel });
+      if (limitError) {
+        toast.error(limitError);
+        return;
+      }
       runWithErrorToast(async () => {
         await quickEditProduct({ id: product.id, reorderLevel });
         onProductUpdated();
-      }, "Failed to update reorder level. Please try again."),
+      }, "Failed to update reorder level. Please try again.");
+    },
     [quickEditProduct, onProductUpdated],
   );
 

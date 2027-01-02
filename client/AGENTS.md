@@ -9845,7 +9845,10 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
      (`max_stock_level`, blank = `NULL`). `maxStockLevelError()` in `add-product-form-state.ts`
      refuses a maximum that is not a whole number or is below the restock point, and
      `saveProductToLocalDb` stores anything else that is not a whole number >= 0 as `NULL`.
-     Hidden values stay in form state and are saved unchanged.
+     Hidden values stay in form state and are saved unchanged. The catalog's inline restock-point
+     edit (`saveReorderLevel` in `catalog-list.tsx`) runs the same check and toasts instead of saving
+     a restock point above the product's maximum. The product detail panel shows "Maximum Stock"
+     beside the reorder level when one is set and the user has `view_stock_quantities`.
   4. Add-ons (`MenuItemAddonFields`, restaurants only, hidden while `isAddon`): a table of
      linked `product_addons` (`MenuItemAddonRow`: price on this dish = `price_override`,
      blank uses the default; move up/down sets `sort_order`), "Link an add-on" select,

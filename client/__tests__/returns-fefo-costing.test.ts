@@ -61,7 +61,7 @@ describe("Multi-batch FEFO return costing and disposition", () => {
 
     const damageLoss = await getStockLossTotal({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     // Valued at the sale item's recorded unit cost (5,000), netting sale COGS to 0
     expect(damageLoss).toBe(10000);

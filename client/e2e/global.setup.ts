@@ -41,7 +41,7 @@ setup('create mock store and extract database', async ({ page }) => {
   // URL on a validation/API failure, which silently produced an empty
   // fixture DB (schema only, zero rows) on every past run without ever
   // failing this setup step.
-  await expect(page.getByText(/Today's Sales/i)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('heading', { name: /^Dashboard/, level: 1 })).toBeVisible({ timeout: 30000 });
 
   // Ensure the page has fully loaded and DB is settled
   await page.waitForTimeout(2000); // Give idb a second to flush saves

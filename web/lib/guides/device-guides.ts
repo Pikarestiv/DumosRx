@@ -11,7 +11,7 @@ export const DEVICE_GUIDES: GuideItem[] = [
     summary:
       "Know exactly which phone, laptop or TV you hold, sold, took back or moved, by its IMEI or serial number, while stock still counts by quantity as before.",
     steps: [
-      "Open the product and, under Stock, set Track each unit to IMEI (phones and tablets) or Serial (laptops, TVs, consoles). Update every till first: older app versions can't sell tracked devices.",
+      "Open the product and, under Stock, set Track each unit to IMEI (phones and tablets) or Serial (laptops, TVs, consoles). Update every till first: older app versions can't sell tracked devices. The option appears only in Electronics & Phones, General Store and Other stores (and in any store already tracking devices), so a pharmacy never sees it.",
       "Receive or count the stock as usual, then open the product's details and press Register devices. Scan or paste one number per line; turn on 'Two IMEIs per device' for dual-SIM phones. A number whose check digit looks wrong is flagged until you tick 'I've checked these numbers'.",
       "New devices show 'Waiting for cloud check' until the till syncs and the cloud confirms no other branch holds the same number. A device recorded twice shows 'Under review' and can't be sold until a manager sorts it out. Register phones when they arrive so they're ready to sell offline.",
       "At the till, scan the phone's IMEI or serial to add it straight to the cart, or tap the product and tick the devices the customer is taking. Checked devices sell offline like any sale, and the receipt prints each IMEI or serial.",

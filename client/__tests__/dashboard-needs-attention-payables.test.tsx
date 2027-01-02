@@ -207,4 +207,18 @@ describe("Needs attention supplier payments and the low stock footnote", () => {
     expect(await screen.findByText("Nothing needs you right now")).toBeTruthy();
     expect(screen.queryByText(/running low|below reorder level/)).toBeNull();
   });
+
+  it("lists over-stocked items last and opens the matching catalog filter", async () => {
+    product("p-over", "Amoxil", 80);
+    product("p-no-max", "Zinc", 500);
+    product("p-low", "Vitamin C", 3, { sold: true });
+    db.run("UPDATE products SET max_stock_level = 50 WHERE id IN ('p-over', 'p-low')");
+    renderPanel();
+
+    const row = await rowFor("1 item is above its maximum stock");
+    expect(row.getAttribute("href")).toBe("/inventory/catalog?status=over_stock");
+    expect(within(row).getByText("Amoxil.")).toBeTruthy();
+    const links = within(screen.getByRole("region", { name: "Needs attention" })).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/inventory/catalog?status=sold_low_stock", "/inventory/catalog?status=over_stock"]);
+  });
 });

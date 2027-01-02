@@ -1607,6 +1607,14 @@ migration here **and** the corresponding update on the `client/` side
   lets a client retry a page whose response stream was cut with fewer rows.
   Read `docs/SYNC_PULL_PAGINATION.md` before changing any of it;
   `tests/Feature/SyncPullPaginationTest.php` is what guards it.
+- **`audit_logs` cursors carry the mapped id (A-578).** `PullRowMapper`
+  sends `properties.client_id` as an audit row's `id`, so the client's
+  `page_cursor.id` is a UUID while `activity_logs.id` is an integer.
+  `PullPager::auditCursorRowId()` turns a non-numeric cursor id back into the
+  row's real id (same scoped query, same `updated_at` second, lowest `id` on
+  a duplicate) and falls back to `0` (restart that second) when the row is
+  gone. Numeric cursor ids and every other table are compared as before.
+  Guarded by `tests/Feature/SyncPullAuditLogCursorTest.php`.
 - **`quantity` is derived, never accepted — except through
   `reconcileQuantities()`.** `push()` forces `stock_batches.quantity = 0` on
   INSERT and strips it from every UPDATE; the column only ever moves via
@@ -2908,6 +2916,28 @@ outside sync push writes `is_available`; any future one must stamp
 `SyncRowStamp::for('products')`. Coverage: `ProductBehaviourGuardTest`,
 `MenuItemColumnsSyncTest`, `ProductPartialUpdateDefaultsTest`.
 
+## Maximum stock level (2027-01-02)
+
+`products.max_stock_level` is a nullable unsigned integer beside
+`reorder_level` (migration `2027_01_02_000001`). `PushPayloadNormalizer` keeps
+a whole number >= 0 and stores anything else (blank, negative, fractional,
+text) as `NULL`. Old clients never send the key, so an INSERT stores `NULL`
+and an UPDATE leaves the stored value alone. The server does not use it; the
+client reads it for the over-stock alert and the suggested reorder quantity.
+Coverage: `MaxStockLevelSyncTest`.
+
+Deploy order: migrations are run by hand from Admin > Maintenance, so a client
+that sends the key can reach a server that has not migrated yet. The normaliser
+drops `max_stock_level` while `products.max_stock_level` does not exist
+(`Schema::hasColumn`, memoised, `PushPayloadNormalizer::forgetSchema()` for
+tests), so the product and its batches still sync instead of failing with an
+unknown-column error. The one cost: a maximum saved in that window is not kept
+by the cloud, which holds `NULL` for it after the migration. The device keeps
+its local value until something returns that row: a Force Full Resync (a
+routine habit for some owners) or an edit to the same product on another
+device overwrites it with `NULL`, and a normal incremental pull does not.
+Migrate before or straight after shipping the client.
+
 ## Sync push refusals are recorded once, from `$failed`, after the outer commit
 
 `push()` refuses changes from **eight** separate sites, every one of which
@@ -4062,6 +4092,26 @@ measured", not "no backlog".
 nullable with no backfill, and `DeviceQueueReportService::deliveredAges()`
 returns `null` rather than a zeroed histogram for a bundle that reports none —
 "not reported" must never render as "every edit arrived instantly".
+
+## Sync timing log (`sync.timing`)
+
+`LogSyncTiming` (alias `sync_timing`) is the outermost middleware on `app/sync/*`, ahead of `subscription` and `throttle:sync`, so it also sees a 429 or a 5xx. It writes one `sync.timing` line to the Laravel log (`storage/logs/laravel-YYYY-MM-DD.log` with the recommended `LOG_STACK=daily`). Responses with status 400 or above and responses slower than `SYNC_TIMING_SLOW_MS` (default 1500) log at **`warning`**, so they survive the recommended production `LOG_LEVEL=warning`. One in `SYNC_TIMING_SAMPLE_ONE_IN` (default 20, `0` turns sampling off) of the rest logs at `info`, so a healthy store has a baseline to compare against; that baseline only appears with `LOG_LEVEL=info` (or lower), and it adds roughly one line per 20 sync requests.
+
+Fields: `operation` (the controller method: `push`, `pull`, `counts`, `peerFreshness`, `reconcileQuantities`), `status`, `duration_ms`, `store_id`, `device_id`, `app_version`, `user_id`, `response_bytes`, `changes_sent` (push, a count only), `rows` and `tables` (pull: `{table: {ms, rows}}`, measured around each table's query, scope and row mapping), `rate_limit_remaining` and `retry_after`. No request body and no row data is logged.
+
+The `sync` rate limiter is **300 requests a minute per user** (`AppServiceProvider`), not 60. The `60` in the comment in `client/lib/db/sync-engine/push.ts` refers to the unrelated `throttle:60,1` group in `routes/api.php`. A 429 on a sync route therefore needs about five devices on one login each sending every second, which the 1.1-second push pacing does not reach; confirm from `status: 429` lines before blaming the limiter.
+
+What the log does not show: time in the network or on the device. `duration_ms` is server time only; compare it with the client-side gap in Sentry breadcrumbs (`fetch` entries carry timestamps, not durations). A client-side round-trip figure is a follow-up: add it to the existing `queue_state` report body rather than a new request header, because a new header needs the CORS allowed-headers list checked first.
+
+Reading it for a slow store:
+
+1. `grep 'sync.timing' storage/logs/laravel-*.log | grep <store_id>`.
+2. Slow `pull` lines: the table with the largest `ms` in `tables` is the query to `EXPLAIN`; a large `rows` with a small `ms` means the cost is page size, not the query.
+3. Slow `push` lines with a small `changes_sent` point at write-side work (`PushRowWriter`, the guards); compare `duration_ms` per change between stores.
+4. `status` 429 with `retry_after` is the limiter; 5xx with a small `duration_ms` is a failure before the controller, a large one is a timeout.
+5. The same `device_id` slow on every line while other devices on the store are fast is a device or network problem, not the server.
+
+For request durations with database spans in Sentry, set `SENTRY_TRACES_SAMPLE_RATE` (currently unset, so tracing is off); it costs quota, so start at `0.05`.
 
 ## Remote device report (`send_device_report`)
 

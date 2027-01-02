@@ -80,6 +80,15 @@ export function mapRowWithIssues(
         }
         break;
       }
+      case "max_stock_level": {
+        const parsed = parseNumericValue(raw);
+        if (!isBlank(raw) && (parsed === undefined || !Number.isInteger(parsed))) {
+          issues.push({ sheetRow, field: "max_stock_level", rawValue: String(raw).trim(), message: `Max stock '${String(raw).trim()}' must be a whole number, left blank` });
+        } else {
+          result.maxStockLevel = parsed;
+        }
+        break;
+      }
       case "show_online": {
         const parsed = parseBooleanValue(raw);
         if (!isBlank(raw) && parsed === undefined) {
@@ -120,6 +129,10 @@ export function mapRowWithIssues(
         break;
       }
     }
+  }
+  if (result.maxStockLevel != null && result.reorderLevel != null && result.maxStockLevel < result.reorderLevel) {
+    issues.push({ sheetRow, field: "max_stock_level", rawValue: String(result.maxStockLevel), message: `Max stock ${result.maxStockLevel} is below the restock point ${result.reorderLevel}, left blank` });
+    result.maxStockLevel = undefined;
   }
   if (!result.name) return { row: null, issues };
   const productName = result.name;

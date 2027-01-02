@@ -36,6 +36,7 @@ export interface ResolvedGroupFields {
   fields: Record<string, unknown>;
   conflicts: FieldConflict[];
   changes: PlanLineChange[];
+  notices: string[];
 }
 
 export function resolveGroupFields(
@@ -52,12 +53,30 @@ export function resolveGroupFields(
     lineChoices,
     conflicts,
   );
-  const reorderLevel = resolveLastNonBlank(
+  const notices: string[] = [];
+  const requestedReorderLevel = resolveLastNonBlank(
     "reorder_level",
     sorted.map((r) => r.row.reorderLevel),
     lineChoices,
     conflicts,
   );
+  const restockFloor = requestedReorderLevel ?? existing?.reorderLevel ?? 10;
+  const belowRestock = sorted.map((r) => r.row.maxStockLevel).filter((v): v is number => v != null && v < restockFloor);
+  if (belowRestock.length > 0) {
+    notices.push(`max stock ${belowRestock[belowRestock.length - 1]} is below the restock point ${restockFloor}, left out`);
+  }
+  const maxStockLevel = resolveLastNonBlank(
+    "max_stock_level",
+    sorted.map((r) => (r.row.maxStockLevel != null && r.row.maxStockLevel < restockFloor ? undefined : r.row.maxStockLevel)),
+    lineChoices,
+    conflicts,
+  );
+  const keptMaxStockLevel = maxStockLevel ?? existing?.maxStockLevel ?? null;
+  const restockAboveMax = requestedReorderLevel !== undefined && keptMaxStockLevel !== null && requestedReorderLevel > keptMaxStockLevel;
+  if (restockAboveMax) {
+    notices.push(`restock point ${requestedReorderLevel} is above the maximum ${keptMaxStockLevel}, left out`);
+  }
+  const reorderLevel = restockAboveMax ? undefined : requestedReorderLevel;
   const showOnline = resolveLastNonBlank(
     "show_online",
     sorted.map((r) => r.row.showOnline),
@@ -100,6 +119,7 @@ export function resolveGroupFields(
     barcode: barcode ?? null,
     selling_price: sellingPrice ?? (existing ? existing.sellingPrice : 0),
     reorder_level: reorderLevel ?? (existing ? existing.reorderLevel : 10),
+    max_stock_level: maxStockLevel ?? existing?.maxStockLevel ?? null,
     show_online: showOnline !== undefined ? (showOnline ? 1 : 0) : (existing ? existing.showOnline : 1),
     location: location ?? (existing ? (existing.location ?? null) : null),
   };
@@ -111,6 +131,9 @@ export function resolveGroupFields(
     }
     if (reorderLevel !== undefined && reorderLevel !== existing.reorderLevel) {
       changes.push({ field: "reorder_level", from: existing.reorderLevel, to: reorderLevel });
+    }
+    if (maxStockLevel !== undefined && maxStockLevel !== (existing.maxStockLevel ?? null)) {
+      changes.push({ field: "max_stock_level", from: existing.maxStockLevel ?? null, to: maxStockLevel });
     }
     if (showOnline !== undefined) {
       const nextShow = showOnline ? 1 : 0;
@@ -144,5 +167,5 @@ export function resolveGroupFields(
     }
   }
 
-  return { fields, conflicts, changes };
+  return { fields, conflicts, changes, notices };
 }

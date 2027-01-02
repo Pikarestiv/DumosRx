@@ -16,6 +16,7 @@ const EXPECTED_FIELD: Record<string, ProductField> = {
   sellingPrice: "selling_price",
   quantity: "quantity",
   reorderLevel: "reorder_level",
+  maxStockLevel: "max_stock_level",
   showOnline: "show_online",
 };
 

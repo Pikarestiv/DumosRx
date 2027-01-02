@@ -33,6 +33,6 @@ test.describe('Authentication Flow', () => {
     await login(page);
 
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
-    await expect(page.getByText(/Today's Sales/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Dashboard/, level: 1 })).toBeVisible();
   });
 });

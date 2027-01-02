@@ -18,6 +18,7 @@ export interface Product {
   default_cost_price?: number | null;
   selling_price?: number;
   reorder_level?: number;
+  max_stock_level?: number | null;
   show_online?: number;
   requires_prescription?: number;
   is_controlled?: number;
@@ -93,6 +94,7 @@ export interface NewProductPayload {
   selling_price?: number;
   default_cost_price?: number | null;
   reorder_level?: number;
+  max_stock_level?: number | null;
   barcode?: string;
   base_unit?: string;
   bulk_unit?: string;
@@ -125,6 +127,7 @@ export interface ProductViewModel {
   sellingPrice: number;
   stockQuantity: number;
   reorderLevel: number;
+  maxStockLevel?: number | null;
   expiryDate: string | null;
   batchNumber: string;
   barcode: string;

@@ -1,4 +1,7 @@
+import { vi } from "vitest";
 import { installConsoleNoiseFilter } from "./test-support/console-noise";
+
+vi.mock("@/lib/hooks/use-supports-device-tracking", () => ({ useSupportsDeviceTracking: () => false }));
 
 installConsoleNoiseFilter(console, Boolean(process.env.CI));
 

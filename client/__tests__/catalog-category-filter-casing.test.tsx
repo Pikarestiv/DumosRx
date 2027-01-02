@@ -25,7 +25,7 @@ function renderFilters(categoryFilter: string, setCategoryFilter = vi.fn()) {
         setStatusFilter={() => {}}
         categories={["all", "body mists", "fragrance oils", UNCATEGORIZED_CATEGORY_VALUE]}
         statuses={["all"]}
-        statusCounts={{ owed: 0, duplicates: 0, missingExpiry: 0, expired: 0, expiring: 0, soldOutOfStock: 0, soldLowStock: 0 }}
+        statusCounts={{ owed: 0, duplicates: 0, missingExpiry: 0, expired: 0, expiring: 0, soldOutOfStock: 0, soldLowStock: 0, overStock: 0 }}
         onManageCategories={() => {}}
         onProductsChanged={() => {}}
       />

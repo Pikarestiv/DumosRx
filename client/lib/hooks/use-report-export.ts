@@ -94,6 +94,9 @@ export function getReportDrilldownColumn(reportId: ReportId): string | undefined
 export const PROFIT_LOSS_FILTERED_NOTE =
   "Expenses are excluded because this report is filtered by staff or payment method - these figures are a contribution margin, not a full store P&L. Run it without a filter for the complete picture.";
 
+export const LOW_STOCK_SUGGESTED_ORDER_NOTE =
+  "Suggested order quantity is the maximum stock minus stock on hand, and is blank where no maximum is set. It does not subtract stock already on open purchase orders.";
+
 // The note a report carries for the filters it was run with, if any.
 // Rationale: docs/CLIENT_LIB_COMMENTS.md#hooks-use-report-export-ts-L144
 export function getReportNote(
@@ -103,6 +106,7 @@ export function getReportNote(
   if (reportId === "profit-loss" && (filters?.staffId || filters?.paymentMethod)) {
     return PROFIT_LOSS_FILTERED_NOTE;
   }
+  if (reportId === "low_stock") return LOW_STOCK_SUGGESTED_ORDER_NOTE;
   return undefined;
 }
 

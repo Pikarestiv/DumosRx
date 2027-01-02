@@ -179,7 +179,7 @@ describe('transferStock', () => {
 
   it('creates a controlled destination product hidden from the online store (A-440)', async () => {
     products['p1'] = { id: 'p1', name: 'Tramadol', store_id: 's1', selling_price: 500, base_unit: 'Tablet', is_controlled: 1 };
-    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 10, cost_price: 100, expiry_date: '2027-01-01', created_at: '2026-01-01', store_id: 's1' };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 10, cost_price: 100, expiry_date: '2099-12-31', created_at: '2026-01-01', store_id: 's1' };
 
     const result = await transferStock({ sourceStoreId: 's1', destStoreId: 's2', productId: 'p1', quantity: 5, performedBy: 'user-1' });
 
@@ -188,7 +188,7 @@ describe('transferStock', () => {
 
   it('happy path: moves stock, writes paired transfer_out/transfer_in rows, creates the destination product', async () => {
     products['p1'] = { id: 'p1', name: 'Paracetamol 500mg', barcode: 'B1', store_id: 's1', selling_price: 500, base_unit: 'Tablet' };
-    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 50, cost_price: 100, expiry_date: '2027-01-01', created_at: '2026-01-01', store_id: 's1' };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 50, cost_price: 100, expiry_date: '2099-12-31', created_at: '2026-01-01', store_id: 's1' };
 
     const result = await transferStock({
       sourceStoreId: 's1',
@@ -353,7 +353,7 @@ describe('transferStock', () => {
     // expiry_date ASC` with no filter) must be skipped entirely.
     batches['expired'] = { id: 'expired', product_id: 'p1', quantity: 30, cost_price: 50, expiry_date: '2020-01-01', store_id: 's1' };
     // A same-product batch sitting in a DIFFERENT store must never be drawn from.
-    batches['other-store'] = { id: 'other-store', product_id: 'p1', quantity: 100, cost_price: 10, expiry_date: '2027-01-01', store_id: 's2' };
+    batches['other-store'] = { id: 'other-store', product_id: 'p1', quantity: 100, cost_price: 10, expiry_date: '2099-12-31', store_id: 's2' };
     // The only valid batch: non-expired, correct store.
     batches['good'] = { id: 'good', product_id: 'p1', quantity: 40, cost_price: 200, expiry_date: '2027-06-01', store_id: 's1' };
 
@@ -374,7 +374,7 @@ describe('transferStock', () => {
   it('rejects a transfer as insufficient stock when only expired/other-store batches exist', async () => {
     products['p1'] = { id: 'p1', name: 'Amoxicillin', store_id: 's1' };
     batches['expired'] = { id: 'expired', product_id: 'p1', quantity: 30, cost_price: 50, expiry_date: '2020-01-01', store_id: 's1' };
-    batches['other-store'] = { id: 'other-store', product_id: 'p1', quantity: 100, cost_price: 10, expiry_date: '2027-01-01', store_id: 's2' };
+    batches['other-store'] = { id: 'other-store', product_id: 'p1', quantity: 100, cost_price: 10, expiry_date: '2099-12-31', store_id: 's2' };
 
     await expect(
       transferStock({ sourceStoreId: 's1', destStoreId: 's2', productId: 'p1', quantity: 5, performedBy: null }),
@@ -383,7 +383,7 @@ describe('transferStock', () => {
 
   it('rounds the weighted-average cost to the cent instead of writing a long float', async () => {
     products['p1'] = { id: 'p1', name: 'Vitamin C', store_id: 's1' };
-    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 1, cost_price: 133.33, expiry_date: '2027-01-01', store_id: 's1' };
+    batches['b1'] = { id: 'b1', product_id: 'p1', quantity: 1, cost_price: 133.33, expiry_date: '2099-12-31', store_id: 's1' };
     batches['b2'] = { id: 'b2', product_id: 'p1', quantity: 1, cost_price: 150, expiry_date: '2027-02-01', store_id: 's1' };
     batches['b3'] = { id: 'b3', product_id: 'p1', quantity: 1, cost_price: 99.99, expiry_date: '2027-03-01', store_id: 's1' };
 

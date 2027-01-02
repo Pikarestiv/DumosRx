@@ -183,7 +183,7 @@ export function buildImportPlan(
     if (activeRows.length === 0) continue;
 
     const lineChoices = ov.fieldChoices.get(group.key);
-    const { fields, conflicts, changes } = resolveGroupFields(
+    const { fields, conflicts, changes, notices: fieldNotices } = resolveGroupFields(
       activeRows,
       group.matchedExisting,
       lineChoices,
@@ -196,7 +196,7 @@ export function buildImportPlan(
 
     const allConflicts = [...conflicts, ...batchResult.lotConflicts];
     const blocking = group.blocking ?? batchResult.blocking;
-    const notices = [...batchResult.notices];
+    const notices = [...fieldNotices, ...batchResult.notices];
 
     if (!isMatched && !blocking) {
       const hasAnySellingPrice = activeRows.some((r) => r.row.sellingPrice !== undefined);

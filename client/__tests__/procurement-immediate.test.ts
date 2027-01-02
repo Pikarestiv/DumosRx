@@ -97,12 +97,12 @@ describe("createAndReceivePurchaseOrder", () => {
       [{
         product_id: "prod1", product_name: "Panadol", bulk_unit: "Carton",
         bulk_quantity: 2, units_per_bulk: 100, unit_cost: 500, subtotal: 1000,
-        cost_price_override: 6, lot_number: "BATCH-1", expiry_date: "2027-01-01",
+        cost_price_override: 6, lot_number: "BATCH-1", expiry_date: "2099-12-31",
       }],
     );
 
     const rows = db.exec(`SELECT product_id, quantity, cost_price, batch_number, expiry_date FROM stock_batches`);
-    expect(rows[0].values[0]).toEqual(["prod1", 200, 6, "BATCH-1", "2027-01-01"]);
+    expect(rows[0].values[0]).toEqual(["prod1", 200, 6, "BATCH-1", "2099-12-31"]);
   });
 
   it("falls back to unit_cost / units_per_bulk when no cost override is given", async () => {

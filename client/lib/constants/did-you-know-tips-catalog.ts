@@ -2,6 +2,7 @@ import type { DidYouKnowTipDefinition } from "./did-you-know-tips";
 import { POS_TIPS } from "./did-you-know-pos-tips";
 import { SETTINGS_TIPS } from "./did-you-know-settings-tips";
 import { REPORTS_TIPS } from "./did-you-know-reports-tips";
+import { DEVICE_TRACKING_STORE_TYPES } from "./store-types";
 
 export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
   ...POS_TIPS,
@@ -30,6 +31,7 @@ export const DID_YOU_KNOW_TIPS: readonly DidYouKnowTipDefinition[] = [
     description:
       "Turn on Track each unit, record each IMEI or serial on arrival, then scan it at the till. The receipt prints it.",
     permission: "manage_products",
+    storeTypes: DEVICE_TRACKING_STORE_TYPES,
     href: "/inventory/catalog",
     actionLabel: "View Catalog",
   },

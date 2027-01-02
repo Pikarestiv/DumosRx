@@ -33,6 +33,8 @@ export const STORE_TYPES = [
 
 export type StoreType = (typeof STORE_TYPES)[number]["value"];
 
+export const DEVICE_TRACKING_STORE_TYPES: readonly string[] = ["electronics", "general", "other"];
+
 const KNOWN = new Set<string>(STORE_TYPES.map((type) => type.value));
 
 export function normalizeStoreType(value?: string | null): StoreType {

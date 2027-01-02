@@ -15,6 +15,7 @@ import {
   productFormFromEditing,
   applyProductFormChange,
   buildProductPayload,
+  maxStockLevelError,
   toAddonInputs,
   useProductAddonsState,
   useProductSuggestions,
@@ -160,6 +161,12 @@ export function AddProductDialog({
 
     if (sameBarcode) {
       setAlertMessage(`This barcode already belongs to "${sameBarcode.name}". Each barcode can only be on one ${t("product").toLowerCase()}.`);
+      return;
+    }
+
+    const maxError = maxStockLevelError(formData);
+    if (maxError) {
+      setAlertMessage(maxError);
       return;
     }
 

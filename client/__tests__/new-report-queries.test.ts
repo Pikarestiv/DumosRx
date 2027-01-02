@@ -73,8 +73,8 @@ describe("report queries built on local data", () => {
 
       const rows = await q.fetchLowStockReportData();
       expect(rows).toEqual([
-        { Product: "No reorder level", "In Stock": 0, "Reorder Level": 0, "Short By": 0, Unit: "Unit", Status: "Out of stock" },
-        { Product: "Amoxil 500mg", "In Stock": 7, "Reorder Level": 10, "Short By": 3, Unit: "Caps", Status: "Low" },
+        { Product: "No reorder level", "In Stock": 0, "Reorder Level": 0, "Short By": 0, "Max Stock": null, "Suggested Order Qty": null, Unit: "Unit", Status: "Out of stock" },
+        { Product: "Amoxil 500mg", "In Stock": 7, "Reorder Level": 10, "Short By": 3, "Max Stock": null, "Suggested Order Qty": null, Unit: "Caps", Status: "Low" },
       ]);
     });
   });

@@ -6214,7 +6214,11 @@ near-expiry (90 days, `NEAR_EXPIRY_WINDOW_DAYS`), low stock (same rules as
 `getLowStockAlerts`, no LIMIT), stock adjustments (`stock_adjustment` and
 `stock_audit` movements only), returns & refunds, VAT summary, prescriptions
 dispensed (catalog shows it only when `storeType === "pharmacy"`). Pinned by
-`__tests__/new-report-queries.test.ts`. The controlled drugs register is
+`__tests__/new-report-queries.test.ts`. The low stock report also carries
+"Max Stock" and "Suggested Order Qty" (`max_stock_level` minus stock on hand,
+floored at 0, blank with no maximum) and `LOW_STOCK_SUGGESTED_ORDER_NOTE` on
+the PDF and CSV; it does not subtract open purchase orders
+(`__tests__/max-stock-level.test.ts`). The controlled drugs register is
 deliberately not built (see `docs/FEATURE_ROADMAP_SPEC.md`).
 
 ### Daily Close is a list of days; Branches lives in Analytics (2026-12-15)
@@ -6499,7 +6503,12 @@ staff mockup.
   `matchesPurchaseOrderTab`. The notification bell still calls
   `usePayablesDue()` store-wide through `buildPayableAlerts`. Stock counts are product
   counts from `useStockAttention()`, so they equal the catalog lists each row
-  opens (`?status=expired|sold_out_of_stock|expiring_soon|sold_low_stock`).
+  opens (`?status=expired|sold_out_of_stock|expiring_soon|sold_low_stock|over_stock`).
+  The last row, "N items are above their maximum stock" (blue, `overStock`),
+  lists tracked products whose dispensable on-hand is above a
+  `max_stock_level` that was set (`getStockAttention().overStock`); a product
+  with no maximum is never over-stocked. It is an alert only: nothing at the
+  POS checks the maximum.
   Stock rows need one of `STOCK_ATTENTION_PERMISSIONS`; the expired cost figure
   needs `view_cost_fields`. The expiring row's second line is "First:
   <product> on DD/MM/YYYY." from `getStockAttention().expiring.nearestProduct`
@@ -8569,7 +8578,11 @@ the service lines.
 
 Design: `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`.
 `products.unit_tracking` (`'imei'` / `'serial'` / null, set under Stock in
-the product form, never for restaurants or add-ons) turns a product into
+the product form, never for restaurants or add-ons, and only offered in
+electronics, general and other stores (`DEVICE_TRACKING_STORE_TYPES`), in any store
+where `useSupportsDeviceTracking()` is true, or on a product that already has it, so
+a pharmacy never sees IMEI or Serial; the "Sell phones and gadgets by IMEI or serial"
+Did-you-know tip carries the same `storeTypes` list) turns a product into
 devices. Each device is an `inventory_units` row (synced, store-scoped, rank
 2 in the push order); `store_id`, `product_id` and `stock_batch_id` never
 change. Registering writes no movement. Every exit or re-entry is a ±1
@@ -8729,8 +8742,14 @@ There is no row-checkbox bulk-selection pattern in the products table and
   `nearKey` surfaces similar existing products as suggestions without
   auto-merging.
 - **Planner & decision table (`import-plan.ts`)**:
-  - Matched products overwrite `selling_price`, `reorder_level`, and
-    `show_online` only when they differ, and fill `category_id`, `barcode`, and
+  - Matched products overwrite `selling_price`, `reorder_level`,
+    `max_stock_level` ("Max Stock" column, whole numbers only; blank keeps the
+    stored value; a maximum below the restock point is refused: `mapRowWithIssues`
+    leaves it blank with a cell issue when the same row has both, and
+    `resolveGroupFields` keeps the restock point at or below the maximum across
+    group rows and stored values: a maximum below the effective restock point
+    is left out before conflicts are resolved, a restock point above the stored
+    or imported maximum is left out, and each drop adds a preview notice) and `show_online` only when they differ, and fill `category_id`, `barcode`, and
     `strength` only when NULL/empty (never rewriting `name`). No-change matches
     emit zero `update()` calls and zero `_sync_queue` rows (re-import is
     idempotent). Stock is untouched unless `updateStockForMatched` is on, which
@@ -9831,8 +9850,15 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
      double-count note. a counted item shows `ProductPackagingFields`: Sold and counted in
      (`base_unit`, default "Unit"), Bought in (`bulk_unit`, optional), a pack-size field
      labelled by `perBulkLabel()` (e.g. "Bottles per crate", "Units per bulk" when blank) and
-     "Warn me when stock falls to N <units>" (`reorder_level`). Hidden values stay in form
-     state and are saved unchanged.
+     "Warn me when stock falls to N <units>" (`reorder_level`), then an optional "Maximum stock"
+     (`max_stock_level`, blank = `NULL`). `maxStockLevelError()` in `add-product-form-state.ts`
+     refuses a maximum that is not a whole number or is below the restock point, and
+     `saveProductToLocalDb` stores anything else that is not a whole number >= 0 as `NULL`.
+     Hidden values stay in form state and are saved unchanged. The catalog's inline restock-point
+     edit (`saveReorderLevel` in `use-catalog-quick-edits.ts`, which also holds the category and selling-price savers) runs the same check and toasts instead of saving
+     a restock point above the product's maximum. The product detail panel's stock card
+     (`product-overview-cards.tsx`) reads "Reorder at N · Max M" when a maximum is set, with no extra
+     permission check, like the restock point beside it. `ProductStockInfo` is not mounted anywhere.
   4. Add-ons (`MenuItemAddonFields`, restaurants only, hidden while `isAddon`): a table of
      linked `product_addons` (`MenuItemAddonRow`: price on this dish = `price_override`,
      blank uses the default; move up/down sets `sort_order`), "Link an add-on" select,

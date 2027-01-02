@@ -175,12 +175,12 @@ describe("po-line-item-math", () => {
 
   describe("dueDateToSave", () => {
     it("saves no due date once the order is fully paid", () => {
-      expect(dueDateToSave("paid", "2027-01-01")).toBeNull();
+      expect(dueDateToSave("paid", "2099-12-31")).toBeNull();
     });
 
     it("keeps the due date while money is owed, and saves blank as null", () => {
-      expect(dueDateToSave("unpaid", "2027-01-01")).toBe("2027-01-01");
-      expect(dueDateToSave("partial", "2027-01-01")).toBe("2027-01-01");
+      expect(dueDateToSave("unpaid", "2099-12-31")).toBe("2099-12-31");
+      expect(dueDateToSave("partial", "2099-12-31")).toBe("2099-12-31");
       expect(dueDateToSave("unpaid", "")).toBeNull();
     });
   });

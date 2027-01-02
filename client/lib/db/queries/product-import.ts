@@ -47,6 +47,7 @@ interface RawIndexRow {
   barcode: string | null;
   selling_price: number | null;
   reorder_level: number | null;
+  max_stock_level: number | null;
   show_online: number | null;
   location: string | null;
   current_stock: number | null;
@@ -66,6 +67,7 @@ export async function loadProductIndex(storeId?: string | null): Promise<Product
        p.barcode,
        p.selling_price,
        p.reorder_level,
+       p.max_stock_level,
        p.show_online,
        p.location,
        COALESCE((SELECT SUM(sb.quantity) FROM stock_batches sb WHERE sb.product_id = p.id AND sb._deleted = 0 AND sb.is_active = 1), 0) AS current_stock,
@@ -89,6 +91,7 @@ export async function loadProductIndex(storeId?: string | null): Promise<Product
     nearKey: computeNearKey(row.name),
     sellingPrice: row.selling_price ?? 0,
     reorderLevel: row.reorder_level ?? 10,
+    maxStockLevel: row.max_stock_level ?? null,
     showOnline: row.show_online ?? 1,
     strength: row.strength ?? null,
     location: row.location?.trim() || null,
@@ -205,6 +208,7 @@ export async function applyImportPlan(
               category_id: categoryId ?? null,
               selling_price: Number(line.fields.selling_price ?? 0),
               reorder_level: Number(line.fields.reorder_level ?? 10),
+              max_stock_level: typeof line.fields.max_stock_level === "number" ? line.fields.max_stock_level : null,
               barcode: typeof line.fields.barcode === "string" ? line.fields.barcode : null,
               strength: typeof line.fields.strength === "string" ? line.fields.strength : null,
               location: typeof line.fields.location === "string" ? line.fields.location : null,

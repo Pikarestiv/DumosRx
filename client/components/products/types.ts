@@ -28,6 +28,7 @@ export const transformProduct = (apiData: ProductWithDetails): Product => {
     sellingPrice: Number(apiData.selling_price) || 0,
     stockQuantity: Number(apiData.stock_quantity) || 0,
     reorderLevel: Number(apiData.reorder_level) || 0,
+    maxStockLevel: apiData.max_stock_level == null ? null : Number(apiData.max_stock_level),
     expiryDate: apiData.expiry_date && apiData.expiry_date !== "null"
       ? new Date(apiData.expiry_date as string).toISOString().split("T")[0]
       : "",

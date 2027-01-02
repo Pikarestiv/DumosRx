@@ -8,10 +8,10 @@ const product = (fields: Partial<Product>): Product =>
 const context = (owed: [string, number][] = [], duplicates: string[] = [], expired: string[] = []) => ({
   owedByProduct: new Map(owed),
   duplicateIds: new Set(duplicates),
-  attention: { expired: new Set(expired), expiring: new Set<string>(), outOfStock: new Set<string>(), lowStock: new Set<string>() },
+  attention: { expired: new Set(expired), expiring: new Set<string>(), outOfStock: new Set<string>(), lowStock: new Set<string>(), overStock: new Set<string>() },
 });
 
-const counts = { owed: 0, duplicates: 0, missingExpiry: 0, expired: 0, expiring: 0, soldOutOfStock: 0, soldLowStock: 0 };
+const counts = { owed: 0, duplicates: 0, missingExpiry: 0, expired: 0, expiring: 0, soldOutOfStock: 0, soldLowStock: 0, overStock: 0 };
 
 describe("matchesCatalogStatus", () => {
   it("shows everything for all", () => {

@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'billing' => \App\Http\Middleware\CanManageBilling::class,
             'role' => \App\Http\Middleware\CheckRole::class,
             'account_status' => \App\Http\Middleware\CheckAccountStatus::class,
+            'sync_timing' => \App\Http\Middleware\LogSyncTiming::class,
             'restrict_api_docs' => \App\Http\Middleware\RestrictApiDocs::class,
         ]);
         // This app has no "login" route at all (it's API-only; every client

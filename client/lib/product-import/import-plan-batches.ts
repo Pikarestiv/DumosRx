@@ -15,6 +15,7 @@ export function buildExactCopySignature(row: ProductImportRow): string {
     row.expiryDate ?? null,
     normalise(row.supplier) || null,
     row.reorderLevel ?? null,
+    row.maxStockLevel ?? null,
     row.showOnline ?? null,
     normalise(row.location) || null,
     rowWithBatch.batchNumber?.trim().toLowerCase() || null,

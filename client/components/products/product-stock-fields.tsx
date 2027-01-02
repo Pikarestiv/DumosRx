@@ -2,6 +2,8 @@ import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { useStore } from "@/lib/context/store-context";
 import { terminology } from "@/lib/context/store-terminology";
+import { DEVICE_TRACKING_STORE_TYPES } from "@/lib/constants/store-types";
+import { useSupportsDeviceTracking } from "@/lib/hooks/use-supports-device-tracking";
 import { cn, formatMetricCurrency, getCurrencySymbol } from "@/lib/utils";
 import { profitPerSale } from "./add-product-form-state";
 import { CurrencyInput } from "./currency-input";
@@ -23,6 +25,9 @@ export function ProductStockFields({ formData, onInputChange }: Props) {
     { label: t("stock_counted"), tracks: true },
   ];
   const isRestaurant = storeType === "restaurant";
+  const supportsDeviceTracking = useSupportsDeviceTracking();
+  const offersUnitTracking =
+    supportsDeviceTracking || DEVICE_TRACKING_STORE_TYPES.includes(storeType) || Boolean(formData.unitTracking);
   const tracksStock = formData.trackStock !== false;
   const showModeChoice = storeType !== "pharmacy" || !tracksStock;
   const lockedByStock = tracksStock && formData.stockQuantity > 0;
@@ -66,7 +71,7 @@ export function ProductStockFields({ formData, onInputChange }: Props) {
         <p className="text-xs text-muted-foreground">Sell or adjust the remaining stock to zero first.</p>
       )}
       <p className="text-sm text-muted-foreground">{description}</p>
-      {tracksStock && !isRestaurant && !formData.isAddon && (
+      {tracksStock && !isRestaurant && !formData.isAddon && offersUnitTracking && (
         <ProductUnitTrackingField formData={formData} onChange={(value) => onInputChange("unitTracking", value)} />
       )}
       {tracksStock ? (

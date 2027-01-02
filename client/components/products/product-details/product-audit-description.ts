@@ -40,6 +40,7 @@ const LABELS: Record<string, string> = {
   manufacturer: "Manufacturer",
   selling_price: "Selling price",
   reorder_level: "Reorder level",
+  max_stock_level: "Maximum stock",
   barcode: "Barcode",
   base_unit: "Base unit",
   bulk_unit: "Bulk unit",

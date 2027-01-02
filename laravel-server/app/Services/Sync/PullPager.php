@@ -48,7 +48,7 @@ class PullPager
             $at = \Carbon\Carbon::parse($cursor['updated_at'])
                 ->setTimezone('UTC')
                 ->format($query->getModel()->getDateFormat());
-            $id = $cursor['id'];
+            $id = $table === 'audit_logs' ? $this->auditCursorRowId($query, $at, $cursor['id']) : $cursor['id'];
 
             $query->where(function ($q) use ($at, $id) {
                 $q->where('updated_at', '>', $at)
@@ -65,6 +65,16 @@ class PullPager
         $hasMore = $page->count() > $limit;
 
         return [$hasMore ? $page->slice(0, $limit) : $page, $hasMore];
+    }
+
+    private function auditCursorRowId($query, string $at, int|string|float|bool $id): int|string
+    {
+        if (is_int($id) || ctype_digit((string) $id)) {
+            return $id;
+        }
+
+        // An unresolvable cursor row restarts its second: one page may repeat, none is skipped (A-578).
+        return (clone $query)->where('updated_at', $at)->where('properties->client_id', (string) $id)->min('id') ?? 0;
     }
 
     public function normalizePageCursor($cursor): ?array

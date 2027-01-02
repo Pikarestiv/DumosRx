@@ -55,6 +55,17 @@ describe("product details cards", () => {
     expect(screen.getByText("Markup on avg cost: 123.9%")).toBeTruthy();
   });
 
+  it("shows the maximum stock beside the restock point when one is set", () => {
+    renderCards({ product: { ...product, maxStockLevel: 40 } as unknown as Product });
+    expect(screen.getByText("Reorder at 5 · Max 40")).toBeTruthy();
+  });
+
+  it("shows only the restock point when the product has no maximum", () => {
+    renderCards({ product: { ...product, maxStockLevel: null } as unknown as Product });
+    expect(screen.getByText("Reorder at 5")).toBeTruthy();
+    expect(screen.queryByText(/Max /)).toBeNull();
+  });
+
   it("opens the cost breakdown from the 'From N batches' link", () => {
     const onOpenCostBreakdown = vi.fn();
     renderCards({ onOpenCostBreakdown });

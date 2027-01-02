@@ -128,7 +128,7 @@ describe("A-374: Returns value movements from sale_items.cost_price, not live ba
     // 3. Damage loss is exactly 2 * 3,000 = 6,000 (NOT 14,000)
     const damageLoss = await getStockLossTotal({
       from: "2026-01-01T00:00:00.000Z",
-      to: "2026-12-31T23:59:59.999Z",
+      to: "2099-12-31T23:59:59.999Z",
     });
     expect(damageLoss).toBe(6000);
   });

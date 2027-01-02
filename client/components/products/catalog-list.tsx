@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { runWithErrorToast, useCatalogQuickEdits } from "./use-catalog-quick-edits";
 import { Product } from "./types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useHasPermission } from "@/lib/hooks/use-permissions";
@@ -15,7 +15,6 @@ import { ProductDeleteDialog } from "./product-delete-dialog";
 import { CATALOG_GRID_COLS, CatalogRow } from "./catalog-row";
 import { CatalogListSkeleton, EmptyCatalogList } from "./catalog-list-states";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useQuickEditProductMutation } from "@/lib/hooks/use-product-quick-edit-mutation";
 import { useSubmitStockAuditMutation } from "@/lib/hooks/use-stock-audit-mutation";
 import { useHasTouchCapability } from "@/lib/hooks/use-has-touch-capability";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -33,10 +32,6 @@ type ProductSortKey =
   | "sellingPrice"
   | "stockQuantity"
   | "reorderLevel";
-
-function runWithErrorToast(task: () => Promise<void>, failureMessage: string) {
-  task().catch(() => toast.error(failureMessage));
-}
 
 interface CatalogListProps {
   notCountedLabel?: string;
@@ -118,35 +113,9 @@ export function CatalogList({
 
   // Destructured to the stable member on purpose:
   // Rationale: docs/CLIENT_COMMENTS.md#line-components-products-catalog-list-tsx-L112
-  const { mutateAsync: quickEditProduct } = useQuickEditProductMutation();
   const { mutateAsync: submitStockAudit } = useSubmitStockAuditMutation();
 
-  const saveCategory = useCallback(
-    (product: Product, category: string) =>
-      runWithErrorToast(async () => {
-        await quickEditProduct({ id: product.id, category });
-        onProductUpdated();
-      }, "Failed to update category. Please try again."),
-    [quickEditProduct, onProductUpdated],
-  );
-
-  const saveSellingPrice = useCallback(
-    (product: Product, sellingPrice: number) =>
-      runWithErrorToast(async () => {
-        await quickEditProduct({ id: product.id, sellingPrice });
-        onProductUpdated();
-      }, "Failed to update selling price. Please try again."),
-    [quickEditProduct, onProductUpdated],
-  );
-
-  const saveReorderLevel = useCallback(
-    (product: Product, reorderLevel: number) =>
-      runWithErrorToast(async () => {
-        await quickEditProduct({ id: product.id, reorderLevel });
-        onProductUpdated();
-      }, "Failed to update reorder level. Please try again."),
-    [quickEditProduct, onProductUpdated],
-  );
+  const { saveCategory, saveSellingPrice, saveReorderLevel } = useCatalogQuickEdits(onProductUpdated);
 
   const saveStockQuantity = useCallback(
     (product: Product, stockQuantity: number) =>

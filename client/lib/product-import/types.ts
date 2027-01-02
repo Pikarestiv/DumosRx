@@ -22,7 +22,7 @@ export interface PlanBatch {
 }
 
 export interface FieldConflict {
-  field: "selling_price" | "reorder_level" | "show_online" | "category" | "location" | "cost_price" | "supplier";
+  field: "selling_price" | "reorder_level" | "max_stock_level" | "show_online" | "category" | "location" | "cost_price" | "supplier";
   choiceKey?: string;
   values: unknown[];
   chosen: unknown;
@@ -99,6 +99,7 @@ export interface ProductIndexEntry {
   nearKey: string;
   sellingPrice: number;
   reorderLevel: number;
+  maxStockLevel?: number | null;
   showOnline: number;
   strength: string | null;
   location?: string | null;

@@ -32,3 +32,10 @@ Verified customer feedback, operational friction, and recurring patterns. Never 
   4. **Multi-location reality:** A single product frequently sits in **2–3 physical places** in the same store (e.g., front shelf, dispensary, back store room).
 - **Related Feature:** `client/components/stock-batch/stock-audits.tsx`, `client/lib/hooks/use-stock-audit-draft.ts`, `laravel-server/app/Services/Audit/AuditSessionService.php`
 - **Status:** Confirmed; driving `DEC-003` and `PO-001` implementation
+
+### CI-004 — Owners want a stock ceiling and a ready-to-send order list, not only a low-stock warning
+- **Date / Source:** 2027-01-02 (Nest Pharmacy — Cynthia, feature request)
+- **Business Type:** Pharmacy
+- **Observation:** A restock point alone does not warn an owner who has over-bought, and the low stock report did not say how many to order, so the order list to hand a supplier was worked out by hand.
+- **Related Feature:** `products.max_stock_level`, the over-stock row in Needs attention, Suggested Order Qty on the Low stock & reorder report (`docs/SYSTEM_FEATURES_DOCUMENTATION.md`).
+- **Status:** Shipped 2027-01-02 (version 1 ignores open purchase orders; follow-ups in `docs/FEATURE_ROADMAP_SPEC.md`)

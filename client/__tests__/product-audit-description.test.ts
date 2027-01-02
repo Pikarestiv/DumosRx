@@ -14,6 +14,11 @@ describe("product audit description", () => {
     expect(created({ name: "Soap", units_per_bulk: 12 })).toContain("Units per bulk: 12");
   });
 
+  it("labels the maximum stock beside the reorder level and shows a cleared one", () => {
+    expect(created({ name: "Soap", reorder_level: 10, max_stock_level: 60 })).toBe("Created with: Name: Soap • Reorder level: 10 • Maximum stock: 60");
+    expect(describeAuditDetails("UPDATE", JSON.stringify({ max_stock_level: null }), true)).toBe("Changed: Maximum stock: -");
+  });
+
   it("shows true/false flags as Yes/No", () => {
     const text = created({ name: "Soap", is_active: 1, requires_prescription: 0, show_online: true });
     expect(text).toContain("Active: Yes");

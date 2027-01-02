@@ -17,7 +17,7 @@ export async function login(page: Page, username = 'admin') {
   // Rationale: docs/CLIENT_COMMENTS.md#line-e2e-fixtures-ts-L18
   await page.locator('input[data-input-otp="true"]').first().fill('1234');
   await page.getByRole('button', { name: /Authorize Entry/i }).click();
-  await expect(page.getByText(/Today's Sales|My Sales Today/i).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /^Dashboard/, level: 1 })).toBeVisible({ timeout: 15000 });
 }
 
 // Logs in, then elevates the current per-test copy of the local DB to a paid tier via the dev-only `window.__e2eSetSubscri…
@@ -34,7 +34,7 @@ export async function loginAsPaidTier(page: Page) {
     await window.__e2eSetSubscriptionTier('pro');
   });
   await page.reload();
-  await expect(page.getByText(/Today's Sales/i)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /^Dashboard/, level: 1 })).toBeVisible({ timeout: 15000 });
 }
 
 // Seeds IndexedDB directly on the origin before the app boots to avoid empty-DB race conditions.

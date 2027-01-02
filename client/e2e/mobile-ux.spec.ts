@@ -23,7 +23,7 @@ async function seedPaidLogin(page: Page, browser: Parameters<typeof getMigratedF
     await window.__e2eSetSubscriptionTier?.('pro');
   });
   await page.reload();
-  await expect(page.getByText(/Today's Sales/i).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /^Dashboard/, level: 1 })).toBeVisible({ timeout: 15000 });
 }
 
 async function setKeyboard(page: Page, open: boolean) {

@@ -150,7 +150,7 @@ describe("Catalog inline restock point edit", () => {
 
     props.onSaveReorderLevel(products[0], 20);
 
-    expect(toastError).toHaveBeenCalledWith("Maximum stock must be at least the restock point (20).");
+    expect(toastError).toHaveBeenCalledWith("The restock point can't be above this product's maximum stock (10).");
     expect(quickEdit).not.toHaveBeenCalled();
     expect(onProductUpdated).not.toHaveBeenCalled();
   });

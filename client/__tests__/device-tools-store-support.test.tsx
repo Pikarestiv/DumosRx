@@ -3,6 +3,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import initSqlJs, { type Database } from "sql.js";
 
+vi.unmock("@/lib/hooks/use-supports-device-tracking");
+
 const { store } = vi.hoisted(() => ({ store: { type: "beauty" } }));
 vi.mock("@/lib/context/store-context", () => ({ useStore: () => ({ storeType: store.type }) }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { getUnitConflicts: vi.fn(() => Promise.resolve({ conflicts: [] })) } }));

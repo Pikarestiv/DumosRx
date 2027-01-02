@@ -8578,7 +8578,11 @@ the service lines.
 
 Design: `docs/superpowers/specs/2026-12-22-individual-device-tracking-design.md`.
 `products.unit_tracking` (`'imei'` / `'serial'` / null, set under Stock in
-the product form, never for restaurants or add-ons) turns a product into
+the product form, never for restaurants or add-ons, and only offered in
+electronics, general and other stores (`DEVICE_TRACKING_STORE_TYPES`), in any store
+where `useSupportsDeviceTracking()` is true, or on a product that already has it, so
+a pharmacy never sees IMEI or Serial; the "Sell phones and gadgets by IMEI or serial"
+Did-you-know tip carries the same `storeTypes` list) turns a product into
 devices. Each device is an `inventory_units` row (synced, store-scoped, rank
 2 in the push order); `store_id`, `product_id` and `stock_batch_id` never
 change. Registering writes no movement. Every exit or re-entry is a ±1
@@ -9852,8 +9856,9 @@ Design, env vars and failure modes: `docs/PRODUCT_IMAGES_DESIGN.md`; server rule
      `saveProductToLocalDb` stores anything else that is not a whole number >= 0 as `NULL`.
      Hidden values stay in form state and are saved unchanged. The catalog's inline restock-point
      edit (`saveReorderLevel` in `use-catalog-quick-edits.ts`, which also holds the category and selling-price savers) runs the same check and toasts instead of saving
-     a restock point above the product's maximum. The product detail panel shows "Maximum Stock"
-     beside the reorder level when one is set and the user has `view_stock_quantities`.
+     a restock point above the product's maximum. The product detail panel's stock card
+     (`product-overview-cards.tsx`) reads "Reorder at N · Max M" when a maximum is set, with no extra
+     permission check, like the restock point beside it. `ProductStockInfo` is not mounted anywhere.
   4. Add-ons (`MenuItemAddonFields`, restaurants only, hidden while `isAddon`): a table of
      linked `product_addons` (`MenuItemAddonRow`: price on this dish = `price_override`,
      blank uses the default; move up/down sets `sort_order`), "Link an add-on" select,

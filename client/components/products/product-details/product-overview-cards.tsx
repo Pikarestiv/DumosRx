@@ -78,7 +78,7 @@ export function ProductOverviewCards({
               : `${product.stockQuantity} ${product.stockQuantity === 1 ? "unit" : "units"}`}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">
-            {isUntracked ? "No quantity kept" : `Reorder at ${product.reorderLevel}`}
+            {isUntracked ? "No quantity kept" : `Reorder at ${product.reorderLevel}${product.maxStockLevel != null ? ` · Max ${product.maxStockLevel}` : ""}`}
           </div>
         </div>
 

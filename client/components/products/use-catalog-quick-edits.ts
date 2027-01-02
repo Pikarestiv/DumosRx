@@ -31,9 +31,8 @@ export function useCatalogQuickEdits(onProductUpdated: () => void) {
 
   const saveReorderLevel = useCallback(
     (product: Product, reorderLevel: number) => {
-      const limitError = maxStockLevelError({ ...product, reorderLevel });
-      if (limitError) {
-        toast.error(limitError);
+      if (maxStockLevelError({ ...product, reorderLevel })) {
+        toast.error(`The restock point can't be above this product's maximum stock (${product.maxStockLevel}).`);
         return;
       }
       runWithErrorToast(async () => {

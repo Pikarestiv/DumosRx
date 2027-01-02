@@ -58,14 +58,6 @@ export function ProductStockInfo({
               {product.reorderLevel} {product.baseUnit}(s)
             </p>
           </div>
-          {canSeeQuantities && product.maxStockLevel != null && (
-            <div>
-              <p className="text-sm text-muted-foreground">Maximum Stock</p>
-              <p className="font-medium">
-                {product.maxStockLevel} {product.baseUnit}(s)
-              </p>
-            </div>
-          )}
         </div>
         {product.bulkUnit && (
           <>

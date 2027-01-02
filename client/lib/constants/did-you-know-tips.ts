@@ -23,6 +23,7 @@ export interface DidYouKnowTipDefinition {
   description: string;
   permission: string | string[];
   pharmacyOnly?: boolean;
+  storeTypes?: readonly string[];
   href?: string;
   action?: DidYouKnowTipAction;
   actionLabel?: string;
@@ -50,6 +51,7 @@ export function selectVisibleDidYouKnowTips(params: {
 
   return DID_YOU_KNOW_TIPS.filter((tip) => {
     if (tip.pharmacyOnly && storeType !== "pharmacy") return false;
+    if (tip.storeTypes && !(storeType && tip.storeTypes.includes(storeType))) return false;
     return hasPermission(user, permissionGroup, tip.permission, "all");
   }).map((tip) => {
     const isPlanLocked = Boolean(tip.gate && !gates[tip.gate.key]);

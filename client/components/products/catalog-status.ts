@@ -10,6 +10,7 @@ export interface CatalogStatusCounts {
   expiring: number;
   soldOutOfStock: number;
   soldLowStock: number;
+  overStock: number;
 }
 
 export function catalogStatusLabel(status: string, counts: CatalogStatusCounts): string {
@@ -28,6 +29,8 @@ export function catalogStatusLabel(status: string, counts: CatalogStatusCounts):
       return `Out of Stock, Sold in 30 Days (${counts.soldOutOfStock})`;
     case "sold_low_stock":
       return `Low Stock, Sold in 30 Days (${counts.soldLowStock})`;
+    case "over_stock":
+      return `Over-stocked (${counts.overStock})`;
     default:
       return formatFilterLabel(status);
   }
@@ -53,6 +56,8 @@ export function matchesCatalogStatus(product: Product, status: string, { owedByP
       return attention.outOfStock.has(product.id);
     case "sold_low_stock":
       return attention.lowStock.has(product.id);
+    case "over_stock":
+      return attention.overStock.has(product.id);
     case "missing_expiry":
       return (product.missingExpiryBatches ?? 0) > 0;
     case "stock_owed":

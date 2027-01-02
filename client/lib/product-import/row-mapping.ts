@@ -80,6 +80,15 @@ export function mapRowWithIssues(
         }
         break;
       }
+      case "max_stock_level": {
+        const parsed = parseNumericValue(raw);
+        if (!isBlank(raw) && (parsed === undefined || !Number.isInteger(parsed))) {
+          issues.push({ sheetRow, field: "max_stock_level", rawValue: String(raw).trim(), message: `Max stock '${String(raw).trim()}' must be a whole number, left blank` });
+        } else {
+          result.maxStockLevel = parsed;
+        }
+        break;
+      }
       case "show_online": {
         const parsed = parseBooleanValue(raw);
         if (!isBlank(raw) && parsed === undefined) {

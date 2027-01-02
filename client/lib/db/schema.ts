@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS products (
   default_cost_price REAL,
   markup_percentage REAL DEFAULT 0,
   reorder_level INTEGER DEFAULT 10,
+  max_stock_level INTEGER,
   requires_prescription INTEGER DEFAULT 0,
   is_controlled INTEGER DEFAULT 0,
   is_active INTEGER DEFAULT 1,

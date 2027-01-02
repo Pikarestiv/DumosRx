@@ -31,6 +31,16 @@ export const REPORTS_TIPS: readonly DidYouKnowTipDefinition[] = [
     gate: { key: "canUseAdvancedReports", planLabel: "Pro & Enterprise" },
   },
   {
+    id: "max-stock-reorder-list",
+    title: "Set a maximum stock and get an order list",
+    description:
+      "Give a product a Maximum stock. Over-stock shows in Needs attention, and Low stock & reorder suggests how many to order.",
+    permission: ["manage_products", "view_reports"],
+    href: "/reports?tab=reports&report=low_stock",
+    actionLabel: "Open reorder list",
+    gate: { key: "canUseAdvancedReports", planLabel: "Pro & Enterprise" },
+  },
+  {
     id: "my-day-staff-close",
     title: "See your own day and send it to the owner",
     description:

@@ -58,6 +58,12 @@ export function resolveGroupFields(
     lineChoices,
     conflicts,
   );
+  const maxStockLevel = resolveLastNonBlank(
+    "max_stock_level",
+    sorted.map((r) => r.row.maxStockLevel),
+    lineChoices,
+    conflicts,
+  );
   const showOnline = resolveLastNonBlank(
     "show_online",
     sorted.map((r) => r.row.showOnline),
@@ -100,6 +106,7 @@ export function resolveGroupFields(
     barcode: barcode ?? null,
     selling_price: sellingPrice ?? (existing ? existing.sellingPrice : 0),
     reorder_level: reorderLevel ?? (existing ? existing.reorderLevel : 10),
+    max_stock_level: maxStockLevel ?? existing?.maxStockLevel ?? null,
     show_online: showOnline !== undefined ? (showOnline ? 1 : 0) : (existing ? existing.showOnline : 1),
     location: location ?? (existing ? (existing.location ?? null) : null),
   };
@@ -111,6 +118,9 @@ export function resolveGroupFields(
     }
     if (reorderLevel !== undefined && reorderLevel !== existing.reorderLevel) {
       changes.push({ field: "reorder_level", from: existing.reorderLevel, to: reorderLevel });
+    }
+    if (maxStockLevel !== undefined && maxStockLevel !== (existing.maxStockLevel ?? null)) {
+      changes.push({ field: "max_stock_level", from: existing.maxStockLevel ?? null, to: maxStockLevel });
     }
     if (showOnline !== undefined) {
       const nextShow = showOnline ? 1 : 0;

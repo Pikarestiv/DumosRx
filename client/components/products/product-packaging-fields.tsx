@@ -63,6 +63,23 @@ export function ProductPackagingFields({ formData, onInputChange }: Props) {
         />
         <span className="text-sm text-muted-foreground">{unitPlural(baseUnit)}</span>
       </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Label htmlFor="maxStockLevel">
+          Maximum stock <span className="font-normal text-muted-foreground">· optional</span>
+        </Label>
+        <Input
+          id="maxStockLevel"
+          type="number"
+          inputMode="numeric"
+          min="0"
+          step="1"
+          className="w-22 bg-white placeholder:text-muted-foreground/60 dark:bg-slate-900"
+          value={formData.maxStockLevel ?? ""}
+          onChange={(e) => onInputChange("maxStockLevel", e.target.value === "" ? null : Number(e.target.value))}
+          placeholder="e.g. 50"
+        />
+        <span className="text-sm text-muted-foreground">{unitPlural(baseUnit)}</span>
+      </div>
     </div>
   );
 }

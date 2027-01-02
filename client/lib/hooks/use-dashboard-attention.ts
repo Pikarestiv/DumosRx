@@ -35,6 +35,7 @@ export type AttentionKind =
   | "outOfStock"
   | "expiring"
   | "lowStock"
+  | "overStock"
   | "parked";
 
 export interface AttentionRow {
@@ -227,6 +228,15 @@ export function useDashboardAttention(scope: "store" | "own"): { rows: Attention
       detail: `${namesLine(low, displayName)}${unsold > 0 ? ` Plus ${unsold} more below reorder level not sold in ${RECENT_SALES_DAYS} days.` : ""}`,
       action: "See list",
       href: "/inventory/catalog?status=sold_low_stock",
+    });
+    const over = attention.overStock.products;
+    rows.push({
+      kind: "overStock",
+      count: over.length,
+      title: `${over.length} ${plural(over.length, "item is", "items are")} above ${plural(over.length, "its", "their")} maximum stock`,
+      detail: namesLine(over, displayName),
+      action: "See list",
+      href: "/inventory/catalog?status=over_stock",
     });
   }
 

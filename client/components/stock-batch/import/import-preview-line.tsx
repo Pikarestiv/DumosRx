@@ -23,7 +23,7 @@ const ACTION_BADGE: Record<PlanLine["action"], { label: string; className: strin
 };
 
 function parseConflictValue(field: string, raw: string): unknown {
-  if (field === "selling_price" || field === "reorder_level" || field === "cost_price") {
+  if (field === "selling_price" || field === "reorder_level" || field === "max_stock_level" || field === "cost_price") {
     return Number(raw);
   }
   if (field === "show_online") {

@@ -156,6 +156,12 @@ class PushPayloadNormalizer
             if (array_key_exists('default_cost_price', $payload) && $payload['default_cost_price'] === '') {
                 $payload['default_cost_price'] = null;
             }
+            if (array_key_exists('max_stock_level', $payload)) {
+                $payload['max_stock_level'] = filter_var($payload['max_stock_level'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+                if ($payload['max_stock_level'] === false) {
+                    $payload['max_stock_level'] = null;
+                }
+            }
         }
 
         if ($change['table_name'] === 'product_addons') {

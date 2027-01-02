@@ -52,7 +52,7 @@ describe("ProductBatchHistory FEFO label", () => {
 
   it("skips an inactive, depleted, or already-expired batch even if it expires soonest", () => {
     const batches = [
-      batch({ id: "inactive", batch_number: "INACTIVE", expiry_date: "2099-12-31", is_active: 0 }),
+      batch({ id: "inactive", batch_number: "INACTIVE", expiry_date: "2099-01-01", is_active: 0 }),
       batch({ id: "depleted", batch_number: "DEPLETED", expiry_date: "2099-01-05", quantity: 0 }),
       batch({ id: "already-expired", batch_number: "EXPIRED", expiry_date: "2020-01-01" }),
       batch({ id: "eligible", batch_number: "ELIGIBLE", expiry_date: "2099-06-01" }),

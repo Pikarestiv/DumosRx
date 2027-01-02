@@ -217,6 +217,57 @@ describe("maximum stock level, over-stock alert and the suggested reorder quanti
       expect(await maxOf("Amoxil")).toBe(80);
     });
 
+    describe("import plan keeps the restock point at or below the maximum and says when it ignores a value", () => {
+      const planFor = async (rows: Array<Record<string, unknown>>) => {
+        const { loadProductIndex } = await import("@/lib/db/queries/product-import");
+        const { buildImportPlan } = await import("@/lib/product-import/import-plan");
+        return buildImportPlan(
+          rows.map((row, i) => ({ sheetRow: i + 2, row: { name: "Amoxil", ...row } as never })),
+          await loadProductIndex(),
+          {},
+        );
+      };
+      const seed = async () => {
+        const { importProductRows } = await import("@/lib/db/queries/product-import");
+        await importProductRows([{ name: "Amoxil", sellingPrice: 500, reorderLevel: 10, maxStockLevel: 30 }]);
+      };
+
+      it("ignores an imported restock point above the stored maximum and keeps the stored one", async () => {
+        await seed();
+        const [line] = (await planFor([{ sellingPrice: 500, reorderLevel: 50 }])).lines;
+
+        expect(line.fields).toMatchObject({ reorder_level: 10, max_stock_level: 30 });
+        expect(line.changes.map((c) => c.field)).not.toContain("reorder_level");
+        expect(line.notices.join(" ")).toContain("restock point 50 is above the maximum 30");
+      });
+
+      it("accepts a restock point and a maximum that arrive together and agree", async () => {
+        await seed();
+        const [line] = (await planFor([{ sellingPrice: 500, reorderLevel: 50, maxStockLevel: 80 }])).lines;
+
+        expect(line.fields).toMatchObject({ reorder_level: 50, max_stock_level: 80 });
+        expect(line.notices).toEqual([]);
+      });
+
+      it("leaves a new product's maximum out when it is below the default restock point, and says so", async () => {
+        const [line] = (await planFor([{ sellingPrice: 500, maxStockLevel: 5 }])).lines;
+
+        expect(line.fields).toMatchObject({ reorder_level: 10, max_stock_level: null });
+        expect(line.notices.join(" ")).toContain("max stock 5 is below the restock point 10");
+      });
+
+      it("offers no conflict choice for a maximum that would be ignored", async () => {
+        const [line] = (await planFor([
+          { sellingPrice: 500, reorderLevel: 10, maxStockLevel: 40 },
+          { sellingPrice: 500, maxStockLevel: 5 },
+        ])).lines;
+
+        expect(line.conflicts.map((c) => c.field)).not.toContain("max_stock_level");
+        expect(line.fields).toMatchObject({ max_stock_level: 40 });
+        expect(line.notices.join(" ")).toContain("max stock 5 is below the restock point 10");
+      });
+    });
+
     it("creates with the imported maximum, updates it on re-import and keeps it when the cell is blank", async () => {
       const { importProductRows } = await import("@/lib/db/queries/product-import");
       await importProductRows([{ name: "Amoxil", sellingPrice: 500, maxStockLevel: 60 }, { name: "Zinc", sellingPrice: 100 }]);

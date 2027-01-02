@@ -36,6 +36,7 @@ export interface ResolvedGroupFields {
   fields: Record<string, unknown>;
   conflicts: FieldConflict[];
   changes: PlanLineChange[];
+  notices: string[];
 }
 
 export function resolveGroupFields(
@@ -52,23 +53,30 @@ export function resolveGroupFields(
     lineChoices,
     conflicts,
   );
-  const reorderLevel = resolveLastNonBlank(
+  const notices: string[] = [];
+  const requestedReorderLevel = resolveLastNonBlank(
     "reorder_level",
     sorted.map((r) => r.row.reorderLevel),
     lineChoices,
     conflicts,
   );
-  const requestedMaxStockLevel = resolveLastNonBlank(
+  const restockFloor = requestedReorderLevel ?? existing?.reorderLevel ?? 10;
+  const belowRestock = sorted.map((r) => r.row.maxStockLevel).filter((v): v is number => v != null && v < restockFloor);
+  if (belowRestock.length > 0) {
+    notices.push(`max stock ${belowRestock[belowRestock.length - 1]} is below the restock point ${restockFloor}, left out`);
+  }
+  const maxStockLevel = resolveLastNonBlank(
     "max_stock_level",
-    sorted.map((r) => r.row.maxStockLevel),
+    sorted.map((r) => (r.row.maxStockLevel != null && r.row.maxStockLevel < restockFloor ? undefined : r.row.maxStockLevel)),
     lineChoices,
     conflicts,
   );
-  const effectiveReorderLevel = reorderLevel ?? existing?.reorderLevel ?? 10;
-  const maxStockLevel =
-    requestedMaxStockLevel !== undefined && requestedMaxStockLevel !== null && requestedMaxStockLevel < effectiveReorderLevel
-      ? undefined
-      : requestedMaxStockLevel;
+  const keptMaxStockLevel = maxStockLevel ?? existing?.maxStockLevel ?? null;
+  const restockAboveMax = requestedReorderLevel !== undefined && keptMaxStockLevel !== null && requestedReorderLevel > keptMaxStockLevel;
+  if (restockAboveMax) {
+    notices.push(`restock point ${requestedReorderLevel} is above the maximum ${keptMaxStockLevel}, left out`);
+  }
+  const reorderLevel = restockAboveMax ? undefined : requestedReorderLevel;
   const showOnline = resolveLastNonBlank(
     "show_online",
     sorted.map((r) => r.row.showOnline),
@@ -159,5 +167,5 @@ export function resolveGroupFields(
     }
   }
 
-  return { fields, conflicts, changes };
+  return { fields, conflicts, changes, notices };
 }

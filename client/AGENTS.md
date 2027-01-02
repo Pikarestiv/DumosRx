@@ -8742,8 +8742,10 @@ There is no row-checkbox bulk-selection pattern in the products table and
     `max_stock_level` ("Max Stock" column, whole numbers only; blank keeps the
     stored value; a maximum below the restock point is refused: `mapRowWithIssues`
     leaves it blank with a cell issue when the same row has both, and
-    `resolveGroupFields` ignores it when it is below the row's or the stored
-    restock point) and `show_online` only when they differ, and fill `category_id`, `barcode`, and
+    `resolveGroupFields` keeps the restock point at or below the maximum across
+    group rows and stored values: a maximum below the effective restock point
+    is left out before conflicts are resolved, a restock point above the stored
+    or imported maximum is left out, and each drop adds a preview notice) and `show_online` only when they differ, and fill `category_id`, `barcode`, and
     `strength` only when NULL/empty (never rewriting `name`). No-change matches
     emit zero `update()` calls and zero `_sync_queue` rows (re-import is
     idempotent). Stock is untouched unless `updateStockForMatched` is on, which

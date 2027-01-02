@@ -2924,7 +2924,10 @@ drops `max_stock_level` while `products.max_stock_level` does not exist
 (`Schema::hasColumn`, memoised, `PushPayloadNormalizer::forgetSchema()` for
 tests), so the product and its batches still sync instead of failing with an
 unknown-column error. The one cost: a maximum saved in that window is not kept
-by the cloud, and the next pull after the migration returns `NULL` for it.
+by the cloud, which holds `NULL` for it after the migration. The device keeps
+its local value until something returns that row: a Force Full Resync (a
+routine habit for some owners) or an edit to the same product on another
+device overwrites it with `NULL`, and a normal incremental pull does not.
 Migrate before or straight after shipping the client.
 
 ## Sync push refusals are recorded once, from `$failed`, after the outer commit
@@ -4084,7 +4087,7 @@ returns `null` rather than a zeroed histogram for a bundle that reports none —
 
 ## Sync timing log (`sync.timing`)
 
-`LogSyncTiming` (alias `sync_timing`) is the outermost middleware on `app/sync/*`, ahead of `subscription` and `throttle:sync`, so it also sees a 429 or a 5xx. It writes one `sync.timing` line to `storage/logs/laravel.log`. Responses with status 400 or above and responses slower than `SYNC_TIMING_SLOW_MS` (default 1500) log at **`warning`**, so they survive the recommended production `LOG_LEVEL=warning`. One in `SYNC_TIMING_SAMPLE_ONE_IN` (default 20, `0` turns sampling off) of the rest logs at `info`, so a healthy store has a baseline to compare against; that baseline only appears with `LOG_LEVEL=info` (or lower), and it adds roughly one line per 20 sync requests.
+`LogSyncTiming` (alias `sync_timing`) is the outermost middleware on `app/sync/*`, ahead of `subscription` and `throttle:sync`, so it also sees a 429 or a 5xx. It writes one `sync.timing` line to the Laravel log (`storage/logs/laravel-YYYY-MM-DD.log` with the recommended `LOG_STACK=daily`). Responses with status 400 or above and responses slower than `SYNC_TIMING_SLOW_MS` (default 1500) log at **`warning`**, so they survive the recommended production `LOG_LEVEL=warning`. One in `SYNC_TIMING_SAMPLE_ONE_IN` (default 20, `0` turns sampling off) of the rest logs at `info`, so a healthy store has a baseline to compare against; that baseline only appears with `LOG_LEVEL=info` (or lower), and it adds roughly one line per 20 sync requests.
 
 Fields: `operation` (the controller method: `push`, `pull`, `counts`, `peerFreshness`, `reconcileQuantities`), `status`, `duration_ms`, `store_id`, `device_id`, `app_version`, `user_id`, `response_bytes`, `changes_sent` (push, a count only), `rows` and `tables` (pull: `{table: {ms, rows}}`, measured around each table's query, scope and row mapping), `rate_limit_remaining` and `retry_after`. No request body and no row data is logged.
 

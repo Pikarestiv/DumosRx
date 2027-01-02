@@ -30,6 +30,7 @@ describe("Product export cost visibility (A-382)", () => {
       sellingPrice: 700,
       quantity: 50,
       reorderLevel: 10,
+      maxStockLevel: "",
       showOnline: "Yes",
     },
   ];

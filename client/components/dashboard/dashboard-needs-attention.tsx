@@ -11,6 +11,7 @@ import {
   CircleCheck,
   CirclePause,
   PackageCheck,
+  PackagePlus,
   PackageX,
   ShieldAlert,
   ShoppingBag,
@@ -45,6 +46,7 @@ const LOOKS = new Map<AttentionKind, { icon: LucideIcon; tone: string }>([
   ["outOfStock", { icon: PackageX, tone: AMBER }],
   ["expiring", { icon: CalendarClock, tone: AMBER }],
   ["lowStock", { icon: TrendingDown, tone: AMBER }],
+  ["overStock", { icon: PackagePlus, tone: BLUE }],
 ]);
 
 const ROW = "flex w-full min-h-11 items-center gap-3.5 border-t border-slate-200 px-5 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none dark:border-slate-800";

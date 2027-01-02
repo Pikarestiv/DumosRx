@@ -83,6 +83,7 @@ export function emptyProductForm(initialData?: Partial<Product>, storeType?: str
     manufacturer: initialData?.manufacturer || "",
     sellingPrice: 0,
     reorderLevel: 0,
+    maxStockLevel: null,
     barcode: "",
     baseUnit: "Unit",
     bulkUnit: "",
@@ -132,6 +133,7 @@ export function buildProductPayload(
     selling_price: formData.sellingPrice,
     default_cost_price: formData.defaultCostPrice ?? null,
     reorder_level: formData.reorderLevel,
+    max_stock_level: formData.maxStockLevel ?? null,
     barcode: formData.barcode,
     base_unit: formData.baseUnit,
     bulk_unit: formData.bulkUnit,
@@ -145,6 +147,14 @@ export function buildProductPayload(
     is_addon: formData.isAddon ? 1 : null,
     ...(extras.addons ? { addons: extras.addons } : {}),
   };
+}
+
+export function maxStockLevelError(formData: Product): string | null {
+  const max = formData.maxStockLevel;
+  if (formData.trackStock === false || max == null) return null;
+  if (!Number.isInteger(max) || max < 0) return "Maximum stock must be a whole number.";
+  const reorder = formData.reorderLevel || 0;
+  return max < reorder ? `Maximum stock must be at least the restock point (${reorder}).` : null;
 }
 
 export function profitPerSale(
@@ -182,6 +192,7 @@ export function productFormFromEditing(editingProduct: Product): Product {
     manufacturer: editingProduct.manufacturer || "",
     sellingPrice: editingProduct.sellingPrice || 0,
     reorderLevel: editingProduct.reorderLevel || 0,
+    maxStockLevel: editingProduct.maxStockLevel ?? null,
     barcode: editingProduct.barcode || "",
     baseUnit: editingProduct.baseUnit || "Unit",
     bulkUnit: editingProduct.bulkUnit || "",

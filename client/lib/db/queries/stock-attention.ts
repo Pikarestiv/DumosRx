@@ -16,6 +16,7 @@ export interface StockAttention {
   expiring: { products: AttentionProduct[]; batchCount: number; nearestExpiry: string | null; nearestProduct: string | null };
   outOfStock: { products: AttentionProduct[] };
   lowStock: { products: AttentionProduct[]; unsoldCount: number };
+  overStock: { products: AttentionProduct[] };
 }
 
 export interface StockAttentionIds {
@@ -23,6 +24,7 @@ export interface StockAttentionIds {
   expiring: ReadonlySet<string>;
   outOfStock: ReadonlySet<string>;
   lowStock: ReadonlySet<string>;
+  overStock: ReadonlySet<string>;
 }
 
 interface AttentionRow {
@@ -35,6 +37,7 @@ interface AttentionRow {
   on_hand: number | null;
   reorder_level: number | null;
   tracked: number;
+  over_stock: number;
   sold: number;
 }
 
@@ -62,13 +65,14 @@ export async function getStockAttention(expiryDays: number = DEFAULT_EXPIRY_WARN
       SELECT p.id, p.name, sb.expired_batches, sb.expired_value, sb.expiring_batches, sb.nearest_expiry,
         COALESCE(sb.on_hand, 0) AS on_hand, p.reorder_level,
         CASE WHEN ${TRACKS_STOCK_SQL("p")} AND p.reorder_level > 0 THEN 1 ELSE 0 END AS tracked,
+        CASE WHEN ${TRACKS_STOCK_SQL("p")} AND p.max_stock_level IS NOT NULL AND COALESCE(sb.on_hand, 0) > p.max_stock_level THEN 1 ELSE 0 END AS over_stock,
         CASE WHEN sold.product_id IS NOT NULL THEN 1 ELSE 0 END AS sold
       FROM products p
       LEFT JOIN sb ON sb.product_id = p.id
       LEFT JOIN sold ON sold.product_id = p.id
       WHERE (p._deleted = 0 OR p._deleted IS NULL)${storeId ? " AND p.store_id = ?" : ""}
     )
-    WHERE expired_batches > 0 OR expiring_batches > 0 OR (tracked = 1 AND on_hand <= reorder_level)
+    WHERE expired_batches > 0 OR expiring_batches > 0 OR (tracked = 1 AND on_hand <= reorder_level) OR over_stock = 1
     ORDER BY name COLLATE NOCASE`,
     storeId ? [storeId, soldSince, storeId, storeId] : [soldSince],
   );
@@ -81,6 +85,7 @@ function buildStockAttention(rows: AttentionRow[]): StockAttention {
     expiring: { products: [], batchCount: 0, nearestExpiry: null, nearestProduct: null },
     outOfStock: { products: [] },
     lowStock: { products: [], unsoldCount: 0 },
+    overStock: { products: [] },
   };
   for (const row of rows) {
     const item = { id: row.id, name: row.name };
@@ -99,6 +104,7 @@ function buildStockAttention(rows: AttentionRow[]): StockAttention {
         result.expiring.nearestProduct = row.name;
       }
     }
+    if (row.over_stock === 1) result.overStock.products.push(item);
     if (row.tracked !== 1) continue;
     const onHand = Number(row.on_hand) || 0;
     const low = onHand > 0 && onHand <= Number(row.reorder_level);
@@ -116,6 +122,7 @@ export function stockAttentionIds(attention?: StockAttention): StockAttentionIds
     expiring: ids(attention?.expiring.products),
     outOfStock: ids(attention?.outOfStock.products),
     lowStock: ids(attention?.lowStock.products),
+    overStock: ids(attention?.overStock.products),
   };
 }
 

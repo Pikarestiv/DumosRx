@@ -66,6 +66,10 @@ export async function saveProductToLocalDb(payload: NewProductPayload) {
     localPayload.default_cost_price =
       Number.isFinite(numericCost) && numericCost >= 0 ? numericCost : null;
   }
+  if ("max_stock_level" in localPayload) {
+    const max = localPayload.max_stock_level;
+    localPayload.max_stock_level = Number.isInteger(max) && (max as number) >= 0 ? max : null;
+  }
 
   if ("variant_group" in localPayload) {
     localPayload.variant_group = localPayload.variant_group?.trim().toLowerCase() || null;

@@ -168,7 +168,8 @@ describe("product form menu-item fields", () => {
     expect(screen.getByLabelText(/^bought in/i)).toBeTruthy();
     expect((screen.getByRole("spinbutton", { name: "Bottles per crate" }) as HTMLInputElement).value).toBe("12");
     expect((reorderInput() as HTMLInputElement).value).toBe("10");
-    expect(screen.getByText("bottles")).toBeTruthy();
+    expect(screen.getAllByText("bottles")).toHaveLength(2);
+    expect((screen.getByRole("spinbutton", { name: /maximum stock/i }) as HTMLInputElement).value).toBe("");
     expect(costInput()).toBeNull();
   });
 

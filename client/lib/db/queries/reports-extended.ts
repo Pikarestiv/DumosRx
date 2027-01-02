@@ -47,6 +47,7 @@ export async function fetchLowStockReportData(): Promise<Row[]> {
   return query<Row>(
     `SELECT m.name as "Product", COALESCE(SUM(inv.quantity), 0) as "In Stock", COALESCE(m.reorder_level, 0) as "Reorder Level",
        MAX(0, COALESCE(m.reorder_level, 0) - COALESCE(SUM(inv.quantity), 0)) as "Short By", m.base_unit as "Unit",
+       m.max_stock_level as "Max Stock", MAX(0, m.max_stock_level - COALESCE(SUM(inv.quantity), 0)) as "Suggested Order Qty",
        CASE WHEN COALESCE(SUM(inv.quantity), 0) <= 0 THEN 'Out of stock' ELSE 'Low' END as "Status"
      FROM products m
      LEFT JOIN stock_batches inv ON inv.product_id = m.id

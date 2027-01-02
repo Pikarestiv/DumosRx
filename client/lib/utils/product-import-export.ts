@@ -13,6 +13,7 @@ export type ProductField =
   | "selling_price"
   | "quantity"
   | "reorder_level"
+  | "max_stock_level"
   | "barcode"
   | "show_online"
   | "expiry_date"
@@ -29,6 +30,7 @@ export const FIELD_LABELS: Record<ProductField, string> = {
   selling_price: "Selling Price",
   quantity: "Stock Quantity",
   reorder_level: "Reorder Level",
+  max_stock_level: "Max Stock",
   barcode: "Barcode / Item Number",
   show_online: "Show in Online Store",
   expiry_date: "Expiry Date",
@@ -71,6 +73,11 @@ const HEADER_ALIASES: Record<string, ProductField> = {
   "reorder point 1": "reorder_level",
   "reorder point": "reorder_level",
   "reorder level": "reorder_level",
+  "max stock": "max_stock_level",
+  "maximum stock": "max_stock_level",
+  "max stock level": "max_stock_level",
+  "maximum stock level": "max_stock_level",
+  "max level": "max_stock_level",
   "item number": "barcode",
   "sku": "barcode",
   "barcode": "barcode",
@@ -151,6 +158,7 @@ export interface ProductImportRow {
   sellingPrice?: number;
   quantity?: number;
   reorderLevel?: number;
+  maxStockLevel?: number;
   barcode?: string;
   /** undefined = column absent or unrecognised value; matched products keep
    * their existing value and new products are published by default (showOnline ?? true). */
@@ -228,6 +236,7 @@ export const EXPORT_COLUMNS: { key: keyof ExportableProduct; label: string }[] =
   { key: "sellingPrice", label: "Selling Price" },
   { key: "quantity", label: "Stock Quantity" },
   { key: "reorderLevel", label: "Reorder Level" },
+  { key: "maxStockLevel", label: "Max Stock" },
   // Exported as the same "Yes"/"No" the importer reads back, so an export ->
   // edit -> re-import round trip is the bulk way to publish a catalog online.
   { key: "showOnline", label: "Show in Online Store" },

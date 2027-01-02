@@ -89,14 +89,10 @@ The review concluded the sync engine should **not** be rewritten: every defect t
 - **Open questions:** Where the setting lives (a new synced `stores` column needs the migration, `client/lib/db/schema.ts`, sync push/pull and an old-client compatibility plan per AGENTS.md section 11), whether expired batches stay out of the batch picker and FEFO by default, how the approval works offline, and whether the Daily close or a report should list sales made on approval.
 - **Not decided:** Month-only imports stay stored as the 1st of the month on purpose (DEC-090). This idea does not change that.
 
-### Maximum stock level, over-stock alert and an order list to export *(Idea, raised 2027-01-02)*
+### Maximum stock follow-ups *(Idea, raised 2027-01-02)*
 
-- **Source:** Requested by Cynthia (Nest Pharmacy).
-- **Problem:** A product has a restock point (`products.reorder_level`) but no ceiling, so nothing warns an owner who has over-bought, and the existing "Low stock & reorder" report lists what is low without saying how many to order.
-- **Idea:** Add an optional per-product `max_stock_level` next to the restock point. Stock above it raises an "Over-stocked" alert; stock at or below the restock point keeps raising the low-stock alert. A reorder list shows, for each low product, the quantity to order (`max_stock_level` minus current stock) and exports to PDF/CSV through the existing reports Print / Export menu, so the owner can hand it to a supplier or turn it into a purchase order.
-- **Build on:** `reorder_level` and its low-stock query (`use-dashboard-attention.ts`, `use-stock-batch-stats.ts`), the Low stock & reorder report, and the Action Center attention cards.
-- **Sync:** `max_stock_level` is a new synced `products` column, so it needs the `client/lib/db/schema.ts` column, a Laravel migration, push/pull handling, `npm run test:schema`, and an old-client compatibility plan (AGENTS.md sections 5 and 11). Old tills ignore it and keep working.
-- **Open questions:** Whether the order quantity should subtract stock already on an open purchase order, whether a product with no maximum is simply never over-stocked (the proposed default), whether to offer a bulk "set maximum for all" (for example a multiple of the restock point), and whether over-stock also shows on the dashboard or only in the report and Action Center.
+- **Shipped:** per-product `max_stock_level`, the over-stock alert and the Suggested Order Qty on the Low stock & reorder report (see `docs/SYSTEM_FEATURES_DOCUMENTATION.md`).
+- **Open:** subtract stock already on open purchase orders from the suggested quantity; a bulk "set maximum for all" (for example a multiple of the restock point); turning the reorder list straight into a draft purchase order.
 
 ---
 

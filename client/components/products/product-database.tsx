@@ -159,6 +159,7 @@ export function ProductDatabase() {
     expiring: attention.expiring.size,
     soldOutOfStock: attention.outOfStock.size,
     soldLowStock: attention.lowStock.size,
+    overStock: attention.overStock.size,
   };
 
   const { handleAddProduct, isSaving } = useAddProduct({

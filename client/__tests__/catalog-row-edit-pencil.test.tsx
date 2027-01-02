@@ -78,6 +78,7 @@ vi.mock("@/lib/db/queries/stock-attention", async (importOriginal) => ({
       expiring: { products: [], batchCount: 0, nearestExpiry: null, nearestProduct: null },
       outOfStock: { products: [] },
       lowStock: { products: [], unsoldCount: 0 },
+      overStock: { products: [] },
     }),
   ),
 }));

@@ -56,6 +56,22 @@ describe("Product details and view_stock_quantities", () => {
     expect(screen.queryByText("Low stock")).not.toBeNull();
   });
 
+  it("shows the maximum stock beside the reorder level with the permission", () => {
+    renderStockInfo(true, { maxStockLevel: 50 });
+    expect(screen.queryByText("Maximum Stock")).not.toBeNull();
+    expect(screen.queryByText("50 tab(s)")).not.toBeNull();
+  });
+
+  it("leaves the maximum stock out when none is set", () => {
+    renderStockInfo(true, { maxStockLevel: null });
+    expect(screen.queryByText("Maximum Stock")).toBeNull();
+  });
+
+  it("keeps the maximum stock number hidden without the permission", () => {
+    const { container } = renderStockInfo(false, { maxStockLevel: 50 });
+    expect(container.textContent).not.toContain("50");
+  });
+
   it("lists batch units with the permission", () => {
     render(<ProductBatchHistory batches={[batch]} loadingBatches={false} storeType="pharmacy" canViewCost canSeeQuantities />);
     expect(screen.queryByText(/29 units/)).not.toBeNull();

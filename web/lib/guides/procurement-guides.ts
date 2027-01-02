@@ -117,4 +117,24 @@ export const PROCUREMENT_GUIDES: GuideItem[] = [
       "In Procurement > Requested Products, customer phone numbers appear as one-tap call links so managers can confirm special orders or deposits before ordering.",
     videoPlaceholderText: "Video Walkthrough: Using supplier price cues, branch rebalance transfers, and customer arrival alerts",
   },
+  {
+    id: "maximum-stock-and-reorder-list",
+    title: "Maximum Stock: Spot Over-buying and Print a Reorder List With Suggested Quantities",
+    category: "Inventory",
+    badge: "Reordering",
+    readTime: "2 min read",
+    videoDuration: "1:40",
+    summary:
+      "Give a product a maximum stock next to its restock point. You are told when you hold more than the maximum, and the Low stock & reorder report suggests how many to order to get back up to it.",
+    steps: [
+      "Open a product in Inventory > Catalog and tap Edit. Under 'Warn me when stock falls to', type a number in 'Maximum stock'. It is optional, must be a whole number, and cannot be lower than the restock point.",
+      "When stock goes above the maximum, the dashboard's Needs attention shows 'items are above their maximum stock'. Tap it, or pick 'Over-stocked' in the Catalog's Inventory filter, to see them. Sales are never blocked or warned because of it.",
+      "Open Reports > Low stock & reorder. Each product at or below its restock point shows Max Stock and a Suggested Order Qty: the maximum minus what you hold. Products with no maximum are listed with the suggested quantity left blank.",
+      "Use Print / Export to print the list or download it as a PDF or CSV for your supplier.",
+      "To set many maximums at once, add a 'Max Stock' column to a product import file. The catalog export includes the same column.",
+    ],
+    proTip:
+      "The suggested quantity does not take off stock that is already on an open purchase order, so check Procurement before you order.",
+    videoPlaceholderText: "Video Walkthrough: Setting a maximum stock and exporting the reorder list",
+  },
 ];

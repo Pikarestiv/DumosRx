@@ -2908,6 +2908,16 @@ outside sync push writes `is_available`; any future one must stamp
 `SyncRowStamp::for('products')`. Coverage: `ProductBehaviourGuardTest`,
 `MenuItemColumnsSyncTest`, `ProductPartialUpdateDefaultsTest`.
 
+## Maximum stock level (2027-01-02)
+
+`products.max_stock_level` is a nullable unsigned integer beside
+`reorder_level` (migration `2027_01_02_000001`). `PushPayloadNormalizer` keeps
+a whole number >= 0 and stores anything else (blank, negative, fractional,
+text) as `NULL`. Old clients never send the key, so an INSERT stores `NULL`
+and an UPDATE leaves the stored value alone. The server does not use it; the
+client reads it for the over-stock alert and the suggested reorder quantity.
+Coverage: `MaxStockLevelSyncTest`.
+
 ## Sync push refusals are recorded once, from `$failed`, after the outer commit
 
 `push()` refuses changes from **eight** separate sites, every one of which
